@@ -53,12 +53,8 @@
          由 Loader/LeagueFacts.cs 读入：新卡进注册表，校正只在联赛对局里生效。 -->
     <EmbeddedResource Include="..\..\facts\league\wild.json" LogicalName="SabberStoneCore.Resources.Facts.League.wild.json" />
     <EmbeddedResource Include="..\..\facts\league\wild-patch.json" LogicalName="SabberStoneCore.Resources.Facts.League.wild-patch.json" />
-    <InternalsVisibleTo Include="ClassicCards" />
-    <InternalsVisibleTo Include="EngineProof" />
-    <InternalsVisibleTo Include="HsSim" />
-    <!-- For the AI tuning harness (sim/AiHarness), which is not in this repository yet; it will be published. -->
-    <InternalsVisibleTo Include="AiHarness" />
-    <InternalsVisibleTo Include="TransportInvariants" />
+    <!-- tests/league: 狂野联赛的 proof 要读引擎的内部类型。 -->
+    <InternalsVisibleTo Include="LeagueProof" />
     <EmbeddedResource Include="resources\Data\PlayErrors.xml">
       <LogicalName>SabberStoneCore.Resources.PlayErrors.xml</LogicalName>
     </EmbeddedResource>

@@ -1,0 +1,56 @@
+using System;
+using System.Linq;
+using System.Reflection;
+
+public enum ProofKind { Facility }
+
+// 一个 proof 是一个不带参数的静态方法，挂上这个特性。Program 按反射找出全部 proof，所以加 proof 只是加方法，不用改调用清单。
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class GroupProofAttribute : Attribute
+{
+    internal string Name { get; }
+    internal ProofKind Kind { get; }
+    public GroupProofAttribute(string name, ProofKind kind = ProofKind.Facility) { Name = name; Kind = kind; }
+}
+
+internal static class GroupProofs
+{
+    // 不带 --<name>-only 跑全部；带了只跑点名的。返回进程退出码：全部通过 0，有一个失败 1，名字不存在 2。
+    internal static int Run(string[] args)
+    {
+        var entries = typeof(GroupProofs).Assembly.GetTypes()
+            .SelectMany(type => type.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+            .Select(method => (Method: method, Spec: method.GetCustomAttribute<GroupProofAttribute>()))
+            .Where(entry => entry.Spec != null)
+            .OrderBy(entry => entry.Spec.Name, StringComparer.Ordinal)
+            .Select(entry => (entry.Spec, Run: (Action)entry.Method.CreateDelegate(typeof(Action))))
+            .ToArray();
+        var names = args.Where(arg => arg.EndsWith("-only", StringComparison.Ordinal))
+            .Select(arg => arg.Substring(2, arg.Length - 6)).ToArray();
+        foreach (string name in names)
+        {
+            if (entries.All(entry => entry.Item1.Name != name))
+            {
+                Console.WriteLine("FAIL no league proof is named " + name);
+                return 2;
+            }
+        }
+        var selected = names.Length == 0 ? entries : entries.Where(entry => names.Contains(entry.Item1.Name)).ToArray();
+        foreach (var (spec, run) in selected)
+        {
+            try
+            {
+                run();
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                Console.WriteLine($"FAIL {spec.Name}: {error.Message}");
+                return 1;
+            }
+        }
+        Console.WriteLine(names.Length == 0
+            ? $"PASS {selected.Length} league proofs"
+            : $"PASS {selected.Length} league proofs ({string.Join(", ", names)})");
+        return 0;
+    }
+}

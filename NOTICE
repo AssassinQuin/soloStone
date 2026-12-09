@@ -7,6 +7,10 @@ trademark or registered trademark of Blizzard Entertainment, Inc.
 This file lists whose work is in this repository and in the downloads, under which licence, and what we changed.
 Where a file carries its own notice, that notice stays and wins for that file.
 
+> **Since 2026-12-09 this fork holds less than the text below describes.** It keeps the rules engine (section 2), the card
+> data (section 5) and the Wild league tools built on them, and nothing of the game plugin, the installer, the downloads or
+> their documentation. The rest is kept as upstream SoloStone wrote it, so that the origin of what remains stays on record.
+
 
 1. SoloStone's own files
 ------------------------

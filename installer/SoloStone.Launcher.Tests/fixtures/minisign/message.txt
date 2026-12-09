@@ -1,1 +1,0 @@
-SoloStone minisign interop fixture.

@@ -10,6 +10,8 @@
 
 **Spec:** `docs/WILD_LEAGUE_TRACKER.md` 第 8 节 M2 前两项、第 10 节 T2、第 3 节的卡表。
 
+> **2026-12-09 调整（仓库删减后）**：上游套件和 `tests/engine-proof` 已删除。下文凡是让跑 `tests/run.py --suite ...`、`--goldens`、`--ai`、`--classic-cards`、`engine-proof` 整套、完整套件、仓库扫描的步骤一律不跑；proof 放 `tests/league/`，断言用 `Proof.Check`，容器里用 `dotnet run -c Release --project tests/league/LeagueProof.csproj -- --<名字>-only`。任务 1、2 已完成。任务 3 起不再走“实现者加评审”的子代理流程，由一个人直接做。任务 6 第 4 步里“补进池的从 1913 张变成 1922 张”仍然要核对。
+
 ## Global Constraints
 
 - 不提交任何暴雪文件；卡牌定义只从 `facts/league/source/` 的卡表生成，不手写行。

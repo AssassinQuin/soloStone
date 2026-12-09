@@ -1,4 +1,4 @@
-# 开发用的工具链镜像: 和 CI(.github/workflows/tests.yml)是同一套, 编译和测试都在容器里做, 宿主机只需要 Docker。
+# 开发用的工具链镜像: 宿主机不装 SDK 时, 编译和 proof 都在容器里做, 宿主机只需要 Docker。
 # 仓库不打进镜像, 运行时再挂载。用法见 docs/WILD_LEAGUE_TRACKER.md 的“常用命令”。
 #
 # SDK 版本钉在下面 FROM 的标签上。global.json 不许换 SDK 版本, 所以改了 global.json 就要一起改这里,

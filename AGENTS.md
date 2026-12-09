@@ -1,55 +1,58 @@
-# Working in the SoloStone repository
+# Working in the SoloStone engine repository
 
 For people and coding agents alike. Be direct and brief.
 
+## What this is
+
+A Hearthstone rules engine (modified SabberStone, AGPL) with the Wild league data and tools built on it. The goal is an
+advisor for the Wild deck 野猪术 (Boarlock): mulligan and play suggestions, trained on self-play in this engine.
+
+This fork split from upstream SoloStone on 2026-12-09 and keeps its engine only. The game plugin, the installer and the
+upstream test suites are gone. Upstream's AI is not used: training and advising are designed here. The rules the owner
+set, the measured state and the task list are in [docs/WILD_LEAGUE_TRACKER.md](docs/WILD_LEAGUE_TRACKER.md); read it before
+you touch the league work, and update its section 2 before you finish.
+
 ## Build and test
 
-- Build and test with one command: `python3 tests/run.py`. CI runs the same suites with `--ci`. It needs the .NET SDK that `global.json` names and Python 3.10 or newer, and no Hearthstone file (the `fx-harmony` suite also needs `mono` on `PATH`).
-- `python3 tests/run.py --client <your Hearthstone folder>` also runs the `client`-tier suites and checks that need your own client; a suite that cannot run is skipped with a printed reason and counted, and CI treats a skip as a failure (see [docs/TESTING.md](docs/TESTING.md)).
-- [docs/TESTING.md](docs/TESTING.md) says what each suite covers and which to run for which change.
-  [docs/BUILDING.md](docs/BUILDING.md) builds the plugin, the launcher and the installer.
-- Run the suites that cover what you changed before you open a pull request. Do not re-record a golden file to make a
-  test pass; read [docs/TESTING.md](docs/TESTING.md) first.
-- A change to what a played card sends to the client must also pass admission rule R7 in the `native-match` suite and
-  a live check with a real mouse drag, because the client predicts a dragged play and silently ignores part of its
-  history. See [Client drop prediction](docs/TESTING.md#client-drop-prediction).
-- When a card asks a question many cards ask, such as which minions effects can see or which minion is left-most,
-  use the engine's shared helper (for which minions effects can see, `BoardZone.Interactable` and its
-  `Any`/`Count`/`First`/`LastInteractable` forms), not a loop of its own. If there is no helper and the same check
-  is already written out in several cards, add one helper and move them onto it, and fix a bug in such a check
-  there, not card by card. Copies drift: before #216, skipping Untouchable minions was written into some cards and
-  missing from others.
+- .NET SDK **10.0.402** exactly (`global.json` pins it). Python 3.11 with `pip install -r tools/league/requirements.txt`.
+- Engine: `dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release` (warnings are errors).
+- League proofs: `dotnet run -c Release --project tests/league/LeagueProof.csproj` runs all of them in a few seconds;
+    add `-- --<name>-only` for one.
+- League tools: `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`.
+- No SDK on the host: build and run in the container. The root `Dockerfile` builds `solostone-dev`; the run lines are in
+  the tracker's 常用命令 table.
+- Run what covers your change before you commit: a league proof for an engine change, the league tools' tests for a tool
+  change. Do not change a proof's expected value to make it pass; find out why it changed.
 
-## Branches, commits and pull requests
+## Cards
 
-- Work on a named branch (`feature/<name>` or `fix/<name>`), never on `main`. Naming and commit style: [docs/GIT.md](docs/GIT.md).
-- Open a pull request. A maintainer reviews it, CI (`tests`, `scan`) must be green, and it is squash-merged.
-  Run the scan before you push: `python3 tools/release_scan.py --source . --skip-git --allow-no-private-config --strict --trust-public-rules --public-rules tools/release_scan.public.json`.
-- Contributions to `plugin/` and `installer/` come with the permission in `LICENSE-ADDITIONAL-PERMISSION.md`; see [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md).
-- Commit under your own name and an email you are happy to have public. Never rewrite published history, force-push,
-  or skip the checks (`--no-verify`).
+- A card is identified by its card ID only (`SW_075`, `LOOT_017`). Names are for display.
+- Card numbers and identity come from the HearthstoneJSON card table in `facts/league/source/` (refresh it with
+  `tools/league/fetch_cards.py`). `python tools/gen_league_facts.py` regenerates `facts/league/wild.json` and
+  `facts/league/wild-patch.json` from it; the output must match the committed files byte for byte.
+- `facts/violet-hold-2026-09.json` is the engine's base card file. It is never edited by hand.
+- A card's stats come from `facts/`; its behaviour is written in `engine/SabberStoneCore/src/CardSets/Client/Sets/`.
+  How to write one is in the tracker's section 5. A behaviour that belongs to the Wild league registers in
+  `Sets/League/LeagueCards.cs`.
+- When a card asks a question many cards ask (which minions effects can see, which is left-most), use the engine's shared
+  helper (`BoardZone.Interactable` and its `Any`/`Count`/`First`/`LastInteractable` forms), not a loop of its own. If no
+  helper exists and the same check is written out in several cards, add one helper and move them onto it.
+
+## Commits
+
+- Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.
+- Message style `<type>: <change>; <change>`. Never rewrite pushed history, never `--no-verify`.
 
 ## Hard rules
 
-- **No Blizzard files.** Commit no client file, library, art, sound, decompiled code, screenshot of game art, or anything
-  extracted from a client. Your own client's libraries stay in the ignored `references/` folder.
-- **No money, of any kind.** Nothing here takes payment or earns income, and no feature is paid.
+- **No Blizzard files.** Commit no client file, library, art, sound, decompiled code or anything extracted from a client.
+  The card data in `facts/` is covered by [NOTICE](NOTICE).
+- **No money, of any kind.** Nothing here takes payment or earns income.
 - **No servers.** Nothing in this project hosts a server, an online mode or matchmaking.
 - Do not commit credentials, keys, tokens, account data, or personal paths and machine names.
-- `private/`, `references/`, `evidence/` and the locally built data in `.gitignore` are never committed.
-- Card data lives in `facts/`, one file per meta. Do not add data that came from a client.
+- `private/`, `references/` and `evidence/` are never committed. Real match logs hold player names and never go in.
 
 ## Where things are
 
-`engine/` (rules, modified SabberStone, AGPL), `plugin/` (runs inside the game), `installer/` (launcher and setup),
-`facts/` and `data/` (card facts, opponents, pools, shop, packs, progression), `tests/` and `sim/` (the public suites).
-
-## Wild league work in this fork
-
-This fork carries the Wild league / Boarlock advisor work on top of upstream, and its owner works on `main` here
-(`upstream` is the original repository). Before touching that work, read
-[docs/WILD_LEAGUE_TRACKER.md](docs/WILD_LEAGUE_TRACKER.md): it holds the rules the owner set for it (cards are
-identified by card ID only; the shipped card file and its goldens stay untouched), the measured state, and the task
-list. Its Python tools are in `tools/league/`, their tests in `tests/league-tools/`
-(`python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`, after
-`pip install -r tools/league/requirements.txt`). Do not start a task from that list before the owner says so.
+`engine/` rules engine · `facts/` card data · `data/league/` opponent pool · `tools/league/` Python tools ·
+`tests/league/` engine proofs · `tests/league-tools/` tool tests · `docs/WILD_LEAGUE_TRACKER.md` the progress record.
