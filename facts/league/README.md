@@ -1,0 +1,31 @@
+# Wild league card definitions
+
+> **Card data: not ours.** As in the parent folder ([facts/README.md](../README.md), NOTICE section 5), card names,
+> card text and card numbers here belong to Blizzard Entertainment. They come from HearthstoneJSON's `v1/latest`
+> card tables, not from a game client.
+
+The engine's shipped card file (`facts/violet-hold-2026-09.json`) is frozen. It has no cards from 2020–2024, and
+some of its older cards are at old numbers. The Wild league work adds generated files next to it, in this subfolder
+so that nothing which lists `facts/<meta>*.json` (the locale loaders, the plugin's resources, the launcher staging)
+ever sees them:
+
+| File | Holds | Read by |
+|---|---|---|
+| `wild.json` | 413 cards the shipped file does not have | `engine/SabberStoneCore/src/Loader/LeagueFacts.cs` |
+| `wild-patch.json` | 41 cards whose printed values or text differ in the shipped file | the same |
+| `source/cards.zh.json`, `source/cards.en.json` | the slimmed card tables both files were generated from (Chinese: values; English: names and text) | the Python tools only |
+
+Schema version 1, the row format of the shipped file's overlay rows, `meta` = `league-wild`. `overlay.sourceBuild`
+names the source and `overlay.exportSha256` is the SHA-256 of the Chinese table.
+
+Status (2026-12-09): the engine embeds both files and `LeagueFacts` reads them, but `CardLoader` does not merge
+them yet. That needs a per-game switch, so the shipped definitions, goldens and locale checks stay as they are;
+see [docs/WILD_LEAGUE_TRACKER.md](../../docs/WILD_LEAGUE_TRACKER.md), milestone M1.
+
+Regenerate (the committed tables reproduce the committed files byte for byte):
+
+    python tools/gen_league_facts.py
+
+Refresh the tables first when HearthstoneJSON has a newer `latest` (needs the network), then regenerate:
+
+    python tools/league/fetch_cards.py
