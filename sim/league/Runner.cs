@@ -1,0 +1,154 @@
+using SabberStoneCore.Config;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.Decisions;
+using SabberStoneCore.Tasks.PlayerTasks;
+
+namespace LeagueSim;
+
+/// <summary>开一局要的一切：两边的牌表、随机种子、谁先手。</summary>
+public sealed record GameSpec(DeckList Deck1, DeckList Deck2, int Seed, int FirstPlayer = 1);
+
+/// <summary>一局的结果。没打完时 Finished 为假，Error 写原因。</summary>
+public sealed class GameResult
+{
+    public int Winner { get; init; }       // 1 或 2；平局或没打完是 0
+    public bool Tied { get; init; }
+    public bool Finished { get; init; }
+    public int Turns { get; init; }
+    public int Actions { get; init; }
+    public int Hero1Health { get; init; }
+    public int Hero2Health { get; init; }
+    public string Error { get; init; }
+}
+
+/// <summary>
+/// 把一局打到结束的循环。决定全部走引擎自己的入口：待回答的选择、换牌和普通动作。
+/// 写法照被删掉的上游模拟器（sim/HsSim/Simulation.cs，在 git 历史里）。
+/// </summary>
+public static class Runner
+{
+    public const int MaxTurns = 200;
+    public const int MaxActions = 20000;
+    public const int MaxActionsPerTurn = 300;
+
+    public static Game NewGame(GameSpec spec)
+    {
+        var game = new Game(new GameConfig {
+            Player1Name = "Player 1", Player2Name = "Player 2",
+            Player1HeroCard = spec.Deck1.Hero, Player1HeroClass = spec.Deck1.Hero.Class, Player1Deck = spec.Deck1.Cards.ToList(),
+            Player2HeroCard = spec.Deck2.Hero, Player2HeroClass = spec.Deck2.Hero.Class, Player2Deck = spec.Deck2.Cards.ToList(),
+            FormatType = FormatType.FT_WILD, WildLeague = true,
+            StartPlayer = spec.FirstPlayer, Shuffle = true, RandomSeed = spec.Seed,
+            SkipMulligan = false, History = false, Logging = false
+        });
+        game.StartGame();
+        return game;
+    }
+
+    /// <summary>
+    /// 现在该谁做决定，以及它合法的决定，顺序固定。换牌时是“留下哪几张”的全部选法（引擎的换牌选项是留下的清单）；
+    /// 有待回答的选择时是各个选项；其余时候是当前玩家的动作。
+    /// </summary>
+    public static List<PlayerTask> Legal(Game game)
+    {
+        Controller mulligan = new[] { game.Player2, game.Player1 }
+            .FirstOrDefault(player => player.Choice?.ChoiceType == ChoiceType.MULLIGAN);
+        if (mulligan != null)
+        {
+            int[] cards = mulligan.Choice.Choices.OrderBy(id => id).ToArray();
+            return Enumerable.Range(0, 1 << cards.Length)
+                .Select(mask => (PlayerTask)ChooseTask.Mulligan(mulligan,
+                    cards.Where((_, bit) => (mask & (1 << bit)) != 0).ToList()))
+                .ToList();
+        }
+        if (game.CurrentPlayer.Choice == null && game.CurrentOpponent.Choice != null)
+            return game.CurrentOpponent.Choice.Choices.Select(id => (PlayerTask)ChooseTask.Pick(game.CurrentOpponent, id)).ToList();
+        return game.CurrentPlayer.Options();
+    }
+
+    /// <summary>
+    /// 执行一个决定。挂着待选的效果时只有 TryAnswer 这一条路；两边都换完牌之后由这里调用 MainBegin 开局。
+    /// 返回引擎是否接受。
+    /// </summary>
+    public static bool Act(Game game, PlayerTask task)
+    {
+        if (game.Resolution.HasSuspendedEffect)
+        {
+            var pending = game.GetPendingDecisions().Single();
+            return task is ChooseTask choice
+                && game.TryAnswer(new DecisionAnswer(pending.Id, task.Controller.Id, choice.Choices), out _);
+        }
+        bool accepted = game.Process(task);
+        if (game.Step == Step.BEGIN_MULLIGAN && game.Player1.MulliganState == Mulligan.DONE && game.Player2.MulliganState == Mulligan.DONE)
+            game.MainBegin();
+        return accepted;
+    }
+
+    /// <summary>
+    /// 打完一局。没打完（回合或动作超限、引擎拒绝、抛异常）不算失败抛出，而是记在 GameResult 里。
+    /// check 为真时每一步之后都查一遍不变量，查出来就当作异常。
+    /// </summary>
+    public static GameResult Play(GameSpec spec, IPolicy policy1, IPolicy policy2, Action<Game, PlayerTask, int> afterStep = null, bool check = false)
+    {
+        var game = NewGame(spec);
+        int step = 0, turnStart = 0, turn = game.Turn;
+        string stalled = null;
+        try
+        {
+            while (game.State != State.COMPLETE)
+            {
+                if (game.Turn > MaxTurns) { stalled = $"turn {game.Turn} exceeds {MaxTurns}"; break; }
+                if (step >= MaxActions) { stalled = $"more than {MaxActions} actions"; break; }
+                if (game.Turn != turn) { turn = game.Turn; turnStart = step; }
+                else if (step - turnStart > MaxActionsPerTurn) { stalled = $"turn {game.Turn} took more than {MaxActionsPerTurn} actions"; break; }
+
+                var legal = Legal(game);
+                if (legal.Count == 0) { stalled = $"no legal action at step {step}, turn {game.Turn}"; break; }
+                Controller actor = legal[0].Controller;
+                PlayerTask task = (actor == game.Player1 ? policy1 : policy2).Choose(game, actor, legal);
+                if (task == null || !legal.Contains(task)) { stalled = $"the policy named an action that is not legal at step {step}"; break; }
+                if (!Act(game, task)) { stalled = $"the engine rejected the chosen action at step {step}: {task.PlayerTaskType}"; break; }
+                step++;
+                if (check)
+                {
+                    var problems = Invariants.Check(game);
+                    if (problems.Count != 0) throw new InvalidOperationException($"after step {step}: {string.Join("; ", problems)}");
+                }
+                afterStep?.Invoke(game, task, step);
+            }
+        }
+        catch (Exception error)
+        {
+            return new GameResult { Turns = game.Turn, Actions = step, Error = $"{error.GetType().Name}: {error.Message}" };
+        }
+        bool finished = game.State == State.COMPLETE;
+        return new GameResult {
+            Finished = finished, Turns = game.Turn, Actions = step,
+            Winner = game.Player1.PlayState == PlayState.WON ? 1 : game.Player2.PlayState == PlayState.WON ? 2 : 0,
+            Tied = finished && game.Player1.PlayState == PlayState.TIED,
+            Hero1Health = game.Player1.Hero.Health, Hero2Health = game.Player2.Hero.Health,
+            Error = stalled
+        };
+    }
+}
+
+/// <summary>每一步之后都应该成立的事。查出来一条就是引擎错了。</summary>
+public static class Invariants
+{
+    public static IReadOnlyList<string> Check(Game game)
+    {
+        var problems = new List<string>();
+        foreach (var player in new[] { game.Player1, game.Player2 })
+        {
+            string who = player == game.Player1 ? "player 1" : "player 2";
+            if (player.HandZone.Count > Controller.MaxHandSize) problems.Add($"{who} holds {player.HandZone.Count} cards");
+            if (player.BoardZone.SlotCount > Game.MAX_MINIONS_ON_BOARD) problems.Add($"{who} has {player.BoardZone.SlotCount} slots used");
+            if (player.BaseMana < 0 || player.BaseMana > Controller.MaxResources) problems.Add($"{who} has {player.BaseMana} mana crystals");
+            if (player.RemainingMana < 0) problems.Add($"{who} has {player.RemainingMana} mana left");
+            if (game.State == State.RUNNING && player.Hero.Health <= 0) problems.Add($"{who} is at {player.Hero.Health} health in a running game");
+        }
+        return problems;
+    }
+}
