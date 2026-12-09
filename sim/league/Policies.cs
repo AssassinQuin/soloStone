@@ -15,6 +15,17 @@ public interface IPolicy
     PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal);
 }
 
+/// <summary>按名字建一个策略。命令行和 proof 都从这里建；种子只决定它的随机部分。</summary>
+public static class Policies
+{
+    public static IPolicy Create(string kind, int seed) => kind switch
+    {
+        "random" => new RandomPolicy(seed),
+        "greedy" => new GreedyPolicy(seed),
+        _ => throw new ArgumentException("unknown policy '" + kind + "'; use greedy or random", nameof(kind))
+    };
+}
+
 /// <summary>每次在合法决定里随机挑一个。换牌全留。</summary>
 public sealed class RandomPolicy : IPolicy
 {

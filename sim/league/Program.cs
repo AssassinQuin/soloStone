@@ -25,14 +25,8 @@ if (options.Describe)
     return 0;
 }
 
-IPolicy Policy(string kind, int salt) => kind switch
-{
-    "random" => new RandomPolicy(options.Seed * 7919 + salt),
-    "greedy" => new GreedyPolicy(options.Seed * 7919 + salt),
-    _ => throw new ArgumentException("unknown policy '" + kind + "'; use greedy or random")
-};
-var policy1 = Policy(options.Policy, 1);
-var policy2 = Policy(options.OpponentPolicy ?? options.Policy, 2);
+var policy1 = Policies.Create(options.Policy, options.Seed * 7919 + 1);
+var policy2 = Policies.Create(options.OpponentPolicy ?? options.Policy, options.Seed * 7919 + 2);
 
 var results = new List<GameResult>();
 var clock = Stopwatch.StartNew();
