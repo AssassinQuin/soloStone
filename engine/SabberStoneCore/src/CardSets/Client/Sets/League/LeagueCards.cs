@@ -26,6 +26,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(DominoEffect.DbfId, "MIS_027", DominoEffect.Configure);
             register(ElwynnBoar.DbfId, "SW_075", ElwynnBoar.Configure);
             register(SwordOfAThousandTruths.DbfId, "SW_075t", SwordOfAThousandTruths.Configure);
+            register(Fracking.DbfId, "WW_092", Fracking.Configure);
+            register(ChamberOfViscidus.DbfId, "WON_103", ChamberOfViscidus.Configure);
         }
     }
 }

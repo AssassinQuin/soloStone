@@ -72,7 +72,7 @@
 
 **2026-12-09 删减仓库**：入库文件从 5032 个减到 1964 个。留下 `engine/`、`facts/violet-hold-2026-09.json`、`facts/league/`、`data/league/`、`tools/league/` 和 `tools/gen_league_facts.py`、`tests/league-tools/`、本文件和三份计划。三个联赛 proof 搬进只引用引擎的 `tests/league/`（`LeagueProof` 工程）。没有上游套件、golden、CI 和发布扫描了：改引擎只有联赛 proof 把关，仓库的硬规则靠人守。下面的记录里凡是提到 `tests/run.py`、`engine-proof` 整套、仓库扫描的，都是删减之前的做法。
 
-**T2 进度**：任务 1 完成（两个衍生进定义，415 张）；任务 2 完成（联赛行为在 `LeagueFacts.Bind` 之后登记，黑暗契约联赛对局回 8、普通对局回 4）。任务 3 到 7 没开始。新流程是一个人直接做，不再每个任务派两个评审。
+**T2 进度**：任务 1 完成（两个衍生进定义，415 张）；任务 2 完成（联赛行为在 `LeagueFacts.Bind` 之后登记，黑暗契约联赛对局回 8、普通对局回 4）；任务 3 完成（末日仪式、古尔丹之手、飞翼焊装、炉底燃料、联赛灾祸；炉底燃料弃掉或被销毁也抽 2，抽牌烧牌走 CARD_DESTROYED 触发）；任务 4 完成（液压压裂、粘液虚空之室经 `LeagueChoices.PickExisting` 在现有实体里选一张：选项是原实体、引擎自己的 GENERAL 选择，挂起的选择存快照读回还能作答；液压压裂没选中的走 `Generic.DestroyCardBlock` 进墓地并触发“被销毁”，粘液虚空之室弃牌走 `Generic.DiscardBlock` 再抽 2）；任务 6 完成（埃尔文野猪、锯齿符文剑）。任务 5、7 没开始。新流程是一个人直接做，不再每个任务派两个评审。
 
 **2026-12-09 T2 任务 5 验证过的（单元 t5，都在 `solostone-dev` 容器里）**：海中向导芬利爵士（`TSC_908`，战吼用手牌换牌库底：n = 手牌和牌库张数取小，牌库最底那张落到手牌最右边、手牌最右那张落到牌库最底下，实体原样搬，手多于牌库只换牌库里有的那些）和多米诺效应（`MIS_027`，目标先吃 2 点吃法强，两侧都有可选邻居时经引擎的挂起选择问玩家方向——`DecisionSpellTask` + `SelectEntityThenContinueTask`，配方键 `league/mis-027-domino/v1`，对局外面用 `Game.GetPendingDecisions`/`Game.TryAnswer` 回答；单侧邻居不弹选择直接连，孤零零只吃 2 点，死亡等整条链后统一结算）已实现并登记（`Sets/League/SirFinleySeaGuide.cs`、`DominoEffect.cs`、`LeagueCards.cs` 各加两行 register）。`--league-finley-domino-only` 通过：换 2 张前后牌库都是 5 张、实体号不变；手 4 牌库 2 时只换 2 张、手牌加牌库守恒 6；链伤 0,0,2,3,4 和 4,3,2,0,0；单随从只吃 2 且无挂起，双随从无提示直接连。`league-cards`、`league-facts`、`league-pool`（2023 past members、1915 implemented，加的是这两张）全部通过。写 proof 时踩到的：开局第一回合引擎必发 5 张抽牌（开场 3 + 回合开始 2，GameConfig 关不掉），proof 先把抽牌打出去再摆出战吼那一刻的盘面；`tests/league/GroupProofs.cs` 的 `--<名字>-only` 解析少减一个字符留了尾横线（2026-12-09 主干已修，proof 不带名字跑全量）。
 
