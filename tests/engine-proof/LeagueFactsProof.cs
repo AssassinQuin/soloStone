@@ -29,7 +29,7 @@ internal static class LeagueFactsProof
 
     private static void Registry()
     {
-        Core2026Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 413, "413 league cards in the file");
+        Core2026Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 415, "415 league cards in the file");
         Core2026Proof.Check(LeagueFacts.Patch.Overlay.Cards.Length == 41, "41 league patches in the file");
         foreach (var definition in LeagueFacts.Cards.Overlay.Cards)
         {

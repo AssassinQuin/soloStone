@@ -157,7 +157,8 @@ def main() -> int:
     ap.add_argument("--en", type=Path, default=source / "cards.en.json", help="同一来源的 enUS 卡表(取名字和文本)")
     ap.add_argument("--pool", type=Path, nargs="*", default=[root / "data" / "league" / "wild-meta-2026-12.json"],
                     help="对手池 JSON(可多个)")
-    ap.add_argument("--ids", type=Path, nargs="*", default=[], help="补充卡牌 ID 清单")
+    ap.add_argument("--ids", type=Path, nargs="*", default=[root / "facts" / "league" / "tokens.txt"],
+                    help="补充卡牌 ID 清单(默认 facts/league/tokens.txt, 有行为的卡用到的衍生物)")
     ap.add_argument("--facts", type=Path, default=root / "facts" / "violet-hold-2026-09.json",
                     help="引擎自带的定义文件; 给了才做数值校正")
     ap.add_argument("--out", type=Path, default=root / "facts" / "league" / "wild.json")
