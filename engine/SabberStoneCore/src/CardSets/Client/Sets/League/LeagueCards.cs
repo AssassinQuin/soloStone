@@ -22,6 +22,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(HandOfGuldan.DbfId, "BT_300", HandOfGuldan.Configure);
             register(WingWelding.DbfId, "TTN_463", WingWelding.Configure);
             register(FurnaceFuel.DbfId, "WW_441", FurnaceFuel.Configure);
+            register(SirFinleySeaGuide.DbfId, "TSC_908", SirFinleySeaGuide.Configure);
+            register(DominoEffect.DbfId, "MIS_027", DominoEffect.Configure);
             register(ElwynnBoar.DbfId, "SW_075", ElwynnBoar.Configure);
             register(SwordOfAThousandTruths.DbfId, "SW_075t", SwordOfAThousandTruths.Configure);
         }
