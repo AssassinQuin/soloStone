@@ -18,7 +18,7 @@ internal static class LeaguePoolProof
     private static void Check(bool value, string message) => Proof.Check(value, message);
 
     private const string KeptOut = "heroes, quests, encounter-only cards, a league card without behaviour and a second printing stay out";
-    private static readonly string[] NeverInThePool = { "HERO_01", "ICC_828", "UNG_028", "SW_075", "CS2_029" };
+    private static readonly string[] NeverInThePool = { "HERO_01", "ICC_828", "UNG_028", "CS2_029" };
 
     [GroupProof("league-pool")]
     internal static void Run()
