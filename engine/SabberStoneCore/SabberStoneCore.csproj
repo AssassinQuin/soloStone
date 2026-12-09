@@ -49,6 +49,10 @@
     <EmbeddedResource Include="resources\Data\LegacyGenerationV1.xml" LogicalName="SabberStoneCore.Resources.LegacyGenerationV1.xml" />
     <!-- CardDefs.xml and ClientOverlay.xml stay private inputs of tools/gen_card_facts.py; never embed them. -->
     <EmbeddedResource Include="..\..\facts\violet-hold-2026-09.json" LogicalName="SabberStoneCore.Resources.Facts.violet-hold-2026-09.json" />
+    <!-- Wild league cards, generated from the HearthstoneJSON card table by tools/gen_league_facts.py (facts/league/README.md).
+         Loader/LeagueFacts.cs reads them; CardLoader does not merge them yet. -->
+    <EmbeddedResource Include="..\..\facts\league\wild.json" LogicalName="SabberStoneCore.Resources.Facts.League.wild.json" />
+    <EmbeddedResource Include="..\..\facts\league\wild-patch.json" LogicalName="SabberStoneCore.Resources.Facts.League.wild-patch.json" />
     <InternalsVisibleTo Include="ClassicCards" />
     <InternalsVisibleTo Include="EngineProof" />
     <InternalsVisibleTo Include="HsSim" />

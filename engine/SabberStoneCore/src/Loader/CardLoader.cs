@@ -31,8 +31,11 @@ namespace SabberStoneCore.Loader
 		{
 			// Get definitions from the embedded per-meta card file
 			var cards = CardFacts.Embedded.Cards.Select(e => Build(e, overlay: false)).ToArray();
-            var embedded = ClientOverlay.AddTo(cards, ClientOverlay.Data);
-            var classic = ClassicMatchCatalog.Load();
+			var embedded = ClientOverlay.AddTo(cards, ClientOverlay.Data);
+			// The wild league definitions (Loader/LeagueFacts.cs) are not merged here yet: merging them needs a
+			// per-game switch that is still to be built, so that the shipped definitions, goldens and locale
+			// checks stay as they are.
+			var classic = ClassicMatchCatalog.Load();
             if (classic.Length == 0) return embedded;
             var known = embedded.ToDictionary(c => c.Id, StringComparer.Ordinal);
             foreach (var row in classic)
