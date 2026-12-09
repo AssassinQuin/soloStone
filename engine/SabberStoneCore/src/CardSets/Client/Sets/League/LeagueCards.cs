@@ -16,12 +16,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             registerId("LOOT_017", DarkPact.Configure);
             registerId("LOOT_417", Cataclysm.Configure);
 
-            // 联赛自己的卡和衍生。衍生没有行为，登记上只为标记它已实现。
+            // 联赛自己的卡和衍生。
             register(RitualOfDoom.DbfId, "Story_09_RitualofDoom", RitualOfDoom.Configure);
-            register(RitualOfDoom.DemonDbfId, RitualOfDoom.DemonId, card => card.Implemented = true);
+            register(RitualOfDoom.DemonDbfId, RitualOfDoom.DemonId, card => card.Implemented = true);   // 5/5 恶魔，没有行为
             register(HandOfGuldan.DbfId, "BT_300", HandOfGuldan.Configure);
             register(WingWelding.DbfId, "TTN_463", WingWelding.Configure);
             register(FurnaceFuel.DbfId, "WW_441", FurnaceFuel.Configure);
+            register(ElwynnBoar.DbfId, "SW_075", ElwynnBoar.Configure);
+            register(SwordOfAThousandTruths.DbfId, "SW_075t", SwordOfAThousandTruths.Configure);
         }
     }
 }
