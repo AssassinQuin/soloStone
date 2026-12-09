@@ -1,3 +1,4 @@
+using SabberStoneCore.CardSets.Client;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Loader;
@@ -37,7 +38,9 @@ internal static class LeagueFactsProof
             Core2026Proof.Check(card != null && card.AssetId == definition.DbfId && card.Name == definition.Name,
                 "league card is in the registry under its own id: " + definition.CardId);
             Core2026Proof.Check(card.ExcludeFromLegacyRandomPools, "league card stays out of the random pools: " + definition.CardId);
-            Core2026Proof.Check(!card.Implemented, "league card without a registered behaviour is not implemented: " + definition.CardId);
+            // 有登记行为的联赛卡才标成已实现：校正卡的行为经 RegisterId 记的是 id，联赛新卡和代币经 Register 记的是 dbfId。
+            bool registered = EffectModules.LeagueByCardId.Contains(definition.CardId) || EffectModules.ByDbfId.ContainsKey(definition.DbfId);
+            Core2026Proof.Check(card.Implemented == registered, "a league card is implemented exactly when a behaviour is registered: " + definition.CardId);
         }
         // 注册表里必须只有“上游来源的卡 + 联赛卡”。上游来源按文件和目录数，不写死总数：
         // 套件会提供经典卡目录的缓存，注册表因此比单独跑时多几张。
@@ -80,8 +83,13 @@ internal static class LeagueFactsProof
             foreach (var tag in patch.Entity.Tags)
                 if (tag.GameTag != GameTag.CARDNAME && tag.GameTag != GameTag.CARDTEXT && tag.GameTag != GameTag.CARD_SET)
                     Core2026Proof.Check(corrected[tag.GameTag] == (int)tag.TagValue, $"a correction carries tag {(int)tag.GameTag}: {id}");
-            Core2026Proof.Check(corrected.Power == shipped.Power && corrected.Implemented == shipped.Implemented,
-                "a correction keeps the shipped behaviour: " + id);
+            // 有联赛行为的校正卡（目前只有 LOOT_017）配了新的 Power，动不到注册表那张；其余仍共用原 Power。
+            if (id == "LOOT_017")
+                Core2026Proof.Check(!ReferenceEquals(corrected.Power, shipped.Power) && corrected.Implemented == shipped.Implemented,
+                    "the corrected card with a league behaviour carries its own Power: " + id);
+            else
+                Core2026Proof.Check(corrected.Power == shipped.Power && corrected.Implemented == shipped.Implemented,
+                    "a correction keeps the shipped behaviour: " + id);
             Core2026Proof.Check(ReferenceEquals(Cards.FromId(id), shipped), "the registry card is never corrected in place: " + id);
         }
         // 新卡在任何对局里就是它自己。

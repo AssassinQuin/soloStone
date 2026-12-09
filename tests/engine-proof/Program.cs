@@ -22,6 +22,7 @@ if (args.Contains("--card-facts-only")) { CardFactsProof.Run(); return; }
 if (args.Contains("--attack-trigger-cards-only")) { AttackTriggerSweepProof.PositiveControls(); return; }
 if (args.Contains("--attack-trigger-inventory-only")) { AttackTriggerSweepProof.Inventory(); return; }
 if (args.Contains("--core-card-proofs-only")) { Core2026Proof.CardProofs(); return; }
+if (args.Contains("--league-cards-only")) { LeagueCardsProof.Run(); return; }
 if (args.Contains("--wrathspike-only")) { StandardSetsProof.Run(selectedProofs: new Action[] { WrathspikeBruteProof.Run }); return; }
 if (args.Contains("--brawl-only")) { BrawlProof.Run(); return; }
 if (args.Contains("--classic-legacy-fixtures")) { WildSetsProof.RunClassic(); return; }
@@ -660,6 +661,7 @@ TokenMetadataProof.Run();
 CardFactsProof.RunWithoutClient();
 LeagueFactsProof.Run();
 LeaguePoolProof.Run();
+LeagueCardsProof.Run();
 CoreReprintsProof.Run();
 Core2026Proof.Run();
 ForcedAttackBudgetProof.Run();

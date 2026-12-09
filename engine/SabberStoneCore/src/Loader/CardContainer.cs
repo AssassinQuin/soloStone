@@ -77,6 +77,8 @@ namespace SabberStoneCore.Loader
             LegacyPoweredUpRules.Apply(Cards);
             ClassicMatchCatalog.Bind(Cards);
             LeagueFacts.Bind(Cards);
+            // 联赛卡的行为此刻才登记：校正版刚建好，配上去的新 Power 动不到注册表那张。
+            CardSets.Client.EffectModules.ApplyLeague(Cards);
             CardIdentity.Build(Cards.Values, Cards);
 		}
 
