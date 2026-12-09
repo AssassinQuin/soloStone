@@ -25,8 +25,9 @@ internal static class GroupProofs
             .OrderBy(entry => entry.Spec.Name, StringComparer.Ordinal)
             .Select(entry => (entry.Spec, Run: (Action)entry.Method.CreateDelegate(typeof(Action))))
             .ToArray();
-        var names = args.Where(arg => arg.EndsWith("-only", StringComparison.Ordinal))
-            .Select(arg => arg.Substring(2, arg.Length - 6)).ToArray();
+        // "--<name>-only": 去掉开头的 "--" 和结尾的 "-only"。
+        var names = args.Where(arg => arg.StartsWith("--", StringComparison.Ordinal) && arg.EndsWith("-only", StringComparison.Ordinal))
+            .Select(arg => arg.Substring(2, arg.Length - 7)).ToArray();
         foreach (string name in names)
         {
             if (entries.All(entry => entry.Item1.Name != name))
