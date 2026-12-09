@@ -16,7 +16,7 @@
 1. `git clone https://github.com/AssassinQuin/soloStone.git`，进入目录，确认 `git log` 里能看到本文件。
 2. .NET SDK：`global.json` 锁定 10.0.402，并且不许换到别的版本，所以必须装同版本；`dotnet --version` 要报 10.0.402。
 3. Python 3.11，再装 `pip install -r tools/league/requirements.txt`（只有 `hearthstone` 一个依赖）。
-4. 自检：`python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`，应报 `Ran 23 tests ... OK`。
+4. 自检：`python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`，应报 `Ran 26 tests ... OK`。
 5. 读本文件，再读根目录 `AGENTS.md`。上游的规矩继续有效，只有分支例外：本仓库直接在 `main` 上做。
 
 **远程与同步**
@@ -31,7 +31,10 @@
 |---|---|
 | 引擎编译（Release，警告当错误） | `dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release` |
 | 联赛工具的单测 | `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"` |
+| 覆盖量具（先编译引擎，输出目录自己建，别放进仓库） | `dotnet run -c Release --project tools/league/coverage/cardcov.csproj -- data/league/wild-meta-2026-12.json <目录>/cards.tsv <目录>/decks.tsv`，然后 `python -I -B tools/league/coverage/analyze.py <目录>`、`python -I -B tools/league/coverage/batches.py <目录>` |
+| 宿主机不装 SDK：在容器里编译（镜像 `solostone-dev` 自带 SDK 10.0.402、Python、mono，和 CI 同一套） | 建一次：`docker build --build-arg REGISTRY=mcr.dockerproxy.net -t solostone-dev .`。跑：仓库只读挂到 `/src`，拷进容器再编译，宿主机上不留任何产物<br>`docker run --rm -i -v "$PWD":/src:ro solostone-dev bash -c 'cd /work && tar -C /src -cf - engine tools data facts global.json | tar -xf - && dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release'`。要留输出（量具的表格）再挂一个可写目录，比如 `-v "$OUT":/out`，把输出路径写成 `/out/...` |
 | 生成联赛卡牌定义 | `python tools/gen_league_facts.py` |
+| 宿主机不装 SDK：在容器里跑套件（`run.py` 只在全部跑完后打印汇总，单个套件的日志在 `<产物目录>/logs/<套件>.log`） | `docker run --rm -v "$PWD":/src:ro -v solostone-work:/work solostone-dev bash -c 'cd /work && git -C /src ls-files -co --exclude-standard -z | tar -C /src --null -T - -cf - | tar -xf - && python3 tests/run.py --suite engine-proof --suite cards'`。命名的卷 `solostone-work` 留着编译产物，下次是增量编译 |
 | 刷新卡表（联网） | `python tools/league/fetch_cards.py` |
 | 重建对手池（联网，抓 HSMonk） | `python tools/league/fetch_pool.py` |
 | 上游全量测试（约 45 分钟） | `python tests/run.py --ci` |
@@ -66,7 +69,7 @@
 
 ## 2. 现状（2026-12-09）
 
-**基线**：本仓库从上游 `61b2a42`（SoloStone 0.6.0）开始。改动之前跑过上游测试，23 个核心套件全部通过（从 `classic-cards` 到 `fuzz`），`launcher` 及其后的套件没有跑完。上游 `main` 在 2026-12-09 已经前进到 `369ea43`，还没合并。
+**基线**：本仓库从上游 `61b2a42`（SoloStone 0.6.0）开始。改动之前跑过上游测试，23 个核心套件全部通过（从 `classic-cards` 到 `fuzz`），`launcher` 及其后的套件没有跑完。上游 `main` 在 2026-12-09 已经前进到 `369ea43`，没有合并；负责人当天定了以后不合（见第 9 节）。
 
 **已经保存进仓库的**
 
@@ -77,21 +80,34 @@
 | 卡表（中文取数值，英文取名字和文本） | `facts/league/source/` | 2026-12-08 下载的那一份 |
 | 对手池（32 个原型、205 套牌表） | `data/league/wild-meta-2026-12.json` | schema 2，0 个未映射的 dbfId |
 | 卡表加载与下载、卡组代码解码、HSMonk 抓取 | `tools/league/`（`cards.py`、`deckcode.py`、`metapool.py`、`fetch_cards.py`、`fetch_pool.py`） | 从另一个工程迁入并改成独立运行 |
-| 上面这些的单测 | `tests/league-tools/` | 23 个用例通过 |
-| 引擎读取联赛定义的草稿 | `engine/SabberStoneCore/src/Loader/LeagueFacts.cs`，两个文件已在 `.csproj` 里嵌入 | 编译通过，但 `CardLoader` 还没有合并它（见 M1） |
-| 覆盖量具（查对手池每张卡引擎有没有实现） | `tools/league/coverage/` | 原样迁入，还不能用：读的还是对手池旧字段，见 M0 |
+| 上面这些的单测，加量具汇总脚本的回归用例 | `tests/league-tools/` | 26 个用例通过 |
+| 引擎加载联赛卡 | `engine/SabberStoneCore/src/Loader/LeagueFacts.cs`、`Loader/MatchDefinitions.cs`、`GameConfig.WildLeague`、`tests/engine-proof/LeagueFactsProof.cs` | 完成（T1，2026-12-09）：413 张新卡在注册表里，不进任何池；41 张校正卡只在 `WildLeague = true` 的对局里生效。行为登记挪到 T2（见 M1 第 4 项） |
+| 覆盖量具（查对手池每张卡引擎有没有实现） | `tools/league/coverage/` | 能用了（T0，2026-12-09）：读 schema 2 的 `hero_ids`、`sideboard` 和近似原型的 `card_ids`，缺卡清单按卡牌 ID。在本仓库的对手池上复测，数字与第 3 节一致 |
 
 **这次提交验证过的**：引擎 Release 编译通过；联赛工具 23 个单测通过；`python tools/gen_league_facts.py` 用仓库里的卡表生成出的两份文件与仓库里的逐字节相同；仓库扫描通过。
 
-**没有验证的**：上游的全量测试没有在这次提交的状态下重跑。引擎只多了一个没人调用的类和两个嵌入资源，按理不影响行为。GitHub Actions 会在每次推送到 `main` 后自动跑上游的全量测试和扫描，结果看仓库的 Actions 页面。`fetch_cards.py` 和 `fetch_pool.py` 这两个命令行入口没有联网跑过，它们调用的函数有单测。
+**2026-12-09 T0 验证过的**：引擎 Release 编译通过（0 错误）；联赛工具 26 个单测通过，其中 3 个是新加的量具回归用例（`tests/league-tools/test_coverage.py`，用两张同名的卡证明缺卡按 ID 不按名字）；量具在对手池上跑通，`analyze.py` 报 `cards=690 decklist=579 impl=223 unimpl=7 absent=349`、`decks=209 playable=0 blocked=205 approx=4`，与第 3 节一致；仓库扫描通过。`batches.py` 在真实池上跑通了，但它的“覆盖够了就停”没有生效，见第 10 节。`drift.py`、`mechanics.py` 没动也没跑：它们要另一份 hsdata 的定义文件，而卡牌数据来源已定为卡表。
 
-**还没做的**：M1 到 M5 全部没开始，见第 8 节。
+**2026-12-09 在 Docker 里复现的**：仓库根目录的 `Dockerfile` 建出 `solostone-dev`（Ubuntu 24.04，SDK 10.0.402，Python 3.12.3，mono 6.8），宿主机上不装 SDK、不留编译产物。容器里引擎 Release 编译通过（0 警告 0 错误，25–33 秒）；量具输出的 `cards.tsv`、`decks.tsv`、`meta.tsv`、`report.txt`、`batches.txt` 五个文件与宿主机那次的逐字节相同；26 个单测通过（依赖从官方 PyPI 装，清华源在容器里返回 403）；仓库扫描通过。拉基础镜像只有 `mcr.dockerproxy.net`（2026-12-09 实测 0.4–3 MB/s，波动很大，那次实际用了 442 秒）和 `mcr.m.daocloud.io`（0.3 MB/s）两个代理可用；Docker 的 `registry-mirrors` 和 VPN 对微软的镜像仓库都不起作用（VPN 下也是 0.1 MB/s）。`Dockerfile` 改动后，基础镜像和已通过的那几步走缓存，不用重拉。**容器里没验证的**：挂载目录的读写速度（影响以后自对弈的吞吐，T3 开工前要测）；`tests/run.py` 整套没在容器里跑过；`fx-harmony` 套件只装了 mono，没跑。
+
+**2026-12-09 T1 验证过的（都在 `solostone-dev` 容器里）**：
+
+- 引擎 Release 编译通过。新 proof `--league-facts-only` 通过，在 `engine-proof` 套件的默认流程里也跑到并通过（日志里 `PASS league facts: 413 league cards in the registry and in no pool, 41 corrections only in league games`）。反向验证：把 `Entity.FromCard` 里的解析去掉后，proof 报 `a league game deals the corrected FP1_025`，加回去后通过。
+- 套件（改动前后各跑一遍）：`engine-proof`、`classic-cards`、`cards`、`goldens`、`launcher`、`progression`、`parallel-groups`、`npc-world`、`facts-drift` 共 9 个全部通过。改动前 `engine-proof` 是失败的（见下），其余 8 个改动前就通过。
+- 改动前 `engine-proof` 就失败：`ReprintIdentitySourceCheck` 指到 `Loader/LeagueFacts.cs` 的 `shipped.AssetId != patch.DbfId`，整个套件在那里中止。这是提交 `4dbf406` 留下的，不是 T1 造成的。T1 把这一处登记进 `Allow`（校正行必须点名它校正的那个版本），套件才第一次在这个分支上跑到底。
+- 上游 10713 张卡逐字段对比：改动前后各导出一次注册表（每张卡的全部字段，含行为委托和标签，用反射导出后取 SHA-256），10713 张一张不少、哈希全部相同；多出来的正好是 `wild.json` 里的 413 张（注册表共 11126 张，不含经典卡目录的缓存）。
+- 仓库扫描：通过。
+
+**没有验证的**：上游 23 个核心套件里这次只跑了上面 9 个，其余 14 个（`fair-packs` 到 `fuzz`）还没有在这个状态下跑完，结果出来后补记在这里；要客户端的套件和 `fx-harmony` 没跑。GitHub Actions 会在每次推送到 `main` 后自动跑上游的全量测试和扫描，结果看仓库的 Actions 页面。`fetch_cards.py` 和 `fetch_pool.py` 这两个命令行入口没有联网跑过，它们调用的函数有单测。
+
+**还没做的**：M1 剩下行为登记一项（挪到 T2）；狂野池是空的（T1b）；M2 到 M5 没开始，见第 8 节。
 
 ## 3. 实测数据（2026-12-08，用引擎的卡牌注册表实测）
 
 - **对手池**：HSMonk 狂野，钻石到传说，近 7 天，原型总表更新于 2026-12-08，共 314,892 局。32 个原型占全场 74.6%（猎人只有 2 个原型）。205 套带卡组代码的牌表。4 个原型没有成型牌表，用详情页的卡牌清单近似：Cta Paladin、XL HL Leoroxx Hunter、Ohn'ahra Big Shaman、Big Shaman。
 - **卡牌缺口**：205 套牌表共 579 张不同的卡。引擎已实现 223 张，有定义没有行为的 7 张（`ULD_726`、`DRG_056`、`DRG_024`、`DRG_204`、`ULD_286`、`ULD_717`、`DRG_071`），连定义都没有的 349 张。所以现在没有一套牌表能直接开打。连副牌组和近似卡池一起算，共 690 个不同的 ID，引擎缺 413 个。
 - **引擎的覆盖范围**：2019 年及以前的扩展包全部实现了，2025 到 2026 年的扩展包也实现了，缺的是 2020 到 2024 年。
+- **量具复测（2026-12-09，T0）**：上面 579 张的数字全部复现。全池 690 个 ID 里，已实现 268，有定义没行为 9（牌表里 7 张，副牌组里另有 `DRG_082`、`ULD_156`），连定义都没有 413。所以要补的卡是 422 张，“缺 413”只是其中连定义都没有的那部分。补卡分批：28 个有成型牌表的原型各做主版本要 315 张，每个原型最多做 3 个版本 345 张，205 个版本全做 374 张。野猪术对局数最多的主版本缺 8 张：`BAR_910`、`BT_300`、`SW_075`、`Story_09_RitualofDoom`、`TSC_908`、`TTN_463`、`WW_092`、`WW_441`。4 个近似原型共缺 91 张。引擎注册表里有 2 个 dbfId 重复，没有影响这次的查询，原因没查。
 - **数值过期的已实现卡**：41 张，其中 32 张的效果文本也有实质变化，脚本要人工复核。数值变化的例子（引擎的旧值到卡表的现行值）：`EX1_007` Acolyte of Pain 3 到 4 血；`FP1_025` Reincarnate 2 到 1 费；`AT_053` Ancestral Knowledge 超载 2 到 1；`AT_063` Acidmaw 7 到 3 费；`KAR_061` The Curator 7 到 5 费；`LOOT_417` Cataclysm 4 到 5 费，并且只弃 2 张牌；`CS2_103` Charge 1 到 3 费，并且加 2 攻；`EX1_606` Shield Block 3 到 2 费；`CS2_013` Wild Growth 3 到 2 费；`LOOT_017` Dark Pact 回血 4 到 8。
 - **负责人用的野猪术**：对手池里 `boarlock` 原型下 deck_id 为 `db69f7397791` 的版本（Boarlock with Chronoclaws and Chamber of Viscidus，占该原型 13.1%）。它缺 9 张：
   - `Story_09_RitualofDoom` 末日仪式（衍生 `CS3_002t`）
@@ -103,7 +119,7 @@
   - `MIS_027` 多米诺效应
   - `TTN_463` 飞翼焊装
   - `BT_300` 古尔丹之手
-- **引擎的机制支持**：已有规则类的有可交易、潜探、基尔丹、流放、注能、任务线、地标、秘密、巨型、转生、死骑符文和尸体、40 张牌组。还没有的有灌注、锻造、挖掘、法术迸发、狂乱、终场、快枪、荣誉击杀、星舰、迷你化、法力饥渴、通用泰坦技能（只有 `BE_784` 一张专用实现）、通用副牌组（只有 `JAIL_397` 一格和 `JAIL_831` 三格）。
+- **引擎的机制支持**：已有规则类的有可交易、潜探、基尔丹、流放、注能、任务线、地标、秘密、巨型、转生、死骑符文和尸体、40 张牌组。灌注有通用的规则类 `Actions/ImbueRules.cs`（2026-12-09 更正，之前写的是“还没有”；它覆盖到哪一步没有核实）。还没有的有锻造、挖掘、法术迸发、狂乱、终场、快枪、荣誉击杀、星舰、迷你化、法力饥渴、通用泰坦技能（只有 `BE_784` 一张专用实现）、通用副牌组（只有 `JAIL_397` 一格和 `JAIL_831` 三格）。
 
 ## 4. 为什么这样设计
 
@@ -145,13 +161,16 @@
 - **卡组代码格式**：保留字节 0、版本 1、格式、英雄、单张、双张、多张，然后 1 字节标记有没有副牌组；有的话依次是单张、双张、多张三段，每段里是（卡、拥有者）。解码结果是 `(卡 dbfId, 张数, 拥有者 dbfId)`。
 - **HSMonk**：牌表编号固定 12 位十六进制。页面数据块里一副牌的代码后面直接跟着下一行的行号，正则不能把它吃进去。同一副牌会出现在多档榜单里，按卡组代码去重。行标题比代码里的名字多“with 某某牌”的后缀，按名字配对。匿名最多看 5 页，按职业筛选要登录。请求时要带上 gzip（一页 1.6 MB，不压缩 14 到 21 秒，压缩后 3 到 4 秒）。
 - **遍历全部卡的 proof**：加卡之后要跑 `CardPowerWiringProof`、`CrossClassPlayabilityProof`、`ChooseOneElusiveProof`、`HistoryMaterializationProof`、`AzalinaDeckSizeProof`（带标签 997 的收藏卡必须与 `plugin/LocalDecks.cs` 的 `VendorDeckSizes` 一致）、`ClassHeroesProof`、`tests/progression/ArenaChecks.cs`。
+- **仓库扫描要在没编译过的副本里跑**：在编译过的目录里跑，`--skip-git` 会让它连 `obj/`、`bin/` 一起扫，报出一串编译产物里的路径和二进制（2026-12-09 在容器里踩到，退出码 1）。换一个干净的副本再跑就是 0 条。
+- **`engine-proof` 整套要 12 分钟左右**（2026-12-09 在容器里实测 705 秒）：某个 proof 失败时套件当场中止，所以“114 秒跑完”其实是失败退出，不是跑完了。改了引擎之后给它留够时间。
+- **加卡会动两个数**：`ReprintIdentitySourceCheck` 不许核心代码里直接比较卡的 ID 或 dbfId，确有需要的要登记进它的 `Allow` 并写原因；`CoreCouplingSourceCheck` 数核心代码里的卡牌 ID 字面量，上限写死在 `CardIdLimit`（T1 后是 1394），卡表变大后原本查无此卡的字符串会突然算成卡牌 ID。
 - **中文输出**：Windows 上有些终端会把工具的中文输出显示成乱码，需要时把输出写进文件再看。
 
 ## 8. 任务清单
 
 状态只有三种：没开始、进行中、完成。没有负责人点头不要开工。
 
-### M0 迁移脚本和数据（进行中，剩三项）
+### M0 迁移脚本和数据（进行中，剩一项）
 
 - [x] 卡表的下载和精简、卡牌字典（`tools/league/cards.py`）
 - [x] 卡组代码按 ID 解码（`tools/league/deckcode.py`）
@@ -159,18 +178,18 @@
 - [x] 对手池落库（`data/league/wild-meta-2026-12.json`）
 - [x] 卡牌定义生成器（`tools/gen_league_facts.py`）和生成的两份定义
 - [x] 单测（`tests/league-tools/`，23 个）
-- [ ] 把 `tools/league/coverage/` 改到能用的状态：`Program.cs`、`analyze.py`、`batches.py` 还在读对手池的旧字段（`heroes`、`cards`），缺卡清单还按中文名做键；要改成读 `hero_ids`、`sideboard`、`card_ids`，输出按卡牌 ID。
+- [x] 把 `tools/league/coverage/` 改到能用的状态（T0，2026-12-09 完成）：`Program.cs`、`analyze.py`、`batches.py` 改读 `hero_ids`、`sideboard` 和近似原型的 `card_ids`，缺卡清单按卡牌 ID；环境总局数由 `Program.cs` 写进 `meta.tsv`，不再写死在脚本里。
 - [ ] 决定要不要把 `league-tools` 接进 `tests/run.py` 和 CI（接进去就要给 CI 装 `hearthstone` 包）。
-- [ ] 决定要不要合并上游的新提交（`369ea43` 起）。
+- [x] 决定要不要合并上游的新提交（`369ea43` 起）：不合。负责人 2026-12-09 定，这个分支以后全是自己的开发。
 
-### M1 引擎加载联赛卡（没开始）
+### M1 引擎加载联赛卡（完成，T1，2026-12-09；行为登记一项挪到 T2）
 
-- [ ] 把 `LeagueFacts.cs` 的 `Apply` 拆开：413 张新卡进卡表并设 `ExcludeFromLegacyRandomPools = true`；41 张校正卡放进按对局生效的查找表。
-- [ ] `GameConfig` 加一个开关（比如 `WildLeague`），并让 `Game` 和 `CloneForSimulation` 带上它。
-- [ ] 在 `ClassicMatchCatalog.Resolve` 的四个调用点旁边接上 `LeagueFacts.Resolve(game, card)`，保留原卡自己的标签 183。
-- [ ] `EffectModules.Apply` 加 `RegisterId`，新建 `Sets/League/LeagueCards.cs`。校正卡如果效果也变了，行为脚本同样要按对局生效。
-- [ ] 写 `tests/engine-proof/LeagueFactsProof.cs`：每个 ID 都能查到且编号、名字对得上；没登记行为的新卡 `Implemented == false`；开关关着时引擎的卡表和上游完全一样。
-- [ ] 验证：Release 编译、第 7 节列的遍历类 proof、`cards`、`goldens`、`launcher` 套件、仓库扫描。
+- [x] 413 张新卡进卡表并设 `ExcludeFromLegacyRandomPools = true`（`LeagueFacts.AddTo`，由 `CardLoader.Load` 调用）；41 张校正卡放进按对局生效的查找表（`LeagueFacts.Bind`、`LeagueFacts.Resolve`）。
+- [x] `GameConfig.WildLeague`（默认 `false`），`Game.WildLeague` 只读；`GameConfig.Clone()` 是逐字段复制，克隆对局自动带上，`LeagueFactsProof` 里有检查。
+- [x] 四个调用点统一改成 `MatchDefinitions.Resolve(game, card)`（`Loader/MatchDefinitions.cs`），它先走 `ClassicMatchCatalog.Resolve` 再走 `LeagueFacts.Resolve`。没有在四处各写一遍两个调用。校正卡保留原卡自己的标签 183。
+- [ ] `EffectModules.Apply` 加 `RegisterId`，新建 `Sets/League/LeagueCards.cs`；校正卡如果效果也变了，行为脚本同样要按对局生效。**挪到 T2 的第一张卡一起做**：T1 里没有任何联赛行为可登记，做了也没法测。
+- [x] `tests/engine-proof/LeagueFactsProof.cs`：每个 ID 都能查到且编号、名字对得上；没登记行为的新卡 `Implemented == false`；新卡不在 `Cards` 的任何池里；校正只在开关打开时生效，注册表里的那张从不被改；开关关着时上游每一张卡逐字段不变（见第 2 节）。
+- [x] 验证：Release 编译、`engine-proof` 整套（第 7 节的遍历类 proof 都在里面）、`cards`、`goldens`、`launcher` 套件、仓库扫描，结果见第 2 节。
 
 ### M2 野猪术本体与全链路（没开始）
 
@@ -183,7 +202,7 @@
 
 ### M3 补齐 32 个对手原型（没开始）
 
-- [ ] 给 7 张有定义没行为的卡补行为：`ULD_726`、`DRG_056`、`DRG_024`、`DRG_204`、`ULD_286`、`ULD_717`、`DRG_071`。
+- [ ] 给有定义没行为的 9 张卡补行为：`ULD_726`、`DRG_056`、`DRG_024`、`DRG_204`、`ULD_286`、`ULD_717`、`DRG_071`，以及副牌组里的 `DRG_082`、`ULD_156`（后两张是 T0 复测新发现的）。
 - [ ] 每个原型最常见版本的缺卡（约 300 张）。
 - [ ] 其余版本、副牌组和近似卡池里的卡（累计 356 张牌表缺卡，最多到 413 张）。
 - [ ] 牌表用到的引擎级机制：通用副牌组（`TOY_330` 奇利亚斯、`ETC_080` 乐队经理）、雷纳索尔王子（`REV_018`，40 张牌组和 40 血）、灌注、锻造、挖掘、法术迸发、狂乱、终场、快枪、荣誉击杀、星舰、迷你化、法力饥渴、通用泰坦技能。
@@ -207,6 +226,52 @@
 
 ## 9. 等负责人决定
 
-- M0 剩下的三项（见第 8 节）。
+- M0 剩下的一项：要不要把 `league-tools` 接进 `tests/run.py` 和 CI（接进去就要给 CI 装 `hearthstone` 包）。
+- 2026-12-09 已定：子任务分解见第 10 节；T0、T1 已完成，下一步是 T1b 狂野池。
+- 2026-12-09 已定：不合并上游的新提交，这个分支以后全是负责人自己的开发。
+- 2026-12-09 已定：狂野随机池和发现池收全部已实现的狂野卡（标准池之外，2014–2019 的旧狂野卡和 2020–2024 的联赛新卡，只要可收集且已有行为就进池）。已知代价：旧卡的实现质量参差，发现出来可能有错，边打边修。
 - M5 的交付形态。
 - 仓库现在是公开的，里面有暴雪卡牌数据（和上游的做法一样），从另一个工程迁来的脚本也随本仓库按 AGPL 发布。想改成私有，在 GitHub 的仓库设置里改。
+
+## 10. 子任务分解（2026-12-09 负责人点头）
+
+完成只有一种判法：本节的验证命令跑出本节写的数字，并记进第 2 节。没有“看起来好了”。
+
+| 子任务 | 对应 | 内容 | 达成条件 | 怎么判断 |
+|---|---|---|---|---|
+| T0 修好覆盖量具 | M0 | `tools/league/coverage/` 的 `Program.cs`、`analyze.py`、`batches.py` 改读 schema 2（`hero_ids`、`sideboard`、近似原型的 `card_ids`），缺卡清单按卡牌 ID | 在 `wild-meta-2026-12.json` 上跑通，数字与第 3 节一致：205 套牌表共 579 张卡，223 已实现、7 张有定义没行为、349 张没有；全池 690 个 ID，缺 413；4 个近似原型计入 | 量具输出逐项对数；`tests/league-tools` 全过，含新增的回归用例 |
+| T1 引擎加载联赛卡 | M1 | 第 8 节 M1 原样（行为登记挪到 T2） | 第 8 节 M1 的验证全部通过 | proof、套件、编译、仓库扫描 |
+| T1b 狂野随机池和发现池 | 无（T1 做完时发现的缺口） | 联赛对局里“随机”“发现”“生成”的候选池从只有标准卡变成整个狂野池：新建联赛清单（标准清单加自动生成的狂野卡），`Game.StartGame` 在 `WildLeague` 对局里用它，补上空着的 `WildExtra`，`OfflineCardPools` 按狂野范围取候选，快照校验认这个清单 | 联赛对局里发现亡语、战吼、海盗等能发现到旧狂野卡和已有行为的联赛卡，衍生牌仍然不进池；不开开关的对局候选与现在逐张相同；钉着池成员的 proof 全过 | 每种池各一条 proof（按卡牌 ID 断言）；现有套件 |
+| T2 野猪术可玩 | M2 前两项 | 9 张卡和 2 个衍生，加 3 张效果变了的旧卡 | 牌表 `db69f7397791` 能加载；固定种子镜像自对弈 100 局 0 异常 | 每张卡的 proof；跑局的退出码 |
+| T3 轨迹采集 | M2 第三项 | `sim/League`：每步的可见局面、合法动作、选的动作、胜负，写成带版本号的轨迹文件 | 1000 局的文件全部被训练侧解析器接受 | 解析校验报告 0 错误，坏文件必须报出来 |
+| T4 训练管线 | M2 第四项、M4 | 行为克隆，然后 PPO 加 V-trace；快照池、剥削者、晋升门、可续跑 | 崩溃后能从落盘状态恢复；晋升门是换边配对胜率超过 55% 并且留出的种子复测通过 | 晋升门写成代码阈值；评估脚本出胜率表 |
+| T5 ONNX 接回引擎 | M2 后两项 | 导出 ONNX，C# 推理，接 `plugin/Npc/BrainOptions.cs` 的 `Value` 槽 | Python 与 C# 对同一局面推理结果一致；每回合 1.5 秒内 | 双端对拍测试；延迟基准 |
+| T6 补齐 32 个原型 | M3 | 第 8 节 M3 原样 | 第 8 节 M3 的出口条件 | 量具报告；循环赛汇总 |
+| T7 交付军师 | M5 | 第 8 节 M5 原样 | 真实对局日志回放对账通过；1.5 秒内 | 对账脚本的偏差输出；延迟基准 |
+
+顺序：T0、T1、T1b、T2、T3、T4、T5、T7 依次做；T6 和 T3、T4 的行为克隆段并行，T4 的联赛段要等 T6。每个子任务开工前先把本节展开成带测试的细计划。
+
+**定下的做法**
+
+- 建议来源做成可替换的接口，先挂引擎现成的束搜索当第一版军师，网络训好再换。交付、对账、延迟这些框架不用等训练。
+- 野猪术镜像先行，不等 413 张卡补齐。高方差的卡先写近似版，登记在 `docs/CARD_FIDELITY.md`。
+- 老师带随机性：束搜索是确定性的，同一局面只教一招，行为克隆会学成死板套路。生成数据时在候选里按分数加权抽。
+- 特征编码单独成一层，只含看得见的信息；Python 和 C# 共用同一份带版本号的输入输出约定，用双端对拍测试防两边走样。
+- 轨迹文件带版本号，旧版本明确报错，不猜着读。
+
+**可选的增强，等 T4 做到那里再定**
+
+- 训练时给网络看一部分额外信息（比如对手手牌），逐步撤掉；推理时仍然只用看得见的信息。这是 Suphx 的做法，不违反“输入只给玩家看得见的信息”。
+- 行为克隆的结果明显弱于老师时，在进 PPO 之前先用离线强化学习（IQL 或 CQL）过渡。
+
+**顺带发现的风险**
+
+- 联赛工具的单测不在 CI 里。
+- 自对弈的吞吐从没量过，T3 之前加一个 10 分钟的基准。
+- 对手池只覆盖环境的 74.6%，只有一个来源；4 个原型只有近似卡池，胜率对账时对它们的预期要放宽。
+- 卡表是 2026-12-08 的快照，平衡补丁后会过期，用 `fetch_cards.py` 刷新。
+- `batches.py` 的“覆盖够了就停”没有生效：它拿覆盖比例去比 9.0，永远不成立，所以 B 档总是做满 3 个版本。本意可能是 90%（0.9），没有改，等负责人定；改成 0.9 后 B、C 两档的张数会变少。
+- **狂野池是空的（T1b 要补的）**：引擎的随机和发现池都读对局的 `OfflinePoolManifest`，狂野格式的扩展口 `WildExtra` 返回的是空列表，现代脚本发现只看 `manifest.Standard` 和 `manifest.Past`。所以联赛对局里“发现亡语”“发现海盗”发现的永远只有标准卡。负责人 2026-12-09 说这是高优先级。
+- 补一张联赛卡的行为，这张卡就自动成为发现候选。所以实现错了的卡不只自己错，还会被别的卡发现出来。
+- `WildLeague` 和 `FormatType` 之间没有约束（比如 `FT_STANDARD` 加 `WildLeague = true` 也能开局），现在靠调用方自己配对。
+- 校正卡只改数值和文本，不改效果；而且按精确 ID 解析，同一张卡的重印版本不会被校正。
