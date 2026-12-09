@@ -1,0 +1,3 @@
+# Python packages of the Wild league tools (tools/league, tools/gen_league_facts.py, tests/league-tools)
+#   pip install -r tools/league/requirements.txt
+hearthstone==9.20.12

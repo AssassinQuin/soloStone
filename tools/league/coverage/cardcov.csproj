@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 一次性量具: 引擎卡牌注册表里, 对手池每张卡有没有实现。先构建引擎, 再运行本目录的 analyze.py。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EngineDll>$(MSBuildThisFileDirectory)..\..\..\engine\SabberStoneCore\bin\Release\net10.0\SabberStoneCore.dll</EngineDll>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="SabberStoneCore">
+      <HintPath>$(EngineDll)</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>
