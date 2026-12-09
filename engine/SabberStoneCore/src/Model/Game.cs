@@ -202,6 +202,9 @@ namespace SabberStoneCore.Model
 		/// <value><see cref="FormatType"/></value>
 		public FormatType FormatType => _gameConfig.FormatType;
 
+		/// <summary>这局是不是狂野联赛对局：是的话，校正卡用现在的数值（见 <see cref="Loader.LeagueFacts"/>）。</summary>
+		public bool WildLeague => _gameConfig.WildLeague;
+
 		///// <summary>Gets a value indicating whether this <see cref="Game"/> is intended to split.
 		///// When TRUE, the game WILL SPLIT ITSELF when <see cref="Splits"/> contains games derived
 		///// from this one with different random outcomes.

@@ -18,9 +18,11 @@ ever sees them:
 Schema version 1, the row format of the shipped file's overlay rows, `meta` = `league-wild`. `overlay.sourceBuild`
 names the source and `overlay.exportSha256` is the SHA-256 of the Chinese table.
 
-Status (2026-12-09): the engine embeds both files and `LeagueFacts` reads them, but `CardLoader` does not merge
-them yet. That needs a per-game switch, so the shipped definitions, goldens and locale checks stay as they are;
-see [docs/WILD_LEAGUE_TRACKER.md](../../docs/WILD_LEAGUE_TRACKER.md), milestone M1.
+Status (2026-12-09): the engine loads both files (`LeagueFacts`, called from `CardLoader.Load`). The 413 new cards are
+in the registry with no behaviour and in no pool. The 41 corrections only apply to games started with
+`GameConfig.WildLeague = true`; the shipped definitions, goldens and locale checks stay as they are, and with the
+switch off every upstream card is unchanged. `LeagueFactsProof` (`tests/engine-proof`) checks both. Behaviour for
+these cards is not registered yet; see [docs/WILD_LEAGUE_TRACKER.md](../../docs/WILD_LEAGUE_TRACKER.md), milestone M1.
 
 Regenerate (the committed tables reproduce the committed files byte for byte):
 

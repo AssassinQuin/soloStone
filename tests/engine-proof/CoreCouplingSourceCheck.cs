@@ -4,7 +4,9 @@ using SabberStoneCore.Model;
 internal static class CoreCouplingSourceCheck
 {
     // Re-baselined on main after Classic mode, #396, #391, and #395's legacy death snapshot aliases in ContinuationRegistry (+3).
-    private const int CardIdLimit = 1391;
+    // 2026-12-09 再加 3（1391 → 1394）：联赛卡进卡表后，Loader/AssembleCatalog.cs 里原本就有、但卡表里查无此卡的
+    // 三个 ID（SCH_713、SW_072、WC_701）成了真的卡牌 ID。代码没有变，只是目录变大了。
+    private const int CardIdLimit = 1394;
     private const int ClientSetReferenceLimit = 38;
     private static readonly Regex ClientSetReference = new(@"\bCardSets\s*\.\s*Client\s*\.\s*Sets\s*[.;]");
 

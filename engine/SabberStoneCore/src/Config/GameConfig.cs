@@ -122,6 +122,13 @@ namespace SabberStoneCore.Config
 		public FormatType FormatType { get; set; } = FormatType.FT_STANDARD;
 
 		/// <summary>
+		/// 这局是不是狂野联赛对局：是的话，自带卡牌文件冻结之后印出来数值变过的卡
+		/// （见 <see cref="Loader.LeagueFacts"/>）用现在的数值；不是的话，每张卡都用自带的定义。
+		/// </summary>
+		/// <value>联赛校正生效为 <c>true</c>；否则为 <c>false</c>。</value>
+		public bool WildLeague { get; set; } = false;
+
+		/// <summary>
 		/// Gets or sets the deck of the player with index 1.</summary>
 		/// <value><see cref="List{Card}"/></value>
 		public List<Card> Player1Deck { get; set; } = null;

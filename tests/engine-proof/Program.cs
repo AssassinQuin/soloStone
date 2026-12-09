@@ -658,6 +658,7 @@ DeathKnightRulesProof.Run();
 CorpseProof.Run();
 TokenMetadataProof.Run();
 CardFactsProof.RunWithoutClient();
+LeagueFactsProof.Run();
 CoreReprintsProof.Run();
 Core2026Proof.Run();
 ForcedAttackBudgetProof.Run();

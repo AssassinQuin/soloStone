@@ -8,10 +8,10 @@ using SabberStoneCore.Model;
 namespace SabberStoneCore.Loader
 {
     /// <summary>
-    /// Wild league cards, merged after the shipped card file. Their definitions come from the hs_game_bot card
-    /// table through tools/gen_league_facts.py (facts/league/README.md): wild.json holds cards the shipped file
-    /// does not have, wild-patch.json holds cards whose printed values differ there. The shipped file stays
-    /// frozen; a corrected card keeps its id, its scripted behaviour and every tag the card table does not carry.
+    /// 狂野联赛的卡，在自带的卡牌文件之后读入。定义来自 hs_game_bot 的卡表，由 tools/gen_league_facts.py 生成
+    /// （见 facts/league/README.md）：wild.json 是自带文件里没有的卡，wild-patch.json 是印出来数值不一样的卡。
+    /// 自带文件保持冻结：新卡和别的卡一样进注册表；校正卡保留原来的 ID、写好的行为和卡表不带的标签，
+    /// 只在开了 WildLeague 的对局里存在。
     /// </summary>
     internal static class LeagueFacts
     {
@@ -26,18 +26,18 @@ namespace SabberStoneCore.Loader
                 return CardFacts.Read(stream, Meta);
         }
 
-        internal static Card[] Apply(Card[] shipped)
+        /// <summary>
+        /// 自带文件里没有的卡，接在 <paramref name="known"/> 后面返回。它们对每一局都在注册表里，但不进任何池，
+        /// 所以只有牌表或脚本点到它时，一局对局才会遇到它。
+        /// </summary>
+        internal static Card[] AddTo(Card[] known)
         {
-            var ids = new HashSet<string>(shipped.Select(c => c.Id), StringComparer.Ordinal);
-            var assets = new HashSet<int>(shipped.Select(c => c.AssetId));
-            var patches = new Dictionary<string, ClientOverlay.Definition>(StringComparer.Ordinal);
-            foreach (ClientOverlay.Definition patch in Patch.Overlay.Cards)
-                if (!patches.TryAdd(patch.CardId, patch) || !ids.Contains(patch.CardId))
-                    throw new InvalidDataException("Invalid league patch: " + patch.CardId);
-            var result = new List<Card>(shipped.Length + Cards.Overlay.Cards.Length);
-            result.AddRange(shipped.Select(card => patches.TryGetValue(card.Id, out var patch) ? Corrected(card, patch) : card));
-            foreach (ClientOverlay.Definition definition in Cards.Overlay.Cards)
+            var ids = new HashSet<string>(known.Select(c => c.Id), StringComparer.Ordinal);
+            var assets = new HashSet<int>(known.Select(c => c.AssetId));
+            var added = new Card[Cards.Overlay.Cards.Length];
+            for (int i = 0; i < added.Length; i++)
             {
+                ClientOverlay.Definition definition = Cards.Overlay.Cards[i];
                 if (definition.Tags == null || !definition.Tags.ContainsKey("202")
                     || !definition.Tags.ContainsKey("183") || !definition.Tags.ContainsKey("321"))
                     throw new InvalidDataException("League card missing type/set/collectible: " + definition.CardId);
@@ -45,20 +45,49 @@ namespace SabberStoneCore.Loader
                     throw new InvalidDataException("League card id collision: " + definition.CardId);
                 if (definition.DbfId <= 0 || !assets.Add(definition.DbfId))
                     throw new InvalidDataException("League card dbfId collision: " + definition.CardId);
-                result.Add(ClientOverlay.CreateCard(definition));
+                added[i] = ClientOverlay.CreateCard(definition);
+                added[i].ExcludeFromLegacyRandomPools = true;
             }
-            return result.ToArray();
+            var result = new Card[known.Length + added.Length];
+            known.CopyTo(result, 0);
+            added.CopyTo(result, known.Length);
+            return result;
         }
 
-        private static Card Corrected(Card shipped, ClientOverlay.Definition patch)
+        private static readonly Dictionary<string, Card> Corrected = new Dictionary<string, Card>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// 给每张校正卡建一份校正版，在自带的卡都有了行为之后调用。校正版从不进注册表，只能经 <see cref="Resolve"/> 拿到。
+        /// </summary>
+        internal static void Bind(IReadOnlyDictionary<string, Card> cards)
         {
-            // Printed values are the card table's; behaviour, play requirements and tags the table does not
-            // carry are filled in later by the same steps as for any other card, looked up by card id.
+            foreach (ClientOverlay.Definition patch in Patch.Overlay.Cards)
+            {
+                if (!cards.TryGetValue(patch.CardId, out var shipped) || Corrected.ContainsKey(patch.CardId))
+                    throw new InvalidDataException("Invalid league patch: " + patch.CardId);
+                Corrected.Add(patch.CardId, Correct(shipped, patch));
+            }
+        }
+
+        /// <summary>一局对局的规则该给 <paramref name="card"/> 用的定义：狂野联赛对局用校正版，其余对局原样返回。</summary>
+        internal static Card Resolve(Game game, Card card)
+        {
+            if (game != null && game.WildLeague && card != null && Corrected.TryGetValue(card.Id, out var corrected))
+                return corrected;
+            return card;
+        }
+
+        // 印出来的数值用卡表的；行为、出牌条件和卡表不带的标签用原卡的。所属扩展包也用原卡的：
+        // 卡表把其中四张归在引擎没有的扩展包里，另一张归得和自带文件不一样。
+        private static Card Correct(Card shipped, ClientOverlay.Definition patch)
+        {
             if (shipped.AssetId != patch.DbfId)
                 throw new InvalidDataException("League patch changes card identity: " + patch.CardId);
+            // 整数标签合成一份：原卡的打底下，卡表带的覆盖上去。名字和文本是字符串，单独加在后面。
             var tags = new Dictionary<GameTag, int>(shipped.Tags);
             foreach (Tag tag in patch.Entity.Tags)
-                if (tag.GameTag != GameTag.CARDNAME && tag.GameTag != GameTag.CARDTEXT) tags[tag.GameTag] = (int)tag.TagValue;
+                if (tag.GameTag != GameTag.CARDNAME && tag.GameTag != GameTag.CARDTEXT && tag.GameTag != GameTag.CARD_SET)
+                    tags[tag.GameTag] = (int)tag.TagValue;
             var printed = tags.OrderBy(pair => pair.Key).Select(pair => new Tag(pair.Key, (TagValue)pair.Value)).ToList();
             printed.Add(new Tag(GameTag.CARDNAME, patch.Name));
             printed.Add(new Tag(GameTag.CARDTEXT, patch.Text));
@@ -67,7 +96,7 @@ namespace SabberStoneCore.Loader
                 ReferencedTags = patch.Entity.ReferencedTags ?? Array.Empty<Tag>()
             }, overlay: true);
             card.UseBehaviourFrom(shipped);
-            card.Implemented = shipped.Implemented;      // the behaviour copy marks it implemented; modules decide that later
+            card.Implemented = shipped.Implemented;      // 复制行为会把它标成已实现，这里以原卡的结论为准
             return card;
         }
     }

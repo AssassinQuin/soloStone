@@ -114,7 +114,7 @@ namespace SabberStoneCore.Auras
 			Effects = prototype.Effects;
 			Condition = prototype.Condition;
 			RemoveTrigger = prototype.RemoveTrigger;
-			EnchantmentCard = Loader.ClassicMatchCatalog.Resolve(owner.Game, prototype.EnchantmentCard);
+			EnchantmentCard = Loader.MatchDefinitions.Resolve(owner.Game, prototype.EnchantmentCard);
 			Restless = prototype.Restless;
 			On = prototype.On;
 

@@ -89,6 +89,7 @@ internal static class ReprintIdentitySourceCheck
         ("Loader/ClassicMatchCatalog.cs", "cards.Select(c => c.AssetId).Distinct()", "each installed Classic printing must have its own dbf"),
         ("Loader/AssembleCatalog.cs", "entry.DbfId == card.AssetId", "catalog lookup of one exact printing"),
         ("Loader/ClientOverlay.cs", "c.AssetId == definition.DbfId", "overlay load integrity check"),
+        ("Loader/LeagueFacts.cs", "shipped.AssetId != patch.DbfId", "a league patch must correct the exact printing it names"),
         ("Loader/TargetingPredicates.cs", "ent[m] == span[i].Card.AssetId", "targeting table lookup by dbf"),
         ("Model/DarkGifts.cs", "g.SpellId == spell.Card.Id", "gift registry lookup by gift spell id"),
         ("Model/Entities/Minion.cs", "card.AssetId == enchantment.Card.AssetId", "aura to enchantment link"),
