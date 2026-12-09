@@ -197,6 +197,15 @@ internal static class LeagueCardsProof
         Check(game.Player1.HandZone.Count == 10, $"a hand of 10 stays 10 when Furnace Fuel is burnt: {game.Player1.HandZone.Count}");
         Check(game.Player1.DeckZone.Count == deck - 3, $"burnt Furnace Fuel drew 2 cards, which burnt too: deck {game.Player1.DeckZone.Count}, was {deck}");
         Check(game.Player1.GraveyardZone.Count == burnt + 3, $"three cards were burnt: graveyard {game.Player1.GraveyardZone.Count}, was {burnt}");
+
+        // 被别的效果销毁（液压压裂没选中的牌走 Generic.DestroyCardBlock）：同样抽 2。
+        game = NewGame(true, Copies("CS2_168", 10), Copies("CS2_168", 10));
+        SetHand(game, game.Player1);
+        PutOnTop(game.Player1, "CS2_168", "CS2_120", "WW_441");
+        var inDeck = game.Player1.DeckZone.TopCard;
+        Generic.DestroyCardBlock(game.Player1, inDeck);
+        Check(inDeck.Zone.Type == Zone.GRAVEYARD && HandIds(game.Player1).SequenceEqual(new[] { "CS2_120", "CS2_168" }),
+            $"destroying Furnace Fuel in the deck draws 2 cards: hand [{string.Join(',', HandIds(game.Player1))}]");
     }
 
     // 灾祸（LOOT_417）：联赛里是消灭所有随从、随机弃 2 张；普通对局仍是自带的弃掉整手牌。

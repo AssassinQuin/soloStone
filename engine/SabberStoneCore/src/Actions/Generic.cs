@@ -127,6 +127,15 @@ namespace SabberStoneCore.Actions
 				return true;
 			};
 
+		// 销毁一张不在战场上的卡（牌库或手牌里被别的效果销毁，比如液压压裂没选中的两张）：离开原来的区域进墓地，
+		// 然后触发它自己“被销毁时”的效果（炉底燃料抽 2）。抽牌时手牌满烧掉的走 AddHandPhase，是同一个触发的另一个来源。
+		public static Action<Controller, IPlayable> DestroyCardBlock
+			=> delegate (Controller c, IPlayable playable)
+			{
+				c.GraveyardZone.Add(playable.Zone.Remove(playable));
+				SabberStoneCore.Triggers.Trigger.RunCardDestroyed(playable);
+			};
+
 		public static Func<Controller, IPlayable, bool> AddHandPhase
 			=> delegate (Controller c, IPlayable playable)
 			{
