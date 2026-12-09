@@ -43,3 +43,13 @@ For people and coding agents alike. Be direct and brief.
 
 `engine/` (rules, modified SabberStone, AGPL), `plugin/` (runs inside the game), `installer/` (launcher and setup),
 `facts/` and `data/` (card facts, opponents, pools, shop, packs, progression), `tests/` and `sim/` (the public suites).
+
+## Wild league work in this fork
+
+This fork carries the Wild league / Boarlock advisor work on top of upstream, and its owner works on `main` here
+(`upstream` is the original repository). Before touching that work, read
+[docs/WILD_LEAGUE_TRACKER.md](docs/WILD_LEAGUE_TRACKER.md): it holds the rules the owner set for it (cards are
+identified by card ID only; the shipped card file and its goldens stay untouched), the measured state, and the task
+list. Its Python tools are in `tools/league/`, their tests in `tests/league-tools/`
+(`python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`, after
+`pip install -r tools/league/requirements.txt`). Do not start a task from that list before the owner says so.
