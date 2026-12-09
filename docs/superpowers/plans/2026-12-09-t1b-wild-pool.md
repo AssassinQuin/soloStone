@@ -192,7 +192,7 @@ Rejects<ArgumentException>(() => NewGame(league: true, format: FormatType.FT_CLA
 - [x] `python3 tests/run.py --suite classic-cards --suite cards --suite engine-proof --suite goldens --suite native-match-logic --suite launcher`，与 T1 的结果逐项比（全过）。
 - [x] 字段级对比：T1 的转储工具再跑一次，上游 10713 张卡的哈希与 T1 之后的那份（`t1.tsv`）逐张相同。
 - [x] 反向验证：把 `Candidates` 里 `manifest.Wild` 那一项去掉，proof 报 `a Standard-scoped recipe in a league game is the Wild scope`；加回去通过。
-- [ ] 完整套件 `python3 tests/run.py`（约 29 分钟）：0 失败。
+- [x] 完整套件 `python3 tests/run.py`（约 29 分钟）：0 失败。
 - [x] 仓库扫描（在没编译过的副本里）：0 条。
 
 ### Task 4: 文档

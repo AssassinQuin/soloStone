@@ -108,7 +108,9 @@
 - 上游 10713 张加联赛 413 张共 11126 张卡逐字段对比，和 T1 之后的那份逐张相同（这个任务不改注册表）。
 - 仓库扫描：0 条。
 
-**没有验证的**：T1b 之后没有重跑完整套件（T1 之后跑过一次，39 个通过、0 个失败）；完整套件的结果出来后补记在下面。要客户端文件或本机数据的 9 个套件没跑（`native-match`、`transport-invariants`、`native-bindings`、`engine-proof-client`、`standard-native-client`、`classic-cards-client`、`classic-legacy-client`、`classic-profile-client`、`progression-standard-batches`），容器里跳过并计数。GitHub Actions 会在每次推送到 `main` 后自动跑上游的全量测试和扫描，结果看仓库的 Actions 页面。`fetch_cards.py` 和 `fetch_pool.py` 这两个命令行入口没有联网跑过，它们调用的函数有单测。
+**2026-12-09 T1b 之后的完整套件**：`python3 tests/run.py`（不带 `--client`，容器里共 29 分钟）48 个套件里 39 个通过、0 个失败、9 个跳过，和 T1 之后那次逐项相同。
+
+**没有验证的**：要客户端文件或本机数据的 9 个套件没跑（`native-match`、`transport-invariants`、`native-bindings`、`engine-proof-client`、`standard-native-client`、`classic-cards-client`、`classic-legacy-client`、`classic-profile-client`、`progression-standard-batches`），容器里跳过并计数。GitHub Actions 会在每次推送到 `main` 后自动跑上游的全量测试和扫描，结果看仓库的 Actions 页面。`fetch_cards.py` 和 `fetch_pool.py` 这两个命令行入口没有联网跑过，它们调用的函数有单测。
 
 **还没做的**：M1 剩下行为登记一项（挪到 T2）；M2 到 M5 没开始，见第 8 节。插件和模拟器还没有任何地方会开联赛对局（`WildLeague = true`），这是 M2 的事。
 
