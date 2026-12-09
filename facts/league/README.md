@@ -19,10 +19,14 @@ Schema version 1, the row format of the shipped file's overlay rows, `meta` = `l
 names the source and `overlay.exportSha256` is the SHA-256 of the Chinese table.
 
 Status (2026-12-09): the engine loads both files (`LeagueFacts`, called from `CardLoader.Load`). The 413 new cards are
-in the registry with no behaviour and in no pool. The 41 corrections only apply to games started with
-`GameConfig.WildLeague = true`; the shipped definitions, goldens and locale checks stay as they are, and with the
-switch off every upstream card is unchanged. `LeagueFactsProof` (`tests/engine-proof`) checks both. Behaviour for
-these cards is not registered yet; see [docs/WILD_LEAGUE_TRACKER.md](../../docs/WILD_LEAGUE_TRACKER.md), milestone M1.
+in the registry with no behaviour. The 41 corrections only apply to games started with `GameConfig.WildLeague = true`;
+the shipped definitions, goldens and locale checks stay as they are, and with the switch off every upstream card is
+unchanged. `LeagueFactsProof` and `LeaguePoolProof` (`tests/engine-proof`) check this.
+
+A Wild league match also draws every random and discover effect from the Wild league pool: the installed Standard
+pool plus each implemented, collectible Wild card (`engine/SabberStoneCore/src/Loader/LeaguePools.cs`). The new cards
+join it as their behaviours get registered, so none is in a pool yet. See
+[docs/WILD_LEAGUE_TRACKER.md](../../docs/WILD_LEAGUE_TRACKER.md), milestone M1 and the Wild pool section.
 
 Regenerate (the committed tables reproduce the committed files byte for byte):
 
