@@ -97,8 +97,9 @@
 - 改动前 `engine-proof` 就失败：`ReprintIdentitySourceCheck` 指到 `Loader/LeagueFacts.cs` 的 `shipped.AssetId != patch.DbfId`，整个套件在那里中止。这是提交 `4dbf406` 留下的，不是 T1 造成的。T1 把这一处登记进 `Allow`（校正行必须点名它校正的那个版本），套件才第一次在这个分支上跑到底。
 - 上游 10713 张卡逐字段对比：改动前后各导出一次注册表（每张卡的全部字段，含行为委托和标签，用反射导出后取 SHA-256），10713 张一张不少、哈希全部相同；多出来的正好是 `wild.json` 里的 413 张（注册表共 11126 张，不含经典卡目录的缓存）。
 - 仓库扫描：通过。
+- 完整套件（`python3 tests/run.py`，不带 `--client`，在容器里共 29 分钟）：48 个套件里 39 个通过、0 个失败、9 个跳过。上游的 23 个核心套件（`classic-cards` 到 `fuzz`）全部通过，`launcher` 及其后的套件也全部通过（含 `fx-harmony`）。跳过的 9 个见下面“没有验证的”。
 
-**没有验证的**：上游 23 个核心套件里这次只跑了上面 9 个，其余 14 个（`fair-packs` 到 `fuzz`）还没有在这个状态下跑完，结果出来后补记在这里；要客户端的套件和 `fx-harmony` 没跑。GitHub Actions 会在每次推送到 `main` 后自动跑上游的全量测试和扫描，结果看仓库的 Actions 页面。`fetch_cards.py` 和 `fetch_pool.py` 这两个命令行入口没有联网跑过，它们调用的函数有单测。
+**没有验证的**：要客户端文件或本机数据的 9 个套件没跑（`native-match`、`transport-invariants`、`native-bindings`、`engine-proof-client`、`standard-native-client`、`classic-cards-client`、`classic-legacy-client`、`classic-profile-client`、`progression-standard-batches`），容器里跳过并计数。GitHub Actions 会在每次推送到 `main` 后自动跑上游的全量测试和扫描，结果看仓库的 Actions 页面。`fetch_cards.py` 和 `fetch_pool.py` 这两个命令行入口没有联网跑过，它们调用的函数有单测。
 
 **还没做的**：M1 剩下行为登记一项（挪到 T2）；狂野池是空的（T1b）；M2 到 M5 没开始，见第 8 节。
 
@@ -162,7 +163,8 @@
 - **HSMonk**：牌表编号固定 12 位十六进制。页面数据块里一副牌的代码后面直接跟着下一行的行号，正则不能把它吃进去。同一副牌会出现在多档榜单里，按卡组代码去重。行标题比代码里的名字多“with 某某牌”的后缀，按名字配对。匿名最多看 5 页，按职业筛选要登录。请求时要带上 gzip（一页 1.6 MB，不压缩 14 到 21 秒，压缩后 3 到 4 秒）。
 - **遍历全部卡的 proof**：加卡之后要跑 `CardPowerWiringProof`、`CrossClassPlayabilityProof`、`ChooseOneElusiveProof`、`HistoryMaterializationProof`、`AzalinaDeckSizeProof`（带标签 997 的收藏卡必须与 `plugin/LocalDecks.cs` 的 `VendorDeckSizes` 一致）、`ClassHeroesProof`、`tests/progression/ArenaChecks.cs`。
 - **仓库扫描要在没编译过的副本里跑**：在编译过的目录里跑，`--skip-git` 会让它连 `obj/`、`bin/` 一起扫，报出一串编译产物里的路径和二进制（2026-12-09 在容器里踩到，退出码 1）。换一个干净的副本再跑就是 0 条。
-- **`engine-proof` 整套要 12 分钟左右**（2026-12-09 在容器里实测 705 秒）：某个 proof 失败时套件当场中止，所以“114 秒跑完”其实是失败退出，不是跑完了。改了引擎之后给它留够时间。
+- **完整套件要半小时左右**（2026-12-09 在容器里实测 29 分钟，其中 `engine-proof` 656 到 705 秒、`ai-golden` 233 秒、`goldens-rerecord` 156 秒）
+- **`engine-proof` 整套要 11 到 12 分钟**：某个 proof 失败时套件当场中止，所以“114 秒跑完”其实是失败退出，不是跑完了。改了引擎之后给它留够时间。
 - **加卡会动两个数**：`ReprintIdentitySourceCheck` 不许核心代码里直接比较卡的 ID 或 dbfId，确有需要的要登记进它的 `Allow` 并写原因；`CoreCouplingSourceCheck` 数核心代码里的卡牌 ID 字面量，上限写死在 `CardIdLimit`（T1 后是 1394），卡表变大后原本查无此卡的字符串会突然算成卡牌 ID。
 - **中文输出**：Windows 上有些终端会把工具的中文输出显示成乱码，需要时把输出写进文件再看。
 
