@@ -136,8 +136,11 @@ namespace SabberStoneCore.Actions
 					c.Game.Log(LogLevel.INFO, BlockType.PLAY, "AddHandPhase", !c.Game.Logging ? "" : $"Hand ist full. Card {playable} drawn is burnt to graveyard.");
 					c.Game.Facts.CardBurned(playable);
 					c.GraveyardZone.Add(playable);
-					if (c.Game.History && (entryKind == HistoryHandEntryKind.Draw || entryKind == HistoryHandEntryKind.TurnStartDraw))
+					bool burntDraw = entryKind == HistoryHandEntryKind.Draw || entryKind == HistoryHandEntryKind.TurnStartDraw;
+					if (c.Game.History && burntDraw)
 						c.Game.PowerHistory.BurnedCard(playable.Id);
+					// 抽到才发现手牌满，是“被销毁”（炉底燃料抽 2）；别的原因进不了手牌只算没有生成。
+					if (burntDraw) SabberStoneCore.Triggers.Trigger.RunCardDestroyed(playable);
 					return false;
 				}
 

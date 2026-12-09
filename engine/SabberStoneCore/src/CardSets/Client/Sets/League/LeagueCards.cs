@@ -12,7 +12,16 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal static void Apply(Action<int, string, Action<Card>> register, Action<string, Action<Card>> registerId)
         {
+            // 校正卡：行为只配在联赛对局用的校正版上。
             registerId("LOOT_017", DarkPact.Configure);
+            registerId("LOOT_417", Cataclysm.Configure);
+
+            // 联赛自己的卡和衍生。衍生没有行为，登记上只为标记它已实现。
+            register(RitualOfDoom.DbfId, "Story_09_RitualofDoom", RitualOfDoom.Configure);
+            register(RitualOfDoom.DemonDbfId, RitualOfDoom.DemonId, card => card.Implemented = true);
+            register(HandOfGuldan.DbfId, "BT_300", HandOfGuldan.Configure);
+            register(WingWelding.DbfId, "TTN_463", WingWelding.Configure);
+            register(FurnaceFuel.DbfId, "WW_441", FurnaceFuel.Configure);
         }
     }
 }

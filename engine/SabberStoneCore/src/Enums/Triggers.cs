@@ -90,7 +90,12 @@ namespace SabberStoneCore.Enums
         DARK_GIFT_GIVEN,
         SHATTER,
         HEAL_INTENT,
-        LAST_MANA_SPENT
+        LAST_MANA_SPENT,
+        /// <summary>
+        /// The effect will be triggered when a card of yours is destroyed outside play. Today the only source is a
+        /// drawn card that finds the hand full; the sender is the destroyed card.
+        /// </summary>
+        CARD_DESTROYED
 	}
 
 	/// <summary>

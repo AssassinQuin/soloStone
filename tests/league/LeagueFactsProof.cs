@@ -83,8 +83,8 @@ internal static class LeagueFactsProof
             foreach (var tag in patch.Entity.Tags)
                 if (tag.GameTag != GameTag.CARDNAME && tag.GameTag != GameTag.CARDTEXT && tag.GameTag != GameTag.CARD_SET)
                     Proof.Check(corrected[tag.GameTag] == (int)tag.TagValue, $"a correction carries tag {(int)tag.GameTag}: {id}");
-            // 有联赛行为的校正卡（目前只有 LOOT_017）配了新的 Power，动不到注册表那张；其余仍共用原 Power。
-            if (id == "LOOT_017")
+            // 有联赛行为的校正卡（LOOT_017 黑暗契约、LOOT_417 灾祸）配了新的 Power，动不到注册表那张；其余仍共用原 Power。
+            if (EffectModules.LeagueByCardId.Contains(id))
                 Proof.Check(!ReferenceEquals(corrected.Power, shipped.Power) && corrected.Implemented == shipped.Implemented,
                     "the corrected card with a league behaviour carries its own Power: " + id);
             else

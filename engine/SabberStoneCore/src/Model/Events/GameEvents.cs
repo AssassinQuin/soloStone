@@ -178,6 +178,13 @@ namespace SabberStoneCore.Model.Events
         public DiscardEvent(IEntity sender) => Sender = sender;
     }
 
+    public readonly record struct CardDestroyedEvent : IGameEvent
+    {
+        public IEntity Sender { get; }
+        public string Channel => nameof(TriggerManager.CardDestroyedTrigger);
+        public CardDestroyedEvent(IEntity sender) => Sender = sender;
+    }
+
     public readonly record struct GameStartEvent : IGameEvent
     {
         public IEntity Sender { get; }

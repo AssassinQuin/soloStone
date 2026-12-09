@@ -309,10 +309,54 @@ namespace SabberStoneCore.Triggers
 				case TriggerType.OVERLOAD:
 					source.Game.TriggerManager.OverloadTrigger += instance._processHandler;
 					break;
+				case TriggerType.CARD_DESTROYED:
+					source.Game.TriggerManager.CardDestroyedTrigger += instance._processHandler;
+					break;
 			}
 
 			return instance;
 		}
+
+        /// <summary>
+        /// 结算 <paramref name="card"/> 自己“被销毁时”的效果（CARD_DESTROYED）；它没有这样的触发器时什么都不做。
+        /// 触发器随所在区域激活、一离开区域就移除：抽牌烧牌时它离开牌库在前、被烧在后，事件已经找不到它，
+        /// 所以这里按定义临时建一个实例收这一次事件，收完就移除。效果引起的抽牌手牌仍然满，照样被烧，所以单独开一层事件。
+        /// </summary>
+        internal static void RunCardDestroyed(IPlayable card)
+        {
+            var trigger = card.Power?.Trigger;
+            if (!HasCardDestroyed(trigger)) return;
+
+            card.Game.TaskQueue.StartEvent();
+            try
+            {
+                if (trigger is MultiTrigger multi)
+                    for (int i = 0; i < multi.Count; i++) FireCardDestroyed(multi[i], card);
+                else
+                    FireCardDestroyed(trigger, card);
+                card.Game.ProcessTasks();
+            }
+            finally { card.Game.TaskQueue.EndEvent(); }
+        }
+
+        private static bool HasCardDestroyed(Trigger trigger) => trigger is MultiTrigger multi
+            ? multi.Any(t => t?.Type == TriggerType.CARD_DESTROYED)
+            : trigger?.Type == TriggerType.CARD_DESTROYED;
+
+        private static void FireCardDestroyed(Trigger definition, IPlayable card)
+        {
+            if (definition?.Type != TriggerType.CARD_DESTROYED) return;
+            // 被销毁的卡已经不在任何区域里：用附属实例挂上，不动它的 ActivatedTrigger。
+            var instance = definition.Activate(card, definition.TriggerActivation, asAncillary: true);
+            try
+            {
+                card.Game.TriggerManager.OnCardDestroyedTrigger(card);
+            }
+            finally
+            {
+                instance.Remove();
+            }
+        }
 
         // Narrow read-only proof; conditional/compound/custom tasks remain unknown to callers.
         public bool UnconditionallyDestroysAtTurnEnd(IPlayable target)
@@ -587,6 +631,9 @@ namespace SabberStoneCore.Triggers
                     break;
 				case TriggerType.OVERLOAD:
 					Game.TriggerManager.OverloadTrigger -= _processHandler;
+					break;
+				case TriggerType.CARD_DESTROYED:
+					Game.TriggerManager.CardDestroyedTrigger -= _processHandler;
 					break;
 				default:
 				    throw new ArgumentOutOfRangeException();

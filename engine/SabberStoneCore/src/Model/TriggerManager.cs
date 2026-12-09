@@ -144,6 +144,11 @@ namespace SabberStoneCore.Model
             add => Events.Subscribe<DiscardEvent>(value);
             remove => Events.Unsubscribe<DiscardEvent>(value);
         }
+        public event TriggerHandler CardDestroyedTrigger
+        {
+            add => Events.Subscribe<CardDestroyedEvent>(value);
+            remove => Events.Unsubscribe<CardDestroyedEvent>(value);
+        }
         public event TriggerHandler GameStartTrigger
         {
             add => Events.Subscribe<GameStartEvent>(value);
@@ -367,6 +372,11 @@ namespace SabberStoneCore.Model
 		    Events.Raise(new DiscardEvent(sender));
 	    }
 
+	    internal void OnCardDestroyedTrigger(IEntity sender)
+	    {
+		    Events.Raise(new CardDestroyedEvent(sender));
+	    }
+
 	    internal void OnGameStartTrigger()
 	    {
 		    Events.Raise(new GameStartEvent(null));
@@ -487,6 +497,9 @@ namespace SabberStoneCore.Model
 				case TriggerType.DISCARD:
 					DiscardTrigger += method;
 					return;
+				case TriggerType.CARD_DESTROYED:
+					CardDestroyedTrigger += method;
+					return;
 				case TriggerType.GAME_START:
 					GameStartTrigger += method;
 					return;
@@ -584,10 +597,13 @@ namespace SabberStoneCore.Model
 				    return;
 			    case TriggerType.DISCARD:
 				    DiscardTrigger -= method;
-				    return;
+					return;
+			    case TriggerType.CARD_DESTROYED:
+				    CardDestroyedTrigger -= method;
+					return;
 			    case TriggerType.GAME_START:
 				    GameStartTrigger -= method;
-				    return;
+					return;
 			    case TriggerType.DRAW:
 				    DrawTrigger -= method;
 				    return;
