@@ -7,8 +7,13 @@ using SabberStoneCore.Tasks.PlayerTasks;
 
 namespace LeagueSim;
 
-/// <summary>开一局要的一切：两边的牌表、随机种子、谁先手。</summary>
-public sealed record GameSpec(DeckList Deck1, DeckList Deck2, int Seed, int FirstPlayer = 1);
+/// <summary>开一局要的一切：两边的牌表、随机种子、谁先手。Shuffled 关掉时不洗牌，牌表顺序就是抽牌顺序
+/// （回放模式专用：记录里没有牌表，重放一方只能照开手和抽牌摆库，随机数要和写记录的一局对上，
+/// 两个游戏都不能在开局洗牌）。</summary>
+public sealed record GameSpec(DeckList Deck1, DeckList Deck2, int Seed, int FirstPlayer = 1)
+{
+    public bool Shuffled { get; init; } = true;
+}
 
 /// <summary>一局的结果。没打完时 Finished 为假，Error 写原因。</summary>
 public sealed class GameResult
@@ -40,7 +45,7 @@ public static class Runner
             Player1HeroCard = spec.Deck1.Hero, Player1HeroClass = spec.Deck1.Hero.Class, Player1Deck = spec.Deck1.Cards.ToList(),
             Player2HeroCard = spec.Deck2.Hero, Player2HeroClass = spec.Deck2.Hero.Class, Player2Deck = spec.Deck2.Cards.ToList(),
             FormatType = FormatType.FT_WILD, WildLeague = true,
-            StartPlayer = spec.FirstPlayer, Shuffle = true, RandomSeed = spec.Seed,
+            StartPlayer = spec.FirstPlayer, Shuffle = spec.Shuffled, RandomSeed = spec.Seed,
             SkipMulligan = false, History = false, Logging = false
         });
         game.StartGame();

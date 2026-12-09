@@ -16,6 +16,9 @@ public sealed class CommandLine
     public string LogDir { get; private set; }
     public bool List { get; private set; }
     public bool Describe { get; private set; }
+    public List<string> Replays { get; private set; } = new();
+    public string ReplayDir { get; private set; }
+    public string RecordDir { get; private set; }
 
     public static CommandLine Parse(string[] args)
     {
@@ -40,6 +43,9 @@ public sealed class CommandLine
                 case "--log-dir": options.LogDir = Next(); break;
                 case "--list": options.List = true; break;
                 case "--describe": options.Describe = true; break;
+                case "--replay": options.Replays.Add(Next()); break;
+                case "--replay-dir": options.ReplayDir = Next(); break;
+                case "--record-dir": options.RecordDir = Next(); break;
                 default: throw new ArgumentException("unknown option " + args[i]);
             }
         }
