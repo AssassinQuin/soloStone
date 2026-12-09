@@ -20,12 +20,14 @@ internal static class LeagueViscidusProof
     {
         Fracking();
         FrackingFuel();
+        FrackingSmallDeck();
         ChamberOfViscidus();
         TooFewCards();
         Snapshots();
         Console.WriteLine("PASS league fracking viscidus: Fracking and Chamber of Viscidus offer existing entities"
             + " through an engine-owned choice, keep the chosen original, destroy or discard the rest through"
-            + " the proper blocks, and the pending choice survives a snapshot round-trip");
+            + " the proper blocks, Fracking with a three-card deck ends with the chosen card in hand,"
+            + " and the pending choice survives a snapshot round-trip");
     }
 
     private static IEnumerable<Card> Copies(string id, int count) => Enumerable.Repeat(Cards.FromId(id), count);
@@ -101,6 +103,31 @@ internal static class LeagueViscidusProof
         Check(player.HandZone.Count == 3, $"the hand holds the chosen card plus the two Furnace Fuel drew: [{string.Join(",", HandIds(player))}]");
         Check(player.HandZone.Any(c => c.Id == chosen.Id), "the chosen CS2_120 is in hand");
         Check(player.DeckZone.Count == deck - 5, $"the deck lost the offered three and the two Furnace Fuel drew: {player.DeckZone.Count} left, was {deck}");
+    }
+
+    // 牌库只剩牌库底那三张，其中有炉底燃料：没选中的两张一次销毁（都进墓地）之后燃料才抽 2——
+    // 抽到的是选中的那张，第二次抽牌时牌库已空、吃 1 点疲劳；选中的那张已经在手里，不再抽。
+    // 自对弈打到这一步时，引擎原来会抛“要抽的牌不在牌库里”。
+    private static void FrackingSmallDeck()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "WW_092");
+        foreach (var card in player.DeckZone.ToArray())
+            player.SetasideZone.Add(player.DeckZone.Remove(card));
+        PutAtBottom(player, "CS2_168", "CS2_120", "WW_441");
+        var bottom = BottomThree(player);
+        Check(player.DeckZone.Count == 3, $"the deck holds exactly the three offered cards: {player.DeckZone.Count}");
+        int health = player.Hero.Health;
+        LeagueCardsProof.Play(game, "WW_092");
+        Answer(player, bottom[1]);
+        Check(player.GraveyardZone.Any(c => c.Id == bottom[0].Id) && player.GraveyardZone.Any(c => c.Id == bottom[2].Id),
+            "the Furnace Fuel and the other unchosen card are both in the graveyard");
+        Check(player.HandZone.Count == 1 && player.HandZone.Single().Id == bottom[1].Id,
+            $"the hand holds the chosen card, which Furnace Fuel's draw took: [{string.Join(",", HandIds(player))}]");
+        Check(player.DeckZone.IsEmpty, $"the deck is empty: {player.DeckZone.Count} left");
+        Check(player.Hero.Health == health - 1,
+            $"Furnace Fuel's second draw hits fatigue for 1: hero at {player.Hero.Health}, was {health}");
     }
 
     // 粘液虚空之室：手里 4 张（有一张炉底燃料），打出后手里 3 张；激活给 3 个来自手牌的选项；

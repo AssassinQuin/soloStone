@@ -136,6 +136,22 @@ namespace SabberStoneCore.Actions
 				SabberStoneCore.Triggers.Trigger.RunCardDestroyed(playable);
 			};
 
+		// 一次销毁几张不在战场上的卡（液压压裂没选中的那几张）：是一次销毁，所以都先进墓地，然后才逐张触发
+		// “被销毁时”的效果。和一张一张销毁的差别在联动的时刻：被销毁的炉底燃料抽 2 时，另一张已经在墓地，
+		// 牌库再小也不会把它抽回手里。
+		public static Action<Controller, IEnumerable<IPlayable>> DestroyCardsBlock
+			=> delegate (Controller c, IEnumerable<IPlayable> playables)
+			{
+				var destroyed = new List<IPlayable>();
+				foreach (IPlayable playable in playables)
+				{
+					c.GraveyardZone.Add(playable.Zone.Remove(playable));
+					destroyed.Add(playable);
+				}
+				foreach (IPlayable playable in destroyed)
+					SabberStoneCore.Triggers.Trigger.RunCardDestroyed(playable);
+			};
+
 		public static Func<Controller, IPlayable, bool> AddHandPhase
 			=> delegate (Controller c, IPlayable playable)
 			{
