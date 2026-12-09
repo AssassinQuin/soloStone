@@ -43,7 +43,9 @@ namespace SabberStoneCore.Model
         internal static Game LoadSnapshotWithPools(byte[] data, OfflinePoolManifest pools, GameConfig config = null)
         {
             Game game = new SnapshotCodec().Load(data, pools: pools);
-            if (config != null && (config.FormatType != game.FormatType || config.History != game.History || config.Logging != game.Logging || config.EnableCorpses != game.EnableCorpses || config.EffectivePoolFormat != game.PoolFormat))
+            if (config != null && (config.FormatType != game.FormatType || config.History != game.History || config.Logging != game.Logging || config.EnableCorpses != game.EnableCorpses || config.EffectivePoolFormat != game.PoolFormat
+                // 两种对局的池格式都是 Wild，但清单不同：只要求狂野格式的配置不能拿来读联赛快照，反过来也一样。
+                || config.WildLeague != game.WildLeague))
                 throw new SerializationException("Snapshot configuration mismatch (format/history/logging/corpses).");
             game.ValidateLoadedSnapshot();
             return game;

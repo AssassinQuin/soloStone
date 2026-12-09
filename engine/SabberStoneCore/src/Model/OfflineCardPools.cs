@@ -10,7 +10,7 @@ namespace SabberStoneCore.Model
 {
     public static class OfflineCardPools
     {
-        private static readonly CardClass[] PlayableClasses = PoolRequirement.PlayableClasses.Select(PoolRequirement.HeroClass).ToArray();
+        internal static readonly CardClass[] PlayableClasses = PoolRequirement.PlayableClasses.Select(PoolRequirement.HeroClass).ToArray();
         private static readonly int PlayableClassMask = PlayableClasses.Aggregate(0, (mask, c) => mask | 1 << ((int)c - 1));
         private static readonly ConcurrentDictionary<(string, CardClass, OfflinePoolFilter, int, PoolDestination, bool, int), IReadOnlyList<Card>> Cache =
             new ConcurrentDictionary<(string, CardClass, OfflinePoolFilter, int, PoolDestination, bool, int), IReadOnlyList<Card>>();
@@ -39,7 +39,9 @@ namespace SabberStoneCore.Model
                 ? (sourceClassMask ?? PrintedClassMask(Cards.FromAssetId(sourceDbfId))) & PlayableClassMask : 0;
             return Cache.GetOrAdd((manifest.Hash, heroClass, filter, sourceDbfId, destination, allowDiscoverFallback, classes), _ => {
                 int sourceIdentity = Cards.FromAssetId(sourceDbfId)?.Identity ?? sourceDbfId;
-                var eligible = (filter.Scope == PoolScope.Wild ? manifest.Standard.Concat(manifest.Past).OrderBy(m => m.DbfId)
+                // 狂野联赛清单上，Standard 和 Wild 两个范围都是整个狂野池：联赛对局里“发现一个随从”没有只出标准卡的道理。
+                var eligible = (filter.Scope == PoolScope.Wild || filter.Scope == PoolScope.Standard && manifest.Wild
+                    ? manifest.Standard.Concat(manifest.Past).OrderBy(m => m.DbfId)
                     : filter.Scope == PoolScope.Standard ? (IEnumerable<OfflinePoolPolicy.Member>)manifest.Standard : manifest.Past)
                 // The source's reprints are the source too (#225).
                 .Where(m => !IsSource(m.DbfId, sourceDbfId, sourceIdentity) &&

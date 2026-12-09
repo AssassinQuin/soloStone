@@ -122,10 +122,11 @@ namespace SabberStoneCore.Config
 		public FormatType FormatType { get; set; } = FormatType.FT_STANDARD;
 
 		/// <summary>
-		/// 这局是不是狂野联赛对局：是的话，自带卡牌文件冻结之后印出来数值变过的卡
-		/// （见 <see cref="Loader.LeagueFacts"/>）用现在的数值；不是的话，每张卡都用自带的定义。
+		/// 这局是不是狂野联赛对局。是的话：自带卡牌文件冻结之后数值变过的卡用现在的数值
+		/// （见 <see cref="Loader.LeagueFacts"/>）；随机和发现效果的候选是整个狂野池（见 <see cref="Loader.LeaguePools"/>）。
+		/// 不是的话，每张卡都用自带的定义，池也照旧。联赛对局必须是 <see cref="FormatType.FT_WILD"/>。
 		/// </summary>
-		/// <value>联赛校正生效为 <c>true</c>；否则为 <c>false</c>。</value>
+		/// <value>联赛规则生效为 <c>true</c>；否则为 <c>false</c>。</value>
 		public bool WildLeague { get; set; } = false;
 
 		/// <summary>
@@ -216,10 +217,13 @@ namespace SabberStoneCore.Config
 		/// <summary>
 		/// Which card pool this match's random effects (random minions, random cards, random spells, Discover)
 		/// draw from. Classic matches always use the Classic pool. Other formats use this setting independently
-		/// of the client format. Wild is Standard plus an empty extension hook until Wild pools exist.
+		/// of the client format. Wild is Standard plus an empty extension hook until Wild pools exist;
+		/// a Wild league match (<see cref="WildLeague"/>) always plays the Wild league pool.
 		/// </summary>
 		public GenerationFormat PoolFormat { get; set; } = GenerationFormat.Standard;
-		internal GenerationFormat EffectivePoolFormat => FormatType == FormatType.FT_CLASSIC ? GenerationFormat.Classic : PoolFormat;
+		// 狂野联赛对局隐含狂野池格式：校正卡和随机池跟着同一个开关走，不会出现“校正生效、池还是标准”的对局。
+		internal GenerationFormat EffectivePoolFormat => FormatType == FormatType.FT_CLASSIC ? GenerationFormat.Classic
+			: WildLeague || PoolFormat == GenerationFormat.Wild ? GenerationFormat.Wild : PoolFormat;
 
 		// Replay hosts set this for records written before the random pool policy was recorded: they keep the
 		// frozen legacy lists, like UnversionedDarkGiftReplay does for gifts. MemberwiseClone preserves it.

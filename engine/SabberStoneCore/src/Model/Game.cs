@@ -303,6 +303,9 @@ namespace SabberStoneCore.Model
 				[GameTag.CARDTYPE] = (int)CardType.GAME
 			})
 		{
+			// 狂野联赛的池和校正卡都只对狂野对局有意义，别的格式配这个开关多半是配错了。
+			if (gameConfig.WildLeague && gameConfig.FormatType != FormatType.FT_WILD)
+				throw new ArgumentException("A Wild league game must be FT_WILD.", nameof(gameConfig));
 			Seed = gameConfig.RandomSeed ?? CreateSeed();
 			Random = new Util.DeepCloneableRandom(Seed);
 			IdEntityDic = new EntityList(75);
@@ -815,7 +818,8 @@ namespace SabberStoneCore.Model
 		{
 			if (OfflinePools == null)
 			{
-				OfflinePools = _gameConfig.ReplayPools ?? (FormatType == FormatType.FT_CLASSIC ? OfflinePoolManifest.Classic : OfflinePoolManifest.Installed);
+				OfflinePools = _gameConfig.ReplayPools ?? (FormatType == FormatType.FT_CLASSIC ? OfflinePoolManifest.Classic
+					: _gameConfig.WildLeague ? OfflinePoolManifest.League : OfflinePoolManifest.Installed);
 				// Filling consumes RNG; pin first, preserving player 1/player 2/start draw order.
 				if (_gameConfig.FillDecks)
 				{

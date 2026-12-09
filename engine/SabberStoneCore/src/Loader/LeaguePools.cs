@@ -1,0 +1,46 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Identity;
+using SabberStoneCore.Model;
+
+namespace SabberStoneCore.Loader
+{
+    /// <summary>
+    /// 狂野联赛对局的随机池和发现池有哪些卡（docs/WILD_LEAGUE_TRACKER.md 的 T1b）。
+    /// 标准池之外，只要一张卡可收集、有行为，它就进池；所以给一张联赛卡补上行为，它自动成为发现候选，没有名单要维护。
+    /// 放在 Loader 命名空间而不是 Model：快照的编号表按类型名自动发现 Model 下的类型，新加一个会挤动后面所有类型的编号
+    /// （SnapshotSchema），录好的对局就对不上了。
+    /// </summary>
+    internal static class LeaguePools
+    {
+        /// <summary>已安装清单之外、进联赛池的卡，按资产编号升序。</summary>
+        internal static IEnumerable<Card> Extras(OfflinePoolManifest installed)
+        {
+            var pinned = installed.Standard.Concat(installed.Past).ToArray();
+            // 同一张卡的两个版本算一张（#225）：清单里已经有它的另一个版本，就不再加这一个。
+            var identities = new HashSet<int>(pinned.Select(m => CardIdentity.OfDbf(m.DbfId)));
+            var ids = new HashSet<string>(pinned.Select(m => m.CardId), StringComparer.Ordinal);
+            // ExcludeFromLegacyRandomPools 在这里不当条件：它的意思是“不在冻结的老列表里”（后来才实现、或者用了离线池的卡都带着它），
+            // 不是“不进池”，上游的清单里就有带这个标记的成员。
+            return Cards.All.Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO
+                    // 英雄牌和任务不进随机池：上游的清单里也没有它们。
+                    && !c.Tags.ContainsKey(GameTag.QUEST) && !identities.Contains(c.Identity) && !ids.Contains(c.Id))
+                .OrderBy(c => c.AssetId);
+        }
+
+        /// <summary>由已安装的清单生成联赛清单：Standard 原样（校正卡换成校正后的数值），Past 接上 <see cref="Extras"/>。</summary>
+        internal static OfflinePoolManifest Build(OfflinePoolManifest installed)
+        {
+            if (installed.Wild) throw new ArgumentException("The league manifest is built from the installed one.", nameof(installed));
+            var extras = Extras(installed).Select(c => WithCorrection(new OfflinePoolPolicy.Member(c, "Past"))).ToArray();
+            return new OfflinePoolManifest(installed,
+                installed.Standard.Select(WithCorrection).ToArray(), installed.Past.Select(WithCorrection).Concat(extras).ToArray());
+        }
+
+        // 校正卡的成员用校正版：池按联赛数值筛选，发出的也是校正版。没校正的已安装成员原样，还是上游钉住的那一个对象。
+        private static OfflinePoolPolicy.Member WithCorrection(OfflinePoolPolicy.Member member) =>
+            LeagueFacts.TryGetCorrected(member.CardId, out var corrected) ? new OfflinePoolPolicy.Member(corrected, member) : member;
+    }
+}

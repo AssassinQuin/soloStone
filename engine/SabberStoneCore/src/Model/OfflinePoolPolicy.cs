@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Xml.Linq;
+using SabberStoneCore.Actions;
 using SabberStoneCore.CardSets.Client;
 using SabberStoneCore.Enums;
 using SabberStoneCore.src.Loader;
@@ -169,6 +170,39 @@ namespace SabberStoneCore.Model
             public IReadOnlyList<string> Races { get; }
             public IReadOnlyList<string> DependencyIds { get; }
             public IReadOnlyDictionary<int, int> Tags { get; }
+            // 联赛清单专用的成员才带：成员的数值来自哪张卡，池就发哪张卡（校正卡的校正版不在注册表里）。其余成员为 null，查注册表。
+            [field: NonSerialized] internal Card PoolCard { get; }
+            // 从引擎卡表里的一张卡建成员。上面那个构造把范围和扩展包写死成经典模式，这里由调用方给。
+            internal Member(Card card, string scope)
+            {
+                CardId = card.Id; DbfId = card.AssetId; Scope = scope; Set = card.Set.ToString();
+                ProofKey = ""; RegistrationKind = "legacy";
+                Type = card.Type.ToString(); Cost = card.Cost; Attack = card.ATK; Health = card.Health;
+                Rarity = card.Rarity.ToString();
+                // 编号和 OfflineCardPools.Candidates 读的一样：0 没有学派，1 奥术，2 火焰，3 冰霜，4 自然，5 神圣，6 暗影，7 邪能。
+                int school = card[GameTag.SPELL_SCHOOL];
+                if (school < 0 || school >= Schools.Length) throw new InvalidDataException("Unknown card spell school: " + CardId);
+                SpellSchool = card.Type == CardType.SPELL ? Schools[school] : "NONE";
+                // 多职业卡要把每个职业都列上：按“能不能放进这个职业的牌组”来数。中立牌只记 NEUTRAL：
+                // 池按“列了这个职业，或者列了 NEUTRAL”来分职业和卡组，中立牌要是把每个职业都列上，就会进所有职业的池。
+                var classes = OfflineCardPools.PlayableClasses.Where(c => CardClassRules.IsAllowedInDeck(card, c))
+                    .Select(OfflineCardPools.ClassName).ToArray();
+                if (classes.Length == 0 && card.Class == CardClass.NEUTRAL) classes = new[] { "NEUTRAL" };
+                Classes = Array.AsReadOnly(classes);
+                if (Classes.Count == 0) throw new InvalidDataException("Missing league card classes: " + CardId);
+                Races = Array.AsReadOnly(card.Races.Select(r => r.ToString()).ToArray());
+                Tags = new ReadOnlyDictionary<int, int>(card.Tags.ToDictionary(pair => (int)pair.Key, pair => pair.Value));
+                DependencyIds = Array.Empty<string>();
+            }
+            // 已安装清单里的校正卡：范围、扩展包和登记信息照抄钉住的那一行，数值取校正版，池发校正版。
+            internal Member(Card corrected, Member pinned) : this(corrected, pinned.Scope)
+            {
+                // 职业、种族和学派是导出数据说了算的，校正只改印出来的数值，所以这三样也照抄。
+                Set = pinned.Set; ProofKey = pinned.ProofKey; RegistrationKind = pinned.RegistrationKind;
+                SpellSchool = pinned.SpellSchool; Classes = pinned.Classes; Races = pinned.Races;
+                DependencyIds = pinned.DependencyIds; PoolCard = corrected;
+            }
+            private static readonly string[] Schools = { "NONE", "ARCANE", "FIRE", "FROST", "NATURE", "HOLY", "SHADOW", "FEL" };
             internal Member(Card card)
             {
                 CardId = card.Id; DbfId = card.AssetId; Scope = "Classic"; Set = "VANILLA";

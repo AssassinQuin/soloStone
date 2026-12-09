@@ -69,6 +69,9 @@ namespace SabberStoneCore.Loader
             }
         }
 
+        /// <summary>按卡牌 ID 取校正版。联赛池给校正卡记账时用，那时还没有对局。</summary>
+        internal static bool TryGetCorrected(string id, out Card card) => Corrected.TryGetValue(id, out card);
+
         /// <summary>一局对局的规则该给 <paramref name="card"/> 用的定义：狂野联赛对局用校正版，其余对局原样返回。</summary>
         internal static Card Resolve(Game game, Card card)
         {
