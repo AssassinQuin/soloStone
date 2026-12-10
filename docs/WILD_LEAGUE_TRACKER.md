@@ -19,7 +19,7 @@
 1. `git clone https://github.com/AssassinQuin/soloStone.git`，进入目录，确认 `git log` 里能看到本文件。
 2. .NET SDK：`global.json` 锁定 10.0.402，并且不许换到别的版本，所以要用同版本；`dotnet --version` 要报 10.0.402。宿主机不装也行，用下面容器。
 3. Python 3.11，再装 `pip install -r tools/league/requirements.txt`（`hearthstone` 和 `hslog` 两个依赖）。
-4. 自检：`python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`，应报 `Ran 42 tests ... OK`；`dotnet run -c Release --project tests/league/LeagueProof.csproj`，应报 `PASS 7 league proofs`（几秒钟）；`dotnet run -c Release --project sim/league/LeagueSim.csproj` 不带参数打 20 局野猪术内战，应报 `finished 20 of 20`，退出码 0。
+4. 自检：`python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`，应报 `Ran 42 tests ... OK`；`dotnet run -c Release --project tests/league/LeagueProof.csproj`，应报 `PASS 8 league proofs`（几秒钟）；`dotnet run -c Release --project sim/league/LeagueSim.csproj` 不带参数打 20 局野猪术内战，应报 `finished 20 of 20`，退出码 0。
 5. 读本文件，再读根目录 `AGENTS.md`。本仓库直接在 `main` 上做。
 
 **远程与同步**
@@ -98,7 +98,32 @@
 | 6 埃尔文野猪、锯齿符文剑 | 完成 | `SW_075`、`SW_075t`，2026-12-09 提交 | `LeagueElwynnBoarProof.cs` |
 | 7 牌表加载、镜像自对弈、文档 | 完成，和计划有四处不同（见下） | 牌表整套进联赛对局；野猪术内战自对弈；本文档 | `LeagueSelfPlayProof.cs`；`sim/league/` |
 
-卡的行为都在 `engine/SabberStoneCore/src/CardSets/Client/Sets/League/`（14 个文件，`LeagueCards.cs` 是登记表）。
+卡的行为都在 `engine/SabberStoneCore/src/CardSets/Client/Sets/League/`（34 个文件，`LeagueCards.cs` 是登记表）。
+
+**04 中立（第 1 批）补卡（2026-12-10）**
+
+清单 `.superpowers/survey/batch-04-neutral-1.tsv` 的 22 张里 19 张写了行为（一卡一个文件，衍生物配在母卡的类里）：
+
+- REV_238 癫狂公爵西塔尔：两步发现（先自己手牌、再对手手牌，各随机三张）都开在原实体上（LeagueChoices），选中的两张原位互换（`SwapRules.ExchangeHandCards`）。任一只手为空不发动。先自己后对手是假设（卡面没说先后，规则上无分别）。
+- BG31_BOB 调酒师鲍勃：四选一绝技（DecisionBattlecryTask 的固定选项，照 CORE 西亚马特），选中的当场施放——BG31_BOBt 冻结敌方随从、t2 复制一个敌方随从进手＋对手得三枚幸运币、t3 发现 3 费随从＋回 3 费、t4 抽一张随从再给两个复制。当场施放是假设（四张都是瞬发效果，进手牌再打结果一样）。
+- VAC_702 经理马林：选中的宝藏进手牌、其余三张洗进牌库（照 CORE 黑暗贩子的收尾）。VAC_702t 扎罗格的王冠、t2 托林的酒杯照上游同名宝藏（LOOT_998j/h）的脚本；t3 奇妙的魔杖按卡表现行文本「费用设为 (1)」；t4 黄金小鬼是把随从，战吼换掉手牌换成传说随从、每张少 1 费。选中的进手牌是假设（卡赞库斯药水的走向）。
+- WW_331 奇迹推销员：亡语给一张蛇油 WW_331t（0 费可交易，「造成 $0 伤害」吃法术伤害加成）。
+- YOD_032 狂暴邪翼蝠：AdaptiveCostEffect，对手英雄本回合每受 1 点伤害减 1 费（计数只在回合结束随当前玩家清零：自己回合读数是准的，对手回合的读数带着余量，卡那时打不出，无碍）。
+- BAR_074 前沿哨所：对手每抽一张牌，抽到的那张税 1 费、至多 10（BAR_074e「被盯上了」；多张哨所叠加）。
+- SCH_428 博学者普克尔特：牌库按当前费用从高到低重排（先整库洗一遍再稳定排序，同费用随机）。
+- JAM_034 音箱践踏者（可交易）与 SCH_713 异教低阶牧师：下回合敌方法术 +2/+1 费，共用 `Sets/League/EnemySpellTax.cs`（SCH_713 用的税附魔就是 CORE 配好的 SCH_713e，JAM_034 用 JAM_034e）。
+- DRG_056 空降歹徒：自带卡牌文件里的卡（上游脚本是空的），登记后全套对局都生效：打出海盗牌后从手里召唤自己。
+- TOY_518 宝藏经销商：召唤海盗（打出的也算）+1 攻（TOY_518e）。SCH_311 活化扫帚：其他随从获得突袭。VAC_938 粗暴的猢狲：其他友方海盗攻击时 +1/+1（VAC_938e）。
+- YOP_006 狂乱：选中的敌方随从随机攻击其他随从直至死亡（照幕后写生人的强制攻击写法，上限 30 轮）。
+- MAW_004 搜魂者：和对手牌库一张随机随从互换（`SwapRules.ExchangeBoardAndDeck`：自己洗回对面牌库随机位置，对面的随从占自己原来的格子）。洗回的位置是假设（卡面没说）。
+- REV_015 假面狂欢者：亡语召唤牌库随机随从的 2/2 复制（REV_015t），落位在自己原来的格子。「另一个随从」按官方补丁说明只排除死亡的那张实体。
+- VAC_406 困倦的岛民：亡语让当前玩家的其他随从入睡＝召唤失调（官方说明 Falling asleep refers to summoning sickness）：突袭的保留打随从的窗口，冲锋的不睡；另一边的随从本来就睡着。
+- WC_030 吞噬者穆坦努斯：吃对手手里一张随机随从牌、按当前攻血给自己 +X/+X（WC_030e），那张牌移出对局（进搁置区 ZONE=REMOVEDFROMGAME，不是死亡也不是弃牌——「吃掉」的去向官方没有说明，这是假设）。
+- NX2_050 错误产物：全部随从类型，定义里 race=ALL，引擎原生支持，标上已实现即可。
+
+跳过三张（缺引擎级机制，本轮只补卡）：SCH_259 感知宝珠（回合开始的检视选择要发生在普通抽牌之前；引擎的回合开始不等地挂着的选择，也没有通用的换/推迟抽牌的钩子）、TSC_032 剑圣奥卡尼（反制随从牌没有机制，引擎只能反制法术）、TTN_924 锋鳞（「费用不能低于 2」要费用下限，费用层只有上限 CAP）。
+
+定义：15 张衍生物进了 `facts/league/tokens.txt`，`facts/league/wild.json` 重新生成（415 → 430 张）；wild-patch.json 没变（41 张）。`LeagueFactsProof` 的张数期望值随之从 415 改成 430（依据写在注释里）。proof 是 `tests/league/LeagueNeutral1Proof.cs`（`league-neutral-1`）：逐卡检查加 12 局冒烟（双方牌表 = 这 19 张各一张 + 11 张 CS2_168 填充，贪心对贪心，种子 1..12，每局打完、不变量成立、本批每张至少打出一次，最少 2 次）。
 
 任务 7 和计划不一样的地方：
 
@@ -112,15 +137,20 @@
 **联赛 proof（2026-12-10 全过，现在是 9 个）**
 
 `dotnet run -c Release --project tests/league/LeagueProof.csproj` 的最后一行是 `PASS 9 league proofs`（原来是 7 个，2026-12-10 多了下面前两条）。各组报的内容：
+**8 个联赛 proof（2026-12-10 全过）**
+
+`dotnet run -c Release --project tests/league/LeagueProof.csproj` 的最后一行是 `PASS 8 league proofs`。各组报的内容：
 
 - `league-replay`（照重放记录回放的任务加的）：引擎对局写成的记录逐动作重放，每一步可见状态都对上、赢家对上；损坏的记录在正确的步上报错不抛异常。
 - `league-warrior-1`：见上面“战士第 1 批”。
 - `league-cards`：黑暗契约联赛回 8、普通回 4；末日仪式、古尔丹之手、飞翼焊装、炉底燃料、灾祸、灵魂档案（`BOT_568`，抽到的牌回合结束时弃掉）。
 - `league-elwynn-boar`：己方死够 10 只野猪装上 15/3 的锯齿符文剑；英雄攻击一次清空对面的法力；计数过一次模拟克隆还在，也不串到对面。
 - `league-facts`：419 张联赛卡在注册表里、不进任何池；41 张校正只在联赛对局里生效。
+- `league-facts`：430 张联赛卡在注册表里、不进任何池；41 张校正只在联赛对局里生效。
 - `league-finley-domino`：芬利用手牌换牌库底；多米诺效应 2、3、4 连下去，方向由玩家选。
 - `league-fracking-viscidus`：见下面“液压压裂的结算”。
 - `league-pool`：1139 个标准成员、2029 个过去成员，其中 1921 张是补进来的有行为的狂野卡；不开开关的普通对局不变。
+- `league-neutral-1`：04 中立第 1 批 19 张的行为，见上面那一段；12 局冒烟全打完、不变量成立、本批每张都打出过。
 - `league-selfplay`：见下面“模拟器”。
 
 **模拟器 `sim/league`（2026-12-09 提交）**

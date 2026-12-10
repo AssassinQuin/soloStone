@@ -1,0 +1,591 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using LeagueSim;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Config;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Decisions;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks.PlayerTasks;
+
+// 04 中立（第 1 批，22 张；skipped 三张见 docs/WILD_LEAGUE_TRACKER.md 和结果报告）。
+// 行为都在 engine/SabberStoneCore/src/CardSets/Client/Sets/League/（LeagueCards.cs 登记）：
+// 西塔尔的两次发现开在原实体上（LeagueChoices）；鲍勃和马林的战吼选择走 DecisionBattlecryTask 的固定选项，
+// 鲍勃选中的绝技当场施放、马林选中的宝藏进手牌、其余三张洗进牌库；法术税（SCH_713、JAM_034）共用 EnemySpellTax；
+// 搜魂者的场换牌库互换在 SwapRules.ExchangeBoardAndDeck，两张手牌的互换在 SwapRules.ExchangeHandCards。
+// 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
+internal static class LeagueNeutral1Proof
+{
+    // 本批写了行为的 19 张可收集卡（冒烟局的牌表）。
+    private static readonly string[] Batch = {
+        "REV_238", "BG31_BOB", "VAC_702", "WW_331", "YOD_032", "BAR_074", "SCH_428", "JAM_034", "DRG_056",
+        "TOY_518", "SCH_713", "SCH_311", "VAC_938", "YOP_006", "MAW_004", "REV_015", "VAC_406", "WC_030", "NX2_050" };
+
+    private static void Check(bool value, string message) => Proof.Check(value, message);
+
+    [GroupProof("league-neutral-1")]
+    internal static void Run()
+    {
+        Theotar();
+        TheotarEmptyHands();
+        BobFreeze();
+        BobRecruit();
+        BobRefresh();
+        BobTriple();
+        Marin();
+        MarinGoldenKobold();
+        MiracleSalesman();
+        FrenziedFelwing();
+        FarWatchPost();
+        LorekeeperPolkelt();
+        SpeakerStomper();
+        ParachuteBrigand();
+        TreasureDistributor();
+        AnimatedBroomstick();
+        HozenRoughhouser();
+        Hysteria();
+        HysteriaAlone();
+        SoulSeeker();
+        SoulSeekerNoMinions();
+        MaskedReveler();
+        SleepyResident();
+        Mutanus();
+        MutanusNoMinion();
+        Mistake();
+        SmokeGames();
+        Console.WriteLine("PASS league neutral 1: Theotar discovers one card in each hand and swaps the two originals;"
+            + " Bob casts the chosen Battlegrounds action (freeze, recruit a copy with three Coins, discover a 3-cost minion with 3 mana back,"
+            + " draw a minion plus two copies); Marin keeps the chosen treasure in hand and shuffles the other three, and the Golden Kobold"
+            + " refills the hand with legendaries at (1) less; Miracle Salesman's deathrattle adds a Snake Oil that deals its spell-damage 0;"
+            + " Frenzied Felwing costs 1 less per damage dealt to the opponent this turn without going below 0; Far Watch Post taxes each enemy"
+            + " draw by (1) and never past 10; Polkelt reorders the deck by current Cost with the most expensive on top; the enemy spell tax"
+            + " (+1 or +2) lasts through the opponent's turn and expires at its end; the Brigand summons itself after a Pirate is played and"
+            + " the Distributor buffs every summoned Pirate (played ones included); the Broomstick gives the other minions Rush;"
+            + " the Roughhouser buffs attacking Pirates but not itself; Hysteria's forced random fight ends with the target dead or stops"
+            + " without other minions; Soul Seeker swaps with a random minion of the opponent's deck into its own slot (and stays out when"
+            + " the deck has none); Masked Reveler summons a 2/2 copy of a random deck minion into its own slot; Sleepy Resident puts the"
+            + " current player's other minions back to sleep, keeping Rush windows and Charge awake; Mutanus eats a random enemy hand minion"
+            + " for its current stats and removes it from the game; Mistake reads as every minion type; and the smoke games finish with the"
+            + " invariants holding and every batch card played");
+    }
+
+    private static IEnumerable<Card> Copies(string id, int count) => Enumerable.Repeat(Cards.FromId(id), count);
+
+    private static string[] HandIds(Controller player) => player.HandZone.Select(c => c.Card.Id).ToArray();
+
+    private static IPlayable InHand(Controller player, string id) => player.HandZone.First(c => c.Card.Id == id);
+
+    // 双方各 10 张 CS2_168 的联赛对局；开局发完一号玩家手里 4 张、牌库 6 张。
+    private static Game NewGame() => LeagueCardsProof.NewGame(true, Copies("CS2_168", 10), Copies("CS2_168", 10));
+
+    private static void PutAtBottom(Controller player, params string[] idsUpperToBottom)
+    {
+        foreach (var id in idsUpperToBottom)
+            player.DeckZone.Add(Entity.FromCard(player, Cards.FromId(id)), 0);
+    }
+
+    // 牌库只剩给的那几张（Add(entity, 0) 是插到最底下：先给最上面的，最后给最底下的）。
+    private static void DeckOfOnly(Controller player, params string[] idsUpperToBottom)
+    {
+        foreach (var card in player.DeckZone.ToArray())
+            player.SetasideZone.Add(player.DeckZone.Remove(card));
+        PutAtBottom(player, idsUpperToBottom);
+    }
+
+    // 杀一只随从，走引擎自己的死亡结算（标 ToBeDestroyed，跑一遍死亡处理）。
+    private static void Kill(Minion minion)
+    {
+        minion.ToBeDestroyed = true;
+        minion.Game.DeathProcessingAndAuraUpdate();
+    }
+
+    // 回答普通（GENERAL）选择：Options() 里挑中该实体的 ChooseTask，照玩家那样答。
+    private static void Answer(Controller player, IPlayable chosen)
+    {
+        var task = player.Options().OfType<ChooseTask>().SingleOrDefault(t => t.Choices[0] == chosen.Id);
+        Check(task != null, "the offer shows as a ChooseTask in Options()");
+        Check(player.Game.Process(task), "answering through ChooseTask is accepted");
+    }
+
+    // 回答挂起的效果选择（DecisionBattlecry 的固定选项）：走引擎的 TryAnswer 入口。
+    private static void AnswerRecipe(Game game, Controller player, IPlayable chosen)
+    {
+        var pending = game.GetPendingDecisions().Single(d => d.ControllerId == player.Id);
+        Check(game.TryAnswer(new DecisionAnswer(pending.Id, player.Id, new[] { chosen.Id }), out var error),
+            "answering the suspended battlecry choice through TryAnswer is accepted: " + error);
+    }
+
+    // 癫狂公爵西塔尔：先从自己手里发现，再从对手手里发现，两张原实体互换。
+    private static void Theotar()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "REV_238", "CS2_120", "CS2_121", "CS2_029");
+        LeagueCardsProof.SetHand(game, game.Player2, "CS2_168", "CS2_168", "CS2_168");
+        LeagueCardsProof.Play(game, "REV_238");
+        Check(player.Choice != null, "Theotar opens a choice over his own hand");
+        var mineOffers = player.Choice.Choices.Select(id => game.IdEntityDic[id]).ToArray();
+        Check(mineOffers.Length == 3 && mineOffers.All(p => p.Zone == player.HandZone), "three offers, all from the own hand");
+        var mine = mineOffers[0];
+        Answer(player, mine);
+        Check(player.Choice != null, "a second choice is pending over the opponent's hand");
+        var theirOffers = player.Choice.Choices.Select(id => game.IdEntityDic[id]).ToArray();
+        Check(theirOffers.Length == 3 && theirOffers.All(p => p.Zone == game.Player2.HandZone), "three offers, all from the opponent's hand");
+        var theirs = theirOffers[1];
+        int myHand = player.HandZone.Count, theirHand = game.Player2.HandZone.Count;
+        Answer(player, theirs);
+        Check(mine.Zone == game.Player2.HandZone && theirs.Zone == player.HandZone, "the two chosen cards swapped hands");
+        Check(mine.Controller == game.Player2 && theirs.Controller == player, "the swapped cards follow their new controllers");
+        Check(player.HandZone.Count == myHand && game.Player2.HandZone.Count == theirHand,
+            $"both hands keep their sizes: {player.HandZone.Count} and {game.Player2.HandZone.Count}");
+    }
+
+    // 任一只手是空的就不发动（官方说明）。
+    private static void TheotarEmptyHands()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "REV_238");
+        LeagueCardsProof.SetHand(game, game.Player2);
+        LeagueCardsProof.Play(game, "REV_238");
+        Check(player.Choice == null, "Theotar with an empty opponent hand does nothing");
+    }
+
+    // 调酒师鲍勃：四张绝技是固定选项；选「冻结酒馆」冻结所有敌方随从。
+    private static void BobFreeze()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "BG31_BOB");
+        Summon(game.Player2, "CS2_168");
+        LeagueCardsProof.Play(game, "BG31_BOB");
+        var offers = Offered(player, "Bob offers the four Battlegrounds actions");
+        Check(offers.Select(p => p.Card.Id).SequenceEqual(new[] { "BG31_BOBt", "BG31_BOBt2", "BG31_BOBt3", "BG31_BOBt4" }),
+            "the offers are the four actions in order: " + string.Join(",", offers.Select(p => p.Card.Id)));
+        AnswerRecipe(game, player, offers[0]);
+        var enemy = game.Player2.BoardZone.Interactable.Single(m => m.Card.Id == "CS2_168");
+        Check(enemy.IsFrozen, "choosing Freeze the Shop freezes all enemy minions");
+        Check(player.Choice == null, "no further choice is pending");
+    }
+
+    // 选「招募随从」：敌方随从的一张复制进手里，对手得到三枚幸运币。
+    private static void BobRecruit()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "BG31_BOB");
+        Summon(game.Player2, "CS2_179");
+        LeagueCardsProof.Play(game, "BG31_BOB");
+        var offers = Offered(player, "Bob offers the four Battlegrounds actions");
+        int theirHand = game.Player2.HandZone.Count;
+        int coins = game.Player2.HandZone.Count(c => c.Card.Id == "GAME_005");
+        AnswerRecipe(game, player, offers[1]);
+        Check(player.HandZone.Count(c => c.Card.Id == "CS2_179") == 1, "Recruit a Minion puts a copy of an enemy minion into the hand");
+        Check(game.Player2.HandZone.Count == theirHand + 3
+            && game.Player2.HandZone.Count(c => c.Card.Id == "GAME_005") == coins + 3,
+            $"the opponent gets three Coins: their hand went from {theirHand} to {game.Player2.HandZone.Count}");
+    }
+
+    // 选「刷新酒馆」：当场回 3 个法力水晶，然后开出 3 费随从的发现。
+    private static void BobRefresh()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "BG31_BOB");
+        LeagueCardsProof.Play(game, "BG31_BOB");
+        var offers = Offered(player, "Bob offers the four Battlegrounds actions");
+        int usedBefore = player.UsedMana;
+        AnswerRecipe(game, player, offers[2]);
+        Check(player.UsedMana == Math.Max(0, usedBefore - 3),
+            $"Refresh the Tavern refreshes 3 mana crystals: used mana {usedBefore} -> {player.UsedMana}");
+        Check(player.Choice != null, "Refresh the Tavern opens its discover");
+        var discover = player.Choice.Choices.Select(id => game.IdEntityDic[id]).ToArray();
+        Check(discover.Length == 3 && discover.All(p => p.Card.Type == CardType.MINION && p.Card.Cost == 3),
+            "three 3-cost minions are offered");
+        Answer(player, discover[0]);
+        Check(player.HandZone.Any(c => c.Id == discover[0].Id), "the discovered 3-cost minion is added to the hand");
+    }
+
+    // 选「寻找三连」：抽牌库里唯一的随从，再给它的两个复制（三张都在手里）。
+    private static void BobTriple()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "BG31_BOB");
+        DeckOfOnly(player, "CS2_029", "CS2_029", "CS2_168");   // 牌库只剩两张火球和一张野猪人：唯一的随从是 168
+        LeagueCardsProof.Play(game, "BG31_BOB");
+        var offers = Offered(player, "Bob offers the four Battlegrounds actions");
+        AnswerRecipe(game, player, offers[3]);
+        Check(player.HandZone.Count(c => c.Card.Id == "CS2_168") == 3,
+            $"Find a Triple draws the minion and adds two copies: [{string.Join(",", HandIds(player))}]");
+        Check(player.DeckZone.Count == 2 && player.DeckZone.All(c => c.Card.Id == "CS2_029"),
+            "the drawn minion came from the deck: only the two Fireballs remain");
+    }
+
+    // 经理马林：选中的宝藏进手牌，其余三张洗进自己的牌库。
+    private static void Marin()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "VAC_702");
+        LeagueCardsProof.Play(game, "VAC_702");
+        var offers = Offered(player, "Marin offers the four fantastic treasures");
+        Check(offers.Select(p => p.Card.Id).SequenceEqual(new[] { "VAC_702t", "VAC_702t2", "VAC_702t3", "VAC_702t4" }),
+            "the offers are the four treasures in order: " + string.Join(",", offers.Select(p => p.Card.Id)));
+        int deck = player.DeckZone.Count;
+        AnswerRecipe(game, player, offers[0]);
+        Check(player.HandZone.Count == 1 && player.HandZone.Single().Id == offers[0].Id,
+            "the chosen treasure goes to the hand as itself");
+        Check(player.DeckZone.Count == deck + 3, $"the other three treasures are shuffled into the deck: {player.DeckZone.Count}, was {deck}");
+        Check(player.DeckZone.Count(c => c.Card.Id == "VAC_702t2" || c.Card.Id == "VAC_702t3" || c.Card.Id == "VAC_702t4") == 3,
+            "the shuffled treasures are the three unchosen ones");
+    }
+
+    // 选黄金小鬼（进手牌），再打出它：手牌全部换成传说随从，每张少 1 费。
+    private static void MarinGoldenKobold()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "VAC_702", "CS2_029", "CS2_120", "CS2_179");
+        LeagueCardsProof.Play(game, "VAC_702");
+        var offers = Offered(player, "Marin offers the four fantastic treasures");
+        AnswerRecipe(game, player, offers[3]);
+        Check(player.HandZone.Single(c => c.Card.Id == "VAC_702t4") != null, "the chosen Golden Kobold is in the hand");
+        LeagueCardsProof.Play(game, "VAC_702t4");
+        Check(player.HandZone.Count == 3, $"the hand keeps its three slots: {player.HandZone.Count}");
+        Check(player.HandZone.All(c => c.Card.Rarity == Rarity.LEGENDARY), "Golden Kobold replaces the hand with legendary minions");
+        Check(player.HandZone.All(c => c.Cost == Math.Max(0, c.Card.Cost - 1)), "the new legendaries each cost (1) less");
+    }
+
+    // 奇迹推销员：亡语给一张蛇油；蛇油自带 0 点伤害（要目标），法术伤害加成照常生效。
+    private static void MiracleSalesman()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "CS2_168");
+        var first = Summon(player, "WW_331");
+        var second = Summon(player, "WW_331");
+        var senjin = Summon(player, "CS2_179");            // 3/5
+        Kill(first);
+        Kill(second);
+        Check(player.HandZone.Count(c => c.Card.Id == "WW_331t") == 2,
+            $"each dead Miracle Salesman adds a Snake Oil: [{string.Join(",", HandIds(player))}]");
+        LeagueCardsProof.Play(game, "WW_331t", senjin.Id);
+        Check(senjin.Health == 5, "Snake Oil deals 0 damage on its own");
+        player.ControllerAuraEffects[GameTag.SPELLPOWER] += 1;
+        LeagueCardsProof.Play(game, "WW_331t", senjin.Id);
+        Check(senjin.Health == 4, "with Spell Damage the $0 Snake Oil deals 1");
+    }
+
+    // 狂暴邪翼蝠：本回合对手每受到 1 点伤害少 1 费，不低于 0。
+    private static void FrenziedFelwing()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "YOD_032");
+        Check(InHand(player, "YOD_032").Cost == 4, "Frenzied Felwing costs 4 with no damage dealt this turn");
+        game.Player2.Hero.TakeDamage(player.Hero, 3);
+        game.DeathProcessingAndAuraUpdate();   // 两次动作之间引擎自己会做这一步：费用读数在这里刷新
+        Check(InHand(player, "YOD_032").Cost == 1, "3 damage dealt to the opponent this turn makes it cost 1");
+        game.Player2.Hero.TakeDamage(player.Hero, 5);
+        game.DeathProcessingAndAuraUpdate();
+        Check(InHand(player, "YOD_032").Cost == 0, "the cost does not go below 0");
+    }
+
+    // 前沿哨所：对手每抽一张牌，抽到的那张（进了手牌的）费用 +1；到 10 就不再加。
+    private static void FarWatchPost()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        var post = Summon(player, "BAR_074");
+        Check((post[GameTag.CANT_ATTACK] != 0), "Far Watch Post cannot attack (definition tag)");
+        // 先放的在下、后放的在上：下一次抽牌抽到最后的 CS2_120，然后另一张 CS2_120，最后 CS1_113（10 费）。
+        LeagueCardsProof.PutOnTop(game.Player2, "CS1_113", "CS2_120", "CS2_120");
+        Generic.Draw(game.Player2);
+        var drawn = game.Player2.HandZone.Last();
+        Check(drawn.Card.Id == "CS2_120" && drawn.Cost == 3, $"a drawn card costs (1) more: CS2_120 at {drawn.Cost}");
+        Generic.Draw(game.Player2);
+        drawn = game.Player2.HandZone.Last();
+        Check(drawn.Card.Id == "CS2_120" && drawn.Cost == 3, $"each drawn card is taxed once: the next CS2_120 at {drawn.Cost}");
+        Generic.Draw(game.Player2);
+        drawn = game.Player2.HandZone.Last();
+        Check(drawn.Card.Id == "CS1_113" && drawn.Cost == 10, $"a card at 10 cost stays at 10: {drawn.Card.Id} at {drawn.Cost}");
+        Check(drawn.AppliedEnchantments == null || drawn.AppliedEnchantments.Count == 0, "the capped draw gets no tax enchantment");
+        Summon(player, "BAR_074");   // 第二张哨所：税叠加
+        Generic.Draw(game.Player2);
+        drawn = game.Player2.HandZone.Last();
+        Check(drawn.Card.Id == "CS2_168" && drawn.Cost == 3, $"two posts stack: CS2_168 at {drawn.Cost}");
+    }
+
+    // 博学者普克尔特：牌库按当前费用从高到低重排，最贵的在牌库顶。
+    private static void LorekeeperPolkelt()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "SCH_428");
+        // 费用：168=1、120=2、179=4、029=4、113=10（Add(entity, 0) 插到最底下，先给的在上面）。
+        DeckOfOnly(player, "CS1_113", "CS2_029", "CS2_179", "CS2_120", "CS2_168");
+        LeagueCardsProof.Play(game, "SCH_428");
+        var costs = player.DeckZone.Select(p => p.Cost).ToArray();
+        Check(costs.Length == 5, $"the deck keeps its five cards: {costs.Length}");
+        // 下标 0 是牌库底：最贵的在顶上，读出来是从底往上费用升序。
+        Check(costs.SequenceEqual(costs.OrderBy(c => c).ToArray()),
+            $"the deck is ordered with the highest Cost on top: [{string.Join(",", costs)}] bottom to top");
+        Check(player.DeckZone.TopCard.Cost == 10, "the most expensive card sits on top of the deck");
+    }
+
+    // 音箱践踏者：下个回合敌方法术 +2 费，对手回合结束过期；可交易在定义标签里。
+    private static void SpeakerStomper()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "JAM_034");
+        LeagueCardsProof.SetHand(game, game.Player2, "CS2_029");
+        var fireball = InHand(game.Player2, "CS2_029");
+        Check(Cards.FromId("JAM_034")[GameTag.TRADEABLE] == 1, "Speaker Stomper is tradeable (definition tag)");
+        LeagueCardsProof.Play(game, "JAM_034");
+        Check(fireball.Cost == 6, $"enemy spells cost (2) more next turn: Fireball at {fireball.Cost}");
+        Check(game.Process(EndTurnTask.Any(player)), "ending the turn is accepted");
+        Check(fireball.Cost == 6, $"the tax lasts through the opponent's turn: Fireball at {fireball.Cost}");
+        Check(game.Process(EndTurnTask.Any(game.Player2)), "ending the opponent's turn is accepted");
+        Check(fireball.Cost == 4, $"the tax expires at the end of the opponent's turn: Fireball at {fireball.Cost}");
+    }
+
+    // 空降歹徒：打出海盗牌后从手里召唤自己；打出非海盗不动。
+    private static void ParachuteBrigand()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "DRG_056", "TOY_518", "CS2_168");
+        LeagueCardsProof.Play(game, "CS2_168");
+        Check(player.HandZone.Any(c => c.Card.Id == "DRG_056"), "playing a non-Pirate leaves the Brigand in hand");
+        Check(player.BoardZone.Count(m => m.Card.Id == "DRG_056") == 0, "nothing was summoned");
+        LeagueCardsProof.Play(game, "TOY_518");
+        var brigand = player.BoardZone.FirstOrDefault(m => m.Card.Id == "DRG_056");
+        Check(brigand != null, "playing a Pirate summons the Brigand from the hand");
+        Check(brigand.AttackDamage == 3, "the summoned Brigand is itself a Pirate: the Distributor gives it +1 Attack");
+    }
+
+    // 宝藏经销商：召唤海盗（打出的也算）给它 +1 攻击；非海盗和它自己不加。
+    private static void TreasureDistributor()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        var distributor = Summon(player, "TOY_518");
+        Check(distributor.AttackDamage == 1, "the Distributor does not buff itself");
+        var marin = Summon(player, "VAC_702");
+        Check(marin.AttackDamage == 7, "summoning a Pirate gives it +1 Attack: Marin at 7");
+        var murloc = Summon(player, "CS2_168");
+        Check(murloc.AttackDamage == 2, "a non-Pirate is not buffed (the Murloc Raider stays at 2)");
+        LeagueCardsProof.SetHand(game, player, "VAC_702");
+        LeagueCardsProof.Play(game, "VAC_702");
+        var played = player.BoardZone.Last(m => m.Card.Id == "VAC_702");
+        Check(played.AttackDamage == 7, "playing a Pirate counts as a summon for the trigger too");
+    }
+
+    // 活化扫帚：战吼给其他随从突袭（并开出这一回合打随从的窗口），它自己带着突袭下场。
+    private static void AnimatedBroomstick()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        var minion = Summon(player, "CS2_168");
+        LeagueCardsProof.SetHand(game, player, "SCH_311");
+        LeagueCardsProof.Play(game, "SCH_311");
+        var broom = player.BoardZone.First(m => m.Card.Id == "SCH_311");
+        Check(broom.IsRush, "Animated Broomstick has Rush itself");
+        Check(broom.AttackableByRush, "the Broomstick may attack minions this turn");
+        Check(minion.IsRush && minion.AttackableByRush, "the Battlecry gives the other minions Rush and a window to attack minions");
+    }
+
+    // 粗暴的猢狲：其他友方海盗攻击时给它 +1/+1（攻击结算前）；它自己攻击不加。
+    private static void HozenRoughhouser()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        Summon(player, "VAC_938");
+        var marin = Summon(player, "VAC_702");             // 6/6 海盗
+        var senjin = Summon(game.Player2, "CS2_179");      // 3/5
+        game.Process(MinionAttackTask.Any(player, marin, senjin, skipPrePhase: true));
+        Check(marin.AttackDamage == 7, "attacking as a Pirate grants +1 Attack before the hit: Marin at 7");
+        Check(marin.Health == 4, "Marin took 3 from Sen'jin after the buff: 7 - 3");
+
+        game = NewGame();
+        player = game.Player1;
+        var hozen = Summon(player, "VAC_938");             // 2/4
+        var taunt = Summon(game.Player2, "CS2_179");
+        game.Process(MinionAttackTask.Any(player, hozen, taunt, skipPrePhase: true));
+        Check(hozen.AttackDamage == 2, "the Roughhouser does not buff itself");
+    }
+
+    // 狂乱：选中的敌方随从随机攻击其他随从直至死亡。
+    private static void Hysteria()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        var victim = Summon(player, "CS2_168");
+        var target = Summon(game.Player2, "CS2_168");
+        LeagueCardsProof.SetHand(game, player, "YOP_006");
+        LeagueCardsProof.Play(game, "YOP_006", target.Id);
+        Check(target.Zone.Type == Zone.GRAVEYARD, "the chosen minion dies in the random fight");
+        Check(victim.Zone.Type == Zone.GRAVEYARD, "it took its only other target down with it");
+        Check(game.State == State.RUNNING, "the game keeps going");
+        Check(player.Choice == null, "no choice is pending");
+    }
+
+    // 两边都没有其他随从：一次也不攻击。
+    private static void HysteriaAlone()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        var alone = Summon(game.Player2, "CS2_168");
+        LeagueCardsProof.SetHand(game, player, "YOP_006");
+        LeagueCardsProof.Play(game, "YOP_006", alone.Id);
+        Check(!alone.IsDead && alone.Health == 1, "with no other minion on either board nothing attacks");
+    }
+
+    // 搜魂者：和对手牌库里一张随机随从互换，对面的随从占它原来的格子。
+    private static void SoulSeeker()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "MAW_004");
+        DeckOfOnly(game.Player2, "CS2_120", "CS2_179");    // 对手牌库只剩两张随从
+        LeagueCardsProof.Play(game, "MAW_004");
+        var taken = player.BoardZone.First(m => m.Card.Id != "MAW_004");
+        Check(taken.Card.Id == "CS2_120" || taken.Card.Id == "CS2_179",
+            "the opponent's random deck minion now fights for us: " + taken.Card.Id);
+        Check(taken.ZonePosition == 0, "it takes the Seeker's board slot");
+        Check(game.Player2.DeckZone.Any(c => c.Card.Id == "MAW_004"), "the Seeker is shuffled into the opponent's deck");
+        Check(game.Player2.DeckZone.Count == 2, $"the opponent's deck keeps both cards: {game.Player2.DeckZone.Count}");
+        Check(game.Player2.BoardZone.IsEmpty, "nothing stays on the opponent's board");
+    }
+
+    // 对手牌库里没有随从：不发动。
+    private static void SoulSeekerNoMinions()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "MAW_004");
+        DeckOfOnly(game.Player2, "CS2_029", "CS2_029");
+        LeagueCardsProof.Play(game, "MAW_004");
+        Check(player.BoardZone.Single().Card.Id == "MAW_004", "with no minion in the opponent's deck the Seeker stays");
+    }
+
+    // 假面狂欢者：亡语召唤牌库里一张随机随从的 2/2 复制，落位在它原来的格子。
+    private static void MaskedReveler()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        var reveler = Summon(player, "REV_015");
+        DeckOfOnly(player, "CS2_179", "CS2_120");
+        Kill(reveler);
+        var copy = player.BoardZone.Single();
+        Check(copy.Card.Id == "CS2_179" || copy.Card.Id == "CS2_120",
+            "the deathrattle summons a copy of a random minion in the deck: " + copy.Card.Id);
+        Check(copy.AttackDamage == 2 && copy.Health == 2, $"the copy is a 2/2: {copy.AttackDamage}/{copy.Health}");
+        Check(copy.ZonePosition == 0, "it takes the Reveler's slot");
+    }
+
+    // 困倦的岛民：亡语让当前玩家的其他随从入睡（召唤失调）：突袭的保留打随从的窗口，冲锋的不睡。
+    private static void SleepyResident()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "VAC_406", "CS2_168", "SCH_311", "CS2_124");
+        LeagueCardsProof.Play(game, "VAC_406");
+        var plain = Summon(player, "CS2_168");
+        var rusher = Summon(player, "SCH_311");
+        var wolf = Summon(player, "CS2_124");              // 狼骑兵，冲锋
+        Check(game.Process(EndTurnTask.Any(player)), "ending the turn is accepted");
+        Check(game.Process(EndTurnTask.Any(game.Player2)), "ending the opponent's turn is accepted");
+        Check(!plain.IsExhausted, "the plain minion is awake at the start of the next turn");
+        var resident = player.BoardZone.Single(m => m.Card.Id == "VAC_406");
+        Kill(resident);
+        Check(plain.IsExhausted, "the deathrattle puts the awake plain minion back to sleep");
+        Check(rusher.AttackableByRush && !rusher.IsExhausted, "the Rush minion keeps its attack-minions window");
+        Check(!wolf.IsExhausted && !wolf.AttackableByRush, "the Charge minion stays awake");
+    }
+
+    // 吞噬者穆坦努斯：吃掉对手手里一张随机随从牌（三张森金，拿谁都是 3/5），获得其属性值，那张牌离开对局。
+    private static void Mutanus()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "WC_030");
+        LeagueCardsProof.SetHand(game, game.Player2, "CS2_179", "CS2_179", "CS2_179");
+        LeagueCardsProof.Play(game, "WC_030");
+        var mutanus = player.BoardZone.Single(m => m.Card.Id == "WC_030");
+        Check(mutanus.AttackDamage == 7 && mutanus.Health == 9,
+            $"Mutanus gains the eaten minion's stats: {mutanus.AttackDamage}/{mutanus.Health}, the Sen'jin was 3/5");
+        Check(game.Player2.HandZone.Count(c => c.Card.Id == "CS2_179") == 2, "one Sen'jin left the hand");
+        Check(game.Player2.SetasideZone.Any(c => c.Card.Id == "CS2_179"), "the eaten minion is out of the game in setaside");
+        Check(!game.Player2.GraveyardZone.Any(c => c.Card.Id == "CS2_179"), "it does not go to the graveyard (no death, no discard)");
+    }
+
+    // 对手手里没有随从牌：什么都不吃。
+    private static void MutanusNoMinion()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "WC_030");
+        LeagueCardsProof.SetHand(game, game.Player2, "CS2_029");
+        LeagueCardsProof.Play(game, "WC_030");
+        var mutanus = player.BoardZone.Single(m => m.Card.Id == "WC_030");
+        Check(mutanus.AttackDamage == 4 && mutanus.Health == 4,
+            $"with no minion in the opponent's hand Mutanus gains nothing: {mutanus.AttackDamage}/{mutanus.Health}");
+    }
+
+    // 错误产物：全部随从类型是定义里的 ALL（IsRace 原生放行），卡本身没有别的行为。
+    private static void Mistake()
+    {
+        var mistake = Cards.FromId("NX2_050");
+        Check(mistake.Implemented, "Mistake is implemented");
+        Check(mistake.IsRace(Race.ALL) && mistake.IsRace(Race.PIRATE) && mistake.IsRace(Race.DRAGON)
+            && mistake.IsRace(Race.MURLOC) && mistake.IsRace(Race.DEMON) && mistake.IsRace(Race.BEAST),
+            "Mistake counts as every minion type");
+    }
+
+    // 战吼选择里的固定选项（挂起的效果）：四个原代币实体，都在搁置区。
+    private static IPlayable[] Offered(Controller player, string message)
+    {
+        var game = player.Game;
+        Check(player.Choice != null, message);
+        var offers = player.Choice.Choices.Select(id => game.IdEntityDic[id]).ToArray();
+        Check(offers.Length == 4 && offers.All(p => p.Zone == player.SetasideZone), message + ": four setaside tokens");
+        return offers;
+    }
+
+    // 冒烟局：双方牌表 = 本批 19 张各一张 + 11 张 CS2_168 填充，贪心对贪心，固定种子 12 局，
+    // 每步查不变量；每局打完、有结果，本批每张牌至少被打出一次（照 LeagueSelfPlayProof 的做法）。
+    private static void SmokeGames()
+    {
+        var deck = new Deck { HeroDbfId = Cards.FromId("HERO_08").AssetId, Format = FormatType.FT_WILD };
+        foreach (var id in Batch) deck.CardDbfIds[Cards.FromId(id).AssetId] = 1;
+        deck.CardDbfIds[Cards.FromId("CS2_168").AssetId] = 11;
+        Check(deck.CardDbfIds.Values.Sum() == 30, $"the smoke deck holds 30 cards: {deck.CardDbfIds.Values.Sum()}");
+        var list = DeckList.FromCode(DeckSerializer.Serialize(deck, includeComments: false));
+        var played = new Dictionary<string, int>();
+        int games = 0;
+        foreach (int seed in Enumerable.Range(1, 12))
+        {
+            var spec = new GameSpec(list, list, Seed: seed, FirstPlayer: seed % 2 == 1 ? 1 : 2);
+            var result = Runner.Play(spec, Policies.Create("greedy", seed * 2), Policies.Create("greedy", seed * 2 + 1),
+                (game, task, step) => {
+                    if (task.PlayerTaskType == PlayerTaskType.PLAY_CARD)
+                        played[task.Source.Card.Id] = played.GetValueOrDefault(task.Source.Card.Id) + 1;
+                }, check: true);
+            games++;
+            Check(result.Finished, $"greedy vs greedy, seed {seed} did not finish: {result.Error}");
+            Check(result.Tied || result.Winner == 1 || result.Winner == 2,
+                $"greedy vs greedy, seed {seed} finished without a result: {result.Error}");
+        }
+        var never = Batch.Where(id => !played.ContainsKey(id)).ToList();
+        Check(never.Count == 0, $"never played in {games} smoke games: {string.Join(", ", never)}");
+        int fewest = Batch.Min(id => played[id]);
+        Console.WriteLine($"  {games} smoke games finished; every batch card was played, the least played one {fewest} times");
+    }
+
+    private static Minion Summon(Controller owner, string id) => LeagueCardsProof.Summon(owner, id);
+}

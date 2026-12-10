@@ -27,3 +27,19 @@ WW_051t
 VAC_916t2
 VAC_916t3
 WW_337t
+# 04 中立（第 1 批）用到的衍生物：进场的法术和随从，以及带效果需要定义的附魔（中立 1 批的 League 卡用到）。
+WW_331t
+BAR_074e
+TOY_518e
+VAC_938e
+REV_015t
+WC_030e
+JAM_034e
+VAC_702t
+VAC_702t2
+VAC_702t3
+VAC_702t4
+BG31_BOBt
+BG31_BOBt2
+BG31_BOBt3
+BG31_BOBt4

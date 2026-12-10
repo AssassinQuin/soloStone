@@ -127,6 +127,41 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(BloodMatriarchLiadrin.DbfId, "RLK_924", BloodMatriarchLiadrin.Configure);
             register(TrinketArtist.DbfId, "TOY_882", TrinketArtist.Configure);
             register(HiHoSilverwing.DbfId, "WW_344", HiHoSilverwing.Configure);
+            // —— 04 中立（第 1 批）——
+            register(TheotarTheMadDuke.DbfId, "REV_238", TheotarTheMadDuke.Configure);
+            register(BobTheBartender.DbfId, "BG31_BOB", BobTheBartender.Configure);
+            register(117724, "BG31_BOBt", BobTheBartender.ConfigureFreeze);
+            register(117725, "BG31_BOBt2", BobTheBartender.ConfigureRecruit);
+            register(117726, "BG31_BOBt3", BobTheBartender.ConfigureRefresh);
+            register(117727, "BG31_BOBt4", BobTheBartender.ConfigureTriple);
+            register(MarinTheManager.DbfId, "VAC_702", MarinTheManager.Configure);
+            register(114400, "VAC_702t", MarinTheManager.ConfigureCrown);
+            register(114402, "VAC_702t2", MarinTheManager.ConfigureGoblet);
+            register(114403, "VAC_702t3", MarinTheManager.ConfigureWand);
+            register(114404, "VAC_702t4", MarinTheManager.ConfigureKobold);
+            register(MiracleSalesman.DbfId, "WW_331", MiracleSalesman.Configure);
+            register(100102, "WW_331t", MiracleSalesman.ConfigureSnakeOil);
+            register(FrenziedFelwing.DbfId, "YOD_032", FrenziedFelwing.Configure);
+            register(FarWatchPost.DbfId, "BAR_074", FarWatchPost.Configure);
+            register(65555, "BAR_074e", FarWatchPost.ConfigureTax);
+            register(LorekeeperPolkelt.DbfId, "SCH_428", LorekeeperPolkelt.Configure);
+            register(SpeakerStomper.DbfId, "JAM_034", SpeakerStomper.Configure);
+            register(95406, "JAM_034e", card => EnemySpellTax.ConfigureTax(card, 2));
+            register(ParachuteBrigand.DbfId, "DRG_056", ParachuteBrigand.Configure);
+            register(TreasureDistributor.DbfId, "TOY_518", TreasureDistributor.Configure);
+            register(107190, "TOY_518e", TreasureDistributor.ConfigureBuff);
+            register(CultNeophyte.DbfId, "SCH_713", CultNeophyte.Configure);
+            register(AnimatedBroomstick.DbfId, "SCH_311", AnimatedBroomstick.Configure);
+            register(HozenRoughhouser.DbfId, "VAC_938", HozenRoughhouser.Configure);
+            register(107182, "VAC_938e", HozenRoughhouser.ConfigureBuff);
+            register(Hysteria.DbfId, "YOP_006", Hysteria.Configure);
+            register(SoulSeeker.DbfId, "MAW_004", SoulSeeker.Configure);
+            register(MaskedReveler.DbfId, "REV_015", MaskedReveler.Configure);
+            register(79564, "REV_015t", MaskedReveler.ConfigureCopy);
+            register(SleepyResident.DbfId, "VAC_406", SleepyResident.Configure);
+            register(MutanusTheDevourer.DbfId, "WC_030", MutanusTheDevourer.Configure);
+            register(63401, "WC_030e", MutanusTheDevourer.ConfigureStats);
+            register(Mistake.DbfId, "NX2_050", Mistake.Configure);
         }
     }
 }
