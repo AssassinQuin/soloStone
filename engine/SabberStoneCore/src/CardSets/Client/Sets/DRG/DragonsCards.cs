@@ -9,6 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.DRG
         internal static void Apply(Action<int, string, Action<Card>> register)
         {
             register(SkyRaider.DbfId, "DRG_024", SkyRaider.Configure);
+            register(ParachuteBrigand.DbfId, "DRG_056", ParachuteBrigand.Configure);
         }
     }
 }
