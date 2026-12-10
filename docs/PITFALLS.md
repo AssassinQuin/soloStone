@@ -1,0 +1,129 @@
+# Pitfalls
+
+Every entry here was paid for once: a review round, a failed gate, an hour, or a privacy slip. An agent starts empty
+except for `AGENTS.md` and its ask, so this file is where what went wrong stays. Read the section that covers your task
+before you start. When you step on something new, add an entry in the same turn (what happened, and the check that would
+have caught it) and say so in your report. Keep entries short and keep the evidence: a card ID, a command, a number.
+
+## Writing a card's behaviour
+
+From the independent reviews of the first card batches on 2026-12-10: five of the first seven came back with findings of
+these kinds.
+
+- **"The next spell you cast this turn" followed only spells played from hand.** Solar Eclipse (batch 13) keeps its charge
+  in `BeginDecisionSpell`, whose only caller is the from-hand path in `PlayCard.cs`. A spell cast from an option
+  (`Generic.CastSpell`) is neither doubled nor uses the charge up. *Check:* prove the card with a cast that does not come
+  from the hand.
+- **A hand-written move between zones and controllers.** Magatha, Bane of Music (batch 05) put a card into the other hand
+  itself instead of going through `SwapRules`. It did not remove the card's activated trigger and activated it a second
+  time after `HandZone.Add` had already done it, which throws when the card has a trigger. It also skipped the
+  ongoing-effect removal, the hand-aura `DeApply` and the burn and reveal bookkeeping of `Generic.AddHandPhase`. *Rule:*
+  move, swap, transform and choose through `SwapRules` and `Generic.*`. *Check:* test with a card that has a trigger; the
+  coin has none, so the proof passed.
+- **Transform by printed cost.** Devolving Missiles (batch 05) used `Card.Cost`. Hearthstone transforms a minion by its
+  current cost. *Check:* prove it on a minion whose cost was changed.
+- **An effect the text ties to the battlecry, written as an aura that is on from entry.** Boompistol Bully (batch 05)
+  removes its cost aura only when a tag the battlecry sets is present, so a copy that entered without its battlecry
+  (summoned, resurrected) leaves the enemy's battlecry cards at +5 for the rest of the game. *Check:* put the minion in
+  play without its battlecry.
+- **"Next turn" counted in turn numbers.** Ashen Elemental (batch 05) cleared its effect at `Turn > ArmedTurn + 1`, which
+  spans two of the opponent's turns when they take an extra turn. *Rule:* end it on the opponent's end-of-turn trigger,
+  not on a number.
+- **"This turn" applied to what was on the board at resolution.** Tar Slick (batch 11) enchanted the minions present when
+  it resolved; ones that arrive later in the turn are left out. It was declared as an approximation in the code and in
+  the proof, which is the right fallback when the full rule cannot be written.
+- **The armour boundary.** Voidtouched Attendant (batch 10) adds its +1 damage only when some damage gets through. When
+  armour absorbs the whole hit the real game still takes one extra armour. The proof covered damage above armour only.
+  *Check:* prove the branch where armour absorbs everything, or declare it.
+- **A card the engine cannot hold yet.** SW_433 (batch 10) is a questline: the engine recognises quests by the `QUEST`
+  tag, the card table gives questlines `QUESTLINE`, and the base card file has neither the card nor its derivatives. The
+  lane reported 16 of 17 cards with the reason. That is the shape to copy: the count, the card ID, what is missing. Never
+  leave a card out quietly.
+
+## Proofs
+
+- **A card with no assertion of its own.** In batch 04 SCH_713 was wired correctly, but the proof mentioned it only in
+  the batch array. Three of Marin's four treasures (`VAC_702t`, `VAC_702t2`, `VAC_702t3`) had behaviour and no
+  assertion. Such a proof passes when the wiring is wrong. *Rule:* each card gets an assertion that fails if its numbers,
+  target or timing are wrong. *Check:* before committing, confirm every ID of the batch appears in the proof outside the
+  batch array.
+- **Pick test cards that can fail.** A proof built on the coin cannot see trigger, aura or hand-phase mistakes (Magatha
+  above).
+- **A brief can be wrong.** The Fracking brief (2026-12-10) said "lose 2 health"; fatigue takes 1 + 2 = 3. The agent
+  escalated with the evidence instead of fitting the proof to the brief. Do that. A proof's expected value is never
+  changed to make it pass.
+- `Game.Clone(bool, bool, bool)` is obsolete; use `CloneExact` or `CloneForSimulation`. The engine build treats warnings
+  as errors.
+- A question many cards ask is answered by the shared helper (`BoardZone.Interactable` and its forms), not by a loop of
+  the card's own.
+
+## Facts and merging a batch
+
+- Every batch commit touches the same files, so each merge conflicts by design. `LeagueCards.cs` and
+  `facts/league/tokens*.txt` resolve by union. `facts/league/wild.json` is generated: take either side and run
+  `python -B tools/gen_league_facts.py`. `tests/league/LeagueFactsProof.cs` pins the overlay's card count, which is ours
+  plus what the batch added, never one side's number. The tracker keeps both sides' sections.
+- After `cherry-pick --continue` the regenerated `wild.json` is left staged on `main`. Commit it before pushing, or the
+  pushed facts do not match the generator.
+- Two of the first six batches edited shared engine code (`Actions/SwapRules.cs`, `Actions/FollowRules.cs`,
+  `Loader/ChooseOneOptions.cs`). Those edits conflict with each other and with other sessions. Card work stays in
+  `Sets/League/` and the batch's proof; a card that needs a new engine-level mechanic is reported as blocked, with what
+  is missing.
+- Nine cards of the batch lists were already done on 2026-12-10 by another session (`DRG_024`, `DRG_056`, `DRG_071`,
+  `DRG_082`, `DRG_204`, `ULD_156`, `ULD_286`, `ULD_717`, `ULD_726`). Fetch and look at `origin/main` before starting a
+  batch; where both exist, keep main's version.
+- Disclose an approximation where the next person can find it: a `// 近似：` comment at the code and a line in the
+  report, so that a fidelity list can be assembled with one grep.
+
+## Building and proving on this machine
+
+- The host has SDK 8 only. Builds and proofs run in the container; the commands are in the tracker's 常用命令 table.
+- One build at a time. `dev-sync: waiting for another dev.sh call to finish` is normal: the lock is host-wide. Three
+  concurrent builds once wedged Docker on this 16 GB machine. Run a long command in the background and wait for its
+  notification; do not poll and do not start a second one.
+- The full league proof suite takes about 23 seconds when the lock is free. While iterating, name one proof:
+  `dotnet run -c Release --project tests/league/LeagueProof.csproj -- --<name>-only`.
+- Python runs as `python -I -B`. Printing Chinese in this console raises `UnicodeEncodeError` unless the script calls
+  `sys.stdout.reconfigure(encoding="utf-8")` or writes to a file.
+
+## Match logs
+
+A `Power.log` holds player names and account ids. The hard rules in `AGENTS.md` apply. These are the two ways they were
+broken on 2026-12-09/10; the names reached the session output, never a file or a commit.
+
+- An anonymiser that masked only bracket names let a bare `Entity=<name>#1234` token through. Mask the bare tokens too:
+  after `Entity=`, `Player=`, `entityName=` and `GameAccountId=`.
+- Printing a `PlayerReference` repr printed the name. Never print a packet object or a raw log line. `hslog`'s own
+  logging warnings carry raw lines, so every script calls `logging.disable(logging.CRITICAL)` first. Check output files
+  for `#`.
+
+Parsing lessons, encoded in `tools/league/replay_from_log.py`: pin `hslog==1.20.0` with `hearthstone==9.20.12`; split
+games only at `CREATE_GAME`, with a new `LogParser` per game; skip an unparsable line and count it; `HIDE_ENTITY` sets the
+zone; the bracket fields lag one step and their deck positions are always 0, so trust packet tags only. Another tool
+assumed the first player does not draw on turn 1; the logs show it draws one.
+
+## Sub-agents and tokens
+
+- A sub-agent's cost is roughly turns × context, and its context grows with every turn. On 2026-12-10 one replayer
+  agent spent 134M tokens in 402 tool calls, a test author 64M, a documentation writer 32M plus 16M for its checker,
+  before any card was written.
+- Keep each agent's job short: a fresh agent per batch. Find with `grep -n`, then read line ranges; `| tail -n 30` on
+  long output; write the whole batch, then compile once; no polling.
+- Do not stack a reviewer and a checker on every deliverable. Review by risk (the cards most likely to be wrong), let a
+  proof suite or a script decide numbers, and hand documentation to an agent as finished text.
+- Duplicate parallel work is pure waste: see the nine cards above.
+- Every agent starts empty. Besides its ask it loads only `AGENTS.md`, so a rule every agent must know goes there, and
+  this file is where the detail lives.
+
+## Workflow scripts on this host
+
+For whoever writes the next dynamic workflow here.
+
+- `world.run("bash", …)` starts WSL's bash, which has neither docker nor python, and absolute command paths fail with
+  `ENOENT`. Container work goes through a git alias into Git Bash: `git -c "alias.wf=!/usr/bin/bash <script>" wf <args>`.
+- An outer shell expands `$` inside arguments. `Date.now()` and `Math.random()` are refused in scripts. Artifact ids and
+  `report` tags must be ASCII.
+- Ask text, personas, `files` and `world` arguments are cache keys. An amendment re-runs every ask whose text changed,
+  so leave the asks of finished agents byte-identical and keep tunable constants out of ask text. An unfinished ask whose
+  text did not change continues where it was.
+- GitHub reachability changes by day: try a direct fetch or push first, then the local proxy.

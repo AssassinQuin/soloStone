@@ -46,6 +46,30 @@ you touch the league work, and update its section 2 before you finish.
   helper (`BoardZone.Interactable` and its `Any`/`Count`/`First`/`LastInteractable` forms), not a loop of its own. If no
   helper exists and the same check is written out in several cards, add one helper and move them onto it.
 
+## Pitfalls
+
+Every line here was paid for once. [docs/PITFALLS.md](docs/PITFALLS.md) has the full list with the evidence; read the section
+that covers your task before you start. Step on something new: add it there in the same turn and say so in your report.
+
+- Every card gets an assertion of its own in its proof. Being in the batch array, or sharing a path another card pins, is
+  not a test.
+- Move, swap, transform and choose through the engine's own paths (`SwapRules`, `Generic.*`). A hand-written transfer
+  activates triggers twice and crashes on cards that have them.
+- "This turn", "next turn", "next spell" cover every source: casts from outside the hand, minions that arrive later, an
+  opponent's extra turns. A turn number is not a duration.
+- Transform by the current cost, not the printed one. An effect the text ties to a battlecry must end when the minion
+  enters without one.
+- A card you cannot finish is reported by count with the reason and the missing IDs. An approximation is a `// 近似：`
+  comment and a line in the report. Never drop a card quietly.
+- Card work stays in `Sets/League/` and the batch's proof. A card that needs a new engine-level mechanic is reported as
+  blocked, not built.
+- Batch commits all touch `LeagueCards.cs`, `tokens.txt`, `wild.json`, `LeagueFactsProof.cs` and the tracker: union the
+  registrations and tokens, regenerate the facts, and the card count is the sum. Commit the regenerated `wild.json`
+  before pushing.
+- One build at a time. `dev-sync: waiting for another dev.sh call` is normal: wait for the notification, do not start a
+  second one. Compile once after writing the batch, `| tail -n 30` long output, find with `grep -n` then read line ranges.
+- Look at `origin/main` before you start; another session may have done the same cards.
+
 ## Commits
 
 - Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.
