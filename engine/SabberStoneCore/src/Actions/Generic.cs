@@ -127,29 +127,13 @@ namespace SabberStoneCore.Actions
 				return true;
 			};
 
-		// 销毁一张不在战场上的卡（牌库或手牌里被别的效果销毁，比如液压压裂没选中的两张）：离开原来的区域进墓地，
-		// 然后触发它自己“被销毁时”的效果（炉底燃料抽 2）。抽牌时手牌满烧掉的走 AddHandPhase，是同一个触发的另一个来源。
+		// 销毁一张不在战场上的卡（牌库或手牌里被别的效果销毁，比如液压压裂没选中的那几张，按选项顺序一张一张来）：离开原来的区域进墓地，
+		// 然后触发它自己“被销毁时”的效果（炉底燃料抽 2，当场结算完了才轮到下一张）。抽牌时手牌满烧掉的走 AddHandPhase，是同一个触发的另一个来源。
 		public static Action<Controller, IPlayable> DestroyCardBlock
 			=> delegate (Controller c, IPlayable playable)
 			{
 				c.GraveyardZone.Add(playable.Zone.Remove(playable));
 				SabberStoneCore.Triggers.Trigger.RunCardDestroyed(playable);
-			};
-
-		// 一次销毁几张不在战场上的卡（液压压裂没选中的那几张）：是一次销毁，所以都先进墓地，然后才逐张触发
-		// “被销毁时”的效果。和一张一张销毁的差别在联动的时刻：被销毁的炉底燃料抽 2 时，另一张已经在墓地，
-		// 牌库再小也不会把它抽回手里。
-		public static Action<Controller, IEnumerable<IPlayable>> DestroyCardsBlock
-			=> delegate (Controller c, IEnumerable<IPlayable> playables)
-			{
-				var destroyed = new List<IPlayable>();
-				foreach (IPlayable playable in playables)
-				{
-					c.GraveyardZone.Add(playable.Zone.Remove(playable));
-					destroyed.Add(playable);
-				}
-				foreach (IPlayable playable in destroyed)
-					SabberStoneCore.Triggers.Trigger.RunCardDestroyed(playable);
 			};
 
 		public static Func<Controller, IPlayable, bool> AddHandPhase
