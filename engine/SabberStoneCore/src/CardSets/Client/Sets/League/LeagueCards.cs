@@ -101,6 +101,32 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(RestInPeace.DbfId, "VAC_457", RestInPeace.Configure);
             register(LoveEverlasting.DbfId, "ETC_335", LoveEverlasting.Configure);
             register(LoveEverlasting.EnchantDbfId, LoveEverlasting.EnchantmentId, LoveEverlasting.ConfigureEnchantment);
+            // 圣骑士（第 14 批）和它们的衍生牌。
+            register(LordBarov.DbfId, "SCH_526", LordBarov.Configure);
+            register(GiftOfLuminance.DbfId, "SCH_302", GiftOfLuminance.Configure);
+            register(CrusaderAura.DbfId, "LEG_TTN_908", CrusaderAura.Configure);
+            register(Showdown.DbfId, "WW_051", Showdown.Configure);
+            register(Showdown.OutlawDbfId, Showdown.OutlawId, card => card.Implemented = true);   // 3/3 歹徒，没有行为
+            register(PrismaticBeam.DbfId, "WW_336", PrismaticBeam.Configure);
+            register(Lightray.DbfId, "TID_077", Lightray.Configure);
+            register(Myrmidon.DbfId, "TID_098", Myrmidon.Configure);
+            register(RadarDetector.DbfId, "TSC_079", RadarDetector.Configure);
+            register(SunsapperLynessa.DbfId, "VAC_507", SunsapperLynessa.Configure);
+            register(KnightOfAnointment.DbfId, "BAR_873", KnightOfAnointment.Configure);
+            register(StonehearthVindicator.DbfId, "AV_343", StonehearthVindicator.Configure);
+            register(BusyBot.DbfId, "WORK_002", BusyBot.Configure);
+            register(DivineBrew.DbfId, "VAC_916", DivineBrew.Configure);
+            register(DivineBrew.SecondDbfId, DivineBrew.SecondId, DivineBrew.ConfigureSecond);
+            register(DivineBrew.LastDbfId, DivineBrew.LastId, DivineBrew.ConfigureLast);
+            register(SpiritOfTheBadlands.DbfId, "WW_337", SpiritOfTheBadlands.Configure);
+            register(SpiritOfTheBadlands.MirageDbfId, SpiritOfTheBadlands.MirageId, SpiritOfTheBadlands.ConfigureMirage);
+            register(SwordOfTheFallen.DbfId, "BAR_875", SwordOfTheFallen.Configure);
+            register(OhMyYogg.DbfId, "DMF_236", OhMyYogg.Configure);
+            register(Funkfin.DbfId, "ETC_337", Funkfin.Configure);
+            register(SanguineSoldier.DbfId, "RLK_921", SanguineSoldier.Configure);
+            register(BloodMatriarchLiadrin.DbfId, "RLK_924", BloodMatriarchLiadrin.Configure);
+            register(TrinketArtist.DbfId, "TOY_882", TrinketArtist.Configure);
+            register(HiHoSilverwing.DbfId, "WW_344", HiHoSilverwing.Configure);
         }
     }
 }
