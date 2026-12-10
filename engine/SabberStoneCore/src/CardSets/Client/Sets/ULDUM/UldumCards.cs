@@ -9,6 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.ULDUM
         internal static void Apply(Action<int, string, Action<Card>> register)
         {
             register(DinotamerBrann.DbfId, "ULD_156", DinotamerBrann.Configure);
+            register(AncientMysteries.DbfId, "ULD_726", AncientMysteries.Configure);
         }
     }
 }
