@@ -76,7 +76,11 @@
 
 ## 2. 现状（2026-12-10）
 
-**现在在哪**：野猪术整套牌在引擎里能打了（T2 完成），模拟器能自动打完野猪术内战。引擎对不对，现在靠两件事把关：7 个联赛 proof 全过；负责人的真实对局日志已经能整理成匿名的重放记录，引擎照着重放的程序还在做。下一步是 T6，野猪术和其他主流狂野卡组的模拟对抗，也就是负责人 2026-12-09 定的本轮最终目标。
+**现在在哪**：野猪术整套牌在引擎里能打了（T2 完成），模拟器能自动打完野猪术内战。M3 补卡按批次进行中：2026-12-10 战士第 1 批的 16 张有了行为（见下面“战士第 1 批”）。引擎对不对，现在靠两件事把关：9 个联赛 proof 全过（多了照重放记录逐步比对的 `league-replay` 和这一批的 `league-warrior-1`）；负责人的真实对局日志已经能整理成匿名的重放记录，引擎照着重放的程序在做。下一步是 T6，野猪术和其他主流狂野卡组的模拟对抗，也就是负责人 2026-12-09 定的本轮最终目标。
+
+**战士第 1 批（2026-12-10，M3 补卡批次 07-warrior-1）**
+
+16 张战士卡的行为照文本写进 `Sets/League/`（16 个新文件，登记在 `LeagueCards.cs`）：火成熔岩吞食者（`TID_714`，探底选中的牌按费用给护甲）、余震（`DEEP_010`，1 点×3 次，上个回合施放过法术减 2 费）、裂盾一击（`AV_108`，每 1 点护甲减 1 费）、深海来客（`TSC_940`，牌库底五张减 3 费再探底）、自助大餐（`VAC_528`，抽三张不同类型的随从）、质量保证（`TOY_605`，抽两张嘲讽随从）、深岩矿工布莱恩（`DEEP_020`，开局无重复牌则战吼触发两次）、饥饿食客哈姆（`VAC_340`，回合结束吃对方牌库里的随从得 +2/+2）、岩肤护甲商（`TTN_469`，本回合护甲变过则抽 2）、冰血要塞（`AV_660`，自己的回合结束对所有随从 1 点，共三次）、剑刃风暴（`BT_117`，1 点直到有随从死）、埃辛诺斯壁垒（`BT_781`，英雄受伤改掉 1 点耐久）、安全护目镜（`TOY_907`，没护甲时 0 费得 6 点护甲）、加尔鲁什的礼物（`GIFT_07`，发现一张临时的斩杀、盾牌格挡或绝命乱斗）、冒进的艇长（`YOD_022`，打出随从后全场 1 点）、爆破工头索格伦（`WW_372`，3 张 TNT 洗进对方牌库，抽到时炸手牌、牌库、场上各一张）。衍生四个进 `facts/league/tokens.txt`（TNT 炸药 `WW_372t` 和三个附魔），联赛定义从 415 张到 419 张。都没有另做引擎级机制。当理由记下来的假设：哈姆吃的牌进墓地（卡牌维基只归在“从牌库里移走”，没说算不算销毁）；双种族随从在自助大餐里两个种族都算“抽过的类型”（文本没说双种族怎么算）；TNT 炸药不炸手牌和牌库里的别的炸药（卡牌维基的说明）。proof 是 `LeagueWarrior1Proof.cs`（`league-warrior-1`）：每张卡按文本钉数值、目标、触发时机，外加两副冒烟牌表各 40 局贪心对贪心（一副有重名牌，要求每张至少打出一次；一副无重名牌，要求布莱恩的双战吼真的发生），每步查不变量。
 
 **2026-12-09 删减仓库**：入库文件从 5032 个减到 1964 个。留下 `engine/`、`facts/violet-hold-2026-09.json`、`facts/league/`、`data/league/`、`tools/league/` 和 `tools/gen_league_facts.py`、`tests/league-tools/`、本文件和三份计划。三个联赛 proof 搬进只引用引擎的 `tests/league/`（`LeagueProof` 工程）。没有上游套件、golden、CI 和发布扫描了：改引擎只有联赛 proof 把关，仓库的硬规则靠人守。下面的记录里凡是提到 `tests/run.py`、`engine-proof` 整套、仓库扫描的，都是删减之前的做法。删减之后新加的是 `sim/league/`（联赛模拟器）和 `tools/league/replay_from_log.py`（重放记录生成器）。
 
@@ -100,18 +104,20 @@
 
 - 计划让用 `plugin/BotDriver.cs` 的 `BotDriver.Decide` 走局。插件已经删了，改用模拟器的两种策略（贪心、随机）。
 - 计划是种子 1 到 100 打 100 局。实际是贪心对贪心、随机对随机、贪心对随机各 30 个种子，一共 90 局（见下面“模拟器”）。第 10 节 T2 的达成条件写的是 100 局，实际是 90 局，照实记在这里。
-- 计划里的整套验证（`python3 tests/run.py`、仓库扫描）随上游套件一起删了，不跑。现在的验证是 7 个联赛 proof 和 42 个工具单测。
+- 计划里的整套验证（`python3 tests/run.py`、仓库扫描）随上游套件一起删了，不跑。现在的验证是联赛 proof（见下面“联赛 proof”）和 42 个工具单测。
 - 计划让一起改的 `facts/league/README.md` 和 `CLAUDE.md` 还没有改，见下面“还没做的”。
 
 计划任务 6 第 4 步要核对“补进池的从 1913 张变成 1922 张”，现在是 1921 张。差的一张是 `Story_09_RitualofDoom`：它在卡表里不是可收集的（`facts/league/wild.json` 里标签 321 是 0），进池规则要求可收集（`engine/SabberStoneCore/src/Loader/LeaguePools.cs`），所以九张有了行为的新卡里它不进池。这是对着规则和卡牌定义读出来的，没有另外写程序验证。
 
-**7 个联赛 proof（2026-12-10 全过）**
+**联赛 proof（2026-12-10 全过，现在是 9 个）**
 
-`dotnet run -c Release --project tests/league/LeagueProof.csproj` 的最后一行是 `PASS 7 league proofs`。各组报的内容：
+`dotnet run -c Release --project tests/league/LeagueProof.csproj` 的最后一行是 `PASS 9 league proofs`（原来是 7 个，2026-12-10 多了下面前两条）。各组报的内容：
 
+- `league-replay`（照重放记录回放的任务加的）：引擎对局写成的记录逐动作重放，每一步可见状态都对上、赢家对上；损坏的记录在正确的步上报错不抛异常。
+- `league-warrior-1`：见上面“战士第 1 批”。
 - `league-cards`：黑暗契约联赛回 8、普通回 4；末日仪式、古尔丹之手、飞翼焊装、炉底燃料、灾祸、灵魂档案（`BOT_568`，抽到的牌回合结束时弃掉）。
 - `league-elwynn-boar`：己方死够 10 只野猪装上 15/3 的锯齿符文剑；英雄攻击一次清空对面的法力；计数过一次模拟克隆还在，也不串到对面。
-- `league-facts`：415 张联赛卡在注册表里、不进任何池；41 张校正只在联赛对局里生效。
+- `league-facts`：419 张联赛卡在注册表里、不进任何池；41 张校正只在联赛对局里生效。
 - `league-finley-domino`：芬利用手牌换牌库底；多米诺效应 2、3、4 连下去，方向由玩家选。
 - `league-fracking-viscidus`：见下面“液压压裂的结算”。
 - `league-pool`：1139 个标准成员、2029 个过去成员，其中 1921 张是补进来的有行为的狂野卡；不开开关的普通对局不变。
@@ -181,7 +187,7 @@
 
 | 内容 | 位置 | 状态 |
 |---|---|---|
-| 联赛卡牌定义：415 张新卡（含两个衍生）、41 张校正卡 | `facts/league/wild.json`、`wild-patch.json`、`tokens.txt` | 用仓库里的卡表生成，和入库的文件逐字节相同（生成器的单测钉着）。2026-12-08 生成的是 413 张加 41 张，2026-12-09 任务 1 加了两个衍生 |
+| 联赛卡牌定义：419 张新卡（含 6 个衍生）、41 张校正卡 | `facts/league/wild.json`、`wild-patch.json`、`tokens.txt` | 用仓库里的卡表生成，和入库的文件逐字节相同（生成器的单测钉着）。2026-12-08 生成的是 413 张加 41 张，2026-12-09 任务 1 加了两个衍生（`CS3_002t`、`SW_075t`），2026-12-10 战士第 1 批又加了四个（`WW_372t` 和三个附魔） |
 | 生成器 | `tools/gen_league_facts.py` | 全部路径有默认值，直接运行即可；`--ids` 默认读 `facts/league/tokens.txt` |
 | 卡表（中文取数值，英文取名字和文本） | `facts/league/source/` | 2026-12-08 下载的那一份 |
 | 对手池（32 个原型、205 套牌表） | `data/league/wild-meta-2026-12.json` | schema 2，0 个未映射的 dbfId |
@@ -190,6 +196,7 @@
 | 引擎加载联赛卡 | `engine/SabberStoneCore/src/Loader/LeagueFacts.cs`、`Loader/MatchDefinitions.cs`、`GameConfig.WildLeague`、`tests/league/LeagueFactsProof.cs` | 完成（T1，2026-12-09）：415 张新卡在注册表里，不进任何池；41 张校正卡只在 `WildLeague = true` 的对局里生效。行为登记在 T2 做完（第 8 节 M2） |
 | 狂野随机池和发现池 | `engine/SabberStoneCore/src/Loader/LeaguePools.cs`、`OfflinePoolManifest.League`、`tests/league/LeaguePoolProof.cs` | 完成（T1b，2026-12-09）：联赛对局里随机和发现出整个狂野池；T1b 时补了 1913 张有行为的狂野卡，现在补 1921 张；不开开关的对局不变 |
 | 野猪术的 9 张卡、2 个衍生和 3 张效果变了的旧卡的行为 | `engine/SabberStoneCore/src/CardSets/Client/Sets/League/`（14 个文件）；`tests/league/LeagueCardsProof.cs`、`LeagueViscidusProof.cs`、`LeagueFinleyDominoProof.cs`、`LeagueElwynnBoarProof.cs` | 完成（T2，2026-12-09 到 12-10） |
+| 战士第 1 批 16 张卡的行为（M3 补卡批次 07-warrior-1） | `engine/SabberStoneCore/src/CardSets/Client/Sets/League/`（16 个新文件，登记在 `LeagueCards.cs`）；`tests/league/LeagueWarrior1Proof.cs` | 完成（2026-12-10，见上面“战士第 1 批”；其他批次的卡还在补） |
 | 联赛模拟器 | `sim/league/`（`LeagueSim.csproj`、`Decks.cs`、`Policies.cs`、`Runner.cs`、`CommandLine.cs`、`Program.cs`） | 能用（2026-12-09）：野猪术内战，贪心和随机两种策略，每步之后可以查不变量；`league-selfplay` proof 钉着底线 |
 | 覆盖量具（查对手池每张卡引擎有没有实现） | `tools/league/coverage/` | 能用了（T0，2026-12-09）：读 schema 2 的 `hero_ids`、`sideboard` 和近似原型的 `card_ids`，缺卡清单按卡牌 ID。在本仓库的对手池上复测，数字与第 3 节一致。第 3 节的缺卡数字是补卡之前量的，之后没有重跑 |
 | 重放记录生成器：读 Power.log，出匿名的重放记录，给引擎照着重放、逐步比对 | `tools/league/replay_from_log.py`、`tests/league-tools/test_replay_from_log.py` | 能用（2026-12-10）：合成日志上 15 个用例通过；负责人本机的真实对局已经生成了记录（上面“日志校验”）。引擎那边的重放器还没有进仓库 |

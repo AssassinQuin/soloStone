@@ -30,11 +30,12 @@ internal static class LeagueFactsProof
 
     private static void Registry()
     {
-        // 期望值的依据：这个数是 facts/league/wild.json 里的张数，由 tools/gen_league_facts.py 生成——对手池里的 415 张，
+        // 期望值的依据：这个数是 facts/league/wild.json 里的张数，由 tools/gen_league_facts.py 从卡表和 facts/league/tokens.txt 生成——对手池里的 415 张，
         // 加上 facts/league/tokens.txt 里的衍生牌。之前是 415（T2 的两张代币已经在那 415 张里）；
-        // batch-13-druid 往 tokens.txt 加了 16 张（抉择、选择三次的选项牌、纯净龙巢、延后触发的载体和附魔），所以是 431。
+        // batch-13-druid 往 tokens.txt 加了 16 张（抉择、选择三次的选项牌、纯净龙巢、延后触发的载体和附魔）；
+        // 2026-12-10 补战士第 1 批时 tokens.txt 又加了四个衍生（WW_372t 和三个附魔 TSC_940e2、DEEP_020e、VAC_340e），所以是 435。
         // 再往 tokens.txt 加牌时按文件里的实际张数改（grep -c '"id": ' facts/league/wild.json）。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 431, "431 league cards in the file");
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 435, "435 league cards in the file");
         Proof.Check(LeagueFacts.Patch.Overlay.Cards.Length == 41, "41 league patches in the file");
         foreach (var definition in LeagueFacts.Cards.Overlay.Cards)
         {

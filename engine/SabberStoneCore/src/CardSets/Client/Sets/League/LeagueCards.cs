@@ -61,6 +61,27 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(Rheastrasza.DbfId, "WW_824", Rheastrasza.Configure);
             register(Rheastrasza.NestDbfId, "WW_824t", Rheastrasza.ConfigureNest);
             register(Rheastrasza.HatchedDbfId, "WW_824e", Rheastrasza.ConfigureHatched);
+            // 战士（第 1 批）。
+            register(IgneousLavagorger.DbfId, "TID_714", IgneousLavagorger.Configure);
+            register(Aftershocks.DbfId, "DEEP_010", Aftershocks.Configure);
+            register(ShieldShatter.DbfId, "AV_108", ShieldShatter.Configure);
+            register(FromTheDepths.DbfId, "TSC_940", FromTheDepths.Configure);
+            register(FromTheDepths.EnchantDbfId, FromTheDepths.EnchantId, FromTheDepths.ConfigureEnchant);
+            register(AllYouCanEat.DbfId, "VAC_528", AllYouCanEat.Configure);
+            register(QualityAssurance.DbfId, "TOY_605", QualityAssurance.Configure);
+            register(DeepminerBrann.DbfId, "DEEP_020", DeepminerBrann.Configure);
+            register(DeepminerBrann.EnchantDbfId, DeepminerBrann.EnchantId, DeepminerBrann.ConfigureEnchant);
+            register(HammTheHungry.DbfId, "VAC_340", HammTheHungry.Configure);
+            register(HammTheHungry.EnchantDbfId, HammTheHungry.EnchantId, HammTheHungry.ConfigureEnchant);
+            register(StoneskinArmorer.DbfId, "TTN_469", StoneskinArmorer.Configure);
+            register(IcebloodGarrison.DbfId, "AV_660", IcebloodGarrison.Configure);
+            register(Bladestorm.DbfId, "BT_117", Bladestorm.Configure);
+            register(BulwarkOfAzzinoth.DbfId, "BT_781", BulwarkOfAzzinoth.Configure);
+            register(SafetyGoggles.DbfId, "TOY_907", SafetyGoggles.Configure);
+            register(GarroshsGift.DbfId, "GIFT_07", GarroshsGift.Configure);
+            register(RiskySkipper.DbfId, "YOD_022", RiskySkipper.Configure);
+            register(BoombossThogrun.DbfId, "WW_372", BoombossThogrun.Configure);
+            register(BoombossThogrun.TntDbfId, BoombossThogrun.TntId, BoombossThogrun.ConfigureTnt);
         }
     }
 }
