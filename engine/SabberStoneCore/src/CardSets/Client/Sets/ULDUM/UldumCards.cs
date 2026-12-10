@@ -10,6 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.ULDUM
         {
             register(DinotamerBrann.DbfId, "ULD_156", DinotamerBrann.Configure);
             register(AncientMysteries.DbfId, "ULD_726", AncientMysteries.Configure);
+            register(PlagueOfFlames.DbfId, "ULD_717", PlagueOfFlames.Configure);
         }
     }
 }
