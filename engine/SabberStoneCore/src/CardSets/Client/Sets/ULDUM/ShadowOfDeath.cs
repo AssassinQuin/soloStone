@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.ULDUM
     /// 每张暗影实体用 GameTag.TAG_SCRIPT_DATA_NUM_1 带着被选随从的实体号：实体还在就用它当前的卡
     ///（含组合后的攻血），实体没了就从死亡事实的冻结定义里召唤（HistoryFacts.Query.Deaths()，
     /// 照埃尔文野猪的读法）。两边都在 CustomTask 静态方法里，快照按方法身份编码带得走。
-    /// 已查明的边界（2026-12-10，待负责人裁决）：抽牌烧牌路径（手牌满）不结算 TopdeckTask
+    /// 口径（2026-12-10 已定，负责人拍板）：抽牌烧牌路径（手牌满）不结算 TopdeckTask
     ///（Draw.cs 的 CompleteDraw 只在卡进了手牌时结算），被烧掉的暗影不施放。
     /// </summary>
     internal static class ShadowOfDeath
