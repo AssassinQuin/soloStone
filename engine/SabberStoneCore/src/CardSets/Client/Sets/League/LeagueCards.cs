@@ -224,6 +224,30 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(ShroudOfConcealment.DbfId, "WC_016", ShroudOfConcealment.Configure);
             register(ShroudOfConcealment.WatchDbfId, "WC_016e", ShroudOfConcealment.ConfigureWatch);
             register(ShroudOfConcealment.StealthDbfId, "WC_016e2", ShroudOfConcealment.ConfigureStealth);
+
+            // 牧师（第 2 批）。怀旧版暗言术：毁没有上游行为，照 CORE_EX1_197 的写法登记。
+            register(PalmReading.DbfId, "DMF_187", PalmReading.Configure);
+            register(HarvesterOfEnvy.DbfId, "REV_011", HarvesterOfEnvy.Configure);
+            register(MysteriousVisitor.DbfId, "REV_246", MysteriousVisitor.Configure);
+            register(IdentityTheft.DbfId, "REV_253", IdentityTheft.Configure);
+            register(ChillinVoljin.DbfId, "VAC_957", ChillinVoljin.Configure);
+            register(116212, "VAC_957e", ChillinVoljin.ConfigureSwapEnchantment);
+            register(CathedralOfAtonement.DbfId, "REV_290", CathedralOfAtonement.Configure);
+            register(82312, "REV_290e", CathedralOfAtonement.ConfigureBuff);
+            register(BrainMasseuse.DbfId, "VAC_512", BrainMasseuse.Configure);
+            register(ShipsChirurgeon.DbfId, "WON_065", ShipsChirurgeon.Configure);
+            register(102836, "WON_065e", ShipsChirurgeon.ConfigureBuff);
+            register(ShadowWordDevour.DbfId, "AV_324", ShadowWordDevour.Configure);
+            register(76050, "AV_324e2", ShadowWordDevour.ConfigureSuperior);
+            register(76057, "AV_324e3", ShadowWordDevour.ConfigureInferior);
+            register(DefiasLeper.DbfId, "DED_513", DefiasLeper.Configure);
+            register(FleshGiant.DbfId, "SCH_140", FleshGiant.Configure);
+            register(Whirlpool.DbfId, "TSC_209", Whirlpool.Configure);
+            register(ShadowWordRuinLeague.DbfId, "EX1_197", ShadowWordRuinLeague.Configure);
+            register(FunnelCake.DbfId, "JAM_025", FunnelCake.Configure);
+            register(PipThePotent.DbfId, "WW_394", PipThePotent.Configure);
+            register(SisterSvalna.DbfId, "RLK_816", SisterSvalna.Configure);
+            register(SisterSvalna.VisionDbfId, SisterSvalna.VisionId, SisterSvalna.ConfigureVision);
         }
     }
 }

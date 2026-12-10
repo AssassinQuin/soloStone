@@ -91,7 +91,10 @@ namespace SabberStoneCore.Actions
                 var card = pending.Pop();
                 if (!seen.Add(card.Id)) continue;
                 if (card.Id == "EDR_491") tracking |= 1;
-                if (card.Id == "JAIL_430" || card.Id == "JAIL_432" || card.Id == "JAIL_433" || card.Id == "JAIL_434") tracking |= 2;
+                // 嫉妒收割者、神秘访客也读「从对手那里复制的」标记（CopySourceController），
+                // 牌表里有它们就照 JAIL_43x 的样子打开复制标记。
+                if (card.Id == "JAIL_430" || card.Id == "JAIL_432" || card.Id == "JAIL_433" || card.Id == "JAIL_434"
+                    || card.Id == "REV_011" || card.Id == "REV_246") tracking |= 2;
                 if (tracking == 3) break;
                 foreach (string id in card.Entourage) pending.Push(Cards.FromId(id));
                 if (game.LegacyPoolReplay) continue;

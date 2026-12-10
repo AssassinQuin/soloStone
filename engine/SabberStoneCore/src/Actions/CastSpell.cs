@@ -107,6 +107,16 @@ namespace SabberStoneCore.Actions
                 if (owner.HandZone.IsFull) { spell[RetainedWaiting] = 1; owner.SetasideZone.Add(spell); }
                 else owner.HandZone.Add(spell);
             }
+            // 带着回手标签的法术（幻象黑暗 RLK_816t3：「这张牌会留在你的手牌。」）结算完不进墓地，
+            // 回到原主人的手牌；卡牌定义在 Configure 里挂标签，这里只认标签，不认卡牌 ID。
+            // 手牌满时回不去（真实游戏里施放本来就腾出了一个格子，这个边角照丢弃处理），进墓地。
+            else if (spell[CardSets.Client.Sets.League.SisterSvalna.ReturnToHand] != 0)
+            {
+                if (spell.Zone != null) spell.Zone.Remove(spell);
+                spell.IsCountered = false;
+                if (!owner.HandZone.IsFull) owner.HandZone.Add(spell);
+                else owner.GraveyardZone.Add(spell);
+            }
             else if (spell.Zone != owner.GraveyardZone) owner.GraveyardZone.Add(spell);
         }
 
