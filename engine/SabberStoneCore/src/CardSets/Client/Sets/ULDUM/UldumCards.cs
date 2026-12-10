@@ -11,6 +11,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.ULDUM
             register(DinotamerBrann.DbfId, "ULD_156", DinotamerBrann.Configure);
             register(AncientMysteries.DbfId, "ULD_726", AncientMysteries.Configure);
             register(PlagueOfFlames.DbfId, "ULD_717", PlagueOfFlames.Configure);
+            register(ShadowOfDeath.DbfId, "ULD_286", ShadowOfDeath.Configure);
+            register(ShadowOfDeath.TokenDbfId, "ULD_286t", ShadowOfDeath.ConfigureToken);
         }
     }
 }
