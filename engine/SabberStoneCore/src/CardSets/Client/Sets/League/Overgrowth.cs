@@ -1,0 +1,22 @@
+using SabberStoneCore.Enchants;
+using SabberStoneCore.Model;
+using SabberStoneCore.Tasks.SimpleTasks;
+
+namespace SabberStoneCore.CardSets.Client.Sets.League
+{
+    /// <summary>
+    /// 过度生长（BT_130）：「获得两个空的法力水晶。」和野性成长（CS2_013）同一个任务；
+    /// 已经到上限时什么都不长（这张卡不像野性成长那样给“法术过剩”）。
+    /// </summary>
+    internal static class Overgrowth
+    {
+        internal const int DbfId = 56680;
+
+        internal static void Configure(Card card)
+        {
+            card.Implemented = true;
+            card.ExcludeFromLegacyRandomPools = true;
+            card.Power = new Power { PowerTask = new ManaCrystalEmptyTask(2) };
+        }
+    }
+}

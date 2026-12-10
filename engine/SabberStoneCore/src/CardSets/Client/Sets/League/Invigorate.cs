@@ -1,0 +1,41 @@
+using SabberStoneCore.Enchants;
+using SabberStoneCore.Model;
+using SabberStoneCore.Tasks.SimpleTasks;
+
+namespace SabberStoneCore.CardSets.Client.Sets.League
+{
+    /// <summary>
+    /// 鼓舞（WON_014）：「抉择：获得一个空的法力水晶；或者抽一张牌。」
+    /// 抉择的两个选项是衍生法术 WON_014s（水晶）和 WON_014s2（抽牌），编号是卡表里的；
+    /// 引擎的约定是 &lt;ID&gt;a、&lt;ID&gt;b，卡表里没有这两个编号，所以在 Loader/ChooseOneOptions.Resolve 里
+    /// 为这张卡登记了实际的选项牌。效果写在选项牌上，打出时由引擎的抉择分派。
+    /// </summary>
+    internal static class Invigorate
+    {
+        internal const int DbfId = 102537;
+        internal const int CrystalDbfId = 102994;
+        internal const int DrawDbfId = 102996;
+
+        internal static void Configure(Card card)
+        {
+            card.Implemented = true;
+            card.ExcludeFromLegacyRandomPools = true;
+            // 抉择牌自己没有效果，效果在两个选项牌上。
+            card.Power = new Power();
+        }
+
+        internal static void ConfigureCrystal(Card card)
+        {
+            card.Implemented = true;
+            card.ExcludeFromLegacyRandomPools = true;
+            card.Power = new Power { PowerTask = new ManaCrystalEmptyTask(1) };
+        }
+
+        internal static void ConfigureDraw(Card card)
+        {
+            card.Implemented = true;
+            card.ExcludeFromLegacyRandomPools = true;
+            card.Power = new Power { PowerTask = new DrawTask(1) };
+        }
+    }
+}

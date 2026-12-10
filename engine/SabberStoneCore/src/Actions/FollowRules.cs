@@ -14,7 +14,9 @@ namespace SabberStoneCore.Actions
     {
         public static bool IsGrant(Enchantment actor) => IsGrantCard(actor.Card.Id);
 
-        public static bool IsGrantCard(string id) => id is "CAP_002e" or "CAP_101e" or "CAP_402e" or "CAP_802e1";
+        // 联赛的月光指引（DED_002，batch-13-druid）的衍生附魔 DED_002e 走的是同一个机制
+        // （“本回合打出这张牌就……”的跟随附魔），所以也记在这张清单上。
+        public static bool IsGrantCard(string id) => id is "CAP_002e" or "CAP_101e" or "CAP_402e" or "CAP_802e1" or "DED_002e";
 
         internal static void HandExit(IPlayable bearer, bool trade = false)
         {

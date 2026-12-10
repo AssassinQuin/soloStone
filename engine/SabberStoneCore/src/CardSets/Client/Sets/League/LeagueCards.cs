@@ -28,6 +28,39 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(SwordOfAThousandTruths.DbfId, "SW_075t", SwordOfAThousandTruths.Configure);
             register(Fracking.DbfId, "WW_092", Fracking.Configure);
             register(ChamberOfViscidus.DbfId, "WON_103", ChamberOfViscidus.Configure);
+
+            // 德鲁伊（batch-13-druid）：15 张卡和它们的衍生牌。
+            register(NewHeights.DbfId, "VAC_949", NewHeights.Configure);
+            register(SleepUnderTheStars.DbfId, "VAC_907", SleepUnderTheStars.Configure);
+            register(SleepUnderTheStars.CatDbfId, "VAC_907t1", SleepUnderTheStars.ConfigureCat);
+            register(SleepUnderTheStars.BearDbfId, "VAC_907t2", SleepUnderTheStars.ConfigureBear);
+            register(SleepUnderTheStars.MoonkinDbfId, "VAC_907t3", SleepUnderTheStars.ConfigureMoonkin);
+            register(AquaticForm.DbfId, "TSC_654", AquaticForm.Configure);
+            register(Overgrowth.DbfId, "BT_130", Overgrowth.Configure);
+            register(MoonlitGuidance.DbfId, "DED_002", MoonlitGuidance.Configure);
+            register(MoonlitGuidance.PathDbfId, "DED_002e", MoonlitGuidance.ConfigurePath);
+            register(Invigorate.DbfId, "WON_014", Invigorate.Configure);
+            register(Invigorate.CrystalDbfId, "WON_014s", Invigorate.ConfigureCrystal);
+            register(Invigorate.DrawDbfId, "WON_014s2", Invigorate.ConfigureDraw);
+            register(MalfurionsGift.DbfId, "GIFT_10", MalfurionsGift.Configure);
+            register(SolarEclipse.DbfId, "DMF_058", SolarEclipse.Configure);
+            register(SolarEclipse.ChargeDbfId, "DMF_058e", SolarEclipse.ConfigureCharge);
+            register(TortollanTraveler.DbfId, "VAC_518", TortollanTraveler.Configure);
+            register(TortollanTraveler.TravellingDbfId, "VAC_518e", TortollanTraveler.ConfigureTravelling);
+            register(LightningBloom.DbfId, "SCH_427", LightningBloom.Configure);
+            register(CaptureColdtoothMine.DbfId, "AV_295", CaptureColdtoothMine.Configure);
+            register(CaptureColdtoothMine.LowestDbfId, "AV_295a", CaptureColdtoothMine.ConfigureLowest);
+            register(CaptureColdtoothMine.HighestDbfId, "AV_295b", CaptureColdtoothMine.ConfigureHighest);
+            register(Moonbeam.DbfId, "TID_001", Moonbeam.Configure);
+            register(LifebindersGift.DbfId, "TTN_955", LifebindersGift.Configure);
+            register(LifebindersGift.BloomDbfId, "TTN_955A", LifebindersGift.ConfigureBloom);
+            register(LifebindersGift.GrowthDbfId, "TTN_955B", LifebindersGift.ConfigureGrowth);
+            register(LifebindersGift.GrowthEnchantDbfId, "TTN_955Be", LifebindersGift.ConfigureGrowthEnchant);
+            register(MistahVistah.DbfId, "VAC_519", MistahVistah.Configure);
+            register(MistahVistah.VistaDbfId, "VAC_519t3", MistahVistah.ConfigureVista);
+            register(Rheastrasza.DbfId, "WW_824", Rheastrasza.Configure);
+            register(Rheastrasza.NestDbfId, "WW_824t", Rheastrasza.ConfigureNest);
+            register(Rheastrasza.HatchedDbfId, "WW_824e", Rheastrasza.ConfigureHatched);
         }
     }
 }

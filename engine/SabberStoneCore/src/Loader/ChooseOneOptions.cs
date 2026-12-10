@@ -51,6 +51,9 @@ namespace SabberStoneCore.Loader
                 case "EDR_525": return new[] { Cards.FromId("EDR_525A"), Cards.FromId("EDR_525B") };
                 case "EDR_570": return new[] { Cards.FromId("EDR_570A"), Cards.FromId("EDR_570B") };
                 case "EDR_872": return new[] { Cards.FromId("EDR_872A"), Cards.FromId("EDR_872B") };
+                // 联赛卡（batch-13-druid）：卡表里这两张抉择的选项牌不是 <ID>a、<ID>b 这两个编号，按卡表实际的编号取。
+                case "WON_014": return new[] { Cards.FromId("WON_014s"), Cards.FromId("WON_014s2") };
+                case "TTN_955": return new[] { Cards.FromId("TTN_955A"), Cards.FromId("TTN_955B") };
                 default: return new[] { Cards.FromId(parent.Id + "a"), Cards.FromId(parent.Id + "b") };
             }
         }

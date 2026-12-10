@@ -150,8 +150,14 @@ public static class Invariants
             string who = player == game.Player1 ? "player 1" : "player 2";
             if (player.HandZone.Count > Controller.MaxHandSize) problems.Add($"{who} holds {player.HandZone.Count} cards");
             if (player.BoardZone.SlotCount > Game.MAX_MINIONS_ON_BOARD) problems.Add($"{who} has {player.BoardZone.SlotCount} slots used");
-            if (player.BaseMana < 0 || player.BaseMana > Controller.MaxResources) problems.Add($"{who} has {player.BaseMana} mana crystals");
-            if (player.RemainingMana < 0) problems.Add($"{who} has {player.RemainingMana} mana left");
+            // 水晶的上限是这个玩家身上的 MAXRESOURCES（Generic.ChangeManaCrystal 以它为顶），平时是 10；
+            // 抬高上限的卡（EDR_000 伊瑟拉、VAC_949 攀上新高）把它往上加，所以不能写死 10。
+            if (player.BaseMana < 0 || player.BaseMana > player[GameTag.MAXRESOURCES]) problems.Add($"{who} has {player.BaseMana} mana crystals");
+            // 过载锁住的水晶可以比这一回合有的水晶还多（同一回合连着几张过载牌，比如雷霆绽放被日蚀施放两次）：
+            // 真实对局里这时就是 0 点法力，多锁的那几个不留到下一回合。引擎照公式算（水晶 + 临时 - 已用 - 锁住），
+            // RemainingMana 会是负的，0 费的牌照常能打。所以只在这个数低于“多锁的那几个”时才算引擎错了。
+            int overLocked = Math.Max(0, player.OverloadLocked - player.BaseMana - player.TemporaryMana);
+            if (player.RemainingMana < -overLocked) problems.Add($"{who} has {player.RemainingMana} mana left");
             if (game.State == State.RUNNING && player.Hero.Health <= 0) problems.Add($"{who} is at {player.Hero.Health} health in a running game");
         }
         return problems;
