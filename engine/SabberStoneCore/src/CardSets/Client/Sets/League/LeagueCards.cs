@@ -162,6 +162,36 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(MutanusTheDevourer.DbfId, "WC_030", MutanusTheDevourer.Configure);
             register(63401, "WC_030e", MutanusTheDevourer.ConfigureStats);
             register(Mistake.DbfId, "NX2_050", Mistake.Configure);
+
+            // 中立（batch-05 neutral-2）：20 张卡和它们的衍生牌。
+            register(SpammyArcanist.DbfId, "AV_222", SpammyArcanist.Configure);
+            register(AshenElemental.DbfId, "REV_960", AshenElemental.Configure);
+            register(DevolvingMissiles.DbfId, "SCH_235", DevolvingMissiles.Configure);
+            register(FrequencyOscillator.DbfId, "ETC_106", FrequencyOscillator.Configure);
+            register(InstrumentTech.DbfId, "ETC_418", InstrumentTech.Configure);
+            register(SecurityAutomaton.DbfId, "TSC_928", SecurityAutomaton.Configure);
+            register(SecurityAutomaton.BuffDbfId, "TSC_928e", SecurityAutomaton.ConfigureBuff);
+            register(DroneDeconstructor.DbfId, "TTN_860", DroneDeconstructor.Configure);
+            for (int i = 0; i < DroneDeconstructor.Sparkbots.Length; i++)
+                register(DroneDeconstructor.SparkbotDbfIds[i], DroneDeconstructor.Sparkbots[i],
+                    card => card.Implemented = true);   // 1/1 磁力火花机器人，额外效果（关键词）在定义里
+            register(SmotheringStarfish.DbfId, "TSC_926", SmotheringStarfish.Configure);
+            register(TimelineAccelerator.DbfId, "WON_139", TimelineAccelerator.Configure);
+            register(CardGrader.DbfId, "TOY_054", CardGrader.Configure);
+            register(TidepoolPupil.DbfId, "VAC_304", TidepoolPupil.Configure);
+            register(Steamcleaner.DbfId, "REV_946", Steamcleaner.Configure);
+            register(EtherealAugmerchant.DbfId, "BT_724", EtherealAugmerchant.Configure);
+            register(EtherealAugmerchant.BuffDbfId, "BT_724e", EtherealAugmerchant.ConfigureBuff);
+            register(PotionOfIllusion.DbfId, "SCH_352", PotionOfIllusion.Configure);
+            register(PotionOfIllusion.StatBuffDbfId, "SCH_352e", PotionOfIllusion.ConfigureBuff);
+            register(PotionOfIllusion.CostBuffDbfId, "SCH_352e2", PotionOfIllusion.ConfigureCostBuff);
+            register(BoompistolBully.DbfId, "YOD_033", BoompistolBully.Configure);
+            register(Gorgonzormu.DbfId, "VAC_955", Gorgonzormu.Configure);
+            register(Gorgonzormu.CheeseDbfId, "VAC_955t", Gorgonzormu.ConfigureCheese);
+            register(ClumsySteward.DbfId, "WORK_040", ClumsySteward.Configure);
+            register(TrapdoorSpider.DbfId, "WW_300", TrapdoorSpider.Configure);
+            register(YoggsaronMasterOfFate.DbfId, "DMF_004", YoggsaronMasterOfFate.Configure);
+            register(MagathaBaneOfMusic.DbfId, "JAM_036", MagathaBaneOfMusic.Configure);
         }
     }
 }

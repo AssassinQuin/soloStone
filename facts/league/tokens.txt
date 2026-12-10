@@ -43,3 +43,17 @@ BG31_BOBt
 BG31_BOBt2
 BG31_BOBt3
 BG31_BOBt4
+# 中立这一批(batch-05-neutral-2)的衍生牌: 火花机器人的 8 个代币、三张附魔、奶酪。
+TTN_719t
+TTN_719t1
+TTN_719t2
+TTN_719t3
+TTN_719t4
+TTN_719t5
+TTN_719t6
+TTN_719t7
+TSC_928e
+BT_724e
+SCH_352e
+SCH_352e2
+VAC_955t
