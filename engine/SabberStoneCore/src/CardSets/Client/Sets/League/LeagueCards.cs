@@ -192,6 +192,38 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(TrapdoorSpider.DbfId, "WW_300", TrapdoorSpider.Configure);
             register(YoggsaronMasterOfFate.DbfId, "DMF_004", YoggsaronMasterOfFate.Configure);
             register(MagathaBaneOfMusic.DbfId, "JAM_036", MagathaBaneOfMusic.Configure);
+            // 潜行者这一批（batch-11-rogue）。死亡之影（ULD_286）不在这一批里：它的联赛行为另一路已经做了，不在这里重复登记。
+            register(ShadowOfDemise.DbfId, "RLK_567", ShadowOfDemise.Configure);
+            register(GoneFishin.DbfId, "TSC_916", GoneFishin.Configure);
+            register(BlackwaterCutlass.DbfId, "DED_004", BlackwaterCutlass.Configure);
+            register(QuickPick.DbfId, "DEEP_014", QuickPick.Configure);
+            register(Swindle.DbfId, "DMF_515", Swindle.Configure);
+            register(GhostlyStrike.DbfId, "RLK_573", GhostlyStrike.Configure);
+            register(Breakdance.DbfId, "ETC_076", Breakdance.Configure);
+            register(Breakdance.DancerDbfId, Breakdance.DancerId, card => card.Implemented = true);   // 1/1 突袭的舞者，没有行为
+            register(DigForTreasure.DbfId, "TOY_510", DigForTreasure.Configure);
+            register(EverythingMustGo.DbfId, "TOY_519", EverythingMustGo.Configure);
+            register(PrizePlunderer.DbfId, "DMF_519", PrizePlunderer.Configure);
+            register(OhManager.DbfId, "VAC_460", OhManager.Configure);
+            register(GearShift.DbfId, "TTN_922", GearShift.Configure);
+            register(SerratedBoneSpike.DbfId, "REV_939", SerratedBoneSpike.Configure);
+            register(SerratedBoneSpike.SerratedDbfId, "REV_939e", SerratedBoneSpike.ConfigureSerrated);
+            register(TarSlick.DbfId, "TTN_726", TarSlick.Configure);
+            register(TarSlick.OilyDbfId, "TTN_726e", TarSlick.ConfigureOily);
+            register(Shattershambler.DbfId, "TID_078", Shattershambler.Configure);
+            register(Shattershambler.ShamblesDbfId, "TID_078e", Shattershambler.ConfigureShambles);
+            register(ScourgeIllusionist.DbfId, "RLK_217", ScourgeIllusionist.Configure);
+            register(SketchyInformation.DbfId, "SW_405", SketchyInformation.Configure);
+            register(SavoryDeviateDelight.DbfId, "WC_017", SavoryDeviateDelight.Configure);
+            register(SI7Extortion.DbfId, "SW_412", SI7Extortion.Configure);
+            register(SecretPassage.DbfId, "SCH_305", SecretPassage.Configure);
+            register(FieldContact.DbfId, "BAR_317", FieldContact.Configure);
+            register(ScribblingStenographer.DbfId, "MAW_020", ScribblingStenographer.Configure);
+            register(MetalDetector.DbfId, "VAC_330", MetalDetector.Configure);
+            register(KnickknackShack.DbfId, "VAC_334", KnickknackShack.Configure);
+            register(ShroudOfConcealment.DbfId, "WC_016", ShroudOfConcealment.Configure);
+            register(ShroudOfConcealment.WatchDbfId, "WC_016e", ShroudOfConcealment.ConfigureWatch);
+            register(ShroudOfConcealment.StealthDbfId, "WC_016e2", ShroudOfConcealment.ConfigureStealth);
         }
     }
 }

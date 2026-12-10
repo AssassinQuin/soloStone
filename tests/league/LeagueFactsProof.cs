@@ -35,7 +35,7 @@ internal static class LeagueFactsProof
         // batch-13-druid 往 tokens.txt 加了 16 张（抉择、选择三次的选项牌、纯净龙巢、延后触发的载体和附魔）；
         // 2026-12-10 补战士第 1 批时 tokens.txt 又加了四个衍生（WW_372t 和三个附魔 TSC_940e2、DEEP_020e、VAC_340e），所以是 435。
         // 再往 tokens.txt 加牌时按文件里的实际张数改（grep -c '"id": ' facts/league/wild.json）。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 468, "468 league cards in the file");
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 474, "474 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、
@@ -44,6 +44,8 @@ internal static class LeagueFactsProof
         // batch-13-druid 往 tokens.txt 加了 16 张（抉择、选择三次的选项牌、纯净龙巢、延后触发的载体和附魔），所以是 431。
         // batch-05-neutral-2 又加了 13 张（火花机器人的 8 个代币、三张附魔、奶酪），所以是 444。
         // 再往 tokens.txt 加牌时按文件里的实际张数改（grep -c '"id": ' facts/league/wild.json）。
+        // 421 = 415（上一批时的张数）+ 6：batch-11-rogue 往 facts/league/tokens.txt 里补了 6 个衍生/附魔定义
+        // （ETC_076t、WC_016e、WC_016e2、REV_939e、TID_078e、TTN_726e），gen_league_facts.py 重新生成的文件多了这 6 张。
         Proof.Check(LeagueFacts.Patch.Overlay.Cards.Length == 41, "41 league patches in the file");
         foreach (var definition in LeagueFacts.Cards.Overlay.Cards)
         {

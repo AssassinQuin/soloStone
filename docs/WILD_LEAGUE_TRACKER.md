@@ -153,6 +153,10 @@
 - `league-neutral-1`：04 中立第 1 批 19 张的行为，见上面那一段；12 局冒烟全打完、不变量成立、本批每张都打出过。
 - `league-selfplay`：见下面“模拟器”。
 
+**batch-11 潜行者补卡（2026-12-10）**
+
+清单 `.superpowers/survey/batch-11-rogue.tsv` 的 26 张卡里 25 张写了行为（`Sets/League/` 下 25 个新文件，`LeagueCards.cs` 登记）；`ULD_286` 死亡之影已有自带行为，不在这批做，这批也不对它断言。`facts/league/tokens.txt` 补了 6 个衍生和附魔定义（`ETC_076t`、`WC_016e`、`WC_016e2`、`REV_939e`、`TID_078e`、`TTN_726e`），联赛卡牌定义从 415 张变成 421 张。近似版两张：`DED_004` 黑水弯刀只做了可交易（引擎没有交易触发，交易后的减费做不了），`TTN_726` 焦油飞溅只管结算时已经在战场上的随从。新 proof 是 `tests/league/LeagueRogueProof.cs`（`league-rogue`）：每张卡按文本钉数值、目标和触发时机，末尾 40 局冒烟局。这批还查明两条引擎的规矩，记在这里：出牌的派发里 PowerTask 是 `DecisionSpellTask` 时不看 `ComboTask`（TSC_916 垂钓时光的连击因此走 `LeagueChoices` 的现有实体选择）；`Zone.Add` 不把实体从上一个区域挪走（SCH_305 秘密通道的换回要先 `RemoveFromZone` 再洗回牌库）。
+
 **模拟器 `sim/league`（2026-12-09 提交）**
 
 - 工程只引用引擎、只走引擎公开的接口（`sim/league/LeagueSim.csproj`）：`DeckList`（一副牌表）、`IPolicy`（做决定的策略，有 `GreedyPolicy` 和 `RandomPolicy`，`Policies.Create` 按名字建）、`Runner`（`NewGame`、`Legal`、`Act`、`Play`，和每一步之后查的 `Invariants`）、`CommandLine`。接口和命令行见第 6 节。
