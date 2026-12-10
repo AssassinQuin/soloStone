@@ -26,6 +26,7 @@ namespace SabberStoneCore.CardSets.Client
             Adventures.DungeonRunCards.Apply(Register);
             Sets.Legacy.LegacyWildCards.Apply(Register);
             Sets.Legacy.LegacyLootCards.Apply(Register);
+            Sets.DRG.DragonsCards.Apply(Register);
 
             Sets.LocationCards.Apply(Register);
             WildModules.Apply(Register);

@@ -1,0 +1,14 @@
+using System;
+using SabberStoneCore.Model;
+
+namespace SabberStoneCore.CardSets.Client.Sets.DRG
+{
+    // 巨龙降临（DRG）基础卡里没有行为的卡，一卡一文件，从这里登记（M3 第一批，2026-12-10）。
+    internal static class DragonsCards
+    {
+        internal static void Apply(Action<int, string, Action<Card>> register)
+        {
+            register(SkyRaider.DbfId, "DRG_024", SkyRaider.Configure);
+        }
+    }
+}
