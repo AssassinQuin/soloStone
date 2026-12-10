@@ -82,6 +82,25 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(RiskySkipper.DbfId, "YOD_022", RiskySkipper.Configure);
             register(BoombossThogrun.DbfId, "WW_372", BoombossThogrun.Configure);
             register(BoombossThogrun.TntDbfId, BoombossThogrun.TntId, BoombossThogrun.ConfigureTnt);
+            // 牧师（第 1 批）。任务线 SW_433 没有登记：引擎按 QUEST 标签认任务，卡表给任务线的是 QUESTLINE 标签，
+            // 定义里没有前者，登记了也装不进秘密区（见 LeaguePriest1Proof 的说明）。
+            register(RaiseDead.DbfId, "SCH_514", RaiseDead.Configure);
+            register(PendantOfEarth.DbfId, "DEEP_026", PendantOfEarth.Configure);
+            register(MindSear.DbfId, "NX2_019", MindSear.Configure);
+            register(VoidtouchedAttendant.DbfId, "SW_446", VoidtouchedAttendant.Configure);
+            register(DarkbishopBenedictus.DbfId, "SW_448", DarkbishopBenedictus.Configure);
+            register(PapercraftAngel.DbfId, "TOY_381", PapercraftAngel.Configure);
+            register(Acupuncture.DbfId, "VAC_419", Acupuncture.Configure);
+            register(ShadowclothNeedle.DbfId, "SW_012", ShadowclothNeedle.Configure);
+            register(TwilightDeceptor.DbfId, "SW_444", TwilightDeceptor.Configure);
+            register(Deafen.DbfId, "JAM_022", Deafen.Configure);
+            register(Illuminate.DbfId, "TSC_210", Illuminate.Configure);
+            register(ShatteredReflections.DbfId, "DEEP_025", ShatteredReflections.Configure);
+            register(ShardOfTheNaaru.DbfId, "SW_441", ShardOfTheNaaru.Configure);
+            register(ThriveInTheShadows.DbfId, "LEG_CS3_028", ThriveInTheShadows.Configure);
+            register(RestInPeace.DbfId, "VAC_457", RestInPeace.Configure);
+            register(LoveEverlasting.DbfId, "ETC_335", LoveEverlasting.Configure);
+            register(LoveEverlasting.EnchantDbfId, LoveEverlasting.EnchantmentId, LoveEverlasting.ConfigureEnchantment);
         }
     }
 }
