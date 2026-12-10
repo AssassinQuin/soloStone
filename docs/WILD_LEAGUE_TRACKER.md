@@ -5,12 +5,13 @@
 
 ## 0. 接手须知
 
-**范围（负责人 2026-12-09 定，当天两次修订）**
+**范围（负责人 2026-12-09 定）**
 
 - 仓库在 `main` 上直接删减：只留引擎、卡牌数据、联赛数据和工具、联赛测试。插件、安装器、上游的 48 个套件、golden、CI、发布扫描和上游文档都删了，一个提交，内容都在历史里。本仓库和上游切割，只借用了它的引擎。
 - 训练和指导重新设计，不用上游插件里的搜索 AI（它随插件一起删了）。第 1 节“方案要点”里训练的几条不再作为约束，新设计等负责人给出。
 - 所有修改、脚本、数据和执行都在本仓库里做。
 - 另一个 Python 工程 `hs_game_bot` 目前只读。负责人问过把引擎重写进去：不重写（规则核心 6.3 万行、卡牌脚本 11 万行都已在跑），负责人 2026-12-09 定：先不合并，引擎在这个仓库里单独先做好。
+- 负责人 2026-12-09 把本轮的任务改成三条：① 把项目精简到只剩模拟和引擎，让 AI 能快速打完对局，并保证对局正确；② 用本机的真实对局日志（Power.log，不入库）校验引擎；③ 野猪术内战对抗模拟。之后又定：本轮的最终目标是多卡组模拟对抗，野猪术和其他主流狂野卡组的模拟对战都要能正确打完。全文见第 9 节，进度见第 2 节。
 - 负责人没有明确说“开始”之前，不要执行第 8 节的任务。可以读、核对、提问。
 
 **新机器上手**
@@ -18,13 +19,14 @@
 1. `git clone https://github.com/AssassinQuin/soloStone.git`，进入目录，确认 `git log` 里能看到本文件。
 2. .NET SDK：`global.json` 锁定 10.0.402，并且不许换到别的版本，所以要用同版本；`dotnet --version` 要报 10.0.402。宿主机不装也行，用下面容器。
 3. Python 3.11，再装 `pip install -r tools/league/requirements.txt`（`hearthstone` 和 `hslog` 两个依赖）。
-4. 自检：`python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`，应报 `Ran 42 tests ... OK`；`dotnet run -c Release --project tests/league/LeagueProof.csproj`，应报 `PASS 3 league proofs`。
+4. 自检：`python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`，应报 `Ran 42 tests ... OK`；`dotnet run -c Release --project tests/league/LeagueProof.csproj`，应报 `PASS 7 league proofs`（几秒钟）；`dotnet run -c Release --project sim/league/LeagueSim.csproj` 不带参数打 20 局野猪术内战，应报 `finished 20 of 20`，退出码 0。
 5. 读本文件，再读根目录 `AGENTS.md`。本仓库直接在 `main` 上做。
 
 **远程与同步**
 
 - `origin` 是本仓库（GitHub 上 `AssassinQuin/soloStone`，公开）。`upstream` 是上游 `KeyStarr/SoloStone`，2026-12-09 起不再同步，只留着查历史。
 - 多机器同步只有一个机制：提交并推送到 `origin main`。没推送的改动等于没有保存。
+- 负责人 2026-12-09 定：每完成一个任务推送一次 `main`；可以几个子代理并行做。
 - 提交格式沿用上游的 `<type>: <change>; <change>`。不提交暴雪客户端文件、凭据、个人路径和机器名。真实对局日志里有玩家名，永远不入库。
 
 **常用命令**（都在仓库根目录执行）
@@ -34,9 +36,11 @@
 | 引擎编译（Release，警告当错误） | `dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release` |
 | 联赛工具的单测 | `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"` |
 | 覆盖量具（先编译引擎，输出目录自己建，别放进仓库） | `dotnet run -c Release --project tools/league/coverage/cardcov.csproj -- data/league/wild-meta-2026-12.json <目录>/cards.tsv <目录>/decks.tsv`，然后 `python -I -B tools/league/coverage/analyze.py <目录>`、`python -I -B tools/league/coverage/batches.py <目录>` |
-| 宿主机不装 SDK：在容器里编译（镜像 `solostone-dev` 自带 SDK 10.0.402、Python、mono，和 CI 同一套） | 建一次：`docker build --build-arg REGISTRY=mcr.dockerproxy.net -t solostone-dev .`。跑：仓库只读挂到 `/src`，拷进容器再编译，宿主机上不留任何产物<br>`docker run --rm -i -v "$PWD":/src:ro solostone-dev bash -c 'cd /work && tar -C /src -cf - engine tools data facts global.json | tar -xf - && dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release'`。要留输出（量具的表格）再挂一个可写目录，比如 `-v "$OUT":/out`，把输出路径写成 `/out/...` |
+| 宿主机不装 SDK：在容器里编译（镜像 `solostone-dev` 自带 SDK 10.0.402、Python、mono） | 建一次：`docker build -t solostone-dev .`（官方源慢的时候，把构建参数 `REGISTRY` 换成一个当时可用的镜像代理；2026-12-09 试过哪两个记在第 2 节）。跑：仓库只读挂到 `/src`，拷进容器再编译，宿主机上不留任何产物<br>`docker run --rm -i -v "$PWD":/src:ro solostone-dev bash -c 'cd /work && tar -C /src -cf - engine tools data facts global.json | tar -xf - && dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release'`。要留输出（量具的表格）再挂一个可写目录，比如 `-v "$OUT":/out`，把输出路径写成 `/out/...` |
 | 生成联赛卡牌定义 | `python tools/gen_league_facts.py` |
-| 宿主机不装 SDK：在容器里跑联赛 proof | `docker run --rm -v "$PWD":/src:ro -v solostone-work:/work solostone-dev bash -c 'cd /work && git -c safe.directory=* -C /src ls-files -co --exclude-standard -z | tar -C /src --null -T - -cf - | tar -xf - && dotnet run -c Release --project tests/league/LeagueProof.csproj'`。命名的卷 `solostone-work` 留着编译产物，下次是增量编译 |
+| 宿主机不装 SDK：在容器里跑联赛 proof | `docker run --rm -v "$PWD":/src:ro -v <卷名>:/work solostone-dev bash -c 'cd /work && git -c safe.directory=* -C /src ls-files -co --exclude-standard -z | tar -C /src --null -T - -cf - | tar -xf - && dotnet run -c Release --project tests/league/LeagueProof.csproj'`。跑模拟器就把末尾的 `dotnet run -c Release --project tests/league/LeagueProof.csproj` 换成 `dotnet run -c Release --project sim/league/LeagueSim.csproj -- <参数>`。`<卷名>` 换成自己起的一个命名卷的名字；它留着编译产物，下次是增量编译 |
+| 跑联赛模拟器 | `dotnet run -c Release --project sim/league/LeagueSim.csproj`。不带参数：贪心策略打 20 局野猪术内战。参数写在 `--` 后面，例如 `-- --games 30 --seed 1 --policy greedy --opponent-policy random --check --verbose`；`--list` 列出对手池里的牌表，`--describe` 列出一副牌表里的每一张牌。全部参数和默认值见 `sim/league/Program.cs` 开头和 `sim/league/CommandLine.cs`。先手逐局交替；全部打完退出码 0，有一局没打完是 1。接口见第 6 节 |
+| 从对局日志生成重放记录（只在负责人本机跑；日志和记录都不入库） | `python -I -B tools/league/replay_from_log.py --out <目录> [--dump [--states]] [--game N ...] <Power.log> ...`。每局一个 JSON 文件（`game-<会话名>-<第几局>.json`），格式 `solostone-replay/1` 写在文件开头。读日志的规矩见第 7 节 |
 | 刷新卡表（联网） | `python tools/league/fetch_cards.py` |
 | 重建对手池（联网，抓 HSMonk） | `python tools/league/fetch_pool.py` |
 
@@ -49,6 +53,8 @@
 方案 v3 于 2026-12-08 批准。v1、v2 因为理解错了负责人的意图被否。
 
 **2026-12-09 修订**：负责人定训练和模型重新设计，下面“方案要点”里从“两个网络”到“训练分两步”的几条不再作为约束；行为克隆要用的搜索机器人在上游插件里，已随插件删除。其余几条（对手池、输入只给看得见的信息、奖励只看胜负、不起服务器）没有被推翻，新设计出来时一起复核。
+
+**2026-12-09 本轮的任务**：负责人把眼前的工作改成三条——① 把项目精简到只剩模拟和引擎，让 AI 能快速打完对局，并保证对局正确；② 用本机的真实对局日志校验引擎（日志不入库）；③ 野猪术内战对抗模拟——之后又定，本轮的最终目标是多卡组模拟对抗，野猪术和其他主流狂野卡组的模拟对战都要能正确打完。①③ 的交付物都在仓库里了（精简后的仓库、模拟器、内战自对弈），② 在做，见第 2 节。训练和军师怎么设计没有新的说法，仍然等负责人。全文见第 9 节。
 
 **负责人的硬规定**
 
@@ -70,30 +76,156 @@
 
 ## 2. 现状（2026-12-10）
 
-**2026-12-09 删减仓库**：入库文件从 5032 个减到 1964 个。留下 `engine/`、`facts/violet-hold-2026-09.json`、`facts/league/`、`data/league/`、`tools/league/` 和 `tools/gen_league_facts.py`、`tests/league-tools/`、本文件和三份计划。三个联赛 proof 搬进只引用引擎的 `tests/league/`（`LeagueProof` 工程）。没有上游套件、golden、CI 和发布扫描了：改引擎只有联赛 proof 把关，仓库的硬规则靠人守。下面的记录里凡是提到 `tests/run.py`、`engine-proof` 整套、仓库扫描的，都是删减之前的做法。
+**现在在哪**：野猪术整套牌在引擎里能打了（T2 完成），模拟器能自动打完野猪术内战。引擎对不对，现在靠两件事把关：7 个联赛 proof 全过；负责人的真实对局日志已经能整理成匿名的重放记录，引擎照着重放的程序还在做。下一步是 T6，野猪术和其他主流狂野卡组的模拟对抗，也就是负责人 2026-12-09 定的本轮最终目标。
 
-**T2 进度**：任务 1 完成（两个衍生进定义，415 张）；任务 2 完成（联赛行为在 `LeagueFacts.Bind` 之后登记，黑暗契约联赛对局回 8、普通对局回 4）；任务 3 完成（末日仪式、古尔丹之手、飞翼焊装、炉底燃料、联赛灾祸；炉底燃料弃掉或被销毁也抽 2，抽牌烧牌走 CARD_DESTROYED 触发）；任务 4 完成（液压压裂、粘液虚空之室经 `LeagueChoices.PickExisting` 在现有实体里选一张：选项是原实体、引擎自己的 GENERAL 选择，挂起的选择存快照读回还能作答；液压压裂没选中的走 `Generic.DestroyCardBlock` 进墓地并触发“被销毁”，粘液虚空之室弃牌走 `Generic.DiscardBlock` 再抽 2）；任务 6 完成（埃尔文野猪、锯齿符文剑）。任务 5、7 没开始。新流程是一个人直接做，不再每个任务派两个评审。
+**2026-12-09 删减仓库**：入库文件从 5032 个减到 1964 个。留下 `engine/`、`facts/violet-hold-2026-09.json`、`facts/league/`、`data/league/`、`tools/league/` 和 `tools/gen_league_facts.py`、`tests/league-tools/`、本文件和三份计划。三个联赛 proof 搬进只引用引擎的 `tests/league/`（`LeagueProof` 工程）。没有上游套件、golden、CI 和发布扫描了：改引擎只有联赛 proof 把关，仓库的硬规则靠人守。下面的记录里凡是提到 `tests/run.py`、`engine-proof` 整套、仓库扫描的，都是删减之前的做法。删减之后新加的是 `sim/league/`（联赛模拟器）和 `tools/league/replay_from_log.py`（重放记录生成器）。
 
-**2026-12-09 T2 任务 5 验证过的（单元 t5，都在 `solostone-dev` 容器里）**：海中向导芬利爵士（`TSC_908`，战吼用手牌换牌库底：n = 手牌和牌库张数取小，牌库最底那张落到手牌最右边、手牌最右那张落到牌库最底下，实体原样搬，手多于牌库只换牌库里有的那些）和多米诺效应（`MIS_027`，目标先吃 2 点吃法强，两侧都有可选邻居时经引擎的挂起选择问玩家方向——`DecisionSpellTask` + `SelectEntityThenContinueTask`，配方键 `league/mis-027-domino/v1`，对局外面用 `Game.GetPendingDecisions`/`Game.TryAnswer` 回答；单侧邻居不弹选择直接连，孤零零只吃 2 点，死亡等整条链后统一结算）已实现并登记（`Sets/League/SirFinleySeaGuide.cs`、`DominoEffect.cs`、`LeagueCards.cs` 各加两行 register）。`--league-finley-domino-only` 通过：换 2 张前后牌库都是 5 张、实体号不变；手 4 牌库 2 时只换 2 张、手牌加牌库守恒 6；链伤 0,0,2,3,4 和 4,3,2,0,0；单随从只吃 2 且无挂起，双随从无提示直接连。`league-cards`、`league-facts`、`league-pool`（2023 past members、1915 implemented，加的是这两张）全部通过。写 proof 时踩到的：开局第一回合引擎必发 5 张抽牌（开场 3 + 回合开始 2，GameConfig 关不掉），proof 先把抽牌打出去再摆出战吼那一刻的盘面；`tests/league/GroupProofs.cs` 的 `--<名字>-only` 解析少减一个字符留了尾横线（2026-12-09 主干已修，proof 不带名字跑全量）。
+**T2 野猪术可玩：完成（任务 1 到 6 和模拟器在 2026-12-09，液压压裂改结算、补 proof 在 2026-12-10）**
 
-**2026-12-10 重放记录生成器验证过的**：`tools/league/replay_from_log.py` 用 hslog 1.20.0 读 Power.log，每局出一份匿名记录（`solostone-replay/1`，格式写在文件头）：一局按决定点切成步，每步记动作、这一步进手牌的牌、动作之前双方看得见的状态，给引擎照着重放、下一步之前比状态用。15 个单测在 `tests/league-tools/test_replay_from_log.py`，喂的是测试里拼出来的合成 Power.log（假名，写进临时目录）：记录的字段和匿名、按 CREATE_GAME 分局、换牌、不成记录的对局、枚举表外的标签行、步骤、HIDE_ENTITY、牌库底（`TSC_908` 交换、`WW_092` 挑选）、从牌库中间挑、手牌次序、`--game` 和 `--out`、受伤后的血量和耐久、解析不了的 BLOCK_START、一次动作带出的第二个顶层块。联赛工具 42 个单测通过。另拿 HearthSim 公开的两局样例读过：176014 那局出 88 步、0 行跳过，受伤和武器掉耐久都只改 DAMAGE（81 行，没有一行改 HEALTH），先手第一回合开局抽的那张记在换牌的 draws 里；88998 那局不成记录（换牌清单里 `Player=` 写的是 UNKNOWN HUMAN PLAYER，hslog 认不出是谁的清单）。**没有验证的**：真实对局日志一局都没读（带玩家名，只有负责人自己能跑）；现在的客户端在换牌清单里写名字还是写 UNKNOWN 不清楚，写 UNKNOWN 的整局不出记录；挑选时牌库底那几张哪一头朝着牌库底日志不记，记录里存的是选择提供的次序；引擎那边的重放、比对还没有代码。
+细计划在 `docs/superpowers/plans/2026-12-09-t2-boarlock-playable.md`。任务 3 起是一个人直接做的，不再每个任务派两个评审。对着计划和 `tests/league/` 下的 proof，七个任务的状态：
 
-**基线**：本仓库从上游 `61b2a42`（SoloStone 0.6.0）开始。改动之前跑过上游测试，23 个核心套件全部通过（从 `classic-cards` 到 `fuzz`），`launcher` 及其后的套件没有跑完。上游 `main` 在 2026-12-09 已经前进到 `369ea43`，没有合并；负责人当天定了以后不合（见第 9 节）。
+| 任务 | 状态 | 做成了什么 | 证据（`tests/league/` 下的 proof） |
+|---|---|---|---|
+| 1 两个衍生进定义 | 完成 | `CS3_002t`、`SW_075t` 列在 `facts/league/tokens.txt`，联赛卡牌定义从 413 张变成 415 张 | `LeagueFactsProof.cs` |
+| 2 行为登记的入口、黑暗契约 | 完成 | 联赛行为在 `LeagueFacts.Bind` 之后登记（`Sets/League/LeagueCards.cs`）；`LOOT_017` 联赛对局回 8、普通对局回 4 | `LeagueCardsProof.cs`、`LeagueFactsProof.cs` |
+| 3 五张法术 | 完成 | 末日仪式（`Story_09_RitualofDoom`）、古尔丹之手（`BT_300`）、飞翼焊装（`TTN_463`）、炉底燃料（`WW_441`）、联赛版灾祸（`LOOT_417`）；抽牌时手牌满烧掉的牌触发“被销毁” | `LeagueCardsProof.cs` |
+| 4 液压压裂、粘液虚空之室 | 完成 | 两张卡经 `LeagueChoices.PickExisting` 在现有的实体里选一张，选项是原实体；液压压裂（`WW_092`）的结算 2026-12-10 按真实对局日志改了，见下面“液压压裂的结算” | `LeagueViscidusProof.cs` |
+| 5 芬利、多米诺效应 | 完成 | 海中向导芬利爵士（`TSC_908`）、多米诺效应（`MIS_027`），2026-12-09 提交 | `LeagueFinleyDominoProof.cs` |
+| 6 埃尔文野猪、锯齿符文剑 | 完成 | `SW_075`、`SW_075t`，2026-12-09 提交 | `LeagueElwynnBoarProof.cs` |
+| 7 牌表加载、镜像自对弈、文档 | 完成，和计划有四处不同（见下） | 牌表整套进联赛对局；野猪术内战自对弈；本文档 | `LeagueSelfPlayProof.cs`；`sim/league/` |
+
+卡的行为都在 `engine/SabberStoneCore/src/CardSets/Client/Sets/League/`（14 个文件，`LeagueCards.cs` 是登记表）。
+
+任务 7 和计划不一样的地方：
+
+- 计划让用 `plugin/BotDriver.cs` 的 `BotDriver.Decide` 走局。插件已经删了，改用模拟器的两种策略（贪心、随机）。
+- 计划是种子 1 到 100 打 100 局。实际是贪心对贪心、随机对随机、贪心对随机各 30 个种子，一共 90 局（见下面“模拟器”）。第 10 节 T2 的达成条件写的是 100 局，实际是 90 局，照实记在这里。
+- 计划里的整套验证（`python3 tests/run.py`、仓库扫描）随上游套件一起删了，不跑。现在的验证是 7 个联赛 proof 和 42 个工具单测。
+- 计划让一起改的 `facts/league/README.md` 和 `CLAUDE.md` 还没有改，见下面“还没做的”。
+
+计划任务 6 第 4 步要核对“补进池的从 1913 张变成 1922 张”，现在是 1921 张。差的一张是 `Story_09_RitualofDoom`：它在卡表里不是可收集的（`facts/league/wild.json` 里标签 321 是 0），进池规则要求可收集（`engine/SabberStoneCore/src/Loader/LeaguePools.cs`），所以九张有了行为的新卡里它不进池。这是对着规则和卡牌定义读出来的，没有另外写程序验证。
+
+**7 个联赛 proof（2026-12-10 全过）**
+
+`dotnet run -c Release --project tests/league/LeagueProof.csproj` 的最后一行是 `PASS 7 league proofs`。各组报的内容：
+
+- `league-cards`：黑暗契约联赛回 8、普通回 4；末日仪式、古尔丹之手、飞翼焊装、炉底燃料、灾祸、灵魂档案（`BOT_568`，抽到的牌回合结束时弃掉）。
+- `league-elwynn-boar`：己方死够 10 只野猪装上 15/3 的锯齿符文剑；英雄攻击一次清空对面的法力；计数过一次模拟克隆还在，也不串到对面。
+- `league-facts`：415 张联赛卡在注册表里、不进任何池；41 张校正只在联赛对局里生效。
+- `league-finley-domino`：芬利用手牌换牌库底；多米诺效应 2、3、4 连下去，方向由玩家选。
+- `league-fracking-viscidus`：见下面“液压压裂的结算”。
+- `league-pool`：1139 个标准成员、2029 个过去成员，其中 1921 张是补进来的有行为的狂野卡；不开开关的普通对局不变。
+- `league-selfplay`：见下面“模拟器”。
+
+**模拟器 `sim/league`（2026-12-09 提交）**
+
+- 工程只引用引擎、只走引擎公开的接口（`sim/league/LeagueSim.csproj`）：`DeckList`（一副牌表）、`IPolicy`（做决定的策略，有 `GreedyPolicy` 和 `RandomPolicy`，`Policies.Create` 按名字建）、`Runner`（`NewGame`、`Legal`、`Act`、`Play`，和每一步之后查的 `Invariants`）、`CommandLine`。接口和命令行见第 6 节。
+- 野猪术内战自对弈在 `tests/league/LeagueSelfPlayProof.cs`（`league-selfplay`）。2026-12-10 的输出：
+
+  ```
+  greedy vs greedy, 30 games: player 1 won 14, player 2 won 16, tied 0
+  random vs random, 30 games: player 1 won 16, player 2 won 14, tied 0
+  greedy vs random, 30 games: player 1 won 19, player 2 won 11, tied 0
+  90 games in 3.2 s (36 ms per game)
+  every card of the deck was played; the least played one was played 8 times
+  ```
+
+  三种对阵各 30 个种子（1 到 30），先手逐局交替，一共 90 局。1 号、2 号是两个座位，策略跟着座位走（贪心对随机那 30 局，贪心一直是 1 号）。30 局只是一个样本，胜负差说明不了太多。同一天另跑了一遍，胜负和局数一样，用时是 3.3 秒、每局 37 毫秒。
+- 每一局都打完、有一边赢、每一步之后不变量都成立（手牌不超上限、场面不超格、法力水晶在 0 到上限之间、剩下的法力不为负、对局没结束时英雄血量大于 0），牌表里的每一种牌至少被打出过一次，最少 8 次。牌表 `db69f7397791` 的 30 张牌整副进了联赛对局，每张都有行为，费用和环境统计文件里的一样。
+- 同一个种子重放是同一局：种子 4242、2 号先手、贪心对随机打两遍，回合数、动作数、赢家、双方血量这五样相同（proof 的 `Replay`）。
+- 命令行不带参数打 20 局野猪术内战（贪心对贪心，种子 1 到 20）。2026-12-10 在容器里跑的一次：`finished 20 of 20; player 1 won 12, player 2 won 8, tied 0`，回合数平均 20.3，退出码 0。
+
+**日志校验（负责人的任务 2，2026-12-10）**
+
+- **工具**：`tools/league/replay_from_log.py` 用 hslog 读 Power.log，每一局整理成一份匿名的重放记录，给引擎照着重放、下一步之前比状态用。格式 `solostone-replay/1`，说明在文件开头的 RECORD FORMAT。依赖钉在 `tools/league/requirements.txt`：`hslog==1.20.0`、`hearthstone==9.20.12`。单测 `tests/league-tools/test_replay_from_log.py` 有 15 条，喂的是测试里拼出来的合成日志（假名，写进临时目录）。命令见第 0 节“常用命令”，读日志的规矩见第 7 节。
+- **进度**：负责人本机上已经用 11 局真实对局生成了记录，记录不入库（这个数字是做日志校验的那一轮报的，写文档的这一轮没有复核）。引擎那边的重放器还没有进仓库，在做；做好之前，记录没有和引擎对过账。
+- **读真实对局日志定下来的规则**（2026-12-10；日志只有负责人本机能读，下面是读日志那一轮报的，括号里是工具里对应的位置）：
+  1. 先手在第 1 回合开始时抽 1 张。这一张记在换牌的 `draws` 里，不单独成步（RECORD FORMAT 的 `mulligan`；单测 `test_mulligan_lists_opening_keep_and_redraws`）。
+  2. 换牌是先抽替换牌、再把换掉的牌放回牌库。换几张补几张，硬币不算补抽（工具只用到张数：换牌时从牌库进了手牌、又不是开局发到的那几张，就是补抽的）。
+  3. 日志行开头方括号里的区域会滞后一步，不能拿来定状态；状态只认数据包自带的标签（`SHOW_ENTITY`、`TAG_CHANGE`、`HIDE_ENTITY`）。
+  4. 牌库里的位置日志不记（全是 0），牌库底那几张只能按卡牌 ID 认（`mark_deck_bottom`）。
+  5. 对手的结束回合没有动作块，在回合收尾处替他补一步（`turn_ending`）。
+  6. 一般选择的选项是替身，`COPIED_FROM_ENTITY_ID`、`LINKED_ENTITY` 指回原实体（`_Game.original`）。
+  7. 液压压裂按选项顺序逐张处理（见下面“液压压裂的结算”）。
+  8. 海中向导芬利爵士（`TSC_908`）是整手牌和牌库底交换，日志里见过换 3、5、6、7、8、9 张。
+  9. “被诅咒的墓穴”是从牌库中间挑一张，挑中的那张在 `draws` 里带 `deck`（`_Game.record`；单测 `test_picking_from_the_middle_of_the_deck_marks_the_draw_as_deck`）。读日志那一轮的记录里没有给卡牌 ID；按卡表应该是 `TLC_451`（Cursed Catacombs，咒怨之墓），单测也是用它演这个场景的，没有从日志核对。
+- **照 `hs_game_bot` 学来、已经落实的做法**：只在 `CREATE_GAME` 处拆局，它之前的内容不属于任何一局；逐行跳过解析不了的行并计数（`skipped_lines`）；钉住枚举库的版本；每局一个新的解析器（同一个账号这局是 1 号、下局可能是 2 号）；`HIDE_ENTITY` 要记区域；方括号里的字段不用；换牌“换几张补几张”，硬币不算。`hs_game_bot` 的模拟器里“先手第 1 回合不抽牌”和日志不符，没有照搬。
+- **还没解决的**：
+  - 带随机性的效果（随机目标、随机弃牌、从牌库里随机发现）重放时会对不上，要等“换一条随机数流重试”。
+  - 日志里的 `selectedPosition` 和引擎 `ZonePosition` 的对应还在确认。
+  - “被销毁”的触发目前只接了两处：抽牌时烧牌（`Actions/Generic.cs` 的 `AddHandPhase`）和销毁块（`Generic.DestroyCardBlock`）。
+  - 锯齿符文剑让对手法力清空的细节、牌库比手牌少时芬利换牌后牌库底的落点，都还没有用日志验证。
+
+**液压压裂的结算（`WW_092`，2026-12-10 按真实对局日志改）**
+
+卡表里这张卡写作液力压裂，`WW_441` 写作锅炉燃料；这里跟着引擎的注释叫液压压裂、炉底燃料。
+
+- **规则**：回答后按选项的顺序逐张处理那三张原实体（`Sets/League/Fracking.cs` 的 `Resolve`）：轮到选中的、它还在牌库，就抽上来（`Generic.Draw`）；轮到没选中的、还在牌库，就销毁这一张（`Generic.DestroyCardBlock`：进墓地，当场触发它“被销毁”的效果，`WW_441` 立刻抽 2）；轮到时已经不在牌库的（被 `WW_441` 抽走，或抽到时手牌满烧掉了）不再动。原来“没选中的先一次销毁、再抽选中的”那一套（`Generic.DestroyCardsBlock`）已经删掉。
+- **所以**：手牌里“`WW_441` 抽的两张”和“选中的那张”谁在前，取决于 `WW_441` 在选项里排在选中的之前还是之后。
+- **依据**：负责人真实对局两局的 Power.log，只看实体和顺序（读日志那一轮报的）。第一局选项是 [选中的, 另一张, `WW_441`]：选中的先进手牌，另一张进墓地，`WW_441` 抽 2 之后进墓地。第二局选项是 [`WW_441`, 另一张, 选中的]：`WW_441` 先抽 2 并进墓地，另一张进墓地，选中的最后进手牌。
+- **仍是假设**：选项相对牌库底的方向。引擎取 `DeckZone.Take(3)`，牌库底那一段最底下的排在最前。日志不记牌库里的位置，两局只能确定“结算顺序等于选项顺序”。客户端要是按相反的方向列选项，同一个牌库摆法下“`WW_441` 抽的两张”和“选中的那张”在手牌里的先后会对调。
+- **proof**（`tests/league/LeagueViscidusProof.cs`，`league-fracking-viscidus`）盖住的边角：
+  - 选项 [选中的, 另一张, `WW_441`]，对应第一局：手牌是 [选中的, 抽到的, 抽到的]（`FrackingChosenBeforeFuel`、`FrackingFuelLast`）。
+  - 选项 [`WW_441`, 选中的, 另一张]，对应第二局：手牌是 [抽到的, 抽到的, 选中的]（`FrackingFuel`、`FrackingSmallDeck`）。
+  - 牌库只剩三张、`WW_441` 排最前：它的抽 2 把另两张选项都抽进手，手牌是 [`CS2_168`, `CS2_120`]，没有疲劳。
+  - 牌库只剩三张、`WW_441` 排最后：它的抽 2 吃两次疲劳，英雄从 30 掉到 27，疲劳计数 2。
+  - 手牌满（`FrackingFullHand`）：手牌 10 张时打出，手里剩 9 张；牌库只剩 [`WW_441`, 选中的 `CS2_120`, `CS2_121`]。`WW_441` 先销毁并抽 2：`CS2_121` 进手（手牌满 10），抽到选中的 `CS2_120` 时手牌满、被烧掉；轮到它时它已经不在牌库，不再动它，选中的没拿到，也不补抽。手牌是原来的 9 张加 `CS2_121`，牌库空，没有疲劳，墓地是 [`WW_441`, `CS2_120`, `WW_092`]。
+  - 两张 `WW_441`（`FrackingTwoFuels`，三个场景）：选项 [`WW_441`, 选中的, `WW_441`] 时，手牌是 [前一张抽的 2 张, 选中的, 后一张抽的 2 张]，牌库少 7 张。手里 9 张、牌库只剩 [`WW_441`, `WW_441`, 选中的 `CS2_168`] 时，前一张抽到选中的（手牌满），抽到第二张时把它烧掉；烧掉也算被销毁，它当场从空牌库抽 2（疲劳 1 加 2，英雄掉 3 点血），轮到它时不再动它，疲劳计数正好是 2。牌库只剩 [`WW_441`, `WW_441`, 选中的 `CS2_120`] 时，第二张被前一张抽进手，留在手里，不销毁也不触发；手牌是 [`CS2_120`, `WW_441`]，没有疲劳。
+  - 疲劳致死（`FrackingFuelLethal`）：英雄只剩 1 点血，摆法和“`WW_441` 排最后”一样。第一次疲劳就把英雄打死；结算照常走完、不抛异常，对局正常结束（一号玩家输、二号玩家赢，挂着的选择清掉），手里是选中的那张，墓地是 [`CS2_168`, `WW_441`, `WW_092`]。英雄最后多少血没有钉，只断言不大于 0。
+  - 墓地的断言都是整个墓地的精确清单。打出的 `WW_092` 自己在回答结算完之后才进墓地，排在最后。
+- **日志里没有对应观测的三条**：“烧掉的选项轮到时不再动”“被 `WW_441` 抽进手的第二张 `WW_441` 不销毁也不触发”（那两局 `WW_441` 抽到的都是三张以外的牌），它们是上一轮定的规则“轮到时不在牌库就不动”加上引擎原有的烧牌逻辑推出来的；英雄被疲劳打死后，同一次“抽 2”里剩下的那次抽牌照常结算，这是读代码得出的（`DrawTask` 只在对局已经 `COMPLETE` 时才停，`Tasks/SimpleTasks/DrawTask.cs`；对局要到这一步处理完才变成 `COMPLETE`，`Model/Game.cs` 的 `CheckDeadHeroes`）。
+- **给重放器的约定**（重放器还在做，先记在这里）：引擎的选项顺序是 `DeckZone.Take(3)`，最底下的在前，结算顺序等于选项顺序。记录里，打出 `WW_092` 那一步的 `deck_bottom` 存的是日志里选择提供的次序（`replay_from_log.py` 的 `sent_choices`、`mark_deck_bottom`）；打出 `TSC_908` 那一步的 `deck_bottom` 是从这一段的上面往下面排，最后一张在最底下。两处的方向不一样：照记录摆牌时，交换那一步照“最后一张在最底下”摆，挑选那一步照“第一张在最底下”摆（按上面的假设），引擎开出来的选项才和记录里的次序一样。三个选项不管最后去了哪（销毁进墓地、被 `WW_441` 抽进手、烧掉），都要在打出那一步之前摆在这段牌库底；挑选那一步里选中的那张和被 `WW_441` 抽走的选项，在 `draws` 里带 `bottom`，不摆到牌库顶。
 
 **已经保存进仓库的**
 
 | 内容 | 位置 | 状态 |
 |---|---|---|
-| 联赛卡牌定义：413 张新卡、41 张校正卡 | `facts/league/wild.json`、`wild-patch.json` | 用仓库里的卡表重新生成，逐字节一致 |
-| 生成器 | `tools/gen_league_facts.py` | 全部路径有默认值，直接运行即可 |
+| 联赛卡牌定义：415 张新卡（含两个衍生）、41 张校正卡 | `facts/league/wild.json`、`wild-patch.json`、`tokens.txt` | 用仓库里的卡表生成，和入库的文件逐字节相同（生成器的单测钉着）。2026-12-08 生成的是 413 张加 41 张，2026-12-09 任务 1 加了两个衍生 |
+| 生成器 | `tools/gen_league_facts.py` | 全部路径有默认值，直接运行即可；`--ids` 默认读 `facts/league/tokens.txt` |
 | 卡表（中文取数值，英文取名字和文本） | `facts/league/source/` | 2026-12-08 下载的那一份 |
 | 对手池（32 个原型、205 套牌表） | `data/league/wild-meta-2026-12.json` | schema 2，0 个未映射的 dbfId |
 | 卡表加载与下载、卡组代码解码、HSMonk 抓取 | `tools/league/`（`cards.py`、`deckcode.py`、`metapool.py`、`fetch_cards.py`、`fetch_pool.py`） | 从另一个工程迁入并改成独立运行 |
-| 上面这些的单测，加量具汇总脚本的回归用例 | `tests/league-tools/` | 42 个用例通过：原有的 27 个，加重放记录生成器的 15 个 |
-| 引擎加载联赛卡 | `engine/SabberStoneCore/src/Loader/LeagueFacts.cs`、`Loader/MatchDefinitions.cs`、`GameConfig.WildLeague`、`tests/league/LeagueFactsProof.cs` | 完成（T1，2026-12-09）：413 张新卡在注册表里，不进任何池；41 张校正卡只在 `WildLeague = true` 的对局里生效。行为登记挪到 T2（见 M1 第 4 项） |
-| 狂野随机池和发现池 | `engine/SabberStoneCore/src/Loader/LeaguePools.cs`、`OfflinePoolManifest.League`、`tests/league/LeaguePoolProof.cs` | 完成（T1b，2026-12-09）：联赛对局里随机和发现出整个狂野池，补了 1913 张有行为的狂野卡；不开开关的对局不变 |
-| 覆盖量具（查对手池每张卡引擎有没有实现） | `tools/league/coverage/` | 能用了（T0，2026-12-09）：读 schema 2 的 `hero_ids`、`sideboard` 和近似原型的 `card_ids`，缺卡清单按卡牌 ID。在本仓库的对手池上复测，数字与第 3 节一致 |
-| 重放记录生成器：读 Power.log，出匿名的重放记录，给引擎照着重放、逐步比对 | `tools/league/replay_from_log.py`、`tests/league-tools/test_replay_from_log.py` | 能用（2026-12-10）：合成日志上 15 个用例通过；引擎那边的重放、比对还没有代码，负责人的对局日志没有对过账（带玩家名，代理不读） |
+| 上面这些的单测，加量具汇总脚本的回归用例 | `tests/league-tools/` | 42 个用例通过（2026-12-10 重跑）：原有的 27 个，加重放记录生成器的 15 个 |
+| 引擎加载联赛卡 | `engine/SabberStoneCore/src/Loader/LeagueFacts.cs`、`Loader/MatchDefinitions.cs`、`GameConfig.WildLeague`、`tests/league/LeagueFactsProof.cs` | 完成（T1，2026-12-09）：415 张新卡在注册表里，不进任何池；41 张校正卡只在 `WildLeague = true` 的对局里生效。行为登记在 T2 做完（第 8 节 M2） |
+| 狂野随机池和发现池 | `engine/SabberStoneCore/src/Loader/LeaguePools.cs`、`OfflinePoolManifest.League`、`tests/league/LeaguePoolProof.cs` | 完成（T1b，2026-12-09）：联赛对局里随机和发现出整个狂野池；T1b 时补了 1913 张有行为的狂野卡，现在补 1921 张；不开开关的对局不变 |
+| 野猪术的 9 张卡、2 个衍生和 3 张效果变了的旧卡的行为 | `engine/SabberStoneCore/src/CardSets/Client/Sets/League/`（14 个文件）；`tests/league/LeagueCardsProof.cs`、`LeagueViscidusProof.cs`、`LeagueFinleyDominoProof.cs`、`LeagueElwynnBoarProof.cs` | 完成（T2，2026-12-09 到 12-10） |
+| 联赛模拟器 | `sim/league/`（`LeagueSim.csproj`、`Decks.cs`、`Policies.cs`、`Runner.cs`、`CommandLine.cs`、`Program.cs`） | 能用（2026-12-09）：野猪术内战，贪心和随机两种策略，每步之后可以查不变量；`league-selfplay` proof 钉着底线 |
+| 覆盖量具（查对手池每张卡引擎有没有实现） | `tools/league/coverage/` | 能用了（T0，2026-12-09）：读 schema 2 的 `hero_ids`、`sideboard` 和近似原型的 `card_ids`，缺卡清单按卡牌 ID。在本仓库的对手池上复测，数字与第 3 节一致。第 3 节的缺卡数字是补卡之前量的，之后没有重跑 |
+| 重放记录生成器：读 Power.log，出匿名的重放记录，给引擎照着重放、逐步比对 | `tools/league/replay_from_log.py`、`tests/league-tools/test_replay_from_log.py` | 能用（2026-12-10）：合成日志上 15 个用例通过；负责人本机的真实对局已经生成了记录（上面“日志校验”）。引擎那边的重放器还没有进仓库 |
+
+**还没做的**
+
+- T6：野猪术对其他主流狂野卡组的模拟对抗（第 8 节 M3），本轮的最终目标。野猪术这副牌表的卡都有行为了；别的牌表还缺多少卡没有重新量（第 3 节的数字是补卡之前量的）。
+- 引擎那边的重放器：照着重放记录摆牌、打一步、比状态。`sim/league` 现在没有 `--replay`。
+- 训练、轨迹文件、推理接回：等训练的新设计（第 10 节 T3、T4、T5）。
+- 军师的交付（第 8 节 M5）。
+- `facts/league/README.md` 和 `CLAUDE.md` 里过期的句子。前者还写着 413 张新卡没有行为、proof 在 `tests/engine-proof`、新卡都不在池里；后者写着只依赖 `hearthstone`，也没有模拟器和读日志的规矩。T2 计划的任务 7 列了要改，还没改。
+
+**2026-12-10 验证过的（更新文档的这一轮）**
+
+- 容器里 `dotnet run -c Release --project tests/league/LeagueProof.csproj`：`PASS 7 league proofs`，数字和上面一样；自对弈那一段这一次是 `90 games in 3.3 s (37 ms per game)`。
+- 容器里 `dotnet build -c Release --no-incremental tests/league/LeagueProof.csproj`：0 个错误，1 条警告，是原有的那条（`tests/league/LeaguePoolProof.cs:135` 用了已经标成过时的 `Game.Clone(bool, bool, bool)`，CS0618），不影响结果。
+- 本机 Python 3.11：`python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`，`Ran 42 tests ... OK`。
+- 模拟器（容器里）：不带参数（20 局）、`--describe`、`--games 4 --seed 1 --policy greedy --opponent-policy random --check --verbose`，还有第 0 节表里那行容器命令末尾换成模拟器、加 `-- --games 2 --seed 1 --check`，都跑通，退出码 0。
+- 没有跑：量具 `tools/league/coverage/`、`fetch_cards.py`、`fetch_pool.py`。
+
+**没有验证的、仍是假设的（2026-12-10）**
+
+- 写文档的这一轮自己跑过的只有上面那几条命令。下面这些是别的轮次报告的，没有复核：
+  - 负责人本机生成了 11 局的记录；
+  - 上面“读真实对局日志定下来的规则”，包括芬利换 3、5、6、7、8、9 张；
+  - 液压压裂的两局证据，和按选项顺序逐张结算之后的反向验证：临时换回旧顺序，`FrackingFullHand`、`FrackingTwoFuels` 失败，`FrackingFuelLethal` 在旧顺序下也通过（它的最终状态和顺序无关）。三个新场景的期望值是先按规则推出来再跑的，第一次就通过。
+- 仍是假设：液压压裂的选项相对牌库底的方向（最底下的在前）；英雄被疲劳打死后同一次“抽 2”里剩下那次抽牌怎么结算；上面两条在真实对局里没有观测的规则。
+- `History = true` 时引擎自己写的 Power History，包的顺序没有和日志对过。带 `TriggerKeyword` 的触发块有好几条来路（2026-12-10 更正：原来照着 `Triggers/Trigger.cs` 一处写成“只有 INSPIRE 和希利亚”）。触发器那条路只给 INSPIRE 和希利亚（Sigil）带（`Triggers/Trigger.cs`）。亡语任务入队时带 DEATHRATTLE（任务队列开触发块时把它写进去，`Model/TaskProcessor.cs`；传它的地方是 `Model/Entities/Playable.cs`、`Model/Entities/Enchantment.cs`、`Tasks/SimpleTasks/ActivateDeathrattleTask.cs`，还有两张卡的脚本 `Sets/CATACLYSM/RagnarosTheGreatFire.cs`、`Sets/ESCAPEFROM_VIOLET_HOLD/SewerSwimmer.cs`）。另有四处自己开带关键字的触发块：抽到即施放的 TOPDECK（`Actions/Draw.cs`）、任务完成的 QUEST 或任务线标签（`Actions/QuestRules.cs`）、吸血的 LIFESTEAL（`Actions/HealingRules.cs`）、剧毒的 POISONOUS（`Kettle/PowerHistory.cs`）。`CARD_DESTROYED` 的触发块不带（`Triggers/Trigger.cs` 的 `RunCardDestroyed` 走触发器那条路，关键字是空的）；真实日志里那个触发块带不带，没有读日志，不能确认。
+- “被诅咒的墓穴”对应哪张卡牌 ID（见上面“日志校验”第 9 条）。
+
+**历次验证记录（原样保留，数字是当时的）**
+
+**2026-12-09 T2 任务 5 验证过的（单元 t5，都在 `solostone-dev` 容器里）**：海中向导芬利爵士（`TSC_908`，战吼用手牌换牌库底：n = 手牌和牌库张数取小，牌库最底那张落到手牌最右边、手牌最右那张落到牌库最底下，实体原样搬，手多于牌库只换牌库里有的那些）和多米诺效应（`MIS_027`，目标先吃 2 点吃法强，两侧都有可选邻居时经引擎的挂起选择问玩家方向——`DecisionSpellTask` + `SelectEntityThenContinueTask`，配方键 `league/mis-027-domino/v1`，对局外面用 `Game.GetPendingDecisions`/`Game.TryAnswer` 回答；单侧邻居不弹选择直接连，孤零零只吃 2 点，死亡等整条链后统一结算）已实现并登记（`Sets/League/SirFinleySeaGuide.cs`、`DominoEffect.cs`、`LeagueCards.cs` 各加两行 register）。`--league-finley-domino-only` 通过：换 2 张前后牌库都是 5 张、实体号不变；手 4 牌库 2 时只换 2 张、手牌加牌库守恒 6；链伤 0,0,2,3,4 和 4,3,2,0,0；单随从只吃 2 且无挂起，双随从无提示直接连。`league-cards`、`league-facts`、`league-pool`（2023 past members、1915 implemented，加的是这两张）全部通过。写 proof 时踩到的：开局第一回合引擎必发 5 张抽牌（开场 3 + 回合开始 2，GameConfig 关不掉），proof 先把抽牌打出去再摆出战吼那一刻的盘面；`tests/league/GroupProofs.cs` 的 `--<名字>-only` 解析少减一个字符留了尾横线（2026-12-09 主干已修，proof 不带名字跑全量）。
+
+**2026-12-10 重放记录生成器验证过的**：`tools/league/replay_from_log.py` 用 hslog 1.20.0 读 Power.log，每局出一份匿名记录（`solostone-replay/1`，格式写在文件头）：一局按决定点切成步，每步记动作、这一步进手牌的牌、动作之前双方看得见的状态，给引擎照着重放、下一步之前比状态用。15 个单测在 `tests/league-tools/test_replay_from_log.py`，喂的是测试里拼出来的合成 Power.log（假名，写进临时目录）：记录的字段和匿名、按 CREATE_GAME 分局、换牌、不成记录的对局、枚举表外的标签行、步骤、HIDE_ENTITY、牌库底（`TSC_908` 交换、`WW_092` 挑选）、从牌库中间挑、手牌次序、`--game` 和 `--out`、受伤后的血量和耐久、解析不了的 BLOCK_START、一次动作带出的第二个顶层块。联赛工具 42 个单测通过。另拿 HearthSim 公开的两局样例读过：176014 那局出 88 步、0 行跳过，受伤和武器掉耐久都只改 DAMAGE（81 行，没有一行改 HEALTH），先手第一回合开局抽的那张记在换牌的 draws 里；88998 那局不成记录（换牌清单里 `Player=` 写的是 UNKNOWN HUMAN PLAYER，hslog 认不出是谁的清单）。**当时没有验证的**（这一段是早些时候记的；当天负责人的真实对局已经生成了记录，引擎那边的重放器在做，见上面“日志校验”）：真实对局日志一局都没读（带玩家名，只有负责人自己能跑）；现在的客户端在换牌清单里写名字还是写 UNKNOWN 不清楚，写 UNKNOWN 的整局不出记录；挑选时牌库底那几张哪一头朝着牌库底日志不记，记录里存的是选择提供的次序；引擎那边的重放、比对还没有代码。
+
+**基线**：本仓库从上游 `61b2a42`（SoloStone 0.6.0）开始。改动之前跑过上游测试，23 个核心套件全部通过（从 `classic-cards` 到 `fuzz`），`launcher` 及其后的套件没有跑完。上游 `main` 在 2026-12-09 已经前进到 `369ea43`，没有合并；负责人当天定了以后不合（见第 9 节）。
 
 **这次提交验证过的**：引擎 Release 编译通过；联赛工具 23 个单测通过；`python tools/gen_league_facts.py` 用仓库里的卡表生成出的两份文件与仓库里的逐字节相同；仓库扫描通过。
 
@@ -120,11 +252,9 @@
 
 **2026-12-09 T1b 之后的完整套件**：`python3 tests/run.py`（不带 `--client`，容器里共 29 分钟）48 个套件里 39 个通过、0 个失败、9 个跳过，和 T1 之后那次逐项相同。
 
-**没有验证的**：要客户端文件或本机数据的 9 个套件没跑（`native-match`、`transport-invariants`、`native-bindings`、`engine-proof-client`、`standard-native-client`、`classic-cards-client`、`classic-legacy-client`、`classic-profile-client`、`progression-standard-batches`），容器里跳过并计数。GitHub Actions 会在每次推送到 `main` 后自动跑上游的全量测试和扫描，结果看仓库的 Actions 页面。`fetch_cards.py` 和 `fetch_pool.py` 这两个命令行入口没有联网跑过，它们调用的函数有单测。
+**2026-12-09 当时没有验证的**：上游那 9 个要客户端文件或本机数据的套件（`native-match`、`transport-invariants`、`native-bindings`、`engine-proof-client`、`standard-native-client`、`classic-cards-client`、`classic-legacy-client`、`classic-profile-client`、`progression-standard-batches`）在容器里跳过并计数。它们和 CI（当时每次推送后自动跑上游的全量测试和扫描）现在都随上游套件删掉了，仓库里没有 `.github/`。`fetch_cards.py` 和 `fetch_pool.py` 这两个命令行入口没有联网跑过，它们调用的函数有单测。
 
-**T2 的细计划（任务 1、2 已完成，见上面）**：`docs/superpowers/plans/2026-12-09-t2-boarlock-playable.md`，7 个任务。查代码时查明的：`BOT_568` The Soularium 的上游脚本已经是临时的（`CardSets/Standard/BoomsdayCardsGen.cs`），只补 proof；`LOOT_417`、`BOT_568` 不在牌表 `db69f7397791` 里，效果变了的旧卡只有 `LOOT_017`，另外两张照 M2 的条目一起做；两个衍生（`CS3_002t`、`SW_075t`）不可收集，不在对手池的牌表里，要给生成器一份补充清单；抽牌时手牌满烧牌的那条路（`Actions/Generic.cs`）不触发任何效果，炉底燃料的“被销毁”要在这里加一个触发；引擎里没有“牌库底”和“选方向”的先例，芬利、Fracking、多米诺效应是计划里风险最大的三张。
-
-**还没做的**：T2 的任务 3 到 7；M3 到 M5 没开始，见第 8 节。还没有任何地方会开一局联赛对局（`WildLeague = true`），模拟器的入口是 T2 任务 7 和 T3 的事。
+**T2 开工前查代码时查明的（2026-12-09）**：`BOT_568` The Soularium 的上游脚本已经是临时的（`CardSets/Standard/BoomsdayCardsGen.cs`），只补 proof；`LOOT_417`、`BOT_568` 不在牌表 `db69f7397791` 里，效果变了的旧卡只有 `LOOT_017`，另外两张照 M2 的条目一起做；两个衍生（`CS3_002t`、`SW_075t`）不可收集，不在对手池的牌表里，要给生成器一份补充清单；抽牌时手牌满烧牌的那条路（`Actions/Generic.cs`）不触发任何效果，炉底燃料的“被销毁”要在这里加一个触发；引擎里没有“牌库底”和“选方向”的先例，芬利、Fracking、多米诺效应是计划里风险最大的三张。
 
 ## 3. 实测数据（2026-12-08，用引擎的卡牌注册表实测）
 
@@ -143,12 +273,13 @@
   - `MIS_027` 多米诺效应
   - `TTN_463` 飞翼焊装
   - `BT_300` 古尔丹之手
+  - （2026-12-10：这 9 张和两个衍生都补上了，这副牌表现在整套能打，见第 2 节。这一节其余的数字是 2026-12-08 量的，补卡之后没有重跑。）
 - **引擎的机制支持**：已有规则类的有可交易、潜探、基尔丹、流放、注能、任务线、地标、秘密、巨型、转生、死骑符文和尸体、40 张牌组。灌注有通用的规则类 `Actions/ImbueRules.cs`（2026-12-09 更正，之前写的是“还没有”；它覆盖到哪一步没有核实）。还没有的有锻造、挖掘、法术迸发、狂乱、终场、快枪、荣誉击杀、星舰、迷你化、法力饥渴、通用泰坦技能（只有 `BE_784` 一张专用实现）、通用副牌组（只有 `JAIL_397` 一格和 `JAIL_831` 三格）。
 
 ## 4. 为什么这样设计
 
 - **联赛卡牌定义另放 `facts/league/`**：自带定义文件的生成工具不公开，上游的测试按字节和条数校验它，所以不动它。新定义从卡表生成，放在子目录里，免得被按 `facts/<meta>*.json` 列举文件的代码（多语言加载、插件资源、安装器打包）读到。
-- **英文名字和文本也要**：引擎的 AI（`plugin/Npc/World/AutoDeckPlan.cs`）按英文卡牌文本识别卡牌角色，所以新卡必须有英文文本。
+- **英文名字和文本也要**：上游插件的 AI（`plugin/Npc/World/AutoDeckPlan.cs`，已随插件删除）按英文卡牌文本识别卡牌角色，所以新卡必须有英文文本。卡表和生成器现在还是这么出的。
 - **41 张校正卡要按对局生效，不能全局覆盖**：全局覆盖会改掉 golden 的回放结果、安装器里 13 种语言的文本哈希校验，以及一批卡牌 proof。引擎的经典模式已经有同样的做法可以照抄：`ClassicMatchCatalog.Resolve(game, card)`，调用点在 `Entity.FromCard`、`Actions/Generic.cs` 两处、`Auras/Aura.cs`。这就是 M1 的核心。
 - **413 张新卡先全部排除在旧随机池之外**：引擎里有不少 proof 会遍历全部卡，新增的收藏级中立卡如果不设 `ExcludeFromLegacyRandomPools = true`，这些 proof 会失败。
 - **标签 183（扩展包）不校正**：经典卡现在归“怀旧”，引擎把它们记在经典或核心系列，改了会牵动随机池和模式规则。
@@ -168,13 +299,24 @@
 - **哪些随从算数**：用引擎的共用方法 `BoardZone.Interactable` 及其 `Any`、`Count`、`First`、`LastInteractable`，不要每张卡自己写循环。
 - **测试**：放 `tests/league/`，写 `[GroupProof("<短横线名字>")] internal static void Run()`，断言用 `Proof.Check(条件, 说明)`。`dotnet run -c Release --project tests/league/LeagueProof.csproj` 跑全部，加 `-- --<名字>-only` 跑一个。
 
-## 6. 模拟器接口（已查明）
+## 6. 模拟器接口（`sim/league`，2026-12-10 核对）
 
-- **AI 入口**：`BotDriver.Decide(...)` 配 `GoldenPilot`，任意牌表用 `AutoDeckPlan.Derive(deck)` 生成计划。搜索是确定性的束搜索加斩杀解算，不是 MCTS。
-- **一局怎么跑**：填 `GameConfig`（英雄、双方牌表 `List<Card>`、`FormatType`、`RandomSeed`、副牌组），`new Game(config)` 后 `StartGame()`。留牌用 `ChooseTask.Mulligan(controller, keepEntityIds)`，双方定完调用 `game.MainBegin()`。之后每步先看 `game.GetPendingDecisions()`（有就 `game.TryAnswer(answer, out error)`），没有就取 `controller.Options()`，选一个动作交给 `game.Process(task)`。
-- **并行**：每局由随机种子决定，关掉 `History` 就能多线程同时跑很多局。`game.CloneForSimulation()` 复制局面用于搜索。
-- **牌表准入**：`Game` 构造时什么卡都能装进去，狂野格式不检查扩展包；`Cards.IsFormatLegal` 要求 `Collectible && Implemented`。
-- **还没有的**：联赛跑法和胜率汇总（现在只有 `tests/npc-world/ClassicBench.cs` 能连跑多局）、神经网络推理、通用副牌组。
+上游的搜索 AI（`BotDriver`、`GoldenPilot`、束搜索）随插件一起删了，下面是现在的接口。模拟器只引用引擎、只走引擎公开的接口（`sim/league/LeagueSim.csproj`）；引擎自己不挑动作，谁驱动对局谁挑。
+
+- **一副牌表**：`DeckList`（`sim/league/Decks.cs`）。牌表字符串和游戏里复制出来的相同，由引擎自带的 `DeckSerializer` 解出英雄和 30 张牌。`DeckList.FromMetaFile(路径, deck_id)` 从 `data/league/` 的环境统计文件里取一副；`AllFromMetaFile(路径)` 取带牌表字符串的每一副；`FromCode(字符串, id, 名字)` 直接从字符串建；`FindFile(相对路径)` 从当前目录往上找仓库里的文件。
+- **一局的输入**：`GameSpec(Deck1, Deck2, Seed, FirstPlayer)`（`sim/league/Runner.cs`）。
+- **开局**：`Runner.NewGame(spec)` 填 `GameConfig`：狂野格式、`WildLeague = true`、`StartPlayer` 取 `FirstPlayer`、`Shuffle = true`、`RandomSeed` 取 `Seed`、`SkipMulligan = false`、`History = false`、`Logging = false`，玩家名是 “Player 1”“Player 2”；然后 `StartGame()`。
+- **合法的决定**：`Runner.Legal(game)`，顺序固定。换牌时是“留下哪几张”的全部选法（引擎的换牌选项是留下的清单，`ChooseTask.Mulligan`）；挂着待回答的选择时是各个选项（`ChooseTask.Pick`）；其余时候是 `game.CurrentPlayer.Options()`。
+- **执行**：`Runner.Act(game, task)`。挂着待选的效果时只有 `game.TryAnswer(...)` 这一条路（先 `game.GetPendingDecisions()` 取挂着的决定）；别的时候 `game.Process(task)`。两边都换完牌之后由它调用 `game.MainBegin()`。
+- **打完一局**：`Runner.Play(spec, policy1, policy2, afterStep, check)` 返回 `GameResult`（赢家、是否平局、是否打完、回合数、动作数、双方英雄血量、没打完的原因）。没打完不抛异常：回合超过 200、动作超过 20000、一个回合超过 300 个动作、没有合法动作、策略点了不合法的动作、引擎拒绝，都记在 `Error` 里。`check` 为真时每一步之后查不变量。
+- **不变量**：`Invariants.Check(game)`。手牌不超上限、场面不超格、法力水晶在 0 到上限之间、剩下的法力不为负、对局没结束时英雄血量大于 0。
+- **策略**：`IPolicy.Choose(game, player, legal)` 返回一个合法的决定；`Policies.Create(名字, 种子)` 按名字建（`sim/league/Policies.cs`）。`"greedy"` 是简单的贪心：能出的牌都出、先出贵的，法力有剩就用英雄技能，能换掉对面随从自己又不死就换，不然打脸；换牌全留，别的选择随机挑。它不懂具体的卡，也不看隐藏信息。`"random"` 在合法决定里随机挑，换牌全留。种子只决定策略的随机部分。之后接神经网络的也是这个接口，那时输入要换成只含这个玩家看得见的信息。
+- **命令行**（说明在 `sim/league/Program.cs` 开头，参数在 `sim/league/CommandLine.cs`）：`dotnet run -c Release --project sim/league/LeagueSim.csproj -- [--games N] [--seed S] [--deck ID] [--opponent ID] [--policy greedy|random] [--opponent-policy ...] [--check] [--verbose] [--log-dir DIR] [--list] [--describe]`。默认是野猪术内战（`db69f7397791` 对自己）、贪心、种子 1 起 20 局，先手逐局交替。`--check` 每步之后查不变量；`--verbose` 每局打一行；`--log-dir` 每局写一个只有结果摘要的文本文件，不是轨迹；`--list` 列出对手池里的牌表；`--describe` 列出一副牌表里的每一张牌，没有行为的标 `NO BEHAVIOUR`。全部打完退出码 0，有一局没打完是 1。
+- **自对弈的底线**：`tests/league/LeagueSelfPlayProof.cs`（`league-selfplay`）。proof 工程引用模拟器（`tests/league/LeagueProof.csproj`），所以 league proof 和模拟器用的是同一份代码。
+- **并行**：模拟器现在是一局一局顺着打的，没有并行。每局由随机种子决定（对局的种子，加两个策略各自的种子），同一个种子重放得到同一局。删减之前查明的“关掉 `History` 就能多线程同时跑很多局”这一轮没有复核。
+- **快照和克隆**：`game.SaveSnapshot()`、`Game.LoadSnapshot(...)` 和 `game.CloneForSimulation(种子)` 引擎里都有，模拟器现在不用；`game.TryAnswer(...)` 模拟器在用（见上面“执行”）。`league-fracking-viscidus` 验过挂着的选择存快照再读回还能作答，`league-pool` 验过克隆带着联赛池。
+- **牌表准入**：`Game` 构造时什么卡都能装进去，狂野格式不检查扩展包；`Cards.IsFormatLegal`（`Model/Cards.cs`）另外要求可收集、有行为。别的牌表还有没有缺行为的卡，`--describe` 会逐张标出来；第 3 节量过缺口，补卡之后没有重新量过。
+- **重放**：还没有。重放记录的格式在 `tools/league/replay_from_log.py` 开头的 RECORD FORMAT；照记录重放、逐步比对的程序在做，摆牌库底的约定见第 2 节“液压压裂的结算”。
 
 ## 7. 踩过的坑
 
@@ -195,6 +337,12 @@
 - **`engine-proof` 整套要 11 到 12 分钟**：某个 proof 失败时套件当场中止，所以“114 秒跑完”其实是失败退出，不是跑完了。改了引擎之后给它留够时间。
 - **加卡会动两个数**：`ReprintIdentitySourceCheck` 不许核心代码里直接比较卡的 ID 或 dbfId，确有需要的要登记进它的 `Allow` 并写原因；`CoreCouplingSourceCheck` 数核心代码里的卡牌 ID 字面量，上限写死在 `CardIdLimit`（T1 后是 1394），卡表变大后原本查无此卡的字符串会突然算成卡牌 ID。
 - **中文输出**：Windows 上有些终端会把工具的中文输出显示成乱码，需要时把输出写进文件再看。
+
+- **读真实对局日志的规矩**（`Power.log` 带玩家名和账号；2026-12-10）：
+  - 日志只在负责人本机读，不入库；生成的重放记录也不入库。
+  - 脚本里要关掉 hslog 自己的日志输出：它解析不了一行的时候，会用告警打出那一行的原文。做法是在根记录器上挂一个什么都不放行的过滤器，只挂读日志的那一下，不动全局的日志开关（`tools/league/replay_from_log.py` 的 `_Quiet`、`_read_line`）。不要打印数据包对象，玩家引用里有名字。
+  - 扫描日志的脚本要把 `Entity=` 后面的裸名字、`Player=`、`entityName=`、`GameAccountId=` 都遮掉。日志的文件名、目录名也可能是人随手起的，不原样带进记录、输出文件名和标准输出（工具里目录名不是 `Hearthstone_年_月_日_时_分_秒` 的，会话名换成 `log-` 加文件路径的摘要）。
+  - 子代理不读日志。
 
 ## 8. 任务清单
 
@@ -238,16 +386,19 @@
 - 上游给“过去的扩展包”这类效果留的 `Past` 范围，在联赛对局里等于“标准池以外的全部狂野卡”。
 - 地标只在脚本池里出，随机池不收（上游的规则，没有改）。
 
-### M2 野猪术本体与全链路（进行中：T2 的任务 1、2 完成）
+### M2 野猪术本体与全链路（进行中：前两项完成，T2；第三项的模拟器有了，轨迹文件等训练的新设计；后三项等训练的新设计）
 
-- [ ] 实现第 3 节列的 9 张卡和 2 个衍生（`Story_09_RitualofDoom`、`SW_075`、`TSC_908`、`WW_092`、`WON_103`、`WW_441`、`MIS_027`、`TTN_463`、`BT_300`、`CS3_002t`、`SW_075t`），每张配 proof。
-- [ ] 这套牌里效果也变了的旧卡要在联赛对局里用新行为（`LOOT_017` 已完成，T2 任务 2）：`LOOT_017` Dark Pact（回血 8）、`LOOT_417` Cataclysm（5 费，只弃 2 张）、`BOT_568` The Soularium（抽到的牌是临时的；上游脚本已经是对的，只补 proof）。
-- [ ] 新建联赛跑法（建议 `sim/League`）：野猪术镜像自对弈，把每步的局面、合法动作、选的动作和胜负写成轨迹文件。
-- [ ] 训练管线（建议放仓库内的 `trainer/league/`）：行为克隆、PPO 加 V-trace、导出 ONNX。（2026-12-09：训练重新设计，这条等新设计。）
-- [ ] 推理接回。原来写的是接 `plugin/Npc/BrainOptions.cs` 的 `Value` 槽；插件已删除，训练重新设计时一并定。
-- [ ] 在野猪术镜像上把“自对弈、轨迹、训练、ONNX、推理”整条链路跑通。
+- [x] 实现第 3 节列的 9 张卡和 2 个衍生（`Story_09_RitualofDoom`、`SW_075`、`TSC_908`、`WW_092`、`WON_103`、`WW_441`、`MIS_027`、`TTN_463`、`BT_300`、`CS3_002t`、`SW_075t`），每张配 proof。T2 任务 3 到 6，2026-12-09 完成；液压压裂的结算 2026-12-10 按真实对局日志改过（第 2 节）。proof 在 `tests/league/` 的 `LeagueCardsProof`、`LeagueViscidusProof`、`LeagueFinleyDominoProof`、`LeagueElwynnBoarProof`；`CS3_002t` 没有自己的效果，由末日仪式的 proof 盖住。
+- [x] 这套牌里效果也变了的旧卡要在联赛对局里用新行为（T2 任务 2、3）：`LOOT_017` 黑暗契约（回血 8）、`LOOT_417` 灾祸（5 费，只弃 2 张）、`BOT_568` 灵魂档案（抽到的牌是临时的；上游脚本已经是对的，只补 proof）。
+- [x] 联赛跑法 `sim/league`：野猪术镜像自对弈，每一步之后可以查不变量（T2 任务 7，2026-12-09）。`league-selfplay` proof 钉着底线：牌表整套进对局、90 局内战都打完、同一个种子重放是同一局。接口见第 6 节。
+- [ ] 把每步的局面、合法动作、选的动作和胜负写成轨迹文件。（模拟器的 `--log-dir` 现在只写每局一行的结果。等训练的新设计。）
+- [ ] 训练管线（行为克隆、PPO 加 V-trace、导出 ONNX）。（2026-12-09：训练重新设计，这条等新设计。）
+- [ ] 推理接回。原来写的是接 `plugin/Npc/BrainOptions.cs` 的 `Value` 槽；插件已删除，训练重新设计时一并定。模拟器的 `IPolicy` 是为它留的接口（`sim/league/Policies.cs` 的注释）。
+- [ ] 在野猪术镜像上把“自对弈、轨迹、训练、ONNX、推理”整条链路跑通。（等训练的新设计。）
 
-### M3 补齐 32 个对手原型（没开始）
+### M3 补齐 32 个对手原型（下一步）
+
+负责人 2026-12-09 定了本轮的最终目标是多卡组模拟对抗（野猪术和其他主流狂野卡组的模拟对战都要能正确打完），所以这一节提到训练的前面，对应第 10 节的 T6。下面各条还没有开始。开工前先用 `tools/league/coverage/` 重新量一次缺口：第 3 节的数字是补卡之前量的。
 
 - [ ] 给有定义没行为的 9 张卡补行为：`ULD_726`、`DRG_056`、`DRG_024`、`DRG_204`、`ULD_286`、`ULD_717`、`DRG_071`，以及副牌组里的 `DRG_082`、`ULD_156`（后两张是 T0 复测新发现的）。
 - [ ] 每个原型最常见版本的缺卡（约 300 张）。
@@ -257,7 +408,7 @@
 - [ ] 高方差的橙卡可以先写近似版，登记在 `docs/CARD_FIDELITY.md`，之后补精确版。
 - [ ] 出口条件：所有牌表都能加载；AI 互打的循环赛跑完没有崩溃；各原型胜率与 HSMonk 相差超过 5 个百分点的要查原因。
 
-### M4 多卡组对抗联赛训练（没开始）
+### M4 多卡组对抗联赛训练（没开始，等训练的新设计）
 
 - [ ] 野猪术专用网络和共享对手网络。
 - [ ] 行为克隆冷启动。
@@ -268,7 +419,7 @@
 ### M5 交付（没开始）
 
 - [ ] 军师读取最新一局的状态，输出留牌建议和本回合前三候选（卡牌 ID 加中文名、目标、一句话理由、预计胜率差），每回合 1.5 秒内出结果。原先计划的 `python -m hsbot advise` 属于另一个工程，现在要在本仓库里做，形态待定。
-- [ ] 用负责人的真实对局日志回放对账。日志在本机，不入库。
+- [ ] 用负责人的真实对局日志回放对账。日志在本机，不入库。（2026-12-10：这件事已经提前在做，负责人把它列为本轮三条任务里的第二条。记录生成器能用，引擎那边的重放器还在做，见第 2 节“日志校验”。）
 - [ ] 命令行版本验证之后再接悬浮窗。
 
 ## 9. 等负责人决定
@@ -276,8 +427,11 @@
 - 2026-12-09 已定：仓库在 `main` 上删减到引擎加联赛数据和工具；和上游切割，只借引擎。
 - 2026-12-09 已定：训练和模型重新设计，不用上游的搜索 AI。
 - 2026-12-09 已定：先不并进 `hs_game_bot`，两边分开，引擎在这个仓库里先做好。以后要用就加一层桥，不重写。
+- 2026-12-09 已定：本轮的任务改成三条。① 把项目精简到只剩模拟和引擎，让 AI 能快速打完对局，并保证对局正确；② 用本机的真实对局日志（Power.log，不入库）校验引擎的正确性；③ 实现野猪术内战对抗模拟。①③ 的交付物都在仓库里了（精简后的仓库、模拟器、内战自对弈），② 在做（第 2 节）。
+- 2026-12-09 已定：本轮的最终目标是多卡组模拟对抗，野猪术和其他主流狂野卡组的模拟对战都要能正确打完（第 10 节的 T6，下一步）。
+- 2026-12-09 已定：可以多个子代理并行做；每完成一个任务推送一次 `main`。
 
-- 2026-12-09 已定：子任务分解见第 10 节；T0、T1、T1b 已完成，下一步是 T2 野猪术可玩。
+- 2026-12-09 已定：子任务分解见第 10 节；T0、T1、T1b 已完成，下一步是 T2 野猪术可玩。（2026-12-10：T2 也完成了，下一步是 T6。）
 - 2026-12-09 已定：不合并上游的新提交，这个分支以后全是负责人自己的开发。
 - 2026-12-09 已定：狂野随机池和发现池收全部已实现的狂野卡（标准池之外，2014–2019 的旧狂野卡和 2020–2024 的联赛新卡，只要可收集且已有行为就进池）。已知代价：旧卡的实现质量参差，发现出来可能有错，边打边修。
 - 2026-12-09 已定（T2 的三个口径）：埃尔文野猪的计数只算自己一方的，对面死掉的不算；芬利换牌时手牌最后抽到的那张（最右边）放到牌库最底，牌库最底那张进手牌最右边（后半句是按同一个对应关系推的，负责人没有单独确认）；多米诺效应整条链打完后统一结算死亡。
@@ -293,18 +447,20 @@
 | T0 修好覆盖量具 | M0 | `tools/league/coverage/` 的 `Program.cs`、`analyze.py`、`batches.py` 改读 schema 2（`hero_ids`、`sideboard`、近似原型的 `card_ids`），缺卡清单按卡牌 ID | 在 `wild-meta-2026-12.json` 上跑通，数字与第 3 节一致：205 套牌表共 579 张卡，223 已实现、7 张有定义没行为、349 张没有；全池 690 个 ID，缺 413；4 个近似原型计入 | 量具输出逐项对数；`tests/league-tools` 全过，含新增的回归用例 |
 | T1 引擎加载联赛卡 | M1 | 第 8 节 M1 原样（行为登记挪到 T2） | 第 8 节 M1 的验证全部通过 | proof、套件、编译、仓库扫描 |
 | T1b 狂野随机池和发现池 | 无（T1 做完时发现的缺口） | 联赛对局里“随机”“发现”“生成”的候选池从只有标准卡变成整个狂野池：新建联赛清单（标准清单加自动生成的狂野卡），`Game.StartGame` 在 `WildLeague` 对局里用它，补上空着的 `WildExtra`，`OfflineCardPools` 按狂野范围取候选，快照校验认这个清单。已完成，见第 8 节“狂野随机池和发现池” | 联赛对局里发现亡语、战吼、海盗等能发现到旧狂野卡和已有行为的联赛卡，衍生牌仍然不进池；不开开关的对局候选与现在逐张相同；钉着池成员的 proof 全过 | 每种池各一条 proof（按卡牌 ID 断言）；现有套件 |
-| T2 野猪术可玩 | M2 前两项 | 9 张卡和 2 个衍生，加 3 张效果变了的旧卡 | 牌表 `db69f7397791` 能加载；固定种子镜像自对弈 100 局 0 异常 | 每张卡的 proof；跑局的退出码。细计划（任务 1、2 完成）：`docs/superpowers/plans/2026-12-09-t2-boarlock-playable.md` |
-| T3 轨迹采集 | M2 第三项 | `sim/League`：每步的可见局面、合法动作、选的动作、胜负，写成带版本号的轨迹文件 | 1000 局的文件全部被训练侧解析器接受 | 解析校验报告 0 错误，坏文件必须报出来 |
-| T4 训练管线 | M2 第四项、M4 | 行为克隆，然后 PPO 加 V-trace；快照池、剥削者、晋升门、可续跑 | 崩溃后能从落盘状态恢复；晋升门是换边配对胜率超过 55% 并且留出的种子复测通过 | 晋升门写成代码阈值；评估脚本出胜率表 |
-| T5 ONNX 接回引擎 | M2 后两项 | 导出 ONNX，C# 推理，接 `plugin/Npc/BrainOptions.cs` 的 `Value` 槽 | Python 与 C# 对同一局面推理结果一致；每回合 1.5 秒内 | 双端对拍测试；延迟基准 |
-| T6 补齐 32 个原型 | M3 | 第 8 节 M3 原样 | 第 8 节 M3 的出口条件 | 量具报告；循环赛汇总 |
+| T2 野猪术可玩<br>**完成（2026-12-10）** | M2 前两项 | 9 张卡和 2 个衍生，加 3 张效果变了的旧卡 | 牌表 `db69f7397791` 能加载；固定种子镜像自对弈 100 局 0 异常。实际打了 90 局（三种对阵各 30 个种子，先手交替），全部打完；计划里的 `BotDriver` 已随插件删除，改用模拟器的贪心和随机策略 | 每张卡的 proof；跑局的退出码。每张卡的 proof 在 `tests/league/`，`league-selfplay` 钉着自对弈。细计划：`docs/superpowers/plans/2026-12-09-t2-boarlock-playable.md` |
+| T3 轨迹采集<br>**等训练的新设计** | M2 第三项 | `sim/league`：每步的可见局面、合法动作、选的动作、胜负，写成带版本号的轨迹文件。模拟器已经有了，轨迹文件还没有 | 1000 局的文件全部被训练侧解析器接受 | 解析校验报告 0 错误，坏文件必须报出来 |
+| T4 训练管线<br>**等训练的新设计** | M2 第四项、M4 | 行为克隆，然后 PPO 加 V-trace；快照池、剥削者、晋升门、可续跑 | 崩溃后能从落盘状态恢复；晋升门是换边配对胜率超过 55% 并且留出的种子复测通过 | 晋升门写成代码阈值；评估脚本出胜率表 |
+| T5 ONNX 接回引擎<br>**等训练的新设计** | M2 后两项 | 导出 ONNX，C# 推理，接 `plugin/Npc/BrainOptions.cs` 的 `Value` 槽（插件已删除，这个槽没有了，接到哪里等新设计） | Python 与 C# 对同一局面推理结果一致；每回合 1.5 秒内 | 双端对拍测试；延迟基准 |
+| T6 补齐 32 个原型<br>**下一步** | M3 | 第 8 节 M3 原样。负责人 2026-12-09 定的本轮最终目标：野猪术和其他主流狂野卡组的模拟对战都能正确打完 | 第 8 节 M3 的出口条件 | 量具报告；循环赛汇总 |
 | T7 交付军师 | M5 | 第 8 节 M5 原样 | 真实对局日志回放对账通过；1.5 秒内 | 对账脚本的偏差输出；延迟基准 |
 
-顺序：T0、T1、T1b、T2、T3、T4、T5、T7 依次做；T6 和 T3、T4 的行为克隆段并行，T4 的联赛段要等 T6。每个子任务开工前先把本节展开成带测试的细计划。
+顺序（2026-12-10 改）：T0、T1、T1b、T2 已经依次做完。下一步是 T6，本轮的最终目标。T3、T4、T5 等训练的新设计，新设计出来再排；T7 保留在最后。用真实对局日志校验引擎是负责人本轮三条任务里的第二条（第 9 节），不在上表里，已经在做：记录生成器能用，引擎那边的重放器还在做（第 2 节）。每个子任务开工前先把本节展开成带测试的细计划。
 
 **2026-12-09 修订**：T2 的验证里凡是上游套件（`engine-proof` 整套、`goldens`、`cards`、`ai`、`classic-cards`、完整套件）一律不跑，它们已经删了。T2 的出口条件不变：每张卡的 proof、牌表能加载、固定种子镜像自对弈 100 局 0 异常。T4、T5 的训练部分等新设计。
 
-**定下的做法**
+**2026-12-10 修订**：T2 完成。达成条件里的“100 局”实际是 90 局（三种对阵各 30 个种子），计划里的 `BotDriver` 换成了模拟器的策略，详见第 2 节。负责人的三条新任务和本轮的最终目标见第 9 节：T6 提到下一步，T3、T4、T5 等训练的新设计。
+
+**定下的做法**（2026-12-10 注：下面是 2026-12-09 按上游的束搜索机器人写的，它已随插件删除。第一条的“可替换的接口”现在是模拟器的 `IPolicy`；“老师带随机性”一条不再适用；其余几条没有被推翻，训练相关的等新设计。）
 
 - 建议来源做成可替换的接口，先挂引擎现成的束搜索当第一版军师，网络训好再换。交付、对账、延迟这些框架不用等训练。
 - 野猪术镜像先行，不等 413 张卡补齐。高方差的卡先写近似版，登记在 `docs/CARD_FIDELITY.md`。
@@ -320,11 +476,11 @@
 **顺带发现的风险**
 
 - 联赛工具的单测不在 CI 里。
-- 自对弈的吞吐从没量过，T3 之前加一个 10 分钟的基准。
+- 自对弈的吞吐只量过单进程顺着打的：容器里 90 局 3.3 秒，每局 37 毫秒（2026-12-10 的 `league-selfplay`）。并行的吞吐、挂载目录的读写速度没有量过。
 - 对手池只覆盖环境的 74.6%，只有一个来源；4 个原型只有近似卡池，胜率对账时对它们的预期要放宽。
 - 卡表是 2026-12-08 的快照，平衡补丁后会过期，用 `fetch_cards.py` 刷新。
 - `batches.py` 的“覆盖够了就停”没有生效：它拿覆盖比例去比 9.0，永远不成立，所以 B 档总是做满 3 个版本。本意可能是 90%（0.9），没有改，等负责人定；改成 0.9 后 B、C 两档的张数会变少。
 - 狂野池已经补上（T1b）。没开 `WildLeague` 的对局仍然是标准池，这是有意的：goldens 和上游的 proof 都钉着它。
 - 补一张联赛卡的行为，这张卡就自动成为发现候选。所以实现错了的卡不只自己错，还会被别的卡发现出来。
-- `WildLeague` 和 `FormatType` 之间没有约束（比如 `FT_STANDARD` 加 `WildLeague = true` 也能开局），现在靠调用方自己配对。
+- `WildLeague` 和 `FormatType` 之间现在有约束（2026-12-10 更正，这条原来写的是没有）：`WildLeague` 隐含 `PoolFormat = Wild`，并且要求 `FormatType = FT_WILD`，别的格式配 `WildLeague = true` 在构造 `Game` 时报错（`Model/Game.cs`），`league-pool` proof 里有检查。
 - 校正卡只改数值和文本，不改效果；而且按精确 ID 解析，同一张卡的重印版本不会被校正。

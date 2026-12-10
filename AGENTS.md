@@ -7,6 +7,12 @@ For people and coding agents alike. Be direct and brief.
 A Hearthstone rules engine (modified SabberStone, AGPL) with the Wild league data and tools built on it. The goal is an
 advisor for the Wild deck 野猪术 (Boarlock): mulligan and play suggestions, trained on self-play in this engine.
 
+The current round (owner, 2026-12-09) is simulation: Boarlock against the other main Wild decks, games that finish
+quickly and correctly, and the engine checked against the owner's real match logs. `sim/league` is a small simulator that
+plays deck lists against each other under a greedy or a random policy, and `tools/league/replay_from_log.py` turns the
+owner's local `Power.log` files into anonymous replay records for checking the engine step by step (the engine-side
+replayer is still being built).
+
 This fork split from upstream SoloStone on 2026-12-09 and keeps its engine only. The game plugin, the installer and the
 upstream test suites are gone. Upstream's AI is not used: training and advising are designed here. The rules the owner
 set, the measured state and the task list are in [docs/WILD_LEAGUE_TRACKER.md](docs/WILD_LEAGUE_TRACKER.md); read it before
@@ -19,6 +25,8 @@ you touch the league work, and update its section 2 before you finish.
 - League proofs: `dotnet run -c Release --project tests/league/LeagueProof.csproj` runs all of them in a few seconds;
     add `-- --<name>-only` for one.
 - League tools: `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`.
+- Simulator: `dotnet run -c Release --project sim/league/LeagueSim.csproj` plays 20 Boarlock mirror games; the options are
+    listed at the top of `sim/league/Program.cs`, the interface is in the tracker's section 6.
 - No SDK on the host: build and run in the container. The root `Dockerfile` builds `solostone-dev`; the run lines are in
   the tracker's 常用命令 table.
 - Run what covers your change before you commit: a league proof for an engine change, the league tools' tests for a tool
@@ -50,9 +58,14 @@ you touch the league work, and update its section 2 before you finish.
 - **No money, of any kind.** Nothing here takes payment or earns income.
 - **No servers.** Nothing in this project hosts a server, an online mode or matchmaking.
 - Do not commit credentials, keys, tokens, account data, or personal paths and machine names.
-- `private/`, `references/` and `evidence/` are never committed. Real match logs hold player names and never go in.
+- `private/`, `references/` and `evidence/` are never committed.
+- **No real match logs.** A `Power.log` holds player names and accounts. It is read only on the owner's machine; neither
+  it nor the replay records made from it go into a commit. A script that reads one silences hslog's own logging (it
+  prints the raw line) and never prints a packet object (player references carry names). A script that scans logs masks
+  the bare names after `Entity=`, and `Player=`, `entityName=` and `GameAccountId=`. Sub-agents do not read logs.
 
 ## Where things are
 
-`engine/` rules engine · `facts/` card data · `data/league/` opponent pool · `tools/league/` Python tools ·
-`tests/league/` engine proofs · `tests/league-tools/` tool tests · `docs/WILD_LEAGUE_TRACKER.md` the progress record.
+`engine/` rules engine · `sim/league/` league simulator · `facts/` card data · `data/league/` opponent pool ·
+`tools/league/` Python tools · `tests/league/` engine proofs · `tests/league-tools/` tool tests ·
+`docs/WILD_LEAGUE_TRACKER.md` the progress record.
