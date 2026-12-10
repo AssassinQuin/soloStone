@@ -1,3 +1,4 @@
+using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -42,7 +43,7 @@ public static class RecordedGame
             _check = check;
             Record = new ReplayRecord {
                 FormatField = ReplayRecord.Format,
-                Source = new SourceInfo { Session = "solostone", Game = (int)spec.Seed, Start = 1 },
+                Source = new SourceInfo { Session = "solostone", Game = (int)spec.Seed, Start = "1" },
                 FirstPlayer = spec.FirstPlayer,
                 LocalPlayer = 1,
                 Players = new Dictionary<string, PlayerInfo>
@@ -169,13 +170,23 @@ public static class RecordedGame
             string playedId = task.Source?.Card.Id
                 ?? (task is HeroAttackTask ? task.Controller.Hero.Card.Id : null);
             // 压裂打出的那一步记 deck_bottom：选项就是牌库底的原实体（选择挂着时它们不动，
-            // 执行前后读同一份）。库空时压裂不开选择，就不记。
-            List<string> frackingBottom = playedId == FrackingCardId ? BottomSegment(NumberOf(task.Controller), 3) : null;
+            // 执行前后读同一份）。照 RECORD FORMAT 记的是选择提供出来的次序，也就是引擎 DeckZone.Take(3)
+            // 的次序：最底下的排在最前。库空时压裂不开选择，就不记。
+            List<string> frackingOffers = playedId == FrackingCardId ? BottomOffers(NumberOf(task.Controller), 3) : null;
             // 回答压裂选择的那一步：选中的那张实体（它从牌库底进手，要标 bottom；炉底燃料被销毁
             // 抽的两张是普通顶抽）。
             int frackingPickEntity = task is ChooseTask && PendingChoiceSourceId() == FrackingCardId
                 ? ((ChooseTask)task).Choices[0]
                 : -1;
+            // 一般选择里选中的那个实体：它要是这一步里从牌库进的手牌，就是从牌库中间挑走的（诅咒阁楼、
+            // 时光之潮这类从牌库里发现），照 RECORD FORMAT 标 "deck"。这类选择的选项是替身（真身在牌库里），
+            // 顺着替身的 BoundEntity 链接找回真身；压裂那类的选项本来就是原实体，没有链接。
+            int pickedEntity = -1;
+            if (task is ChooseTask picked && picked.Choices.Count != 0)
+            {
+                int bound = _game.IdEntityDic[picked.Choices[0]][DiscoverRealRules.BoundEntity];
+                pickedEntity = bound != 0 && _game.IdEntityDic.ContainsKey(bound) ? bound : picked.Choices[0];
+            }
 
             var step = new StepInfo {
                 Actor = NumberOf(task.Controller),
@@ -185,9 +196,18 @@ public static class RecordedGame
                     ChooseTask => "choice",
                     _ => "option"
                 },
+                // 和日志写的记录一样：出牌、攻击、用英雄技能那一下的动作块是哪一类；交易、激活没有块。
+                Block = task switch
+                {
+                    PlayCardTask => "PLAY",
+                    MinionAttackTask or HeroAttackTask => "ATTACK",
+                    HeroPowerTask => "POWER",
+                    _ => null
+                },
                 Source = SourceRef(task),
                 Target = EntityRefOf(task.ActionTarget),
-                Position = task is PlayCardTask play && play.Source is (Minion or BoardObject) ? play.ZonePosition : null,
+                // 摆的位置照日志的 selectedPosition：战场从左数第几个（1 起）。引擎的 ZonePosition 从 0 数。
+                Position = task is PlayCardTask play && play.Source is (Minion or BoardObject) ? play.ZonePosition + 1 : null,
                 Pick = task is ChooseTask pick
                     ? new List<string> { _game.IdEntityDic[pick.Choices[0]].Card.Id }
                     : null,
@@ -206,8 +226,8 @@ public static class RecordedGame
                 if (problems.Count != 0) throw new InvalidOperationException($"after step {Record.Steps.Count + 1}: {string.Join("; ", problems)}");
             }
 
-            if (frackingBottom != null && PendingChoiceSourceId() == FrackingCardId)
-                step.DeckBottom = new Dictionary<string, List<string>> { [step.Actor.ToString()] = frackingBottom };
+            if (frackingOffers != null && PendingChoiceSourceId() == FrackingCardId)
+                step.DeckBottom = new Dictionary<string, List<string>> { [step.Actor.ToString()] = frackingOffers };
 
             bool swap = playedId == SwapCardId;
             for (int player = 1; player <= 2; player++)
@@ -220,7 +240,8 @@ public static class RecordedGame
                     deckSourced.Add(card);
                     bool bottom = swap && player == step.Actor
                         || card.Id == frackingPickEntity && player == step.Actor;
-                    step.Draws.Add(new DrawEntry(player, card.Card.Id, bottom ? DrawEntry.Bottom : null));
+                    bool fromDeck = card.Id == pickedEntity && player == step.Actor;
+                    step.Draws.Add(new DrawEntry(player, card.Card.Id, bottom ? DrawEntry.Bottom : fromDeck ? DrawEntry.Deck : null));
                 }
                 if (swap && player == step.Actor && deckSourced.Count != 0)
                 {
@@ -295,6 +316,14 @@ public static class RecordedGame
             var deck = player == 1 ? _game.Player1.DeckZone : _game.Player2.DeckZone;
             int count = Math.Min(n, deck.Count);
             return Enumerable.Range(0, count).Select(i => deck[count - 1 - i].Card.Id).ToList();
+        }
+
+        // 牌库底 n 张照引擎开出来的选项次序（DeckZone.Take(3)）：下标 0 排最前。
+        private List<string> BottomOffers(int player, int n)
+        {
+            var deck = player == 1 ? _game.Player1.DeckZone : _game.Player2.DeckZone;
+            int count = Math.Min(n, deck.Count);
+            return Enumerable.Range(0, count).Select(i => deck[i].Card.Id).ToList();
         }
 
         private EntityRef SourceRef(PlayerTask task)

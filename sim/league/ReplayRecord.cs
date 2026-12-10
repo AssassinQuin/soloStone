@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -5,7 +6,8 @@ namespace LeagueSim;
 
 /// <summary>
 /// 回放记录（schema solostone-replay/1）的数据模型，写和读共用这一份，写出去的文件重读进来必须等价。
-/// 字段名带下划线的地方用 JsonPropertyName 显式指定，其余同名。
+/// 字段名带下划线的地方用 JsonPropertyName 显式指定，其余同名。各字段的含义以
+/// <c>tools/league/replay_from_log.py</c> 开头的 RECORD FORMAT 为准。
 /// </summary>
 public sealed class ReplayRecord
 {
@@ -21,20 +23,31 @@ public sealed class ReplayRecord
     [JsonPropertyName("final")] public StateInfo Final { get; set; }
     [JsonPropertyName("result")] public ResultInfo Result { get; set; }
     [JsonPropertyName("skipped_lines")] public int SkippedLines { get; set; }
+    /// <summary>这一局每种动作块各出现过多少次（嵌套的也算）；只有日志写的记录带。</summary>
+    [JsonPropertyName("block_types")] public Dictionary<string, int> BlockTypes { get; set; }
 
     /// <summary>按玩家号（1、2）取 mulligan 记录；没有这一方就是 null（等于全留）。</summary>
     public MulliganInfo MulliganOf(int player) =>
         Mulligan != null && Mulligan.TryGetValue(player.ToString(), out var info) ? info : null;
 
     public PlayerInfo PlayerOf(int player) =>
-        Players.TryGetValue(player.ToString(), out var info) ? info : null;
+        Players != null && Players.TryGetValue(player.ToString(), out var info) ? info : null;
+
+    /// <summary>换牌、开局和先手第一回合的抽牌都完了之后的状态：第一步之前的状态；一步都没有时是 final。</summary>
+    public StateInfo StartState => Steps != null && Steps.Count != 0 ? Steps[0].State : Final;
 }
 
 public sealed class SourceInfo
 {
     [JsonPropertyName("session")] public string Session { get; set; }
     [JsonPropertyName("game")] public int Game { get; set; }
-    [JsonPropertyName("start")] public int Start { get; set; }
+    // 开始时刻：日志写的记录里是时刻（"19:54:28.971"），引擎写的记录里是个数字，读的时候都收成字符串。
+    [JsonPropertyName("start")]
+    [JsonConverter(typeof(NumberOrStringConverter))]
+    public string Start { get; set; }
+    /// <summary>日志里有模式和赛制时带上（GT_RANKED、FT_WILD）；没有就是 null。</summary>
+    [JsonPropertyName("gametype")] public string Gametype { get; set; }
+    [JsonPropertyName("format")] public string Format { get; set; }
 }
 
 public sealed class PlayerInfo
@@ -55,11 +68,16 @@ public sealed class StepInfo
 {
     [JsonPropertyName("actor")] public int Actor { get; set; }
     [JsonPropertyName("kind")] public string Kind { get; set; }        // option / block / end_turn / choice
-    [JsonPropertyName("block")] public string Block { get; set; }      // PLAY / ATTACK / POWER，日志写的记录才有
+    // 本地玩家自己那一下的动作块是哪一类（PLAY、ATTACK、POWER），别的步上没有。
+    [JsonPropertyName("block")] public string Block { get; set; }
+    // 一般选择的类型（GENERAL……），只有 choice 步上有。
+    [JsonPropertyName("choice")] public string Choice { get; set; }
     [JsonPropertyName("source")] public EntityRef Source { get; set; }
     [JsonPropertyName("target")] public EntityRef Target { get; set; }
+    // 摆的位置：日志 SendOption 里 selectedPosition 的原样，战场从左数第几个（1 起），0 记成 null。
     [JsonPropertyName("position")] public int? Position { get; set; }
     [JsonPropertyName("pick")] public List<string> Pick { get; set; }
+    // 那一刻合法的动作，每项 [来源的类型, 来源的卡牌 ID]；本地玩家的 option 步和 end_turn 步上才有。
     [JsonPropertyName("legal")] public string[][] Legal { get; set; }
     [JsonPropertyName("draws")] public List<DrawEntry> Draws { get; set; }
     [JsonPropertyName("deck_bottom")] public Dictionary<string, List<string>> DeckBottom { get; set; }
@@ -71,6 +89,9 @@ public sealed class StepInfo
 
     public IEnumerable<DrawEntry> DrawsOf(int player) =>
         Draws?.Where(entry => entry.Player == player) ?? Enumerable.Empty<DrawEntry>();
+
+    /// <summary>选中的牌的卡牌 ID（对手没揭晓的选择是 null）；不是带选择的一步是 null。</summary>
+    public string PickedCard => Pick != null && Pick.Count != 0 ? Pick[0] : null;
 }
 
 public sealed class StateInfo
@@ -100,6 +121,7 @@ public sealed class HeroState
 {
     [JsonPropertyName("card")] public string Card { get; set; }
     [JsonPropertyName("atk")] public int Attack { get; set; }
+    // 血量是 HEALTH 减 DAMAGE（受伤只改 DAMAGE）。
     [JsonPropertyName("health")] public int Health { get; set; }
     [JsonPropertyName("armor")] public int Armor { get; set; }
     [JsonPropertyName("frozen")] public bool Frozen { get; set; }
@@ -134,16 +156,20 @@ public sealed class WeaponState
 {
     [JsonPropertyName("card")] public string Card { get; set; }
     [JsonPropertyName("atk")] public int Attack { get; set; }
+    // 耐久是 DURABILITY 减 DAMAGE。
     [JsonPropertyName("durability")] public int Durability { get; set; }
 }
 
 /// <summary>谁动了什么：日志里能看到的全部信息，没有引擎实体号。</summary>
 public sealed class EntityRef
 {
-    [JsonPropertyName("player")] public int Player { get; set; }
+    // 哪个玩家的；日志里认不出控制者时是 null。
+    [JsonPropertyName("player")] public int? Player { get; set; }
     [JsonPropertyName("zone")] public string Zone { get; set; }
     [JsonPropertyName("kind")] public string Kind { get; set; }
+    // 手牌和战场从 1 数，英雄和英雄技能是 0。
     [JsonPropertyName("pos")] public int Pos { get; set; }
+    // 对手的牌到日志结束都没揭晓是 null。
     [JsonPropertyName("card")] public string Card { get; set; }
 }
 
@@ -207,12 +233,35 @@ public sealed class DrawEntryConverter : JsonConverter<DrawEntry>
     }
 }
 
+/// <summary>同一个字段日志写的是字符串、引擎写的是数字时，读成字符串，写出去也写成一个字符串。</summary>
+public sealed class NumberOrStringConverter : JsonConverter<string>
+{
+    public override string Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        switch (reader.TokenType)
+        {
+            case JsonTokenType.String:
+                return reader.GetString();
+            case JsonTokenType.Number:
+                return reader.TryGetInt64(out long whole) ? whole.ToString(CultureInfo.InvariantCulture)
+                    : reader.GetDouble().ToString(CultureInfo.InvariantCulture);
+            default:
+                throw new JsonException("expected a string or a number");
+        }
+    }
+
+    public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options)
+    {
+        if (value == null) writer.WriteNullValue(); else writer.WriteStringValue(value);
+    }
+}
+
 public static class ReplayJson
 {
     public static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
-        Converters = { new DrawEntryConverter() }
+        Converters = { new DrawEntryConverter(), new NumberOrStringConverter() }
     };
 
     public static string Write(ReplayRecord record) => JsonSerializer.Serialize(record, Options);

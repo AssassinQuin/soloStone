@@ -11,12 +11,73 @@ namespace LeagueSim;
 /// </summary>
 public static class ReplayCapture
 {
-    /// <summary>日志里的幸运币 ID 和引擎自己的是同一张卡（replay-brief 记录格式）。</summary>
-    public const string LogCoinId = "MUDAN_COIN1";
+    /// <summary>
+    /// 幸运币。引擎发给后手的是 GAME_005；日志里客户端有好几十种外观不同的幸运币（MUDAN_COIN1、DINO_COIN2、
+    /// TTN_COIN2、CATA_COIN6、AT_COIN……卡表里名字都叫 The Coin），卡牌 ID 最后一段以 COIN 开头、后面只跟数字。
+    /// 都是同一张牌。
+    /// </summary>
     public const string EngineCoinId = "GAME_005";
 
-    public static bool SameCard(string a, string b) => a == b
-        || (a == LogCoinId || a == EngineCoinId) && (b == LogCoinId || b == EngineCoinId);
+    public static bool IsCoin(string id)
+    {
+        if (id == EngineCoinId) return true;
+        if (id == null) return false;
+        string last = id.Substring(id.LastIndexOf('_') + 1);
+        return last.StartsWith("COIN", StringComparison.Ordinal) && last.Substring(4).All(char.IsDigit);
+    }
+
+    /// <summary>
+    /// 同一张牌在日志里和在引擎注册表里不是同一个卡牌 ID。真实对局打出的末日仪式是 CS3_002，引擎登记的
+    /// 是 Story_09_RitualofDoom（对手池的牌表也用它）。只在引擎确实没有记录里的那个 ID 时才换过去。
+    /// </summary>
+    private static readonly Dictionary<string, string> Renamed = new() { ["CS3_002"] = "Story_09_RitualofDoom" };
+
+    private static readonly HashSet<string> Missing = new();
+
+    private static bool InRegistry(string id)
+    {
+        if (Missing.Contains(id)) return false;
+        try
+        {
+            Cards.FromId(id);
+            return true;
+        }
+        catch (KeyNotFoundException)
+        {
+            Missing.Add(id);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 记录里的卡牌 ID 换成引擎的那一个：幸运币的几种 ID、登记的名字不同的同一张牌都归到引擎的 ID 上。
+    /// 比卡牌、找牌都先过这一道。
+    /// </summary>
+    public static string EngineId(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return id;
+        if (IsCoin(id)) return EngineCoinId;
+        return Renamed.TryGetValue(id, out string other) && !InRegistry(id) ? other : id;
+    }
+
+    public static bool SameCard(string a, string b) => a == b || EngineId(a) == EngineId(b);
+
+    /// <summary>记录里的卡牌 ID → 引擎的卡；引擎注册表里没有的返回 null（Cards.FromId 对没有的 ID 抛异常）。</summary>
+    public static Card CardOf(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return null;
+        string known = EngineId(id);
+        if (Missing.Contains(known)) return null;
+        try
+        {
+            return Cards.FromId(known);
+        }
+        catch (KeyNotFoundException)
+        {
+            Missing.Add(known);
+            return null;
+        }
+    }
 
     public static StateInfo CaptureState(Game game)
     {
@@ -74,7 +135,9 @@ public static class ReplayCapture
                 Weapon = weapon == null ? null
                     : new WeaponState { Card = weapon.Card.Id, Attack = weapon.AttackDamage, Durability = weapon.Durability },
                 Deck = player.DeckZone.Count,
-                Secrets = player.SecretZone.Count
+                // 日志的 secrets 数的是 SECRET 区里的全部实体（任务、任务线也在那个区）；引擎的
+                // SecretZone.Count 只数经典奥秘，任务在单独的槽位里，所以数 OccupiedSecretSlots。
+                Secrets = player.SecretZone.OccupiedSecretSlots
             };
             if (player == game.Player1) state.P1 = playerState; else state.P2 = playerState;
         }

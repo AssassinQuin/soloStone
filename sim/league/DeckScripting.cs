@@ -7,12 +7,14 @@ using SabberStoneCore.Model.Zones;
 namespace LeagueSim;
 
 /// <summary>
-/// 开演前把牌库摆成记录说的样子（E2）。DeckZone 下标 0 是牌库底，最后一个下标是顶（TopCard）；
+/// 开演前把牌库摆成记录说的样子。DeckZone 下标 0 是牌库底，最后一个下标是顶（TopCard）；
 /// 抽牌抽的是顶。已知卡牌 ID 在该玩家的牌库里找一张（同一张不能被两处占用），找不到就把一张填充卡
-/// 整个换成那张牌（补充说明 1：日志只揭晓过揭过的牌，真实牌表不可知，牌库张数保持不变）。
-/// 摆放有两条路，同一列内互不干扰：
-///   底段（deck_bottom）：列表头是这一段的最上面，列表尾落在下标 0。按下标从小到大逐张放进
-///   下标 m-k（第 k 张从底数），先放底下的，后放的插在更高下标，不扰动已放好的。
+/// 整个换成那张牌（日志只揭晓过揭过的牌，真实牌表不可知：没揭过的都是填充卡，牌库张数保持不变）。
+/// 摆放有几条路，同一列内互不干扰：
+///   底段·交换（deck_bottom，打出 TSC_908 那一步）：列表头是这一段的最上面，列表尾落在下标 0。
+///   按下标从小到大逐张放进下标 m-k（第 k 张从底数），先放底下的，后放的插在更高下标，不扰动已放好的。
+///   底段·挑选（deck_bottom，打出 WW_092 那一步）：列表是选择提供出来的次序，第一张在最底下（下标 0），
+///   见 ScriptBottomOffers。
 ///   顶部清单（draws 无第三项）：第 i 次抽牌要拿到第 i 项，按下标从大到小放，第 i 项落在从顶数第 i 张。
 /// 两处都先全部 Remove 再插回。注意引擎的 DeckZone.Add 对回插的牌会重开 DECK 触发器
 /// （TriggerActivation.DECK）、重置 PREPARED 的费用并重查奇偶费用（炉底燃料这类“牌库里就有触发器”
@@ -33,14 +35,17 @@ public static class DeckScripting
         throw new InvalidOperationException("no vanilla filler card available (tried " + string.Join(", ", FillerCandidates) + ")");
     }
 
-    /// <summary>开记录前建一副牌库：列表第一张洗牌关闭时最顶上（Game 构造会 Reverse 后入区）。</summary>
+    /// <summary>
+    /// 开记录前建一副牌库：列表第一张洗牌关闭时最顶上（Game 构造会 Reverse 后入区）。开局发到的牌挨个占一个位置：
+    /// 日志没揭晓的（null）、引擎没有的卡都用填充卡占着，发到手上的张数、次序才和记录一样；幸运币不是从牌库发的，跳过。
+    /// </summary>
     public static List<Card> OpeningDeck(List<string> opening, Card filler)
     {
         var cards = new List<Card>();
         foreach (string id in opening)
         {
-            if (id == null || ReplayCapture.SameCard(id, ReplayCapture.EngineCoinId)) continue;
-            cards.Add(Cards.FromId(id) ?? filler);
+            if (ReplayCapture.IsCoin(id)) continue;
+            cards.Add(ReplayCapture.CardOf(id) ?? filler);
         }
         while (cards.Count < DeckZone.StartingCards) cards.Add(filler);
         return cards;
@@ -58,7 +63,7 @@ public static class DeckScripting
         for (int i = 1; i <= ids.Count; i++)
         {
             string id = ids[i - 1];
-            if (id == null || ReplayCapture.SameCard(id, ReplayCapture.EngineCoinId)) continue;
+            if (id == null || ReplayCapture.IsCoin(id)) continue;
             string error = PlaceCard(game, player, deck, id, deck.Count - i, reserved);
             if (error != null) return error;
         }
@@ -76,8 +81,26 @@ public static class DeckScripting
         for (int k = m; k >= 1; k--)
         {
             string id = segment[k - 1];
-            if (id == null || ReplayCapture.SameCard(id, ReplayCapture.EngineCoinId)) continue;
+            if (id == null || ReplayCapture.IsCoin(id)) continue;
             string error = PlaceCard(game, player, deck, id, m - k, reserved);
+            if (error != null) return error;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// 摆挑选那一步（打出 WW_092）的牌库底段。记录里是选择提供出来的次序；引擎的选项是
+    /// DeckZone.Take(3)，从下标 0（最底下）往上逐张取，结算也按这个次序。所以 segment[0] 放在下标 0，
+    /// 往后依次往上（下标 k），引擎开出来的选项次序才等于记录里的次序。和交换那一步的方向正相反。
+    /// </summary>
+    public static string ScriptBottomOffers(Game game, Controller player, IReadOnlyList<string> segment, HashSet<int> reserved)
+    {
+        var deck = player.DeckZone;
+        for (int k = 0; k < segment.Count; k++)
+        {
+            string id = segment[k];
+            if (id == null || ReplayCapture.IsCoin(id)) continue;
+            string error = PlaceCard(game, player, deck, id, k, reserved);
             if (error != null) return error;
         }
         return null;
@@ -92,12 +115,14 @@ public static class DeckScripting
         IPlayable card = FindUnreserved(deck, id, reserved);
         if (card == null)
         {
+            // 引擎没有这张卡：什么都不摆，那一深留着原来的牌。抽到它时状态会对不上，那一步的报告里看得见。
+            if (ReplayCapture.CardOf(id) == null) return null;
             card = TakeFiller(deck, reserved);
             if (card == null) return $"no filler left in p{player.PlayerId}'s deck for {id}";
             // 填充卡换实体：整张拿走，新的补上（张数不变）；入区走引擎自己的正路
             // （InsertIntoDeck 走 DeckZone.Add，重开 DECK 触发器）。
             deck.Remove(card);
-            var created = Entity.FromCard(player, Cards.FromId(id));
+            var created = Entity.FromCard(player, ReplayCapture.CardOf(id));
             Generic.InsertIntoDeck(player, created, index);
             reserved.Add(created.Id);
             return null;
@@ -111,7 +136,7 @@ public static class DeckScripting
     private static IPlayable FindUnreserved(DeckZone deck, string id, HashSet<int> reserved)
     {
         foreach (IPlayable card in deck)
-            if (card.Card.Id == id && !reserved.Contains(card.Id)) return card;
+            if (ReplayCapture.SameCard(card.Card.Id, id) && !reserved.Contains(card.Id)) return card;
         return null;
     }
 
@@ -125,18 +150,51 @@ public static class DeckScripting
 
     /// <summary>
     /// 把 pick 点名的卡补种进牌库（从牌库里发现一类效果的选项取自牌库内容，记录里没有牌表，
-    /// 但 pick 证明那张卡本来就在写记录那方的牌库里）：换掉一张填充卡，张数不变。它随后被
-    /// 选择的效果按实体抽走，放哪个深度都一样。
+    /// 但 pick 证明那张卡本来就在写记录那方的牌库里）：牌库里已经有这张就什么都不做，没有就换掉一张
+    /// 填充卡，张数不变。它随后被选择的效果按实体抽走，放哪个深度都一样。copies 是牌库里至少要有几张。
+    /// 牌库里没有填充卡可换、或者引擎没有这张卡时补不了，返回 false。
     /// </summary>
-    public static bool Plant(Game game, int playerNumber, string cardId)
+    public static bool Plant(Game game, int playerNumber, string cardId, int copies = 1)
     {
         var player = playerNumber == 1 ? game.Player1 : game.Player2;
         var deck = player.DeckZone;
-        var filler = TakeFiller(deck, new HashSet<int>());
-        if (filler == null) return false;
-        deck.Remove(filler);
-        var created = Entity.FromCard(player, Cards.FromId(cardId));
-        Generic.InsertIntoDeck(player, created, 0);
+        Card card = ReplayCapture.CardOf(cardId);
+        if (card == null) return false;
+        int have = deck.Count(entry => ReplayCapture.SameCard(entry.Card.Id, cardId));
+        for (int i = have; i < copies; i++)
+        {
+            var filler = TakeFiller(deck, new HashSet<int>());
+            if (filler == null) return false;
+            deck.Remove(filler);
+            var created = Entity.FromCard(player, card);
+            Generic.InsertIntoDeck(player, created, 0);
+        }
         return true;
+    }
+
+    /// <summary>这张牌是不是填充卡（没揭晓过的牌在重演的牌库、手牌里都是它）。</summary>
+    public static bool IsFillerId(string id) => id == FillerCard().Id;
+
+    /// <summary>
+    /// 把牌库凑到 size 张：多出来的补填充卡，少的从底下拿走填充卡。只动填充卡（已知的牌都是记录点名的），
+    /// 补的和拿的都在底下，不碰顶上等着抽的。填充卡不够拿时返回 false。
+    /// </summary>
+    public static bool Resize(Game game, Controller player, int size)
+    {
+        var deck = player.DeckZone;
+        string fillerId = FillerCard().Id;
+        while (deck.Count < size)
+        {
+            var created = Entity.FromCard(player, FillerCard());
+            Generic.InsertIntoDeck(player, created, 0);
+        }
+        for (int i = deck.Count - 1; i >= 0 && deck.Count > size; i--)
+        {
+            var card = deck[i];
+            if (card.Card.Id != fillerId) continue;
+            deck.Remove(card);
+            player.SetasideZone.Add(card);
+        }
+        return deck.Count == size;
     }
 }

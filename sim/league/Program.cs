@@ -145,6 +145,7 @@ static int Replay(CommandLine options)
             failures++;
             continue;
         }
+        foreach (string note in report.Notes) Console.WriteLine("  note: " + note);
         foreach (string finding in report.LegalFindings) Console.WriteLine(finding);
         foreach (string retry in report.Retries) Console.WriteLine(retry);
         if (report.FullyMatched)
