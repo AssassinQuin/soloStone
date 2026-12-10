@@ -1,0 +1,39 @@
+using System.Linq;
+using SabberStoneCore.Actions;
+using SabberStoneCore.EffectSystem;
+using SabberStoneCore.Enchants;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks;
+using SabberStoneCore.Tasks.SimpleTasks;
+using SabberStoneCore.Triggers;
+
+namespace SabberStoneCore.CardSets.Client.Sets.League
+{
+    /// <summary>
+    /// 吉安娜的礼物（GIFT_02，dbf 103655）：1 费法术。「发现一张临时的寒冰箭，奥术智慧或火球术。」
+    /// 三个固定选项（寒冰箭 CS2_024、奥术智慧 CS2_023、火球术 CS2_029），回答后选中的那张进手牌，
+    /// 再经 TemporaryRules.Make 标成临时牌（回合结束时弃掉，和 The Soularium 一个机制）。
+    /// </summary>
+    internal static class JainasGift
+    {
+        internal const int DbfId = 103655;
+
+        internal static void Configure(Card card)
+        {
+            card.Implemented = true;
+            card.ExcludeFromLegacyRandomPools = true;
+            card.Power = new Power { PowerTask = StateTaskList.Suspendable("league/gift-02-jainas-gift/v1",
+                new DiscoverThenContinueTask("CS2_024", "CS2_023", "CS2_029"),
+                new CustomTask((g, c, s, t, k) =>
+                {
+                    var chosen = k.Playables?.LastOrDefault();
+                    if (chosen == null) return;
+                    Generic.RemoveFromZone(c, chosen);
+                    Generic.AddHandPhase(c, chosen);
+                    TemporaryRules.Make(chosen);
+                })) };
+        }
+    }
+}

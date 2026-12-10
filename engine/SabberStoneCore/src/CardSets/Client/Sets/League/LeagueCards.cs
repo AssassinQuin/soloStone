@@ -248,6 +248,42 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(PipThePotent.DbfId, "WW_394", PipThePotent.Configure);
             register(SisterSvalna.DbfId, "RLK_816", SisterSvalna.Configure);
             register(SisterSvalna.VisionDbfId, SisterSvalna.VisionId, SisterSvalna.ConfigureVision);
+
+            // 法师（第 15 批）和它们的衍生牌。SW_108 的行为和 CORE_SW_108 同一份上游脚本（传承之火已在 CORE 登记）。
+            register(VardenDawngrasp.DbfId, "BAR_748", VardenDawngrasp.Configure);
+            register(HiddenObjects.DbfId, "TOY_037", HiddenObjects.Configure);
+            register(Rewind.DbfId, "ETC_532", Rewind.Configure);
+            register(JainasGift.DbfId, "GIFT_02", JainasGift.Configure);
+            register(BuyOneGetOneFreeze.DbfId, "MIS_302", BuyOneGetOneFreeze.Configure);
+            register(VastWisdom.DbfId, "RLK_546", VastWisdom.Configure);
+            register(PrismaticElemental.DbfId, "RLK_547", PrismaticElemental.Configure);
+            register(64430, "SW_108", Sets.FirstFlame.Configure);
+            register(WisdomOfNorgannon.DbfId, "TTN_085", WisdomOfNorgannon.Configure);
+            register(InquisitiveCreation.DbfId, "TTN_478", InquisitiveCreation.Configure);
+            register(GoWithTheFlow.DbfId, "VAC_428", GoWithTheFlow.Configure);
+            register(GoWithTheFlow.EnchantmentDbfId, "VAC_428e", GoWithTheFlow.ConfigureEnchantment);
+            register(TidePools.DbfId, "VAC_522", TidePools.Configure);
+            register(GreySageParrot.DbfId, "DED_515", GreySageParrot.Configure);
+            register(Wildfire.DbfId, "BAR_546", Wildfire.Configure);
+            register(Wildfire.EnchantmentDbfId, "BAR_546e", Wildfire.ConfigureEnchantment);
+            register(Evocation.DbfId, "BT_006", Evocation.Configure);
+            register(FontOfPower.DbfId, "BT_021", FontOfPower.Configure);
+            register(CostumedSinger.DbfId, "JAM_001", CostumedSinger.Configure);
+            register(FireSale.DbfId, "SW_107", FireSale.Configure);
+            register(PuzzlemasterKhadgar.DbfId, "TOY_373", PuzzlemasterKhadgar.Configure);
+            register(PuzzlemasterKhadgar.WisdomballDbfId, "TOY_373t", PuzzlemasterKhadgar.ConfigureWisdomball);
+            register(GalacticProjectionOrb.DbfId, "TOY_378", GalacticProjectionOrb.Configure);
+            register(CommanderSivara.DbfId, "TSC_087", CommanderSivara.Configure);
+            register(SeabreezeChalice.DbfId, "VAC_520", SeabreezeChalice.Configure);
+            register(SeabreezeChalice.SecondDbfId, "VAC_520t", SeabreezeChalice.Configure);
+            register(SeabreezeChalice.LastDbfId, "VAC_520t2", SeabreezeChalice.Configure);
+            register(KingTide.DbfId, "VAC_524", KingTide.Configure);
+            register(KingTide.HandEnchantmentDbfId, "VAC_524e", KingTide.ConfigureHandEnchantment);
+            register(KingTide.OpponentHandEnchantmentDbfId, "VAC_524e2", KingTide.ConfigureOpponentHandEnchantment);
+            register(RisingWaves.DbfId, "VAC_953", RisingWaves.Configure);
+            register(PortalmancerSkyla.DbfId, "WORK_063", PortalmancerSkyla.Configure);
+            register(TaethelanBloodwatcher.DbfId, "WW_430", TaethelanBloodwatcher.Configure);
+            register(Ignite.DbfId, "SW_110", Ignite.Configure);
         }
     }
 }

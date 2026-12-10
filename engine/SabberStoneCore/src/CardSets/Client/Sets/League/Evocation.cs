@@ -1,0 +1,40 @@
+using System.Linq;
+using SabberStoneCore.Actions;
+using SabberStoneCore.EffectSystem;
+using SabberStoneCore.Enchants;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks;
+using SabberStoneCore.Tasks.SimpleTasks;
+using SabberStoneCore.Triggers;
+
+namespace SabberStoneCore.CardSets.Client.Sets.League
+{
+    /// <summary>
+    /// 唤醒（BT_006，dbf 56389）：1 费法术。「用随机法师法术牌填满你的手牌。这些牌为临时牌。」
+    /// 随机法师法术照 RandomCardTask 的牌池（只取有行为的），逐张进手牌直到手牌满，
+    /// 每张进手牌后经 TemporaryRules.Make 标成临时牌（回合结束时弃掉）。牌池为空就停手。
+    /// </summary>
+    internal static class Evocation
+    {
+        internal const int DbfId = 56389;
+
+        internal static void Configure(Card card)
+        {
+            card.Implemented = true;
+            card.ExcludeFromLegacyRandomPools = true;
+            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) =>
+            {
+                var pool = RandomCardTask.GetCardList(s, CardType.SPELL, CardClass.MAGE)
+                    .Where(spell => spell.Implemented).ToList();
+                while (!c.HandZone.IsFull && pool.Count > 0)
+                {
+                    var spell = Entity.FromCard(c, pool[g.Random.Next(pool.Count)]);
+                    Generic.AddHandPhase(c, spell);
+                    TemporaryRules.Make(spell);
+                }
+            }) };
+        }
+    }
+}
