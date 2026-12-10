@@ -12,6 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.DRG
             register(ParachuteBrigand.DbfId, "DRG_056", ParachuteBrigand.Configure);
             register(BadLuckAlbatross.DbfId, "DRG_071", BadLuckAlbatross.Configure);
             register(BadLuckAlbatross.TokenDbfId, "DRG_071t", BadLuckAlbatross.ConfigureToken);
+            register(KoboldStickyfinger.DbfId, "DRG_082", KoboldStickyfinger.Configure);
         }
     }
 }
