@@ -27,6 +27,7 @@ namespace SabberStoneCore.CardSets.Client
             Sets.Legacy.LegacyWildCards.Apply(Register);
             Sets.Legacy.LegacyLootCards.Apply(Register);
             Sets.DRG.DragonsCards.Apply(Register);
+            Sets.ULDUM.UldumCards.Apply(Register);
 
             Sets.LocationCards.Apply(Register);
             WildModules.Apply(Register);
