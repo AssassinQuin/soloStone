@@ -76,6 +76,10 @@ that covers your task before you start. Step on something new: add it there in t
   `child_process.execFileSync("git", …)` for git, Git's `bash.exe` and the `dev.sh` wrapper (with `cwd` inside the repository) for
   a build or a proof. Pass `intent` when the output may be long: you get section titles, then `search` for `FAIL`, `error` or `PASS`.
   Its shell and python languages, `batch_execute`, `execute_file` and `index` fail on this host, and `codebase-search` returns nothing.
+- Find code with `codebase-search`: `search_codebases` returns the file and line range only, then `get_chunk_content` for the one
+  chunk you need. Only `sim/` is indexed; until the owner adds `engine/SabberStoneCore/src` in its manager, a miss there means
+  "not indexed", so fall back to the ctx MCP and say so once. The `plugin` index is of code this fork deleted, and the
+  `hs_game_bot` index holds real match logs: search neither.
 
 ## Commits
 
