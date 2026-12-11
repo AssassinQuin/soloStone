@@ -76,11 +76,12 @@ that covers your task before you start. Step on something new: add it there in t
   `child_process.execFileSync("git", …)` for git, Git's `bash.exe` and the `dev.sh` wrapper (with `cwd` inside the repository) for
   a build or a proof. Pass `intent` when the output may be long: you get section titles, then `search` for `FAIL`, `error` or `PASS`.
   Its shell and python languages, `batch_execute`, `execute_file` and `index` fail on this host, and `codebase-search` returns nothing.
-- Find code with `codebase-search`: `search_codebases` returns the file and line range only, then `get_chunk_content` for the one
-  chunk you need. Always pass `language: "csharp"` and no `codebaseName` (the name filter misses the newer indexes). Ignore a
-  result whose path is not in this repository: the `plugin` index is of code this fork deleted. Without the language filter a
-  search also reaches the `hs_game_bot` index, which holds real match logs. A miss means "not indexed": fall back to the ctx MCP
-  and say so once.
+- Find code with `codebase-search`: `search_codebases` with `language: "csharp"` and no `codebaseName` returns the file and
+  line range only; read those lines with the ctx MCP (`fs`, print the range). Do not use `get_chunk_content`: it does not see
+  the indexes of `tests/league` and `engine/SabberStoneCore/src` (added after the MCP server started), and an engine path is
+  relative to `engine/SabberStoneCore/src`. Ignore a result whose path is not in this repository (the `plugin` index is of
+  deleted code). Without the language filter a search also reaches `hs_game_bot`, whose index holds real match logs. A miss
+  means "not indexed": fall back to the ctx MCP and say so once.
 
 ## Commits
 

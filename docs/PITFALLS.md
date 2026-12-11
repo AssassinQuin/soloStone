@@ -190,8 +190,10 @@ For whoever writes the next dynamic workflow here.
 
 - The ctx MCP first, in JavaScript only: `mcp__context-compress__execute` with `cwd` set, `intent` for long output, then
   `search`. On this host its shell and python languages, `batch_execute`, `execute_file` and `index` fail.
-- Code is found with `codebase-search`: `search_codebases` returns the file and line range, `get_chunk_content` returns that
-  chunk. Indexes on 2026-12-11 cover `sim/`, `tests/league` and `engine/SabberStoneCore/src`; always pass `language: "csharp"`
-  and no `codebaseName`, because the name filter misses the two newer ones. The `plugin` index is of code this fork deleted
+- Code is found with `codebase-search`: `search_codebases` returns the file and line range; read that range with the ctx MCP.
+  Indexes on 2026-12-11 cover `sim/`, `tests/league` (906 chunks) and `engine/SabberStoneCore/src` (14,657 chunks; an engine
+  path is relative to it). Always pass `language: "csharp"` and no `codebaseName`. `get_chunk_content`, `get_codebase_stats`
+  and the name filter read a registry loaded when the MCP server started, which predates the two newer indexes, so they
+  answer "not found" until the server is restarted. The `plugin` index is of code this fork deleted
   and the `hs_game_bot` index holds real match logs: search neither. A first scan can report every file dropped
   with zero chunks; run `update_codebase_scan` again.
