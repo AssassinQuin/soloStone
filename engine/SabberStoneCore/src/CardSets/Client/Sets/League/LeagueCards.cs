@@ -284,6 +284,29 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(PortalmancerSkyla.DbfId, "WORK_063", PortalmancerSkyla.Configure);
             register(TaethelanBloodwatcher.DbfId, "WW_430", TaethelanBloodwatcher.Configure);
             register(Ignite.DbfId, "SW_110", Ignite.Configure);
+
+            // 战士（第 2 批）。
+            register(BloodsailDeckhand.DbfId, "CS3_008", BloodsailDeckhand.Configure);
+            register(BloodsailDeckhand.EnchantDbfId, BloodsailDeckhand.EnchantId, BloodsailDeckhand.ConfigureEnchant);
+            register(RoaringApplause.DbfId, "ETC_372", RoaringApplause.Configure);
+            register(CorsairCache.DbfId, "BT_124", CorsairCache.Configure);
+            register(CorsairCache.EnchantDbfId, CorsairCache.EnchantId, CorsairCache.ConfigureEnchant);
+            register(CallToTheStand.DbfId, "MAW_027", CallToTheStand.Configure);
+            register(SnowedIn.DbfId, "AV_322", SnowedIn.Configure);
+            register(AnimaExtractor.DbfId, "REV_332", AnimaExtractor.Configure);
+            register(AnimaExtractor.EnchantDbfId, AnimaExtractor.EnchantId, AnimaExtractor.ConfigureEnchant);
+            register(Provoke.DbfId, "SW_023", Provoke.Configure);
+            register(FrozenBuckler.DbfId, "AV_109", FrozenBuckler.Configure);
+            register(HarborScamp.DbfId, "SW_029", HarborScamp.Configure);
+            register(OdynPrimeDesignate.DbfId, "TTN_811", OdynPrimeDesignate.Configure);
+            register(OdynPrimeDesignate.EnchantDbfId, OdynPrimeDesignate.EnchantId, OdynPrimeDesignate.ConfigureEnchant);
+            register(BackstageBouncer.DbfId, "JAM_014", BackstageBouncer.Configure);
+            register(JamSession.DbfId, "JAM_013", JamSession.Configure);
+            register(JamSession.EnchantDbfId, JamSession.EnchantId, JamSession.ConfigureEnchant);
+            register(Rokara.DbfId, "BAR_847", Rokara.Configure);
+            register(Rokara.EnchantDbfId, Rokara.EnchantId, Rokara.ConfigureEnchant);
+            register(BlackrockNRoll.DbfId, "ETC_417", BlackrockNRoll.Configure);
+            register(BlackrockNRoll.EnchantDbfId, BlackrockNRoll.EnchantId, BlackrockNRoll.ConfigureEnchant);
         }
     }
 }

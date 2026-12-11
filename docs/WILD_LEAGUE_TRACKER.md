@@ -76,7 +76,7 @@
 
 ## 2. 现状（2026-12-10）
 
-**现在在哪**：野猪术整套牌在引擎里能打了（T2 完成），模拟器能自动打完野猪术内战。M3 补卡按批次进行中：2026-12-10 战士第 1 批的 16 张有了行为（见下面“战士第 1 批”）。引擎对不对，现在靠两件事把关：9 个联赛 proof 全过（多了照重放记录逐步比对的 `league-replay` 和这一批的 `league-warrior-1`）；负责人的真实对局日志已经能整理成匿名的重放记录，引擎照着重放的程序在做。下一步是 T6，野猪术和其他主流狂野卡组的模拟对抗，也就是负责人 2026-12-09 定的本轮最终目标。
+**现在在哪**：野猪术整套牌在引擎里能打了（T2 完成），模拟器能自动打完野猪术内战。M3 补卡按批次进行中：2026-12-10 战士第 1 批的 16 张、2026-12-11 战士第 2 批的 14 张（铁匠锤跳过，见下面“战士第 2 批”）有了行为。引擎对不对，现在靠两件事把关：10 个联赛 proof 全过（多了照重放记录逐步比对的 `league-replay`、`league-warrior-1` 和 `league-warrior-2`）；负责人的真实对局日志已经能整理成匿名的重放记录，引擎照着重放的程序在做。下一步是 T6，野猪术和其他主流狂野卡组的模拟对抗，也就是负责人 2026-12-09 定的本轮最终目标。
 
 **战士第 1 批（2026-12-10，M3 补卡批次 07-warrior-1）**
 
@@ -86,6 +86,10 @@
 **法师批（2026-12-10，M3 补卡批次 15-mage，泳道 6）**
 
 清单 30 张：27 张的行为照文本写进 `Sets/League/`（26 个新文件，登记在 `LeagueCards.cs`；初始之火 `SW_108` 复用上游 CORE 已有脚本），两个跳过，`ULD_726` 已在别的批次做完。写的 27 张：瓦尔登·晨拥（`BAR_748`，已冻结的敌方随从改吃 4 点）、寻物解谜（`TOY_037`，奥秘发现置 1 费）、倒带（`ETC_532`，发现本局施放过的法术）、吉安娜的礼物（`GIFT_02`，发现一张临时的寒冰箭/奥术智慧/火球术）、买一冻一（`MIS_302`，冻结并召唤被冻结的复制）、广阔智慧（`RLK_546`，两次发现费用 (3) 以下的法术并互换费用）、棱光元素（`RLK_547`，发现任意职业法术减 1 费）、诺甘农的智慧（`TTN_085`，按施放过的派系种数减费）、求知造物（`TTN_478`，1 加派系种数的全体伤害）、顺水漂流（`VAC_428`，敌冻友加法强）、潮汐之池（`VAC_522`，地标发现 (3) 费以下法术、己方施放后重开）、灰贤鹦鹉（`DED_515`，重放上一个 (6) 费以上法术）、野火（`BAR_546`，英雄技能伤害可叠）、唤醒（`BT_006`，填满临时法师法术）、能量之泉（`BT_021`，牌库无随从留全部三张）、盛装歌手（`JAM_001`，回合结束抽奥秘）、火热促销（`SW_107`）、益智大师卡德加（`TOY_373`，0/6 智慧之球回合结束施放）、星空投影球（`TOY_378`，按费用各重放一个）、指挥官西瓦拉（`TSC_087`，置回在手时施放的三个法术）、银樽海韵（`VAC_520`，2 点分两下、酒杯链）、海潮之王泰德（`VAC_524`，双方法术 5 费到下个回合结束）、浪潮涌起（`VAC_953`，没死随从再打一次）、传送门操控师斯奇拉（`WORK_063`，互换手牌最贵最便宜法术费用）、泰瑟兰·血望者（`WW_430`，套牌之外的牌减 4 费）、点燃（`SW_110`，洗入一张更强点燃）。衍生 7 个进 `facts/league/tokens.txt`（`BAR_546e`、`TOY_373t`、`VAC_520t`、`VAC_520t2`、`VAC_524e`、`VAC_524e2`、`VAC_428e`），联赛定义从 419 张到 426 张。跳过的两张：异议（`MAW_006`）缺「反制随从打出」的引擎机制（`CANT_PLAY` 只在法术结算里检查，随从打出没有反制口）；脱罪力证（`REV_504`）缺「英雄每次只受 1 点伤害」的上限挂钩（`CombatRules.CapHeroDamage` 是写死单卡的特例）。近似的假设（都写成注释）：泰瑟兰的费用下限引擎没有挂钩，只对牌面费用不小于 5 的生成牌减费（不然 0 费回响牌让贪心自对弈死循环）；火热促销的可交易在引擎里没有换牌动作，只有伤害部分生效；智慧之球「有用的法师法术」用固定清单（奥术智慧、奥术爆炸、火球、寒冰箭）；灰贤鹦鹉和投影球重放时按文本「尽可能以敌人为目标」给敌方候选，原目标记录里没有；投影球重放出去的球不再继续重放（真实对局由服务器在循环过深时终止）。proof 是 `LeagueMageProof.cs`（`league-mage`）：每张卡按文本钉数值、目标、触发时机，外加这一批加填充牌的冒烟牌表 40 局贪心对贪心，每步查不变量、每张至少打出一次。
+
+**战士第 2 批（2026-12-11，M3 补卡批次 08-warrior-2）**
+
+14 张战士卡的行为照文本写进 `Sets/League/`（14 个新文件，登记在 `LeagueCards.cs`）：血帆桨手（`CS3_008`，下一张武器减 1 费，打出武器即用掉）、掌声雷动（`ETC_372`，抽一张，每控制一种不同类型的随从多抽一张，照卡牌维基改过的文本按“类型数”算）、海盗藏品（`BT_124`，抽一张武器给它 +1/+1）、传唤出庭（`MAW_027`，对手从手牌随机召唤一个随从）、冰雪围困（`AV_322`，消灭受伤随从并冻结全场其他随从）、心能提取者（`REV_332`，友方随从每次受伤给一张手牌随从 +1/+1）、挑衅（`SW_023`，能攻击的敌方随从逐个强制攻击选中的友方随从）、凝冰护盾（`AV_109`，得 10 点护甲，下个回合开始掉 5 点）、港口匪徒（`SW_029`，抽一张海盗）、首席管理官奥丁（`TTN_811`，本局对战的剩余时间内英雄每次得护甲当回合得等量攻击力）、后台保镖（`JAM_014`，把一个友方随从变形成 4/5 嘲讽的本随从复制）、即兴演奏（`JAM_013`，目标 +3/+3，其余随从吃 1 点（吃法强），过载 1）、洛卡拉（`BAR_847`，友方随从攻击并存活后攻击者 +1/+1）、黑石摇滚（`ETC_417`，牌库里的随从牌获得等同费用的攻击力和生命值）。衍生七个附魔进 `facts/league/tokens.txt`（CS3_008e、BT_124e、REV_332e、TTN_811e、JAM_013e、BAR_847e、ETC_417e；卡表里的 TTN_811e1 只是展示附魔，没有用），联赛定义从 419 张到 426 张。跳过一张：铁匠锤（`DED_527`，“在你交易此牌后，获得+2耐久度”——引擎的交易动作不发任何触发也不进卡牌行为，没有挂点，需要引擎级的交易触发才能写）。近似一处：挑衅用的是引擎的强制攻击块，块本身不打掉攻击者的攻击次数（IsForced 惯例），伤害和反击都照常。奥丁的当回合攻击力直接走 Character.AttackDamage 属性并在回合结束清零（引擎对英雄的 AuraEffects.ATK 索引器恒读 0，附魔的 Enchant 通道对英雄不可见）；获得和清掉时都把武器那份从基础攻击里摘出去（回合结束触发发出时结束方还是 CurrentPlayer，读数含武器，不摘会把武器攻击永久写进基础值——评审 2026-12-11 指出后修正，proof 加了带奥金斧的用例）。proof 是 `LeagueWarrior2Proof.cs`（`league-warrior-2`）：每张卡按文本钉数值、目标、触发时机，外加 40 局冒烟牌表贪心对贪心（这一批每张至少打出一次），每步查不变量。
 
 **2026-12-09 删减仓库**：入库文件从 5032 个减到 1964 个。留下 `engine/`、`facts/violet-hold-2026-09.json`、`facts/league/`、`data/league/`、`tools/league/` 和 `tools/gen_league_facts.py`、`tests/league-tools/`、本文件和三份计划。三个联赛 proof 搬进只引用引擎的 `tests/league/`（`LeagueProof` 工程）。没有上游套件、golden、CI 和发布扫描了：改引擎只有联赛 proof 把关，仓库的硬规则靠人守。下面的记录里凡是提到 `tests/run.py`、`engine-proof` 整套、仓库扫描的，都是删减之前的做法。删减之后新加的是 `sim/league/`（联赛模拟器）和 `tools/league/replay_from_log.py`（重放记录生成器）。
 
@@ -139,20 +143,23 @@
 
 计划任务 6 第 4 步要核对“补进池的从 1913 张变成 1922 张”，现在是 1921 张。差的一张是 `Story_09_RitualofDoom`：它在卡表里不是可收集的（`facts/league/wild.json` 里标签 321 是 0），进池规则要求可收集（`engine/SabberStoneCore/src/Loader/LeaguePools.cs`），所以九张有了行为的新卡里它不进池。这是对着规则和卡牌定义读出来的，没有另外写程序验证。
 
-**联赛 proof（2026-12-10 全过，现在是 9 个）**
+**联赛 proof（战士第 2 批做完时 10 个）**
 
 `dotnet run -c Release --project tests/league/LeagueProof.csproj` 的最后一行是 `PASS 9 league proofs`（原来是 7 个，2026-12-10 多了下面前两条）。各组报的内容：
 **8 个联赛 proof（2026-12-10 全过）**
 `dotnet run -c Release --project tests/league/LeagueProof.csproj` 的最后一行是 `PASS 9 league proofs`（原来是 7 个，2026-12-10 多了圣骑士批和法师批的 `league-paladin`、`league-mage`）。各组报的内容：
 
 `dotnet run -c Release --project tests/league/LeagueProof.csproj` 的最后一行是 `PASS 8 league proofs`。各组报的内容：
+`dotnet run -c Release --project tests/league/LeagueProof.csproj` 的最后一行是 `PASS 10 league proofs`（泳道分支上；原来 7 个，2026-12-10 多了前两条，2026-12-11 多了 `league-warrior-2`）。各组报的内容：
 
 - `league-replay`（照重放记录回放的任务加的）：引擎对局写成的记录逐动作重放，每一步可见状态都对上、赢家对上；损坏的记录在正确的步上报错不抛异常。
 - `league-warrior-1`：见上面“战士第 1 批”。
+- `league-warrior-2`：见上面“战士第 2 批”。
 - `league-cards`：黑暗契约联赛回 8、普通回 4；末日仪式、古尔丹之手、飞翼焊装、炉底燃料、灾祸、灵魂档案（`BOT_568`，抽到的牌回合结束时弃掉）。
 - `league-elwynn-boar`：己方死够 10 只野猪装上 15/3 的锯齿符文剑；英雄攻击一次清空对面的法力；计数过一次模拟克隆还在，也不串到对面。
 - `league-facts`：419 张联赛卡在注册表里、不进任何池；41 张校正只在联赛对局里生效。
 - `league-facts`：430 张联赛卡在注册表里、不进任何池；41 张校正只在联赛对局里生效。
+- `league-facts`：426 张联赛卡在注册表里、不进任何池；41 张校正只在联赛对局里生效。
 - `league-finley-domino`：芬利用手牌换牌库底；多米诺效应 2、3、4 连下去，方向由玩家选。
 - `league-fracking-viscidus`：见下面“液压压裂的结算”。
 - `league-pool`：1139 个标准成员、2029 个过去成员，其中 1921 张是补进来的有行为的狂野卡；不开开关的普通对局不变。
@@ -238,7 +245,8 @@
 | 引擎加载联赛卡 | `engine/SabberStoneCore/src/Loader/LeagueFacts.cs`、`Loader/MatchDefinitions.cs`、`GameConfig.WildLeague`、`tests/league/LeagueFactsProof.cs` | 完成（T1，2026-12-09）：415 张新卡在注册表里，不进任何池；41 张校正卡只在 `WildLeague = true` 的对局里生效。行为登记在 T2 做完（第 8 节 M2） |
 | 狂野随机池和发现池 | `engine/SabberStoneCore/src/Loader/LeaguePools.cs`、`OfflinePoolManifest.League`、`tests/league/LeaguePoolProof.cs` | 完成（T1b，2026-12-09）：联赛对局里随机和发现出整个狂野池；T1b 时补了 1913 张有行为的狂野卡，现在补 1921 张；不开开关的对局不变 |
 | 野猪术的 9 张卡、2 个衍生和 3 张效果变了的旧卡的行为 | `engine/SabberStoneCore/src/CardSets/Client/Sets/League/`（14 个文件）；`tests/league/LeagueCardsProof.cs`、`LeagueViscidusProof.cs`、`LeagueFinleyDominoProof.cs`、`LeagueElwynnBoarProof.cs` | 完成（T2，2026-12-09 到 12-10） |
-| 战士第 1 批 16 张卡的行为（M3 补卡批次 07-warrior-1） | `engine/SabberStoneCore/src/CardSets/Client/Sets/League/`（16 个新文件，登记在 `LeagueCards.cs`）；`tests/league/LeagueWarrior1Proof.cs` | 完成（2026-12-10，见上面“战士第 1 批”；其他批次的卡还在补） |
+| 战士第 1 批 16 张卡的行为（M3 补卡批次 07-warrior-1） | `engine/SabberStoneCore/src/CardSets/Client/Sets/League/`（16 个新文件，登记在 `LeagueCards.cs`）；`tests/league/LeagueWarrior1Proof.cs` | 完成（2026-12-10，见上面“战士第 1 批”） |
+| 战士第 2 批 14 张卡的行为（M3 补卡批次 08-warrior-2；DED_527 跳过） | `engine/SabberStoneCore/src/CardSets/Client/Sets/League/`（14 个新文件，登记在 `LeagueCards.cs`）；`tests/league/LeagueWarrior2Proof.cs` | 完成（2026-12-11，见上面“战士第 2 批”；其他批次的卡还在补） |
 | 联赛模拟器 | `sim/league/`（`LeagueSim.csproj`、`Decks.cs`、`Policies.cs`、`Runner.cs`、`CommandLine.cs`、`Program.cs`） | 能用（2026-12-09）：野猪术内战，贪心和随机两种策略，每步之后可以查不变量；`league-selfplay` proof 钉着底线 |
 | 覆盖量具（查对手池每张卡引擎有没有实现） | `tools/league/coverage/` | 能用了（T0，2026-12-09）：读 schema 2 的 `hero_ids`、`sideboard` 和近似原型的 `card_ids`，缺卡清单按卡牌 ID。在本仓库的对手池上复测，数字与第 3 节一致。第 3 节的缺卡数字是补卡之前量的，之后没有重跑 |
 | 重放记录生成器：读 Power.log，出匿名的重放记录，给引擎照着重放、逐步比对 | `tools/league/replay_from_log.py`、`tests/league-tools/test_replay_from_log.py` | 能用（2026-12-10）：合成日志上 15 个用例通过；负责人本机的真实对局已经生成了记录（上面“日志校验”）。引擎那边的重放器还没有进仓库 |

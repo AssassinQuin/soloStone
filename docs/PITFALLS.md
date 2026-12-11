@@ -20,6 +20,17 @@ these kinds.
   ongoing-effect removal, the hand-aura `DeApply` and the burn and reveal bookkeeping of `Generic.AddHandPhase`. *Rule:*
   move, swap, transform and choose through `SwapRules` and `Generic.*`. *Check:* test with a card that has a trigger; the
   coin has none, so the proof passed.
+- **The hero's attack does not live in its tags.** Odyn, Prime Designate (batch 08, 2026-12-11) first gave the hero
+  its armor-turned-attack through an enchant `Enchant` (`Effect(GameTag.ATK, ADD, n)`), then through
+  `Effect.ApplyAuraTo`. Both are invisible or wrong on a hero: `Character.AttackDamage` reads
+  `(_modifiedATK ?? Card.ATK) + AuraEffects.ATK`, and `AuraEffects`' indexer returns a constant 0 for ATK on anything
+  that is not a minion or a weapon, so `ApplyAuraTo`'s `+=` becomes a set-to-value on a hero and each gain wiped the
+  previous ones. *Rule:* write the hero's attack through the `AttackDamage` property (it keeps `_modifiedATK`), subtract
+  the weapon's attack first on the owner's own turn (the getter adds the weapon on top and it would be counted twice),
+  and undo the turn's total at the end of the turn from a marker on the enchantment — the undo reads the same getter, so
+  it must strip the weapon part as well, or the weapon's attack is baked into the base and drifts every turn (caught in
+  review of this batch: the first version reset only `- given`). *Check:* prove two armor gains in
+  one turn stack (5 then 3 must read 8) and the attack is gone after the turn ends.
 - **Transform by printed cost.** Devolving Missiles (batch 05) used `Card.Cost`. Hearthstone transforms a minion by its
   current cost. *Check:* prove it on a minion whose cost was changed.
 - **An effect the text ties to the battlecry, written as an aura that is on from entry.** Boompistol Bully (batch 05)
@@ -47,6 +58,13 @@ these kinds.
   assertion. Such a proof passes when the wiring is wrong. *Rule:* each card gets an assertion that fails if its numbers,
   target or timing are wrong. *Check:* before committing, confirm every ID of the batch appears in the proof outside the
   batch array.
+- **A dealt starting hand is longer than the list you pass.** `GameConfig.Player1StartingHand` seeds the hand, the
+  game still deals its opening and turn-1 draws from the deck on top (batch 08, 2026-12-11). A proof that asserts hand
+  contents after a plain `NewGame(hand1: ...)` sees those extra cards and a "random pick from hand" is not pinned to the
+  card you meant. *Rule:* when the hand matters, call `LeagueCardsProof.SetHand(game, player, ...)` (it moves the dealt
+  cards away) and empty the deck with `DeckOfOnly` before acting; pad the deck with a single card type when a random
+  choice must be deterministic (the coin the second player gets is a spell — assert "no minion in hand", not exact
+  hand contents). *Check:* the first failing assertion of that shape names an unexpected card id in the message.
 - **Pick test cards that can fail.** A proof built on the coin cannot see trigger, aura or hand-phase mistakes (Magatha
   above).
 - **A brief can be wrong.** The Fracking brief (2026-12-10) said "lose 2 health"; fatigue takes 1 + 2 = 3. The agent
@@ -74,15 +92,18 @@ these kinds.
   batch; where both exist, keep main's version.
 - **Registering the same dbfId twice breaks the whole card table (2026-12-11).** The neutral-1 batch redid `DRG_056` in
   `Sets/League/ParachuteBrigand.cs` and registered it a second time in `LeagueCards.cs`, while main already registered
-  the same dbfId 55401 in `Sets/DRG/DragonsCards.cs`. `EffectModules` keeps ONE shared dictionary for every module
+  the same dbfId 55401 in `Sets/DRG/DragonsCards.cs` (registered there by main's M3 first batch). `EffectModules` keeps
+  ONE shared dictionary for every module
   (`Modules`, applied per `RegisterModule`), so the second `Add` threw inside the `Cards` type initializer, and every
   league proof reported only `FAIL …: The type initializer for 'SabberStoneCore.Model.Cards' threw an exception.` —
   `GroupProofs` prints `Message`, the inner exception (`duplicate key 55401`) stays hidden until a throwaway probe
-  prints `ex.ToString()`. *Rule:* one dbfId, one registration. When two implementations of one card collide, keep the
-  one the proofs pass with and run the FULL suite before deciding — the older registration is not automatically the
-  better one: with only the 2026-12-10 `Sets/DRG` version registered, `DRG_056` still passed its own single-pirate-play
-  proof but failed the neutral-1 batch's committed scenario (play a non-Pirate, then a Pirate in the same turn — after
-  a first play of the turn its trigger no longer summons), while the `Sets/League` version passed all 25 proofs.
+  prints `ex.ToString()`. *Rule:* one dbfId, one registration; a card that already has behaviour in an upstream set
+  module (`Sets/DRG/`, `Sets/ULDUM/` and friends) is not redone in `Sets/League/`. When two implementations of one card
+  collide, keep the one the proofs pass with and run the FULL suite before deciding — the older registration is not
+  automatically the better one: with only the 2026-12-10 `Sets/DRG` version registered, `DRG_056` still passed its own
+  single-pirate-play proof but failed the neutral-1 batch's committed scenario (play a non-Pirate, then a Pirate in the
+  same turn — after a first play of the turn its trigger no longer summons), while the `Sets/League` version passed all
+  25 proofs.
   *Check:* before registering, grep `Sets/` for the card ID; a proof scenario that plays one card does not cover a
   scenario that plays two — both exist in the suite; when a FAIL names a type initializer, do not guess — print the
   inner exception with a probe.
