@@ -72,6 +72,20 @@ these kinds.
 - Nine cards of the batch lists were already done on 2026-12-10 by another session (`DRG_024`, `DRG_056`, `DRG_071`,
   `DRG_082`, `DRG_204`, `ULD_156`, `ULD_286`, `ULD_717`, `ULD_726`). Fetch and look at `origin/main` before starting a
   batch; where both exist, keep main's version.
+- **Registering the same dbfId twice breaks the whole card table (2026-12-11).** The neutral-1 batch redid `DRG_056` in
+  `Sets/League/ParachuteBrigand.cs` and registered it a second time in `LeagueCards.cs`, while main already registered
+  the same dbfId 55401 in `Sets/DRG/DragonsCards.cs`. `EffectModules` keeps ONE shared dictionary for every module
+  (`Modules`, applied per `RegisterModule`), so the second `Add` threw inside the `Cards` type initializer, and every
+  league proof reported only `FAIL …: The type initializer for 'SabberStoneCore.Model.Cards' threw an exception.` —
+  `GroupProofs` prints `Message`, the inner exception (`duplicate key 55401`) stays hidden until a throwaway probe
+  prints `ex.ToString()`. *Rule:* one dbfId, one registration. When two implementations of one card collide, keep the
+  one the proofs pass with and run the FULL suite before deciding — the older registration is not automatically the
+  better one: with only the 2026-12-10 `Sets/DRG` version registered, `DRG_056` still passed its own single-pirate-play
+  proof but failed the neutral-1 batch's committed scenario (play a non-Pirate, then a Pirate in the same turn — after
+  a first play of the turn its trigger no longer summons), while the `Sets/League` version passed all 25 proofs.
+  *Check:* before registering, grep `Sets/` for the card ID; a proof scenario that plays one card does not cover a
+  scenario that plays two — both exist in the suite; when a FAIL names a type initializer, do not guess — print the
+  inner exception with a probe.
 - Disclose an approximation where the next person can find it: a `// 近似：` comment at the code and a line in the
   report, so that a fidelity list can be assembled with one grep.
 
