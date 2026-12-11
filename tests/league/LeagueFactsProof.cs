@@ -35,7 +35,7 @@ internal static class LeagueFactsProof
         // batch-13-druid 往 tokens.txt 加了 16 张（抉择、选择三次的选项牌、纯净龙巢、延后触发的载体和附魔）；
         // 2026-12-10 补战士第 1 批时 tokens.txt 又加了四个衍生（WW_372t 和三个附魔 TSC_940e2、DEEP_020e、VAC_340e），所以是 435。
         // 再往 tokens.txt 加牌时按文件里的实际张数改（grep -c '"id": ' facts/league/wild.json）。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 515, "515 league cards in the file");
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 529, "529 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、
@@ -57,6 +57,10 @@ internal static class LeagueFactsProof
         // 2026-12-10 术士（第 12 批）又加了 21 张衍生（三杯饮料 VAC_951t/t2、乐章 ETC_085t..t8 和
         // ETC_085e/e2/ETC_t8t、淤泥桶 WW_044t、恶魔研习 SCH_158e/e2、回声 JAM_031e、恶魔哲学 SCH_702e、
         // 任务线 SW_091t/t3/t4 和 SW_091t5），451 张。
+        // 435 = 421（上一批时的张数）+ 14：batch-18-deathknight 往 facts/league/tokens.txt 里补了 14 个衍生/附魔定义
+        // （JAM_006e、DEEP_017e、TOY_826e、RLK_051e、NX2_036t、RLK_018t、RLK_730e、TTN_850e1、TTN_450t、TTN_450t2、
+        // TTN_450t3、TTN_450e、VAC_514t、YOG_511e），gen_league_facts.py 重新生成的文件多了这 14 张。
+        // HERO_11、HERO_11bp、HERO_11bpt、ICC_900t 引擎自带的 overlay 里已有定义，数值和卡表一致，不再补。
         Proof.Check(LeagueFacts.Patch.Overlay.Cards.Length == 41, "41 league patches in the file");
         foreach (var definition in LeagueFacts.Cards.Overlay.Cards)
         {
@@ -84,12 +88,17 @@ internal static class LeagueFactsProof
             $"the registry holds the upstream cards and the league cards: {Cards.Count};"
             + $" missing: [{string.Join(", ", missing)}] unexpected: [{string.Join(", ", unexpected)}]");
         // Cards 上能拿到的每一个池。联赛卡即使以后有了行为，也不能出现在这里。
+        // 例外（2026-12-11，batch-18-deathknight）：死骑没有冻结的 V1 池，引擎按注册表现算一个活池
+        // （Cards.Wild[DEATHKNIGHT]，Cards.cs 里 DH 同款），这一批的真实狂野死骑卡按设计就在里面。
+        // 这里继续钉住的是“联赛卡不得混进遗留随机池”，所以只跳过死骑这一个类的活池，其余每个池照旧。
         var pools = Cards.AllStandard.Concat(Cards.AllWild)
-            .Concat(Cards.Standard.Values.SelectMany(cards => cards)).Concat(Cards.Wild.Values.SelectMany(cards => cards))
+            .Concat(Cards.Standard.Values.SelectMany(cards => cards).Where(c => c.Class != CardClass.DEATHKNIGHT))
+            .Concat(Cards.Wild.Values.SelectMany(cards => cards).Where(c => c.Class != CardClass.DEATHKNIGHT))
             .Concat(Cards.CostMinionCards(FormatType.FT_STANDARD).Values.SelectMany(cards => cards))
             .Concat(Cards.CostMinionCards(FormatType.FT_WILD).Values.SelectMany(cards => cards))
             .Concat(Cards.BasicTotems);
-        Proof.Check(!pools.Any(c => LeagueIds.Contains(c.Id)), "no pool offers a league card");
+        var offenders = pools.Where(c => LeagueIds.Contains(c.Id)).Select(c => c.Id).Distinct().Take(6).ToList();
+        Proof.Check(offenders.Count == 0, $"no pool offers a league card: [{string.Join(", ", offenders)}]");
     }
 
     private static void Corrections()

@@ -41,9 +41,14 @@ internal static class LeaguePoolProof
         var pinned = installed.Standard.Concat(installed.Past).ToArray();
         var identities = pinned.Select(m => CardIdentity.OfDbf(m.DbfId)).ToHashSet();
         var ids = pinned.Select(m => m.CardId).ToHashSet(StringComparer.Ordinal);
-        return Cards.All.Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO
+        // 补进来的卡之间同样按身份去重（2026-12-11，batch-18-deathknight）：同一张卡的两个版本留资产编号小的。
+        var chosen = new List<string>();
+        foreach (Card c in Cards.All.Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO
                 && !c.Tags.ContainsKey(GameTag.QUEST) && !identities.Contains(c.Identity) && !ids.Contains(c.Id))
-            .OrderBy(c => c.AssetId).Select(c => c.Id).ToArray();
+            .OrderBy(c => c.AssetId))
+            if (identities.Add(c.Identity))
+                chosen.Add(c.Id);
+        return chosen.ToArray();
     }
 
     private static void Manifest()
@@ -58,7 +63,9 @@ internal static class LeaguePoolProof
         var expected = Extras();
         Check(extras.SequenceEqual(expected), $"the league adds exactly the implemented Wild cards: {extras.Length} vs {expected.Length};"
             + $" only in the pool: [{string.Join(", ", extras.Except(expected).Take(6))}] missing: [{string.Join(", ", expected.Except(extras).Take(6))}]");
-        Check(extras.Select(id => Cards.FromId(id).Identity).Distinct().Count() == extras.Length, "no two added cards are printings of one card");
+        var clash = extras.GroupBy(id => Cards.FromId(id).Identity).Where(g => g.Count() > 1)
+            .Select(g => string.Join("=", g)).ToList();
+        Check(clash.Count == 0, $"no two added cards are printings of one card: [{string.Join("; ", clash.Take(6))}]");
         foreach (string id in new[] { "FP1_002", "LOOT_017", "LOOT_417", "AT_063", "FP1_025", "CS2_103", "ULD_003", "TIME_005" })
             Check(extras.Contains(id), "an implemented Wild card joins the pool: " + id);
         var memberIds = league.Standard.Concat(league.Past).Select(m => m.CardId).ToHashSet(StringComparer.Ordinal);

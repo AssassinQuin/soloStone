@@ -199,6 +199,11 @@
 
 清单 `.superpowers/survey/batch-11-rogue.tsv` 的 26 张卡里 25 张写了行为（`Sets/League/` 下 25 个新文件，`LeagueCards.cs` 登记）；`ULD_286` 死亡之影已有自带行为，不在这批做，这批也不对它断言。`facts/league/tokens.txt` 补了 6 个衍生和附魔定义（`ETC_076t`、`WC_016e`、`WC_016e2`、`REV_939e`、`TID_078e`、`TTN_726e`），联赛卡牌定义从 415 张变成 421 张。近似版两张：`DED_004` 黑水弯刀只做了可交易（引擎没有交易触发，交易后的减费做不了），`TTN_726` 焦油飞溅只管结算时已经在战场上的随从。新 proof 是 `tests/league/LeagueRogueProof.cs`（`league-rogue`）：每张卡按文本钉数值、目标和触发时机，末尾 40 局冒烟局。这批还查明两条引擎的规矩，记在这里：出牌的派发里 PowerTask 是 `DecisionSpellTask` 时不看 `ComboTask`（TSC_916 垂钓时光的连击因此走 `LeagueChoices` 的现有实体选择）；`Zone.Add` 不把实体从上一个区域挪走（SCH_305 秘密通道的换回要先 `RemoveFromZone` 再洗回牌库）。
 
+**batch-18 死亡骑士补卡（2026-12-11）**
+
+清单 `.superpowers/survey/batch-18-deathknight.tsv` 的 21 张卡都写了行为（`Sets/League/Deathknight.cs` 一个文件，一卡一个类，`LeagueCards.cs` 登记）。`facts/league/tokens.txt` 补了 14 个衍生和附魔定义（JAM_006e、DEEP_017e、TOY_826e、RLK_051e、NX2_036t、RLK_018t、RLK_730e、TTN_850e1、TTN_450t、TTN_450t2、TTN_450t3、TTN_450e、VAC_514t、YOG_511e），联赛卡牌定义从 421 张变成 435 张；HERO_11、HERO_11bp、HERO_11bpt、ICC_900t 引擎自带的 overlay 里已有，不再补。残骸走引擎现成的 CorpseRules，残骸类检查在对局里开 EnableCorpses（模拟器的 Runner 没开，死骑卡组进模拟器时花残骸的那段会照「没有残骸」走，后续要开再说）。近似/口径记录：NX2_036t 构造区的召唤物数值跟卡表定义是 5/5，卡面文本写 4/5（以定义为准）；TTN_450t2 邪恶疫病召唤的 2/2 亡灵在卡表里没有对应的衍生牌，用同数值的 ICC_900t 食尸鬼顶替；TOY_823 彩虹裁缝的「开局的套牌」按战吼结算时自己掌握的牌（牌库、手牌、战场、墓地、暂离区）判断符文；RLK_730 血液沸腾的吸血按感染时实际打掉的伤害结算（致命伤只算到死）。HERO_11bp 食尸鬼冲锋、HERO_11bpt 食尸鬼是引擎里已有的登记（ClassHeroes、TowerofGhouls），这批不重复登记。新 proof 是 `tests/league/LeagueDeathknightProof.cs`（`league-deathknight`）：每张卡按文本钉数值、目标和触发时机，末尾 40 局冒烟局。
+
+
 **模拟器 `sim/league`（2026-12-09 提交）**
 
 - 工程只引用引擎、只走引擎公开的接口（`sim/league/LeagueSim.csproj`）：`DeckList`（一副牌表）、`IPolicy`（做决定的策略，有 `GreedyPolicy` 和 `RandomPolicy`，`Policies.Create` 按名字建）、`Runner`（`NewGame`、`Legal`、`Act`、`Play`，和每一步之后查的 `Invariants`）、`CommandLine`。接口和命令行见第 6 节。

@@ -360,6 +360,46 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(EntitledCustomer.DbfId, "SW_089", EntitledCustomer.Configure);
             register(TableFlip.DbfId, "TOY_883", TableFlip.Configure);
             register(ImployeeOfTheMonth.DbfId, "WORK_009", ImployeeOfTheMonth.Configure);
+            // 死亡骑士这一批（batch-18-deathknight）。残骸相关的卡在对局里要 EnableCorpses = true 才有残骸。
+            register(ColdFeet.DbfId, "JAM_006", ColdFeet.Configure);
+            register(ColdFeet.EnchantDbfId, "JAM_006e", ColdFeet.ConfigureEnchant);
+            register(MiningCasualties.DbfId, "DEEP_017", MiningCasualties.Configure);
+            register(MiningCasualties.EnchantDbfId, "DEEP_017e", MiningCasualties.ConfigureEnchant);
+            register(MiningCasualties.RecruitDbfId, MiningCasualties.RecruitId, MiningCasualties.ConfigureRecruit);   // 白银之手新兵，白板
+            // HERO_11bpt（食尸鬼）、HERO_11bp（英雄技能）、HERO_11（英雄）引擎里已有登记
+            // （ClassHeroes、TowerofGhouls），这里不重复登记。
+            register(Patchwerk.DbfId, "LEG_RLK_071", Patchwerk.Configure);
+            register(ThreadsOfDespair.DbfId, "TOY_826", ThreadsOfDespair.Configure);
+            register(ThreadsOfDespair.EnchantDbfId, "TOY_826e", ThreadsOfDespair.ConfigureEnchant);
+            register(Runeforging.DbfId, "LEG_RLK_715", Runeforging.Configure);
+            register(VampiricBlood.DbfId, "RLK_051", VampiricBlood.Configure);
+            register(VampiricBlood.EnchantDbfId, "RLK_051e", VampiricBlood.ConfigureEnchant);
+            register(ConstructQuarter.DbfId, "NX2_036", ConstructQuarter.Configure);
+            register(ConstructQuarter.TokenDbfId, "NX2_036t", ConstructQuarter.ConfigureToken);   // 突袭亡灵，白板
+            register(Buttons.DbfId, "VAC_437", Buttons.Configure);
+            register(Obliterate.DbfId, "LEG_RLK_125", Obliterate.Configure);
+            register(DeathbringerSaurfang.DbfId, "LEG_RLK_082", DeathbringerSaurfang.Configure);
+            register(PlagueStrike.DbfId, "RLK_018", PlagueStrike.Configure);
+            register(PlagueStrike.TokenDbfId, "RLK_018t", PlagueStrike.ConfigureToken);   // 突袭僵尸，白板
+            register(CorpseExplosion.DbfId, "RLK_035", CorpseExplosion.Configure);
+            register(BoneBreaker.DbfId, "RLK_516", BoneBreaker.Configure);
+            register(AlexandrosMograine.DbfId, "RLK_706", AlexandrosMograine.Configure);
+            register(BloodBoil.DbfId, "RLK_730", BloodBoil.Configure);
+            register(BloodBoil.EnchantDbfId, "RLK_730e", BloodBoil.ConfigureEnchant);
+            register(Soulstealer.DbfId, "RLK_741", Soulstealer.Configure);
+            register(RainbowSeamstress.DbfId, "TOY_823", RainbowSeamstress.Configure);
+            register(Helya.DbfId, "TTN_850", Helya.Configure);
+            register(Helya.EnchantDbfId, "TTN_850e1", Helya.ConfigureEnchant);
+            register(Plagues.BloodDbfId, "TTN_450t", Plagues.ConfigureBlood);
+            register(Plagues.UnholyDbfId, "TTN_450t2", Plagues.ConfigureUnholy);
+            register(Plagues.FrostDbfId, "TTN_450t3", Plagues.ConfigureFrost);
+            register(Plagues.FrostEnchantDbfId, "TTN_450e", Plagues.ConfigureFrostEnchant);
+            register(Plagues.GhoulDbfId, "ICC_900t", Plagues.ConfigureGhoul);   // 2/2 亡灵食尸鬼，白板
+            register(DreadhoundHandler.DbfId, "VAC_514", DreadhoundHandler.Configure);
+            register(DreadhoundHandler.TokenDbfId, "VAC_514t", DreadhoundHandler.ConfigureToken);   // 复生恐惧猎犬，白板
+            register(ReskaThePitBoss.DbfId, "WW_373", ReskaThePitBoss.Configure);
+            register(RunesOfDarkness.DbfId, "YOG_511", RunesOfDarkness.Configure);
+            register(RunesOfDarkness.EnchantDbfId, "YOG_511e", RunesOfDarkness.ConfigureEnchant);
         }
     }
 }

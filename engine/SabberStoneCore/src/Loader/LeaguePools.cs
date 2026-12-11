@@ -24,10 +24,17 @@ namespace SabberStoneCore.Loader
             var ids = new HashSet<string>(pinned.Select(m => m.CardId), StringComparer.Ordinal);
             // ExcludeFromLegacyRandomPools 在这里不当条件：它的意思是“不在冻结的老列表里”（后来才实现、或者用了离线池的卡都带着它），
             // 不是“不进池”，上游的清单里就有带这个标记的成员。
-            return Cards.All.Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO
-                    // 英雄牌和任务不进随机池：上游的清单里也没有它们。
-                    && !c.Tags.ContainsKey(GameTag.QUEST) && !identities.Contains(c.Identity) && !ids.Contains(c.Id))
-                .OrderBy(c => c.AssetId);
+            // 2026-12-11（batch-18-deathknight）：补进来的卡之间也不许出同一张卡的两个版本
+            // （RLK_706 和它的 CORE 重印都在注册表里、都有行为，谁都没被钉住过）；
+            // 按资产编号升序走，同一身份留编号最小的那一个。
+            var chosen = new List<Card>();
+            foreach (Card c in Cards.All.Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO
+                        // 英雄牌和任务不进随机池：上游的清单里也没有它们。
+                        && !c.Tags.ContainsKey(GameTag.QUEST) && !identities.Contains(c.Identity) && !ids.Contains(c.Id))
+                    .OrderBy(c => c.AssetId))
+                if (identities.Add(c.Identity))
+                    chosen.Add(c);
+            return chosen;
         }
 
         /// <summary>由已安装的清单生成联赛清单：Standard 原样（校正卡换成校正后的数值），Past 接上 <see cref="Extras"/>。</summary>
