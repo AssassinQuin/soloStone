@@ -71,9 +71,11 @@ that covers your task before you start. Step on something new: add it there in t
 - One card has one owner. Cards are handed out by card ID and a card is registered exactly once: before writing one, check
   that its ID is not registered on `origin/main` (`git grep -n -F '"<ID>"' origin/main -- engine/SabberStoneCore/src/CardSets/Client/Sets`);
   a taken card is skipped and reported. A second registration of its number stops the whole card table from loading.
-- Spend tokens on purpose. For a large file or a long command use `mcp__context-compress__execute` with `language: javascript`
-  (`fs` to read, `child_process.execFileSync` to run `git`, absolute paths) and print only the lines you need. On this host its
-  shell and python languages, `batch_execute`, `execute_file` and `index` fail, and `codebase-search` returns nothing.
+- Save tokens with the ctx MCP, and only in JavaScript. For anything longer than a few lines, before Bash or Read, use
+  `mcp__context-compress__execute` with `language: "javascript"` and print only what you need: `fs` to read a file,
+  `child_process.execFileSync("git", …)` for git, Git's `bash.exe` and the `dev.sh` wrapper (with `cwd` inside the repository) for
+  a build or a proof. Pass `intent` when the output may be long: you get section titles, then `search` for `FAIL`, `error` or `PASS`.
+  Its shell and python languages, `batch_execute`, `execute_file` and `index` fail on this host, and `codebase-search` returns nothing.
 
 ## Commits
 
