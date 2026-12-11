@@ -141,3 +141,35 @@ For whoever writes the next dynamic workflow here.
   so leave the asks of finished agents byte-identical and keep tunable constants out of ask text. An unfinished ask whose
   text did not change continues where it was.
 - GitHub reachability changes by day: try a direct fetch or push first, then the local proxy.
+
+## Why a proof fails with one line only
+
+- The runner prints `error.Message` and nothing else, so a start-up failure reads "The type initializer for
+  'SabberStoneCore.Model.Cards' threw an exception" and the cause stays hidden. *Check:* a throwaway .NET 10 file-based
+  program, `dotnet run probe.cs`, with `#:project ../engine/SabberStoneCore/SabberStoneCore.csproj`, that calls
+  `RuntimeHelpers.RunClassConstructor` on the type and prints the whole exception chain. Two agents needed it on the same
+  day; delete the probe afterwards.
+
+## What the merge step got wrong (2026-12-10)
+
+- **The script repeated a step it had asked an agent to do.** The merger was told to finish the cherry-pick itself; the
+  script then ran `cherry-pick --continue` again, read "no cherry-pick or revert in progress" as a failure and skipped the
+  gate and the push. Five finished batches were reported as dropped. *Rule:* one side finishes a cherry-pick, and "no
+  cherry-pick in progress" after the agent returned means it succeeded.
+- **A staged file blocks every later pick.** The regenerated `wild.json` stayed staged, each next pick was refused with
+  "your local changes would be overwritten by cherry-pick", and the script counted that as a conflict. *Rule:* commit a
+  generated file in the step that generates it, and tell a conflict (exit 1) from a refused pick (exit 128).
+- **Recurring conflicts belong to a script.** `LeagueCards.cs`, `tokens.txt`, `wild.json`, `LeagueFactsProof.cs` and the
+  tracker conflict on every batch. The git-ignored `resolve_union.py` next to `dev.sh` now unions the first two, regenerates
+  the facts, writes the card count, keeps both tracker sides and turns a duplicate registration into a comment, so no agent
+  is asked.
+- **A union keeps both sides of a line one side changed.** For a registration that is the same card registered twice.
+
+## The MCP tools that save tokens here
+
+- The ctx MCP first, in JavaScript only: `mcp__context-compress__execute` with `cwd` set, `intent` for long output, then
+  `search`. On this host its shell and python languages, `batch_execute`, `execute_file` and `index` fail.
+- Code is found with `codebase-search`: `search_codebases` returns the file and line range, `get_chunk_content` returns that
+  chunk. Indexes on 2026-12-11: `SoloStone_engine`, `SoloStone_proofs`, `SoloStone_sim`. The `plugin` index is of code this
+  fork deleted and the `hs_game_bot` index holds real match logs: search neither. A first scan can report every file dropped
+  with zero chunks; run `update_codebase_scan` again.
