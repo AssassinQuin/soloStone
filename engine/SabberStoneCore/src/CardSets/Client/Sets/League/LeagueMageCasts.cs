@@ -22,7 +22,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         /// <summary>
         /// 施放 <paramref name="definition"/>。<paramref name="candidateIds"/> 给目标候选（通常给敌方
-        /// 角色，实现「尽可能以敌人为目标」）；没有候选或全都不合法就空手施放。返回是否真的施放了。
+        /// 角色，实现「尽可能以敌人为目标」）。候选里挑不到合法目标、而这张法术又必须指定目标时，改在它的全部
+        /// 合法目标里挑（「尽可能」：敌人挑不了就挑得到谁是谁）；一个都没有，法术落空（引擎对自动施放的既有处理）。
+        /// 不能空手施放：用到目标的任务会拿不到目标（冰锥术取目标的相邻随从时直接抛异常，2026-12-11 冒烟局种子 17）。
+        /// 返回是否施放了。
         /// </summary>
         internal static bool Cast(Game game, Controller controller, IEntity source, Card definition,
             IEnumerable<int> candidateIds = null)
@@ -30,6 +33,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             var spell = (Spell)Entity.FromCard(controller, definition);
             var ctx = new EffectContext(game, controller.Id, source.Id, null, new TaskStack());
             int? targetId = ctx.RandomLegalTarget(spell.Id, candidateIds);
+            if (targetId == null && candidateIds != null && definition.MustHaveTargetToPlay)
+                targetId = ctx.RandomLegalTarget(spell.Id);
             Choice choiceTemp = controller.Choice;
             controller.Choice = null;
             game.TaskQueue.StartEvent();

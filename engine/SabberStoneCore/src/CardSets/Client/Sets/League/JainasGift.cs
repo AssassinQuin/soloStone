@@ -31,8 +31,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     var chosen = k.Playables?.LastOrDefault();
                     if (chosen == null) return;
                     Generic.RemoveFromZone(c, chosen);
-                    Generic.AddHandPhase(c, chosen);
+                    // 先标临时再进手牌（次序同玛法里奥的礼物）：选择挂起期间手牌可能满了，选中的牌进不了手牌就被烧掉，
+                    // 事后就不能再给它标临时（2026-12-11 冒烟局种子 29：灰贤鹦鹉重复投影球，投影球重复这张牌时抛过
+                    // “Temporary requires a hand card or an ungranted card”）。
                     TemporaryRules.Make(chosen);
+                    Generic.AddHandPhase(c, chosen);
                 })) };
         }
     }

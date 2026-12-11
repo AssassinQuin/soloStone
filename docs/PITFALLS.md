@@ -50,6 +50,22 @@ these kinds.
   tag, the card table gives questlines `QUESTLINE`, and the base card file has neither the card nor its derivatives. The
   lane reported 16 of 17 cards with the reason. That is the shape to copy: the count, the card ID, what is missing. Never
   leave a card out quietly.
+- **A spell cast outside the hand with no legal target.** The Galactic Projection Orb (batch 15, 2026-12-11) recast Cone of
+  Cold through `LeagueMageCasts.Cast`, which offered enemy characters as the only candidates. In the mage smoke game at
+  seed 17 not one of them was a legal target (the hero is not a minion), the helper cast the spell anyway, and
+  `IncludeAdjacentTask` threw "Can't obtain adjacent minions of non-minion" when it read the target. The call chain came
+  from a throwaway probe that printed the stack at the throw site. *Rule:* a spell that must have a target is never cast without one. When
+  the preferred candidates give none, choose among the card's own legal targets ("targets enemies if possible"); when
+  there is none at all, let the engine fizzle the automatic cast (`ResolveSpell` retires a spell that must have a target
+  and has no valid one). *Check:* play the recast with a minion-only spell after the enemy board is empty, once with a
+  friendly minion up and once with no minion at all (the Orb scenario in `LeagueMageProof`).
+- **Mark a card temporary before it enters the hand.** Evocation (batch 15) and Jaina's Gift called
+  `TemporaryRules.Make` after `Generic.AddHandPhase`. The hand can be full by then (the mage smoke game at seed 29:
+  Grey Sage Parrot repeated the Orb, the Orb repeated the Gift after other recasts had filled the hand), the card was
+  burnt on its way in, and `Make` threw "Temporary requires a hand card or an ungranted card". The other temporary
+  cards (Malfurion's Gift, Bloodpetal Biome, Tunnel Terror, Lady Azshara, Frantic Forger) mark first. *Rule:* `Make`
+  goes between creating the card and `AddHandPhase`. *Check:* fill the hand while the discover is pending, then
+  answer it.
 
 ## Proofs
 
@@ -74,6 +90,11 @@ these kinds.
   as errors.
 - A question many cards ask is answered by the shared helper (`BoardZone.Interactable` and its forms), not by a loop of
   the card's own.
+- **A smoke game is not a regression test.** The mage smoke game at seed 17 crashed on 2026-12-11 once the warrior-2 batch
+  was merged and passed again once the warlock batch was: random pools are built from the whole league table, so the same
+  seed plays a different game as soon as unrelated cards join it. The path above was reachable all along. *Rule:* when a
+  smoke game fails, find the path and pin it with a direct scenario in the batch's proof; a failure that goes away after
+  the next merge is still a failure.
 
 ## Facts and merging a batch
 
@@ -120,6 +141,11 @@ these kinds.
   `dotnet run -c Release --project tests/league/LeagueProof.csproj -- --<name>-only`.
 - Python runs as `python -I -B`. Printing Chinese in this console raises `UnicodeEncodeError` unless the script calls
   `sys.stdout.reconfigure(encoding="utf-8")` or writes to a file.
+- **A full sync removed nothing (2026-12-11).** `dev.sh` compared whole manifest lines, so a worktree checked out afresh
+  made every file look removed, the "too many removals" guard turned the sync into a full one, and a full one only copies.
+  Files of the tree synced before stayed in the volume: a warlock card compiled into an older tree and the build failed
+  on a method it did not have. Fixed in `dev.sh`: the removal list is the paths missing from the new list. *Rule:* a
+  build error that names a file which is not in the tree means a stale file in the volume.
 
 ## Match logs
 
@@ -185,6 +211,14 @@ For whoever writes the next dynamic workflow here.
   the facts, writes the card count, keeps both tracker sides and turns a duplicate registration into a comment, so no agent
   is asked.
 - **A union keeps both sides of a line one side changed.** For a registration that is the same card registered twice.
+- **The same failure came back through a file the script did not cover (2026-12-11).** `docs/PITFALLS.md` was added on
+  main after the lanes were cut, so each lane's copy conflicted with it (add/add). `resolve_union.py` left it alone, the
+  merger was asked, it ran `cherry-pick --continue` itself, and the warrior-2 batch was reported "cherry-pick 没能完成，
+  已撤销" while its commit sat on main with the gate and the push skipped. Its hand merge also rewrote one paragraph of
+  main's with the lane's wording. *Rule:* a document both sides changed is resolved by the script too. `union_doc`
+  keeps main's text and puts back only the paragraphs that appear in no version on main (compared by text with the line
+  breaks collapsed, so a re-wrapped old paragraph stays old; one that starts like a paragraph of main is another version of
+  it and is dropped). A report of a failed pick is checked against `git log` before anything is done again.
 
 ## The MCP tools that save tokens here
 

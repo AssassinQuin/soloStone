@@ -71,11 +71,20 @@ that covers your task before you start. Step on something new: add it there in t
 - One card has one owner. Cards are handed out by card ID and a card is registered exactly once: before writing one, check
   that its ID is not registered on `origin/main` (`git grep -n -F '"<ID>"' origin/main -- engine/SabberStoneCore/src/CardSets/Client/Sets`);
   a taken card is skipped and reported. A second registration of its number stops the whole card table from loading.
+- A spell that must have a target is never cast without one. A cast from outside the hand that prefers some targets
+  (`LeagueMageCasts.Cast`) chooses among the card's legal targets when none of the preferred ones fits, and lets the engine
+  fizzle it when there is none; a cast with a null target reaches tasks that read it and throws. Prove the recast of a
+  minion-only spell on an empty enemy board.
+- A temporary card is marked before it enters the hand (`TemporaryRules.Make` first, then `Generic.AddHandPhase`): with a
+  full hand the card is burnt on its way in and cannot be marked afterwards. Prove it with a full hand while the
+  choice is pending.
+- A smoke game is not a regression test: its random pools change whenever unrelated cards join the league table, so the same
+  seed plays a different game after the next merge. A path that failed once is pinned by a direct scenario in the proof.
 - Save tokens with the ctx MCP, and only in JavaScript. For anything longer than a few lines, before Bash or Read, use
   `mcp__context-compress__execute` with `language: "javascript"` and print only what you need: `fs` to read a file,
   `child_process.execFileSync("git", …)` for git, Git's `bash.exe` and the `dev.sh` wrapper (with `cwd` inside the repository) for
   a build or a proof. Pass `intent` when the output may be long: you get section titles, then `search` for `FAIL`, `error` or `PASS`.
-  Its shell and python languages, `batch_execute`, `execute_file` and `index` fail on this host, and `codebase-search` returns nothing.
+  Its shell and python languages, `batch_execute`, `execute_file` and `index` fail on this host.
 - Find code with `codebase-search`: `search_codebases` with `language: "csharp"` and no `codebaseName` returns the file and
   line range only; read those lines with the ctx MCP (`fs`, print the range). Do not use `get_chunk_content`: it does not see
   the indexes of `tests/league` and `engine/SabberStoneCore/src` (added after the MCP server started), and an engine path is

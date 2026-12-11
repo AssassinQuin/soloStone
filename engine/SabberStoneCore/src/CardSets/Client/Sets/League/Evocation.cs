@@ -31,8 +31,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 while (!c.HandZone.IsFull && pool.Count > 0)
                 {
                     var spell = Entity.FromCard(c, pool[g.Random.Next(pool.Count)]);
-                    Generic.AddHandPhase(c, spell);
+                    // 先标临时再进手牌，和别的临时牌（玛法里奥的礼物、血瓣生物园等）同一个次序：进手牌途中手牌满了，
+                    // 这张牌被烧掉，事后就不能再给它标临时（2026-12-11 冒烟局种子 29 抛过
+                    // “Temporary requires a hand card or an ungranted card”）。
                     TemporaryRules.Make(spell);
+                    Generic.AddHandPhase(c, spell);
                 }
             }) };
         }

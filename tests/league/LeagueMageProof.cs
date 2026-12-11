@@ -267,6 +267,21 @@ internal static class LeagueMageProof
         var inHand = game.Player1.HandZone.Single();
         Check(inHand.Card.Id == chosenId, "the chosen spell is in hand: " + inHand.Card.Id);
         Check(TemporaryRules.IsTemporary(inHand), "the chosen spell is Temporary");
+
+        // 选择挂起期间手牌满了：选中的那张进不了手牌，被烧掉；不抛异常，对局照常进行。
+        // 2026-12-11 冒烟局种子 29：先给它标临时才想起它不在手牌里，抛了 ArgumentException。
+        game = NewGame(Copies("CS2_168", 30), Copies("CS2_168", 30));
+        SetHand(game, game.Player1, "GIFT_02", "CS2_168", "CS2_168", "CS2_168", "CS2_168", "CS2_168",
+            "CS2_168", "CS2_168", "CS2_168", "CS2_168");
+        Play(game, "GIFT_02");
+        var option = Option(game, 0);
+        Generic.AddHandPhase(game.Player1, Entity.FromCard(game.Player1, Cards.FromId("CS2_168")));   // 选择挂起时手牌又满了
+        Answer(game, 0);
+        Check(game.Player1.HandZone.Count == 10 && game.Player1.HandZone.All(c => c.Card.Id == "CS2_168"),
+            $"with a full hand the discovered spell does not enter it: [{string.Join(", ", HandIds(game.Player1))}]");
+        Check(option.Zone != game.Player1.HandZone, "the discovered spell is burnt instead: zone " + option.Zone);
+        Play(game, "CS2_168");
+        Check(game.Player1.BoardZone.Count == 1, "the game goes on after the burnt discover");
     }
 
     // 买一冻一（MIS_302）：目标冻结，召唤一个被冻结的复本到我方场上。
@@ -548,6 +563,29 @@ internal static class LeagueMageProof
         Check(game.Player2.BoardZone.IsEmpty, "the recasts happen after the enemy board is empty");
         Check(game.Player2.Hero.Damage == 9,
             $"one spell of each Cost is recast at the enemy hero: Frostbolt 3 + Fireball 6 = {game.Player2.Hero.Damage}");
+
+        // 敌方场上没有随从时，只能指定随从的冰锥术挑不到敌方目标：改在自己场上的随从里挑，不再空手施放。
+        // 2026-12-11 冒烟局种子 17 就是空手施放后，取目标的相邻随从时抛了异常。
+        game = NewGame();
+        var mine = Summon(game.Player1, "CS2_179");
+        SetHand(game, game.Player1, "EX1_275", "TOY_378");
+        Play(game, "EX1_275", mine.Id);   // 4 费：冰锥术打在自己的随从身上，冰住并打 1 点
+        Play(game, "TOY_378");
+        Check(mine[GameTag.FROZEN] == 1 && mine.Damage == 2,
+            $"Cone of Cold has no enemy minion to target, so it is recast on my minion: frozen {mine[GameTag.FROZEN]}, damage {mine.Damage}");
+        Check(game.Player2.Hero.Damage == 0, "the enemy hero is not a target of the recast: Cone of Cold cannot hit a hero");
+
+        // 一个合法目标都没有：冰锥术落空（引擎对自动施放的既有处理），也不抛异常，对局照常进行。
+        game = NewGame();
+        mine = Summon(game.Player1, "CS2_179");
+        SetHand(game, game.Player1, "EX1_275", "TOY_378", "CS2_029");
+        Play(game, "EX1_275", mine.Id);
+        mine.Destroy();
+        game.DeathProcessingAndAuraUpdate();
+        Play(game, "TOY_378");
+        Play(game, "CS2_029", game.Player2.Hero.Id);   // 火球术：投影球结算完之后还能照常出牌
+        Check(game.Player2.Hero.Damage == 6,
+            $"with no minion on either board the recast of Cone of Cold fizzles and the game goes on: {game.Player2.Hero.Damage}");
     }
 
     // 指挥官西瓦拉（TSC_087）：在手期间施放过三个法术，战吼把它们按顺序置回手牌。
