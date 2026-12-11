@@ -68,7 +68,12 @@ that covers your task before you start. Step on something new: add it there in t
   before pushing.
 - One build at a time. `dev-sync: waiting for another dev.sh call` is normal: wait for the notification, do not start a
   second one. Compile once after writing the batch, `| tail -n 30` long output, find with `grep -n` then read line ranges.
-- Look at `origin/main` before you start; another session may have done the same cards.
+- One card has one owner. Cards are handed out by card ID and a card is registered exactly once: before writing one, check
+  that its ID is not registered on `origin/main` (`git grep -n -F '"<ID>"' origin/main -- engine/SabberStoneCore/src/CardSets/Client/Sets`);
+  a taken card is skipped and reported. A second registration of its number stops the whole card table from loading.
+- Spend tokens on purpose. For a large file or a long command use `mcp__context-compress__execute` with `language: javascript`
+  (`fs` to read, `child_process.execFileSync` to run `git`, absolute paths) and print only the lines you need. On this host its
+  shell and python languages, `batch_execute`, `execute_file` and `index` fail, and `codebase-search` returns nothing.
 
 ## Commits
 
