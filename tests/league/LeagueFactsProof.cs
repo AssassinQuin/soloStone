@@ -35,7 +35,7 @@ internal static class LeagueFactsProof
         // batch-13-druid 往 tokens.txt 加了 16 张（抉择、选择三次的选项牌、纯净龙巢、延后触发的载体和附魔）；
         // 2026-12-10 补战士第 1 批时 tokens.txt 又加了四个衍生（WW_372t 和三个附魔 TSC_940e2、DEEP_020e、VAC_340e），所以是 435。
         // 再往 tokens.txt 加牌时按文件里的实际张数改（grep -c '"id": ' facts/league/wild.json）。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 494, "494 league cards in the file");
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 515, "515 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、
@@ -54,6 +54,9 @@ internal static class LeagueFactsProof
         // 2026-12-10 补战士第 1 批时 tokens.txt 加了四个衍生（WW_372t 和三个附魔 TSC_940e2、DEEP_020e、VAC_340e），
         // 文件变成 419 张；2026-12-11 补战士第 2 批时又加了七个附魔（CS3_008e、BT_124e、REV_332e、TTN_811e、
         // JAM_013e、BAR_847e、ETC_417e），文件变成 426 张。往 tokens.txt 里再加衍生时这个数跟着变。
+        // 2026-12-10 术士（第 12 批）又加了 21 张衍生（三杯饮料 VAC_951t/t2、乐章 ETC_085t..t8 和
+        // ETC_085e/e2/ETC_t8t、淤泥桶 WW_044t、恶魔研习 SCH_158e/e2、回声 JAM_031e、恶魔哲学 SCH_702e、
+        // 任务线 SW_091t/t3/t4 和 SW_091t5），451 张。
         Proof.Check(LeagueFacts.Patch.Overlay.Cards.Length == 41, "41 league patches in the file");
         foreach (var definition in LeagueFacts.Cards.Overlay.Cards)
         {

@@ -307,6 +307,59 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(Rokara.EnchantDbfId, Rokara.EnchantId, Rokara.ConfigureEnchant);
             register(BlackrockNRoll.DbfId, "ETC_417", BlackrockNRoll.Configure);
             register(BlackrockNRoll.EnchantDbfId, BlackrockNRoll.EnchantId, BlackrockNRoll.ConfigureEnchant);
+            // —— 术士（batch-12-warlock）：26 张卡和它们的衍生牌。清单里的 DRG_204 暗黑天穹、
+            // ULD_717 火焰瘟疫本分支不登记：M3 第一批在 main 的 Sets/DRG/DragonsCards.cs、
+            // Sets/ULDUM/UldumCards.cs 里各有一份登记（DarkSkies.cs、PlagueOfFlames.cs 是真行为，
+            // 不是上游 Gen 文件里的空 TODO 桩）；同一个 dbfId 只能登记一次，这里再登记会在合并后
+            // 把整张卡表炸掉（DRG_056 的坑，见 docs/PITFALLS.md）。所以在这次合并落地之前，
+            // 本分支单独跑对局时这两张卡还没有行为。
+            register(HealthDrink.DbfId, "VAC_951", HealthDrink.Configure);
+            register(HealthDrink.TwoDrinksDbfId, "VAC_951t", HealthDrink.Configure);
+            register(HealthDrink.LastDrinkDbfId, "VAC_951t2", HealthDrink.Configure);
+            register(RinOrchestratorOfDoom.DbfId, "ETC_071", RinOrchestratorOfDoom.Configure);
+            register(SymphonyOfSins.DbfId, "ETC_085", SymphonyOfSins.Configure);
+            register(MovementOfEnvy.DbfId, "ETC_085t", MovementOfEnvy.Configure);
+            register(MovementOfPride.DbfId, "ETC_085t2", MovementOfPride.Configure);
+            register(MovementOfWrath.DbfId, "ETC_085t3", MovementOfWrath.Configure);
+            register(MovementOfGluttony.DbfId, "ETC_085t4", MovementOfGluttony.Configure);
+            register(MovementOfDesire.DbfId, "ETC_085t6", MovementOfDesire.Configure);
+            register(MovementOfGreed.DbfId, "ETC_085t7", MovementOfGreed.Configure);
+            register(MovementOfSloth.DbfId, "ETC_085t8", MovementOfSloth.Configure);
+            register(BoredDoomlord.DbfId, "ETC_t8t", BoredDoomlord.Configure);
+            register(SinphonicEnchant.DbfId, "ETC_085e", SinphonicEnchant.Configure);
+            register(EndlessAppetiteEnchant.DbfId, "ETC_085e2", EndlessAppetiteEnchant.Configure);
+            register(PopgarThePutrid.DbfId, "WW_091", PopgarThePutrid.Configure);
+            register(BarrelOfSludge.DbfId, "WW_044t", BarrelOfSludge.Configure);
+            register(GrimoireOfSacrifice.DbfId, "BAR_910", GrimoireOfSacrifice.Configure);
+            register(AltarOfFire.DbfId, "BAR_913", AltarOfFire.Configure);
+            register(ChaoticConsumption.DbfId, "TTN_932", ChaoticConsumption.Configure);
+            register(FelstringHarp.DbfId, "ETC_084", FelstringHarp.Configure);
+            register(DemonicStudies.DbfId, "SCH_158", DemonicStudies.Configure);
+            register(DemonicStudies.AuraDbfId, "SCH_158e", DemonicStudies.ConfigureAura);
+            register(DemonicStudies.ReduceDbfId, "SCH_158e2", DemonicStudies.ConfigureReduce);
+            register(FullBlownEvil.DbfId, "AV_285", FullBlownEvil.Configure);
+            register(MortalEradication.DbfId, "TTN_460", MortalEradication.Configure);
+            register(FelsoulJailer.DbfId, "CS3_003", FelsoulJailer.Configure);
+            register(Reverberations.DbfId, "JAM_031", Reverberations.Configure);
+            register(ReverbEcho.DbfId, "JAM_031e", ReverbEcho.Configure);
+            register(Felosophy.DbfId, "SCH_702", Felosophy.Configure);
+            register(Felosophy.BuffDbfId, "SCH_702e", FelosophyBuff.Configure);
+            register(GuldaNsGift.DbfId, "GIFT_11", GuldaNsGift.Configure);
+            register(ElementiumGeode.DbfId, "DEEP_030", ElementiumGeode.Configure);
+            register(Soulfreeze.DbfId, "DEEP_032", Soulfreeze.Configure);
+            register(MassProduction.DbfId, "MIS_707", MassProduction.Configure);
+            register(DarkKhanDrathir.DbfId, "RLK_539", DarkKhanDrathir.Configure);
+            register(TheDemonSeed.DbfId, "SW_091", TheDemonSeed.Configure);
+            register(TheDemonSeed.StepTwoDbfId, "SW_091t", TheDemonSeed.ConfigureStepTwo);
+            register(TheDemonSeed.StepThreeDbfId, "SW_091t3", TheDemonSeed.ConfigureStepThree);
+            register(TheDemonSeed.TamsinDbfId, "SW_091t4", TheDemonSeed.ConfigureTamsin);
+            register(TheDemonSeed.RedirectDbfId, "SW_091t5", TheDemonSeed.ConfigureRedirect);
+            register(ImprisonedHorror.DbfId, "TTN_462", ImprisonedHorror.Configure);
+            register(Backfire.DbfId, "YOP_033", Backfire.Configure);
+            register(ScourgeSupplies.DbfId, "RLK_533", ScourgeSupplies.Configure);
+            register(EntitledCustomer.DbfId, "SW_089", EntitledCustomer.Configure);
+            register(TableFlip.DbfId, "TOY_883", TableFlip.Configure);
+            register(ImployeeOfTheMonth.DbfId, "WORK_009", ImployeeOfTheMonth.Configure);
         }
     }
 }

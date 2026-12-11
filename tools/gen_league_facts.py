@@ -45,6 +45,11 @@ EXTRA_RACE_TAG = {"PIRATE": 2522, "DRAGON": 2523, "DRAENEI": 2525, "UNDEAD": 253
 # (2026-12-08 核对: BE 的行标签 183 = 1994)。再冒出别的就报错, 不猜。
 SET_FALLBACK = {"BE": 1994}
 
+# 任务线的各段任务(2026-12-10, 恶魔之种 SW_091/SW_091t/SW_091t3)。卡表给它们的 mechanics 只有
+# LIFESTEAL, 不带 QUEST(HSJSON 对任务线走单独的 questline 字段, 这份导出没带, 文本里的"Questline:"
+# 才是标记)。游戏里它们是任务, 引擎按 GameTag.QUEST(462)才走任务安装, 所以按文本补上这个标签。
+QUESTLINE_QUESTS = {"SW_091", "SW_091t", "SW_091t3"}
+
 
 def to_tags(c: dict) -> dict[int, int]:
     """卡表条目 → 官方标签编号 → 值。武器的耐久和地标的冷却都在 health 里。"""
@@ -77,6 +82,8 @@ def to_tags(c: dict) -> dict[int, int]:
         if mechanic not in GameTag.__members__:
             raise SystemExit(f"{c['id']}: hearthstone 包里没有机制标签 {mechanic}(包太旧?)")
         tags.setdefault(int(GameTag[mechanic]), 1)
+    if c["id"] in QUESTLINE_QUESTS:
+        tags.setdefault(int(GameTag["QUEST"]), 1)
     if "overload" in c:
         tags[TAG["overload"]] = int(c["overload"])
     if "spellDamage" in c:

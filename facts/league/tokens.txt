@@ -83,3 +83,26 @@ TTN_811e
 JAM_013e
 BAR_847e
 ETC_417e
+# 术士这一批(batch-12-warlock)的衍生牌: 三杯装的饮料、乐章的七段和它的附魔与恶魔、
+# 淤泥桶、恶魔研习的减费附魔、回声附魔、恶魔哲学的 +1/+1、任务线的两段后续、荒诞塔姆辛和它的附魔。
+VAC_951t
+VAC_951t2
+ETC_085e
+ETC_085e2
+ETC_085t
+ETC_085t2
+ETC_085t3
+ETC_085t4
+ETC_085t6
+ETC_085t7
+ETC_085t8
+ETC_t8t
+WW_044t
+SCH_158e
+SCH_158e2
+JAM_031e
+SCH_702e
+SW_091t
+SW_091t3
+SW_091t4
+SW_091t5

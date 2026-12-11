@@ -25,9 +25,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         // 回答回调按卡登记：Configure 里登记一次，PickExisting 再把传进来的回调写一遍（同一份，幂等）。
         private static readonly ConcurrentDictionary<int, Action<IPlayable>> Answers = new();
+        // 只要“选中的实体 + 开选择的源实体”两样的卡走这一本（混乱吞噬：源是法术，祭品敌方的编号记在它身上）。
+        private static readonly ConcurrentDictionary<int, Action<IPlayable, IPlayable>> SpellAnswers = new();
 
         /// <summary>Configure 里登记本卡的回答回调（模块加载即登记，跨进程读回的快照也能作答）。</summary>
         internal static void AnswerBy(Card card, Action<IPlayable> chosen) => Answers[card.AssetId] = chosen;
+
+        /// <summary>同 AnswerBy，回调多拿一个开选择的源实体（选择已被收走时，源只能从续段的来源拿）。</summary>
+        internal static void AnswerBySpell(Card card, Action<IPlayable, IPlayable> chosen) => SpellAnswers[card.AssetId] = chosen;
 
         /// <summary>
         /// 开「在现有实体里选一张」的选择。offers 为空：返回 false，什么都不做，卡面其余效果照做；
@@ -55,8 +60,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// </summary>
         internal static readonly ISimpleTask Deliver = new CustomTask((g, c, s, t, k) =>
         {
-            if (t == null || !Answers.TryGetValue(s.Card.AssetId, out var answer)) return;
-            answer(t);
+            if (t == null) return;
+            if (SpellAnswers.TryGetValue(s.Card.AssetId, out var spellAnswer)) { spellAnswer((IPlayable)s, t); return; }
+            if (Answers.TryGetValue(s.Card.AssetId, out var answer)) answer(t);
         });
     }
 }
