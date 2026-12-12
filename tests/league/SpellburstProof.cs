@@ -195,18 +195,20 @@ internal static class SpellburstProof
         plate?.Remove();
     }
 
-    // 被沉默就没了。用猫头鹰的战吼沉默它：沉默法术自己那一次算不算施放，这里不钉。
+    // 被沉默就没了（负责人 2026-12-12 定：用沉默法术沉默它，沉默不触发它的法术迸发）：
+    // 沉默那一张法术自己不触发，之后的法术也不触发。
     private static void Silenced()
     {
         var game = NewGame();
         var player = game.Player1;
-        LeagueCardsProof.SetHand(game, player, Mechanic, "CS2_203");
+        LeagueCardsProof.SetHand(game, player, Mechanic, "EX1_332");
         Play(player, Mechanic);
         var mechanic = Board(player, Mechanic);
         LeagueCardsProof.PutOnTop(player, Researcher);
-        Play(player, "CS2_203", mechanic.Id);
-        Check(mechanic.ActivatedTrigger == null, "silence removes the Spellburst");
         int deck = Deck(player);
+        Play(player, "EX1_332", mechanic.Id);                           // 沉默：一张法术
+        Check(mechanic.ActivatedTrigger == null && Deck(player) == deck,
+            $"the Silence spell removes the Spellburst and does not trigger it: deck {Deck(player)} was {deck}");
         LeagueCardsProof.SetHand(game, player, Coin);
         Play(player, Coin);
         Check(Hand(player).Length == 0 && Deck(player) == deck,
