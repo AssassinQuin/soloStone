@@ -215,6 +215,9 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 
 清单 `.superpowers/survey/batch-18-deathknight.tsv` 的 21 张卡都写了行为（`Sets/League/Deathknight.cs` 一个文件，一卡一个类，`LeagueCards.cs` 登记）。`facts/league/tokens.txt` 补了 14 个衍生和附魔定义（JAM_006e、DEEP_017e、TOY_826e、RLK_051e、NX2_036t、RLK_018t、RLK_730e、TTN_850e1、TTN_450t、TTN_450t2、TTN_450t3、TTN_450e、VAC_514t、YOG_511e），联赛卡牌定义从 421 张变成 435 张；HERO_11、HERO_11bp、HERO_11bpt、ICC_900t 引擎自带的 overlay 里已有，不再补。残骸走引擎现成的 CorpseRules，残骸类检查在对局里开 EnableCorpses（模拟器的 Runner 没开，死骑卡组进模拟器时花残骸的那段会照「没有残骸」走，后续要开再说）。近似/口径记录：NX2_036t 构造区的召唤物数值跟卡表定义是 5/5，卡面文本写 4/5（以定义为准）；TTN_450t2 邪恶疫病召唤的 2/2 亡灵在卡表里没有对应的衍生牌，用同数值的 ICC_900t 食尸鬼顶替；TOY_823 彩虹裁缝的「开局的套牌」按战吼结算时自己掌握的牌（牌库、手牌、战场、墓地、暂离区）判断符文；RLK_730 血液沸腾的吸血按感染时实际打掉的伤害结算（致命伤只算到死）。HERO_11bp 食尸鬼冲锋、HERO_11bpt 食尸鬼是引擎里已有的登记（ClassHeroes、TowerofGhouls），这批不重复登记。新 proof 是 `tests/league/LeagueDeathknightProof.cs`（`league-deathknight`）：每张卡按文本钉数值、目标和触发时机，末尾 40 局冒烟局。
 
+**batch-19 猎人补卡（2026-12-12）**
+
+清单 `.superpowers/survey/batch-19-hunter.tsv` 的 26 张里 24 张写了行为（`Sets/League/Hunter.cs` 一个文件，一卡一个类，`LeagueCards.cs` 登记；CS3_015/LEG_CS3_015、REV_360/CORE_REV_360、REV_361/CORE_REV_361 是三个证件对，各共用一份 Configure，冒烟局把 25 个证件都打出）。`ULD_156` 另一路已做，不在这批做。`GDB_841`（拉达里侦察兵，dbf 110869）跳过：「在你发现一张牌后」需要引擎在发现完成时发一个触发事件，现在只有 TLC_483 被硬接进 `DiscoverRealRules.Completed`，没有通用的发现触发，补它属于引擎级机制。`facts/league/tokens.txt` 补了 16 个衍生和附魔定义（VAC_408e、VAC_409e、WC_007e、RLK_828e、TTN_078e、TTN_081t、WW_806t、WW_815e、REV_360t、REV_360t1、REV_360t2、REV_360t4、TOY_353e、NX2_013t、NX2_013t2、NX2_013t3），联赛卡牌定义从 435 张变成 451 张；BAR_035t（迅捷土狼）、NEW1_032/033/034（动物伙伴）引擎自带定义里已有，不再补；灵种的三张休眠显示附魔（REV_360te/t1e/t2e）引擎用自己的休眠计时标签显示，NX2_014e 本批行为用不上，都没补定义。灵种休眠走引擎现成的 DormantRules（Card.Dormant 定义；REV_361 的「提前1回合唤醒」用现成的 `DormantRules.Accelerate`，减到 0 当场唤醒）。近似/口径记录：VAC_408 观鸟和 RLK_828 太阳之望的「无论它们在哪」按结算那一刻牌库、手牌、战场上的实体挂附魔，之后才新产生的复制不挂；WW_815 瑟尔杜林的「套牌里没有相同的牌」按战吼结算时的牌库判断（英文文本是「开局的套牌」）；CORE_DED_009 狗狗饼干只做了可交易 +2/+3，「在你交易此牌后」给突袭缺交易触发没做（同 DED_527）；BAR_801 伤袭的行为与引擎自带 CORE 扩展里的同名卡一致（土狼 BAR_035t）。新 proof 是 `tests/league/LeagueHunterProof.cs`（`league-hunter`）：每张卡按文本钉数值、目标和触发时机，末尾 40 局冒烟局。
 
 **模拟器 `sim/league`（2026-12-09 提交）**
 
@@ -455,6 +458,12 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
   - 脚本里要关掉 hslog 自己的日志输出：它解析不了一行的时候，会用告警打出那一行的原文。做法是在根记录器上挂一个什么都不放行的过滤器，只挂读日志的那一下，不动全局的日志开关（`tools/league/replay_from_log.py` 的 `_Quiet`、`_read_line`）。不要打印数据包对象，玩家引用里有名字。
   - 扫描日志的脚本要把 `Entity=` 后面的裸名字、`Player=`、`entityName=`、`GameAccountId=` 都遮掉。日志的文件名、目录名也可能是人随手起的，不原样带进记录、输出文件名和标准输出（工具里目录名不是 `Hearthstone_年_月_日_时_分_秒` 的，会话名换成 `log-` 加文件路径的摘要）。
   - 子代理不读日志。
+
+- **卡牌事件和触发的坑**（2026-12-12，batch-19-hunter）：
+  - 触发器任务的参数是「source=持有者、target=事件源」（`Trigger.ProcessInternal` 里的入队注释）。事件源不要从 `Game.CurrentEventData` 读：SUMMON 这类事件不发它，读出来是空或上一次事件的残留（神话观察者 TTN_078、尸蜂大军 NX2_013 踩到）。触发器的 `Condition` 拿到的参数也是事件源，不是持有者；持有者自己的判断（在不在场上、休眠没休眠）要放 `OwnerCondition`（它拿持有者），两边的比较放任务里做。
+  - 附魔里带光环（Power.Aura）不能挂在地标上：`Generic.AddEnchantmentBlock` 对 BoardObject 目标带 Aura 时直接跳过（引擎注释明说 location 光环不支持，触发和亡语可以）。鹦鹉圣地 VAC_409 的解法是挂英雄、地标经 `Enchantment.Creator` 带着走。
+  - `Zone.Add` 不把实体从手牌挪走，从手牌召唤要先 `HandZone.Remove` 再 `SummonBlock`（野兽之王莱洛克斯 BT_214 踩到：召唤后实体同时在手牌和场上）。
+  - 引擎开局总会发 3/4 张随机牌（`Game.BeginDraw`），`GameConfig` 的 `Player1StartingHand` 是在这一批之外**追加**的手牌，不是替换。proof 要精确的手牌就开局后 `SetHand`（把手牌扫回牌库再摆）。
 
 ## 8. 任务清单
 

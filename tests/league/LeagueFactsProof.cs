@@ -35,7 +35,7 @@ internal static class LeagueFactsProof
         // batch-13-druid 往 tokens.txt 加了 16 张（抉择、选择三次的选项牌、纯净龙巢、延后触发的载体和附魔）；
         // 2026-12-10 补战士第 1 批时 tokens.txt 又加了四个衍生（WW_372t 和三个附魔 TSC_940e2、DEEP_020e、VAC_340e），所以是 435。
         // 再往 tokens.txt 加牌时按文件里的实际张数改（grep -c '"id": ' facts/league/wild.json）。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 549, "549 league cards in the file");
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 565, "565 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、
@@ -66,6 +66,11 @@ internal static class LeagueFactsProof
         // 2026-12-12 补恶魔猎手第 16 批再加十二个衍生（任务线两阶段 SW_039t、SW_039t3、两张奖励/战吼附魔 SW_039te、
         // SW_039t3_te、奖励随从 SW_039t3_t、法力燃烧 BT_753e、处理证据 REV_507e、降落伞 VAC_933t、敏捷咒符附魔
         // SW_041e2、哀伤之弦 ETC_399e，外加卡表里本来就有的突袭海盗 CAP_105t 和邪翼蝠 BT_922t 两个代币），文件变成 438 张。
+        // 451 = 435（上一批时的张数）+ 16：batch-19-hunter 往 facts/league/tokens.txt 里补了 16 个衍生/附魔定义
+        // （VAC_408e、VAC_409e、WC_007e、RLK_828e、TTN_078e、TTN_081t、WW_806t、WW_815e、REV_360t、REV_360t1、
+        // REV_360t2、REV_360t4、TOY_353e、NX2_013t、NX2_013t2、NX2_013t3），gen_league_facts.py 重新生成的
+        // 文件多了这 16 张。灵种的三张休眠显示附魔（REV_360te/t1e/t2e）引擎用自己给随从打的休眠计时标签显示，
+        // NX2_014e 本批行为用不上，都没有补定义。BAR_035t、NEW1_032/033/034 引擎自带定义里已有，不再补。
         Proof.Check(LeagueFacts.Patch.Overlay.Cards.Length == 41, "41 league patches in the file");
         foreach (var definition in LeagueFacts.Cards.Overlay.Cards)
         {

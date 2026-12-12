@@ -477,6 +477,50 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(LesserOpalSpellstone.DbfId, "TOY_645", LesserOpalSpellstone.Configure);
             register(AbyssalDepths.DbfId, "TSC_608", AbyssalDepths.Configure);
             register(63407, "WC_701", Felrattler.Configure);           // 核心版同名卡（CORE_WC_701）的行为照搬
+
+            // 猎人这一批（batch-19-hunter）。灵种的休眠走引擎现成的 DormantRules；ULD_156 不在这一批里：
+            // 它的联赛行为另一路已经做了，不在这里重复登记。GDB_841 拉达里侦察兵需要「在你发现一张牌后」的
+            // 完成事件，引擎里只有 TLC_483 被硬接进 DiscoverRealRules.Completed，没有通用的发现触发，跳过（见 proof 头注释）。
+            register(Birdwatching.DbfId, "VAC_408", Birdwatching.Configure);
+            register(Birdwatching.EnchantDbfId, "VAC_408e", Birdwatching.ConfigureEnchant);
+            register(ParrotSanctuary.DbfId, "VAC_409", ParrotSanctuary.Configure);
+            register(ParrotSanctuary.EnchantDbfId, "VAC_409e", ParrotSanctuary.ConfigureEnchant);
+            register(Serpentbloom.DbfId, "WC_007", Serpentbloom.Configure);
+            register(Serpentbloom.EnchantDbfId, "WC_007e", Serpentbloom.ConfigureEnchant);
+            register(WoundPrey.DbfId, "BAR_801", WoundPrey.Configure);   // 土狼 BAR_035t 引擎自带，不重复登记
+            register(HopeOfQuelThalas.DbfId, "RLK_828", HopeOfQuelThalas.Configure);
+            register(HopeOfQuelThalas.EnchantDbfId, "RLK_828e", HopeOfQuelThalas.ConfigureEnchant);
+            register(DevouringSwarm.DbfId, "SW_460", DevouringSwarm.Configure);
+            register(ObserverOfMyths.DbfId, "TTN_078", ObserverOfMyths.Configure);
+            register(ObserverOfMyths.EnchantDbfId, "TTN_078e", ObserverOfMyths.ConfigureEnchant);
+            register(AwakeningTremors.DbfId, "TTN_081", AwakeningTremors.Configure);
+            register(AwakeningTremors.TokenDbfId, "TTN_081t", AwakeningTremors.ConfigureToken);   // 4/1 冰虫，白板
+            register(SneakySnakes.DbfId, "WW_806", SneakySnakes.Configure);
+            register(SneakySnakes.TokenDbfId, "WW_806t", SneakySnakes.ConfigureToken);   // 潜行的蛇，白板
+            register(TheldurinTheLost.DbfId, "WW_815", TheldurinTheLost.Configure);
+            register(TheldurinTheLost.EnchantDbfId, "WW_815e", TheldurinTheLost.ConfigureEnchant);
+            register(SelectiveBreeder.DbfId, "CS3_015", SelectiveBreeder.Configure);
+            register(SelectiveBreeder.LegDbfId, "LEG_CS3_015", SelectiveBreeder.Configure);
+            register(SpiritPoacher.DbfId, "REV_360", SpiritPoacher.Configure);
+            register(SpiritPoacher.CoreDbfId, "CORE_REV_360", SpiritPoacher.Configure);
+            register(SpiritPoacher.FoxDbfId, "REV_360t", SpiritPoacher.ConfigureFox);
+            register(SpiritPoacher.BearDbfId, "REV_360t1", SpiritPoacher.ConfigureBear);
+            register(SpiritPoacher.StagDbfId, "REV_360t2", SpiritPoacher.ConfigureStag);
+            register(SpiritPoacher.WildbowDbfId, "REV_360t4", SpiritPoacher.ConfigureWildbow);   // 4/2 巨弓，白板
+            register(WildSpirits.DbfId, "REV_361", WildSpirits.Configure);
+            register(WildSpirits.CoreDbfId, "CORE_REV_361", WildSpirits.Configure);
+            register(BargainBin.DbfId, "MIS_105", BargainBin.Configure);
+            register(PatchworkPals.DbfId, "TOY_353", PatchworkPals.Configure);
+            register(PatchworkPals.EnchantDbfId, "TOY_353e", PatchworkPals.ConfigureEnchant);
+            register(Zombeees.DbfId, "NX2_013", Zombeees.Configure);
+            register(Zombeees.ImprovedDbfId, "NX2_013t2", Zombeees.ConfigureImproved);
+            register(Zombeees.BeeDbfId, "NX2_013t", Zombeees.ConfigureBee);   // 1/1 尸蜂，白板
+            register(Zombeees.BigBeeDbfId, "NX2_013t3", Zombeees.ConfigureBee);   // 2/2 尸蜂，白板
+            register(BeastmasterLeoroxx.DbfId, "BT_214", BeastmasterLeoroxx.Configure);
+            register(DoggieBiscuit.DbfId, "CORE_DED_009", DoggieBiscuit.Configure);
+            register(Aralon.DbfId, "CORE_REV_363", Aralon.Configure);
+            register(StranglethornHeart.DbfId, "ETC_208", StranglethornHeart.Configure);
+            register(TrinketTracker.DbfId, "NX2_014", TrinketTracker.Configure);
         }
     }
 }
