@@ -100,6 +100,7 @@ namespace SabberStoneCore.Loader
             }, overlay: true);
             card.UseBehaviourFrom(shipped);
             card.Implemented = shipped.Implemented;      // 复制行为会把它标成已实现，这里以原卡的结论为准
+            card.FactsVersion = patch.Version;           // 校正版是卡表这一版，指纹取校正行的
             return card;
         }
     }

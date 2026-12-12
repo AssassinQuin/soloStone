@@ -79,7 +79,9 @@ namespace SabberStoneCore.Loader
                 new XElement("Tag", new XAttribute("enumID", 184), new XAttribute("type", "LocString"), new XElement("enUS", definition.Text)),
                 (definition.ReferencedTags ?? new Dictionary<string, int>()).Select(t =>
                     new XElement("ReferencedTag", new XAttribute("enumID", t.Key), new XAttribute("value", t.Value)))));
-            return CardLoader.Build(entity, overlay: true);
+            var card = CardLoader.Build(entity, overlay: true);
+            card.FactsVersion = definition.Version;
+            return card;
         }
 
 		internal static Card[] AddTo(Card[] xmlCards, Document overlay)

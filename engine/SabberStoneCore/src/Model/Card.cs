@@ -851,6 +851,10 @@ namespace SabberStoneCore.Model
 
 		// New explicit-deck printings can preserve the accepted legacy random-generation corpus.
 		internal bool ExcludeFromLegacyRandomPools { get; set; }
+
+		// 版本指纹：定义来自 facts 里带 fp 的行时，是这张卡在卡表里的版本（tools/league/carddb.py 的 card_version）；自带的卡没有。
+		// 卡文件里 [LeagueCard(Version = "…")] 记的是行为写成时对照的那一版，league-versions 这个 proof 拿两者比。
+		internal string FactsVersion { get; set; }
 		public System.Collections.Generic.IReadOnlyList<string> ColossalAppendageIds => Actions.ColossalRules.AppendagesFor(Id);
 
 		/// <summary>

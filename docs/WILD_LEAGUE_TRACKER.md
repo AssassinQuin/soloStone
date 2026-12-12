@@ -77,7 +77,7 @@
 
 ## 2. 现状（2026-12-10）
 
-**现在在哪（2026-12-12）**：野猪术整套牌在引擎里能打了（T2 完成），模拟器能自动打完野猪术内战。补卡：16 个批次全部合进 `main` 并推送（最后一批是 2026-12-12 的中立第 3 批，`23c2cd7`）；补卡的工作流当天 10:37 在验收这一步被负责人停掉，验收的数字和文档这一步没有做。还有 74 张卡没有行为：批次 01 到 03 的 61 张（多数缺引擎级机制）和各批跳过的 13 张。引擎对不对，现在靠两件事把关：34 个联赛 proof 全过；负责人的真实对局日志能整理成匿名的重放记录，引擎照着重放的程序还在做。2026-12-12 中午起先做卡牌这一块的新做法（见本节最后一条）：卡牌数据库已完成，卡牌编译器排第一，还没有开始。T6（野猪术和其他主流狂野卡组的模拟对抗，负责人 2026-12-09 定的本轮最终目标）排在它后面。
+**现在在哪（2026-12-12）**：野猪术整套牌在引擎里能打了（T2 完成），模拟器能自动打完野猪术内战。补卡：16 个批次全部合进 `main` 并推送（最后一批是 2026-12-12 的中立第 3 批，`23c2cd7`）；补卡的工作流当天 10:37 在验收这一步被负责人停掉，验收的数字和文档这一步没有做。还有 74 张卡没有行为：批次 01 到 03 的 61 张（多数缺引擎级机制）和各批跳过的 13 张。引擎对不对，现在靠两件事把关：38 个联赛 proof 全过；负责人的真实对局日志能整理成匿名的重放记录，引擎照着重放的程序还在做。2026-12-12 中午起先做卡牌这一块的新做法（见本节最后两条）：卡牌数据库已完成；下午方案敲定，顺序改成先做引擎机制，法术迸发试点已经做完（单卡文件、版本指纹、`[LeagueCard]` 自登记一起进了仓库），卡牌编译器的生成器停在半路停放。T6（野猪术和其他主流狂野卡组的模拟对抗，负责人 2026-12-09 定的本轮最终目标）排在它后面。
 
 **战士第 1 批（2026-12-10，M3 补卡批次 07-warrior-1）**
 
@@ -404,6 +404,8 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 
 **2026-12-12 卡牌这一块换成新做法（负责人定），卡牌编译器排第一，还没有开始做**：负责人看了补卡的做法之后，把卡牌的任务改成三条：① 卡牌按“卡牌版本、一张卡一个 `.cs`”维护，不是都堆在一个文件里；② 建一个能更新的卡牌数据库，每次有补丁或新版本都能发现哪些卡改了、哪些是新增的；③ 现在的测试有问题——补丁上线以后之前的测试怎么办，随机发现、随机释放怎么判断，测试怎么保证正确性。量出来的原因：`Sets/League/LeagueCards.cs` 里是全部 319 条登记，每个批次都改它，是唯一的冲突点；304 个行为文件里有 290 个只有一个类，但 `Deathknight.cs` 有 22 个类、`Hunter.cs` 21 个；dbfId 不随平衡补丁变，认不出改过的卡；proof 有 36 个文件、2211 条断言，按批次一个文件，运行器遇到第一个失败就停，只有圣骑士那一批钉住了随机池。已经做完的是卡牌数据库（上一条，`dd318d7`）。第 ② 条完成；第 ① ③ 条的任务在第 8 节 C 组，编译器的做法由负责人一条条定下（第 9 节）。编译器还没有开始：引擎那一侧的改动（卡上记版本指纹、`[LeagueCard]` 单卡自登记）写了一版，没有编译验证过，不在仓库里，做法记在第 5 节；写出来的草稿和交棒说明留在仓库里不入库的 `.superpowers/sdd/2026-12-09-t2-boarlock-playable/compiler/` 目录（`HANDOFF.md`、`engine-leaguecard.patch`、`LeagueCardAttribute.cs`、`cardgen-draft.py`），换一台机器就没有，要用到的内容本文件第 5 节和第 8 节 C2 都记了。同一天另有一件小事：这台机器访问 GitHub 时好时坏，原因是 github.com 的域名解析被污染；按负责人的要求用便宜的子代理写了一个只改 GitHub 专用设置的小程序，不入库。
 
+**2026-12-12 下午：方案敲定，法术迸发试点做完**：负责人当天下午定下的都在第 9 节，一句话：覆盖率按管道口径算（规则直接编的、代理照工单写的都算），缺引擎机制的卡纳入管道逐个做，每个机制先出设计给负责人定，再做引擎，再做卡；顺序先做引擎机制，从法术迸发开始；完成标准是 proof 加冒烟，重放只抽查。为什么不是纯文本规则（当天用脚本量过，不用再量）：632 张定义 1,047 句话，752 种句式，其中 642 种只出现一次（61% 的句子是独一无二的），45 种出现三次以上的只覆盖 275 句；规则表第一版读得懂 231 句（22%）、56 张卡（9%），把常见的效果族都加上也只到 20–25% 上下。所以 60–80% 要靠“文本清成结构、出工单、自动验收”的管道，规则表只管它读得懂的那一部分。这一条进仓库的东西：(1) 引擎侧基础——`Card.FactsVersion`（定义行的 `fp`）、`Sets/League/LeagueCardAttribute.cs`（`[LeagueCard("ID", dbfId, Version = "fp", Corrected = …)]` 挂在 `static void Configure(Card)` 上，反射自登记；重复登记、该校正却没标 `Corrected`，都在加载时抛错并说出卡号）、`EffectModules` 的 `HasModule` / `HasLeagueId` / `HasLeagueModule` / `LeagueVersions`、`league-versions` proof（指纹过期的卡一次列全，现在 3 张）、`GroupProofs` 改成一个失败不停、一次报全、`tools/league/container.sh`（整个仓库读写挂进容器，编译和生成的文件直接落在这棵树上）。(2) 法术迸发，第一个引擎级机制：在 `Actions/SpellburstRules.cs`（`SpellburstRules.Trigger(task)`），没有另写判断，每条规则落在引擎现成的哪一处写在文件说明里。规则出处是 Hearthstone Wiki 的 Spellburst、Triggered effect、Counterspell 三页（2026-12-12 查，没有暴雪官方的规则文档，论坛上玩家的说法和 Wiki 一致）：只认从手里打出的法术，效果施放的不算；在场上才算；法术结算完才触发，亡语排在前面；随从没活到那时候就不触发，被「对手施放法术后」的奥秘打死是例外，照常触发；回手再打出、复活都是新的一张，重新算；被法术反制反制的法术没有施放完，不触发也不消耗。三张卡各一个文件，是头一批 `[LeagueCard]` 单卡文件：星际研究者（`GDB_728`，2 费 2/2，战吼和法术迸发：抽一张圣契）、虚灵神谕者（`GDB_310`，3 费 2/3，法术伤害 +1，法术迸发：抽两张法术牌）、困窘的机械师（`GDB_463`，2 费 2/1，圣盾，法术迸发：抽一张德莱尼）。按条件抽牌都用引擎现成的 `EffectContext.DrawWhere`（没有符合的就不抽、不吃疲劳）。圣契没有标签（卡表的行不带 1546），按卡牌 ID 认 Wiki 的 Libram 一页列的七张。没有行为的卡从 74 张到 71 张。(3) proof：`tests/league/SpellburstProof.cs`（`spellburst`）九个规则场景加 16 局贪心对镜子（全部打完，三张牌都打出过，法术迸发在 12 个随从身上用掉过）；`tests/league/Cards/<ID>.cs` 三张各一个（`card-<ID>`：登记一次、数值、文本里的每个效果）。整套 38 个 proof 全过。没有查到明文、也没有钉住的一处：用沉默法术沉默它，那一个法术自己算不算一次施放（proof 用猫头鹰的战吼沉默，绕开这一条，碰到再说）。还停着的：编译器 C2 的生成器（`tools/league/cardgen`、`CompiledPlan` / `CompiledRules`、`Compiled/` 下的五个生成文件和三个 proof、`carddb.py` 的改动和它的测试）没有进仓库，在两个 stash 和不入库的 `.superpowers/sdd/2026-12-09-t2-boarlock-playable/compiler/wip-2026-12-12/` 的补丁里；已知的毛病：对表不认上游 `*CardsGen.cs` 给的旧行为（给已经有行为的卡生成了文件），`AT_053` 被编了以后它的校正版文本和指纹不对（原因没查）；指纹拆成两个（行为指纹、数值指纹）还没有做。
+
 ## 3. 实测数据（2026-12-08，用引擎的卡牌注册表实测）
 
 - **对手池**：HSMonk 狂野，钻石到传说，近 7 天，原型总表更新于 2026-12-08，共 314,892 局。32 个原型占全场 74.6%（猎人只有 2 个原型）。205 套带卡组代码的牌表。4 个原型没有成型牌表，用详情页的卡牌清单近似：Cta Paladin、XL HL Leoroxx Hunter、Ohn'ahra Big Shaman、Big Shaman。
@@ -452,9 +454,13 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
   - `EntityType`：`TARGET`、`HERO`（自己的英雄）、`OP_HERO`、`HEROES`、`MINIONS`（自己的随从）、`MINIONS_NOSOURCE`、`FRIENDS`（自己的角色）、`OP_MINIONS`、`ENEMIES`（对方的全部角色，含英雄）、`ALL`、`ALL_NOSOURCE`、`ALLMINIONS`、`ALLMINIONS_NOSOURCE`。没有 `FRIENDLY_MINIONS`。
   - 出牌要求的惯例（`Sets/League`、`Sets/CORE` 里数过）：任意目标只要 `REQ_TARGET_TO_PLAY`；限随从加 `REQ_MINION_TARGET`；限敌方加 `REQ_ENEMY_TARGET`；限友方加 `REQ_FRIENDLY_TARGET`。`hearthstone` 包里的卡牌定义没有官方的目标要求，目标表只能手写。
   - 关键字的标签由生成器从卡表的 `mechanics` 写进定义行，只有关键字的卡只要标“已实现”。引擎的 `GameTag` 枚举里没有 `ELUSIVE` 这个名字，它是 `(GameTag)1211`。`Card.Text` 在文本带 `$` 时后面会多一个 `" @spelldmg"`，读文本前去掉；文本里 `$` 后的数受法术伤害加成影响，`#` 后的不受。`Loader/CardContainer.cs` 里没有 `Power` 的卡也算已实现。
-  - 登记：`EffectModules.ApplyLeague` 里的 `Register` / `RegisterId`。问“有没有行为”用 `EffectModules.ByDbfId.ContainsKey(card.AssetId)` 和 `EffectModules.LeagueByCardId.Contains(id)`；这两个属性会先等注册表建完，登记进行中不能调；C2 要加一对不查注册表的 `HasModule` / `HasLeagueId`。校正卡（在 `wild-patch.json` 里的）的行为必须配在校正版上（`RegisterId`），配在注册表那张上联赛里走不到。
+  - 登记：`EffectModules.ApplyLeague` 里的 `Register` / `RegisterId`。问“有没有行为”用 `EffectModules.ByDbfId.ContainsKey(card.AssetId)` 和 `EffectModules.LeagueByCardId.Contains(id)`；这两个属性会先等注册表建完，登记进行中不能调；登记进行中用不查注册表的 `HasModule` / `HasLeagueId` / `HasLeagueModule`（2026-12-12 已加）。单卡文件（`[LeagueCard]`）登记过的卡和它们写成时对照的指纹在 `EffectModules.LeagueVersions`。校正卡（在 `wild-patch.json` 里的）的行为必须配在校正版上（`RegisterId`），配在注册表那张上联赛里走不到。
   - 版本指纹只有带定义行的卡才有（`wild.json`、`wild-patch.json` 每行的 `fp`），所以编译器能处理的是联赛定义里的卡；给了范围外的卡牌 ID 就报“先加进对手池或 `facts/league/tokens.txt`，再跑 `python tools/gen_league_facts.py`”。
-  - proof 的帮助函数都在 `tests/league/LeagueCardsProof.cs`：`NewGame(league, params hand)`、`SetHand`、`PutOnTop`、`Summon(Game 或 Controller, id)`、`Play(Game, id, target = -1)`。弄死随从：`m.Destroy(); game.DeathProcessingAndAuraUpdate();`，之后 `m.Zone.Type == Zone.GRAVEYARD`。直接造成伤害：`hero.TakeDamage(source, n)`。当靶子的经典白板：`CS2_179`（3/5 嘲讽）、`CS2_200`（6/7）、`CS2_172`、`CS2_182`、`CS2_120`。运行器在 `tests/league/GroupProofs.cs`，遇到第一个失败就停。
+  - proof 的帮助函数都在 `tests/league/LeagueCardsProof.cs`：`NewGame(league, params hand)`、`SetHand`、`PutOnTop`、`Summon(Game 或 Controller, id)`、`Play(Game, id, target = -1)`。弄死随从：`m.Destroy(); game.DeathProcessingAndAuraUpdate();`，之后 `m.Zone.Type == Zone.GRAVEYARD`。直接造成伤害：`hero.TakeDamage(source, n)`。当靶子的经典白板：`CS2_179`（3/5 嘲讽）、`CS2_200`（6/7）、`CS2_172`、`CS2_182`、`CS2_120`。运行器在 `tests/league/GroupProofs.cs`，一个失败不停、一次报全（2026-12-12 改，以前停在第一个失败上）。
+  - 新写的卡一张一个文件（2026-12-12 起）：`Sets/League/<ID>.cs`，类名照卡名；`[LeagueCard("ID", dbfId, Version = "<fp>", Corrected = …)]` 挂在 `static void Configure(Card)` 上（挂在方法上，不在类上），proof 是 `tests/league/Cards/<ID>.cs`（`[GroupProof("card-<ID>")]`）。`Version` 是定义行的 `fp`。校正卡（在 `wild-patch.json` 里的）必须写 `Corrected = true`，行为配在校正版上。已经在 `LeagueCards.cs` 里的卡先不动，等 C3 拆。
+  - 法术迸发：`Power.Trigger = SpellburstRules.Trigger(task)`（`Actions/SpellburstRules.cs`，规则和它们落在引擎哪一处写在文件说明里）。相关的引擎事实：`AFTER_CAST` 事件只在 `Actions/PlayCard.cs` 的 `PlaySpell` 里发出（从手里打出的法术），效果施放（`Actions/CastSpell.cs`）没有这个事件；监听者在法术序列开始时校验（`Trigger.ValidateTriggers`），法术的任务和死亡结算都完了才发（`FinishSpellPlay`）；随从进墓地时它的触发跟着摘掉（`BoardZone`），被沉默也摘（`Minion.Silence`）。随从自带法术伤害的写法是 `Enchant = new Enchant(new Effect(GameTag.SPELLPOWER, EffectOperator.ADD, 1))`（`AdaptiveEffect` 的第三个参数要 `Func<Playable, int>`）。按条件抽牌用 `EffectContext.Task(ctx => { ctx.DrawWhere(p => …); return TaskState.COMPLETE; })`，没有符合的不抽、不吃疲劳，抽到的是牌库里随机一张符合的。
+  - 定义行里的标签是数字，按名字读，不要按位置数：`HEALTH` 是 45、`ATK` 是 47、`COST` 是 48、`CARDRACE` 是 200、`CARDTYPE` 是 202、`RARITY` 是 203、法术迸发是 1427。数值用 `card.Cost`、`card[GameTag.ATK]`、`card[GameTag.HEALTH]` 读。
+  - proof 里要对手出牌、指定谁结束回合，或者从效果施放一个法术：写法在 `tests/league/SpellburstProof.cs`（`Play(Controller, id, target)`、`EndTurn(Controller)`、`Generic.CastSpell.Invoke(controller, game, spell, null, 0)`）；`LeagueCardsProof.Play` 只替一号玩家出。引擎里没有「对手施放法术后」的奥秘卡带行为（压力板 `ULD_152` 没写），要试这一类就在 proof 里用引擎的触发器现挂一个。
   - 卡表英文文本的样子：真换行符、`<b>`、`<i>`、`[x]`、不换行空格；斜体里有的写着会改变效果的补充说明，不能一律当说明文字删掉。联赛的 632 张定义（`wild.json` 588、`wild-patch.json` 44）按类型：法术 270、随从 247、附魔 76、武器 22、地标 10、英雄 7。
 
 ## 6. 模拟器接口（`sim/league`，2026-12-10 核对）
@@ -512,12 +518,12 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 
 状态只有三种：没开始、进行中、完成。没有负责人点头不要开工。
 
-### C 卡牌维护和测试重做（负责人 2026-12-12 定，排在 M3 前面；进行中：C1 完成，C2 没开始）
+### C 卡牌维护和测试重做（负责人 2026-12-12 定，排在 M3 前面；进行中：C1 完成，C2 的引擎侧基础进了仓库、生成器停着；下午起先做 E 组的引擎机制）
 
-负责人 2026-12-12 停掉补卡的工作流，把卡牌这一块换成下面的任务。顺序就是下面的顺序；每做完一项更新第 2 节，提交，推送。负责人对做法的决定见第 9 节，编译器用得上的引擎事实见第 5 节最后一条。
+负责人 2026-12-12 停掉补卡的工作流，把卡牌这一块换成下面的任务。顺序就是下面的顺序；每做完一项更新第 2 节，提交，推送。负责人对做法的决定见第 9 节，编译器用得上的引擎事实见第 5 节最后一条。同一天下午负责人又定了顺序：先做 E 组的引擎机制（从法术迸发试点开始，已完成），C2 的生成器停着等；卡牌这一块最后要做成一条管道（C8、C9）。
 
 - [x] **C1 卡牌数据库**：`tools/league/carddb.py` 的 `update`、`diff`、`show`、`stale`、`bump`，每行定义带版本指纹 `fp`。（2026-12-12 完成，`dd318d7`，见第 2 节）
-- [ ] **C2 卡牌编译器**（负责人：优先级最高）。负责人定了的：
+- [ ] **C2 卡牌编译器**（负责人：优先级最高）。2026-12-12 下午的状态：引擎侧的基础已经进了仓库（`Card.FactsVersion`、`[LeagueCard]` 单卡自登记、`HasModule` / `HasLeagueId` / `HasLeagueModule` / `LeagueVersions`、`league-versions` proof、`GroupProofs` 一次报全、`tools/league/container.sh`）；生成器 `tools/league/cardgen`、`CompiledPlan` / `CompiledRules`、生成的文件和它们的 proof 写了大半、没有跑通，停在 stash 里（第 2 节）。接着做之前要先改两处：对表要认上游 `*CardsGen.cs` 给的旧行为（现在把已经有行为的卡当成没有）；指纹按负责人的决定拆成两个——行为指纹由卡文件钉住，数值指纹单列，只改费用、改身材的补丁由生成器重新生成，不用动手写的文件。负责人定了的：
   - 生成器是引擎解决方案里的一个 C# 小程序（放 `tools/league/cardgen/`，引用引擎工程，照 `tools/league/coverage/cardcov.csproj` 的写法），在容器里跑。
   - 入口是一批卡牌 ID：批量生成能编的，并和已经实现（已有行为）的卡牌对表，看这一批是否完毕。
   - 所有卡一个规则：一张卡一个 `.cs`，带版本指纹。编译出来的简单卡也是单独的 `.cs`，挂 `[LeagueCard("ID", dbfId, Version = "<fp>")]`。
@@ -536,6 +542,15 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - [ ] **C5 proof 拆分**：16 个按批写的 proof 文件拆成每张卡一个，按批的帮助函数收进各自的帮助类；然后派子代理把依赖随机池的测试改掉（钉住池、用随机开关把每种结果都跑一遍、或者断言性质）。每张卡在自己的 proof 里有一条专属断言。
 - [ ] **C6 文档**：每一步更新 `AGENTS.md` 和本文件（第 2 节、第 8 节），提交，推送。
 - [ ] **C7 真实对局重放时用记录里的随机结果**：要改引擎，先给设计再做，排在最后。
+- [ ] **C8 文本清洗和标注管道**（负责人 2026-12-12 下午定）：每张卡的文本先清成结构（效果、目标、时机、关键字），给编译器当输入。先量再说：拿 300 句话当考题（规则表读出来的就是标准答案），在本机用现成的 8B 模型加约束解码跑一遍，量出准确率；够用就直接用，不够再考虑微调，不先训练。清出来的结构把每张卡分到三条路：规则读得懂的交给编译器；要手写的出工单给代理（带规则出处和验收的 proof 写法）；缺引擎机制的进 E 组。新增卡牌、新增关键字、新增机制都走这条管道：卡表更新后跑一遍，差量就是新的工单。
+- [ ] **C9 自动验收**：代理照工单写完的卡，自动跑它的 proof、冒烟局和 `league-versions`，过了才算完。覆盖率按管道口径算（规则直接编的、代理照工单写的都算），目标 80% 以上；数字由生成器的对表给。
+
+### E 引擎机制（负责人 2026-12-12 下午定：排在 C2 的生成器前面，逐个做）
+
+每个机制三步：先出设计给负责人定，再做引擎，再做用它的卡。规则去卡牌维基和规则书里查明文，写在机制文件的说明里；查不到的单列出来问负责人。完成标准是 proof 加冒烟，重放只抽查。
+
+- [x] **E1 法术迸发**（2026-12-12 完成，见第 2 节）：`Actions/SpellburstRules.cs`，三张卡各一个文件，`spellburst` proof 和三个 `card-<ID>` proof。
+- [ ] **E2 起**：引擎里还没有通用支持的机制——注能（infuse）、微型化（miniaturize）、熔锻（forge）、泰坦（titan）、腐化（corrupt）、巨型化（gigantify）、法力渴求（manathirst）、快速射击（quickdraw）、星舰（starship）、巨型（colossal）；还有几张单卡踩到的缺口：交易之后的触发（`DED_527`、`CORE_DED_009`）、发现完成后的挂钩（`GDB_841`）、「英雄每次只受 1 点伤害」的上限（`REV_504`）、反制随从打出（`MAW_006`）。探底现在是逐张卡写的，要不要并成通用机制一起定。下一个做哪个等负责人定。
 
 ### M0 迁移脚本和数据（完成）
 
@@ -632,6 +647,15 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - 2026-12-12 已定：“所有卡都是一个规则，一张卡一个 .cs，带版本指纹。”编译出来的简单卡也是单独的 `.cs`；它们只有一份数据、没有 `.cs` 的做法被否掉。
 - 2026-12-12 已定：16 个按批写的 proof 现在就拆成每张卡一个；引擎里加一个只给测试用的随机开关（指定取第几个结果）；主会话带几个子代理做，不用工作流。
 - 2026-12-12 已定：让 GitHub 连得上的小程序用便宜的子代理做，只改和 GitHub 有关的设置，其他网络配置不动。
+- 2026-12-12 下午已定（卡牌这一块的做法，接着上面几条）：
+  - 覆盖率按管道口径算：规则直接编出来的、代理照管道的工单写的都算自动化，目标 80% 以上。
+  - 缺引擎机制的卡不丢下，纳入管道逐个做；每个机制先出设计给负责人定，再做引擎，再做卡（第 8 节 E 组）。
+  - 版本指纹拆成两个：行为指纹由卡文件钉住；数值指纹单列，只改费用、改身材的补丁由生成器重新生成，不用动手写的文件。
+  - 顺序：先做引擎机制，从法术迸发试点开始。
+  - 完成标准：proof 加冒烟；真实对局重放只抽查。验证靠真实对局日志加对战模拟。
+  - 文本清洗：先用现成的 8B 模型量（300 句话当考题、约束解码、量出准确率），不够再考虑微调，不先训练。
+  - 规则有疑问就去网上找明文（卡牌维基、规则书），不猜。法术迸发的两处（效果施放的法术算不算、被奥秘打死算不算）就是这样定的，出处记在第 2 节。
+- 等负责人定：E 组下一个机制做哪个；C2 的生成器是现在接着收尾，还是等标注管道（C8）做出来一起做。
 - 等负责人定：批次 01 到 03 剩下的 61 张（多数缺引擎级机制）和各批跳过的 13 张卡要不要接着补、怎么补；合并各批时留下的工作树、分支和数据卷要不要清。
 - M5 的交付形态。
 - 仓库现在是公开的，里面有暴雪卡牌数据（和上游的做法一样），从另一个工程迁来的脚本也随本仓库按 AGPL 发布。想改成私有，在 GitHub 的仓库设置里改。

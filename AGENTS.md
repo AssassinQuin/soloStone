@@ -22,13 +22,15 @@ you touch the league work, and update its section 2 before you finish.
 
 - .NET SDK **10.0.402** exactly (`global.json` pins it). Python 3.11 with `pip install -r tools/league/requirements.txt`.
 - Engine: `dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release` (warnings are errors).
-- League proofs: `dotnet run -c Release --project tests/league/LeagueProof.csproj` runs all of them in a few seconds;
-    add `-- --<name>-only` for one.
+- League proofs: `dotnet run -c Release --project tests/league/LeagueProof.csproj` runs all of them in a few seconds and
+    reports every failure; add `-- --<name>-only` for one (several names are allowed).
 - League tools: `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`.
 - Simulator: `dotnet run -c Release --project sim/league/LeagueSim.csproj` plays 20 Boarlock mirror games; the options are
     listed at the top of `sim/league/Program.cs`, the interface is in the tracker's section 6.
 - No SDK on the host: build and run in the container. The root `Dockerfile` builds `solostone-dev`; the run lines are in
-  the tracker's 常用命令 table.
+  the tracker's 常用命令 table. `bash tools/league/container.sh '<command>'` runs a command in `solostone-dev` with the
+  whole repository mounted read-write, so builds, proofs and generated files land on this tree; it takes a lock, one at a
+  time.
 - Run what covers your change before you commit: a league proof for an engine change, the league tools' tests for a tool
   change. Do not change a proof's expected value to make it pass; find out why it changed.
 
@@ -42,7 +44,16 @@ you touch the league work, and update its section 2 before you finish.
 - `facts/violet-hold-2026-09.json` is the engine's base card file. It is never edited by hand.
 - A card's stats come from `facts/`; its behaviour is written in `engine/SabberStoneCore/src/CardSets/Client/Sets/`.
   How to write one is in the tracker's section 5. A behaviour that belongs to the Wild league registers in
-  `Sets/League/LeagueCards.cs`.
+  `Sets/League/LeagueCards.cs`, or, for a card written from 2026-12-12 on, in a file of its own: `Sets/League/<ID>.cs`
+  with `[LeagueCard("ID", dbfId, Version = "<fp>", Corrected = …)]` on `static void Configure(Card)`, and its proof in
+  `tests/league/Cards/<ID>.cs` (`card-<ID>`). `Version` is the row's `fp`; `league-versions` lists the files whose
+  fingerprint is stale. A corrected card (one in `wild-patch.json`) sets `Corrected = true`.
+- A minion's Spellburst is `Trigger = SpellburstRules.Trigger(task)` (`Actions/SpellburstRules.cs`); the rules it encodes
+  and where the engine already provides them are in that file's comment. "After you cast a spell" fires for spells played
+  from hand only, which is the retail rule.
+- A facts row holds tag numbers, read by name: `HEALTH` is 45, `ATK` 47, `COST` 48. Take numbers through the engine
+  (`card.Cost`, `card[GameTag.ATK]`, `card[GameTag.HEALTH]`) or `python tools/league/carddb.py show <ID>`, never by
+  position in the row.
 - When a card asks a question many cards ask (which minions effects can see, which is left-most), use the engine's shared
   helper (`BoardZone.Interactable` and its `Any`/`Count`/`First`/`LastInteractable` forms), not a loop of its own. If no
   helper exists and the same check is written out in several cards, add one helper and move them onto it.
@@ -62,8 +73,9 @@ that covers your task before you start. Step on something new: add it there in t
   enters without one.
 - A card you cannot finish is reported by count with the reason and the missing IDs. An approximation is a `// 近似：`
   comment and a line in the report. Never drop a card quietly.
-- Card work stays in `Sets/League/` and the batch's proof. A card that needs a new engine-level mechanic is reported as
-  blocked, not built.
+- Card work stays in `Sets/League/` and the card's proof. A card that needs a new engine-level mechanic is reported as
+  blocked, not built on the side: a mechanic goes through the tracker's E list (design first for the owner, then the
+  engine in one `Actions/<Mechanic>Rules.cs` with the rule's source in its comment, then the cards, each with a proof).
 - Batch commits all touch `LeagueCards.cs`, `tokens.txt`, `wild.json`, `LeagueFactsProof.cs` and the tracker: union the
   registrations and tokens, regenerate the facts, and the card count is the sum. Commit the regenerated `wild.json`
   before pushing.
@@ -115,6 +127,13 @@ that covers your task before you start. Step on something new: add it there in t
   relative to `engine/SabberStoneCore/src`. Ignore a result whose path is not in this repository (the `plugin` index is of
   deleted code). Without the language filter a search also reaches `hs_game_bot`, whose index holds real match logs. A miss
   means "not indexed": fall back to the ctx MCP and say so once.
+- `[LeagueCard]` goes on the `Configure` method, not the class (CS0592); its named arguments must be public read-write
+  properties (CS0617).
+- A tag's number is not its position: `HEALTH` is 45 and `COST` is 48. Troubled Mechanic (`GDB_463`) is 2 mana 2/1.
+- An effect-cast spell raises no "after you cast" event and no Spellburst. A Spellburst minion that dies during its spell
+  does not fire; one an after-cast Secret kills does; a Counterspelled spell neither fires it nor uses it up. No such
+  Secret is implemented, so a proof builds that listener by hand.
+- `git stash` without `-u` keeps modified files but leaves new ones out of the stash. Park work with `-u` or with a patch.
 
 ## Commits
 

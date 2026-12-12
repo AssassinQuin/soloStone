@@ -1,0 +1,28 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SabberStoneCore.CardSets.Client;
+using SabberStoneCore.Loader;
+using SabberStoneCore.Model;
+
+// 单卡文件（[LeagueCard]）的版本指纹和卡表对得上。补丁改了卡，指纹就对不上：编译来的重跑 tools/league/cardgen，
+// 手写的照新的文本改行为、改 Version。一次把过期的全列出来。
+internal static class LeagueVersionsProof
+{
+    [GroupProof("league-versions")]
+    internal static void Run()
+    {
+        var stale = new List<string>();
+        foreach (var (id, version) in EffectModules.LeagueVersions.OrderBy(entry => entry.Id, StringComparer.Ordinal))
+        {
+            Card card = LeagueFacts.TryGetCorrected(id, out Card corrected) ? corrected : Cards.FromId(id);
+            if (card.FactsVersion == null)
+                stale.Add(id + " (no definition row)");
+            else if (card.FactsVersion != version)
+                stale.Add($"{id} (file {version}, card table {card.FactsVersion})");
+        }
+        Proof.Check(stale.Count == 0, stale.Count + " card files were written for another version of their card; rerun tools/league/cardgen for the compiled ones"
+            + " and review the rest: " + string.Join(", ", stale));
+        Console.WriteLine($"PASS league versions: {EffectModules.LeagueVersions.Count} card files match the card table");
+    }
+}

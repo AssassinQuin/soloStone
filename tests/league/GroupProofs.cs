@@ -37,6 +37,8 @@ internal static class GroupProofs
             }
         }
         var selected = names.Length == 0 ? entries : entries.Where(entry => names.Contains(entry.Item1.Name)).ToArray();
+        // 一个失败不停：全部跑完，一次报全（2026-12-12 改；以前停在第一个失败上，改一次要跑很多遍）。
+        var failed = new List<string>();
         foreach (var (spec, run) in selected)
         {
             try
@@ -46,8 +48,13 @@ internal static class GroupProofs
             catch (Exception error) when (error is not OutOfMemoryException)
             {
                 Console.WriteLine($"FAIL {spec.Name}: {error.Message}");
-                return 1;
+                failed.Add(spec.Name);
             }
+        }
+        if (failed.Count > 0)
+        {
+            Console.WriteLine($"FAIL {failed.Count} of {selected.Length} league proofs: {string.Join(", ", failed)}");
+            return 1;
         }
         Console.WriteLine(names.Length == 0
             ? $"PASS {selected.Length} league proofs"

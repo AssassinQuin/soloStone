@@ -77,6 +77,25 @@ these kinds.
   in the mage mirror). A card that is cast when drawn has left the hand too. *Rule:* after `Generic.Draw` check
   `drawn.Zone == controller.HandZone` before moving the card on; a burnt card is given to nobody. *Check:* fill the
   hand before the draw.
+- **"After you cast a spell" sees spells played from hand only (Spellburst, 2026-12-12).** The engine raises `AFTER_CAST`
+  in one place, `Actions/PlayCard.cs` (`PlaySpell`); a spell cast by an effect (`Actions/CastSpell.cs`) has no such event.
+  That is the retail rule (Hearthstone Wiki, "Triggered effect": a card-playing trigger fires only for a card played
+  directly from the hand). Listeners are validated when the spell's sequence starts (`Trigger.ValidateTriggers`) and the
+  counter path invalidates them, so a Counterspelled spell neither fires a Spellburst nor uses it up; a minion that died
+  during the spell is in the graveyard with its trigger removed. A Secret that kills the Spellburst minion inside the same
+  event does not stop it, because deaths are settled after the event's tasks. No implemented card is an after-cast Secret
+  that destroys: Pressure Plate (`ULD_152`) has no behaviour, so the proof builds that listener by hand
+  (`new Trigger(TriggerType.AFTER_CAST)` with `TriggerSource.ENEMY`). *Rule:* write a Spellburst as
+  `SpellburstRules.Trigger(task)` and add no check of your own for these cases. *Check:* `tests/league/SpellburstProof.cs`.
+- **A tag's number is not its position in the row (2026-12-12).** A facts row reads `[[45, 1], [47, 2], [48, 2]]` and I
+  took 45 for the cost: in Hearthstone's tag table `HEALTH` is 45, `ATK` is 47 and `COST` is 48. Troubled Mechanic
+  (`GDB_463`) is 2 mana 2/1; the "1 mana 2/2" I had written into the card's comment and its proof cost an hour of tracing
+  a loader that was right. *Rule:* take numbers through the engine (`card.Cost`, `card[GameTag.ATK]`,
+  `card[GameTag.HEALTH]`) or from `python tools/league/carddb.py show <ID>`. *Check:* the per-card proof's first
+  assertion pins cost and stats.
+- **`[LeagueCard]` goes on the method.** `[LeagueCard("ID", dbfId, Version = "fp")]` belongs on
+  `static void Configure(Card)`; on the class the build stops with CS0592. Its named arguments (`Version`, `Corrected`)
+  must be public read-write properties of the attribute class (CS0617), so the class is internal and those two are public.
 - **How these were found.** A throwaway probe replays one smoke game or sweeps a deck over many seeds and prints
   the call chain of the innermost exception (`AppDomain.FirstChanceException` plus `Environment.StackTrace`; `Runner.Play`
   keeps only the message). Each fix was checked the same way: without it the new scenario in the proof fails with the
@@ -222,6 +241,15 @@ these kinds.
   reaches the host. It answers "how many deck lists load", not "which cards have behaviour". A tool that needs the latter runs in
   the engine's own process (a small project that references the engine, like `cardcov`) and asks the registry there.
   *Rule:* before starting the gauge, check whether a registry query is the actual question.
+- **The whole repository is mounted into the container (2026-12-12).** `bash tools/league/container.sh '<command>'` runs a
+  command in `solostone-dev` with the repository read-write at `/src`: builds, proofs and generated files land on this tree,
+  nothing is synced into a volume, and `bin/` and `obj/` stay ignored. It takes its own lock
+  (`.git/solostone-container.lock`) and waits for a live `dev.sh`. Measured: a full engine build 47 s, an engine build
+  after one change 20 s.
+- **`git stash` without `-u` leaves new files out of the stash.** The compiler work parked on 2026-12-12 kept its seven
+  modified files and lost its twenty new ones (the generator, the plan classes, the proofs): they survived only in a backup
+  patch written next to it. *Rule:* park work with `git stash -u`, or keep `git diff --binary` plus the untracked files
+  beside it, and say in the handoff which one exists.
 
 ## Match logs
 

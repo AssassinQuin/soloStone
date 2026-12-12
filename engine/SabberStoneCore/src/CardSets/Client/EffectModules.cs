@@ -17,6 +17,17 @@ namespace SabberStoneCore.CardSets.Client
         private static readonly IReadOnlyCollection<string> LeagueIdRegistry = new ReadOnlyCollection<string>(LeagueIds);
         public static IReadOnlyCollection<string> LeagueByCardId { get { _ = Cards.Count; return LeagueIdRegistry; } }
 
+        // 登记还在进行时也能问（上面两个属性会先等注册表建完，而登记时注册表正在建）。
+        internal static bool HasModule(int dbfId) => Modules.ContainsKey(dbfId);
+        internal static bool HasLeagueId(string id) => LeagueIds.Contains(id);
+
+        // 单卡文件（[LeagueCard]）登记过的卡：卡牌 ID 和写成时对照的版本指纹。league-versions 这个 proof 拿它和卡当前的版本比。
+        internal static readonly List<(string Id, string Version)> LeagueVersions = new List<(string, string)>();
+
+        // 经 ApplyLeague 的 Register 登记过的 dbfId：和引擎自带的行为分开记，生成器的对表靠它分“手写的联赛卡”和“引擎自带的”。
+        private static readonly HashSet<int> LeagueModules = new HashSet<int>();
+        internal static bool HasLeagueModule(int dbfId) => LeagueModules.Contains(dbfId);
+
         internal static void Apply(Dictionary<string, Card> cards)
         {
             void Register(int dbfId, string id, Action<Card> configure = null) => RegisterModule(cards, dbfId, id, configure);
@@ -65,7 +76,11 @@ namespace SabberStoneCore.CardSets.Client
         /// </summary>
         internal static void ApplyLeague(Dictionary<string, Card> cards)
         {
-            void Register(int dbfId, string id, Action<Card> configure = null) => RegisterModule(cards, dbfId, id, configure);
+            void Register(int dbfId, string id, Action<Card> configure = null)
+            {
+                RegisterModule(cards, dbfId, id, configure);
+                LeagueModules.Add(dbfId);
+            }
             void RegisterId(string id, Action<Card> configure)
             {
                 if (!Loader.LeagueFacts.TryGetCorrected(id, out var card))
@@ -74,6 +89,7 @@ namespace SabberStoneCore.CardSets.Client
                 LeagueIds.Add(id);
             }
             Sets.League.LeagueCards.Apply(Register, RegisterId);
+            Sets.League.LeagueCardAttribute.Apply(Register, RegisterId);
         }
 
         private static void RegisterModule(Dictionary<string, Card> cards, int dbfId, string id, Action<Card> configure)
