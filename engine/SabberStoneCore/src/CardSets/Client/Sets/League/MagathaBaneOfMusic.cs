@@ -13,7 +13,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>
     /// 乐坛灾星玛加萨（JAM_036，dbf 94822）：5 费 3/7。
     /// 「战吼：抽五张牌。将抽到的法术牌交给你的对手。」逐张抽（每张抽完看一眼对局是否已结束：
-    /// 疲劳可能当场结束对局）；抽到的是法术就交给对手——从我的手牌移出，控制权照
+    /// 疲劳可能当场结束对局）；抽到的是法术且还在我手里就交给对手（手牌满时抽到的牌被烧掉，不算）——
+    /// 从我的手牌移出，控制权照
     /// SwapRules.TransferController 的写法转给对手（附魔和抉择分支一起换边），
     /// 加进对手手牌（对手手牌满就进对手墓地），最后重算手牌费用光环。
     /// </summary>
@@ -36,7 +37,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             {
                 IPlayable drawn = Generic.Draw(controller);
                 if (drawn == null || game.State == State.COMPLETE) break;
-                if (!(drawn is Spell)) continue;
+                // 抽到的牌不一定还在手里：我的手牌满时它被烧掉（进了我的墓地），「抽到即施放」的牌也离开了手牌。
+                // 被烧掉的牌不交给对手，留在墓地。
+                if (!(drawn is Spell) || drawn.Zone != controller.HandZone) continue;
                 controller.HandZone.Remove(drawn);
                 drawn.Controller = opponent;
                 drawn[GameTag.CONTROLLER] = opponent.PlayerId;

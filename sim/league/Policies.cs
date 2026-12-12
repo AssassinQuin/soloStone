@@ -45,16 +45,32 @@ public sealed class RandomPolicy : IPolicy
 /// <summary>
 /// 简单的贪心策略，只为把对局快点打完、打得像样：能出的牌都出（先出贵的），法力有剩就用英雄技能，
 /// 能换掉对面随从又不死就换，不然打脸。它不懂具体的卡，也不看隐藏信息。
+/// 空转保护：一张牌打出后对局里什么都看不到变化（0 费的「可重复」法术，场上又没有它要打的目标），
+/// 这一回合里就不再出它。没有这条，它会一直出下去，一个回合几百个动作，对局被判成卡住
+/// （2026-12-12 扫描术士牌表，种子 270：AV_285 连打了三百多次）。
 /// </summary>
 public sealed class GreedyPolicy : IPolicy
 {
     private readonly Random _random;
+    private readonly HashSet<string> _idle = new HashSet<string>();   // 这一回合里打出后什么都没变的牌
+    private Game _lastGame;
+    private int _turn = -1;
+    private string _lastCard, _lastState;
     public string Name => "greedy";
 
     public GreedyPolicy(int seed) => _random = new Random(seed);
 
     public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
     {
+        string state = Seen(player);
+        if (!ReferenceEquals(game, _lastGame) || game.Turn != _turn)
+        {
+            _lastGame = game; _turn = game.Turn;
+            _idle.Clear(); _lastCard = null;
+        }
+        else if (_lastCard != null && state == _lastState)
+            _idle.Add(_lastCard);          // 上一次出的那张牌没有留下任何看得见的变化
+
         PlayerTask best = null;
         double bestScore = double.NegativeInfinity;
         foreach (var task in legal)
@@ -66,7 +82,27 @@ public sealed class GreedyPolicy : IPolicy
                 best = task;
             }
         }
+        _lastCard = best != null && best.PlayerTaskType == PlayerTaskType.PLAY_CARD ? best.Source?.Card.Id : null;
+        _lastState = state;
         return best;
+    }
+
+    /// <summary>双方看得见的状态：英雄、战场、手牌和牌库的张数、法力。墓地和搁置区不算，牌打出后进墓地本身就是变化。</summary>
+    private static string Seen(Controller player)
+    {
+        var game = player.Game;
+        var text = new System.Text.StringBuilder();
+        foreach (var side in new[] { game.Player1, game.Player2 })
+        {
+            text.Append(side.Hero.Health).Append(':').Append(side.Hero.Damage).Append(':').Append(side.Hero.Armor)
+                .Append(':').Append(side.UsedMana).Append(':').Append(side.TemporaryMana).Append(':').Append(side.HandZone.Count)
+                .Append(':').Append(side.DeckZone.Count).Append(':').Append(side.SecretZone.Count).Append(' ');
+            foreach (var minion in side.BoardZone)
+                text.Append(minion.Id).Append('/').Append(minion.AttackDamage).Append('/').Append(minion.Health)
+                    .Append('/').Append(minion.Damage).Append(minion.HasTaunt ? "t" : "").Append(minion.IsFrozen ? "f" : "").Append(' ');
+            text.Append("| ");
+        }
+        return text.ToString();
     }
 
     private double Score(Controller player, PlayerTask task)
@@ -81,7 +117,7 @@ public sealed class GreedyPolicy : IPolicy
                     return 50 + choose.Choices.Count;
                 return 50 + _random.NextDouble();
             case PlayerTaskType.PLAY_CARD:
-                return 10 + (task.Source?.Cost ?? 0);
+                return task.Source != null && _idle.Contains(task.Source.Card.Id) ? -500 : 10 + (task.Source?.Cost ?? 0);
             case PlayerTaskType.HERO_POWER:
                 return player.HandZone.IsFull ? -1 : 6;
             case PlayerTaskType.MINION_ATTACK:

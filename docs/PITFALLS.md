@@ -71,10 +71,17 @@ these kinds.
   a sweep of the twelve merged decks, 200 seeds each: deathknight seed 192; every other deck finished). The engine's
   `SummonTask` checks `BoardZone.IsFull` first, a direct call has to do the same. *Rule:* stop at a full board and
   summon as many as fit. *Check:* play the card with six and with seven minions up.
-- **How these three were found.** A throwaway probe replays one smoke game or sweeps a deck over many seeds and prints
+- **A drawn card is not always in the hand afterwards.** Magatha (batch 05) moved each drawn spell on without looking
+  where the draw had left it. With a full hand every card after the first is burnt (it is in the graveyard), and the
+  engine threw `ZoneException: Couldn't remove entity from zone` (the sweep below, mage seed 402; the card is generated
+  in the mage mirror). A card that is cast when drawn has left the hand too. *Rule:* after `Generic.Draw` check
+  `drawn.Zone == controller.HandZone` before moving the card on; a burnt card is given to nobody. *Check:* fill the
+  hand before the draw.
+- **How these were found.** A throwaway probe replays one smoke game or sweeps a deck over many seeds and prints
   the call chain of the innermost exception (`AppDomain.FirstChanceException` plus `Environment.StackTrace`; `Runner.Play`
   keeps only the message). Each fix was checked the same way: without it the new scenario in the proof fails with the
-  same exception, with it the proof passes. A 300-seed sweep of the mage deck runs in 17 s.
+  same exception, with it the proof passes. A 300-seed sweep of the mage deck runs in 17 s; the twelve merged decks take
+  122 s for 600 seeds each (7200 games).
 
 ## Proofs
 
@@ -104,6 +111,15 @@ these kinds.
   seed plays a different game as soon as unrelated cards join it. The path above was reachable all along. *Rule:* when a
   smoke game fails, find the path and pin it with a direct scenario in the batch's proof; a failure that goes away after
   the next merge is still a failure.
+
+## Simulation
+
+- **A policy with no idle guard replays a card that changes nothing.** The greedy policy scored every playable card
+  above ending the turn. AV_285 ("Repeatable this turn") at 0 cost next to two WW_091, with the enemy board empty,
+  could be replayed forever: the turn passed the 300-action cap and the game was reported as stuck (the sweep above,
+  warlock seed 270). *Rule:* a policy must not loop on a play that leaves the game where it was; the greedy policy
+  keeps the visible state after each play and drops a card that left it unchanged for the rest of the turn. *Check:*
+  `LeagueSelfPlayProof.IdleSpellEndsTheTurn`.
 
 ## Facts and merging a batch
 

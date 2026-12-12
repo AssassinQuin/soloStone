@@ -441,6 +441,27 @@ internal static class LeagueNeutral2Proof
             "the three spells drawn went to the opponent's hand");
         Check(game.Player2.HandZone.Where(c => c.Card.Id == "GAME_005").All(c => c.Controller == game.Player2),
             "the spells given to the opponent are the opponent's cards");
+
+        // 手牌满：抽到的法术交给对手后手牌又空出一格，所以法术不会被烧；抽到随从（留在手里）之后抽到的牌都被烧掉，
+        // 被烧掉的法术不交给对手（2026-12-12 扫描法师牌表，种子 402：被烧掉的法术不在手牌里，引擎从这里移出它时抛了
+        // ZoneException）。
+        game = MixedGame("JAM_036");
+        var drawn = new[] { "GAME_005", "CS2_168", "GAME_005" }.Select(id => (IPlayable)Entity.FromCard(game.Player1,
+            Cards.FromId(id), new EntityData { [GameTag.ZONE] = (int)Zone.DECK }, game.Player1.DeckZone)).ToArray();
+        // 抽的顺序从顶往下：drawn[2]（法术）、drawn[1]（随从）、drawn[0]（法术）。
+        while (!game.Player1.HandZone.IsFull)
+            Generic.AddHandPhase(game.Player1, Entity.FromCard(game.Player1, Cards.FromId("CS2_029")));
+        int theirHand = game.Player2.HandZone.Count;
+        LeagueCardsProof.Play(game, "JAM_036");
+        Check(game.Player1.HandZone.Count == 10 && game.Player1.HandZone.Contains(drawn[1])
+            && game.Player1.GraveyardZone.Contains(drawn[0]),
+            $"with a full hand the minion drawn stays and the cards drawn after it are burnt: hand {game.Player1.HandZone.Count},"
+            + $" graveyard {string.Join("/", game.Player1.GraveyardZone.Select(c => c.Card.Id))}");
+        Check(game.Player2.HandZone.Contains(drawn[2]) && game.Player2.HandZone.Count == theirHand + 1,
+            $"with a full hand only the first card drawn reaches the opponent: their hand went from {theirHand}"
+            + $" to {game.Player2.HandZone.Count}");
+        Check(!game.Player2.HandZone.Contains(drawn[0]),
+            "a burnt card is not given to the opponent");
     }
 
     // 冒烟局：这一批的牌加填充牌，贪心对贪心，固定种子若干局；每局有胜负、不变量成立、每张牌都打出过。

@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Text.Json;
 using LeagueSim;
+using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
@@ -19,8 +21,40 @@ internal static class LeagueSelfPlayProof
         var deck = DeckLoads();
         SelfPlay(deck);
         Replay(deck);
+        IdleSpellEndsTheTurn();
         Console.WriteLine("PASS league selfplay: the Boarlock deck enters a league game whole, with a behaviour for all 30 cards;"
-            + " mirror games finish with the invariants holding and every card played; a seed replays to the same game");
+            + " mirror games finish with the invariants holding and every card played; a seed replays to the same game;"
+            + " the greedy policy stops replaying a spell that changes nothing");
+    }
+
+    // 空转保护：0 费的「可重复」法术（AV_285 配上两个 WW_091）在敌方场上没有随从时打出后什么都没变，
+    // 贪心策略不再出它，回合照常结束（2026-12-12 扫描术士牌表，种子 270：它连打了三百多次，对局被判成卡住）。
+    private static void IdleSpellEndsTheTurn()
+    {
+        var warlock = Cards.FromId("HERO_07");
+        var filler = Enumerable.Repeat(Cards.FromId("CS2_168"), 10).ToList();
+        var game = new Game(new GameConfig {
+            RandomSeed = 1, StartPlayer = 1, Shuffle = false, SkipMulligan = true, Logging = false,
+            FormatType = FormatType.FT_WILD, WildLeague = true,
+            Player1HeroCard = warlock, Player1HeroClass = CardClass.WARLOCK,
+            Player2HeroCard = warlock, Player2HeroClass = CardClass.WARLOCK,
+            Player1StartingHand = new List<string> { "AV_285" }, Player1Deck = filler, Player2Deck = filler });
+        game.StartGame();
+        var player = game.Player1;
+        player.BaseMana = 10; player.UsedMana = 0; player.TemporaryMana = 0;
+        LeagueCardsProof.Summon(player, "WW_091");
+        LeagueCardsProof.Summon(player, "WW_091");      // 两个帕克加：费勒法术少 4 费，AV_285 是 0 费
+        var policy = new GreedyPolicy(5);
+        int plays = 0, steps = 0;
+        while (steps++ < 40)
+        {
+            var task = policy.Choose(game, player, Runner.Legal(game));
+            if (task.PlayerTaskType == PlayerTaskType.END_TURN) break;
+            if (!Runner.Act(game, task)) break;
+            if (task.Source?.Card.Id == "AV_285") plays++;
+        }
+        Check(plays == 1 && steps < 40,
+            $"a spell that changes nothing is played once and then the turn goes on: {plays} plays in {steps} steps");
     }
 
     // 牌表从环境统计文件进一局联赛对局：两边各 30 张，每张都有行为，费用和文件里的一样（校正卡看的是联赛对局里那一版）。

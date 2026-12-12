@@ -81,6 +81,12 @@ that covers your task before you start. Step on something new: add it there in t
 - A direct `Generic.SummonBlock` does not check for a full board and throws `ZoneException` on one: stop at
   `BoardZone.IsFull` and summon as many as fit (`SummonTask` does this itself). Prove the card with six and with
   seven minions up.
+- A drawn card is not always in the hand afterwards: with a full hand it is burnt, a "cast when drawn" card has left
+  it. Check `drawn.Zone == controller.HandZone` before moving a drawn card on (Magatha, JAM_036). Prove it with a full
+  hand.
+- A policy needs an idle guard: a card that can be replayed and changes nothing visible (a 0-cost "Repeatable this
+  turn" spell with nothing to hit) is played until the turn's action cap. The greedy policy drops such a card for the
+  rest of the turn.
 - A smoke game is not a regression test: its random pools change whenever unrelated cards join the league table, so the same
   seed plays a different game after the next merge. A path that failed once is pinned by a direct scenario in the proof.
 - Save tokens with the ctx MCP, and only in JavaScript. For anything longer than a few lines, before Bash or Read, use
