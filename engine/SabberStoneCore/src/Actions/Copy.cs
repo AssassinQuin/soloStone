@@ -183,6 +183,7 @@ namespace SabberStoneCore.Actions
 			}
 
             if (sourceZone == Zone.PLAY && targetZone == Zone.PLAY) OldGodRules.CopyState(source,copiedEntity);
+            if (sourceZone == Zone.PLAY && targetZone == Zone.PLAY) TitanRules.CopyState(source, copiedEntity);
             ObjectiveRules.CopyComposition(source, copiedEntity);
             if (copyEnchantments) PayloadRules.CopyState(source, copiedEntity, targetZone == Zone.HAND);
             else if (sourceZone == Zone.GRAVEYARD && targetZone == Zone.PLAY)
@@ -294,6 +295,7 @@ namespace SabberStoneCore.Actions
 				source.OngoingEffect.Clone(copiedEntity);
 
 			OldGodRules.FinishCopy(copiedEntity);
+			TitanRules.FinishCopy(copiedEntity);
             return copiedEntity;
 		}
         internal static bool AuraAttachment(IAura aura, Card card)

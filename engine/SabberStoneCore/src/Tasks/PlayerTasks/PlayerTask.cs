@@ -23,7 +23,9 @@ namespace SabberStoneCore.Tasks.PlayerTasks
 	{
 		CHOOSE, CONCEDE, END_TURN, HERO_ATTACK, HERO_POWER, MINION_ATTACK, PLAY_CARD, TRADE_CARD, PREPARE_CARD, ACTIVATE_LOCATION = 9, ACTIVATE_OLD_GOD = 10,
 		// 在手里对一张牌做一个动作（熔锻）。加新的手牌动作不再加任务种类，只加 Actions/HandActionRules 里的种类。
-		HAND_ACTION = 11
+		HAND_ACTION = 11,
+		// 用泰坦的一个技能（代替攻击），一个技能一个任务。排在枚举末尾：录好的对局存的是编号，不能重排。
+		TITAN = 12
 	}
 
 	//[DebuggerTypeProxy(typeof(PlayerTaskDebuggerProxy))]
@@ -111,6 +113,11 @@ namespace SabberStoneCore.Tasks.PlayerTasks
 					break;
 				case HandActionTask handAction:
 					sb.Append($"[HAND_ACTION] {handAction.Source}");
+					break;
+				case TitanTask titan:
+					sb.Append($"[TITAN] {titan.Source} uses {titan.Ability.Id}");
+					if (titan.Target != null)
+						sb.Append($" => {titan.Target}");
 					break;
 				default:
 					throw new ArgumentOutOfRangeException();

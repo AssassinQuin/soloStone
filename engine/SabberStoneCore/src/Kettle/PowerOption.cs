@@ -114,6 +114,13 @@ namespace SabberStoneCore.Kettle
                 result.PowerOptionList.Add(new PowerOption { OptionType = OptionType.POWER,
                     MainOption = new PowerSubOption { EntityId = handAction.Source.Id, PowerKeyword = (int)SabberStoneCore.Actions.HandActionRules.ForgeTag } });
 
+            // 泰坦技能：一个技能一个选项。来源实体是泰坦本身（技能牌不建实体）；用的是哪个技能只有 PlayerTaskList
+            // 里的 TitanTask 说得清，这里没有客户端要喂。
+            foreach (PlayerTask titan in list.Where(p => p.PlayerTaskType == PlayerTaskType.TITAN))
+                result.PowerOptionList.Add(new PowerOption { OptionType = OptionType.POWER,
+                    MainOption = new PowerSubOption { EntityId = titan.Source.Id,
+                        Targets = titan.ActionTarget != null ? new System.Collections.Generic.List<int> { titan.ActionTarget.Id } : null } });
+
 			var minionAttacks = list.Where(p => p.PlayerTaskType == PlayerTaskType.MINION_ATTACK).ToList();
 			foreach (int sourceId in minionAttacks.Select(p => p.Source.Id).Distinct())
 			{

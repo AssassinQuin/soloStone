@@ -866,6 +866,10 @@ namespace SabberStoneCore.Model
 
 		// 从手里打出时、战吼之前往手里加的卡（微型化的 1 费 1/1 版、巨型化的 8 费 8/8 版），照顺序。见 Actions/OnPlayRules。
 		internal string[] OnPlayAdds { get; set; }
+
+		// 泰坦：它的三个技能（卡表里 0 费法术衍生物的卡牌 ID），照卡面上的顺序；不是泰坦就是 null。
+		// 技能怎么用、怎么结算见 Actions/TitanRules，卡在 Configure 里只写这一行。
+		internal string[] TitanAbilities { get; set; }
 		public System.Collections.Generic.IReadOnlyList<string> ColossalAppendageIds => Actions.ColossalRules.AppendagesFor(Id);
 
 		/// <summary>

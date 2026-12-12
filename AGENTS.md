@@ -57,6 +57,9 @@ you touch the league work, and update its section 2 before you finish.
 - A deck-building card's sideboard (E.T.C.'s band, Zilliax's modules) is `Actions/DeckbuildingRules.cs` (`HasSideboard`, `Validate`,
   `StartingCard`, `TakeFromBand`); the simulator carries it from the meta file (`DeckList.Sideboards`), a deck string does not hold one.
   A minion composed of two parts (Zilliax) goes through `GeneratedDefinitionRules.Compose`; its template joins `SplitsAuras`.
+- A Titan is `card.TitanAbilities = new[] { "<ability 1>", … }` in card order (`Actions/TitanRules`, `TitanTask`, `PlayerTaskType.TITAN`);
+  its ability tokens are 0-cost spell cards with their own `[LeagueCard]` in the Titan's file. An ability is not a spell cast: no
+  after-cast event, no spell counters, no spell-damage. Titans stay out of every random and discover pool (`DeckbuildingRules.NeverGenerated`).
 - A facts row holds tag numbers, read by name: `HEALTH` is 45, `ATK` 47, `COST` 48. Take numbers through the engine
   (`card.Cost`, `card[GameTag.ATK]`, `card[GameTag.HEALTH]`) or `python tools/league/carddb.py show <ID>`, never by
   position in the row.
@@ -103,6 +106,22 @@ that covers your task before you start. Step on something new: add it there in t
 - A drawn card is not always in the hand afterwards: with a full hand it is burnt, a "cast when drawn" card has left
   it. Check `drawn.Zone == controller.HandZone` before moving a drawn card on (Magatha, JAM_036). Prove it with a full
   hand.
+- A minion's per-game state (a Titan's used abilities) is a tag on the entity: `Minion.Reset` and `Generic.ChangeEntity`
+  clear it, the three board-copy sites carry it over, a resurrect is a new entity. An action offered instead of an attack
+  spends the attack budget (`NumAttacksThisTurn`/`CombatRules.AttackLimit`, then `IsExhausted`), and its offering must not
+  check exhaustion or the entry turn breaks. Check: `titan`.
+- An enchantment grants Taunt with `EffectOperator.SET` (an `ADD` tag write never reaches `HasTaunt`), and with History
+  off a plain stat enchant creates no entity: state a card must read back goes in a tag, not `AppliedEnchantments`.
+  Check: `titan`.
+- A proof's by-hand trigger listener is armed on a detached `Entity.FromCard` owner, never on a board minion (zone removal
+  deactivates it and throws), and setting `ActivatedTrigger` alone already activates it. Check: `titan`.
+- `DeckList.Cards` is dbfId-ascending and `Shuffled = false` keeps it: a recorded game reaches a chosen card only if it
+  sorts first (start it in the opening hand), and a meta smoke deck with a hero card crashes when its new hero power is
+  unimplemented. Check: `titan`.
+- A quoted rule counts only after it was read on the page. E12a's `TitanRules` cited a sentence that is not on the wiki's Titan
+  page and says the opposite (the page: a Titan prevented from attacking can't use its abilities), and the code followed the quote.
+  Download the page once (`curl` with a browser User-Agent gets wiki.gg; `WebFetch`'s model rewrites sentences) and check every
+  quotation in a rule comment, yours or a sub-agent's, against its text. Check: `titan`, "PreventedFromAttacking".
 - A policy needs an idle guard: a card that can be replayed and changes nothing visible (a 0-cost "Repeatable this
   turn" spell with nothing to hit) is played until the turn's action cap. The greedy policy drops such a card for the
   rest of the turn.

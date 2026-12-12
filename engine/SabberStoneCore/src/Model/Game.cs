@@ -620,6 +620,11 @@ namespace SabberStoneCore.Model
             if (gameTask is ActivateLocationTask activation &&
                 (activation.Game != this || activation.DecisionId != _optionsDecisionId ||
                  !LocationRules.CanActivate(activation.Controller, activation.Source, activation.ActionTarget))) return false;
+            if (gameTask is Tasks.PlayerTasks.TitanTask titanUse &&
+                (titanUse.Game != this || titanUse.DecisionId != _optionsDecisionId ||
+                 !(titanUse.Source is Minion titanBody) ||
+                 !TitanRules.CanUse(titanUse.Controller, titanBody, titanUse.Index)
+                 || (titanUse.Ability?.MustHaveTargetToPlay ?? false) && titanUse.Target == null)) return false;
 			if (Resolution.HasSuspendedEffect && !(gameTask is ConcedeTask)) return false;
             if (SpellCompletion != null && !(gameTask is ChooseTask) && !(gameTask is ConcedeTask)) return false;
             // Rewind can settle summons left pending (after a choice) before its snapshot; keep that history with this action.

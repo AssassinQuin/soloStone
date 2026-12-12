@@ -145,6 +145,23 @@ these kinds.
   a deck with E.T.C. or Zilliax made from a code string is refused ("Missing sideboard selections"); `DeckList.FromMetaFile`
   carries what the meta file records. A smoke game of such a card takes a meta deck list (`MechanicProof.SmokeList`). *Check:*
   `SideboardProof`, "Smoke".
+- **An enchantment grants Taunt with SET, and a marker a card must read back is a tag, not an enchantment (2026-12-12, E12a).**
+  Sargeras' Fel Fueled (`TTN_960t4e`, "+2 Health and Taunt") first used `new Effect(GameTag.TAUNT, EffectOperator.ADD, 1)`:
+  the enchantment attached and the health landed, but the imps came in at 4 health with no Taunt — the tag write never
+  reaches `Minion.HasTaunt`. The engine's enchant-to-Taunt convention is `EffectOperator.SET` (MarkoftheWild, ScaledLancer).
+  And `Generic.AddEnchantmentBlock` creates no enchantment entity for a plain stat enchant when the game's History is off
+  ("no indicator enchantment entities when History option is off"): detecting "the portal is fel-fueled" through
+  `AppliedEnchantments` silently sees nothing in the simulator. Legion Invasion marks the portal with an internal tag
+  (`SargerasTheDestroyer.FelFueledTag`, 32704) and still attaches `TTN_960t4e2` for the history. *Check:* `TitanProof`,
+  "Legion Invasion".
+- **A minion's per-game state rides on the entity's own tags, and an action offered instead of an attack spends the attack
+  budget (2026-12-12, E12a).** The Titan's used abilities are a bitmask on the minion (as OldGodRules.Used is): `Minion.Reset`
+  and `Generic.ChangeEntity` clear it (return to hand, transform), the three board-copy sites carry it over
+  (`Copy.cs`, `SummonCopyTask`, `TransformCopyTask`, plus `FinishCopy` so a copy with everything used can attack at once),
+  and a resurrect is a new entity, so it starts fresh without any code. Using an ability increments `NumAttacksThisTurn` and
+  sets `IsExhausted` at `CombatRules.AttackLimit` — that is what makes "one per turn", "not also an attack that turn" and the
+  Windfury rules fall out; offering the ability must NOT check `IsExhausted`, or the entry turn (summoning sickness) breaks. *Check:*
+  `TitanProof`, every rule scenario.
 - **How these were found.** A throwaway probe replays one smoke game or sweeps a deck over many seeds and prints
   the call chain of the innermost exception (`AppDomain.FirstChanceException` plus `Environment.StackTrace`; `Runner.Play`
   keeps only the message). Each fix was checked the same way: without it the new scenario in the proof fails with the
@@ -187,6 +204,13 @@ these kinds.
 - **A brief can be wrong.** The Fracking brief (2026-12-10) said "lose 2 health"; fatigue takes 1 + 2 = 3. The agent
   escalated with the evidence instead of fitting the proof to the brief. Do that. A proof's expected value is never
   changed to make it pass.
+- **A by-hand trigger listener sits on a detached entity (2026-12-12, E12a).** The "a titan ability is not a spell cast"
+  listener was first armed on a board Wisp; using To the Void! then removed the Wisp, and the zone removal's
+  `ActivatedTrigger.Remove()` threw NullReferenceException — the hand-made `new Trigger(...)` is not wired for the zone's
+  deactivate path. The SpellburstProof pattern is `Entity.FromCard(owner, card)` (no zone) with
+  `new Trigger(...) { SingleTask = ... }.Activate(owner)`; it survives whatever the effect does to the board. Setting a
+  minion's `ActivatedTrigger` property already activates the trigger — calling `Activate` again throws
+  "already has an activated trigger". *Check:* `TitanProof`, "NotASpell".
 - `Game.Clone(bool, bool, bool)` is obsolete; use `CloneExact` or `CloneForSimulation`. The engine build treats warnings
   as errors.
 - A question many cards ask is answered by the shared helper (`BoardZone.Interactable` and its forms), not by a loop of
@@ -260,6 +284,25 @@ these kinds.
   replayer could not follow a card generated mid-game (a limitation recorded in the tracker's section 9), and the
   group failed; with the policy unchanged it passes. *Rule:* a policy change comes with a rerun of the replay group,
   and a failure there names the replayer's gap, not the policy.
+- **A recorded game reaches a chosen card only if the deck order deals it, and a smoke deck must hold no half-implemented
+  hero card (2026-12-12, E12a).** `DeckList.Cards` is sorted by dbfId ascending and `GameSpec { Shuffled = false }` keeps
+  that order, so the record games never saw the 9-mana Sargeras while the fillers had smaller dbfs — games ended on
+  turn 15, which is only the eighth turn of the player who went first. Making Sargeras the smallest dbf puts both copies
+  in the opening hand; a warlock hero's self-damage still ended games too early, a priest mirror of high-health taunts
+  reached turn 24. And a meta smoke deck holding a hero card crashed with `NotImplementedException: Unknown Hero Power
+  dbfId` the moment the policy played it (Marin-style managers are in every one of the 16 Sargeras lists) — the smoke
+  fell back to the constructed wall deck and the gap is recorded in the tracker's section 2. *Check:* `TitanProof`,
+  "RecordAndReplay"/"Smoke".
+
+- **A sub-agent's wiki quotation is not evidence until it is read on the page (2026-12-12, E12a review).** `Actions/TitanRules.cs`
+  quoted "Titans can still use their abilities if they are somehow prevented from attacking", and `CanUse` deliberately left
+  `CantAttack` out. The Titan page says the opposite: "Titans can't use their abilities if they are prevented from attacking, by
+  cards like Annoying Fan." Every other quotation in that file matched the page. The page's own text is cheap to get:
+  `curl -A "<browser User-Agent>" https://hearthstone.wiki.gg/wiki/<Page>` downloads the HTML and the Notes passage is found by
+  searching for a phrase; `WebFetch` answers through a small model that rewrites or shortens sentences, so it is a locator, not a
+  source. The review also found `Minion.Silence` testing `HasAbilities` after `IsSilenced` was already set (a condition that could
+  never be true) and three rules the code carried with no scenario pinning them. *Check:* `TitanProof`, "PreventedFromAttacking",
+  "Copies", "Windfury".
 
 ## Facts and merging a batch
 

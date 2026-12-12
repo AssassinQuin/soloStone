@@ -1230,8 +1230,10 @@ public static class ReplayPlayer
             if (source == null)
                 return $"cannot replay step {number} (turn {step.Turn}): p{step.Actor} has no {src.Kind} {src.Card} on the board";
             found = legal.Where(t => t.Controller == actor && t.Source == source)
-                // 有目标就是攻击，没有目标才是它自己的激活（古神、地标那类）。
+                // 有目标就是攻击，没有目标才是它自己的激活（古神、地标那类）。泰坦的 pick 说的是哪个技能，排在最前。
                 .OrderByDescending(t => wantsTarget ? t.ActionTarget == target : t is not MinionAttackTask)
+                .ThenByDescending(t => t is TitanTask titanUse && step.PickedCard != null
+                    && ReplayCapture.SameCard(titanUse.Ability.Id, step.PickedCard))
                 .FirstOrDefault();
             if (found == null || wantsTarget && found.ActionTarget != target) return NoMatch(game, legal, step, number);
             return null;

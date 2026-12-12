@@ -193,6 +193,9 @@ public static class ReplayCapture
                 case ActivateOldGodTask oldGod:
                     (kind, id) = SignatureOf(oldGod.Source);
                     break;
+                case TitanTask titan:
+                    (kind, id) = SignatureOf(titan.Source);
+                    break;
                 default:
                     continue;   // 别的任务类型不出现在合法清单里
             }
@@ -231,6 +234,9 @@ public static class ReplayCapture
                     + (location.ActionTarget != null ? $" -> {DescribeEntity(location.ActionTarget, game)}" : "");
             case ActivateOldGodTask oldGod:
                 return $"{actor} activates {DescribeEntity(oldGod.Source, game)}";
+            case TitanTask titan:
+                return $"{actor} titan {DescribeEntity(titan.Source, game)} uses {titan.Ability.Id}"
+                    + (titan.ActionTarget != null ? $" -> {DescribeEntity(titan.ActionTarget, game)}" : "");
             case ChooseTask choose:
                 return $"{actor} chooses [{string.Join(", ", choose.Choices)}]";
             default:

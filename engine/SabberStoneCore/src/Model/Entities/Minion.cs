@@ -240,7 +240,10 @@ namespace SabberStoneCore.Model.Entities
 			if (_history && Card[GameTag.TRIGGER_VISUAL] == 1) this[GameTag.TRIGGER_VISUAL] = 0;
 
 			IsSilenced = true;
-            if (Actions.OldGodRules.Catalog(Card.Id).Length != 0) UpdateAttackReadinessAfterKeywordLoss();
+            // 泰坦的技能关键字也带冲锋（Wiki「removing the Titan keyword also removes the Charge that's bundled with it」）：
+            // 沉默后照常算攻击准备，没用过技能就被沉默的因此带上召唤失调。到这里 IsSilenced 已经置位，所以按卡面认泰坦。
+            if (Actions.OldGodRules.Catalog(Card.Id).Length != 0 || Actions.TitanRules.IsTitan(Card))
+                UpdateAttackReadinessAfterKeywordLoss();
             Actions.ColossalRules.StopRefill(this);
 
 			Game.Log(LogLevel.INFO, BlockType.PLAY, "Minion", !Game.Logging? "":$"{this} got silenced!");
@@ -269,6 +272,8 @@ namespace SabberStoneCore.Model.Entities
             bool exhausted = IsExhausted;
             NativeTags.Remove(Actions.LifecycleRules.RecruitAppliedPlayer1);
             NativeTags.Remove(Actions.LifecycleRules.RecruitAppliedPlayer2);
+            // 回手、洗回牌库都走这里：泰坦离场时清掉用过的技能（Wiki：回手重打、复活都是全新三个技能）。
+            NativeTags.Remove(Actions.TitanRules.Used);
             if (OngoingEffect is SabberStoneCore.Auras.EnrageEffect enrage) { enrage.Remove(); enrage.Update(); }
             // Elusive granted (Schism) or lost (Silence) is not part of the fresh card. The Show for the hand lists the targeting tag
             // only when it differs from the printed card, so the client must be told that Elusive is gone.

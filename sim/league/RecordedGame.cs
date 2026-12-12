@@ -208,9 +208,10 @@ public static class RecordedGame
                 Target = EntityRefOf(task.ActionTarget),
                 // 摆的位置照日志的 selectedPosition：战场从左数第几个（1 起）。引擎的 ZonePosition 从 0 数。
                 Position = task is PlayCardTask play && play.Source is (Minion or BoardObject) ? play.ZonePosition + 1 : null,
+                // 泰坦技能也写 pick（技能牌的卡牌 ID）：同一头泰坦有几个技能，重放要认得出是哪一个。
                 Pick = task is ChooseTask pick
                     ? new List<string> { _game.IdEntityDic[pick.Choices[0]].Card.Id }
-                    : null,
+                    : task is TitanTask titanUse ? new List<string> { titanUse.Ability.Id } : null,
                 Legal = task is ChooseTask ? null : ReplayCapture.LegalSignature(legal),
                 Draws = new List<DrawEntry>(),
                 DeckBottom = null,

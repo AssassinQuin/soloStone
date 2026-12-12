@@ -483,6 +483,8 @@ namespace SabberStoneCore.Model.Entities
 			{
 				Minion minion = boardSpan[j];
                 if (Actions.OldGodRules.BlocksAttack(minion)) continue;
+                // 泰坦还有技能没用完：不列攻击，列技能（下面的 TitanTasks 段）；冻结的本来就进不到这里。
+                if (Actions.TitanRules.BlocksAttack(minion)) continue;
 
 				if (minion.IsExhausted && (!minion.HasCharge || minion.NumAttacksThisTurn != 0))
 					continue;
@@ -511,6 +513,32 @@ namespace SabberStoneCore.Model.Entities
 
 				if (isOpHeroValidAttackTarget && !hero.CantAttackHeroes)
 					allOptions.Add(HeroAttackTask.Any(this, Opponent.Hero, skipPrePhase));
+			}
+			#endregion
+
+			#region TitanTasks
+			// 泰坦没用的技能，一个技能一个任务，代替攻击（Actions/TitanRules）。要目标的技能照牌的目标要求列，
+			// 没有合法目标的不列（Wiki：那样的技能用不了，泰坦也仍不能攻击）。
+			for (int j = 0; j < boardSpan.Length; j++)
+			{
+				Minion minion = boardSpan[j];
+				if (!Actions.TitanRules.HasAbilities(minion)) continue;
+				var abilities = minion.Card.TitanAbilities;
+				for (int i = 0; i < abilities.Length; i++)
+				{
+					if (!Actions.TitanRules.CanUse(this, minion, i)) continue;
+					Card ability = Cards.FromId(abilities[i]);
+					if (ability == null || ability.Power?.PowerTask == null) continue;
+					if (ability.MustHaveTargetToPlay)
+					{
+						Character[] abilityTargets = GetTargets(ability);
+						if (abilityTargets == null) continue;
+						for (int k = 0; k < abilityTargets.Length; k++)
+							allOptions.Add(new TitanTask(this, minion, ability, i, abilityTargets[k]));
+					}
+					else
+						allOptions.Add(new TitanTask(this, minion, ability, i));
+				}
 			}
 			#endregion
 

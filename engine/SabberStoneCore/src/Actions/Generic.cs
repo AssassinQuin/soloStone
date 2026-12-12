@@ -491,6 +491,7 @@ namespace SabberStoneCore.Actions
 				//	throw new InvalidOperationException($"{p} is not in Hand. ({p.Zone})");
 
                 OldGodRules.Reset(p);
+                TitanRules.Reset(p);
                 PayloadRules.Clear(p);
                 SwapRules.ChangingDefinition(p);
                 if (p.Card.Shatter != null || newCard.Shatter != null) ShatterRules.ChangingDefinition(p, newCard);

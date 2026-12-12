@@ -41,8 +41,11 @@ namespace SabberStoneCore.Actions
         private static readonly HashSet<string> ZilliaxArt = new HashSet<string>(
             Enumerable.Range(5, 8).Select(i => "TOY_330t" + i), StringComparer.Ordinal);
         public static bool IsZilliaxModule(string id) => ZilliaxModules.Contains(id);
-        /// <summary>A card no random or discover pool deals (Hearthstone Wiki: Zilliax is in the card generation ban pool).</summary>
-        public static bool NeverGenerated(string id) => id == Zilliax;
+        /// <summary>
+        /// A card no random or discover pool deals: Zilliax (Hearthstone Wiki: Zilliax is in the card generation ban pool)
+        /// and every Titan (Hearthstone Wiki, Titan: "Titans can't be randomly summoned, transformed into, Discovered, or generated").
+        /// </summary>
+        public static bool NeverGenerated(string id) => id == Zilliax || TitanRules.IsTitan(Cards.FromId(id));
         public static bool HasSideboard(string source) =>
             source == Beatrix || source == Underbelly || source == BandManager || source == Zilliax;
         /// <summary>
