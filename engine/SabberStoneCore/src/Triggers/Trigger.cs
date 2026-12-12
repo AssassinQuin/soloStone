@@ -312,6 +312,9 @@ namespace SabberStoneCore.Triggers
 				case TriggerType.CARD_DESTROYED:
 					source.Game.TriggerManager.CardDestroyedTrigger += instance._processHandler;
 					break;
+				case TriggerType.AFTER_TITAN_ABILITY:
+					source.Game.TriggerManager.AfterTitanAbilityTrigger += instance._processHandler;
+					break;
 			}
 
 			return instance;
@@ -634,6 +637,9 @@ namespace SabberStoneCore.Triggers
 					break;
 				case TriggerType.CARD_DESTROYED:
 					Game.TriggerManager.CardDestroyedTrigger -= _processHandler;
+					break;
+				case TriggerType.AFTER_TITAN_ABILITY:
+					Game.TriggerManager.AfterTitanAbilityTrigger -= _processHandler;
 					break;
 				default:
 				    throw new ArgumentOutOfRangeException();

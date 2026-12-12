@@ -533,6 +533,11 @@ namespace SabberStoneCore.Model.Entities
 					{
 						Character[] abilityTargets = GetTargets(ability);
 						if (abilityTargets == null) continue;
+// 技能牌自己的、看得到来源的那条目标谓词也判（同手里打出的牌，上面 GetTargets 的调用处）：
+// 「另一个随从」「非泰坦随从」写在那里。REQ_NONSELF_TARGET 对技能牌只是「要有目标」，不排除自己。
+if (ability.SourceTargetingPredicate != null)
+    abilityTargets = abilityTargets.Where(t => ability.SourceTargetingPredicate(minion, t)).ToArray();
+if (abilityTargets.Length == 0) continue;
 						for (int k = 0; k < abilityTargets.Length; k++)
 							allOptions.Add(new TitanTask(this, minion, ability, i, abilityTargets[k]));
 					}

@@ -165,6 +165,15 @@ that covers your task before you start. Step on something new: add it there in t
   `Card.SourceTargetingAvailabilityPredicate`.
 - A discover pool is only as large as the cards that have a behaviour: Stick Up (`WW_411`) finds one card today, and nothing reports a
   small pool (`OfflinePoolAdmission` has no caller here). Print the pool in the card's proof and name a thin one in the tracker.
+- A ready-made `DiscoverType` is not the same effect: `LEGENDARY_MINIONS` discovers with `ChoiceAction.SUMMON` (Zarog's Crown). A "Discover
+  a X" whose pick lands in the hand uses the criteria constructor with `ChoiceAction.HAND`. Check a type's choice action before reaching for it.
+- `SetHand` does not run an aura update: after a proof rearranges the hand, settle the auras once (`DeathProcessingAndAuraUpdate`) before
+  reading costs — a drawn card keeps its printed cost until the next aura update too.
+- A Titan ability's targets are `Controller.GetTargets(ability)` plus the card's `SourceTargetingPredicate(titan, target)`, applied where
+  the abilities are listed. `REQ_NONSELF_TARGET` on a `[LeagueCard]` only says the card needs a target; it never excludes the source.
+  "Another minion" and "non-Titan minion" each write that predicate (`Sets/League/TTN_800.cs`, `TTN_429.cs`). Check: `titan`.
+- A printed number is read before it is written down: the number of choices a discover offers is not the size of its pool (E12b
+  reported Aman's Legendary pool as 3; it is 493), and a comment's tag list is copied from the definition row, not from memory.
 - `CustomTask` takes a void lambda only; a minion's battlecry is `PowerTask` (`Power` has no `BattlecryTask`).
 - A proof needs a source to deal damage or give armour (`TakeDamage(null, n)` throws, `ArmorTask` without a source does nothing): use
   `tests/league/MechanicProof.cs` (`Damage`, `Armor`, `Mana` before every play that needs an amount, `Answer`, `PendingOptions`, which

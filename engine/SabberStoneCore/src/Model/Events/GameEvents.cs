@@ -185,6 +185,14 @@ namespace SabberStoneCore.Model.Events
         public CardDestroyedEvent(IEntity sender) => Sender = sender;
     }
 
+    /// <summary>"After this uses an ability" of a Titan; the sender is the Titan that used the ability.</summary>
+    public readonly record struct AfterTitanAbilityEvent : IGameEvent
+    {
+        public IEntity Sender { get; }
+        public string Channel => nameof(TriggerManager.AfterTitanAbilityTrigger);
+        public AfterTitanAbilityEvent(IEntity sender) => Sender = sender;
+    }
+
     public readonly record struct GameStartEvent : IGameEvent
     {
         public IEntity Sender { get; }

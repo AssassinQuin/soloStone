@@ -1,8 +1,10 @@
+using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
+using SabberStoneCore.Triggers;
 
 namespace SabberStoneCore.Actions
 {
@@ -40,6 +42,13 @@ namespace SabberStoneCore.Actions
     /// 没有合法目标就不列，任务也校验非空（<see cref="Tasks.PlayerTasks.TitanTask.IsValid"/>）。
     /// 泰坦不进随机和发现池（「Titans can't be randomly summoned, transformed into, Discovered, or generated」），
     /// 由 <see cref="DeckbuildingRules.NeverGenerated"/> 认。
+    /// 「随从用了泰坦技能之后」（Eonar, the Life-Binder、Aman'Thul、Yogg-Saron, Unleashed 的卡面）是一个只认自己的触发：
+    /// 技能结算完、泰坦还在场上时发 <see cref="Model.Events.AfterTitanAbilityEvent"/>（TriggerManager.AfterTitanAbilityTrigger），
+    /// 卡挂在 card.Power.Trigger 上（<see cref="AfterAbility"/>，TriggerSource.SELF）。「一个技能造成伤害时」：
+    /// 伤害是随从的动作（Wiki「Titan abilities are instead considered actions of the minion, and are affected by
+    /// Lifesteal and Poisonous」——引擎的伤害路径读来源随从的 LIFESTEAL/POISONOUS 标签，技能牌以泰坦为来源就直接生效），
+    /// 「not increased by Spell Damage」（DamageTask 默认不加法术伤害），「A Titan will break Stealth if it uses an ability
+    /// that deals damage」——潜行按本回合伤害记录里的泰坦来源揭掉，揭法和攻击同一处（PermanentStealthRules 的常驻潜行不揭）。
     /// </summary>
     internal static class TitanRules
     {
@@ -97,6 +106,8 @@ namespace SabberStoneCore.Actions
             source.NumAttacksThisTurn++;
             source.IsExhausted = source.NumAttacksThisTurn >= CombatRules.AttackLimit(source);
             var game = owner.Game;
+            // 技能前的伤害记录位置：「用了造成伤害的技能」按这之后有没有泰坦做来源的伤害判（同 CthunRules.OnBoardDamage）。
+            long damageBefore = game.HistoryFacts.Query.Damage().LastOrDefault()?.Sequence ?? -1;
             if (game.History)
                 game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.POWER, source.Id, ability.Id, -1, target?.Id ?? 0));
             game.TaskQueue.StartEvent();
@@ -111,8 +122,34 @@ namespace SabberStoneCore.Actions
                 game.TaskQueue.EndEvent();
                 if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
             }
+            // 「A Titan will break Stealth if it uses an ability that deals damage」（Wiki 的 Titan 页）：伤害记录里有
+            // 这个泰坦做来源的一笔就揭（生命偷取、剧毒由 Character.TakeDamage 按随从来源自己结，不用这里动手）；
+            // 常驻潜行不揭（和 Attack 的揭法同一处规则）。
+            if (source.Zone == owner.BoardZone && source.HasStealth && !PermanentStealthRules.Keeps(source)
+                && game.HistoryFacts.Query.Damage().Any(f => f.Sequence > damageBefore && f.SourceId == source.Id))
+                source.HasStealth = false;
+            // 「随从用了泰坦技能之后」（After this uses an ability）：技能结算完、泰坦还在场上时发事件。
+            // 选项实体自己挂起的选择（发现之类）排在 Choice 的链上，回答完上一个自然轮到。
+            if (source.Zone == owner.BoardZone)
+            {
+                game.TaskQueue.StartEvent();
+                try
+                {
+                    game.TriggerManager.OnAfterTitanAbilityTrigger(source);
+                    game.ProcessTasks();
+                    game.DeathProcessingAndAuraUpdate();
+                }
+                finally { game.TaskQueue.EndEvent(); }
+            }
             return true;
         }
+
+        /// <summary>
+        /// 「随从用了泰坦技能之后」（Eonar, the Life-Binder / Aman'Thul / Yogg-Saron, Unleashed 的卡面）：
+        /// 卡写 card.Power = new Power { Trigger = TitanRules.AfterAbility(task) }；TriggerSource.SELF 只认自己用的技能。
+        /// </summary>
+        internal static Trigger AfterAbility(ISimpleTask task)
+            => new Trigger(TriggerType.AFTER_TITAN_ABILITY) { TriggerSource = TriggerSource.SELF, SingleTask = task };
 
         /// <summary>离开战场（回手、洗回牌库、换定义）时清掉用过的记录：Wiki，回手重打、复活都是全新三个技能。</summary>
         internal static void Reset(IPlayable body) => body.NativeTags.Remove(Used);

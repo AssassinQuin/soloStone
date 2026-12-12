@@ -95,7 +95,12 @@ namespace SabberStoneCore.Enums
         /// The effect will be triggered when a card of yours is destroyed outside play. Today the only source is a
         /// drawn card that finds the hand full; the sender is the destroyed card.
         /// </summary>
-        CARD_DESTROYED
+        CARD_DESTROYED,
+        /// <summary>
+        /// The effect will be triggered after this Titan has used one of its abilities ("After this uses an ability");
+        /// the sender is the Titan. Raised from Actions/TitanRules.Use once the ability's own effect has resolved.
+        /// </summary>
+        AFTER_TITAN_ABILITY
 	}
 
 	/// <summary>

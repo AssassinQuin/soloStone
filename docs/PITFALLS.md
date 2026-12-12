@@ -117,6 +117,30 @@ these kinds.
   engine's "pool too small" check (`OfflinePoolAdmission`) has no caller in this fork, so nothing reports it. *Rule:* a card that discovers
   by keyword prints its pool in its proof and the tracker names the thin pools; the card is not called exact without that number. *Check:*
   `tests/league/Cards/WW_411.cs` prints the pool; Titanforged Traps printed 16 Hunter secrets.
+- **A ready-made `DiscoverType` is not the same effect (2026-12-12, E12b).** Aman'Thul's "After this uses an ability, Discover a Legendary
+  minion" first reached for `DiscoverType.LEGENDARY_MINIONS`, and the proof's discovered card never reached the hand: that type's choice
+  action is `SUMMON` — it is Zarog's Crown's effect (discover and summon), see the `DiscoverType` switch in `DiscoverTask.Discover`. *Rule:*
+  a "Discover a X" whose pick lands in the hand uses the criteria constructor with `ChoiceAction.HAND`
+  (`new DiscoverTask(CardType.MINION, CardClass.INVALID, (GameTag.RARITY, RelaSign.EQ, (int)Rarity.LEGENDARY), ChoiceAction.HAND)`);
+  check a `DiscoverType`'s choice action before reaching for it. *Check:* `Sets/League/TTN_429.cs`, `TitanProof.AmanThul`.
+- **`SetHand` does not run an aura update (2026-12-12, E12b).** Golganneth's first-spell-discount read the printed cost (4, not 1) right after
+  `SetHand` even though the SwitchingAura was active — replacing the hand's contents leaves the pending aura instructions undrained; one
+  `game.DeathProcessingAndAuraUpdate()` before the assertion showed 1. The same applies to a card drawn into a hand with a cost aura
+  (`Generic.Draw` alone left the drawn Fireball at its printed cost). *Rule:* after a proof rearranges the hand, settle the auras once before
+  reading costs. *Check:* `TitanProof.Golganneth`, the aura scenario.
+- **`REQ_NONSELF_TARGET` does not exclude the source, and a Titan ability's targets were listed without one (2026-12-12, E12b review).**
+  `Sets/League/TTN_800.cs` (Lord of Skies, "Deal 20 damage to another minion") carried `REQ_NONSELF_TARGET`, and `TTN_429.cs` (Shape
+  the Stars, "Choose a non-Titan minion") listed every minion: `Controller.Options` listed an ability's targets with `GetTargets(ability)`,
+  which sees the card only, and for a `[LeagueCard]` the requirement is read as "needs a target" (`Model/Card.cs`, two
+  `case PlayReq.REQ_NONSELF_TARGET: needsTarget = true;`). The sub-agent kept a no-op on the illegal target, recorded it as a reading and
+  pinned it in the proof. *Rule:* a condition that names the source goes on `card.SourceTargetingPredicate`; the Titan section of
+  `Controller.Options` applies it with the Titan as the source, as the hand-play section does, and lists no task for a target it refuses.
+  *Check:* `TitanProof`, "AmanThul" and "Golganneth".
+- **A number in a sub-agent's report is measured again before it is written down (2026-12-12, E12b review).** The report and the tracker
+  said Aman'Thul's Legendary discover had the thinnest pool, "3 offers": 3 is the number of choices a discover shows. The pool by the
+  task's own criteria (`Cards.RandomPool(game, PoolDestination.Hand, source).All` filtered to Legendary minions) is 493. The same file
+  comment claimed a `TAUNT=1` tag on Eonar, whose definition row has none. *Rule:* "print the pool" means its size, and a tag list is copied
+  from the definition row. *Check:* `TitanProof`, "AmanThul".
 - **`CustomTask` takes a void lambda only.** An expression lambda that returns a value compiles and drops the value; a block with `return`
   fails with CS8030. A minion's battlecry is `PowerTask` (`Power` has no `BattlecryTask`), and `Power` lives in `SabberStoneCore.Enchants`.
   *Check:* the first build of a new card file.
@@ -253,7 +277,10 @@ these kinds.
   the scenario had room for the pool to matter. *Rule:* leave the pool no room. Fill the board until exactly as many
   slots remain as the card fills, and assert the count and the property (cost) of what came in; when a merger is what
   broke it, add the assertion for that merger too. *Check:* when a count of random results fails, print every entity
-  on the board before touching the card.
+  on the board before touching the card. Yogg-Saron, Unleashed's proof (2026-12-12, E12b) hit the same wall through a
+  hook: the after-effect's two random spells rolled "Release the Beasts" (`JAIL_387`, +1/+1 to hand minions) and the
+  freshly-filled hand of tendrils read 2/2 — the hand-filling scenario now asserts counts and card IDs only, and the
+  1/1 shape is pinned by a directly-summoned tendril.
 
 ## Simulation
 

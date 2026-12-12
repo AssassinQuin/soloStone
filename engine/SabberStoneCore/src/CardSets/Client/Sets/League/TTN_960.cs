@@ -63,8 +63,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 送入虚空！（TTN_960t2，dbf 97706）：「将所有其他随从送入扭曲虚空。」不是消灭：移出对局，不走死亡、不触发亡语
-        // （Wiki 注明）。三个技能都要有友方传送门才有效果（Wiki：All of Sargeras' abilities depend on The Twisting Nether）。
-        // 传送门是 UNTOUCHABLE，Interactable 看不见它，自然留下；发技能的泰坦自己除外。
+        // （Wiki 注明）。移出对局走引擎自己的 Generic.RemoveMinionFromGame（照吞食者穆坦努斯的写法，也同幕后写生人
+        // TitanographerOsk.Banish）；三个技能都要有友方传送门才有效果（Wiki：All of Sargeras' abilities depend on
+        // The Twisting Nether）。传送门是 UNTOUCHABLE，Interactable 看不见它，自然留下；发技能的泰坦自己除外。
         [LeagueCard("TTN_960t2", 97706, Version = "a15996d3621a")]
         internal static void ConfigureToTheVoid(Card card)
         {
@@ -77,15 +78,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     foreach (var minion in board.Interactable)
                     {
                         if (minion.Id == titan.Id) continue;
-                        minion.Zone.Remove(minion);
-                        minion.Reset();
-                        if (g.History)
-                        {
-                            minion[GameTag.ZONE_POSITION] = 0;
-                            g.PowerHistory.Add(PowerHistoryBuilder.HideEntity(minion.Id, Zone.REMOVEDFROMGAME));
-                        }
-                        minion.Controller.SetasideZone.AddWithoutZoneTag(minion);
-                        minion[GameTag.ZONE] = (int)Zone.REMOVEDFROMGAME;
+                        Generic.RemoveMinionFromGame(minion);
                     }
             }) };
         }
