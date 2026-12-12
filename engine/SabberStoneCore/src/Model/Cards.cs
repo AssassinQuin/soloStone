@@ -138,9 +138,12 @@ namespace SabberStoneCore.Model
                 .ToDictionary(n => int.Parse(n.Substring("Wild/Cost/".Length), System.Globalization.CultureInfo.InvariantCulture), n => LegacyGenerationV1.Get(n).ToList());
 
 			// DH has no V1 frozen entry; its live pools must not expand any legacy nine-class input.
+			// 联赛卡（wild.json 补进来的恶魔猎手卡，都带 ExcludeFromLegacyRandomPools）不进这套活的旧池：
+			// 有了行为也一样留在联赛里（league-facts proof 的不变量），和上面中立/死骑分支的豁免同一个写法。
 			var demonHunterCards = All.Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO &&
+				!c.ExcludeFromLegacyRandomPools &&
 				(c.Class == CardClass.DEMONHUNTER ||
-				 !c.ExcludeFromLegacyRandomPools && c.Class == CardClass.NEUTRAL && c.MultiClassGroup == 0)).ToArray();
+				 c.Class == CardClass.NEUTRAL && c.MultiClassGroup == 0)).ToArray();
 			Standard[CardClass.DEMONHUNTER] = demonHunterCards.Where(c => StandardSets.Contains(c.Set)).ToList().AsReadOnly();
 			Wild[CardClass.DEMONHUNTER] = demonHunterCards.ToList().AsReadOnly();
 

@@ -437,6 +437,46 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(WishUponAStar.DbfId, "TOY_877", WishUponAStar.Configure);
             register(EyeOfTheStorm.DbfId, "YOD_041", EyeOfTheStorm.Configure);
             register(EyeOfTheStorm.TokenDbfId, Stormblocker.Id, Stormblocker.Configure);
+
+            // 恶魔猎手（第 16 批）。MAW_014（公诉人梅尔特拉尼克斯）缺引擎级的“整手牌限制出牌”机制，跳过。
+            register(ManaBurn.DbfId, "BT_753", ManaBurn.Configure);
+            register(ManaBurn.EnchantDbfId, ManaBurn.EnchantId, ManaBurn.ConfigureEnchant);
+            register(DisposeOfEvidence.DbfId, "REV_507", DisposeOfEvidence.Configure);
+            register(DisposeOfEvidence.EnchantDbfId, DisposeOfEvidence.EnchantId, DisposeOfEvidence.ConfigureEnchant);
+            register(FeastOfSouls.DbfId, "BT_427", FeastOfSouls.Configure);
+            register(IreboundBrute.DbfId, "SW_037", IreboundBrute.Configure);
+            register(FinalShowdown.Stage1DbfId, "SW_039", FinalShowdown.Configure);
+            register(FinalShowdown.Stage2DbfId, "SW_039t", FinalShowdown.Configure);
+            register(FinalShowdown.Stage3DbfId, "SW_039t3", FinalShowdown.Configure);
+            register(FinalShowdown.RewardEnchantDbfId, FinalShowdown.RewardEnchantId, FinalShowdown.ConfigureRewardEnchant);
+            register(FinalShowdown.KurtrusDbfId, FinalShowdown.KurtrusId, FinalShowdown.ConfigureKurtrus);
+            register(FinalShowdown.KurtrusEnchantDbfId, FinalShowdown.KurtrusEnchantId, FinalShowdown.ConfigureKurtrusEnchant);
+            register(ArannaThrillSeeker.DbfId, "VAC_501", ArannaThrillSeeker.Configure);
+            register(PatchesThePilot.DbfId, "VAC_933", PatchesThePilot.Configure);
+            register(PatchesThePilot.ParachuteDbfId, PatchesThePilot.ParachuteId, PatchesThePilot.ConfigureParachute);
+            register(SigilOfTime.DbfId, "YOG_401", SigilOfTime.Configure);
+            register(Glide.DbfId, "SCH_356", Glide.Configure);
+            register(IllidariStudiesLeague.DbfId, "YOP_001", IllidariStudiesLeague.Configure);
+            register(SigilOfSilence.DbfId, "BAR_705", SigilOfSilence.Configure);
+            register(SpiritOfTheTeam.DbfId, "TOY_028", SpiritOfTheTeam.Configure);
+            register(DangerousCliffside.DbfId, "VAC_929", DangerousCliffside.Configure);
+            register(GunslingerKurtrus.DbfId, "WW_401", GunslingerKurtrus.Configure);
+            register(BartendOBot.DbfId, "WW_408", BartendOBot.Configure);
+            register(Bibliomite.DbfId, "REV_511", Bibliomite.Configure);
+            register(SigilOfAlacrity.DbfId, "SW_041", SigilOfAlacrity.Configure);
+            register(SigilOfAlacrity.EnchantDbfId, SigilOfAlacrity.EnchantId, SigilOfAlacrity.ConfigureEnchant);
+            register(HalveriaDarkraven.DbfId, "ETC_399", HalveriaDarkraven.Configure);
+            register(HalveriaDarkraven.EnchantDbfId, HalveriaDarkraven.EnchantId, HalveriaDarkraven.ConfigureEnchant);
+            register(WingsOfHate.DbfId, "ONY_016", WingsOfHate.Configure);
+            register(127018, "CAP_105t", card => card.Implemented = true);   // 1/1 突袭海盗（顶替冲锋海盗代币），白板
+            register(56592, "BT_922t", card => card.Implemented = true);     // 1/1 邪翼蝠，白板
+            register(BallHog.DbfId, "TOY_642", BallHog.Configure);
+            register(Tuskpiercer.DbfId, "BAR_330", Tuskpiercer.Configure);
+            register(NeedForGreed.DbfId, "DED_506", NeedForGreed.Configure);
+            register(FossilFanatic.DbfId, "TID_704", FossilFanatic.Configure);
+            register(LesserOpalSpellstone.DbfId, "TOY_645", LesserOpalSpellstone.Configure);
+            register(AbyssalDepths.DbfId, "TSC_608", AbyssalDepths.Configure);
+            register(63407, "WC_701", Felrattler.Configure);           // 核心版同名卡（CORE_WC_701）的行为照搬
         }
     }
 }

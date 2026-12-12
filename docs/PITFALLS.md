@@ -99,6 +99,23 @@ these kinds.
   hand contents). *Check:* the first failing assertion of that shape names an unexpected card id in the message.
 - **Pick test cards that can fail.** A proof built on the coin cannot see trigger, aura or hand-phase mistakes (Magatha
   above).
+- **A quest card needs its QUEST tag at load time.** `Card.IsQuest` is computed once from the definition's tags while the
+  card table loads; setting `card.Tags[GameTag.QUEST]` in `Configure` afterwards is invisible to `CastSpell`'s quest
+  branch, so the card plays as a plain spell and the quest never installs (Final Showdown, batch 16, 2026-12-12). The
+  simplified card table carries no mechanics for questlines, so `gen_league_facts.py` adds QUEST (362), QUESTLINE (1725)
+  and the family marker (1192) from the "任务线" text. *Check:* `LeagueFactsProof` prints the counts; a quest that fails
+  to install shows `QuestDefinition.TryGet` true but an empty secret zone.
+- **A hand minion written to 0 health by a raw DAMAGE tag never dies.** Engine damage refuses characters outside play, so
+  Kurtrus's shots (batch 16) wrote the DAMAGE tag directly; the card then entered play at 0 health when the opponent
+  drew and played it, death creation never ran, and the greedy policy attacked the ghost until the 300-action cap (seed
+  3, 2026-12-12). *Rule:* a raw-tag approximation that can bring a hand card to 0 must destroy it in hand
+  (`Generic.DestroyCardBlock`: out of the hand, into the graveyard, "destroyed" triggers fire). *Check:* the smoke probe
+  prints every board minion at ≤ 0 health after each step.
+- **Implemented demon-hunter league cards leak into the live DH pool.** `Cards.cs`'s demon-hunter live pool takes every
+  collectible implemented DH-class card and, unlike its neutral and death-knight siblings, had no
+  `ExcludeFromLegacyRandomPools` escape, so the first implemented DH batch put all 26 cards into `Wild[DEMONHUNTER]` and
+  `league-facts` caught the leak (batch 16, 2026-12-12). *Rule:* the flag gates every class's live pool; league cards all
+  set it in `Configure`. *Check:* `league-facts`'s "no pool offers a league card".
 - **A brief can be wrong.** The Fracking brief (2026-12-10) said "lose 2 health"; fatigue takes 1 + 2 = 3. The agent
   escalated with the evidence instead of fitting the proof to the brief. Do that. A proof's expected value is never
   changed to make it pass.

@@ -82,6 +82,13 @@ def to_tags(c: dict) -> dict[int, int]:
         if mechanic not in GameTag.__members__:
             raise SystemExit(f"{c['id']}: hearthstone 包里没有机制标签 {mechanic}(包太旧?)")
         tags.setdefault(int(GameTag[mechanic]), 1)
+    # 任务线卡在卡表里不带 mechanics，而出牌路径（CastSpell → QuestRules.Install）靠 QUEST
+    # 标签在卡牌加载时认出任务（Card.IsQuest 只在构造时算一次）。按文本补齐三个任务线标签：
+    # 362=QUEST、1725=QUESTLINE（完成块的历史关键字）、1192=任务线家族标记（CanInstall 放行同任务线多阶段）。
+    if "任务线" in (c.get("text") or ""):
+        tags.setdefault(int(GameTag.QUEST), 1)
+        tags.setdefault(int(GameTag.QUESTLINE), 1)
+        tags.setdefault(1192, 1)
     if c["id"] in QUESTLINE_QUESTS:
         tags.setdefault(int(GameTag["QUEST"]), 1)
     if "overload" in c:
