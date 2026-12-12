@@ -145,6 +145,27 @@ these kinds.
   warlock seed 270). *Rule:* a policy must not loop on a play that leaves the game where it was; the greedy policy
   keeps the visible state after each play and drops a card that left it unchanged for the rest of the turn. *Check:*
   `LeagueSelfPlayProof.IdleSpellEndsTheTurn`.
+- **An action the engine lists but that changes nothing.** On 2026-12-12 the demonhunter and the neutral-3 smoke
+  games each stalled on one attack repeated more than 300 times: the engine offered the attack, accepted it, and the
+  game was where it had been. Each lane bisected its own smoke deck to find its copy of the problem. *Rule:* a stall
+  names its action. The `Runner` stops after thirty identical actions in a row and says which one
+  (`RepeatedActionIsReported`). A minion at zero health that the engine does not treat as dead is an invariant problem
+  at the step it appears (`GhostMinionIsReported`); one that waits for the rest of an effect is left alone, because
+  Domino Effect kills with its first hit and then asks for a direction (`DyingMinionMidEffectIsNotReported`). A card
+  that produces either is the batch's to fix in `Sets/League/`, never the policy and never the engine.
+- **`PlayerTask.ToString()` after the action was processed.** It throws `ArgumentOutOfRangeException` once the
+  source has left its zone (a Boarlock mirror, seed 104, step 52). The `Runner` describes an action before it is
+  processed (`Runner.Describe`: actor, type, source card, target card).
+- **A deck list with a deck-building card needs its sideboard.** `sim/league` passed none, so `clone-mech-paladin`
+  (JAIL_397, Commander Beatrix) threw "Missing sideboard selections" when the game was built (the first cross-deck
+  sweep). `DeckList` now carries the sideboards the meta file records for the deck-building cards the engine knows
+  (JAIL_397, JAIL_831), and `Runner.NewGame` hands them to `GameConfig.Player1Sideboards`/`Player2Sideboards`.
+  *Check:* `DeckBuildingCardCarriesItsSideboard`.
+- **The replay proof follows the policy.** The five recorded games of `league-replay` are played by the policies, so
+  any change to the greedy policy changes them. Extending its idle guard to attacks produced a game in which the
+  replayer could not follow a card generated mid-game (a limitation recorded in the tracker's section 9), and the
+  group failed; with the policy unchanged it passes. *Rule:* a policy change comes with a rerun of the replay group,
+  and a failure there names the replayer's gap, not the policy.
 
 ## Facts and merging a batch
 

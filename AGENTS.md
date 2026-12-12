@@ -87,6 +87,14 @@ that covers your task before you start. Step on something new: add it there in t
 - A policy needs an idle guard: a card that can be replayed and changes nothing visible (a 0-cost "Repeatable this
   turn" spell with nothing to hit) is played until the turn's action cap. The greedy policy drops such a card for the
   rest of the turn.
+- A stall names its action: the `Runner` stops after thirty identical actions in a row and says which. An attack the
+  engine lists but that changes nothing, or a minion at zero health that the engine does not treat as dead, is the
+  card's fault: fix it in `Sets/League/` and pin it with a direct scenario. Do not bisect the smoke deck, and do not
+  change the policy or the engine.
+- Never call `PlayerTask.ToString()` after the action was processed: it throws once the source has left its zone.
+  Describe an action before it runs.
+- A deck list with a deck-building card carries the sideboard the meta file records (`DeckList.Sideboards`); without
+  it the engine refuses to build the game.
 - A smoke game is not a regression test: its random pools change whenever unrelated cards join the league table, so the same
   seed plays a different game after the next merge. A path that failed once is pinned by a direct scenario in the proof.
 - A direct scenario that counts what a random pool produced is pool-dependent too (Gorgonzormu's cheese counted five

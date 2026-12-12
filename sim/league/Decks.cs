@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
 using SabberStoneCore.Model;
 // 这个类里有个属性也叫 Cards，所以引擎的卡表用别名。
@@ -18,6 +19,9 @@ public sealed class DeckList
     public string Code { get; }
     public Card Hero { get; }
     public IReadOnlyList<Card> Cards { get; }
+    /// <summary>构筑类卡的备牌（卡的卡牌 ID → 选中的卡牌 ID），环境统计文件里记了才有。只带引擎认得的构筑卡
+    /// （DeckbuildingRules.HasSideboard）；乐队经理 ETC_080、齐利亚斯 TOY_330 的备牌引擎还不认，先不带。</summary>
+    public IReadOnlyDictionary<string, string[]> Sideboards { get; }
 
     private DeckList(JsonElement entry, string archetype)
     {
@@ -29,6 +33,24 @@ public sealed class DeckList
         Hero = deck.GetHero() ?? throw new ArgumentException("the deck string names a hero the engine does not have", nameof(Code));
         Cards = deck.CardDbfIds.OrderBy(pair => pair.Key)
             .SelectMany(pair => Enumerable.Repeat(CardTable.FromAssetId(pair.Key), pair.Value)).ToList();
+        Sideboards = ReadSideboards(entry, Cards.Select(card => card.Id).ToHashSet());
+    }
+
+    // sideboard 是 { 卡牌 ID: [ { id, count }, … ] }。count 展开成重复的卡牌 ID，和引擎收的格式一样。
+    private static Dictionary<string, string[]> ReadSideboards(JsonElement entry, IReadOnlySet<string> main)
+    {
+        var boards = new Dictionary<string, string[]>();
+        if (!entry.TryGetProperty("sideboard", out var sideboard) || sideboard.ValueKind != JsonValueKind.Object) return boards;
+        foreach (var row in sideboard.EnumerateObject())
+        {
+            if (!main.Contains(row.Name) || !DeckbuildingRules.HasSideboard(row.Name) || row.Value.ValueKind != JsonValueKind.Array)
+                continue;
+            boards[row.Name] = row.Value.EnumerateArray()
+                .SelectMany(pick => Enumerable.Repeat(pick.GetProperty("id").GetString(),
+                    pick.TryGetProperty("count", out var count) ? count.GetInt32() : 1))
+                .ToArray();
+        }
+        return boards;
     }
 
     public static DeckList FromCode(string code, string id = "", string name = "")

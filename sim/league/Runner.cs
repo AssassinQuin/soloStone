@@ -37,6 +37,8 @@ public static class Runner
     public const int MaxTurns = 200;
     public const int MaxActions = 20000;
     public const int MaxActionsPerTurn = 300;
+    /// <summary>同一个玩家连着做这么多次一模一样的动作，就算空转，马上报出来。</summary>
+    public const int MaxRepeats = 30;
 
     public static Game NewGame(GameSpec spec)
     {
@@ -44,6 +46,8 @@ public static class Runner
             Player1Name = "Player 1", Player2Name = "Player 2",
             Player1HeroCard = spec.Deck1.Hero, Player1HeroClass = spec.Deck1.Hero.Class, Player1Deck = spec.Deck1.Cards.ToList(),
             Player2HeroCard = spec.Deck2.Hero, Player2HeroClass = spec.Deck2.Hero.Class, Player2Deck = spec.Deck2.Cards.ToList(),
+            // 构筑类卡的备牌：不交，带这种牌的牌表开局就被引擎拒掉（Missing sideboard selections）。
+            Player1Sideboards = spec.Deck1.Sideboards, Player2Sideboards = spec.Deck2.Sideboards,
             FormatType = FormatType.FT_WILD, WildLeague = true,
             StartPlayer = spec.FirstPlayer, Shuffle = spec.Shuffled, RandomSeed = spec.Seed,
             SkipMulligan = false, History = false, Logging = false
@@ -95,27 +99,37 @@ public static class Runner
     /// 打完一局。没打完（回合或动作超限、引擎拒绝、抛异常）不算失败抛出，而是记在 GameResult 里。
     /// check 为真时每一步之后都查一遍不变量，查出来就当作异常。
     /// </summary>
-    public static GameResult Play(GameSpec spec, IPolicy policy1, IPolicy policy2, Action<Game, PlayerTask, int> afterStep = null, bool check = false)
+    public static GameResult Play(GameSpec spec, IPolicy policy1, IPolicy policy2, Action<Game, PlayerTask, int> afterStep = null, bool check = false) =>
+        Play(NewGame(spec), policy1, policy2, afterStep, check);
+
+    /// <summary>把一局已经开好的对局打完（proof 里先摆好场面再交给它）。</summary>
+    public static GameResult Play(Game game, IPolicy policy1, IPolicy policy2, Action<Game, PlayerTask, int> afterStep = null, bool check = false)
     {
-        var game = NewGame(spec);
         int step = 0, turnStart = 0, turn = game.Turn;
-        string stalled = null;
+        string stalled = null, lastAction = null;
+        int repeats = 0;
         try
         {
             while (game.State != State.COMPLETE)
             {
                 if (game.Turn > MaxTurns) { stalled = $"turn {game.Turn} exceeds {MaxTurns}"; break; }
-                if (step >= MaxActions) { stalled = $"more than {MaxActions} actions"; break; }
+                if (step >= MaxActions) { stalled = $"more than {MaxActions} actions; the last one was {lastAction}"; break; }
                 if (game.Turn != turn) { turn = game.Turn; turnStart = step; }
-                else if (step - turnStart > MaxActionsPerTurn) { stalled = $"turn {game.Turn} took more than {MaxActionsPerTurn} actions"; break; }
+                else if (step - turnStart > MaxActionsPerTurn) { stalled = $"turn {game.Turn} took more than {MaxActionsPerTurn} actions; the last one was {lastAction}"; break; }
 
                 var legal = Legal(game);
                 if (legal.Count == 0) { stalled = $"no legal action at step {step}, turn {game.Turn}"; break; }
                 Controller actor = legal[0].Controller;
                 PlayerTask task = (actor == game.Player1 ? policy1 : policy2).Choose(game, actor, legal);
                 if (task == null || !legal.Contains(task)) { stalled = $"the policy named an action that is not legal at step {step}"; break; }
-                if (!Act(game, task)) { stalled = $"the engine rejected the chosen action at step {step}: {task.PlayerTaskType}"; break; }
+                string done = Describe(actor.Id, task);     // 做完之后实体的位置就不可靠了，动作要在做之前记
+                if (!Act(game, task)) { stalled = $"the engine rejected the chosen action at step {step}: {done}"; break; }
                 step++;
+                // 同一个玩家连着做三十次一模一样的动作就是在空转：不等单回合的上限，现在就报，并说出是哪一个动作
+                // （2026-12-12 恶魔猎手、中立三两批的冒烟局各自卡了三百多个动作才报，还得二分牌表才知道是哪个动作）。
+                repeats = done == lastAction ? repeats + 1 : 1;
+                lastAction = done;
+                if (repeats >= MaxRepeats) { stalled = $"turn {game.Turn}: the same action {repeats} times in a row: {done}"; break; }
                 if (check)
                 {
                     var problems = Invariants.Check(game);
@@ -137,6 +151,10 @@ public static class Runner
             Error = stalled
         };
     }
+
+    /// <summary>一个动作的身份：谁的、哪一种、哪张牌或哪个随从、打谁。不用 PlayerTask.ToString()：动作做完之后它可能抛异常。</summary>
+    private static string Describe(int actor, PlayerTask task) =>
+        $"{actor} {task.PlayerTaskType} {task.Source?.Card?.Id ?? "-"} {task.Target?.Card?.Id ?? "-"}";
 }
 
 /// <summary>每一步之后都应该成立的事。查出来一条就是引擎错了。</summary>
@@ -159,6 +177,13 @@ public static class Invariants
             int overLocked = Math.Max(0, player.OverloadLocked - player.BaseMana - player.TemporaryMana);
             if (player.RemainingMana < -overLocked) problems.Add($"{who} has {player.RemainingMana} mana left");
             if (game.State == State.RUNNING && player.Hero.Health <= 0) problems.Add($"{who} is at {player.Hero.Health} health in a running game");
+            // 0 血还在场上的随从：引擎没发现它死了（没标「待销毁」），或者效果已经做完却没跑死亡结算。两种都是引擎错了：
+            // 留着它，打它的攻击每次都白做，对局要卡满三百个动作才报出来（2026-12-12 恶魔猎手那批的冒烟局）。
+            // 效果中途的等待不算：多米诺效应先打 2 点再问往哪边，这期间被击倒的随从带着「待销毁」留在场上是合法的。
+            if (game.State == State.RUNNING)
+                foreach (var minion in player.BoardZone)
+                    if (minion.Health <= 0 && (!minion.ToBeDestroyed || !game.Resolution.HasSuspendedEffect))
+                        problems.Add($"{who} keeps {minion.Card.Id} on the board at {minion.Health} health");
         }
         return problems;
     }

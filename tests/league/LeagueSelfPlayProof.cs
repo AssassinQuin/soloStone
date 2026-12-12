@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using LeagueSim;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -22,14 +23,47 @@ internal static class LeagueSelfPlayProof
         SelfPlay(deck);
         Replay(deck);
         IdleSpellEndsTheTurn();
+        GhostMinionIsReported();
+        DyingMinionMidEffectIsNotReported();
+        RepeatedActionIsReported();
+        DeckBuildingCardCarriesItsSideboard();
         Console.WriteLine("PASS league selfplay: the Boarlock deck enters a league game whole, with a behaviour for all 30 cards;"
             + " mirror games finish with the invariants holding and every card played; a seed replays to the same game;"
-            + " the greedy policy stops replaying a spell that changes nothing");
+            + " the greedy policy stops replaying a spell that changes nothing; a minion at zero health that the engine does not treat as dead"
+            + " is reported while it is still on the board, and one that waits for the rest of an effect is not;"
+            + " the same action thirty times in a row is reported as a stall;"
+            + " a deck list with a deck-building card carries the sideboard the meta file records");
     }
 
-    // 空转保护：0 费的「可重复」法术（AV_285 配上两个 WW_091）在敌方场上没有随从时打出后什么都没变，
-    // 贪心策略不再出它，回合照常结束（2026-12-12 扫描术士牌表，种子 270：它连打了三百多次，对局被判成卡住）。
-    private static void IdleSpellEndsTheTurn()
+    // 构筑类卡的备牌：JAIL_397 构筑时选一张 2 费随从，十张复制进牌库。备牌记在环境统计文件里，模拟器要把它交给引擎；
+    // 不交，带这张牌的牌表开局就被引擎拒掉（2026-12-12 跨卡组扫描，clone-mech-paladin：Missing sideboard selections）。
+    private static void DeckBuildingCardCarriesItsSideboard()
+    {
+        string meta = DeckList.FindFile(MetaFile);
+        var deck = DeckList.AllFromMetaFile(meta).FirstOrDefault(d => d.Cards.Any(card => card.Id == "JAIL_397"));
+        Check(deck != null, "the meta file has a deck list with JAIL_397");
+        using var document = JsonDocument.Parse(File.ReadAllText(meta));
+        var recorded = document.RootElement.GetProperty("archetypes").EnumerateArray()
+            .SelectMany(archetype => archetype.GetProperty("versions").EnumerateArray())
+            .Single(version => version.GetProperty("deck_id").GetString() == deck.Id)
+            .GetProperty("sideboard").GetProperty("JAIL_397").EnumerateArray()
+            .Select(pick => pick.GetProperty("id").GetString()).ToList();
+        Check(deck.Sideboards.TryGetValue("JAIL_397", out var picks) && picks.SequenceEqual(recorded),
+            $"the deck list carries the sideboard the meta file records for JAIL_397:"
+            + $" [{string.Join(", ", deck.Sideboards.GetValueOrDefault("JAIL_397") ?? Array.Empty<string>())}] against [{string.Join(", ", recorded)}]");
+        var game = Runner.NewGame(new GameSpec(deck, deck, Seed: 3));
+        foreach (var player in new[] { game.Player1, game.Player2 })
+        {
+            int copies = player.DeckZone.Select(playable => (IPlayable)playable).Concat(player.HandZone.Select(playable => (IPlayable)playable))
+                .Count(playable => playable.Card.Id == picks[0]);
+            Check(DeckbuildingRules.Remaining(player, "JAIL_397").Length == 1 && copies == 10,
+                $"the engine bound the sideboard and the ten copies joined the deck: {DeckbuildingRules.Remaining(player, "JAIL_397").Length} bound,"
+                + $" {copies} copies of {picks[0]} in deck and hand");
+        }
+    }
+
+    // 术士对术士的一局，一号玩家起手多带 hand 里的牌，双方牌库都是 1 费的鱼人。
+    private static Game WarlockMirror(params string[] hand)
     {
         var warlock = Cards.FromId("HERO_07");
         var filler = Enumerable.Repeat(Cards.FromId("CS2_168"), 10).ToList();
@@ -38,10 +72,19 @@ internal static class LeagueSelfPlayProof
             FormatType = FormatType.FT_WILD, WildLeague = true,
             Player1HeroCard = warlock, Player1HeroClass = CardClass.WARLOCK,
             Player2HeroCard = warlock, Player2HeroClass = CardClass.WARLOCK,
-            Player1StartingHand = new List<string> { "AV_285" }, Player1Deck = filler, Player2Deck = filler });
+            Player1StartingHand = hand.ToList(), Player1Deck = filler, Player2Deck = filler });
         game.StartGame();
+        game.Player1.BaseMana = 10;
+        return game;
+    }
+
+    // 空转保护：0 费的「可重复」法术（AV_285 配上两个 WW_091）在敌方场上没有随从时打出后什么都没变，
+    // 贪心策略不再出它，回合照常结束（2026-12-12 扫描术士牌表，种子 270：它连打了三百多次，对局被判成卡住）。
+    private static void IdleSpellEndsTheTurn()
+    {
+        var game = WarlockMirror("AV_285");
         var player = game.Player1;
-        player.BaseMana = 10; player.UsedMana = 0; player.TemporaryMana = 0;
+        player.UsedMana = 0; player.TemporaryMana = 0;
         LeagueCardsProof.Summon(player, "WW_091");
         LeagueCardsProof.Summon(player, "WW_091");      // 两个帕克加：费勒法术少 4 费，AV_285 是 0 费
         var policy = new GreedyPolicy(5);
@@ -55,6 +98,58 @@ internal static class LeagueSelfPlayProof
         }
         Check(plays == 1 && steps < 40,
             $"a spell that changes nothing is played once and then the turn goes on: {plays} plays in {steps} steps");
+    }
+
+    // 0 血还在场上的随从是不变量查出来的错：在它出现的那一步就报，并说出是哪一张。
+    private static void GhostMinionIsReported()
+    {
+        var game = WarlockMirror();
+        var minion = LeagueCardsProof.Summon(game.Player1, "CS2_168");
+        Check(Invariants.Check(game).Count == 0, "a fresh minion breaks no invariant: " + string.Join("; ", Invariants.Check(game)));
+        minion.Damage = minion.Health;      // 不经引擎的伤害流程，直接做出一个 0 血还在场上、引擎却没标「待销毁」的随从
+        Check(Invariants.Check(game).Any(problem => problem.Contains("CS2_168") && problem.Contains("0 health")),
+            "a minion at zero health that the engine does not consider dead is reported: " + string.Join("; ", Invariants.Check(game)));
+    }
+
+    // 效果中途的等待不算错：多米诺效应（MIS_027）先打 2 点、再问往哪边，这期间被打倒的随从带着「待销毁」留在场上是合法的
+    // （2026-12-12 野猪术内战随机对随机种子 1 的第 40 步就是这样）。
+    private static void DyingMinionMidEffectIsNotReported()
+    {
+        var game = WarlockMirror("MIS_027");
+        var player = game.Player1;
+        player.UsedMana = 0; player.TemporaryMana = 0;
+        LeagueCardsProof.Summon(player, "CS2_168");
+        var boar = LeagueCardsProof.Summon(player, "SW_075");
+        LeagueCardsProof.Summon(player, "CS2_168");
+        LeagueCardsProof.Play(game, "MIS_027", boar.Id);
+        Check(game.Resolution.HasSuspendedEffect && ReferenceEquals(boar.Zone, player.BoardZone) && boar.Health <= 0 && boar.ToBeDestroyed,
+            $"the first hit kills the Boar and the spell waits for the direction: suspended {game.Resolution.HasSuspendedEffect},"
+            + $" boar health {boar.Health}, to be destroyed {boar.ToBeDestroyed}, zone {boar.Zone}");
+        Check(Invariants.Check(game).Count == 0, "a minion that waits for the rest of an effect breaks no invariant: " + string.Join("; ", Invariants.Check(game)));
+    }
+
+    // 永远出 AV_285 的策略：用来试模拟器认不认得出空转。
+    private sealed class Again : IPolicy
+    {
+        public string Name => "again";
+        public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal) =>
+            legal.FirstOrDefault(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD && task.Source?.Card.Id == "AV_285")
+            ?? legal.First(task => task.PlayerTaskType == PlayerTaskType.END_TURN);
+    }
+
+    // 空转在它出现的地方就报出来，并说出是哪一个动作：同一个玩家连着做三十次一模一样的动作，模拟器就停
+    // （2026-12-12 两条泳道的冒烟局各卡了三百多个动作才报，还得二分牌表才知道是哪个动作）。
+    private static void RepeatedActionIsReported()
+    {
+        var game = WarlockMirror("AV_285");
+        var player = game.Player1;
+        player.UsedMana = 0; player.TemporaryMana = 0;
+        LeagueCardsProof.Summon(player, "WW_091");
+        LeagueCardsProof.Summon(player, "WW_091");
+        var result = Runner.Play(game, new Again(), new GreedyPolicy(11), check: true);
+        Check(!result.Finished && result.Actions == Runner.MaxRepeats
+                && result.Error.Contains($"{Runner.MaxRepeats} times in a row") && result.Error.Contains("AV_285"),
+            $"a repeated action is reported as soon as it repeats: {result.Actions} actions, {result.Error}");
     }
 
     // 牌表从环境统计文件进一局联赛对局：两边各 30 张，每张都有行为，费用和文件里的一样（校正卡看的是联赛对局里那一版）。
