@@ -20,7 +20,8 @@ public sealed class DeckList
     public Card Hero { get; }
     public IReadOnlyList<Card> Cards { get; }
     /// <summary>构筑类卡的备牌（卡的卡牌 ID → 选中的卡牌 ID），环境统计文件里记了才有。只带引擎认得的构筑卡
-    /// （DeckbuildingRules.HasSideboard）；乐队经理 ETC_080、齐利亚斯 TOY_330 的备牌引擎还不认，先不带。</summary>
+    /// （DeckbuildingRules.HasSideboard）：乐队经理 ETC_080 的乐队、齐利亚斯 TOY_330 的两个模块和外观
+    /// （外观不影响对局，引擎收下不用），以及上游的两张 JAIL_397、JAIL_831。count 展开成重复的卡牌 ID，和引擎收的格式一样。</summary>
     public IReadOnlyDictionary<string, string[]> Sideboards { get; }
 
     private DeckList(JsonElement entry, string archetype)

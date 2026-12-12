@@ -12,20 +12,41 @@ namespace SabberStoneCore.Actions
     public static class DeckbuildingRules
     {
         public const string Beatrix = "JAIL_397", Underbelly = "JAIL_831";
-        public static bool HasSideboard(string source) => source == Beatrix || source == Underbelly;
-        public static int SlotCount(string source) => source == Beatrix ? 1 : source == Underbelly ? 3 : 0;
+        /// <summary>E.T.C., Band Manager: a band of three cards, of which the Battlecry discovers one.</summary>
+        public const string BandManager = "ETC_080";
+        /// <summary>Zilliax Deluxe 3000: two modules make the card while the deck is built.</summary>
+        public const string Zilliax = "TOY_330";
+        /// <summary>
+        /// Zilliax's eight modules, and the eight cosmetic pieces beside the collectible card itself.
+        /// Hearthstone Wiki, Zilliax Deluxe 3000: "exactly two must be picked"; the art "is purely a cosmetic pick".
+        /// </summary>
+        public static readonly string[] ZilliaxModules = { "TOY_330t92", "TOY_330t93", "TOY_330t94", "TOY_330t95",
+            "TOY_330t96", "TOY_330t97", "TOY_330t98", "TOY_330t99" };
+        private static readonly HashSet<string> ZilliaxArt = new HashSet<string>(
+            Enumerable.Range(5, 8).Select(i => "TOY_330t" + i), StringComparer.Ordinal);
+        public static bool IsZilliaxModule(string id) => ZilliaxModules.Contains(id);
+        /// <summary>A card no random or discover pool deals (Hearthstone Wiki: Zilliax is in the card generation ban pool).</summary>
+        public static bool NeverGenerated(string id) => id == Zilliax;
+        public static bool HasSideboard(string source) =>
+            source == Beatrix || source == Underbelly || source == BandManager || source == Zilliax;
+        public static int SlotCount(string source) =>
+            source == Beatrix ? 1 : source == Underbelly || source == BandManager || source == Zilliax ? 3 : 0;
         public static bool Eligible(string source, Card card, FormatType format)
         {
-            if (card == null || !card.Collectible || !card.Implemented || card.Type != CardType.MINION) return false;
+            if (card == null || !card.Collectible) return false;
             if (format != FormatType.FT_WILD && (format != FormatType.FT_STANDARD || !StandardSets.CollectibleIds.Contains(card.Id))) return false;
+            // The band follows the deck-building rules, so any collectible card but a hero and Zilliax, which the game keeps out of it.
+            if (source == BandManager) return card.Type != CardType.HERO && !card.Id.StartsWith("HERO", StringComparison.Ordinal) && card.Id != Zilliax;
+            if (!card.Implemented || card.Type != CardType.MINION) return false;
             if (source == Beatrix) return card.Cost == 2 && CardClassRules.IsAllowedInDeck(card, CardClass.PALADIN);
             int mask = card[GameTag.MULTIPLE_CLASSES];
             return source == Underbelly && (card.Races.Contains(Race.BEAST) || card.Races.Contains(Race.ALL))
                 && card.Class != CardClass.HUNTER && card.Class != CardClass.NEUTRAL && card.Class != CardClass.INVALID
                 && card.MultiClassGroup == 0 && (mask == 0 || (mask & (mask - 1)) == 0);
         }
+        /// <param name="heroClass">The deck's class: the band follows the deck-building rules of the deck it is in.</param>
         public static void Validate(IEnumerable<string> main, IReadOnlyDictionary<string, string[]> sideboards,
-            FormatType format, bool complete = true)
+            FormatType format, bool complete = true, CardClass heroClass = CardClass.INVALID)
         {
             var ids = main.ToArray();
             if (format == FormatType.FT_CLASSIC)
@@ -46,29 +67,64 @@ namespace SabberStoneCore.Actions
             }
             foreach (var row in sideboards ?? new Dictionary<string, string[]>())
             {
-                if (!HasSideboard(row.Key) || !ids.Contains(row.Key) || row.Value == null || row.Value.Length > SlotCount(row.Key)
-                    || row.Value.Any(id => id == null || !Eligible(row.Key, Cards.FromId(id), format)))
+                if (!HasSideboard(row.Key) || !ids.Contains(row.Key) || row.Value == null || row.Value.Length > SlotCount(row.Key))
                     throw new InvalidOperationException("Invalid deckbuilding sideboard.");
-                if (row.Value.GroupBy(id => id).Any(g => g.Count() > (Cards.FromId(g.Key).Rarity == Rarity.LEGENDARY ? 1 : 2)))
+                if (row.Key == Zilliax)
+                {
+                    ValidateZilliax(row.Value, complete);
+                    continue;
+                }
+                if (row.Value.Any(id => id == null || !Eligible(row.Key, Cards.FromId(id), format))
+                    // The band follows the deck-building rules of the deck: its class's cards and neutrals.
+                    || row.Key == BandManager && heroClass != CardClass.INVALID
+                    && row.Value.Any(id => !CardClassRules.IsAllowedInDeck(Cards.FromId(id), heroClass)))
+                    throw new InvalidOperationException("Invalid deckbuilding sideboard.");
+                if (row.Value.GroupBy(id => id).Any(g => g.Count() > Limit(g.Key)
+                    // "cannot exceed the 2-copy (1 for legendaries) rule when combined with the main deck" (Hearthstone Wiki).
+                    || row.Key == BandManager && g.Count() + ids.Count(mainId => mainId == g.Key) > Limit(g.Key)))
                     throw new InvalidOperationException("Sideboard exceeds copy limit.");
                 if (row.Key == Beatrix && row.Value.Any(ids.Contains))
                     throw new InvalidOperationException("Beatrix selection cannot also appear in the main deck.");
             }
             if (complete)
                 foreach (string source in ids.Where(HasSideboard).Distinct())
-                    if (sideboards == null || !sideboards.TryGetValue(source, out var slots) || slots.Length != SlotCount(source))
+                    if (sideboards == null || !sideboards.TryGetValue(source, out var slots) || !Complete(source, slots))
                         throw new InvalidOperationException("Missing sideboard selections for " + source);
+
+            int Limit(string id) => Cards.FromId(id).Rarity == Rarity.LEGENDARY ? 1 : 2;
+        }
+        /// <summary>Exactly two different modules; one art piece may be present and none is needed.</summary>
+        private static void ValidateZilliax(string[] slots, bool complete)
+        {
+            var modules = slots.Where(IsZilliaxModule).ToArray();
+            if (slots.Any(id => !(IsZilliaxModule(id) || ZilliaxArt.Contains(id))) || slots.Count(ZilliaxArt.Contains) > 1
+                || modules.Distinct().Count() != modules.Length || complete && modules.Length != 2)
+                throw new InvalidOperationException("Invalid deckbuilding sideboard.");
+        }
+        private static bool Complete(string source, string[] slots) =>
+            source == Zilliax ? slots.Count(IsZilliaxModule) == 2 : slots.Length == SlotCount(source);
+        /// <summary>
+        /// The definition a starting deck card is created with. A card assembled while the deck is built (Zilliax) is created
+        /// as the sum of its two modules, the way the client creates it with the game; a selection that is not two modules is
+        /// left as it is for <see cref="Validate"/> to report.
+        /// </summary>
+        internal static Card StartingCard(Card card, IReadOnlyDictionary<string, string[]> sideboards)
+        {
+            if (card.Id != Zilliax || sideboards == null || !sideboards.TryGetValue(Zilliax, out var slots)) return card;
+            var modules = slots.Where(IsZilliaxModule).Distinct().Select(Cards.FromId).ToArray();
+            return modules.Length == 2 ? GeneratedDefinitionRules.Deluxe(modules[0], modules[1]) : card;
         }
         internal static void Bind(Controller owner, IReadOnlyDictionary<string, string[]> sideboards, FormatType format)
         {
-            Validate(owner.DeckCards.Select(c => c.Id), sideboards, format);
+            Validate(owner.DeckCards.Select(c => c.Id), sideboards, format, heroClass: owner.BaseClass);
             if (format == FormatType.FT_CLASSIC &&
                 (!Cards.HeroClasses.Contains(owner.BaseClass) ||
                  owner.DeckCards.Any(card => !CardClassRules.IsAllowedInDeck(card, owner.BaseClass))))
                 throw new InvalidOperationException("Invalid class for Classic deck.");
             if (sideboards == null) return;
             foreach (var row in sideboards.OrderBy(row => row.Key, StringComparer.Ordinal))
-                foreach (string id in row.Value)
+                // Zilliax's modules are summed into the deck card; there is nothing left to look up during the game.
+                foreach (string id in row.Value.Where(id => row.Key != Zilliax))
                     PayloadRules.StoreCard(owner, Cards.FromId(row.Key).AssetId, Cards.FromId(id), 0);
         }
         public static IPlayable[] Remaining(Controller owner, string source) => PayloadRules.Entries(owner, Cards.FromId(source).AssetId);
@@ -98,6 +154,18 @@ namespace SabberStoneCore.Actions
             SabberStoneCore.Enchants.Effects.ReduceCost(3).ApplyTo(result);
             result[GameTag.ZONE] = (int)Zone.HAND;
             if (!DrawReplacementRules.RetainOverdraw(owner, result)) Generic.AddHandPhase(owner, result);
+        }
+        /// <summary>
+        /// The band manager's pick: one copy leaves the band for the rest of the game and a fresh one enters the hand
+        /// (Hearthstone Wiki, E.T.C., Band Manager). The band is the player's, so any Battlecry of theirs draws on it.
+        /// </summary>
+        internal static void TakeFromBand(Controller owner, IPlayable offer)
+        {
+            if (offer == null) return;
+            var slot = Remaining(owner, BandManager).FirstOrDefault(p => p.Card.Id == offer.Card.Id);
+            if (slot == null) return;
+            PayloadRules.Remove(slot);
+            Generic.AddHand(owner, Entity.FromCard(owner, offer.Card));
         }
     }
 }

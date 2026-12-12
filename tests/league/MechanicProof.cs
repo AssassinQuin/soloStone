@@ -120,13 +120,20 @@ internal static class MechanicProof
     // 冒烟：deckIds 各两张凑 30 张，贪心策略打对镜子，先手轮流，局局要打完。observe 在每个动作执行之前看到它。
     internal static SmokeRun Smoke(string label, string[] deckIds, Action<Game, PlayerTask, SmokeRun> observe = null, int seeds = 8)
     {
-        var run = new SmokeRun();
         var counts = new Dictionary<int, int>();
         foreach (string id in deckIds) counts[Cards.FromId(id).AssetId] = counts.GetValueOrDefault(Cards.FromId(id).AssetId) + 2;
         var code = DeckSerializer.Serialize(new Deck {
             HeroDbfId = Cards.FromId("HERO_08").AssetId, CardDbfIds = counts, Format = FormatType.FT_WILD }, false);
         var deck = DeckList.FromCode(code, label + "-smoke", label + " smoke");
         Check(deck.Cards.Count == 30, $"the smoke deck holds 30 cards: {deck.Cards.Count}");
+        return SmokeList(label, deck, observe, seeds);
+    }
+
+    // 同上，牌表是现成的。带副牌组的牌表只能从这里来：牌表字符串经 DeckList.FromCode 进来时没有副牌组，
+    // 带乐队经理、齐利亚斯的牌表要从环境统计文件取（DeckList.FromMetaFile）。
+    internal static SmokeRun SmokeList(string label, DeckList deck, Action<Game, PlayerTask, SmokeRun> observe = null, int seeds = 8)
+    {
+        var run = new SmokeRun();
         var clock = Stopwatch.StartNew();
         for (int seed = 1; seed <= seeds; seed++)
         {

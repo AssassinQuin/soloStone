@@ -335,7 +335,7 @@ namespace SabberStoneCore.Model.Entities
             _explicitCost = null;
 			if (OngoingEffect is AdaptiveCostEffect ace)
 				ace.Remove();
-            else if (Card.Id == "CATA_470t1" && Zone?.Type == Enums.Zone.HAND && OngoingEffect is MultiAura combined)
+            else if (Actions.GeneratedDefinitionRules.SplitsAuras(Card) && Zone?.Type == Enums.Zone.HAND && OngoingEffect is MultiAura combined)
                 combined.Remove();
 
 			if (_history)

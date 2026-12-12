@@ -17,8 +17,8 @@ internal static class LeaguePoolProof
 {
     private static void Check(bool value, string message) => Proof.Check(value, message);
 
-    private const string KeptOut = "heroes, quests, encounter-only cards, a league card without behaviour and a second printing stay out";
-    private static readonly string[] NeverInThePool = { "HERO_01", "ICC_828", "UNG_028", "CS2_029" };
+    private const string KeptOut = "heroes, quests, encounter-only cards, a card the game never generates, a league card without behaviour and a second printing stay out";
+    private static readonly string[] NeverInThePool = { "HERO_01", "ICC_828", "UNG_028", "CS2_029", "TOY_330" };
 
     [GroupProof("league-pool")]
     internal static void Run()
@@ -43,7 +43,8 @@ internal static class LeaguePoolProof
         var ids = pinned.Select(m => m.CardId).ToHashSet(StringComparer.Ordinal);
         // 补进来的卡之间同样按身份去重（2026-12-11，batch-18-deathknight）：同一张卡的两个版本留资产编号小的。
         var chosen = new List<string>();
-        foreach (Card c in Cards.All.Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO
+        // 游戏不许生成的卡不进池（2026-12-12）：齐利亚斯豪华版3000型在生成禁用名单里（Hearthstone Wiki）。
+        foreach (Card c in Cards.All.Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO && c.Id != "TOY_330"
                 && !c.Tags.ContainsKey(GameTag.QUEST) && !identities.Contains(c.Identity) && !ids.Contains(c.Id))
             .OrderBy(c => c.AssetId))
             if (identities.Add(c.Identity))

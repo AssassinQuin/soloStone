@@ -10,6 +10,7 @@ namespace SabberStoneCore.Loader
     /// <summary>
     /// 狂野联赛对局的随机池和发现池有哪些卡（docs/WILD_LEAGUE_TRACKER.md 的 T1b）。
     /// 标准池之外，只要一张卡可收集、有行为，它就进池；所以给一张联赛卡补上行为，它自动成为发现候选，没有名单要维护。
+    /// 例外是游戏不许生成的卡（DeckbuildingRules.NeverGenerated：齐利亚斯豪华版3000型）。
     /// 放在 Loader 命名空间而不是 Model：快照的编号表按类型名自动发现 Model 下的类型，新加一个会挤动后面所有类型的编号
     /// （SnapshotSchema），录好的对局就对不上了。
     /// </summary>
@@ -30,7 +31,8 @@ namespace SabberStoneCore.Loader
             var chosen = new List<Card>();
             foreach (Card c in Cards.All.Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO
                         // 英雄牌和任务不进随机池：上游的清单里也没有它们。
-                        && !c.Tags.ContainsKey(GameTag.QUEST) && !identities.Contains(c.Identity) && !ids.Contains(c.Id))
+                        && !c.Tags.ContainsKey(GameTag.QUEST) && !identities.Contains(c.Identity) && !ids.Contains(c.Id)
+                        && !Actions.DeckbuildingRules.NeverGenerated(c.Id))
                     .OrderBy(c => c.AssetId))
                 if (identities.Add(c.Identity))
                     chosen.Add(c);

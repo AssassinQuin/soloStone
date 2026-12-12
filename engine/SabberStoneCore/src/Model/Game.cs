@@ -396,16 +396,18 @@ namespace SabberStoneCore.Model
 				gameConfig.Player2Deck?.Reverse();
 			}
 
-			// setting up the decks ...
+			// setting up the decks ... A card assembled while the deck is built (Zilliax) is created as its assembled self.
 			gameConfig.Player1Deck?.ForEach(p =>
 			{
-				Player1.DeckCards.Add(p);
-				FromCard(Player1, p, null, Player1.DeckZone);
+				Card card = DeckbuildingRules.StartingCard(p, gameConfig.Player1Sideboards);
+				Player1.DeckCards.Add(card);
+				FromCard(Player1, card, null, Player1.DeckZone);
 			});
 			gameConfig.Player2Deck?.ForEach(p =>
 			{
-				Player2.DeckCards.Add(p);
-				FromCard(Player2, p, null, Player2.DeckZone);
+				Card card = DeckbuildingRules.StartingCard(p, gameConfig.Player2Sideboards);
+				Player2.DeckCards.Add(card);
+				FromCard(Player2, card, null, Player2.DeckZone);
 			});
             DeckbuildingRules.Bind(Player1, gameConfig.Player1Sideboards, gameConfig.FormatType);
             DeckbuildingRules.Bind(Player2, gameConfig.Player2Sideboards, gameConfig.FormatType);

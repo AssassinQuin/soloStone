@@ -31,11 +31,19 @@ namespace SabberStoneCore.Actions
             BonusEffects.Elusive, CombatRules.Cleave, DeathContextRules.CaptureDeath, DeathContextRules.PositionAnchor
         };
 
-        public static Card Creation(Card dragon, Card undead)
+        public static Card Creation(Card dragon, Card undead) => Compose(Cards.FromId("CATA_470t1"), dragon, undead, 14);
+
+        /// <summary>
+        /// Zilliax Deluxe 3000 as its two modules make it, wearing the collectible card's definition:
+        /// "The two Modules will have their attack, health, cost, and all card text combined into one card" (Hearthstone Wiki).
+        /// </summary>
+        internal static Card Deluxe(Card first, Card second) => Compose(Cards.FromId(DeckbuildingRules.Zilliax), first, second, 0);
+
+        // textBuilder: the client's text builder the composition carries, or 0 to keep the template's.
+        private static Card Compose(Card template, Card dragon, Card undead, int textBuilder)
         {
             if (dragon == null || undead == null || dragon.Type != CardType.MINION || undead.Type != CardType.MINION)
                 throw new ArgumentException("Creation requires two minion definitions.");
-            var template = Cards.FromId("CATA_470t1");
             var tags = new Dictionary<GameTag, int>(template.Tags);
             tags[GameTag.COST] = checked(dragon.Cost + undead.Cost);
             tags[GameTag.ATK] = checked(dragon.ATK + undead.ATK);
@@ -51,7 +59,7 @@ namespace SabberStoneCore.Actions
             }
             tags[GameTag.MODULAR_ENTITY_PART_1] = dragon.AssetId;
             tags[GameTag.MODULAR_ENTITY_PART_2] = undead.AssetId;
-            tags[TextBuilder] = 14; // Pinned Zombeast builder merges complete component text.
+            if (textBuilder != 0) tags[TextBuilder] = textBuilder; // 14: Pinned Zombeast builder merges complete component text.
             var requirements = new Dictionary<PlayReq, int>();
             if (dragon.TargetingType != TargetingType.None || undead.TargetingType != TargetingType.None)
                 requirements[dragon.MustHaveTargetToPlay || undead.MustHaveTargetToPlay
@@ -113,7 +121,14 @@ namespace SabberStoneCore.Actions
 
         private static IEnumerable<IAura> AuraParts(IAura aura) => aura is MultiAura multi
             ? multi.SelectMany(AuraParts) : new[] { aura };
-        private static bool CompositeMinion(Card card) => card != null && (card.Id == "CATA_470t1" || card.Id == "ICC_828t" && card[GameTag.MODULAR_ENTITY_PART_2] != 0);
+        /// <summary>
+        /// A composition whose auras are told apart by zone: a hand's cost aura from a board aura.
+        /// A Zombeast, and Zilliax with the Ticking module beside the Pylon module.
+        /// </summary>
+        internal static bool SplitsAuras(Card card) =>
+            card != null && (card.Id == "CATA_470t1" || card.Id == DeckbuildingRules.Zilliax);
+        private static bool CompositeMinion(Card card) => card != null && (SplitsAuras(card)
+            || card.Id == "ICC_828t" && card[GameTag.MODULAR_ENTITY_PART_2] != 0);
         internal static void ActivateHandAuras(IPlayable source)
         {
             if (CompositeMinion(source.Card) && source.Power?.Aura is MultiAura multi

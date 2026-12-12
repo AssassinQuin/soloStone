@@ -37,7 +37,9 @@ internal static class LeagueFactsProof
         // 再往 tokens.txt 加牌时按文件里的实际张数改（grep -c '"id": ' facts/league/wild.json）。
         // 2026-12-12 注能（E1 之后的第一个机制）往 tokens.txt 加了两张「已注能」版（REV_938t、REV_933t），所以是 590。
         // 同一天第二批机制（压轴、法力渴求、快速射击、熔锻、腐化、微型化/巨型化、绽放）往 tokens.txt 加了 13 张衍生牌，所以是 603。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 603, "603 league cards in the file");
+        // 同一天晚上副牌组（E10：乐队经理、齐利亚斯豪华版3000型）往 tokens.txt 加了三张：递归模块 TOY_330t92、病毒模块 TOY_330t96
+        // （环境统计里没有牌表用它们，所以不在对手池里）和能量模块的附魔 TOY_330t94e，所以是 606。
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 606, "606 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、

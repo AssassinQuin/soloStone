@@ -54,6 +54,9 @@ you touch the league work, and update its section 2 before you finish.
 - A hand action on a card in hand (Forge) is `card.ForgeTarget = "<forged id>"` (`Actions/HandActionRules`, `HandActionTask`);
   Corrupt is `HandProgressMode.HigherCostPlayed`, Infuse `FriendlyDeaths`, Blossom `OwnerTurnEnds`; Miniaturize and Gigantify are
   `card.OnPlayAdds`. A spell that discovers continues through `DecisionSpellTask` and `DiscoverThenContinueTask`.
+- A deck-building card's sideboard (E.T.C.'s band, Zilliax's modules) is `Actions/DeckbuildingRules.cs` (`HasSideboard`, `Validate`,
+  `StartingCard`, `TakeFromBand`); the simulator carries it from the meta file (`DeckList.Sideboards`), a deck string does not hold one.
+  A minion composed of two parts (Zilliax) goes through `GeneratedDefinitionRules.Compose`; its template joins `SplitsAuras`.
 - A facts row holds tag numbers, read by name: `HEALTH` is 45, `ATK` 47, `COST` 48. Take numbers through the engine
   (`card.Cost`, `card[GameTag.ATK]`, `card[GameTag.HEALTH]`) or `python tools/league/carddb.py show <ID>`, never by
   position in the row.
@@ -146,10 +149,17 @@ that covers your task before you start. Step on something new: add it there in t
 - `CustomTask` takes a void lambda only; a minion's battlecry is `PowerTask` (`Power` has no `BattlecryTask`).
 - A proof needs a source to deal damage or give armour (`TakeDamage(null, n)` throws, `ArmorTask` without a source does nothing): use
   `tests/league/MechanicProof.cs` (`Damage`, `Armor`, `Mana` before every play that needs an amount, `Answer`, `PendingOptions`, which
-  skips the always-present options decision). Look a classic card's ID up before using it as a dummy: `CS2_120` is River Crocolisk, a Beast.
+  skips the always-present options decision). Look a classic card's ID up before using it as a dummy: `CS2_120` is River Crocolisk, a Beast, and `EX1_295` is Ice Block (Brann Bronzebeard is `LOE_077`).
 - The greedy policy does not forge and rarely corrupts in smoke games: pin such a mechanic with direct scenarios, and read a smoke game
   only as "the games finish".
 
+- A composed minion has more than one home: the Zombeast template was named by hand in four places. A new composition joins
+  `GeneratedDefinitionRules.SplitsAuras` (read by `MultiAura` and `Playable.ResetCost`); with a site missed, playing it with a hand
+  cost aura crashes in `AdaptiveCostEffect.Update`.
+- A stat enchantment uses the typed effect (`ATK.Effect(EffectOperator.MUL, 2)`, `Effects.Attack_N(1)`); `new Effect(GameTag.ATK, ...)`
+  writes the tag and the minion's Attack never reads it.
+- "Has a behaviour" is asked in the engine's own process: old cards live in the engine's base file with upstream behaviours, so a
+  script over the league facts called 85 of 87 bands unplayable where the engine lacks 4 picks.
 ## Commits
 
 - Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.

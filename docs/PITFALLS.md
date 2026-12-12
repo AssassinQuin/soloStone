@@ -129,6 +129,22 @@ these kinds.
   `Policies.Score`), and Corrupt needs a more expensive card to be played first: eight mirror games showed 0 forges and 0 corruptions.
   *Rule:* these mechanics are pinned by direct scenarios in their proof; a smoke game only shows the games finish. *Check:* the counts
   printed by `forge` and `corrupt`.
+- **A composed minion has more than one home (2026-12-12, E10).** Upstream composes a Zombeast from two parts in
+  `GeneratedDefinitionRules.Creation`, and its template `CATA_470t1` was named by hand in four places: `MultiAura.Update`,
+  `MultiAura.ActivateInternal`, `Playable.ResetCost` and `GeneratedDefinitionRules.CompositeMinion`. Zilliax Deluxe 3000 (`TOY_330`)
+  is composed the same way; with `ResetCost` still naming only the Zombeast, playing Zilliax [Ticking + Pylon] crashed with
+  `NullReferenceException` in `AdaptiveCostEffect.Update` (the hand's cost aura stayed on a minion whose cost manager was gone).
+  *Rule:* the three sites that tell a hand cost aura from a board aura read one predicate,
+  `GeneratedDefinitionRules.SplitsAuras(card)`; a new composition joins it there and nowhere else. *Check:*
+  `tests/league/SideboardProof.cs`, "Ticking and Pylon".
+- **A stat enchantment uses the typed effect.** `new Enchant(ATK.Effect(EffectOperator.MUL, 2))` doubles a minion's Attack;
+  `new Enchant(new Effect(GameTag.ATK, EffectOperator.MUL, 2))` attaches, writes tag 47, and the minion's Attack never reads it
+  (Zilliax's Power module doubled nothing). `Effects.Attack_N(n)` is the typed effect for +n. *Check:* `SideboardProof`,
+  "Haywire and Power".
+- **A sideboard comes from the meta file, not from a deck string.** `DeckList.FromCode` builds a deck list without sideboards, so
+  a deck with E.T.C. or Zilliax made from a code string is refused ("Missing sideboard selections"); `DeckList.FromMetaFile`
+  carries what the meta file records. A smoke game of such a card takes a meta deck list (`MechanicProof.SmokeList`). *Check:*
+  `SideboardProof`, "Smoke".
 - **How these were found.** A throwaway probe replays one smoke game or sweeps a deck over many seeds and prints
   the call chain of the innermost exception (`AppDomain.FirstChanceException` plus `Environment.StackTrace`; `Runner.Play`
   keeps only the message). Each fix was checked the same way: without it the new scenario in the proof fails with the
@@ -191,6 +207,16 @@ these kinds.
 - **Mana set for one play is not mana for the next.** `MechanicProof.Mana` sets the crystals once; a proof that plays three cards in a row
   found the third unplayable and the first scenario of another ran on turn 1's single crystal. *Rule:* set the mana before each play that
   needs a particular amount. *Check:* `MechanicProof.Play` prints the offered targets and the mana left when a play is missing.
+- **"Has a behaviour" is asked in the engine's own process.** A script over the league facts (`wild.json`) called 85 of the meta
+  file's 87 bands unplayable; in the engine 83 play, because the old band cards (Dirty Rat, Zola the Gorgon, ...) live in the
+  engine's base card file with upstream behaviours. *Rule:* a count of what the engine can play is printed by a proof that reads
+  the registry (`SideboardProof`, "meta file"), never by a script over one facts file. *Check:* the line "band picks the engine
+  has no behaviour for".
+- **The independent copy of a rule moves with the rule.** `LeaguePoolProof` re-states the pool's entry rule on purpose and compares
+  it with `LeaguePools.Extras`. "A card the game never generates stays out" (Zilliax) changed the rule, so the proof's copy states
+  the same rule by its own means (`NeverInThePool`) instead of calling the engine's predicate. *Check:* `league-pool`.
+- **Two more card IDs remembered wrong.** `EX1_295` is Ice Block (Brann Bronzebeard is `LOE_077`), and Brann carries no
+  `BATTLECRY` tag of his own. The proof names the dummy before using it. *Check:* `SideboardProof`, "Band to a full hand".
 - **A smoke game is not a regression test.** The mage smoke game at seed 17 crashed on 2026-12-11 once the warrior-2 batch
   was merged and passed again once the warlock batch was: random pools are built from the whole league table, so the same
   seed plays a different game as soon as unrelated cards join it. The path above was reachable all along. *Rule:* when a
