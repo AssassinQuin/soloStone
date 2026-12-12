@@ -400,6 +400,43 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(ReskaThePitBoss.DbfId, "WW_373", ReskaThePitBoss.Configure);
             register(RunesOfDarkness.DbfId, "YOG_511", RunesOfDarkness.Configure);
             register(RunesOfDarkness.EnchantDbfId, "YOG_511e", RunesOfDarkness.ConfigureEnchant);
+            // 萨满（第 3 批）。临时牌近似成正牌（ThrallsGift 的说明里写了）；麦芽岩浆的三杯是三张登记。
+            register(MaltedMagma.DbfId, "VAC_323", MaltedMagma.Configure);
+            register(MaltedMagma.NextDbfId, "VAC_323t", MaltedMagma.ConfigureNext);
+            register(MaltedMagma.LastDbfId, "VAC_323t2", MaltedMagma.ConfigureLast);
+            register(BrilliantMacaw.DbfId, BrilliantMacaw.Id, BrilliantMacaw.Configure);
+            register(ColdStorage.DbfId, "NX2_009", ColdStorage.Configure);
+            register(BakingSodaVolcano.DbfId, "TOY_500", BakingSodaVolcano.Configure);
+            register(SnowfallGuardian.DbfId, "AV_255", SnowfallGuardian.Configure);
+            register(ThrallsGift.DbfId, "GIFT_06", ThrallsGift.Configure);
+            register(ThrallsGift.CoreDbfId, "CORE_GIFT_06", ThrallsGift.ConfigureCore);
+            register(BolnerHammerbeak.DbfId, "SW_115", BolnerHammerbeak.Configure);
+            register(PrimalDungeoneer.DbfId, "WC_005", PrimalDungeoneer.Configure);
+            register(Turbulus.DbfId, "WORK_013", Turbulus.Configure);
+            register(DoctorHollidae.DbfId, "WW_010", DoctorHollidae.Configure);
+            register(StaffOfTheNineFrogs.DbfId, StaffOfTheNineFrogs.Id, StaffOfTheNineFrogs.Configure);
+            register(StaffOfTheNineFrogs.FrogDbfId, StaffOfTheNineFrogs.FrogId, NineFrogsFrog.Configure);
+            register(PebblyPage.DbfId, "WON_090", PebblyPage.Configure);
+            register(PebblyPage.EnchantDbfId, PebblyPage.EnchantId, Pebbled.Configure);
+            register(Windchill.DbfId, "AV_266", Windchill.Configure);
+            register(LeagueWindfury.DbfId, LeagueWindfury.Id, LeagueWindfury.Configure);
+            register(LeagueRockbiter.DbfId, LeagueRockbiter.Id, LeagueRockbiter.Configure);
+            register(Triangulate.DbfId, "GDB_451", Triangulate.Configure);
+            register(AuctionhouseGavel.DbfId, "SW_025", AuctionhouseGavel.Configure);
+            register(FairyTaleForest.DbfId, "TOY_507", FairyTaleForest.Configure);
+            register(ScaldingGeyser.DbfId, "TSC_637", ScaldingGeyser.Configure);
+            register(WalkingMountain.DbfId, "WW_382", WalkingMountain.Configure);
+            register(VividSpores.DbfId, "BT_101", VividSpores.Configure);
+            register(VividSpores.EnchantDbfId, VividSpores.EnchantId, Glowcapped.Configure);
+            register(CriminalLineup.DbfId, CriminalLineup.Id, CriminalLineup.Configure);
+            register(Overdraft.DbfId, Overdraft.Id, Overdraft.Configure);
+            register(JazzBass.DbfId, "ETC_813", JazzBass.Configure);
+            register(JazzBass.EnchantDbfId, JazzBass.EnchantId, ElectricSlide.Configure);
+            register(Nebula.DbfId, "GDB_479", Nebula.Configure);
+            register(InvestmentOpportunity.DbfId, "SW_095", InvestmentOpportunity.Configure);
+            register(WishUponAStar.DbfId, "TOY_877", WishUponAStar.Configure);
+            register(EyeOfTheStorm.DbfId, "YOD_041", EyeOfTheStorm.Configure);
+            register(EyeOfTheStorm.TokenDbfId, Stormblocker.Id, Stormblocker.Configure);
         }
     }
 }

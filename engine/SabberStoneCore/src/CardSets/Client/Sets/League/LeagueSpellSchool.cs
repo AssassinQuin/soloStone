@@ -10,6 +10,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class LeagueSpellSchool
     {
         internal const int Shadow = 6;
+        // 自然（4）：原初地下城历险家的「如果是自然法术牌」用，编号同样取自卡表。
+        internal const int Nature = 4;
 
         internal static bool IsShadow(IPlayable card) =>
             card.Card.Type == CardType.SPELL && card[GameTag.SPELL_SCHOOL] == Shadow;

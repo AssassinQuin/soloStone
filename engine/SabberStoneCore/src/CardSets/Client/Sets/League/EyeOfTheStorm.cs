@@ -1,0 +1,38 @@
+using SabberStoneCore.Enchants;
+using SabberStoneCore.Model;
+using SabberStoneCore.Tasks.SimpleTasks;
+
+namespace SabberStoneCore.CardSets.Client.Sets.League
+{
+    /// <summary>
+    /// 风暴之眼（YOD_041）：「召唤三个 5/6 并具有嘲讽的元素。过载：（3）」
+    /// 召唤走 SummonTask（衍生物 Stormblocker，YOD_041t），过载（3）来自卡表标签，引擎自己结。
+    /// </summary>
+    internal static class EyeOfTheStorm
+    {
+        internal const int DbfId = 56292;
+        internal const int TokenDbfId = 56291;   // YOD_041t
+
+        internal static void Configure(Card card)
+        {
+            card.Implemented = true;
+            card.ExcludeFromLegacyRandomPools = true;
+            card.Power = new Power { PowerTask = new SummonTask("YOD_041t", 3) };
+        }
+    }
+
+    /// <summary>
+    /// 风暴阻塞者（YOD_041t）：风暴之眼召唤的 5/6 嘲讽元素，白板衍生物（嘲讽、种族来自卡表）。
+    /// </summary>
+    internal static class Stormblocker
+    {
+        internal const int DbfId = 56291;
+        internal const string Id = "YOD_041t";
+
+        internal static void Configure(Card card)
+        {
+            card.Implemented = true;
+            card.ExcludeFromLegacyRandomPools = true;
+        }
+    }
+}
