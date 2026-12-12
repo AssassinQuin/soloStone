@@ -77,7 +77,8 @@ internal static class SideboardProof
 
     private static IPlayable DrawnZilliax(Controller player) => player.HandZone.Single(c => c.Card.Id == Zilliax);
 
-    // 乐队正好三张，遵守普通构筑规则：和主牌组合计不超张数上限，本职业或中立，不是英雄牌，奇利亚斯在黑名单里。
+    // 乐队正好三张，遵守普通构筑规则：和主牌组合计不超张数上限，本职业或中立，不是英雄牌，奇利亚斯在黑名单里，
+    // 雷纳索尔王子也不行（带副牌组的卡和雷纳索尔这些改变构筑的卡都不进乐队，DeckbuildingRules.ChangesDeckBuilding）。
     private static void BandIsValidated()
     {
         var deck = DeckWith(Manager);
@@ -87,11 +88,18 @@ internal static class SideboardProof
             "a band of two is refused");
         foreach (var bad in new[] {
             Band(MechanicProof.Raptor, MechanicProof.Ogre, MechanicProof.Boar, MechanicProof.Taunt),
-            Band(Zilliax, MechanicProof.Raptor, MechanicProof.Ogre), Band("HERO_08", MechanicProof.Raptor, MechanicProof.Ogre) })
+            Band(Zilliax, MechanicProof.Raptor, MechanicProof.Ogre), Band("HERO_08", MechanicProof.Raptor, MechanicProof.Ogre),
+            Band(MechanicProof.Raptor, MechanicProof.Ogre, "REV_018") })
             Check(Refused(deck, bad, CardClass.INVALID)?.Contains("Invalid deckbuilding sideboard") == true,
-                "a band of four, one with Zilliax or one with a hero card is refused: [" + string.Join(", ", bad[Manager]) + "]");
-        Check(Refused(deck, Band(Manager, MechanicProof.Raptor, MechanicProof.Ogre), CardClass.INVALID)?.Contains("copy limit") == true,
-            "the band manager cannot be in his own band: the deck already holds the one copy a legend allows");
+                "a band of four, one with Zilliax, one with a hero card or one with Prince Renathal is refused: ["
+                + string.Join(", ", bad[Manager]) + "]");
+        // 乐队经理自己的那张被「改变构筑的卡」谓词挡住（DeckbuildingRules.ChangesDeckBuilding）；
+        // 传说的合并张数上限照旧，用乐队里放主牌已有的传说（铜须）钉。
+        Check(Refused(deck, Band(Manager, MechanicProof.Raptor, MechanicProof.Ogre), CardClass.INVALID)?.Contains("Invalid deckbuilding sideboard") == true,
+            "the band manager cannot be in his own band: the game keeps out the cards that change deck building");
+        Check(Refused(DeckWith(Manager, Brann), Band(Brann, MechanicProof.Raptor, MechanicProof.Ogre),
+            CardClass.INVALID)?.Contains("copy limit") == true,
+            "a legend the deck already holds cannot enter the band either: the copy limits combine");
         Check(Refused(DeckWith(Manager, MechanicProof.Raptor), Band(MechanicProof.Raptor, MechanicProof.Raptor, MechanicProof.Ogre),
             CardClass.INVALID)?.Contains("copy limit") == true, "two copies in the band and one in the deck are three: refused");
         Check(Refused(deck, Band(MechanicProof.Raptor, MechanicProof.Raptor, MechanicProof.Ogre), CardClass.INVALID) == null,

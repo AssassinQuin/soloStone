@@ -872,6 +872,7 @@ namespace SabberStoneCore.Model
             int preparedFull = opening != null ? PowerHistory.Full.Count : 0, preparedLast = opening != null ? PowerHistory.Last.Count : 0;
             CardSets.Client.Sets.AzalinaSoulsever.PrepareDecks(this);
             DeckbuildingRules.Prepare(this);
+            DeckbuildingRules.ApplyStartingHealth(this);
             // Deckbuilding cards (Azalina's copies, Beatrix's sideboard copies) are starting deck cards: the client must create
             // them with the game, before the opening block, or a copy dealt into the opening hand shows face up at the deck.
             if (opening != null) PowerHistory.HoistOpeningDeckEntities(opening, preparedFull, preparedLast);

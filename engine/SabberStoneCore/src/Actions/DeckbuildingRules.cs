@@ -8,10 +8,26 @@ using SabberStoneCore.Model.Entities;
 
 namespace SabberStoneCore.Actions
 {
-    /// <summary>Submitted selections become controller payloads before any game action.</summary>
+    /// <summary>
+    /// Submitted selections become controller payloads before any game action. The file owns the cards that change deck
+    /// building (Hearthstone Wiki, E.T.C., Band Manager, Zilliax Deluxe 3000 and Prince Renathal): which cards carry a
+    /// sideboard (<see cref="HasSideboard"/> and how many slots), the rules a deck and its sideboards must satisfy
+    /// (<see cref="Validate"/>), the definition a starting deck card is created with (<see cref="StartingCard"/>), the
+    /// band's pick (<see cref="TakeFromBand"/>) and the starting Health a deck dictates (<see cref="ApplyStartingHealth"/>).
+    /// Prince Renathal (REV_018): "Your deck size and starting Health are 40." (Hearthstone Wiki, Prince Renathal,
+    /// 2026-12-12.) Passive, no Battlecry: the player whose starting deck holds him begins the game with 40 Health,
+    /// functioning similarly to a Start of Game effect; a Renathal that enters a game later changes nothing, and the
+    /// 40-card deck size itself is not checked by the engine. "Azalina Soulsever and Prince Renathal cannot be put in
+    /// same deck together" (same page) is a rule of <see cref="Validate"/>, and both stay out of an E.T.C. band
+    /// (<see cref="ChangesDeckBuilding"/>).
+    /// </summary>
     public static class DeckbuildingRules
     {
         public const string Beatrix = "JAIL_397", Underbelly = "JAIL_831";
+        /// <summary>Azalina Soulsever, whose deck copies are prepared by CardSets/Client/Sets/AzalinaSoulsever.</summary>
+        public const string Azalina = "JAIL_430";
+        /// <summary>Prince Renathal: the player whose starting deck holds him begins with 40 Health. No Battlecry.</summary>
+        public const string Renathal = "REV_018";
         /// <summary>E.T.C., Band Manager: a band of three cards, of which the Battlecry discovers one.</summary>
         public const string BandManager = "ETC_080";
         /// <summary>Zilliax Deluxe 3000: two modules make the card while the deck is built.</summary>
@@ -29,14 +45,21 @@ namespace SabberStoneCore.Actions
         public static bool NeverGenerated(string id) => id == Zilliax;
         public static bool HasSideboard(string source) =>
             source == Beatrix || source == Underbelly || source == BandManager || source == Zilliax;
+        /// <summary>
+        /// A card the game keeps out of an E.T.C. band because it changes deck building itself: a sideboard card or
+        /// Prince Renathal. The band manager is a sideboard card himself, so he stays out here as well.
+        /// </summary>
+        private static bool ChangesDeckBuilding(string id) => HasSideboard(id) || id == Renathal;
         public static int SlotCount(string source) =>
             source == Beatrix ? 1 : source == Underbelly || source == BandManager || source == Zilliax ? 3 : 0;
         public static bool Eligible(string source, Card card, FormatType format)
         {
             if (card == null || !card.Collectible) return false;
             if (format != FormatType.FT_WILD && (format != FormatType.FT_STANDARD || !StandardSets.CollectibleIds.Contains(card.Id))) return false;
-            // The band follows the deck-building rules, so any collectible card but a hero and Zilliax, which the game keeps out of it.
-            if (source == BandManager) return card.Type != CardType.HERO && !card.Id.StartsWith("HERO", StringComparison.Ordinal) && card.Id != Zilliax;
+            // The band follows the deck-building rules, so any collectible card but a hero and the cards that change
+            // deck building themselves, which the game keeps out of it.
+            if (source == BandManager) return card.Type != CardType.HERO
+                && !card.Id.StartsWith("HERO", StringComparison.Ordinal) && !ChangesDeckBuilding(card.Id);
             if (!card.Implemented || card.Type != CardType.MINION) return false;
             if (source == Beatrix) return card.Cost == 2 && CardClassRules.IsAllowedInDeck(card, CardClass.PALADIN);
             int mask = card[GameTag.MULTIPLE_CLASSES];
@@ -65,6 +88,10 @@ namespace SabberStoneCore.Actions
                 }
                 return;
             }
+            // "Azalina Soulsever and Prince Renathal cannot be put in same deck together" (Hearthstone Wiki).
+            if (ids.Contains(Renathal) && ids.Contains(Azalina))
+                throw new InvalidOperationException(
+                    "Prince Renathal (REV_018) and Azalina Soulsever (JAIL_430) cannot be in the same deck.");
             foreach (var row in sideboards ?? new Dictionary<string, string[]>())
             {
                 if (!HasSideboard(row.Key) || !ids.Contains(row.Key) || row.Value == null || row.Value.Length > SlotCount(row.Key))
@@ -141,6 +168,18 @@ namespace SabberStoneCore.Actions
                         [GameTag.CREATOR] = creator.Id, [GameTag.DISPLAYED_CREATOR] = creator.Id
                     }, owner.DeckZone);
             }
+        }
+        /// <summary>
+        /// Prince Renathal's Health: the player whose starting deck holds him begins the game with 40 Health instead of
+        /// the hero card's own, the same assignment Azalina's deck copy makes. A Renathal that enters the game later
+        /// changes nothing; the 40 cards themselves are not checked. Called once at game start, after the decks are
+        /// built and before the first turn.
+        /// </summary>
+        internal static void ApplyStartingHealth(Game game)
+        {
+            foreach (var owner in new[] { game.Player1, game.Player2 })
+                if (owner.DeckCards.Any(card => card.Id == Renathal))
+                    owner.Hero.BaseHealth = 40;
         }
         public static void Receive(Controller owner, IPlayable offer)
         {
