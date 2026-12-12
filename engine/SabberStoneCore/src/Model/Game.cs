@@ -1502,6 +1502,9 @@ namespace SabberStoneCore.Model
 				foreach (Minion minion in DeadMinions)
 					minion.LastBoardPosition = minion.ZonePosition;
 				var deathCosts = DeadMinions.ToDictionary(m => m.Id, m => m.Cost);
+				// 注能：这一批死去随从的持有者，一个持有者出现一次就是一个随从死去了（Actions/HandProgressRules）。
+				// 先取快照：亡语引出的新死亡是下一批的事。
+				var deadOwners = DeadMinions.Select(m => m.Controller).ToArray();
 				foreach (Minion minion in DeadMinions)
 				{
 					Log(LogLevel.INFO, BlockType.PLAY, "Game", !Logging ? "" : $"{minion} is Dead! Graveyard say 'Hello'!");
@@ -1532,6 +1535,7 @@ namespace SabberStoneCore.Model
 				if (History)
 					PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
 
+				Actions.HandProgressRules.AfterMinionDeaths(deadOwners);
 				DeadMinions.Clear();
 			}
 

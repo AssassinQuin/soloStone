@@ -96,6 +96,13 @@ these kinds.
 - **`[LeagueCard]` goes on the method.** `[LeagueCard("ID", dbfId, Version = "fp")]` belongs on
   `static void Configure(Card)`; on the class the build stops with CS0592. Its named arguments (`Version`, `Corrected`)
   must be public read-write properties of the attribute class (CS0617), so the class is internal and those two are public.
+- **A card upgraded in hand lost its cost enchantments (Infuse, 2026-12-12).** `HandProgressRules.Upgrade` resets the
+  card's cost before the transform, so a Door of Shadows discounted to 0 came back from Infuse at 1. The rule is the other
+  way round (Hearthstone Wiki, "Infuse": Infuse cards keep any in-hand enchantments). `CostRules.AddModifier` without an
+  expiry is not an `Enchantment` in `AppliedEnchantments` at all, so re-adding attachments does nothing. *Rule:* a hand
+  transform that must keep enchantments uses `HandProgressMode.FriendlyDeaths`; `Upgrade` now records the persistent cost
+  minus the printed cost and applies that difference to the new card. *Check:* `tests/league/InfuseProof.cs`,
+  "the Infused card keeps the discount".
 - **How these were found.** A throwaway probe replays one smoke game or sweeps a deck over many seeds and prints
   the call chain of the innermost exception (`AppDomain.FirstChanceException` plus `Environment.StackTrace`; `Runner.Play`
   keeps only the message). Each fix was checked the same way: without it the new scenario in the proof fails with the

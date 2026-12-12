@@ -184,3 +184,7 @@ YOP_012e
 # 2026-12-10 的补丁把附眼战槌（BE_349）召唤的元素从 2/2 改成 2/1。它是上游行为召唤的衍生牌，不在对手的牌表里，
 # 不补进来的话引擎还按自带的旧定义召唤 2/2（python tools/league/carddb.py update 列出了这次改动）。
 BE_349t
+
+# 注能(infuse)的「已注能」版（Actions/HandProgressRules 的 FriendlyDeaths 数到 0 时手里的卡换成它）：暗影之门、灌能战斧。
+REV_938t
+REV_933t

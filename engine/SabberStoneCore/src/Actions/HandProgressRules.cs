@@ -7,7 +7,9 @@ using SabberStoneCore.Model.Entities;
 
 namespace SabberStoneCore.Model
 {
-    public enum HandProgressMode { OwnerSpells, OwnerTurnEnds }
+    // OwnerSpells：持有者每施放一个法术前进一格；OwnerTurnEnds：持有者每个回合结束前进一格；
+    // FriendlyDeaths：持有者的随从每死去一个前进一格（注能，Infuse）。
+    public enum HandProgressMode { OwnerSpells, OwnerTurnEnds, FriendlyDeaths }
 }
 
 namespace SabberStoneCore.Actions
@@ -22,6 +24,7 @@ namespace SabberStoneCore.Actions
             if (initial <= 0 || string.IsNullOrEmpty(targetId) || !Enum.IsDefined(typeof(HandProgressMode), mode))
                 throw new ArgumentException("Invalid hand progress definition.");
             TargetId = targetId; Initial = initial; Mode = mode;
+            if (mode == HandProgressMode.FriendlyDeaths) HandProgressRules.HasFriendlyDeaths = true;
         }
     }
 
@@ -31,6 +34,8 @@ namespace SabberStoneCore.Actions
         public const GameTag PrivateAttachmentTarget = (GameTag)31141;
         private const GameTag LastEnd = (GameTag)31142;
         internal const GameTag HeldForm = (GameTag)31143;
+        // 有卡用「友方随从死去」这一种进度（注能）。
+        internal static bool HasFriendlyDeaths;
         public static bool IsInternalTag(GameTag tag) => (int)tag >= 31140 && (int)tag <= 31143;
         private static bool InHand(IPlayable card) => card != null && card.Zone == card.Controller.HandZone &&
             card.Game.IdEntityDic.TryGetValue(card.Id, out var actual) && ReferenceEquals(actual, card);
@@ -94,6 +99,25 @@ namespace SabberStoneCore.Actions
             if (remaining == 1) Upgrade(card);
         }
 
+        /// <summary>
+        /// 注能（Infuse）：一批随从死去之后调用，<paramref name="owners"/> 里一个持有者出现一次就是它的一个随从死去了。
+        /// 规则（Hearthstone Wiki 的 Infuse 页，2026-12-12 查）：卡在手里时，友方随从每死去一个，注能的数字减一；
+        /// 减到 0 这张卡变成「已注能」的那一张（换一张卡，见 <see cref="Upgrade"/>），保留手里的附魔；已注能的卡不会变回去
+        /// （洗回牌库再抽到也是）；没注满的卡离开手牌再回来，数字从头数（见 <see cref="OnHandEntry"/>）。
+        /// 只在这里数，别处不用再写判断。
+        /// </summary>
+        public static void AfterMinionDeaths(System.Collections.Generic.IEnumerable<Controller> owners)
+        {
+            // 没有卡用这一种进度就什么都不做：死亡结算每批都会走到这里。
+            if (owners == null || !HasFriendlyDeaths) return;
+            foreach (var owner in owners)
+            {
+                // 先取快照：倒数到头的卡在手里换成另一张，手牌在这中间会变。
+                var held = owner.HandZone.Where(c => c.Card.HandProgress?.Mode == HandProgressMode.FriendlyDeaths).ToArray();
+                foreach (var card in held) Advance(card);
+            }
+        }
+
         public static IPlayable Upgrade(IPlayable card)
         {
             var definition = card?.Card.HandProgress;
@@ -105,6 +129,10 @@ namespace SabberStoneCore.Actions
             c.HandZone.Auras.ForEach(a => a.DeApply(card));
             var attachments = card.AppliedEnchantments?.ToArray() ?? Array.Empty<Enchantment>();
             int generation = attachments.Any(e => e.Power?.RetainInHeldForm == true) ? checked(card[Residence] + 1) : 0;
+            // 注能（FriendlyDeaths）保留手里的附魔（Hearthstone Wiki 的 Infuse 页：Infuse cards keep any in-hand enchantments when Infused）。
+            // 费用上的：重置费用会把它们清掉，所以先记下现在比印出来的费用差多少，变形以后照这个差补回去（手牌光环不算在内，它们自己会重新算）。
+            // 攻血上的附魔本来就在下面重放的那一段里。
+            int keptCostDelta = old.HandProgress?.Mode == HandProgressMode.FriendlyDeaths ? CostRules.PersistentCost((Playable)card) - old.Cost : 0;
             ((Playable)card).ResetCost();
             foreach (var tag in old.Tags.Keys.Except(target.Tags.Keys).ToArray())
                 if (tag != GameTag.COST && card.NativeTags.ContainsKey(tag)) card[tag] = 0;
@@ -114,6 +142,9 @@ namespace SabberStoneCore.Actions
             // Cross-type ChangeEntity constructs a new CLR object with the same registry identity.
             result.AppliedEnchantments = retained;
             foreach (var e in attachments.Where(e => result.AppliedEnchantments?.Contains(e) == true)) e.RebindCardStateTarget(result);
+            if (keptCostDelta != 0)
+                SabberStoneCore.Enchants.Cost.Effect(keptCostDelta < 0 ? SabberStoneCore.Enchants.EffectOperator.SUB
+                    : SabberStoneCore.Enchants.EffectOperator.ADD, Math.Abs(keptCostDelta)).ApplyTo((Playable)result);
             result[Residence] = generation; result[LastEnd] = 0;
             if (generation != 0) result[HeldForm] = 1;
             result[GameTag.TAG_SCRIPT_DATA_NUM_1] = target[GameTag.TAG_SCRIPT_DATA_NUM_1];
