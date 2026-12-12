@@ -217,6 +217,11 @@ these kinds.
   Files of the tree synced before stayed in the volume: a warlock card compiled into an older tree and the build failed
   on a method it did not have. Fixed in `dev.sh`: the removal list is the paths missing from the new list. *Rule:* a
   build error that names a file which is not in the tree means a stale file in the volume.
+- **The coverage gauge plays games (2026-12-12).** `tools/league/coverage/cardcov` measures coverage with smoke games: one run was
+  killed by the container's 25-minute cap (exit code 124) and produced nothing, and a scratch directory inside the volume never
+  reaches the host. It answers "how many deck lists load", not "which cards have behaviour". A tool that needs the latter runs in
+  the engine's own process (a small project that references the engine, like `cardcov`) and asks the registry there.
+  *Rule:* before starting the gauge, check whether a registry query is the actual question.
 
 ## Match logs
 

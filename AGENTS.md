@@ -101,6 +101,9 @@ that covers your task before you start. Step on something new: add it there in t
 - A direct scenario that counts what a random pool produced is pool-dependent too (Gorgonzormu's cheese counted five
   2-cost minions after the next merge, because the pool then dealt Khadgar first). Fill the board until exactly as many
   slots remain as the card fills, and assert the count and the property of what came in.
+- The coverage gauge (`tools/league/coverage/cardcov`) plays games: one run was killed by the container's 25-minute cap (exit
+  code 124) and produced nothing. It answers "how many deck lists load", not "which cards have behaviour"; a tool that needs the
+  latter asks the registry in the engine's own process.
 - Save tokens with the ctx MCP, and only in JavaScript. For anything longer than a few lines, before Bash or Read, use
   `mcp__context-compress__execute` with `language: "javascript"` and print only what you need: `fs` to read a file,
   `child_process.execFileSync("git", …)` for git, Git's `bash.exe` and the `dev.sh` wrapper (with `cwd` inside the repository) for
