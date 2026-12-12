@@ -78,6 +78,9 @@ that covers your task before you start. Step on something new: add it there in t
 - A temporary card is marked before it enters the hand (`TemporaryRules.Make` first, then `Generic.AddHandPhase`): with a
   full hand the card is burnt on its way in and cannot be marked afterwards. Prove it with a full hand while the
   choice is pending.
+- A direct `Generic.SummonBlock` does not check for a full board and throws `ZoneException` on one: stop at
+  `BoardZone.IsFull` and summon as many as fit (`SummonTask` does this itself). Prove the card with six and with
+  seven minions up.
 - A smoke game is not a regression test: its random pools change whenever unrelated cards join the league table, so the same
   seed plays a different game after the next merge. A path that failed once is pinned by a direct scenario in the proof.
 - Save tokens with the ctx MCP, and only in JavaScript. For anything longer than a few lines, before Bash or Read, use

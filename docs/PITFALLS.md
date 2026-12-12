@@ -66,6 +66,15 @@ these kinds.
   cards (Malfurion's Gift, Bloodpetal Biome, Tunnel Terror, Lady Azshara, Frantic Forger) mark first. *Rule:* `Make`
   goes between creating the card and `AddHandPhase`. *Check:* fill the hand while the discover is pending, then
   answer it.
+- **A direct `Generic.SummonBlock` does not check for a full board.** Mining Casualties (batch 18) summoned two Recruits
+  in a loop; on a full board the engine threw `ZoneException: … The Zone is full` and the game did not finish (found by
+  a sweep of the twelve merged decks, 200 seeds each: deathknight seed 192; every other deck finished). The engine's
+  `SummonTask` checks `BoardZone.IsFull` first, a direct call has to do the same. *Rule:* stop at a full board and
+  summon as many as fit. *Check:* play the card with six and with seven minions up.
+- **How these three were found.** A throwaway probe replays one smoke game or sweeps a deck over many seeds and prints
+  the call chain of the innermost exception (`AppDomain.FirstChanceException` plus `Environment.StackTrace`; `Runner.Play`
+  keeps only the message). Each fix was checked the same way: without it the new scenario in the proof fails with the
+  same exception, with it the proof passes. A 300-seed sweep of the mage deck runs in 17 s.
 
 ## Proofs
 

@@ -63,7 +63,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>
     /// 采矿事故（DEEP_017）：「召唤两个白银之手新兵并具有“亡语：召唤一个1/1的脆弱的食尸鬼”。」
     /// 亡语在附魔 DEEP_017e 上，食尸鬼用卡表里的 HERO_11bpt（1/1 冲锋，回合结束时死亡）；
-    /// 新兵用 CS2_101t（自带定义就是 1/1）。召唤失败（没格子）的新兵不挂亡语。
+    /// 新兵用 CS2_101t（自带定义就是 1/1）。战场满了就不召唤（剩一个格子只召唤一个）：
+    /// Generic.SummonBlock 自己不查场满，硬召唤会抛 ZoneException（2026-12-12 扫描死亡骑士牌表，种子 192）。
     /// </summary>
     internal static class MiningCasualties
     {
@@ -79,7 +80,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var creator = (IPlayable)source;
-                for (int i = 0; i < 2; i++)
+                for (int i = 0; i < 2 && !controller.BoardZone.IsFull; i++)
                 {
                     var recruit = (Minion)Entity.FromCard(controller, Cards.FromId(RecruitId));
                     Generic.SummonBlock(game, recruit, -1, null);

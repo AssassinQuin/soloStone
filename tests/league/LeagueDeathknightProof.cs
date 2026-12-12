@@ -200,6 +200,26 @@ internal static class LeagueDeathknightProof
             EndTurn(game, game.Player1);
             Check(ghoul.Zone.Type == Zone.GRAVEYARD, "the Frail Ghoul dies at the end of its controller's turn");
         });
+
+        // 2026-12-12 扫描这一副牌表（种子 192）：战场满了还硬召唤，引擎抛 ZoneException，对局没打完。
+        // 剩一个格子时只召唤一个新兵；场满时什么都不召唤。两种都不抛异常。
+        Scenario("DEEP_017 one slot left", () => {
+            var game = NewGame(Copies("CS2_168", 10), Copies("CS2_168", 10));
+            for (int i = 0; i < 6; i++) Summon(game, "CS2_101t");
+            SetHand(game, game.Player1, "DEEP_017");
+            Play(game, "DEEP_017");
+            int recruits = game.Player1.BoardZone.Count(m => m.HasDeathrattle);
+            Check(game.Player1.BoardZone.Count == 7 && recruits == 1,
+                $"with one slot left one Recruit is summoned and carries the Deathrattle: {game.Player1.BoardZone.Count} minions, {recruits} with a Deathrattle");
+        });
+        Scenario("DEEP_017 full board", () => {
+            var game = NewGame(Copies("CS2_168", 10), Copies("CS2_168", 10));
+            for (int i = 0; i < 7; i++) Summon(game, "CS2_101t");
+            SetHand(game, game.Player1, "DEEP_017");
+            Play(game, "DEEP_017");
+            Check(game.Player1.BoardZone.Count == 7 && game.Player1.BoardZone.All(m => !m.HasDeathrattle),
+                $"with a full board nothing is summoned: {game.Player1.BoardZone.Count} minions");
+        });
     }
 
     // LEG_RLK_071：对手战场、手牌、牌库里各一个随被消灭。
