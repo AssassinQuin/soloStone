@@ -111,6 +111,14 @@ these kinds.
   seed plays a different game as soon as unrelated cards join it. The path above was reachable all along. *Rule:* when a
   smoke game fails, find the path and pin it with a direct scenario in the batch's proof; a failure that goes away after
   the next merge is still a failure.
+- **A direct scenario that counts what a random pool produced is pool-dependent too.** The Gorgonzormu scenario
+  (batch 05) played the upgraded cheese and counted the 2-cost minions on an open board: exactly three, until the shaman
+  batch was merged on 2026-12-12 and the gate on `main` failed with five. The pool of 2-cost minions had grown, so the
+  same seed now dealt Khadgar (CORE_DAL_575) first and he doubled the cheese's next two summons. The engine was right;
+  the scenario had room for the pool to matter. *Rule:* leave the pool no room. Fill the board until exactly as many
+  slots remain as the card fills, and assert the count and the property (cost) of what came in; when a merger is what
+  broke it, add the assertion for that merger too. *Check:* when a count of random results fails, print every entity
+  on the board before touching the card.
 
 ## Simulation
 

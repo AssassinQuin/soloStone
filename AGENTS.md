@@ -89,6 +89,9 @@ that covers your task before you start. Step on something new: add it there in t
   rest of the turn.
 - A smoke game is not a regression test: its random pools change whenever unrelated cards join the league table, so the same
   seed plays a different game after the next merge. A path that failed once is pinned by a direct scenario in the proof.
+- A direct scenario that counts what a random pool produced is pool-dependent too (Gorgonzormu's cheese counted five
+  2-cost minions after the next merge, because the pool then dealt Khadgar first). Fill the board until exactly as many
+  slots remain as the card fills, and assert the count and the property of what came in.
 - Save tokens with the ctx MCP, and only in JavaScript. For anything longer than a few lines, before Bash or Read, use
   `mcp__context-compress__execute` with `language: "javascript"` and print only what you need: `fs` to read a file,
   `child_process.execFileSync("git", …)` for git, Git's `bash.exe` and the `dev.sh` wrapper (with `cwd` inside the repository) for

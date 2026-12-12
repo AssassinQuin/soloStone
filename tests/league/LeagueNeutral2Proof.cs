@@ -347,25 +347,56 @@ internal static class LeagueNeutral2Proof
     }
 
     // 戈贡佐姆（VAC_955）：战吼给一张 2 费奶酪；奶酪每过一个己方回合开始升一级，召唤对应费用的随从。
+    // 随机池跟着登记表变（每合入一批，同一个种子抽到的随从就换了），所以先把战场填到只剩三个格子：召进来的正好
+    // 三个，费用都是奶酪这一级的。不填的话，抽到卡德加（CORE_DAL_575，召唤翻倍）后面的召唤就翻倍
+    // （2026-12-12 合入萨满批之后主仓库的检查在这里失败：场上五个 2 费随从，第一个抽到的是卡德加）。
     private static void Gorgonzormu()
     {
         var game = NewGame("VAC_955");
         LeagueCardsProof.Play(game, "VAC_955");
         var cheese = InHand(game.Player1, "VAC_955t");
         Check(cheese != null && cheese.Cost == 2, "the battlecry hands over the 2-cost cheese");
+        var before = FillTheBoardTo(game.Player1, 4);
         LeagueCardsProof.Play(game, "VAC_955t");
-        Check(game.Player1.BoardZone.Interactable.Count(m => m.Card.Cost == 1) == 3,
-            "fresh cheese summons three 1-cost minions");
+        var summoned = SummonedSince(game.Player1, before);
+        Check(game.Player1.BoardZone.Count == 7 && summoned.Count() == 3 && summoned.All(m => m.Card.Cost == 1),
+            $"fresh cheese summons three 1-cost minions: {Board(game.Player1)}");
 
         var game2 = NewGame("VAC_955");
         LeagueCardsProof.Play(game2, "VAC_955");
         EndTurns(game2, 2);   // 过掉对手的回合，到我方回合开始：奶酪升一级
         Check(game2.Player1.BoardZone.Interactable.All(m => m.Card.Id == "VAC_955"),
             "before the upgraded cheese the board holds only Gorgonzormu itself");
+        before = FillTheBoardTo(game2.Player1, 4);
         LeagueCardsProof.Play(game2, "VAC_955t");
-        Check(game2.Player1.BoardZone.Interactable.Count(m => m.Card.Cost == 2) == 3,
-            "the cheese upgraded each turn: now three 2-cost minions");
+        summoned = SummonedSince(game2.Player1, before);
+        Check(game2.Player1.BoardZone.Count == 7 && summoned.Count() == 3 && summoned.All(m => m.Card.Cost == 2),
+            $"the cheese upgraded each turn: now three 2-cost minions: {Board(game2.Player1)}");
+
+        // 卡德加在场：这张牌之后的召唤翻倍，三个变六个，直到战场满。这就是上面要先把战场填到只剩三个格子的原因。
+        var game3 = NewGame("VAC_955");
+        LeagueCardsProof.Play(game3, "VAC_955");
+        LeagueCardsProof.Summon(game3.Player1, "CORE_DAL_575");
+        before = BoardIds(game3.Player1);
+        LeagueCardsProof.Play(game3, "VAC_955t");
+        summoned = SummonedSince(game3.Player1, before);
+        Check(game3.Player1.BoardZone.Count == 7 && summoned.Count() == 5 && summoned.All(m => m.Card.Cost == 1),
+            $"with Khadgar up the cheese summons twice as many until the board is full: {Board(game3.Player1)}");
     }
+
+    // 用 2/1 的鱼人把战场填到 count 个，返回填完时场上随从的编号。
+    private static HashSet<int> FillTheBoardTo(Controller player, int count)
+    {
+        while (player.BoardZone.Count < count) LeagueCardsProof.Summon(player, "CS2_168");
+        return BoardIds(player);
+    }
+
+    private static HashSet<int> BoardIds(Controller player) => player.BoardZone.Select(m => m.Id).ToHashSet();
+
+    private static IReadOnlyList<Minion> SummonedSince(Controller player, HashSet<int> before) =>
+        player.BoardZone.Where(m => !before.Contains(m.Id)).ToList();
+
+    private static string Board(Controller player) => string.Join(", ", player.BoardZone.Select(m => m.Card.Id + "/" + m.Card.Cost));
 
     // 笨拙的杂役（WORK_040）：任意一方抽到的牌都变成临时牌。
     private static void ClumsySteward()
