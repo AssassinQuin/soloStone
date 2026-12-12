@@ -1,0 +1,4 @@
+{"schemaVersion": 1, "source": "hearthstonejson/latest", "snapshots": [
+{"id": "2026-12-09-9bdfb87c", "date": "2026-12-09", "baseline": true, "tables": {"zh": {"sha256": "9bdfb87c738d6a43e073c63a461ffba7697c58cb52048bb015d28923558e6fc1", "cards": 36802}, "en": {"sha256": "0bfedc6e210cf792413b13863bd3135b298c1fa2e0a66467ba70520fcb6e53f7", "cards": 36802}}},
+{"id": "2026-12-10-4dfdb70c", "date": "2026-12-10", "upstream": "zh: Thu, 10 Dec 2026 19:38:50 GMT / en: Thu, 10 Dec 2026 19:38:49 GMT", "tables": {"zh": {"sha256": "4dfdb70c9cfde685d2d991a128fae7f4c40bba324eba779102791a2e344a84eb", "cards": 36803, "upstream": "Thu, 10 Dec 2026 19:38:50 GMT"}, "en": {"sha256": "045c4fa86e7b56a4e3c38dba29a519f1db972c681c42f61d191f43d2e6e8ad45", "cards": 36803, "upstream": "Thu, 10 Dec 2026 19:38:49 GMT"}}, "file": "changes/2026-12-10-4dfdb70c.json", "added": 0, "changed": 7, "removed": 0}
+]}

@@ -148,6 +148,9 @@ namespace SabberStoneCore.Loader
 						case "originalId" when definition != null: definition.OriginalId = Str(); break;
 						case "originalDbf" when definition != null: definition.OriginalDbfId = Int(); break;
 						case "snapshot" when definition != null: definition.ScopedSnapshot = True(); break;
+						// 联赛定义行的版本指纹（tools/league/carddb.py 的 card_version）：卡文件里 [LeagueCard] 记的版本和它比。
+						case "fp" when definition != null: definition.Version = Str(); break;
+						case "fp": SkipString(); break;
 						default: throw Bad("unknown key " + key);
 					}
 				} while (Next('}'));

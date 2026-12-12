@@ -51,21 +51,34 @@ def slim_cards(raw_cards: list) -> list[dict]:
     return [{k: c[k] for k in KEEP if c.get(k) is not None} for c in raw_cards]
 
 
+def dump_cards(slim: list[dict]) -> bytes:
+    """精简表的落盘字节: 不转义、分隔符不带空格。比较和写盘都走这里, 同一份内容字节才相同。"""
+    return json.dumps(slim, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def download_bytes(url: str = URL, *, timeout: int = DOWNLOAD_TIMEOUT) -> tuple[bytes, str]:
+    """试一次: 下载原始字节和上游的 Last-Modified(RFC 1123, 响应里没有就是空串)。失败原样抛, 不重试、不记日志。"""
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        buf = bytearray()
+        while True:
+            chunk = resp.read(CHUNK_SIZE)
+            if not chunk:
+                break
+            buf.extend(chunk)
+        headers = getattr(resp, "headers", None)
+        updated = (headers.get("Last-Modified") or "") if headers is not None else ""
+    return bytes(buf), updated
+
+
 def download_cards(url: str = URL, *,
                    timeout: int = DOWNLOAD_TIMEOUT, retries: int = RETRIES) -> list:
     """下载全量卡表并解析。分块读 + 失败重试(共 retries+1 次); 全败抛 RuntimeError。"""
     last: Exception | None = None
     for attempt in range(retries + 1):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                buf = bytearray()
-                while True:
-                    chunk = resp.read(CHUNK_SIZE)
-                    if not chunk:
-                        break
-                    buf.extend(chunk)
-            return json.loads(bytes(buf).decode("utf-8"))
+            data, _ = download_bytes(url, timeout=timeout)
+            return json.loads(data.decode("utf-8"))
         except Exception as exc:  # noqa: BLE001  网络/解析全归一类: 重试后统一上报
             last = exc
             log.warning("卡表下载失败(第 %d/%d 次尝试): %s", attempt + 1, retries + 1, exc)
@@ -107,8 +120,7 @@ def check_and_update(path: str | Path, *, url: str = URL, retries: int = RETRIES
     if not isinstance(raw, list):
         raise ValueError(f"卡表下载内容不是 JSON 数组(不落盘): {type(raw).__name__}")
     slim = slim_cards(raw)
-    new_bytes = json.dumps(slim, ensure_ascii=False,
-                           separators=(",", ":")).encode("utf-8")
+    new_bytes = dump_cards(slim)
     if new_bytes == old_bytes:
         return {"changed": False, "old_count": old_count, "new_count": len(slim)}
     _atomic_write_bytes(out, new_bytes)

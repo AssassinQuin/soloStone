@@ -74,7 +74,9 @@ internal static class LeagueFactsProof
         // 2026-12-11 中立（第 3 批）加了 23 张衍生（格里伏塔的七对护符 VAC_959t01..t10 和三张附魔
         // VAC_959t01e/t01e2/t06e、邪爆巨像 BT_155t、分裂星岩 GDB_331t1..t3、军团之力 GDB_145e2、
         // 静逝无声 YOP_012e），474 张。
-        Proof.Check(LeagueFacts.Patch.Overlay.Cards.Length == 41, "41 league patches in the file");
+        // 校正卡的张数不写死。卡表每更新一次都可能变：2026-12-10 上游更新后多了 BE_009（费用 9 改 10）、BE_349（召唤的元素
+        // 2/2 改 2/1）和它的衍生牌 BE_349t。张数由 python tools/league/carddb.py diff 报告；这里查的是每一张的性质。
+        Proof.Check(LeagueFacts.Patch.Overlay.Cards.Length > 0, "the league patch file holds corrections");
         foreach (var definition in LeagueFacts.Cards.Overlay.Cards)
         {
             var card = Cards.FromId(definition.CardId);
@@ -144,7 +146,7 @@ internal static class LeagueFactsProof
         var added = Cards.FromId(LeagueFacts.Cards.Overlay.Cards[0].CardId);
         Proof.Check(ReferenceEquals(LeagueFacts.Resolve(LeagueGame(true, added.Id), added), added), "a league card resolves to itself");
 
-        // 挑一张费用真的变了的校正卡（共 11 张），用整局对局证明发下来的牌是哪一版。
+        // 挑一张费用真的变了的校正卡，用整局对局证明发下来的牌是哪一版。
         var recosted = LeagueFacts.Patch.Overlay.Cards.First(p => p.Tags[((int)GameTag.COST).ToString()] != Cards.FromId(p.CardId)[GameTag.COST]);
         int shippedCost = Cards.FromId(recosted.CardId)[GameTag.COST], leagueCost = recosted.Tags[((int)GameTag.COST).ToString()];
         foreach (bool league in new[] { true, false })
@@ -155,6 +157,17 @@ internal static class LeagueFactsProof
             Proof.Check(dealt.Count == 30 && dealt.All(c => c.Card.Cost == (league ? leagueCost : shippedCost)),
                 $"a {(league ? "league" : "ordinary")} game deals the {(league ? "corrected" : "shipped")} {recosted.CardId}");
             Proof.Check(game.CloneForSimulation(1).WildLeague == league, "clones carry the switch");
+        }
+
+        // 补丁改到的衍生牌：2026-12-10 附眼战槌（BE_349）召唤的元素从 2/2 改成 2/1。BE_349t 进了校正，
+        // 联赛对局里召唤出来的是 2/1；普通对局不动自带的定义，还是 2/2。
+        foreach (bool league in new[] { true, false })
+        {
+            var game = LeagueGame(league, "BE_349");
+            game.StartGame();
+            var elemental = LeagueCardsProof.Summon(game, "BE_349t");
+            Proof.Check(elemental.AttackDamage == 2 && elemental.Health == (league ? 1 : 2),
+                $"a {(league ? "league" : "ordinary")} game summons BE_349t as a 2/{(league ? 1 : 2)} Elemental");
         }
     }
 }

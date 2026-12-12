@@ -35,8 +35,9 @@ you touch the league work, and update its section 2 before you finish.
 ## Cards
 
 - A card is identified by its card ID only (`SW_075`, `LOOT_017`). Names are for display.
-- Card numbers and identity come from the HearthstoneJSON card table in `facts/league/source/` (refresh it with
-  `tools/league/fetch_cards.py`). `python tools/gen_league_facts.py` regenerates `facts/league/wild.json` and
+- Card numbers and identity come from the HearthstoneJSON card table in `facts/league/source/`. Refresh it with
+  `python tools/league/carddb.py update`: it records what the update changed under `facts/league/db/` and lists the cards
+  whose behaviour needs review. `python tools/gen_league_facts.py` regenerates `facts/league/wild.json` and
   `facts/league/wild-patch.json` from it; the output must match the committed files byte for byte.
 - `facts/violet-hold-2026-09.json` is the engine's base card file. It is never edited by hand.
 - A card's stats come from `facts/`; its behaviour is written in `engine/SabberStoneCore/src/CardSets/Client/Sets/`.

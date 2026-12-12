@@ -14,7 +14,9 @@ SoloStone 自带的 facts/violet-hold-2026-09.json 只有 2019 年及以前的�
     python tools/gen_league_facts.py --cards <cards.zh.json> --en <cards.en.json> \
         --pool <wild-meta.json> [--ids extra.txt ...] [--out <out.json>] [--patch-out <patch.json>]
 
-- 卡表: python tools/league/fetch_cards.py 下载到 facts/league/source/。
+- 卡表: python tools/league/carddb.py update 下载到 facts/league/source/ 并记下这次更新的差量。
+- 每行的 fp 是这张卡在卡表里的版本指纹(league/carddb.py 的 card_version); 卡文件里 [LeagueCard("ID", Version = "…")]
+  记的是行为写成时对照的那一版, python tools/league/carddb.py stale 列出对不上的卡。
 - 卡牌 ID 来自对手池(全部版本的牌表 + 副牌组 + 近似卡池), 再加 --ids 里的补充(衍生物、英雄技能等)。
 - 缺任何一张卡、或中英文两版的编号对不上, 都报错退出, 不悄悄少一张。
 
@@ -25,11 +27,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import re
 import sys
 from pathlib import Path
 
 from hearthstone.enums import CardClass, CardSet, CardType, GameTag, Race, Rarity, SpellSchool
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from league.carddb import card_version, norm_text  # noqa: E402  每张卡的版本指纹; 校正时比文本也用它的 norm_text
 
 TAG = {"type": 202, "set": 183, "class": 199, "rarity": 203, "collectible": 321, "elite": 114, "cost": 48,
        "atk": 47, "health": 45, "race": 200, "spell_school": 1635, "armor": 292, "hero_power": 380,
@@ -109,16 +114,12 @@ def row(zh: dict, en: dict | None) -> dict:
     out = {"id": zh["id"], "dbf": zh["dbfId"],
            "name": (en or {}).get("name") or zh.get("name") or "", "text": text,
            "textHash": hashlib.sha256(text.encode("utf-8")).hexdigest()[:16],
+           "fp": card_version(zh, en),      # 版本指纹: 卡文件里 [LeagueCard(... Version = ...)] 记的就是它
            "tags": [list(pair) for pair in sorted(to_tags(zh).items())]}
     refs = sorted({int(GameTag[name]) for name in zh.get("referencedTags") or []})
     if refs:
         out["refs"] = [[tag, 1] for tag in refs]
     return out
-
-
-def norm_text(s: str | None) -> str:
-    """去掉排版标记再比: [x]、换行记号 &、下划线、标签、空白。"""
-    return re.sub(r"\[x\]|@spelldmg|<[^>]+>|[&_]|\s+", "", s or "").lower()
 
 
 def load(path: Path):

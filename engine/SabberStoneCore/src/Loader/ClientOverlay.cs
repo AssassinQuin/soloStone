@@ -31,6 +31,8 @@ namespace SabberStoneCore.Loader
 			public bool ScopedSnapshot;
 			public string OriginalId;
 			public int OriginalDbfId;
+			/// <summary>这一行对应的卡表版本指纹（行的 fp）；自带文件的行没有，是 null。</summary>
+			public string Version;
 		}
 
 		internal static readonly Document Data = CardFacts.Embedded.Overlay;
