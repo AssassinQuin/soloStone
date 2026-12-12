@@ -137,8 +137,11 @@ namespace SabberStoneCore.Actions
 			};
 
 		public static Func<Controller, IPlayable, bool> AddHandPhase
-			=> delegate (Controller c, IPlayable playable)
-			{
+			=> delegate (Controller c, IPlayable playable) { return AddHand(c, playable); };
+
+		// 进手牌的统一出口：手牌满了就烧掉。zonePosition 是放进手牌的位置（从左数），-1 是最右边。
+		internal static bool AddHand(Controller c, IPlayable playable, int zonePosition = -1)
+		{
 				var entryKind = playable == null ? HistoryHandEntryKind.Other : c.Game.Facts.HandEntryKind(playable);
 				if (c.HandZone.IsFull)
 				{
@@ -167,10 +170,10 @@ namespace SabberStoneCore.Actions
 				}
 
 				c.Game.Log(LogLevel.INFO, BlockType.PLAY, "AddHandPhase", !c.Game.Logging ? "" : $"adding to hand {playable}.");
-				c.HandZone.Add(playable);
+				c.HandZone.Add(playable, zonePosition);
 
 				return true;
-			};
+		}
 
 		public static Func<Controller, IPlayable, bool> DiscardBlock
 			=> delegate (Controller c, IPlayable playable)

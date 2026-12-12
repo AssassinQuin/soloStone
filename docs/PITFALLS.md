@@ -103,6 +103,32 @@ these kinds.
   transform that must keep enchantments uses `HandProgressMode.FriendlyDeaths`; `Upgrade` now records the persistent cost
   minus the printed cost and applies that difference to the new card. *Check:* `tests/league/InfuseProof.cs`,
   "the Infused card keeps the discount".
+- **A keyword decided when the card is played was judged in three places by three cards (2026-12-12).** Finale, Manathirst and Quickdraw now
+  have one home, `Actions/KeywordRules.cs`, with the rule and its source in the file's comment. Two of them change what the card targets:
+  Manathirst's damage needs a target only when the thirst is met, Quickdraw's "to all enemies instead" has no target at all. The engine's
+  `Card.TargetingAvailabilityPredicate` sees the controller only, so it cannot tell two copies of one card apart; Quickdraw depends on when
+  *this* card entered the hand. *Rule:* a card-level condition goes on `Card.SourceTargetingAvailabilityPredicate` (checked in
+  `Playable.IsValidPlayTarget`, `Playable.GetValidPlayTargets` and `Controller.GetTargets`); cards write `KeywordRules.ManathirstTarget(card, n)`
+  or `KeywordRules.QuickdrawReplacesTarget(card)` with `REQ_TARGET_IF_AVAILABLE`, never the predicate themselves. Quickdraw also requires a
+  hand play in progress (`Facts.PlayingEntity == card.Id`): the stamp alone makes an effect-cast copy count. *Check:* `tests/league/QuickdrawProof.cs`,
+  "cast by an effect is not Quickdraw" and "no target is offered".
+- **A discover pool is only as large as the cards that have a behaviour (2026-12-12).** Stick Up (`WW_411`) discovers a Quickdraw card of
+  another class; the league pool for it held one card, Heat Wave, because that was the only other-class Quickdraw card with a behaviour. The
+  engine's "pool too small" check (`OfflinePoolAdmission`) has no caller in this fork, so nothing reports it. *Rule:* a card that discovers
+  by keyword prints its pool in its proof and the tracker names the thin pools; the card is not called exact without that number. *Check:*
+  `tests/league/Cards/WW_411.cs` prints the pool; Titanforged Traps printed 16 Hunter secrets.
+- **`CustomTask` takes a void lambda only.** An expression lambda that returns a value compiles and drops the value; a block with `return`
+  fails with CS8030. A minion's battlecry is `PowerTask` (`Power` has no `BattlecryTask`), and `Power` lives in `SabberStoneCore.Enchants`.
+  *Check:* the first build of a new card file.
+- **A trigger that belongs to the player, not to a minion, rides on an enchantment.** Thornmantle Musician (`ETC_831`) arms "the next Beast
+  you summon" with `Generic.AddEnchantmentBlock(g, Cards.FromId("ETC_831e"), (IPlayable)s, c)`; the enchantment card is a token in
+  `tokens.txt` with its own `[LeagueCard]`, and it needs a `Power.Trigger` or no enchantment entity is created at all. In the trigger's task
+  the event source arrives as the target (`t`) and the owner as the source (`s`). `AFTER_SUMMON` fires for a played minion too
+  (`PlayCard.cs`, `AfterSummonTrigger`).
+- **The greedy policy never forges and rarely corrupts in a smoke game.** A hand action scores like an unknown action (9 in
+  `Policies.Score`), and Corrupt needs a more expensive card to be played first: eight mirror games showed 0 forges and 0 corruptions.
+  *Rule:* these mechanics are pinned by direct scenarios in their proof; a smoke game only shows the games finish. *Check:* the counts
+  printed by `forge` and `corrupt`.
 - **How these were found.** A throwaway probe replays one smoke game or sweeps a deck over many seeds and prints
   the call chain of the innermost exception (`AppDomain.FirstChanceException` plus `Environment.StackTrace`; `Runner.Play`
   keeps only the message). Each fix was checked the same way: without it the new scenario in the proof fails with the
@@ -149,6 +175,22 @@ these kinds.
   as errors.
 - A question many cards ask is answered by the shared helper (`BoardZone.Interactable` and its forms), not by a loop of
   the card's own.
+- **A card ID remembered is not a card ID looked up (2026-12-12).** A proof wanted a non-Beast to show that Thornmantle's Muse waits for a
+  Beast and picked `CS2_120` for "Frostwolf Grunt". `CS2_120` is River Crocolisk, a Beast: it took the +1/+1 and the next Beast came in
+  at 3/2. The engine was right and the card's own proof passed; only the mechanic proof failed. *Rule:* look an ID up in the card table
+  (name, cost, race) before it becomes a dummy; `MechanicProof` names the ones it holds. *Check:* the failing assertion prints what was
+  summoned and at what stats.
+- **`TakeDamage(null, n)` throws and an `ArmorTask` with no source does nothing.** `CombatRules.Outgoing` reads the source, and
+  `ArmorTask.Process` returns `STOP` when `source == null`, so a proof that "gave 4 Armor" gave none and Sanitize looked like it dealt
+  0. *Rule:* `MechanicProof.Damage(game, target, n)` and `MechanicProof.Armor(player, n)` pass a source. *Check:* assert the armour or
+  the damage you set up before the card is played.
+- **`GetPendingDecisions()` always lists the current player's options when no choice is open.** It is the action list for a host, shaped as
+  a `DecisionKind.Options` decision, so "no choice is open" read as one pending choice with N options (TTN_430, TTN_302). *Rule:*
+  `MechanicProof.PendingOptions` and `MechanicProof.Answer` skip `DecisionKind.Options`. *Check:* a "nothing happens" assertion on a
+  spell that can discover.
+- **Mana set for one play is not mana for the next.** `MechanicProof.Mana` sets the crystals once; a proof that plays three cards in a row
+  found the third unplayable and the first scenario of another ran on turn 1's single crystal. *Rule:* set the mana before each play that
+  needs a particular amount. *Check:* `MechanicProof.Play` prints the offered targets and the mana left when a play is missing.
 - **A smoke game is not a regression test.** The mage smoke game at seed 17 crashed on 2026-12-11 once the warrior-2 batch
   was merged and passed again once the warlock batch was: random pools are built from the whole league table, so the same
   seed plays a different game as soon as unrelated cards join it. The path above was reachable all along. *Rule:* when a
@@ -307,6 +349,10 @@ For whoever writes the next dynamic workflow here.
   program, `dotnet run probe.cs`, with `#:project ../engine/SabberStoneCore/SabberStoneCore.csproj`, that calls
   `RuntimeHelpers.RunClassConstructor` on the type and prints the whole exception chain. Two agents needed it on the same
   day; delete the probe afterwards.
+
+- **A crashed proof now shows where (2026-12-12).** `Proof.Check` throws `Proof.Failure`; any other exception is a proof that ran off,
+  and `GroupProofs` prints the first 14 lines of its stack after the FAIL line. Before that a `NullReferenceException` in `CombatRules.Outgoing`
+  was one line and cost a build to find.
 
 ## What the merge step got wrong (2026-12-10)
 

@@ -188,3 +188,25 @@ BE_349t
 # 注能(infuse)的「已注能」版（Actions/HandProgressRules 的 FriendlyDeaths 数到 0 时手里的卡换成它）：暗影之门、灌能战斧。
 REV_938t
 REV_933t
+
+# 2026-12-12 引擎机制这一批（压阵/终场 Finale、法力渴求、快速射击、熔锻、腐化、微型化/巨型化、绽放）用到的衍生牌。
+# 熔锻(forge)版（Actions/HandActionRules：在手里熔锻之后换成它）：清理污染、造物协议、泰坦锻造陷阱。
+YOG_502t
+TTN_430t
+TTN_302t
+# 腐化(corrupt)版（Actions/HandProgressRules 的 HigherCostPlayed）：提克特斯。
+DMF_118t
+# 微型化/巨型化：从手牌打出时加进手里的那一版（Actions/OnPlayRules）：滑冰元素、绒绒虎的微型版，水宝宝鱼人的巨型版。
+TOY_375t
+TOY_811t
+MIS_307t1
+# 水宝宝鱼人（MIS_307）的战吼召唤的模塑鱼人宝宝：带突袭，攻血照水宝宝鱼人当时的。
+MIS_307t
+# 阿斯塔洛·血誓的后两段（RLK_222 的战吼把护卫阿斯塔洛加进手牌，护卫再把火焰使者阿斯塔洛加进手牌）。
+RLK_222t1
+RLK_222t2
+# 绽放(blossom)版（Actions/HandProgressRules 的 OwnerTurnEnds 数到 0 时手里的卡换成它）：雪莲成株。
+TTN_930t
+# 清冷音韵压阵召唤的清冷元素，和刺鬃乐师压阵时挂在英雄上的附魔刺鬃缪斯（「你召唤的下一只野兽获得+1/+1」）。
+ETC_369t
+ETC_831e

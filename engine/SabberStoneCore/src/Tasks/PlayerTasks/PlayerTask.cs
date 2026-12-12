@@ -21,7 +21,9 @@ namespace SabberStoneCore.Tasks.PlayerTasks
 {
 	public enum PlayerTaskType
 	{
-		CHOOSE, CONCEDE, END_TURN, HERO_ATTACK, HERO_POWER, MINION_ATTACK, PLAY_CARD, TRADE_CARD, PREPARE_CARD, ACTIVATE_LOCATION = 9, ACTIVATE_OLD_GOD = 10
+		CHOOSE, CONCEDE, END_TURN, HERO_ATTACK, HERO_POWER, MINION_ATTACK, PLAY_CARD, TRADE_CARD, PREPARE_CARD, ACTIVATE_LOCATION = 9, ACTIVATE_OLD_GOD = 10,
+		// 在手里对一张牌做一个动作（熔锻）。加新的手牌动作不再加任务种类，只加 Actions/HandActionRules 里的种类。
+		HAND_ACTION = 11
 	}
 
 	//[DebuggerTypeProxy(typeof(PlayerTaskDebuggerProxy))]
@@ -106,6 +108,9 @@ namespace SabberStoneCore.Tasks.PlayerTasks
                     break;
 				case TradeCardTask tradeCard:
 					sb.Append($"[TRADE_CARD] {tradeCard.Source}");
+					break;
+				case HandActionTask handAction:
+					sb.Append($"[HAND_ACTION] {handAction.Source}");
 					break;
 				default:
 					throw new ArgumentOutOfRangeException();

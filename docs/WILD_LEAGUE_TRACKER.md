@@ -408,6 +408,8 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 
 **2026-12-12 晚：注能（E2）做完，引擎机制接着往下做**：负责人看完法术迸发说「把引擎做完，有问题的搜索确认」，所以不再每个机制停下来等设计确认；顺序按对手池里出现得多的先做（71 张没行为的卡的排序见本节下一条）。注能没有另起一套：引擎本来就有一套「手牌里的卡按进度变形」的框架（`Actions/HandProgressRules`，原来只有「持有者施放法术」「持有者回合结束」两种进度），加了一种「友方随从死去」（`HandProgressMode.FriendlyDeaths`），接在死亡结算那一步（`Game.GraveYard`，地标的混合死亡那条路也接了）：卡在手里时友方随从每死去一个前进一格，数到 0 换成卡表里「已注能」的那张。规则出处（Hearthstone Wiki 的 Infuse 页）：数字只在手里时数；已注能的卡保留手里的附魔，之后不会变回去（洗回牌库再抽到也是）；没注满的卡离开手牌再回来从头数；每张卡各数各的；对手的随从死去不数。proof 抓到并修了引擎原框架的一处：变形时费用上的附魔被清掉，注能这一种现在按差值补回去（攻血上的附魔原来就会重放；别的两种进度没有动）。卡：暗影之门（`REV_938`，1 费法术，抽一张法术牌，已注能再加一张临时复制）、灌能战斧（`REV_933`，3 费 2/3 武器，英雄攻击后受伤的随从 +1/+2，已注能 +2/+2）和它们的已注能版（`REV_938t`、`REV_933t`，进 `facts/league/tokens.txt`，联赛定义 588 → 590）。没有行为的卡从 71 张到 69 张。proof：`infuse`（七个规则场景加 16 局贪心对镜子，实战里 6 张注能过）、`card-REV_938`、`card-REV_933`；整套 41 个全过。模拟器的策略（`sim/league/Policies.cs`）现在不认识可交易的换牌动作，也没有「在手里点一下」这类动作；接下去的熔锻、微型化、巨型化要加这类动作，策略那边一起补。
 
+**2026-12-12 夜：第二批引擎机制做完（E3–E9：熔锻、腐化、微型化/巨型化、压轴、法力渴求、快速射击、绽放），引擎机制只剩泰坦和星舰**：接着注能往下做，规则有疑问就搜（出处：Hearthstone Wiki 的 Forge、Corrupt、Miniaturize、Finale、Quickdraw、Manathirst 各页，和 Heat Wave、Infinitize the Maxitude、Astalor Bloodsworn、Thornmantle Musician、Murloc Growfin 各卡的页面，2026-12-12 查；维基的 `?action=raw` 对脚本返回 403，用网页抓取）。引擎侧只有几个入口，卡上各写一行。(1) 打出时判定的关键字（`Actions/KeywordRules.cs`）：压轴 `Finale(c)` 是付完这张牌的费用以后剩 0 费（看现在的费用，不要求真花法力，效果施放的法术也判）；法力渴求 `Manathirst(c, n)` 是永久水晶够 n 个（临时的不算，过载锁住的算）；快速射击 `Quickdraw(card)` 是这张牌这一回合进的手牌、并且此刻正从手里被打出（`HandZone.Add` 在牌上记进手牌的回合，开局发牌那一步不记；`Facts.PlayingEntity` 认「正在打出」；效果施放、重复施放不算）。目标跟关键字走：引擎原有的`Card.TargetingAvailabilityPredicate` 只看得到持有者，新加了看这一张牌自己的 `Card.SourceTargetingAvailabilityPredicate`，三处判定（`Playable.IsValidPlayTarget`、`Playable.GetValidPlayTargets`、`Controller.GetTargets`）都走；卡上写 `KeywordRules.ManathirstTarget(card, n)` 或`KeywordRules.QuickdrawReplacesTarget(card)`，配 `REQ_TARGET_IF_AVAILABLE`：条件不成立时这张牌没有目标，成立且有合法目标时必须选。(2) 手牌动作（熔锻）：`Tasks/PlayerTasks/HandActionTask.cs`（`PlayerTaskType.HAND_ACTION`）和 `Actions/HandActionRules.cs`（有哪几种、花多少、做了什么；现在只有熔锻：2 费，换成 `card.ForgeTarget`，留在原来的手牌位置，保留附魔，不是打出一张牌）。`Controller.Options()` 列出它，Kettle 的选项和重放（`ReplayPlayer`）认它；以后加手牌动作不加任务种类，只加 `HandActionRules.Kind`。(3) 腐化：`HandProgressMode.HigherCostPlayed`，`Actions/PlayCard.cs` 在打出的牌结算完以后调 `HandProgressRules.AfterCardPlayed`（两边都看当时的费用）。(4) 微型化/巨型化：`Actions/OnPlayRules.cs`，随从进场以后、战吼之前把 `card.OnPlayAdds` 里的牌加进原来的手牌位置；被召唤的不加。(5) 绽放：引擎原有的 `HandProgressMode.OwnerTurnEnds`（再造林在用），雪莲幼苗直接用。卡 15 张，都是单卡文件：阿斯塔洛·血誓和它的后两段（`RLK_222`、`RLK_222t1`、`RLK_222t2`）、清理污染和熔锻版（`YOG_502`、`YOG_502t`）、造物协议（`TTN_430`、`TTN_430t`）、泰坦锻造陷阱（`TTN_302`、`TTN_302t`）、提克特斯和腐化版（`DMF_118`、`DMF_118t`）、绒绒虎（`TOY_811`、`TOY_811t`）、滑冰元素（`TOY_375`、`TOY_375t`）、水宝宝鱼人（`MIS_307`、巨型版 `MIS_307t1`、模塑鱼人宝宝 `MIS_307t`）、热浪来袭（`WW_377`）、持枪要挟（`WW_411`）、雪莲幼苗和雪莲成株（`TTN_930`、`TTN_930t`）、清冷音韵和清冷元素（`ETC_369`、`ETC_369t`）、巅峰无限（`ETC_206`）、布吉舞乐（`ETC_318`）、刺鬃乐师和它的附魔刺鬃缪斯（`ETC_831`、`ETC_831e`）。衍生 13 张进 `facts/league/tokens.txt`，联赛定义 590 → 603。没有行为的卡从 69 张到 54 张（照第 2 节的清单数的；C8 开工前要用 `tools/league/coverage/` 重量一次）。查明的几处：快速射击是「这回合进手牌并且从手里打出」，不是法力条件；微型化/巨型化是打出时的效果，不是手牌动作；法力渴求过载锁住的水晶也算（Blizzard 论坛帖的说法，Wiki 只说永久的算）；阿斯塔洛三段的渴求线是 5、8、10（25.2.2 把第一段从 4 改成 5）；热浪来袭的快速射击版是对所有敌人 2 点（不是 3）；刺鬃乐师的卡面文本没有战吼，是打出时的压轴效果。有一处是我的读法、没找到明文：水宝宝鱼人的鱼人宝宝「属性值等同于本随从的」，照 Wiki 列的机制（设置攻击、设置生命）做成攻击力和生命值上限，不带本随从受的伤。proof：七个机制 proof（`finale`、`manathirst`、`quickdraw`、`forge`、`corrupt`、`miniaturize`、`blossom`，每个 2 到 8 个规则场景加 8 局贪心对镜子）和 15 个 `card-<ID>`；整套 63 个全过，工具测试 57 个过。新加共用的 `tests/league/MechanicProof.cs`（摆法力、过回合、找动作、回答发现、冒烟）；运行器（`GroupProofs`）现在把跑飞的 proof 的调用栈也打出来。要知道的：发现池只有有行为的卡那么大——持枪要挟（发现另一职业的快速射击牌）的池现在只有热浪来袭 1 张，上游的「pool too small」检查（`OfflinePoolAdmission`）在这个分支里没有人调用；泰坦锻造陷阱的秘密池有 16 个猎人秘密。冒烟里贪心策略一次都没有熔锻、没有腐化（手牌动作的分数和未知动作一样；腐化要打出更贵的牌），这两个机制靠直接场景钉。还剩的引擎机制：泰坦（`TTN_903`、`TTN_800`、`TTN_429`、`TTN_960`、`YOG_516`）、星舰配件（`SC_405`），和 E10 里几张单卡的缺口。
+
 ## 3. 实测数据（2026-12-08，用引擎的卡牌注册表实测）
 
 - **对手池**：HSMonk 狂野，钻石到传说，近 7 天，原型总表更新于 2026-12-08，共 314,892 局。32 个原型占全场 74.6%（猎人只有 2 个原型）。205 套带卡组代码的牌表。4 个原型没有成型牌表，用详情页的卡牌清单近似：Cta Paladin、XL HL Leoroxx Hunter、Ohn'ahra Big Shaman、Big Shaman。
@@ -458,12 +460,18 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
   - 关键字的标签由生成器从卡表的 `mechanics` 写进定义行，只有关键字的卡只要标“已实现”。引擎的 `GameTag` 枚举里没有 `ELUSIVE` 这个名字，它是 `(GameTag)1211`。`Card.Text` 在文本带 `$` 时后面会多一个 `" @spelldmg"`，读文本前去掉；文本里 `$` 后的数受法术伤害加成影响，`#` 后的不受。`Loader/CardContainer.cs` 里没有 `Power` 的卡也算已实现。
   - 登记：`EffectModules.ApplyLeague` 里的 `Register` / `RegisterId`。问“有没有行为”用 `EffectModules.ByDbfId.ContainsKey(card.AssetId)` 和 `EffectModules.LeagueByCardId.Contains(id)`；这两个属性会先等注册表建完，登记进行中不能调；登记进行中用不查注册表的 `HasModule` / `HasLeagueId` / `HasLeagueModule`（2026-12-12 已加）。单卡文件（`[LeagueCard]`）登记过的卡和它们写成时对照的指纹在 `EffectModules.LeagueVersions`。校正卡（在 `wild-patch.json` 里的）的行为必须配在校正版上（`RegisterId`），配在注册表那张上联赛里走不到。
   - 版本指纹只有带定义行的卡才有（`wild.json`、`wild-patch.json` 每行的 `fp`），所以编译器能处理的是联赛定义里的卡；给了范围外的卡牌 ID 就报“先加进对手池或 `facts/league/tokens.txt`，再跑 `python tools/gen_league_facts.py`”。
-  - proof 的帮助函数都在 `tests/league/LeagueCardsProof.cs`：`NewGame(league, params hand)`、`SetHand`、`PutOnTop`、`Summon(Game 或 Controller, id)`、`Play(Game, id, target = -1)`。弄死随从：`m.Destroy(); game.DeathProcessingAndAuraUpdate();`，之后 `m.Zone.Type == Zone.GRAVEYARD`。直接造成伤害：`hero.TakeDamage(source, n)`。当靶子的经典白板：`CS2_179`（3/5 嘲讽）、`CS2_200`（6/7）、`CS2_172`、`CS2_182`、`CS2_120`。运行器在 `tests/league/GroupProofs.cs`，一个失败不停、一次报全（2026-12-12 改，以前停在第一个失败上）。
+  - proof 的帮助函数都在 `tests/league/LeagueCardsProof.cs`：`NewGame(league, params hand)`、`SetHand`、`PutOnTop`、`Summon(Game 或 Controller, id)`、`Play(Game, id, target = -1)`。弄死随从：`m.Destroy(); game.DeathProcessingAndAuraUpdate();`，之后 `m.Zone.Type == Zone.GRAVEYARD`。直接造成伤害：`hero.TakeDamage(source, n)`，来源不能是 null（`CombatRules.Outgoing` 要读来源）；护甲同理（`ArmorTask` 没有来源就什么都不做）；用 `MechanicProof.Damage`、`MechanicProof.Armor`。当靶子的经典白板：`CS2_179`（3/5 嘲讽）、`CS2_200`（6/7）、`CS2_172`、`CS2_182`、`CS2_120`（2/3，是野兽 River Crocolisk，不是 Frostwolf Grunt）。用哪张当靶子之前照卡表核一遍名字、费用、种族。运行器在 `tests/league/GroupProofs.cs`，一个失败不停、一次报全（2026-12-12 改，以前停在第一个失败上）。
   - 新写的卡一张一个文件（2026-12-12 起）：`Sets/League/<ID>.cs`，类名照卡名；`[LeagueCard("ID", dbfId, Version = "<fp>", Corrected = …)]` 挂在 `static void Configure(Card)` 上（挂在方法上，不在类上），proof 是 `tests/league/Cards/<ID>.cs`（`[GroupProof("card-<ID>")]`）。`Version` 是定义行的 `fp`。校正卡（在 `wild-patch.json` 里的）必须写 `Corrected = true`，行为配在校正版上。已经在 `LeagueCards.cs` 里的卡先不动，等 C3 拆。
   - 法术迸发：`Power.Trigger = SpellburstRules.Trigger(task)`（`Actions/SpellburstRules.cs`，规则和它们落在引擎哪一处写在文件说明里）。相关的引擎事实：`AFTER_CAST` 事件只在 `Actions/PlayCard.cs` 的 `PlaySpell` 里发出（从手里打出的法术），效果施放（`Actions/CastSpell.cs`）没有这个事件；监听者在法术序列开始时校验（`Trigger.ValidateTriggers`），法术的任务和死亡结算都完了才发（`FinishSpellPlay`）；随从进墓地时它的触发跟着摘掉（`BoardZone`），被沉默也摘（`Minion.Silence`）。随从自带法术伤害的写法是 `Enchant = new Enchant(new Effect(GameTag.SPELLPOWER, EffectOperator.ADD, 1))`（`AdaptiveEffect` 的第三个参数要 `Func<Playable, int>`）。按条件抽牌用 `EffectContext.Task(ctx => { ctx.DrawWhere(p => …); return TaskState.COMPLETE; })`，没有符合的不抽、不吃疲劳，抽到的是牌库里随机一张符合的。
   - 定义行里的标签是数字，按名字读，不要按位置数：`HEALTH` 是 45、`ATK` 是 47、`COST` 是 48、`CARDRACE` 是 200、`CARDTYPE` 是 202、`RARITY` 是 203、法术迸发是 1427。数值用 `card.Cost`、`card[GameTag.ATK]`、`card[GameTag.HEALTH]` 读。
   - proof 里要对手出牌、指定谁结束回合，或者从效果施放一个法术：写法在 `tests/league/SpellburstProof.cs`（`Play(Controller, id, target)`、`EndTurn(Controller)`、`Generic.CastSpell.Invoke(controller, game, spell, null, 0)`）；`LeagueCardsProof.Play` 只替一号玩家出。引擎里没有「对手施放法术后」的奥秘卡带行为（压力板 `ULD_152` 没写），要试这一类就在 proof 里用引擎的触发器现挂一个。
-  - 卡表英文文本的样子：真换行符、`<b>`、`<i>`、`[x]`、不换行空格；斜体里有的写着会改变效果的补充说明，不能一律当说明文字删掉。联赛的 632 张定义（`wild.json` 588、`wild-patch.json` 44）按类型：法术 270、随从 247、附魔 76、武器 22、地标 10、英雄 7。
+  - 打出时判定的关键字（2026-12-12 起）：只在 `Actions/KeywordRules.cs` 判，卡上调 `KeywordRules.Finale(c)`、`Manathirst(c, n)`、`Quickdraw(card)`。目标跟关键字走：法力渴求的「造成 2 点伤害」这类写 `card.SetPlayRequirements({REQ_TARGET_IF_AVAILABLE})` 加 `KeywordRules.ManathirstTarget(card, n)`；快速射击的「改为对所有敌人」写`REQ_TARGET_IF_AVAILABLE` 加 `KeywordRules.QuickdrawReplacesTarget(card)`。引擎原有的 `Card.TargetingAvailabilityPredicate` 只看得到持有者（`Controller, Card`），看这一张牌自己的条件用 `Card.SourceTargetingAvailabilityPredicate`（`IPlayable`），`Playable.IsValidPlayTarget`、`Playable.GetValidPlayTargets`、`Controller.GetTargets` 三处都判。
+  - 手里的动作（熔锻）：卡上只写 `card.ForgeTarget = "<熔锻版的卡牌 ID>"`。动作是 `Tasks/PlayerTasks/HandActionTask.cs`（`PlayerTaskType.HAND_ACTION`），种类、费用、效果在 `Actions/HandActionRules.cs`；`Controller.Options()` 列出它。腐化：`card.Tags[GameTag.TAG_SCRIPT_DATA_NUM_1] = 1; card.HandProgress = new HandProgressDefinition("<腐化版>", 1, HandProgressMode.HigherCostPlayed);`。绽放：`HandProgressDefinition("<绽放版>", 3, HandProgressMode.OwnerTurnEnds)`，计数标签照注能那样在 `Configure` 里写。微型化/巨型化：`card.OnPlayAdds = new[] { "<微型版或巨型版>" };`。
+  - 带发现的法术（2026-12-12 查明）：`new DecisionSpellTask("league/<id>/v1", 步骤…)`，步骤里放 `DiscoverThenContinueTask`：`new DiscoverThenContinueTask(CardType.SPELL)` 是职业加中立的法术池，`(OfflinePoolFilter)` 是登记过的池，`(Func<Game, Controller, IEntity, TaskStack, Card[]>)` 是自己算的选项（返回空的就不开选择）。选中的牌停在搁置区，下一步用 `k.Playables.LastOrDefault()` 取它：进手牌写 `Generic.AddHandPhase(c, c.SetasideZone.Remove(chosen))`，施放写 `Generic.CastSpell(c, g, (Spell)chosen, null, 0)`。登记池照 `Sets/League/VastWisdom.cs`：`[OfflinePool("ID", dbfId)] internal static PoolRequirement[] Pools()`。proof 里回答发现用 `MechanicProof.Answer(game, player)`。
+  - 挂在持有者身上的触发（「你召唤的下一只野兽获得+1/+1」这类）：附魔牌进 `tokens.txt`，给它写 `[LeagueCard]` 和 `Trigger`；卡上写 `Generic.AddEnchantmentBlock(g, Cards.FromId(附魔ID), (IPlayable)s, c)`。触发器任务里事件源是目标（`t`），持有者是来源（`s`）；`AFTER_SUMMON` 对打出来的随从也发（`PlayCard.cs` 的 `AfterSummonTrigger`）。
+  - 几个会绊一下的：`Power` 在 `SabberStoneCore.Enchants`，随从的战吼就是 `PowerTask`（没有 `BattlecryTask`）；`CustomTask` 只有不返回值的一种构造，表达式写法的返回值被丢掉，块里写 `return` 报 CS8030；`ArmorTask` 没有来源就什么都不做；`Card.OnPlayAdds`、`Card.ForgeTarget`、`KeywordRules`、`HandActionRules` 是 internal，proof 工程看得到（`InternalsVisibleTo LeagueProof`）。
+  - proof 的共用帮助函数（2026-12-12 起）在 `tests/league/MechanicProof.cs`：`Mana(player, crystals, used)`、`Play(player, source, target)`（找不到打法时印出能选的目标和剩下的法力）、`Finds` / `Find`、`EndTurn(player)`、`Damage(game, target, n)` 和 `Armor(player, n)`（都带来源）、`Answer` / `PendingOptions`（滤掉 `GetPendingDecisions()` 里那一条「可选动作」）、`Deck(…)`、`Smoke(…)`（15 张牌各两张，8 局贪心对镜子）、`Registered(ids…)`（有行为、各登记一次）。
+  - 卡表英文文本的样子：真换行符、`<b>`、`<i>`、`[x]`、不换行空格；斜体里有的写着会改变效果的补充说明，不能一律当说明文字删掉。联赛的 647 张定义（`wild.json` 603、`wild-patch.json` 44；2026-12-12 量）按类型：法术 275、随从 255、附魔 77、武器 23、地标 10、英雄 7。
 
 ## 6. 模拟器接口（`sim/league`，2026-12-10 核对）
 
@@ -549,11 +557,18 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 
 ### E 引擎机制（负责人 2026-12-12 下午定：排在 C2 的生成器前面，逐个做）
 
-每个机制三步：先出设计给负责人定，再做引擎，再做用它的卡。规则去卡牌维基和规则书里查明文，写在机制文件的说明里；查不到的单列出来问负责人。完成标准是 proof 加冒烟，重放只抽查。
+每个机制三步：先出设计给负责人定，再做引擎，再做用它的卡。规则去卡牌维基和规则书里查明文，写在机制文件的说明里；查不到的单列出来问负责人。（2026-12-12 晚起负责人定：不停下来等设计确认，规则有疑问就搜索确认。）完成标准是 proof 加冒烟，重放只抽查。
 
 - [x] **E1 法术迸发**（2026-12-12 完成，见第 2 节）：`Actions/SpellburstRules.cs`，三张卡各一个文件，`spellburst` proof 和三个 `card-<ID>` proof。
 - [x] **E2 注能（infuse）**（2026-12-12 晚完成，见第 2 节）：`HandProgressMode.FriendlyDeaths`，暗影之门、灌能战斧和它们的已注能版。
-- [ ] **E3 起**：引擎里还没有通用支持的机制——微型化（miniaturize）、熔锻（forge）、泰坦（titan）、腐化（corrupt）、巨型化（gigantify）、法力渴求（manathirst）、快速射击（quickdraw）、星舰（starship）、巨型（colossal）；还有几张单卡踩到的缺口：交易之后的触发（`DED_527`、`CORE_DED_009`）、发现完成后的挂钩（`GDB_841`）、「英雄每次只受 1 点伤害」的上限（`REV_504`）、反制随从打出（`MAW_006`）。探底现在是逐张卡写的，要不要并成通用机制一起定。负责人 2026-12-12 晚：把引擎机制做完，按对手池里的用量从多的做起，规则有疑问就搜索确认。
+- [x] **E3 熔锻（forge）**（2026-12-12 夜完成，见第 2 节）：通用手牌动作 `HandActionTask` + `Actions/HandActionRules`；清理污染、造物协议、泰坦锻造陷阱和它们的熔锻版。
+- [x] **E4 腐化（corrupt）**（2026-12-12 夜完成）：`HandProgressMode.HigherCostPlayed`；提克特斯和它的腐化版。
+- [x] **E5 微型化（miniaturize）和巨型化（gigantify）**（2026-12-12 夜完成）：`Actions/OnPlayRules`；绒绒虎、滑冰元素、水宝宝鱼人和它们的版本。
+- [x] **E6 压轴（finale）**（2026-12-12 夜完成）：`Actions/KeywordRules.Finale`；清冷音韵、巅峰无限、布吉舞乐、刺鬃乐师。
+- [x] **E7 法力渴求（manathirst）**（2026-12-12 夜完成）：`Actions/KeywordRules.Manathirst` 和 `ManathirstTarget`；阿斯塔洛三段。
+- [x] **E8 快速射击（quickdraw）**（2026-12-12 夜完成）：`Actions/KeywordRules.Quickdraw` 和 `QuickdrawReplacesTarget`；热浪来袭、持枪要挟（池只有 1 张，见第 2 节）。
+- [x] **E9 绽放（blossom）**（2026-12-12 夜完成）：引擎原有的 `HandProgressMode.OwnerTurnEnds`；雪莲幼苗和雪莲成株。
+- [ ] **E10 起**：泰坦（titan）、星舰（starship）、巨型（colossal）；还有几张单卡踩到的缺口：交易之后的触发（`DED_527`、`CORE_DED_009`）、发现完成后的挂钩（`GDB_841`）、「英雄每次只受 1 点伤害」的上限（`REV_504`）、反制随从打出（`MAW_006`）。探底现在是逐张卡写的，要不要并成通用机制一起定。
 
 ### M0 迁移脚本和数据（完成）
 
@@ -610,7 +625,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - [x] 给有定义没行为的 9 张卡补行为：`ULD_726`、`DRG_056`、`DRG_024`、`DRG_204`、`ULD_286`、`ULD_717`、`DRG_071`，以及副牌组里的 `DRG_082`、`ULD_156`（后两张是 T0 复测新发现的）。（2026-12-10 完成，见第 2 节）
 - [ ] 每个原型最常见版本的缺卡（约 300 张）。
 - [ ] 其余版本、副牌组和近似卡池里的卡（累计 356 张牌表缺卡，最多到 413 张）。
-- [ ] 牌表用到的引擎级机制：通用副牌组（`TOY_330` 奇利亚斯、`ETC_080` 乐队经理）、雷纳索尔王子（`REV_018`，40 张牌组和 40 血）、灌注、锻造、挖掘、法术迸发、狂乱、终场、快枪、荣誉击杀、星舰、迷你化、法力饥渴、通用泰坦技能。
+- [ ] 牌表用到的引擎级机制：通用副牌组（`TOY_330` 奇利亚斯、`ETC_080` 乐队经理）、雷纳索尔王子（`REV_018`，40 张牌组和 40 血）、灌注、锻造、挖掘、法术迸发、狂乱、终场、快枪、荣誉击杀、星舰、迷你化、法力饥渴、通用泰坦技能。（2026-12-12 夜：法术迸发、注能、熔锻、腐化、微型化、巨型化、压轴、快枪、法力饥渴、绽放已经有通用支持，见 E1–E9；清单里还剩通用副牌组、雷纳索尔王子、灌注、挖掘、狂乱、荣誉击杀、星舰、通用泰坦技能。）
 - [ ] 复核剩下 29 张效果文本变了的校正卡的脚本。
 - [ ] 高方差的橙卡可以先写近似版，登记在 `docs/CARD_FIDELITY.md`，之后补精确版。
 - [ ] 出口条件：所有牌表都能加载；AI 互打的循环赛跑完没有崩溃；各原型胜率与 HSMonk 相差超过 5 个百分点的要查原因。
@@ -660,7 +675,8 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
   - 规则有疑问就去网上找明文（卡牌维基、规则书），不猜。法术迸发的两处（效果施放的法术算不算、被奥秘打死算不算）就是这样定的，出处记在第 2 节。
   - 用沉默法术沉默带法术迸发的随从，沉默不触发它的法术迸发（那一张法术自己也不触发）。
   - 把引擎机制做完（E 组）：按对手池里的用量从多的做起，规则有疑问就搜索确认，不用每个机制停下来等设计确认。
-- 等负责人定：E 组下一个机制做哪个；C2 的生成器是现在接着收尾，还是等标注管道（C8）做出来一起做。
+- 等负责人定：C2 的生成器是现在接着收尾，还是等标注管道（C8）做出来一起做。（E 组不用一个一个问了：2026-12-12 已定把引擎机制做完。）
+- 等负责人定（2026-12-12 夜提出）：发现池的大小取决于有行为的卡——持枪要挟（`WW_411`）的池现在只有 1 张。要不要给发现类卡定一个候选数的下限，低于下限时是先补池里的卡，还是把这张卡记成近似。另外贪心策略在冒烟里不熔锻，策略要不要学会手牌动作，等训练设计一起定。
 - 等负责人定：批次 01 到 03 剩下的 61 张（多数缺引擎级机制）和各批跳过的 13 张卡要不要接着补、怎么补；合并各批时留下的工作树、分支和数据卷要不要清。
 - M5 的交付形态。
 - 仓库现在是公开的，里面有暴雪卡牌数据（和上游的做法一样），从另一个工程迁来的脚本也随本仓库按 AGPL 发布。想改成私有，在 GitHub 的仓库设置里改。

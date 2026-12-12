@@ -109,6 +109,11 @@ namespace SabberStoneCore.Kettle
                 result.PowerOptionList.Add(new PowerOption { OptionType = OptionType.POWER,
                     MainOption = new PowerSubOption { EntityId = prepare.Source.Id, PowerKeyword = (int)GameTag.PREPARE } });
 
+            // 手牌动作（熔锻）：关键字照卡表里这一种的标签。
+            foreach (PlayerTask handAction in list.Where(p => p.PlayerTaskType == PlayerTaskType.HAND_ACTION))
+                result.PowerOptionList.Add(new PowerOption { OptionType = OptionType.POWER,
+                    MainOption = new PowerSubOption { EntityId = handAction.Source.Id, PowerKeyword = (int)SabberStoneCore.Actions.HandActionRules.ForgeTag } });
+
 			var minionAttacks = list.Where(p => p.PlayerTaskType == PlayerTaskType.MINION_ATTACK).ToList();
 			foreach (int sourceId in minionAttacks.Select(p => p.Source.Id).Distinct())
 			{

@@ -8,8 +8,9 @@ using SabberStoneCore.Model.Entities;
 namespace SabberStoneCore.Model
 {
     // OwnerSpells：持有者每施放一个法术前进一格；OwnerTurnEnds：持有者每个回合结束前进一格；
-    // FriendlyDeaths：持有者的随从每死去一个前进一格（注能，Infuse）。
-    public enum HandProgressMode { OwnerSpells, OwnerTurnEnds, FriendlyDeaths }
+    // FriendlyDeaths：持有者的随从每死去一个前进一格（注能，Infuse）；
+    // HigherCostPlayed：持有者打出一张费用更高的牌就完成（腐化，Corrupt）。
+    public enum HandProgressMode { OwnerSpells, OwnerTurnEnds, FriendlyDeaths, HigherCostPlayed }
 }
 
 namespace SabberStoneCore.Actions
@@ -25,6 +26,7 @@ namespace SabberStoneCore.Actions
                 throw new ArgumentException("Invalid hand progress definition.");
             TargetId = targetId; Initial = initial; Mode = mode;
             if (mode == HandProgressMode.FriendlyDeaths) HandProgressRules.HasFriendlyDeaths = true;
+            if (mode == HandProgressMode.HigherCostPlayed) HandProgressRules.HasHigherCostPlayed = true;
         }
     }
 
@@ -34,8 +36,9 @@ namespace SabberStoneCore.Actions
         public const GameTag PrivateAttachmentTarget = (GameTag)31141;
         private const GameTag LastEnd = (GameTag)31142;
         internal const GameTag HeldForm = (GameTag)31143;
-        // 有卡用「友方随从死去」这一种进度（注能）。
+        // 有卡用这两种进度（注能、腐化）：没有就什么都不做，死亡结算和每次打出之后都会走到这里。
         internal static bool HasFriendlyDeaths;
+        internal static bool HasHigherCostPlayed;
         public static bool IsInternalTag(GameTag tag) => (int)tag >= 31140 && (int)tag <= 31143;
         private static bool InHand(IPlayable card) => card != null && card.Zone == card.Controller.HandZone &&
             card.Game.IdEntityDic.TryGetValue(card.Id, out var actual) && ReferenceEquals(actual, card);
@@ -118,21 +121,46 @@ namespace SabberStoneCore.Actions
             }
         }
 
+        /// <summary>
+        /// 腐化（Corrupt）：一张牌打出之后调用。规则（Hearthstone Wiki 的 Corrupt 页，2026-12-12 查）：手里费用比打出的这张低的腐化牌，
+        /// 变成腐化版；两边都看当时的费用（打出的那张被减过费就按减过的算，腐化牌自己被减过费也更容易腐化）；保留手里的附魔。
+        /// </summary>
+        public static void AfterCardPlayed(Controller controller, IPlayable played, int playedCost)
+        {
+            if (controller == null || played == null || !HasHigherCostPlayed) return;
+            var held = controller.HandZone.Where(c => c.Card.HandProgress?.Mode == HandProgressMode.HigherCostPlayed).ToArray();
+            foreach (var card in held)
+            {
+                if (playedCost <= card.Cost) continue;
+                card[GameTag.TAG_SCRIPT_DATA_NUM_1] = 0;
+                TransformKeepingEnchantments(card, Cards.FromId(card.Card.HandProgress.TargetId));
+            }
+        }
+
         public static IPlayable Upgrade(IPlayable card)
         {
             var definition = card?.Card.HandProgress;
             if (definition == null || !InHand(card) || card[GameTag.TAG_SCRIPT_DATA_NUM_1] != 0) return card;
-            var old = card.Card; var target = Cards.FromId(definition.TargetId); var c = card.Controller;
+            return TransformKeepingEnchantments(card, Cards.FromId(definition.TargetId));
+        }
+
+        /// <summary>
+        /// 把手里的一张卡换成另一张（注能、腐化到数，熔锻），保留手里的附魔。只在手牌里做，条件由调用方判好。
+        /// </summary>
+        public static IPlayable TransformKeepingEnchantments(IPlayable card, Card target)
+        {
+            if (!InHand(card) || target == null) return card;
+            var old = card.Card; var c = card.Controller;
             // Enrollment belongs to the entity, including attachments granted by its new definition.
             card[PrivateAttachmentTarget] = card.Id;
             // Detach hand auras before resetting local costs; their current conditions reapply to the target.
             c.HandZone.Auras.ForEach(a => a.DeApply(card));
             var attachments = card.AppliedEnchantments?.ToArray() ?? Array.Empty<Enchantment>();
             int generation = attachments.Any(e => e.Power?.RetainInHeldForm == true) ? checked(card[Residence] + 1) : 0;
-            // 注能（FriendlyDeaths）保留手里的附魔（Hearthstone Wiki 的 Infuse 页：Infuse cards keep any in-hand enchantments when Infused）。
+            // 保留手里的附魔（Hearthstone Wiki 的 Infuse、Corrupt、Forge 三页都写着：手里升级的卡保留手里的附魔）。
             // 费用上的：重置费用会把它们清掉，所以先记下现在比印出来的费用差多少，变形以后照这个差补回去（手牌光环不算在内，它们自己会重新算）。
             // 攻血上的附魔本来就在下面重放的那一段里。
-            int keptCostDelta = old.HandProgress?.Mode == HandProgressMode.FriendlyDeaths ? CostRules.PersistentCost((Playable)card) - old.Cost : 0;
+            int keptCostDelta = CostRules.PersistentCost((Playable)card) - old.Cost;
             ((Playable)card).ResetCost();
             foreach (var tag in old.Tags.Keys.Except(target.Tags.Keys).ToArray())
                 if (tag != GameTag.COST && card.NativeTags.ContainsKey(tag)) card[tag] = 0;

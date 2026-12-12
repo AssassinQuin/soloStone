@@ -135,6 +135,7 @@ namespace SabberStoneCore.Model.Zones
             if (!restoring) entity.Power?.HandEntryTask?.Process(Game, Controller, entity, null);
             if (CardStateBoundary.HasPrivateAttachments(entity)) CardStateBoundary.EnrollAttachments(entity);
             if (entity.Card.HandProgress != null) HandProgressRules.OnHandEntry(entity, !restoring);
+            if (!restoring) KeywordRules.OnHandEntry(entity);
             if (entity.Card.Shatter != null)
             {
                 CostRules.Manager((Playable)entity);

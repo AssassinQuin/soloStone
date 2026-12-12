@@ -80,6 +80,8 @@ namespace SabberStoneCore.Actions
                 if (source.Power?.PowerTask is DecisionBattlecryTask or DecisionSpellTask) c[DecisionEcho] = echo ? 1 : 0;
 
 				bool playedFromHand = source.Zone == c.HandZone;
+                // 微型化、巨型化加进手牌的卡放在这张牌刚才在的位置（Actions/OnPlayRules）。
+                int handPosition = playedFromHand ? source.ZonePosition : -1;
                 bool playedTemporary = TemporaryRules.IsTemporary(source);
 
 				// remove from hand zone
@@ -111,7 +113,7 @@ namespace SabberStoneCore.Actions
                 if (game.State == State.COMPLETE)
                 {
                     c.GraveyardZone.Add(source);
-                    FinishCardPlay(c, source, false);
+                    FinishCardPlay(c, source, false, playedCost);
                     return true;
                 }
 
@@ -142,7 +144,7 @@ namespace SabberStoneCore.Actions
 						PlayHero.Invoke(c, game, hero, target as ICharacter, chooseOne);
 						break;
 					case Minion minion:
-						PlayMinionCore(c, game, minion, target, zonePosition, chooseOne, playedFromHand);
+						PlayMinionCore(c, game, minion, target, zonePosition, chooseOne, playedFromHand, handPosition);
 						break;
 					case Weapon weapon:
 						PlayWeapon.Invoke(c, game, weapon, target as ICharacter, chooseOne);
@@ -159,12 +161,12 @@ namespace SabberStoneCore.Actions
                     game.CurrentEventData = null;
                     return true;
                 }
-                FinishCardPlay(c, source, echo);
+                FinishCardPlay(c, source, echo, playedCost);
 
                 return true;
             };
 
-        private static void FinishCardPlay(Controller c, IPlayable source, bool echo)
+        private static void FinishCardPlay(Controller c, IPlayable source, bool echo, int playedCost = -1)
         {
             PayloadRules.FinishPlay(c, source);
             OutcastRules.EndPrimary(source);
@@ -201,6 +203,9 @@ namespace SabberStoneCore.Actions
 
 				game.CurrentEventData = null;
                 DiscoverRealRules.PlayCompleted(source);
+
+                // 腐化：这一张打出以后，手里费用比它低的腐化牌变成腐化版（Actions/HandProgressRules）。
+                HandProgressRules.AfterCardPlayed(c, source, playedCost >= 0 ? playedCost : source.Cost);
 
         }
 
@@ -394,7 +399,7 @@ namespace SabberStoneCore.Actions
                 PlayMinionCore(c, game, minion, target, zonePosition, chooseOne, false);
 
         private static bool PlayMinionCore(Controller c, Game game, Minion minion, IPlayable target,
-            int zonePosition, int chooseOne, bool playedFromHand)
+            int zonePosition, int chooseOne, bool playedFromHand, int handPosition = -1)
             {
 				using var resolution = game.Resolution.Sequence(ResolutionKind.PlayMinion, game, minion);
 				Trigger.ValidateTriggers(game, minion, SequenceType.PlayMinion);
@@ -407,6 +412,8 @@ namespace SabberStoneCore.Actions
 				if (EitherSideRules.Supports(minion.Card)) EitherSideRules.Place(c, minion, zonePosition, chooseOne);
                 else c.BoardZone.Add(minion, zonePosition, applyEntrySetters: true);
 				ColossalRules.OnBodyEntered(minion);
+				// 微型化、巨型化：从手里打出时、别的打出效果之前，往手里加它的 Mini、Gigantic 版（Actions/OnPlayRules）。
+				if (playedFromHand) OnPlayRules.AddVersions(c, minion, handPosition);
                 QuestRules.BeforeMinionBattlecry(c, minion);
 
 				// - PreSummon Phase --> PreSummon Phase Trigger (Tidecaller)

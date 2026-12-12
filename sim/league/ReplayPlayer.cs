@@ -1208,10 +1208,10 @@ public static class ReplayPlayer
             // 出手牌（引擎把少数手牌当“激活”给，比如 BE_017 这类：来源对上就行）。
             var same = legal.Where(t => t.Controller == actor && t.Source != null && t.Source.Zone != null
                 && t.Source.Zone.Type == Zone.HAND && ReplayCapture.SameCard(t.Source.Card.Id, src.Card));
-            // 没有动作块的是交易（日志里是 DECK_ACTION 块，目标就是它自己）这类不出牌的动作：先认交易、备战，
+            // 没有动作块的是交易（日志里是 DECK_ACTION 块，目标就是它自己）这类不出牌的动作：先认交易、备战、手牌动作（熔锻），
             // 认不到再当出牌（对局在选项发出后同一刻结束，那一下没有块、也没结算，见 UnresolvedLastOption）。
             IOrderedEnumerable<PlayerTask> ordered = step.Block == null
-                ? same.OrderByDescending(t => t is TradeCardTask).ThenByDescending(t => t is PrepareCardTask).ThenByDescending(t => t is PlayCardTask)
+                ? same.OrderByDescending(t => t is TradeCardTask).ThenByDescending(t => t is PrepareCardTask).ThenByDescending(t => t is HandActionTask).ThenByDescending(t => t is PlayCardTask)
                 : same.OrderByDescending(t => t is PlayCardTask);
             int? zonePosition = PlayedZonePosition(record, s);
             found = ordered

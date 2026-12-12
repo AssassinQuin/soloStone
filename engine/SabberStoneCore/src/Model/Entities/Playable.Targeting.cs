@@ -78,7 +78,7 @@ namespace SabberStoneCore.Model.Entities
 				if (Card.TargetingType == TargetingType.None)
 					return true;
 
-				if (!Card.TargetingAvailabilityPredicate?.Invoke(Controller, Card) ?? false)
+				if (!TargetingAvailable)
 					return true;
 
 				if (!HasAnyValidPlayTargets)
@@ -136,6 +136,10 @@ namespace SabberStoneCore.Model.Entities
 			return false;
 		}
 
+		/// <summary>这张牌现在要不要目标：持有者那边的谓词和看这张牌自己的谓词都判（Card.SourceTargetingAvailabilityPredicate）。</summary>
+		private bool TargetingAvailable => (Card.TargetingAvailabilityPredicate?.Invoke(Controller, Card) ?? true)
+			&& (Card.SourceTargetingAvailabilityPredicate?.Invoke(this) ?? true);
+
 		// Default targeting for spells and hero powers
 
         internal List<ICharacter> GetChooseBothPlayTargets() =>
@@ -148,9 +152,10 @@ namespace SabberStoneCore.Model.Entities
 		/// <returns><see cref="ICharacter"/></returns>
 		private List<ICharacter> GetValidPlayTargets()
 		{
-            if (ChooseOne && Actions.Generic.UsesChooseBoth(this))
-                return GetChooseBothPlayTargets();
-            var targets = Card.GetValidPlayTargets(Controller);
+			if (!TargetingAvailable) return new List<ICharacter>();
+			if (ChooseOne && Actions.Generic.UsesChooseBoth(this))
+				return GetChooseBothPlayTargets();
+			var targets = Card.GetValidPlayTargets(Controller);
             return Card.SourceTargetingPredicate == null ? targets
                 : targets.Where(t => Card.SourceTargetingPredicate(this, t)).ToList();
 		}

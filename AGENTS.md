@@ -23,7 +23,7 @@ you touch the league work, and update its section 2 before you finish.
 - .NET SDK **10.0.402** exactly (`global.json` pins it). Python 3.11 with `pip install -r tools/league/requirements.txt`.
 - Engine: `dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release` (warnings are errors).
 - League proofs: `dotnet run -c Release --project tests/league/LeagueProof.csproj` runs all of them in a few seconds and
-    reports every failure; add `-- --<name>-only` for one (several names are allowed).
+    reports every failure; add `-- --<name>-only` for one (several names are allowed). A proof that crashes prints its stack.
 - League tools: `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`.
 - Simulator: `dotnet run -c Release --project sim/league/LeagueSim.csproj` plays 20 Boarlock mirror games; the options are
     listed at the top of `sim/league/Program.cs`, the interface is in the tracker's section 6.
@@ -51,6 +51,9 @@ you touch the league work, and update its section 2 before you finish.
 - A minion's Spellburst is `Trigger = SpellburstRules.Trigger(task)` (`Actions/SpellburstRules.cs`); the rules it encodes
   and where the engine already provides them are in that file's comment. "After you cast a spell" fires for spells played
   from hand only, which is the retail rule.
+- A hand action on a card in hand (Forge) is `card.ForgeTarget = "<forged id>"` (`Actions/HandActionRules`, `HandActionTask`);
+  Corrupt is `HandProgressMode.HigherCostPlayed`, Infuse `FriendlyDeaths`, Blossom `OwnerTurnEnds`; Miniaturize and Gigantify are
+  `card.OnPlayAdds`. A spell that discovers continues through `DecisionSpellTask` and `DiscoverThenContinueTask`.
 - A facts row holds tag numbers, read by name: `HEALTH` is 45, `ATK` 47, `COST` 48. Take numbers through the engine
   (`card.Cost`, `card[GameTag.ATK]`, `card[GameTag.HEALTH]`) or `python tools/league/carddb.py show <ID>`, never by
   position in the row.
@@ -134,6 +137,18 @@ that covers your task before you start. Step on something new: add it there in t
   does not fire; one an after-cast Secret kills does; a Counterspelled spell neither fires it nor uses it up. No such
   Secret is implemented, so a proof builds that listener by hand.
 - `git stash` without `-u` keeps modified files but leaves new ones out of the stash. Park work with `-u` or with a patch.
+- A keyword decided when the card is played (Finale, Manathirst, Quickdraw) is judged in `Actions/KeywordRules.cs` only, and its
+  targeting follows it: `KeywordRules.ManathirstTarget(card, n)` or `KeywordRules.QuickdrawReplacesTarget(card)` with
+  `REQ_TARGET_IF_AVAILABLE`. `Card.TargetingAvailabilityPredicate` sees the controller only; a condition on the card itself goes on
+  `Card.SourceTargetingAvailabilityPredicate`.
+- A discover pool is only as large as the cards that have a behaviour: Stick Up (`WW_411`) finds one card today, and nothing reports a
+  small pool (`OfflinePoolAdmission` has no caller here). Print the pool in the card's proof and name a thin one in the tracker.
+- `CustomTask` takes a void lambda only; a minion's battlecry is `PowerTask` (`Power` has no `BattlecryTask`).
+- A proof needs a source to deal damage or give armour (`TakeDamage(null, n)` throws, `ArmorTask` without a source does nothing): use
+  `tests/league/MechanicProof.cs` (`Damage`, `Armor`, `Mana` before every play that needs an amount, `Answer`, `PendingOptions`, which
+  skips the always-present options decision). Look a classic card's ID up before using it as a dummy: `CS2_120` is River Crocolisk, a Beast.
+- The greedy policy does not forge and rarely corrupts in smoke games: pin such a mechanic with direct scenarios, and read a smoke game
+  only as "the games finish".
 
 ## Commits
 

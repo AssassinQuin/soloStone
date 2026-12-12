@@ -46,6 +46,11 @@ namespace SabberStoneCore.Model
 		/// </summary>
 		public AvailabilityPredicate TargetingAvailabilityPredicate { get; internal set; }
 		/// <summary>
+		/// 和 <see cref="TargetingAvailabilityPredicate"/> 问的是同一件事（这张牌现在要不要目标），但看的是手里这一张牌自己：
+		/// 快速射击这类「打出时才判定」的关键字，两张同名牌的答案可以不一样。两个谓词都判，一个说不要目标就不要。
+		/// </summary>
+		internal Func<IPlayable, bool> SourceTargetingAvailabilityPredicate { get; set; }
+		/// <summary>
 		/// Returns false if this card cannot be played with respect to the given state of a <see cref="Controller"/>.
 		/// </summary>
 		public AvailabilityPredicate PlayAvailabilityPredicate { get; internal set; }
@@ -855,6 +860,12 @@ namespace SabberStoneCore.Model
 		// 版本指纹：定义来自 facts 里带 fp 的行时，是这张卡在卡表里的版本（tools/league/carddb.py 的 card_version）；自带的卡没有。
 		// 卡文件里 [LeagueCard(Version = "…")] 记的是行为写成时对照的那一版，league-versions 这个 proof 拿两者比。
 		internal string FactsVersion { get; set; }
+
+		// 熔锻：在手里花 2 费把它变成的那张卡（卡表里熔锻版的卡牌 ID）；没有就是 null。见 Actions/HandActionRules。
+		internal string ForgeTarget { get; set; }
+
+		// 从手里打出时、战吼之前往手里加的卡（微型化的 1 费 1/1 版、巨型化的 8 费 8/8 版），照顺序。见 Actions/OnPlayRules。
+		internal string[] OnPlayAdds { get; set; }
 		public System.Collections.Generic.IReadOnlyList<string> ColossalAppendageIds => Actions.ColossalRules.AppendagesFor(Id);
 
 		/// <summary>

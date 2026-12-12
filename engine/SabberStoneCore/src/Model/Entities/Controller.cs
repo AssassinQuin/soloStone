@@ -427,6 +427,8 @@ namespace SabberStoneCore.Model.Entities
                     allOptions.Add(PrepareCardTask.Any(this, handSpan[i]));
 				if (TradeCardTask.IsValid(this, handSpan[i]))
 					allOptions.Add(TradeCardTask.Any(this, handSpan[i]));
+				if (HandActionTask.IsValid(this, handSpan[i]))
+					allOptions.Add(HandActionTask.Any(this, handSpan[i]));
 				if (!handSpan[i].ChooseOne || Actions.Generic.UsesChooseBoth(handSpan[i]))
 					GetPlayCardTasks(handSpan[i]);
 				else
@@ -589,7 +591,7 @@ namespace SabberStoneCore.Model.Entities
                     bool chooseBoth = playable.ChooseOne && Actions.Generic.UsesChooseBoth(playable);
                     Character[] targets = chooseBoth
                         ? playable.ValidPlayTargets.Cast<Character>().ToArray()
-                        : GetTargets(card, playable.Card.Type);
+                        : GetTargets(card, playable.Card.Type, playable);
                     if (targets != null && card.SourceTargetingPredicate != null)
                     {
                         var source = playable;
@@ -638,10 +640,13 @@ namespace SabberStoneCore.Model.Entities
 
 			// Returns null if targeting is not required
 			// Returns 0 Array if there is no available target
-			Character[] GetTargets(Card card, CardType? parentType = null)
+			Character[] GetTargets(Card card, CardType? parentType = null, IPlayable source = null)
 			{
 				// Check it needs additional validation
 				if (!card.TargetingAvailabilityPredicate?.Invoke(this, card) ?? false)
+					return null;
+				// 看这一张牌自己的那一个（快速射击这类）：说不要目标就和上面一样，不列目标。
+				if (source != null && card.SourceTargetingAvailabilityPredicate?.Invoke(source) == false)
 					return null;
 
 				Character[] targets;

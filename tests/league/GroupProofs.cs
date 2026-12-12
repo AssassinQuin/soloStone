@@ -48,6 +48,9 @@ internal static class GroupProofs
             catch (Exception error) when (error is not OutOfMemoryException)
             {
                 Console.WriteLine($"FAIL {spec.Name}: {error.Message}");
+                // 断言不成立只有说明；别的异常是 proof 自己跑飞了，把出错的那几行调用栈打出来。
+                if (!(error is Proof.Failure))
+                    Console.WriteLine(string.Join(Environment.NewLine, error.ToString().Split(new[] { Environment.NewLine }, StringSplitOptions.None).Take(14)));
                 failed.Add(spec.Name);
             }
         }
