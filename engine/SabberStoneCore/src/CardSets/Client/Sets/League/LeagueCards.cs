@@ -521,6 +521,59 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(Aralon.DbfId, "CORE_REV_363", Aralon.Configure);
             register(StranglethornHeart.DbfId, "ETC_208", StranglethornHeart.Configure);
             register(TrinketTracker.DbfId, "NX2_014", TrinketTracker.Configure);
+
+            // —— 06 中立（第 3 批）：20 张卡和它们的衍生牌。清单里的 DRG_082 黏指狗头人不在这一批：
+            // 它的联赛行为另一路已经做了（M3 第一批的 Sets/DRG/DragonsCards.cs 里有一份登记），
+            // 同一个 dbfId 只能登记一次，这里再登记会在合并后把整张卡表炸掉（见 docs/PITFALLS.md）。
+            // MAW_032 无语的证人（「奥秘不会被揭示」）没有登记：需要引擎在秘密触发验证里加一道全局
+            // 闸门，属于引擎级机制，这一轮不做（见 LeagueNeutral3Proof 的说明）。
+            // CORE_FP1_030 洛欧塞布和 CORE_LOE_011 雷诺·杰克逊也没有登记：它们是 FP1_030/LOE_011 的
+            // 2026 核心版印刷，老印刷在自带卡表里已有行为且不在冻结清单里（已在补进池的名单里），
+            // 再实现一份会让补进池的名单里出现同一张卡的两个印刷，league-pool 的去重检查过不去；
+            // 「补进池时同身份只取一张」的去重要改 LeaguePools.Extras（引擎），这一轮不做。
+            register(RustrotViper.DbfId, "SW_072", RustrotViper.Configure);
+            register(DrinkServer.DbfId, "VAC_461", DrinkServer.Configure);
+            register(Griftah.DbfId, "VAC_959", Griftah.Configure);
+            // 护符一对两号：真品是 t 后缀（牌面无机关），伪劣版是去掉 t 的那号（斜体机关在它身上）。
+            register(108978, "VAC_959t01t", Griftah.ConfigureMindControl);
+            register(108974, "VAC_959t01", Griftah.ConfigureMindControlPhony);
+            register(108977, "VAC_959t01e", Griftah.ConfigureControlRevert);
+            register(108979, "VAC_959t01e2", Griftah.ConfigureHumility);
+            register(109035, "VAC_959t05t", Griftah.ConfigureLegendaries);
+            register(109034, "VAC_959t05", Griftah.ConfigureLegendariesPhony);
+            register(109037, "VAC_959t06t", Griftah.ConfigureSummons);
+            register(109036, "VAC_959t06", Griftah.ConfigureSummonsPhony);
+            register(115992, "VAC_959t06e", Griftah.ConfigureForgery);
+            register(109039, "VAC_959t07t", Griftah.ConfigureDamage);
+            register(109038, "VAC_959t07", Griftah.ConfigureDamagePhony);
+            register(109041, "VAC_959t08t", Griftah.ConfigureHeal);
+            register(109040, "VAC_959t08", Griftah.ConfigureHealPhony);
+            register(109043, "VAC_959t09t", Griftah.ConfigureDraw);
+            register(109042, "VAC_959t09", Griftah.ConfigureDrawPhony);
+            register(109045, "VAC_959t10t", Griftah.ConfigureDiscount);
+            register(109044, "VAC_959t10", Griftah.ConfigureDiscountPhony);
+            register(GreedyPartner.DbfId, "WW_901", GreedyPartner.Configure);
+            register(Deathwarden.DbfId, "YOP_012", Deathwarden.Configure);
+            register(Deathwarden.MuteDbfId, Deathwarden.MuteId, Deathwarden.ConfigureMute);
+            register(FelfireDeadeye.DbfId, "YOP_030", FelfireDeadeye.Configure);
+            register(Kiljaeden.DbfId, "GDB_145", Kiljaeden.Configure);
+            register(Kiljaeden.GrowthEnchantDbfId, Kiljaeden.GrowthEnchantId, Kiljaeden.ConfigureGrowthEnchant);
+            register(AlexstraszaLifeBinder.DbfId, "LEG_CS3_031", AlexstraszaLifeBinder.Configure);
+            register(ThaddiusMonstrosity.DbfId, "NX2_033", ThaddiusMonstrosity.Configure);
+            register(Thunderbringer.DbfId, "WW_440", Thunderbringer.Configure);
+            register(IrondeepTrogg.DbfId, "AV_137", IrondeepTrogg.Configure);
+            register(ScrapyardColossus.DbfId, "BT_155", ScrapyardColossus.Configure);
+            register(ScrapyardColossus.FelcrackedDbfId, "BT_155t", ScrapyardColossus.ConfigureFelcracked);
+            register(SplittingSpacerock.DbfId, "GDB_331", SplittingSpacerock.Configure);
+            register(SplittingSpacerock.BoulderDbfId, "GDB_331t1", SplittingSpacerock.ConfigureBoulder);
+            register(SplittingSpacerock.FlystoneDbfId, "GDB_331t2", SplittingSpacerock.ConfigureFlystone);
+            register(SplittingSpacerock.GravelDbfId, "GDB_331t3", SplittingSpacerock.ConfigureGravel);
+            register(Peasant.DbfId, "SW_319", Peasant.Configure);
+            register(GoldPanner.DbfId, "WW_391", GoldPanner.Configure);
+            register(Rally.DbfId, "YOP_009", Rally.Configure);
+            // 螃蟹骑士（YOP_031）：「突袭，风怒」都在定义标签里（RUSH、WINDFURY），白板进场。
+            // 真实卡表的乘蟹遨游（YOP_031e「本回合风怒」）是纯附魔，这张牌用不上，不登记。
+            register(61969, "YOP_031", card => card.Implemented = true);
         }
     }
 }
