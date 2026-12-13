@@ -670,7 +670,7 @@ internal static class LeaguePriest1Proof
         Check(grunt.Zone.Type == Zone.GRAVEYARD, "with Spell Damage +1 the Combo deals 3 and kills a 2/2");
     }
 
-    // 照亮（TSC_210）：探底。如果选中的是法术牌，使其法力值消耗减少（3）点。
+    // 金光闪耀（TSC_210）：探底。如果选中的是法术牌，使其法力值消耗减少（3）点。
     private static void Illuminate()
     {
         var game = NewGame();

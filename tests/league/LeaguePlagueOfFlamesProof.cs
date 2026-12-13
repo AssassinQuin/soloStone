@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
-// 烈焰瘟疫（ULD_717）的行为（M3 第一批任务 7）：毁灭自己的所有随从，每毁灭一个就随机毁灭一个敌方随从。
+// 火焰之灾祸（ULD_717）的行为（M3 第一批任务 7）：毁灭自己的所有随从，每毁灭一个就随机毁灭一个敌方随从。
 // 登记在 Sets/ULDUM/UldumCards.cs。毁灭场上随从走 DestroyTask 的死亡管线，随机挑走 DestroyRandomTargets。
 internal static class LeaguePlagueOfFlamesProof
 {

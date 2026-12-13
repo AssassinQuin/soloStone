@@ -325,7 +325,7 @@ internal static class LeagueShamanProof
             "a Nature spell also drew the Elemental");
     }
 
-    // 图布勒斯（WORK_013）：手牌、牌库、战场上的所有战吼随从 +1/+1。
+    // 湍流元素特布勒斯（WORK_013）：手牌、牌库、战场上的所有战吼随从 +1/+1。
     private static void Turbulus()
     {
         var game = NewGame();
@@ -612,7 +612,7 @@ internal static class LeagueShamanProof
             "the other minion in hand got +2/+3 as well (2/3 to 4/6)");
     }
 
-    // 风暴之眼（YOD_041）+ 风暴阻塞者（YOD_041t）：召唤三个 5/6 嘲讽元素；过载（3）。
+    // 风暴之眼（YOD_041）+ 拦路风暴（YOD_041t）：召唤三个 5/6 嘲讽元素；过载（3）。
     private static void EyeOfTheStorm()
     {
         var game = NewGame();

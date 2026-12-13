@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
-// 狗头人黏指（DRG_082）的行为（M3 第一批任务 4）：战吼偷走对面英雄的武器。
+// 黏指狗头人（DRG_082）的行为（M3 第一批任务 4）：战吼偷走对面英雄的武器。
 // 登记在 Sets/DRG/DragonsCards.cs。同一实体换主装备，耐久保留；对面没武器空过。
 internal static class LeagueStickyfingerProof
 {

@@ -5,7 +5,7 @@ using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 
-// 埃尔文野猪（SW_075）和锯齿符文剑（SW_075t）的行为（T2 任务 6）。登记在 Sets/League/LeagueCards.cs。
+// 艾尔文野猪（SW_075）和锯齿符文剑（SW_075t）的行为（T2 任务 6）。登记在 Sets/League/LeagueCards.cs。
 // 口径（负责人 2026-12-09）：野猪的计数只算同一个玩家一方死掉的，对面死掉的不算；
 // 计数从对局历史事实里读（不存计数器），所以 CloneForSimulation 带得走，两边也互不串。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。

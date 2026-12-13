@@ -187,7 +187,7 @@ internal static class LeagueWarlockProof
 
     // ------------------------------------------------------------------ 「健康」饮料
 
-    // 「健康」饮料（VAC_951）：吸血，对一个随从 3 点；每打一杯少一杯，剩下的杯数在手里。
+    // “健康”饮品（VAC_951）：吸血，对一个随从 3 点；每打一杯少一杯，剩下的杯数在手里。
     private static void HealthDrink()
     {
         var game = NewGame(hand1: new[] { "VAC_951" });
@@ -211,9 +211,9 @@ internal static class LeagueWarlockProof
         Check(!p1.HandZone.Any(c => c.Card.Id.StartsWith("VAC_951")), "after the last cup the bottle is gone");
     }
 
-    // ------------------------------------------------------------------ 厄运指挥家林
+    // ------------------------------------------------------------------ 末日管弦家林恩
 
-    // 厄运指挥家林（ETC_071）：亡语双方各抽 2、各弃 2、各毁牌库顶 2。
+    // 末日管弦家林恩（ETC_071）：亡语双方各抽 2、各弃 2、各毁牌库顶 2。
     private static void Rin()
     {
         var game = NewGame(hand1: new[] { "CS2_168", "CS2_168", "CS2_168" },
@@ -235,9 +235,9 @@ internal static class LeagueWarlockProof
             "each player drew 2 and discarded 2, so the hand size is unchanged");
     }
 
-    // ------------------------------------------------------------------ 罪恶交响曲
+    // ------------------------------------------------------------------ 罪孽交响曲
 
-    // 罪恶交响曲（ETC_085）：发现并演奏一段乐章，其余六段洗进牌库。
+    // 罪孽交响曲（ETC_085）：发现并演奏一段乐章，其余六段洗进牌库。
     private static void SymphonyOfSins()
     {
         var game = NewGame(hand1: new[] { "ETC_085" });
@@ -259,10 +259,10 @@ internal static class LeagueWarlockProof
         Check(!p1.HandZone.Any(c => c.Card.Id.StartsWith("ETC_085t")), "no Movement stays in the hand");
     }
 
-    // ------------------------------------------------------------------ 腐臭的波普加
+    // ------------------------------------------------------------------ 腐臭淤泥波普加
 
-    // 腐臭的波普加（WW_091）：邪能法术 -2 费且带吸血；战吼拿两张淤泥桶。
-    // 十恶不赦是邪能学派、本身没有吸血——施放它演示吸血的给予；反噬是火焰派，不受光环影响。
+    // 腐臭淤泥波普加（WW_091）：邪能法术 -2 费且带吸血；战吼拿两张淤泥桶。
+    // 邪恶入骨是邪能学派、本身没有吸血——施放它演示吸血的给予；反噬是火焰派，不受光环影响。
     private static void Popgar()
     {
         var game = NewGame(hand1: new[] { "WW_091", "AV_285", "YOP_033" });
@@ -306,9 +306,9 @@ internal static class LeagueWarlockProof
         Check(p2.Hero.Health == heroHealth - 4, "the discarded barrel hits the lowest-Health enemy (the hero)");
     }
 
-    // ------------------------------------------------------------------ 献祭魔典
+    // ------------------------------------------------------------------ 牺牲魔典
 
-    // 献祭魔典（BAR_910）：消灭一个友方随从，对所有敌方随从 2 点。
+    // 牺牲魔典（BAR_910）：消灭一个友方随从，对所有敌方随从 2 点。
     private static void Grimoire()
     {
         var game = NewGame(hand1: new[] { "BAR_910" });
@@ -323,9 +323,9 @@ internal static class LeagueWarlockProof
         Check(enemy.Health == enemyHealth - 2, "the enemy minion lost 2 Health");
     }
 
-    // ------------------------------------------------------------------ 烈焰祭坛
+    // ------------------------------------------------------------------ 火焰祭坛
 
-    // 烈焰祭坛（BAR_913）：摧毁双方牌库顶的三张牌。
+    // 火焰祭坛（BAR_913）：摧毁双方牌库顶的三张牌。
     private static void Altar()
     {
         var game = NewGame(hand1: new[] { "BAR_913" });
@@ -365,9 +365,9 @@ internal static class LeagueWarlockProof
             "the sacrifice and the targeted enemy minion are both destroyed");
     }
 
-    // ------------------------------------------------------------------ 邪弦琴
+    // ------------------------------------------------------------------ 邪弦竖琴
 
-    // 邪弦琴（ETC_084）：自己的回合英雄将受到伤害时改成恢复 2 点，武器失去 1 点耐久。
+    // 邪弦竖琴（ETC_084）：自己的回合英雄将受到伤害时改成恢复 2 点，武器失去 1 点耐久。
     private static void FelstringHarp()
     {
         var game = NewGame(hand1: new[] { "ETC_084" });
@@ -409,9 +409,9 @@ internal static class LeagueWarlockProof
         Check(InHand(p1, "CS2_168").Cost == Cards.FromId("CS2_168").Cost, "a non-Demon card keeps its Cost");
     }
 
-    // ------------------------------------------------------------------ 十恶不赦
+    // ------------------------------------------------------------------ 邪恶入骨
 
-    // 十恶不赦（AV_285）：5 点随机分配到敌方随从，本回合可重复。
+    // 邪恶入骨（AV_285）：5 点随机分配到敌方随从，本回合可重复。
     private static void FullBlownEvil()
     {
         var game = NewGame(hand1: new[] { "AV_285" });
@@ -430,9 +430,9 @@ internal static class LeagueWarlockProof
         Check(!p1.HandZone.Any(c => c.Card.Id == "AV_285"), "the repeatable copy leaves the hand at end of turn");
     }
 
-    // ------------------------------------------------------------------ 凡人根除
+    // ------------------------------------------------------------------ 致命诛灭
 
-    // 凡人根除（TTN_460）：5 点随机分配，每消灭一个随从为英雄恢复 2 点。
+    // 致命诛灭（TTN_460）：5 点随机分配，每消灭一个随从为英雄恢复 2 点。
     private static void MortalEradication()
     {
         var game = NewGame(hand1: new[] { "TTN_460" });
@@ -446,9 +446,9 @@ internal static class LeagueWarlockProof
         Check(p1.Hero.Health == heroHealth + 10, "each of the 5 kills restores 2 Health to the hero");
     }
 
-    // ------------------------------------------------------------------ 灵魂监狱长
+    // ------------------------------------------------------------------ 邪魂狱卒
 
-    // 灵魂监狱长（CS3_003）：战吼让对手随机弃一张随从牌；亡语移回弃掉的牌。
+    // 邪魂狱卒（CS3_003）：战吼让对手随机弃一张随从牌；亡语移回弃掉的牌。
     private static void FelsoulJailer()
     {
         var game = NewGame(hand1: new[] { "CS3_003" },
@@ -467,9 +467,9 @@ internal static class LeagueWarlockProof
         Check(discarded.Zone == p2.HandZone, "the Deathrattle returns the discarded minion to the hand");
     }
 
-    // ------------------------------------------------------------------ 回声余震
+    // ------------------------------------------------------------------ 回荡混响
 
-    // 回声余震（JAM_031）：召唤一个随从的复制；复制和本体都死于受到伤害。
+    // 回荡混响（JAM_031）：召唤一个随从的复制；复制和本体都死于受到伤害。
     private static void Reverberations()
     {
         var game = NewGame(hand1: new[] { "JAM_031" });
@@ -491,9 +491,9 @@ internal static class LeagueWarlockProof
         Check(p2.BoardZone.GetAll().Length == 0, "the enemy board is untouched");
     }
 
-    // ------------------------------------------------------------------ 恶魔哲学
+    // ------------------------------------------------------------------ 邪能学说
 
-    // 恶魔哲学（SCH_702）：复制手牌中费用最低的恶魔牌；流放时两张 +1/+1。
+    // 邪能学说（SCH_702）：复制手牌中费用最低的恶魔牌；流放时两张 +1/+1。
     private static void Felosophy()
     {
         var game = NewGame(hand1: new[] { "CS2_168", "CS2_168", "CS2_168", "CS2_168" });
@@ -533,9 +533,9 @@ internal static class LeagueWarlockProof
         Check(TemporaryRules.IsTemporary(taken), "the discovered card is Temporary");
     }
 
-    // ------------------------------------------------------------------ 元素晶簇
+    // ------------------------------------------------------------------ 源质晶簇
 
-    // 元素晶簇（DEEP_030）：战吼和亡语都是抽一张、对英雄 2 点。
+    // 源质晶簇（DEEP_030）：战吼和亡语都是抽一张、对英雄 2 点。
     private static void ElementiumGeode()
     {
         var game = NewGame(hand1: new[] { "DEEP_030" });
@@ -552,9 +552,9 @@ internal static class LeagueWarlockProof
             "the Deathrattle draws a card and deals 2 more to its own hero");
     }
 
-    // ------------------------------------------------------------------ 灵魂冰封
+    // ------------------------------------------------------------------ 灵魂冻结
 
-    // 灵魂冰封（DEEP_032）：冻结一个随从及其相邻随从；按冻结数对自己的英雄造成伤害。
+    // 灵魂冻结（DEEP_032）：冻结一个随从及其相邻随从；按冻结数对自己的英雄造成伤害。
     private static void Soulfreeze()
     {
         var game = NewGame(hand1: new[] { "DEEP_032" });
@@ -569,9 +569,9 @@ internal static class LeagueWarlockProof
         Check(p2.Hero.Health == 30, "the enemy hero is untouched");
     }
 
-    // ------------------------------------------------------------------ 大规模生产
+    // ------------------------------------------------------------------ 批量生产
 
-    // 大规模生产（MIS_707）：抽两张，对英雄 3 点，两张复制洗入牌库。
+    // 批量生产（MIS_707）：抽两张，对英雄 3 点，两张复制洗入牌库。
     private static void MassProduction()
     {
         var game = NewGame(hand1: new[] { "MIS_707" });
@@ -585,9 +585,9 @@ internal static class LeagueWarlockProof
             "two copies shuffle into the deck (the two draws came out of it)");
     }
 
-    // ------------------------------------------------------------------ 达克汗·德拉希尔
+    // ------------------------------------------------------------------ 达尔坎·德拉希尔
 
-    // 达克汗·德拉希尔（RLK_539）：吸血；回合结束时对敌方英雄 6 点。
+    // 达尔坎·德拉希尔（RLK_539）：吸血；回合结束时对敌方英雄 6 点。
     private static void DarkKhan()
     {
         var game = NewGame();
@@ -606,7 +606,7 @@ internal static class LeagueWarlockProof
     // ------------------------------------------------------------------ 恶魔之种任务线
 
     // 恶魔之种（SW_091）：三段任务线，每段在你的回合受到 12 点伤害；前两段奖励吸血打 3，
-    // 末段把荒诞塔姆辛放进手牌。2026-12-13 起换段照线上走（owner 的决定，questline-step）：
+    // 末段把枯萎化身塔姆辛放进手牌。2026-12-13 起换段照线上走（owner 的决定，questline-step）：
     // 下一段不再进手牌再打出，而是当场装进任务位（QuestRules.InstallNextStep）；
     // 期望值因此改过：换段不花费用、不经手牌，三段只打一次恶魔之种，连吃三轮 12 点伤害走完全程。
     private static void DemonSeed()
@@ -638,7 +638,7 @@ internal static class LeagueWarlockProof
             "the third step completes the questline and Blightborn Tamsin is the final reward in the hand");
     }
 
-    // 荒诞塔姆辛（SW_091t4）：战吼后，你在你的回合受到的伤害改为伤害对手。
+    // 枯萎化身塔姆辛（SW_091t4）：战吼后，你在你的回合受到的伤害改为伤害对手。
     private static void TamsinRedirect()
     {
         var game = NewGame(hand1: new[] { "SW_091t4" });
@@ -656,9 +656,9 @@ internal static class LeagueWarlockProof
             "on the opponent's turn the damage lands normally");
     }
 
-    // ------------------------------------------------------------------ 被囚禁的恐怖
+    // ------------------------------------------------------------------ 被禁锢的恐魔
 
-    // 被囚禁的恐怖（TTN_462）：你每在你的回合受到 1 点伤害，费用 -1。
+    // 被禁锢的恐魔（TTN_462）：你每在你的回合受到 1 点伤害，费用 -1。
     private static void ImprisonedHorror()
     {
         var game = NewGame();
@@ -673,7 +673,7 @@ internal static class LeagueWarlockProof
 
     // ------------------------------------------------------------------ 反噬
 
-    // 反噬（YOP_033）：抽三张牌，对自己的英雄 3 点。
+    // 赛车回火（YOP_033）：抽三张牌，对自己的英雄 3 点。
     private static void Backfire()
     {
         var game = NewGame(hand1: new[] { "YOP_033" });
@@ -703,9 +703,9 @@ internal static class LeagueWarlockProof
         Check(discarded.Zone == p1.GraveyardZone, "the chosen card is the one discarded");
     }
 
-    // ------------------------------------------------------------------ 理直气壮的顾客
+    // ------------------------------------------------------------------ 资深顾客
 
-    // 理直气壮的顾客（SW_089）：战吼对所有其他随从造成等同于手牌数量的伤害。
+    // 资深顾客（SW_089）：战吼对所有其他随从造成等同于手牌数量的伤害。
     private static void EntitledCustomer()
     {
         var game = NewGame(hand1: new[] { "SW_089", "CS2_168", "CS2_168" });
@@ -738,9 +738,9 @@ internal static class LeagueWarlockProof
         Check(p2.Hero.Health == 30, "the enemy hero is untouched");
     }
 
-    // ------------------------------------------------------------------ 本月优秀雇员
+    // ------------------------------------------------------------------ 月度魔范员工
 
-    // 本月优秀雇员（WORK_009）：战吼使一个友方随从获得吸血。
+    // 月度魔范员工（WORK_009）：战吼使一个友方随从获得吸血。
     private static void Imployee()
     {
         var game = NewGame(hand1: new[] { "WORK_009" });

@@ -2,8 +2,8 @@ using System;
 using System.Linq;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
-// 倒霉信天翁（DRG_071）的行为（M3 第一批任务 3）：亡语把两只 1/1 信天翁（DRG_071t）洗进对面牌库。
-// 登记在 Sets/DRG/DragonsCards.cs。照 Iron Juggernaut（GVG_056）的 AddCardTo(OP_DECK) 写。
+// 厄运信天翁（DRG_071）的行为（M3 第一批任务 3）：亡语把两只 1/1 信天翁（DRG_071t）洗进对面牌库。
+// 登记在 Sets/DRG/DragonsCards.cs。照钢铁战蝎 Iron Juggernaut（GVG_056）的 AddCardTo(OP_DECK) 写。
 internal static class LeagueAlbatrossProof
 {
     private static void Check(bool value, string message) => Proof.Check(value, message);

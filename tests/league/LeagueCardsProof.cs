@@ -150,7 +150,7 @@ internal static class LeagueCardsProof
             $"discarding Hand of Gul'dan draws 3 cards: hand {game.Player1.HandZone.Count}, deck {game.Player1.DeckZone.Count}");
     }
 
-    // 飞翼焊装（TTN_463）：弃掉费用最高的牌，对所有随从造成等同其费用的伤害。弃掉的炉底燃料（3 费）先抽 2，再结算伤害；
+    // 飞翼焊装（TTN_463）：弃掉费用最高的牌，对所有随从造成等同其费用的伤害。弃掉的锅炉燃料（3 费）先抽 2，再结算伤害；
     // 手里另一张是 1 费的 CS2_168。
     private static void WingWelding()
     {
@@ -174,7 +174,7 @@ internal static class LeagueCardsProof
         }
     }
 
-    // 炉底燃料（WW_441）：打出、弃掉、被销毁时都抽 2。销毁只有一种来源：抽到它时手牌已满（上限 10 张）。
+    // 锅炉燃料（WW_441）：打出、弃掉、被销毁时都抽 2。销毁只有一种来源：抽到它时手牌已满（上限 10 张）。
     private static void FurnaceFuel()
     {
         var game = NewGame(true, Copies("CS2_168", 10), Copies("CS2_168", 10));
@@ -188,7 +188,7 @@ internal static class LeagueCardsProof
         Generic.DiscardBlock(game.Player1, fuel);
         Check(fuel.Zone.Type == Zone.GRAVEYARD && game.Player1.HandZone.Count == 2, "discarding Furnace Fuel draws 2 cards");
 
-        // 手牌 10 张，牌库顶依次是炉底燃料和两张别的牌：三张都烧掉，手牌仍是 10 张。
+        // 手牌 10 张，牌库顶依次是锅炉燃料和两张别的牌：三张都烧掉，手牌仍是 10 张。
         game = NewGame(true, Copies("CS2_168", 10), Copies("CS2_168", 10));
         SetHand(game, game.Player1, Enumerable.Repeat("CS2_168", 10).ToArray());
         PutOnTop(game.Player1, "CS2_120", "CS2_121", "WW_441");
@@ -208,7 +208,7 @@ internal static class LeagueCardsProof
             $"destroying Furnace Fuel in the deck draws 2 cards: hand [{string.Join(',', HandIds(game.Player1))}]");
     }
 
-    // 灾祸（LOOT_417）：联赛里是消灭所有随从、随机弃 2 张；普通对局仍是自带的弃掉整手牌。
+    // 大灾变（LOOT_417）：联赛里是消灭所有随从、随机弃 2 张；普通对局仍是自带的弃掉整手牌。
     private static void Cataclysm()
     {
         foreach (bool league in new[] { true, false })
@@ -223,7 +223,7 @@ internal static class LeagueCardsProof
         }
     }
 
-    // 灵魂档案（BOT_568）：抽 3 张，它们是临时的，回合结束时弃掉。上游脚本已是对的，这里只验证。
+    // 莫瑞甘的灵界（BOT_568）：抽 3 张，它们是临时的，回合结束时弃掉。上游脚本已是对的，这里只验证。
     private static void Soularium()
     {
         var game = NewGame(true, Copies("CS2_168", 10), Copies("CS2_168", 10));

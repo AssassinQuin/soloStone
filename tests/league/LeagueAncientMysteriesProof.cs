@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
-// 远古之谜（ULD_726）的行为（M3 第一批任务 6）：从牌库抽一张奥秘，它变成 0 费。
+// 远古谜团（ULD_726）的行为（M3 第一批任务 6）：从牌库抽一张奥秘，它变成 0 费。
 // 登记在 Sets/ULDUM/UldumCards.cs。抽特定实体照 Fracking 的 Generic.Draw，置 0 费照 Far Sight 的
 // AddAuraEffect(STACK) 链，效果用 Effects.SetCost(0)。
 internal static class LeagueAncientMysteriesProof

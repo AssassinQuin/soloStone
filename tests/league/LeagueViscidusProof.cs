@@ -7,9 +7,9 @@ using SabberStoneCore.Model.Decisions;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-// 液压压裂（WW_092）和粘液虚空之室（WON_103）：在指定的几张现有牌里选一张（T2 任务 4）。
+// 液力压裂（WW_092）和维希度斯的窟穴（WON_103）：在指定的几张现有牌里选一张（T2 任务 4）。
 // 选中必须是原实体：炉底燃料被选中弃掉、没被选中被销毁时，它自己的效果都照发。
-// 液压压裂回答后按选项的顺序逐张结算这三张（真实对局两局的日志）：轮到选中的抽上来，轮到没选中的销毁这一张，
+// 液力压裂回答后按选项的顺序逐张结算这三张（真实对局两局的日志）：轮到选中的抽上来，轮到没选中的销毁这一张，
 // 炉底燃料“被销毁”抽 2 当场结算。手牌里“炉底燃料抽的两张”和“选中的那张”谁在前，取决于燃料在选项里
 // 排在选中的之前还是之后。
 // 轮到某一张时它已经不在牌库（被燃料抽走，或者抽到时手牌满烧掉了）就不再动它；两张燃料、手牌满、疲劳把英雄打死
@@ -83,7 +83,7 @@ internal static class LeagueViscidusProof
         Check(player.Game.Process(task), "answering through ChooseTask is accepted");
     }
 
-    // 液压压裂：牌库底三张 168/120/121，手牌只有它自己。选 120：手里就是那个原实体，
+    // 液力压裂：牌库底三张 168/120/121，手牌只有它自己。选 120：手里就是那个原实体，
     // 牌库少 3 张，另外两张进墓地。
     private static void Fracking()
     {
@@ -112,7 +112,7 @@ internal static class LeagueViscidusProof
             "the two not chosen are in the graveyard");
     }
 
-    // 液压压裂挑走炉底燃料旁边那张，炉底燃料在选项里排在最前（选项顺序 [炉底燃料, 选中的, 另一张]，和真实对局
+    // 液力压裂挑走炉底燃料旁边那张，炉底燃料在选项里排在最前（选项顺序 [炉底燃料, 选中的, 另一张]，和真实对局
     // 第二局一样）：燃料先销毁（进墓地）并抽 2，另一张再销毁，最后才轮到选中的那张抽上来。
     // 所以手牌从左到右是 [燃料抽到的第一张, 燃料抽到的第二张, 选中的那张]。
     // 期望值的依据：引擎原来把没选中的两张当成一次销毁、放在抽选中的之前，在这个摆法下结果碰巧一样，所以原来只查了
@@ -224,7 +224,7 @@ internal static class LeagueViscidusProof
             $"the graveyard holds the two destroyed cards, then the cast Fracking itself: [{string.Join(",", GraveyardIds(player))}]");
     }
 
-    // 手牌 10 张时打出液压压裂（手里剩 9 张），牌库只剩 [炉底燃料, 选中的 120, 121]：燃料先销毁并抽 2，
+    // 手牌 10 张时打出液力压裂（手里剩 9 张），牌库只剩 [炉底燃料, 选中的 120, 121]：燃料先销毁并抽 2，
     // 第一张 121 进手（手牌满 10），第二张抽到的是选中的 120，手牌满被烧掉。轮到 120 时它已经不在牌库
     // （在墓地，是烧掉的，不是销毁的），不再动它：选中的那张没拿到，也不补抽。轮到 121 时它已经在手牌，不动。
     // 没有疲劳：第二次抽牌时牌库里还有牌，只是手牌满。手牌是 [原来的 9 张, 121]。
@@ -345,7 +345,7 @@ internal static class LeagueViscidusProof
             $"the graveyard holds the two destroyed cards, then the cast Fracking itself: [{string.Join(",", GraveyardIds(player))}]");
     }
 
-    // 粘液虚空之室：手里 4 张（有一张炉底燃料），打出后手里 3 张；激活给 3 个来自手牌的选项；
+    // 维希度斯的窟穴：手里 4 张（有一张炉底燃料），打出后手里 3 张；激活给 3 个来自手牌的选项；
     // 选炉底燃料：真的弃掉（进墓地、抽 2），地标再抽 2，手里 6 张，耐久 2 变 1。
     // 空手激活：没有选择，照样抽 2。
     private static void ChamberOfViscidus()
@@ -378,7 +378,7 @@ internal static class LeagueViscidusProof
         Check(location.Durability == 1, "the activation still spent one durability");
     }
 
-    // 不够三张：牌库只剩 1 张时液压压裂给 1 个选项；手里只剩 2 张时地标给 2 个。其余效果照做。
+    // 不够三张：牌库只剩 1 张时液力压裂给 1 个选项；手里只剩 2 张时地标给 2 个。其余效果照做。
     private static void TooFewCards()
     {
         var game = NewGame();
@@ -409,7 +409,7 @@ internal static class LeagueViscidusProof
         Check(player.HandZone.Count == 3, $"one card stays and the location draws two: [{string.Join(",", HandIds(player))}]");
     }
 
-    // 快照：液压压裂的选择挂着时存一份、读回来，同一个控制者还有同一个选择，读回后作答照样把选中的抽上来。
+    // 快照：液力压裂的选择挂着时存一份、读回来，同一个控制者还有同一个选择，读回后作答照样把选中的抽上来。
     private static void Snapshots()
     {
         var game = NewGame();

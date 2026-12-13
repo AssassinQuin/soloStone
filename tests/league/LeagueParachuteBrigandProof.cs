@@ -1,8 +1,8 @@
 using System;
 using System.Linq;
 using SabberStoneCore.Model;
-// 降落伞步兵（DRG_056）的行为（M3 第一批任务 2）：打出一张海盗后，把它从手牌召唤上场。
-// 登记在 Sets/DRG/DragonsCards.cs。触发器照 Patches（CFM_637）的形状，区从牌库换成手牌。
+// 空降歹徒（DRG_056）的行为（M3 第一批任务 2）：打出一张海盗后，把它从手牌召唤上场。
+// 登记在 Sets/DRG/DragonsCards.cs。触发器照海盗帕奇斯 Patches（CFM_637）的形状，区从牌库换成手牌。
 internal static class LeagueParachuteBrigandProof
 {
     private static void Check(bool value, string message) => Proof.Check(value, message);

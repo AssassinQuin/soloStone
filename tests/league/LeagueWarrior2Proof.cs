@@ -175,7 +175,7 @@ internal static class LeagueWarrior2Proof
     {
         var game = NewGame(hand1: new[] { "CS3_008", "CS2_106", "CS2_120" });
         var player = game.Player1;
-        // 引擎里的奥金斧（CS2_106）按削弱后的 3 费 3/2 记；牌库再放一把，用来验证便宜只给一张。
+        // 引擎里的炽炎战斧（CS2_106，削弱前的奥金斧）按削弱后的 3 费 3/2 记；牌库再放一把，用来验证便宜只给一张。
         DeckOfOnly(player, "CS2_106");
         Check(InHand(player, "CS2_106").Cost == 3, "Fiery War Axe costs 3 before the Battlecry");
         Play(game, player, "CS3_008");

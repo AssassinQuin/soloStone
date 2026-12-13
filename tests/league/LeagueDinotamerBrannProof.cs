@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
-// 恐龙驯师布莱恩（ULD_156）的行为（M3 第一批任务 5）：牌库无重复时战吼召唤 King Krush（EX1_543，8/8 冲锋）。
+// 恐龙大师布莱恩（ULD_156）的行为（M3 第一批任务 5）：牌库无重复时战吼召唤 King Krush（EX1_543，8/8 冲锋）。
 // 登记在 Sets/ULDUM/UldumCards.cs。高地判断复用 Reno 的 SelfCondition.IsNoDupeInDeck。
 internal static class LeagueDinotamerBrannProof
 {
