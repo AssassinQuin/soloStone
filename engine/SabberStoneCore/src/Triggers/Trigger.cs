@@ -676,20 +676,24 @@ namespace SabberStoneCore.Triggers
 				    triggers[i].Validate(source);
 		}
 
-	    public static void Invalidate(Game game, SequenceType type)
+	    /// <summary>
+	    /// A sequence that was validated and then stopped before its events leaves no validation behind. A countered minion
+	    /// leaves the game before it enters play and raises no "after a card is played" event; the triggers validated for
+	    /// that play stayed armed for the next event of that sequence, whoever raised it (2026-12-13: Flobbidinous Floop,
+	    /// "a copy of the last minion you played", copied the opponent's card in 3 of the 39,060 matchup games).
+	    /// </summary>
+	    public static void CancelValidation(Game game, SequenceType type)
 	    {
 		    game.Triggers.ForEach(p =>
 		    {
 			    if (p._sequenceType == type)
 				    p.Validated = false;
 		    });
+	    }
 
-			//if (game.TaskQueue.Count <= 0) return;
-			//if (game.TaskQueue.CurrentEventTasks.Count > 0)
-			// game.TaskQueue.CurrentEventTasks.Clear();
-			//else if
-			//(game.TaskQueue.TaskList.Count > 0)
-			// game.TaskQueue.TaskList.Clear();
+	    public static void Invalidate(Game game, SequenceType type)
+	    {
+		    CancelValidation(game, type);
 
 			if (game.TaskQueue.IsEmpty) return;
 		    game.TaskQueue.ClearCurrentEvent();

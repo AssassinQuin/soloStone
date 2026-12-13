@@ -581,6 +581,10 @@ if (abilityTargets.Length == 0) continue;
 			{
                 if (SabberStoneCore.Actions.PrepareRules.BlocksPlay(playable)) return;
                 if (Actions.PlayLockRules.BlocksPlay(playable)) return;
+                // A card sitting in this hand that is not this player's cannot be paid for (CostRules.CommitPayment refuses
+                // it), so it is not offered: a listed play is one the engine accepts (2026-12-13, three matchup games
+                // stopped on a play the engine refused).
+                if (playable.Controller != this) return;
 				Card card = chooseOnePlayable?.Card ?? playable.Card;
 				if (!Actions.ImbueRules.CanPlay(this, card)) return;
 

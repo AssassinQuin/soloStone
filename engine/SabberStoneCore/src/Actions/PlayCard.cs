@@ -146,9 +146,13 @@ namespace SabberStoneCore.Actions
 						break;
 					case Minion minion:
 						// A counter goes off before the minion enters play: it takes no effect and leaves the game (Actions/CounterRules).
+						// This play raises no "played" event from here on, so nothing validated for it may fire later
+						// (Triggers/Trigger.cs, CancelValidation).
 						if (Actions.CounterRules.Take(c, minion) != null)
 						{
 							echo = false;
+							Trigger.CancelValidation(game, SequenceType.PlayCard);
+							if (target != null) Trigger.CancelValidation(game, SequenceType.Target);
 							minion.Reset();
 							Generic.LeaveTheGame(c, minion);
 							break;
