@@ -111,6 +111,13 @@ internal static class MechanicProof
     internal static List<Card> Deck(params string[] idsTopDown) =>
         idsTopDown.Select(Cards.FromId).Concat(Enumerable.Repeat(Cards.FromId(Wisp), 30 - idsTopDown.Length)).ToList();
 
+    // 把 id 这个英雄技能装到 player 的技能位上（引擎自己的替换任务），再点亮它自己的触发，同英雄牌打出时的做法。
+    internal static void HeroPower(Controller player, string id)
+    {
+        new SabberStoneCore.Tasks.SimpleTasks.ReplaceHeroPower(Cards.FromId(id)).Process(player.Game, player, player.Hero, null);
+        SabberStoneCore.Actions.HeroSwapRules.ActivateHeroPowerTrigger(player.Hero);
+    }
+
     internal sealed class SmokeRun
     {
         public readonly int[] Outcome = new int[3];   // 下标是赢家（1、2），平局记在 0

@@ -36,9 +36,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             };
         }
 
-        // 开局的牌表里没有两张是同一张牌。
-        private static bool StartedWithNoDuplicates(Controller controller) =>
-            !controller.DeckCards.GroupBy(card => card.Identity).Any(group => group.Skip(1).Any());
+        // 开局的牌表里没有两张是同一张牌：DeckbuildingRules.StartedWithNoDuplicates。
+        private static bool StartedWithNoDuplicates(Controller controller) => DeckbuildingRules.StartedWithNoDuplicates(controller);
 
         internal static void ConfigureNest(Card card)
         {

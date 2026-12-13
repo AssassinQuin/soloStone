@@ -39,8 +39,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             }) };
         }
 
-        // 开局牌表里没有身份相同的两张（同 DeepminerBrann）。
-        private static bool DeckStartedWithNoDuplicates(Controller controller) =>
-            !controller.DeckCards.GroupBy(card => card.Identity).Any(group => group.Skip(1).Any());
+        // 开局牌表里没有身份相同的两张：DeckbuildingRules.StartedWithNoDuplicates。
+        private static bool DeckStartedWithNoDuplicates(Controller controller) => DeckbuildingRules.StartedWithNoDuplicates(controller);
     }
 }

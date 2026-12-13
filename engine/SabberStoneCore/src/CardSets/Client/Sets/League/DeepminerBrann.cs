@@ -43,7 +43,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             };
         }
 
-        private static bool DeckStartedWithNoDuplicates(Controller controller) =>
-            !controller.DeckCards.GroupBy(card => card.Identity).Any(group => group.Skip(1).Any());
+        private static bool DeckStartedWithNoDuplicates(Controller controller) => DeckbuildingRules.StartedWithNoDuplicates(controller);
     }
 }

@@ -207,6 +207,14 @@ these kinds.
   same exception, with it the proof passes. A 300-seed sweep of the mage deck runs in 17 s; the twelve merged decks take
   122 s for 600 seeds each (7200 games).
 
+- **A replaced Hero Power keeps its own trigger (2026-12-13).** `Zone.Remove` removes an entity's activated trigger when it leaves a
+  zone; a replaced Hero Power is *added* to the setaside zone (`ReplaceHeroPower`), and nothing there removes the trigger. Reno's
+  first bullet, swapped out at the end of turn one, swapped the power again at the end of turn two, and would have added one more
+  swap every turn after. *Rule:* a Hero Power that carries a trigger removes it when it is replaced, and the trigger's own task
+  checks that its owner is still the power in play (`Actions/SwappingHeroPowerRules.cs`). The proof counts the Hero Power entities
+  a turn end creates, so a second listener shows as two. Upstream's Dr. Boom powers carry the same sentence and the same latent
+  bug; they were left alone. Check: `swapping-hero-power`.
+
 ## Proofs
 
 - **A card with no assertion of its own.** In batch 04 SCH_713 was wired correctly, but the proof mentioned it only in
@@ -296,6 +304,13 @@ these kinds.
   hook: the after-effect's two random spells rolled "Release the Beasts" (`JAIL_387`, +1/+1 to hand minions) and the
   freshly-filled hand of tendrils read 2/2 — the hand-filling scenario now asserts counts and card IDs only, and the
   1/1 shape is pinned by a directly-summoned tendril.
+
+- **The power in the Hero Power slot is offered without a source (2026-12-13).** `Controller.Options` lists the current power with
+  the id 0, so its `HeroPowerTask.Source` is null (a secondary power sets it). A proof that looks for the task with
+  `t.Source?.Id == power.Id` finds none, and an observer that reads `task.Source.Card` on a `HERO_POWER` step throws
+  `NullReferenceException` inside `Runner.Play`, which reports only the message. *Rule:* find the task by type and target, and
+  read the power from `task.Source ?? task.Controller.Hero.HeroPower`, as `sim/league/RecordedGame.cs` does. The same run showed
+  that a hero card and a swapping power need no change in `Runner`, the greedy policy or the invariants. Check: `card-WW_0700`.
 
 ## Simulation
 
@@ -401,6 +416,12 @@ these kinds.
   reaches the host. It answers "how many deck lists load", not "which cards have behaviour". A tool that needs the latter runs in
   the engine's own process (a small project that references the engine, like `cardcov`) and asks the registry there.
   *Rule:* before starting the gauge, check whether a registry query is the actual question.
+- **The coverage gauge counted Zilliax's cosmetic pieces as missing cards (until 2026-12-13).** Zilliax's sideboard lists eight
+  cosmetic pieces (`TOY_330t5` to `TOY_330t12`) beside the modules; they never enter a game and need no behaviour, but `cardcov`
+  tallied them like any sideboard pick, so 58 deck lists with Zilliax were reported blocked and the cards without behaviour were
+  one too many. The gauge now skips them (`DeckbuildingRules.IsZilliaxArt`). The same day showed the other half of the entry
+  above: the handoff's "44 cards without behaviour" was a sum of batch reports, and the gauge's answer in the engine's own
+  process was 38. *Rule:* the list of cards without behaviour comes from the gauge, never from adding up what batches reported.
 - **The whole repository is mounted into the container (2026-12-12).** `bash tools/league/container.sh '<command>'` runs a
   command in `solostone-dev` with the repository read-write at `/src`: builds, proofs and generated files land on this tree,
   nothing is synced into a volume, and `bin/` and `obj/` stay ignored. It takes its own lock

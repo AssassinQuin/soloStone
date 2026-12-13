@@ -201,6 +201,13 @@ that covers your task before you start. Step on something new: add it there in t
   writes the tag and the minion's Attack never reads it.
 - "Has a behaviour" is asked in the engine's own process: old cards live in the engine's base file with upstream behaviours, so a
   script over the league facts called 85 of 87 bands unplayable where the engine lacks 4 picks.
+- A Hero Power that carries a trigger removes it when it is replaced: `Zone.Remove` removes an entity's trigger, the setaside zone
+  it moves to does not, so a replaced power keeps firing. Its task checks `c.Hero.HeroPower == s`. Count the powers a turn end
+  creates. Check: `swapping-hero-power`.
+- The power in the Hero Power slot is offered with id 0, so its task has no `Source`: find it by type and target and read
+  `task.Source ?? task.Controller.Hero.HeroPower`. Check: `card-WW_0700`.
+- The coverage gauge skips Zilliax's cosmetic pieces (`TOY_330t5` to `TOY_330t12`, `DeckbuildingRules.IsZilliaxArt`): they never
+  enter a game. A count of cards without behaviour comes from the gauge, not from adding up batch reports (44 reported, 38 measured).
 ## Commits
 
 - Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.

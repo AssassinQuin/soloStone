@@ -53,8 +53,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             };
         }
 
-        private static bool StartedWithNoDuplicates(IPlayable source) => !source.Controller.DeckCards
-            .GroupBy(card => card.Identity).Any(group => group.Count() > 1);
+        private static bool StartedWithNoDuplicates(IPlayable source) => DeckbuildingRules.StartedWithNoDuplicates(source.Controller);
 
         // 变形后的随从被打出后：一张新的幻象回到手里。
         private static readonly Trigger MirageReturnsAfterPlay = new Trigger(TriggerType.AFTER_PLAY_CARD) {

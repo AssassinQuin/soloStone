@@ -28,6 +28,10 @@ namespace SabberStoneCore.Actions
         public const string Azalina = "JAIL_430";
         /// <summary>Prince Renathal: the player whose starting deck holds him begins with 40 Health. No Battlecry.</summary>
         public const string Renathal = "REV_018";
+        /// <summary>The Core reserve reprint of Prince Renathal: the same card for the starting Health and for the Azalina rule.
+        /// Hearthstone Wiki, Prince Renathal (Core): "Your deck size and starting Health are 40." (2026-12-13).</summary>
+        public const string RenathalCore = "CORE_REV_018";
+        private static bool IsRenathal(Card card) => card.Id == Renathal || card.Id == RenathalCore;
         /// <summary>E.T.C., Band Manager: a band of three cards, of which the Battlecry discovers one.</summary>
         public const string BandManager = "ETC_080";
         /// <summary>Zilliax Deluxe 3000: two modules make the card while the deck is built.</summary>
@@ -41,6 +45,8 @@ namespace SabberStoneCore.Actions
         private static readonly HashSet<string> ZilliaxArt = new HashSet<string>(
             Enumerable.Range(5, 8).Select(i => "TOY_330t" + i), StringComparer.Ordinal);
         public static bool IsZilliaxModule(string id) => ZilliaxModules.Contains(id);
+        /// <summary>One of Zilliax's eight cosmetic pieces (TOY_330t5 to TOY_330t12): a pick in the sideboard that never enters a game.</summary>
+        public static bool IsZilliaxArt(string id) => ZilliaxArt.Contains(id);
         /// <summary>
         /// A card no random or discover pool deals: Zilliax (Hearthstone Wiki: Zilliax is in the card generation ban pool),
         /// every Titan (Hearthstone Wiki, Titan: "Titans can't be randomly summoned, transformed into, Discovered, or generated")
@@ -53,7 +59,7 @@ namespace SabberStoneCore.Actions
         /// A card the game keeps out of an E.T.C. band because it changes deck building itself: a sideboard card or
         /// Prince Renathal. The band manager is a sideboard card himself, so he stays out here as well.
         /// </summary>
-        private static bool ChangesDeckBuilding(string id) => HasSideboard(id) || id == Renathal;
+        private static bool ChangesDeckBuilding(string id) => HasSideboard(id) || id == Renathal || id == RenathalCore;
         public static int SlotCount(string source) =>
             source == Beatrix ? 1 : source == Underbelly || source == BandManager || source == Zilliax ? 3 : 0;
         public static bool Eligible(string source, Card card, FormatType format)
@@ -93,7 +99,7 @@ namespace SabberStoneCore.Actions
                 return;
             }
             // "Azalina Soulsever and Prince Renathal cannot be put in same deck together" (Hearthstone Wiki).
-            if (ids.Contains(Renathal) && ids.Contains(Azalina))
+            if ((ids.Contains(Renathal) || ids.Contains(RenathalCore)) && ids.Contains(Azalina))
                 throw new InvalidOperationException(
                     "Prince Renathal (REV_018) and Azalina Soulsever (JAIL_430) cannot be in the same deck.");
             foreach (var row in sideboards ?? new Dictionary<string, string[]>())
@@ -173,6 +179,15 @@ namespace SabberStoneCore.Actions
                     }, owner.DeckZone);
             }
         }
+
+        /// <summary>
+        /// "If your deck started with no duplicates" (Reno, Lone Ranger; Deepminer Brann, Gunslinger Kurtrus, Rheastrasza and
+        /// Spirit of the Badlands say the same; the wiki files it under Highlander): no two cards of the controller's starting
+        /// deck share a card identity. The starting deck is <see cref="Controller.DeckCards"/>; what left it since does not count.
+        /// </summary>
+        public static bool StartedWithNoDuplicates(Controller controller) =>
+            !controller.DeckCards.GroupBy(card => card.Identity).Any(group => group.Skip(1).Any());
+
         /// <summary>
         /// Prince Renathal's Health: the player whose starting deck holds him begins the game with 40 Health instead of
         /// the hero card's own, the same assignment Azalina's deck copy makes. A Renathal that enters the game later
@@ -182,7 +197,7 @@ namespace SabberStoneCore.Actions
         internal static void ApplyStartingHealth(Game game)
         {
             foreach (var owner in new[] { game.Player1, game.Player2 })
-                if (owner.DeckCards.Any(card => card.Id == Renathal))
+                if (owner.DeckCards.Any(IsRenathal))
                     owner.Hero.BaseHealth = 40;
         }
         public static void Receive(Controller owner, IPlayable offer)

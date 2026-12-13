@@ -107,11 +107,17 @@ foreach (var arch in doc.RootElement.GetProperty("archetypes").EnumerateArray())
                 playable = false;
         }
         // 副牌组(乐队经理、奇利亚斯的格子): 条目只有 id 和张数, 对局里也会打出, 所以同样挡牌表。
+        // 奇利亚斯的外观件(TOY_330t5…t12)不算: 纯外观, 不进对局, 不需要行为(DeckbuildingRules.IsZilliaxArt)。2026-12-13 之前
+        // 量具把它当成缺牌, 58 副带奇利亚斯的牌表被它挡成不能开。
         foreach (var slot in v.GetProperty("sideboard").EnumerateObject())
             foreach (var c in slot.Value.EnumerateArray())
-                if (!Tally(Lookup(c.GetProperty("id").GetString() ?? "", 0, "", "", ""),
+            {
+                string pick = c.GetProperty("id").GetString() ?? "";
+                if (SabberStoneCore.Actions.DeckbuildingRules.IsZilliaxArt(pick)) continue;
+                if (!Tally(Lookup(pick, 0, "", "", ""),
                            c.GetProperty("count").GetInt32(), vGames, archName, idx == 0, false, missing, archMissing))
                     playable = false;
+            }
         foreach (var h in v.GetProperty("hero_ids").EnumerateArray())
             if (!byId.TryGetValue(h.GetString() ?? "", out var hero) || !hero.Implemented) heroesOk = false;
         var ok = playable && heroesOk;
