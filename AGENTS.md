@@ -113,6 +113,11 @@ you touch the league work, and update the table in 2.1 before you finish; 2.3 is
   1-Cost ingredients, two picks). Check: `potion-craft`, `card-VAC_523`.
 - "Damage your hero has taken this turn" is `Hero.DamageTakenThisTurn`, cleared for both heroes at every turn end.
   Check: `card-GDB_125`.
+- A questline's stages are `QuestDefinition` rows: the middle ones with `QuestRewardKind.NextStepIntoPlay` and the
+  next stage's id, the last one with the reward that goes to the hand. A completed stage puts the next one into the quest
+  slot at once (`QuestRules.InstallNextStep`: no hand, no mana, no play or cast event, and the completing event does not
+  count for it). A line in the slot refuses every other line and every quest (`QuestRules.CanInstall`). Check:
+  `questline-step`.
 - A cost floor ("Cards can't cost less than (N)") is a cost aura with `EffectOperator.FLOOR` on `AuraType.HANDS`; it is clamped
   where the actual cost leaves (`CostRules.AtLeast`), never on the hidden cost. Check: `cost-floor`.
 - A Choose One card declares its option cards in its own file: `card.ChooseOne = true; card.ChooseOneOptions = new[] { "<option>", … }`

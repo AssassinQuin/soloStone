@@ -4,7 +4,14 @@ using SabberStoneCore.Model.Entities;
 
 namespace SabberStoneCore.Model
 {
-    public enum QuestRewardKind { CardToHand, PlayerEffect }
+    /// <summary>
+    /// What a completed quest hands out. <see cref="CardToHand"/> queues <see cref="QuestDefinition.RewardCardId"/>
+    /// into the hand once a hand slot opens; <see cref="PlayerEffect"/> attaches <b>RewardCardId</b> to the player.
+    /// <see cref="NextStepIntoPlay"/> is a questline step: <b>RewardCardId</b> is the next step's card id, put
+    /// straight into the quest slot by <c>QuestRules.Advance</c> once the finished step has settled in the graveyard
+    /// (2026-12-13, the owner's decision; the real game's Questline reading).
+    /// </summary>
+    public enum QuestRewardKind { CardToHand, PlayerEffect, NextStepIntoPlay }
 
     /// <summary>Immutable card-module recipe. Unregistered quests use the legacy path.</summary>
     public sealed class QuestDefinition

@@ -9,9 +9,10 @@ using SabberStoneCore.Model.Entities;
 
 // 寻求指引任务线（SW_433，引擎文件 Sets/League/SW_433.cs）：1 费牧师任务线，三段按打出那一刻的实付费用
 // 数「2、3、4 / 5、6 / 7、8」各一张，一段完成当场奖励（前两段从你的牌库发现一张牌——复制进手，牌库不动）
-// 并把下一段送进手牌；最后一段奖励圣徒泽瑞拉（5 费 7/7 嘲讽），她战吼把净化的碎片（10 费，消灭敌方英雄）洗进牌库。
+// 并把下一段直接装进任务位（2026-12-13 起照线上走，owner 的决定，questline-step——不再送进手牌再打出）；
+// 最后一段奖励圣徒泽瑞拉（5 费 7/7 嘲讽）照旧进手牌，她战吼把净化的碎片（10 费，消灭敌方英雄）洗进牌库。
 // 一张牌一组断言：卡表数值；打出进任务位（秘闻区）；进度按实付费用推进、每个费用只数一张、减费到正好那个
-// 费用的算；换段；泽瑞拉的数值、嘲讽、洗入；净化的碎片消灭敌方英雄；末尾冒烟。
+// 费用的算；换段（下一段装进任务位 0/N）；泽瑞拉的数值、嘲讽、洗入；净化的碎片消灭敌方英雄；末尾冒烟。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class SeekGuidanceProof
 {
@@ -114,13 +115,17 @@ internal static class SeekGuidanceProof
         MechanicProof.Play(player, MechanicProof.InHand(player, TwoCost));
         Check(stage1[GameTag.QUEST_PROGRESS] == 2, $"a second 2-cost card does not count again: progress {stage1[GameTag.QUEST_PROGRESS]}");
 
-        // 4 费的石槌保卫者凑满，一段完成：奖励当场开「从你的牌库中发现」，下一段发现虚空碎片进手。
+        // 4 费的石槌保卫者凑满，一段完成：奖励当场开「从你的牌库中发现」，下一段发现虚空碎片
+        // 直接装进任务位（2026-12-13 起照线上走，owner 的决定，questline-step——不再进手牌）。
         MechanicProof.Mana(player, 10);
         MechanicProof.Play(player, MechanicProof.InHand(player, FourCost));
         Check(stage1[GameTag.QUEST_PROGRESS] == 3 && stage1.Zone == player.GraveyardZone,
             $"the 4-cost card completes the stage and it moves to the graveyard: progress {stage1[GameTag.QUEST_PROGRESS]}, zone {stage1.Zone.Type}");
-        Check(player.HandZone.Any(c => c.Card.Id == StageTwo) && MechanicProof.PendingOptions(game, player) == 3,
-            $"the reward waits for a discover among three offers and Discover the Void Shard is in the hand: {string.Join(", ", MechanicProof.Hand(player))}");
+        var stage2 = player.SecretZone.ModernQuests.Single(q => q.Card.Id == StageTwo);
+        Check(stage2.Zone == player.SecretZone && stage2[GameTag.QUEST_PROGRESS] == 0
+            && stage2[GameTag.QUEST_PROGRESS_TOTAL] == 2 && MechanicProof.PendingOptions(game, player) == 3,
+            $"the reward waits for a discover among three offers and Discover the Void Shard sits in the quest slot at "
+            + $"{stage2[GameTag.QUEST_PROGRESS]}/{stage2[GameTag.QUEST_PROGRESS_TOTAL]}");
 
         // 发现的池是牌库里现有的牌；选中的是一张复制进手牌，牌库不动。
         var deckIdentities = player.DeckZone.Select(c => c.Card.Id).Distinct().ToList();
@@ -137,13 +142,11 @@ internal static class SeekGuidanceProof
             $"the discovered card enters the hand as a copy and the deck is untouched: deck {player.DeckZone.Count} of {deckBefore}, " +
             $"hand {string.Join(", ", MechanicProof.Hand(player))}");
 
-        // 第二段：5 费的棘背湾保镖数一格；战争魔像减费到 6，按实付 6 数成第二格，一段完成。
-        MechanicProof.SetHand(player, StageTwo, FiveCost, SevenCost);
-        var stage2 = MechanicProof.InHand(player, StageTwo);
-        MechanicProof.Mana(player, 10);
-        MechanicProof.Play(player, stage2);
+        // 第二段（已在任务位）：5 费的棘背湾保镖数一格；战争魔像减费到 6，按实付 6 数成第二格，一段完成，
+        // 下一段照亮虚空直接装进任务位。
+        MechanicProof.SetHand(player, FiveCost, SevenCost);
         Check(stage2.Zone == player.SecretZone && stage2[GameTag.QUEST_PROGRESS_TOTAL] == 2 && stage2[GameTag.QUEST_PROGRESS] == 0,
-            $"Discover the Void Shard installs at 0/2: zone {stage2.Zone.Type}, progress {stage2[GameTag.QUEST_PROGRESS]}/{stage2[GameTag.QUEST_PROGRESS_TOTAL]}");
+            $"Discover the Void Shard sits in the quest slot at 0/2: progress {stage2[GameTag.QUEST_PROGRESS]}/{stage2[GameTag.QUEST_PROGRESS_TOTAL]}");
         MechanicProof.Mana(player, 10);
         MechanicProof.Play(player, MechanicProof.InHand(player, FiveCost));
         Check(stage2[GameTag.QUEST_PROGRESS] == 1, $"a 5-cost card counts one step: progress {stage2[GameTag.QUEST_PROGRESS]}");
@@ -154,22 +157,19 @@ internal static class SeekGuidanceProof
         MechanicProof.Play(player, golem);
         Check(stage2[GameTag.QUEST_PROGRESS] == 2 && stage2.Zone == player.GraveyardZone,
             $"the card discounted to 6 counts as a 6-cost card and completes the stage: progress {stage2[GameTag.QUEST_PROGRESS]}, zone {stage2.Zone.Type}");
-        Check(player.HandZone.Any(c => c.Card.Id == StageThree) && MechanicProof.PendingOptions(game, player) == 3,
-            "the second reward discovers and Illuminate the Void is in the hand");
+        var stage3 = player.SecretZone.ModernQuests.Single(q => q.Card.Id == StageThree);
+        Check(stage3.Zone == player.SecretZone && stage3[GameTag.QUEST_PROGRESS] == 0
+            && stage3[GameTag.QUEST_PROGRESS_TOTAL] == 2 && MechanicProof.PendingOptions(game, player) == 3,
+            "the second reward discovers and Illuminate the Void installs into the quest slot at 0/2");
         var picked2 = MechanicProof.Answer(game, player);
         Check(player.HandZone.Count(c => c.Card.Id == picked2.Card.Id) == 1 && player.DeckZone.Count(c => c.Card.Id == picked2.Card.Id) >= 1,
             $"the second reward's copy is in the hand and the deck keeps its card: hand {string.Join(", ", MechanicProof.Hand(player))}");
 
-        // 第三段：7、8 费各一张；奖励圣徒泽瑞拉进手，没有第三次发现。腾两个格子给后面两段。
+        // 第三段（已在任务位）：7、8 费各一张；奖励圣徒泽瑞拉进手，没有第三次发现。腾两个格子给后面两段。
         Kill(game, player.BoardZone.First(m => m.Card.Id == ThreeCost));
         Kill(game, player.BoardZone.Last(m => m.Card.Id == ThreeCost));
         Check(player.BoardZone.Count(m => m.Card.Id == ThreeCost) == 0, "the two Magma Ragers died");
-        MechanicProof.SetHand(player, StageThree, SevenCostAlt, EightCost);
-        var stage3 = MechanicProof.InHand(player, StageThree);
-        MechanicProof.Mana(player, 10);
-        MechanicProof.Play(player, stage3);
-        Check(stage3.Zone == player.SecretZone && stage3[GameTag.QUEST_PROGRESS_TOTAL] == 2 && stage3[GameTag.QUEST_PROGRESS] == 0,
-            $"Illuminate the Void installs at 0/2: zone {stage3.Zone.Type}, progress {stage3[GameTag.QUEST_PROGRESS]}/{stage3[GameTag.QUEST_PROGRESS_TOTAL]}");
+        MechanicProof.SetHand(player, SevenCostAlt, EightCost);
         MechanicProof.Mana(player, 10);
         MechanicProof.Play(player, MechanicProof.InHand(player, SevenCostAlt));
         Check(stage3[GameTag.QUEST_PROGRESS] == 1, $"a 7-cost card counts one step: progress {stage3[GameTag.QUEST_PROGRESS]}");

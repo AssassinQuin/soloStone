@@ -312,8 +312,11 @@ internal static class LeagueDemonhunterProof
 
     // ------------------------------------------------------------------ 一决胜负
 
-    // 一决胜负（SW_039）：任务线全程——5 张进手完成第一阶段，第二阶段洗进牌库；
+    // 一决胜负（SW_039）：任务线全程——5 张进手完成第一阶段，第二阶段当场装进任务位；
     // 6 张进手完成第二阶段，奖励光环各挂一份；第三阶段完成把屠魔者库尔特鲁斯送进手牌。
+    // 2026-12-13 起换段照线上走（owner 的决定，questline-step）：阶段不再洗进牌库再抽出来打出，
+    // QuestRules.Advance 把下一段直接装进任务位；期望值因此改过——不再有「抽到下一阶段、打出」两步，
+    // 每段完成的 SW_039te 只来自本模块补挂的那份（QuestDefinition 的奖励现在是换段，不再挂附魔）。
     private static void FinalShowdown()
     {
         var game = NewGame(hand1: new[] { "SW_039" });
@@ -324,43 +327,42 @@ internal static class LeagueDemonhunterProof
         Check(player.SecretZone.ModernQuests.Any(q => q.Card.Id == "SW_039"), "stage 1 is installed");
         for (int i = 0; i < 5; i++) Generic.Draw(player);
         game.DeathProcessingAndAuraUpdate();
-        Check(player.SecretZone.ModernQuests.Count == 0 && player.GraveyardZone.Any(c => c.Card.Id == "SW_039"),
-            "five draws in one turn complete stage 1");
-        Check(player.DeckZone.Any(c => c.Card.Id == "SW_039t"), "stage 2 was shuffled into the deck");
+        var stageTwo = player.SecretZone.ModernQuests.FirstOrDefault(q => q.Card.Id == "SW_039t");
+        Check(player.GraveyardZone.Any(c => c.Card.Id == "SW_039") && stageTwo != null
+            && stageTwo.Zone == player.SecretZone && stageTwo[GameTag.QUEST_PROGRESS] == 0
+            && stageTwo[GameTag.QUEST_PROGRESS_TOTAL] == 6,
+            "five draws in one turn complete stage 1 and stage 2 installs into the quest slot at 0/6");
         Check(Enchantments(player, "SW_039te") >= 1, "the draw-discount enchantment is on the player");
         var murloc = InHand(player, "CS2_168");   // Murloc Raider 本身 1 费
         Check(murloc.Cost == murloc.Card.Cost - 1, $"hand cards cost 1 less: {murloc.Cost}");
 
-        // 第二阶段：抽到、打出，再抽 6 张进手。
-        Generic.Draw(player, player.DeckZone.First(c => c.Card.Id == "SW_039t"));
-        game.DeathProcessingAndAuraUpdate();
-        Play(game, player, "SW_039t");
-        for (int i = 0; i < 3; i++) Play(game, player, "CS2_168");   // 腾出手牌
+        // 第二阶段：腾出手位再抽 6 张（手满烧掉的抽牌不算数）。
+        for (int i = 0; i < 4; i++) Play(game, player, "CS2_168");
         for (int i = 0; i < 6; i++) Generic.Draw(player);
         game.DeathProcessingAndAuraUpdate();
-        Check(player.DeckZone.Any(c => c.Card.Id == "SW_039t3") && player.SecretZone.ModernQuests.Count == 0,
-            "six draws complete stage 2 and stage 3 is in the deck");
-        // 第二次完成又登记一份（引擎的玩家效果附魔会合并计数，再加本模块补挂的光环一份），
-        // 功能上的两张减费光环由下一条费用断言钉住。
+        var stageThree = player.SecretZone.ModernQuests.FirstOrDefault(q => q.Card.Id == "SW_039t3");
+        Check(player.GraveyardZone.Any(c => c.Card.Id == "SW_039t") && stageThree != null
+            && stageThree.Zone == player.SecretZone && stageThree[GameTag.QUEST_PROGRESS] == 0
+            && stageThree[GameTag.QUEST_PROGRESS_TOTAL] == 6,
+            "six draws complete stage 2 and stage 3 installs into the quest slot at 0/6");
+        // 每段完成的 SW_039te 一份（2026-12-13 起 QuestDefinition 的奖励是换段，附魔只由本模块补挂）。
         Check(Enchantments(player, "SW_039te") >= 2, "a second reward enchantment stacks");
         murloc = InHand(player, "CS2_168");
         Check(murloc.Cost == Math.Max(0, murloc.Card.Cost - 2),
             $"two discounts stack on the hand: {murloc.Cost}");
 
-        // 第三阶段：抽到并打出，再抽 6 张完成，屠魔者库尔特鲁斯进手。
-        Generic.Draw(player, player.DeckZone.First(c => c.Card.Id == "SW_039t3"));
-        game.DeathProcessingAndAuraUpdate();
-        Play(game, player, "SW_039t3");
-        Check(player.SecretZone.ModernQuests.Any(q => q.Card.Id == "SW_039t3"), "stage 3 is installed");
-        for (int i = 0; i < 4; i++) Play(game, player, "CS2_168");   // 场上七只满了
+        // 第三阶段：场上七只打满、清出板位，抽满 6 张完成（第 6 张落进第 10 个手位，正好满手），
+        // 屠魔者库尔特鲁斯在奖励队列里等手位；腾一个手位才送进来。
+        for (int i = 0; i < 3; i++) Play(game, player, "CS2_168");   // 场上七只满了
         foreach (var m in player.BoardZone.Where(m => m.Card.Id == "CS2_168").Take(3).ToArray())
             m.Destroy();                                             // 清出板位
         game.DeathProcessingAndAuraUpdate();
         for (int i = 0; i < 6; i++) Generic.Draw(player);            // 手位够六张全进手
         game.DeathProcessingAndAuraUpdate();
-        Check(player.SecretZone.ModernQuests.Count == 0,
-            "the last six draws complete the questline");
-        Play(game, player, "CS2_168");                               // 手牌满时奖励在队列里；腾出手位才送进来
+        Check(player.SecretZone.ModernQuests.Count == 0 && player.HandZone.IsFull
+            && !player.HandZone.Any(c => c.Card.Id == "SW_039t3_t"),
+            "the last six draws complete the questline and Kurtrus waits while the hand is full");
+        Play(game, player, "CS2_168");                               // 腾出手位才送进来
         Check(InHand(player, "SW_039t3_t") != null,
             "Kurtrus is delivered to hand once a slot opens");
         var sacrifice = player.BoardZone.FirstOrDefault(m => m.Card.Id == "CS2_168");

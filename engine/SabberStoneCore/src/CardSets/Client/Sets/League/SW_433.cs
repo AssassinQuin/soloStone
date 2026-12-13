@@ -16,9 +16,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 寻求指引任务线（SW_433，dbf 64349）：1 费牧师任务线，卡表文本（cards.zh.json）
     /// 「任务线：使用法力值消耗为（2），（3），（4）的牌各一张。奖励：从你的牌库中发现一张牌。」
     /// 三段（行里的文本以卡表为准）：
-    ///   SW_433 寻求指引       → 2、3、4 费各一张；奖励从你的牌库中发现一张牌，下一段「发现虚空碎片」（SW_433t）进手牌；
-    ///   SW_433t 发现虚空碎片   → 5、6 费各一张；奖励同上，下一段「照亮虚空」（SW_433t2）进手牌；
-    ///   SW_433t2 照亮虚空     → 7、8 费各一张；奖励「圣徒泽瑞拉」（SW_433t3）进手牌。
+    ///   SW_433 寻求指引       → 2、3、4 费各一张；奖励从你的牌库中发现一张牌，下一段「发现虚空碎片」（SW_433t）直接进入任务位；
+    ///   SW_433t 发现虚空碎片   → 5、6 费各一张；奖励同上，下一段「照亮虚空」（SW_433t2）直接进入任务位；
+    ///   SW_433t2 照亮虚空     → 7、8 费各一张；奖励「圣徒泽瑞拉」（SW_433t3）进手牌（手满等空位，照卡牌奖励的走法）。
     /// 圣徒泽瑞拉：5 费 7/7 嘲讽（德莱尼，CARDRACE=2），战吼把「净化的碎片」（SW_433t3a）洗入你的牌库；
     /// 净化的碎片：10 费法术「消灭敌方英雄。」
     /// 规则出处（Hearthstone Wiki，2026-12-13 下载原页读过）：
@@ -28,19 +28,20 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     ///   CostRules.CommitPayment 记下的实付费用（TAG_LAST_KNOWN_COST_IN_HAND，打出的那张牌身上带着，
     ///   NirioftheCrater、Blasphemy 读的同一处）。
     ///   Questline 页 Notes：「Questlines cannot be randomly generated.」——五张都 ExcludeFromLegacyRandomPools；
-    ///   「Over-achieved progressions are not carried to the next questline's steps.」——每段是新实体，数过的费用自然清零。
+    ///   「Over-achieved progressions are not carried to the next questline's steps.」——每段从 0 起，凑满用的
+    ///   超出部分不结转（引擎侧：下一段实体是新实体，费用位图从 0 开始，完成的那一事件也数不进它，见下）。
+    /// 换段（2026-12-13 起引擎照 Questline 页 lead 走：「Right after the player completes a condition, the
+    ///   Questline immediately puts the next step into play.」）：一段凑满，QuestRules.Advance 把任务收进坟场、
+    ///   把下一段直接装进任务位（QuestRules.InstallNextStep）；不用费用、不经手牌，手牌满也照换——页面 Notes
+    ///   的等手牌空位只针对卡牌奖励，这里只有最后一段的圣徒泽瑞拉是卡牌奖励。完成的那一事件不数进下一段：
+    ///   事件总线按派发前定好的订阅快照送事件（GameEventBus.Dispatch），当场挂上的下一段触发器收不到它。
+    ///   页面没有一句写明换段算不算「施放法术」；引擎的实现在换段时不产生打出/施放事件（「施放法术后」一类的
+    ///   触发不响），这一读法由 questline-step proof 钉住。
     /// 进度：AFTER_PLAY_CARD 只认本方从手牌打出的牌（效果施放不是打出的，和线上「使用」的口径一致），种类不限
     ///   （随从、法术、武器、地标、英雄牌都算）；一个费用只数一张，位图记在任务实体自己的标签上（32700 段）。
-    ///   一段凑满，QuestRules.Advance 把任务收进坟场、经 QuestDefinition 的进手牌奖励把下一段送进手牌，
-    ///   奖励进手要等手牌有空位（QuestRules 的 q12 等待，与 Questline 页 Notes 的「If the condition for a Questline
-    ///   which gives a card as its reward is met when the owner's hand is full, the reward will not enter the player's
-    ///   hand until they have free hand space.」一致）。
-    ///   近似：线上把下一段直接装进任务位（Questline 页：「Right after the player completes a condition, the
-    ///   Questline immediately puts the next step into play.」），本引擎任务线的既有走法是下一段进手牌再打出
-    ///   （恶魔之种 SW_091 的写法，tracker 2.1 记着），这里照它。
     /// 「从你的牌库中发现一张牌」：选项是牌库里现有的牌，每个卡牌身份最多一个，最多三个，写法同
     ///   LeagueDiscover.FromDeck；发现的牌不消耗牌库——选中的是一张复制进手牌（写法同月光指引的复制），
-    ///   牌库不动；牌库里没有牌就不开选择，后面的步骤照跑。奖励发现的顺序：下一段先进手牌，然后开发现。
+    ///   牌库不动；牌库里没有牌就不开选择，后面的步骤照跑。奖励发现的顺序：下一段先进任务位，然后开发现。
     /// 行里已有 QUEST(462)、任务线家族标记(1192)和 QUESTLINE(1725)（生成器按「任务线」文本补齐，
     ///   tools/gen_league_facts.py），出牌路径（CastSpell → QuestRules.Install）在卡牌加载时认出任务；
     ///   QUEST_PROGRESS_TOTAL 由 Install 按 QuestDefinition 的 RequiredProgress 写进实体
@@ -87,8 +88,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         {
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
+            // 前两段把下一段装进任务位（2026-12-13 起的线上读法）；最后一段的奖励圣徒泽瑞拉进手牌。
+            var kind = card.AssetId == StageThreeDbfId ? QuestRewardKind.CardToHand : QuestRewardKind.NextStepIntoPlay;
             QuestDefinition.Register(new QuestDefinition(card.AssetId, RequiredCosts[card.AssetId].Length,
-                QuestRewardKind.CardToHand, NextStage[card.AssetId]));
+                kind, NextStage[card.AssetId]));
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
                     TriggerSource = TriggerSource.FRIENDLY,
@@ -96,7 +99,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 三段共用的进度配方：推进（按打出那一刻的实付费用）→ 一段凑满就开「从你的牌库中发现」
-        // （最后一段不开，圣徒泽瑞拉由 QuestDefinition 直接进手）→ 发现选中的那张的复制进手牌。
+        // （换段已由 QuestRules 先把下一段装进任务位；最后一段不开，圣徒泽瑞拉由 QuestDefinition 送进手牌）
+        // → 发现选中的那张的复制进手牌。
         private static readonly ISimpleTask ProgressRecipe = StateTaskList.Suspendable(
             "league/sw-433-seek-guidance/v1",
             new CustomTask(AdvanceByPaidCost),

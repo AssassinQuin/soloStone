@@ -14,11 +14,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 对敌方英雄造成 $3 点伤害。」三段任务，每段都数「你的英雄在你的回合受到的伤害」，凑满 12 点
     /// 这一段就完成：
     ///   SW_091 恶魔之种   → 奖励立即结算（吸血，对敌方英雄 3 点；任务牌自带 LIFESTEAL 标签，
-    ///                        DamageTask 以它为来源自动回血），下一段「建立链接」（SW_091t）进手牌；
-    ///   SW_091t 建立链接   → 同样的奖励，下一段「完成仪式」（SW_091t3）进手牌；
-    ///   SW_091t3 完成仪式  → 奖励「枯萎化身塔姆辛」（SW_091t4）进手牌。
-    /// 进度记账用引擎的任务系统：QuestDefinition 注册每段的进度和 CardToHand 奖励（下一段任务或
-    /// 枯萎化身塔姆辛进手牌），即时奖励部分经 QuestRules.RegisterDamageListener 在伤害记账里补发。
+    ///                        DamageTask 以它为来源自动回血），下一段「建立连接」（SW_091t）直接进入任务位；
+    ///   SW_091t 建立链接   → 同样的奖励，下一段「完成仪式」（SW_091t3）直接进入任务位；
+    ///   SW_091t3 完成仪式  → 奖励「枯萎化身塔姆辛」（SW_091t4）进手牌（手满等空位，照卡牌奖励的走法）。
+    /// 换段走线上读法（Questline 页 lead，2026-12-13 起引擎照它：完成的当场把下一段装进任务位），
+    /// 不用费用、不经手牌；完成的那一下伤害不带给下一段（超额伤害不结转，见页 Notes）。
+    /// 进度记账用引擎的任务系统：QuestDefinition 注册每段的进度和奖励（前两段 NextStepIntoPlay 装下一段，
+    /// 末段 CardToHand 把枯萎化身塔姆辛送进手牌），即时奖励部分经 QuestRules.RegisterDamageListener
+    /// 在伤害记账里补发。
     /// 引擎只把本方来源的伤害送进监听（QuestRules.HasDamageListener(source.Controller)）——
     /// 任务线打伤害流靠自伤，这与它的主用途一致；疲劳和对方来源的间接伤害不记进度，是引擎的口径。
     /// 卡表没给这三段 QUEST 机制标签，生成器按文本补上了（tools/gen_league_facts.py 的 QUESTLINE_QUESTS）。
@@ -33,18 +36,20 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         private const int RequiredDamage = 12;
 
-        internal static void Configure(Card card) => QuestStep(card, StepTwoDbfId, "SW_091t");
+        internal static void Configure(Card card) =>
+            QuestStep(card, StepTwoDbfId, "SW_091t", QuestRewardKind.NextStepIntoPlay);
 
-        internal static void ConfigureStepTwo(Card card) => QuestStep(card, StepThreeDbfId, "SW_091t3");
+        internal static void ConfigureStepTwo(Card card) =>
+            QuestStep(card, StepThreeDbfId, "SW_091t3", QuestRewardKind.NextStepIntoPlay);
 
-        internal static void ConfigureStepThree(Card card) => QuestStep(card, TamsinDbfId, "SW_091t4");
+        internal static void ConfigureStepThree(Card card) =>
+            QuestStep(card, TamsinDbfId, "SW_091t4", QuestRewardKind.CardToHand);
 
-        private static void QuestStep(Card card, int nextDbfId, string nextId)
+        private static void QuestStep(Card card, int nextDbfId, string nextId, QuestRewardKind kind)
         {
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
-            QuestDefinition.Register(new QuestDefinition(card.AssetId, RequiredDamage,
-                QuestRewardKind.CardToHand, nextId));
+            QuestDefinition.Register(new QuestDefinition(card.AssetId, RequiredDamage, kind, nextId));
             SabberStoneCore.Actions.QuestRules.RegisterDamageListener(card.AssetId, DamageStep);
             card.Power = new Power { };
         }

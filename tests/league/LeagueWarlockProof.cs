@@ -606,10 +606,12 @@ internal static class LeagueWarlockProof
     // ------------------------------------------------------------------ 恶魔之种任务线
 
     // 恶魔之种（SW_091）：三段任务线，每段在你的回合受到 12 点伤害；前两段奖励吸血打 3，
-    // 末段把荒诞塔姆辛放进手牌。
+    // 末段把荒诞塔姆辛放进手牌。2026-12-13 起换段照线上走（owner 的决定，questline-step）：
+    // 下一段不再进手牌再打出，而是当场装进任务位（QuestRules.InstallNextStep）；
+    // 期望值因此改过：换段不花费用、不经手牌，三段只打一次恶魔之种，连吃三轮 12 点伤害走完全程。
     private static void DemonSeed()
     {
-        var game = NewGame(hand1: new[] { "SW_091", "SW_091t", "SW_091t3" });
+        var game = NewGame(hand1: new[] { "SW_091" });
         var p1 = game.Player1;
         var p2 = game.Player2;
         Play(game, p1, "SW_091");
@@ -619,17 +621,21 @@ internal static class LeagueWarlockProof
         Check(p1.SecretZone.ModernQuests.Any(q => q.Card.Id == "SW_091"), "six damage leaves the step short of twelve");
         DamageOwnHero(p1, 6);
         Check(!p1.SecretZone.ModernQuests.Any(q => q.Card.Id == "SW_091"), "twelve damage completes the first step");
-        Check(InHand(p1, "SW_091t") != null, "Establish the Link joins the hand as the next step");
+        var stageTwo = p1.SecretZone.ModernQuests.FirstOrDefault(q => q.Card.Id == "SW_091t");
+        Check(stageTwo != null && stageTwo.Zone == p1.SecretZone && stageTwo[GameTag.QUEST_PROGRESS] == 0
+            && stageTwo[GameTag.QUEST_PROGRESS_TOTAL] == 12,
+            "Establish the Link is put into the quest slot at 0/12, not into the hand");
         Check(p2.Hero.Health == 27, "the first reward deals 3 lifesteal damage to the enemy hero");
         Check(p1.Hero.Health == 30 - 12 + 3, "the reward's Lifesteal restores 3");
-        Play(game, p1, "SW_091t");
         DamageOwnHero(p1, 12);
-        Check(InHand(p1, "SW_091t3") != null, "Complete the Ritual joins the hand as the third step");
+        Check(p1.SecretZone.ModernQuests.Any(q => q.Card.Id == "SW_091t3")
+            && p1.GraveyardZone.Any(c => c.Card.Id == "SW_091t"),
+            "twelve more damage completes the second step and Complete the Ritual installs as the third");
         Check(p2.Hero.Health == 24, "the second reward deals 3 more");
         HealOwnHero(p1, 20);
-        Play(game, p1, "SW_091t3");
         DamageOwnHero(p1, 12);
-        Check(InHand(p1, "SW_091t4") != null, "Blightborn Tamsin is the final reward");
+        Check(!p1.SecretZone.ModernQuests.Any() && InHand(p1, "SW_091t4") != null,
+            "the third step completes the questline and Blightborn Tamsin is the final reward in the hand");
     }
 
     // 荒诞塔姆辛（SW_091t4）：战吼后，你在你的回合受到的伤害改为伤害对手。

@@ -19,17 +19,23 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     ///   SW_039（一决胜负）    ：在一回合中抽五张牌。奖励：使抽到的牌法力值消耗减少（1）点。
     ///   SW_039t（汲取动力）    ：在一回合中抽六张牌。奖励：使抽到的牌法力值消耗减少（1）点。
     ///   SW_039t3（关闭传送门）：在一回合中抽六张牌。奖励：屠魔者库尔特鲁斯。
-    /// 完成一阶段后下一阶段洗进牌库（真实游戏的任务线走法），最后阶段把奖励随从放进手牌。
+    /// 换段走线上的做法（Questline 页导语，2026-12-13 起引擎照它）：完成一段后下一段由 QuestRules.Advance
+    /// 直接装进任务位，不用费用、不经手牌；完成的那张抽牌不数进下一段，之后的抽牌照常数（每张抽牌是
+    /// 单独的一次报告，没有超额可带）。最后一段把奖励随从放进手牌（手满等空位，照卡牌奖励）。
     /// 挂接：卡表没有任务标签，Configure 补上 QUEST（462）、QUESTLINE（1725）和任务线标记（1192），
     /// 出牌路径（CastSpell → QuestRules.Install）靠 QUEST 标签认出任务，装进秘闻区并激活本卡的触发器。
     /// 进度：每张己方进手的抽牌推进一格（手满烧掉的抽牌不算，任务在秘闻区里时触发器才活着）；
     /// 任一回合结束时进度清零（「在一回合中」，任一玩家的回合都算、任一玩家的回合结束都清）。
-    /// 奖励：前两阶段是玩家效果附魔 SW_039te（手牌费用 -1 的光环）。QuestRules.AddPlayerEffect 只
-    /// 激活触发器不激活光环，所以光环由本模块在完成时经 Generic.AddEnchantmentBlock 补挂一份：
-    /// 两个阶段各挂一份，抽到的牌一共便宜 (2)，与线上版本的第二阶段奖励「快速移动：费用减少(2)」
-    /// 等值（近似的搭法，见批注报告）。第三阶段奖励屠魔者库尔特鲁斯（SW_039t3_t）进手，
-    /// 其战吼把玩家效果附魔 SW_039t3_te 挂给玩家：手牌光环费用 -2，本局对战的剩余时间内
-    /// （近似：线上版本只便宜「抽到的」牌，这里凡进手牌都便宜，写法同伊利达雷研习的减费光环）。
+    /// 奖励：前两段完成时把玩家效果附魔 SW_039te（手牌费用 -1 的光环）挂给玩家，由本模块在完成时经
+    /// Generic.AddEnchantmentBlock 补挂（QuestDefinition 的奖励是换段，附魔是这一段自己的即时奖励）。
+    /// 两段各挂一份，手牌里的牌一共便宜 (2)。线上的奖励只便宜那一段抽到的牌（每段 (1)，见上面的卡表
+    /// 文本）；同一回合里连完两段时，第一段抽到的牌也吃到第二段的减费（Final Showdown 页 Notes：
+    /// 「While it is not specified in the card texts, if you manage to finish first two Questlines in one turn,
+    /// Gain Momentum will also reduce the Cost of cards that were drawn during Final Showdown's phase.」）。
+    /// 这里不分是哪一段抽到的，凡进手的牌都便宜——近似。
+    /// 第三阶段奖励屠魔者库尔特鲁斯（SW_039t3_t）进手，其战吼把玩家效果附魔 SW_039t3_te 挂给玩家：
+    /// 手牌光环费用 -2，本局对战的剩余时间内（近似：线上版本只便宜「抽到的」牌，这里凡进手牌都便宜，
+    /// 写法同伊利达雷研习的减费光环）。
     /// </summary>
     internal static class FinalShowdown
     {
@@ -43,27 +49,23 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const string KurtrusId = "SW_039t3_t";
         internal const string KurtrusEnchantId = "SW_039t3_te";
 
-        // 阶段完成后的追加：下一阶段洗进牌库（最后阶段没有）+ 补挂奖励光环（最后阶段没有）。
-        private static readonly Dictionary<int, string> NextStage = new Dictionary<int, string> {
-            [Stage1DbfId] = "SW_039t",
-            [Stage2DbfId] = "SW_039t3"
-        };
-
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
             // QUEST/QUESTLINE/任务线标记（362/1725/1192）由生成器按文本补进定义（见 gen_league_facts.py），
             // 出牌路径在卡牌加载时就认出这是任务（Card.IsQuest 只在加载时算一次）。
+            // 前两段：QuestDefinition 的奖励是换段（NextStepIntoPlay），本段自己的即时奖励是 SW_039te，
+            // 由 Progress 在完成时补挂。最后一段：屠魔者库尔特鲁斯进手。
             switch (card.AssetId)
             {
                 case Stage1DbfId:
                     QuestDefinition.Register(new QuestDefinition(Stage1DbfId, 5,
-                        QuestRewardKind.PlayerEffect, RewardEnchantId));
+                        QuestRewardKind.NextStepIntoPlay, "SW_039t"));
                     break;
                 case Stage2DbfId:
                     QuestDefinition.Register(new QuestDefinition(Stage2DbfId, 6,
-                        QuestRewardKind.PlayerEffect, RewardEnchantId));
+                        QuestRewardKind.NextStepIntoPlay, "SW_039t3"));
                     break;
                 case Stage3DbfId:
                     QuestDefinition.Register(new QuestDefinition(Stage3DbfId, 6,
@@ -81,14 +83,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 }) };
         }
 
-        // 己方进手的抽牌推进一格；完成时把下一阶段洗进牌库、补挂奖励光环。
+        // 己方进手的抽牌推进一格；完成时补挂本段自己的奖励光环（换段由 QuestRules 先装进任务位；
+        // 换段不算抽牌事件，任务位里的下一段由它自己的触发器接着数）。
         private static readonly ISimpleTask Progress = new CustomTask((g, c, s, t, k) => {
             if (!(t is IPlayable drawn) || drawn.Controller != c || drawn.Zone != c.HandZone) return;
             var spell = (Spell)s;
             new EffectContext(g, c.Id, s.Id, drawn.Id, k).AdvanceQuest();
             if (spell.Zone == c.SecretZone) return;                     // 还没完成
-            if (NextStage.TryGetValue(s.Card.AssetId, out string next))
-                Generic.ShuffleIntoDeck(c, spell, Entity.FromCard(c, Cards.FromId(next)));
             if (s.Card.AssetId != Stage3DbfId)
                 Generic.AddEnchantmentBlock(g, Cards.FromId(RewardEnchantId), spell, c);
         });

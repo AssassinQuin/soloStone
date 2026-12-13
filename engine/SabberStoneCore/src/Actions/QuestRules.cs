@@ -190,12 +190,21 @@ namespace SabberStoneCore.Actions
             });
         }
 
+        // Rules of the Hearthstone Wiki's Questline page (Notes, read on the downloaded page 2026-12-13):
+        // 「Only one Questline can be in play per hero at a time. Any Questline currently in play must be completed
+        // before a second Questline can be played.」「If you try to use a Quest card while a Questline card is active,
+        // you will get a "You already have a quest active!" error, and vice versa.」 A line in the quest slot
+        // refuses every other line and every quest, and a quest in the slot refuses a line; side quests are not
+        // affected either way. (Until 2026-12-13 only the same line was refused; questline-step pins the rest.)
         public static bool CanInstall(Controller controller, Card card)
         {
             var zone = controller.SecretZone;
             if (zone.IsFull) return false;
+            bool lineInPlay = zone.ModernQuests.Any(q => q.Card[QuestlineTag] != 0);
+            if (card[QuestlineTag] != 0)
+                return !lineInPlay && zone.Quest == null && !zone.ModernQuests.Any(q => q.Card[(GameTag)1192] == 0);
             if (card[(GameTag)1192] != 0) return !zone.HasSameCard(card);
-            if (zone.Quest != null) return false;
+            if (zone.Quest != null || lineInPlay) return false;
             if (zone.ModernQuests.Any(q => q.Card[(GameTag)1192] == 0))
                 return ComponentGroups.TryGetValue(card.AssetId, out int group)
                     && zone.ModernQuests.Where(q => q.Card[(GameTag)1192] == 0).All(q => !q.Card.IsSameCardAs(card)
@@ -290,6 +299,8 @@ namespace SabberStoneCore.Actions
                     spell[GameTag.REVEALED] = 1;
                     spell.Controller.SecretZone.Remove(spell);
                     spell.Controller.GraveyardZone.Add(spell);
+                    // A questline's next step only enters play after the finished step has settled in the graveyard.
+                    if (definition.RewardKind == QuestRewardKind.NextStepIntoPlay) InstallNextStep(spell, definition);
                 }
                 return true;
             }
@@ -386,8 +397,39 @@ namespace SabberStoneCore.Actions
                 case QuestRewardKind.PlayerEffect:
                     AddPlayerEffect(controller, spell, card.Id);
                     break;
+                case QuestRewardKind.NextStepIntoPlay:
+                    // The step itself is the delivery; Advance installs it after the graveyard move (InstallNextStep).
+                    break;
                 default: throw new ArgumentOutOfRangeException();
             }
+        }
+
+        // A questline step's completion puts the next step straight into play. Hearthstone Wiki's Questline page
+        // (read on the downloaded page 2026-12-13; the owner made it the engine's reading the same day):
+        // lead 「Right after the player completes a condition, the Questline immediately puts the next step into
+        // play. This process repeats until it reaches the final step, which rewards an uncollectible elite card.」;
+        // Notes 「Over-achieved progressions are not carried to the next questline's steps.」 and 「If the condition for
+        // a Questline which gives a card as its reward is met when the owner's hand is full, the reward will not
+        // enter the player's hand until they have free hand space.」 (the wait is for a card reward; only the final
+        // step's reward is a card here). The step joins through Install, its entity built the way a group's
+        // components are built: secret zone, displayed creator = the finished step, progress 0 over the next step's
+        // own total, triggers active. It costs no mana and is not played.
+        // Nothing carries over: the step starts at 0, and the completing event cannot advance it — GameEventBus
+        // dispatches over the subscription snapshot it took before this task ran, so a trigger armed here is not in
+        // that snapshot, and the damage-listener path delivered its facts before Advance ran.
+        // Reading on record: the Notes' example says the line 「then immediately casts Establish the Link」, but no
+        // page read for this work says whether that counts as a cast for "after you cast a spell" triggers; the
+        // engine raises no play or cast event (questline-step pins the reading).
+        private static void InstallNextStep(Spell finished, QuestDefinition definition)
+        {
+            var controller = finished.Controller;
+            // The finished step left the quest slot a statement ago: a refusal here means something else took the
+            // slot mid-completion, and the line must not quietly stop.
+            if (!CanInstall(controller, Cards.FromId(definition.RewardCardId)))
+                throw new InvalidOperationException("Questline next step has no free quest slot.");
+            var step = (Spell)Entity.FromCard(controller, Cards.FromId(definition.RewardCardId), new EntityData {
+                [GameTag.ZONE] = (int)Zone.SECRET, [GameTag.DISPLAYED_CREATOR] = finished.Id });
+            if (!Install(step)) throw new InvalidOperationException("Questline next step has no registered QuestDefinition.");
         }
     }
 }
