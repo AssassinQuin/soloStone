@@ -309,10 +309,21 @@ namespace SabberStoneCore.Actions
 				// Reset() has already zeroed the engine's tag without a row; the client still holds the board slot.
 				minion[GameTag.ZONE_POSITION] = 0;
 				owner.Game.PowerHistory.Add(PowerHistoryBuilder.TagChange(minion.Id, GameTag.ZONE_POSITION, 0));
-				owner.Game.PowerHistory.Add(PowerHistoryBuilder.HideEntity(minion.Id, Zone.REMOVEDFROMGAME));
 			}
-			owner.SetasideZone.AddWithoutZoneTag(minion);
-			minion[GameTag.ZONE] = (int)Zone.REMOVEDFROMGAME;
+			LeaveTheGame(owner, minion);
+		}
+
+		/// <summary>
+		/// A card that has left its zone and was reset leaves the game: it is hidden, parked in the setaside zone
+		/// without a zone tag and tagged REMOVEDFROMGAME, where no zone looks for it (a Resurrection effect does not
+		/// find it).
+		/// </summary>
+		public static void LeaveTheGame(Controller owner, IPlayable card)
+		{
+			if (owner.Game.History)
+				owner.Game.PowerHistory.Add(PowerHistoryBuilder.HideEntity(card.Id, Zone.REMOVEDFROMGAME));
+			owner.SetasideZone.AddWithoutZoneTag(card);
+			card[GameTag.ZONE] = (int)Zone.REMOVEDFROMGAME;
 		}
 
 		public static bool ShuffleIntoDeck(Controller c, IEntity sender, IPlayable playable, bool revealGenerated = false, bool alreadyHidden = false)

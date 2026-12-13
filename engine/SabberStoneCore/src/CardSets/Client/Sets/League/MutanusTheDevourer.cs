@@ -40,13 +40,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             var owner = eaten.Controller;
             owner.HandZone.Remove(eaten);
             eaten.Reset();
-            if (game.History)
-            {
-                eaten[GameTag.ZONE_POSITION] = 0;
-                game.PowerHistory.Add(PowerHistoryBuilder.HideEntity(eaten.Id, Zone.REMOVEDFROMGAME));
-            }
-            owner.SetasideZone.AddWithoutZoneTag(eaten);
-            eaten[GameTag.ZONE] = (int)Zone.REMOVEDFROMGAME;
+            Generic.LeaveTheGame(owner, eaten);
         }
 
         // 被吞噬（WC_030e）：按脚本数值加攻血（附魔的数值是战吼当时抄下来的攻血）。

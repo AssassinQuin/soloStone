@@ -145,6 +145,14 @@ namespace SabberStoneCore.Actions
 						PlayHero.Invoke(c, game, hero, target as ICharacter, chooseOne);
 						break;
 					case Minion minion:
+						// A counter goes off before the minion enters play: it takes no effect and leaves the game (Actions/CounterRules).
+						if (Actions.CounterRules.Take(c, minion) != null)
+						{
+							echo = false;
+							minion.Reset();
+							Generic.LeaveTheGame(c, minion);
+							break;
+						}
 						PlayMinionCore(c, game, minion, target, zonePosition, chooseOne, playedFromHand, handPosition);
 						break;
 					case Weapon weapon:
@@ -605,6 +613,8 @@ namespace SabberStoneCore.Actions
 
 				game.Log(LogLevel.INFO, BlockType.ACTION, "PlaySpell", !game.Logging? "":$"{c.Name} plays Spell {spell} {(target != null ? "with target " + target.Card : "to board")}.");
 
+				// A counter held against spells goes off here, after the play's own triggers (Actions/CounterRules).
+				if (Actions.CounterRules.Take(c, spell) != null) spell.IsCountered = true;
 				// check the spell is countered
 				if (spell.IsCountered)
 				{

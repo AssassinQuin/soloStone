@@ -353,6 +353,21 @@ these kinds.
   first player draws on turn 1 (the entry in Match logs has the logs), and the opening deal is not a draw (the wiki's Draw page).
   *Rule:* read the Draw page and the pitfall list before writing a count that starts at zero. Check: `game-counters`.
 
+- **"The first one" is the order of play, not the board position (2026-12-13, E16).** The page of Blademaster Okani says that of two Okanis
+  "only the first one will go off". The first holder of a counter was looked up from the left of the board, and in the proof the second Okani
+  stood to the left of the first (`MechanicProof.Play` puts a minion on the left), so the wrong one went off. *Rule:* the engine stamps
+  `OrderOfPlay` on a minion when it enters the board and on a Secret when it enters the Secret zone: order by it, which makes a Secret and a
+  minion one rule. Check: `counter`, "TheFirstHolderGoesOffOnce".
+- **A smoke expectation lists every way a play can end (2026-12-13).** In an Okani mirror "every play asks its choice" failed with 17 played and
+  14 asked: the other three plays were countered by the other side's Okani, so they had no Battlecry and no choice (the rule working).
+  *Rule:* before an expectation over smoke plays, name each outcome the rule allows and count them all; a count that falls short is read
+  with a diagnostic line, never explained away. Check: `card-TSC_032`.
+- **A number is read from the card, again (2026-12-13).** Fireball was expected to cost 6, its damage; it costs 4. Two proofs failed on a
+  right engine, and a Fireball aimed at the 2/6 whose counter was under test killed it first. *Rule:* a cost, a damage or a count in an
+  expectation comes from `Cards.FromId(id)` or from the page; a sample target survives the sample. Check: `counter`, `card-TSC_032`.
+- **`MechanicProof.InHand` takes the only card of an id (2026-12-13).** It is `Single`: with two Boars in the hand it throws "Sequence contains
+  more than one matching element". *Rule:* with duplicates in a hand take `HandZone.First(c => c.Card.Id == id)`. Check: `counter`.
+
 ## Simulation
 
 - **A policy with no idle guard replays a card that changes nothing.** The greedy policy scored every playable card

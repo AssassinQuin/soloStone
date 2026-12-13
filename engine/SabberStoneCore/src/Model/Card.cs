@@ -878,6 +878,10 @@ namespace SabberStoneCore.Model
 		// 「Transforms if you launched a Starship this game」：主人发射星舰那一刻变成的那张卡的卡牌 ID；
 		// 场上、手里的换，之后打出的进战场就是这张（Actions/StarshipRules）。没有就是 null。
 		internal string TransformAfterLaunch { get; set; }
+
+		// 「反制」：这张牌在秘密区里的时候，反制对手打出的下一张这种牌（Actions/CounterRules）；不是反制的牌就是 null。
+		// 由效果挂上去的反制（剑圣奥卡尼的战吼）是牌身上的状态，记在标签上，不在这里。
+		internal CardType? Counters { get; set; }
 		public System.Collections.Generic.IReadOnlyList<string> ColossalAppendageIds => Actions.ColossalRules.AppendagesFor(Id);
 
 		/// <summary>

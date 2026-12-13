@@ -74,6 +74,9 @@ you touch the league work, and update its section 2 before you finish.
   engine's `Add` never detaches a card from its old zone. Check: `league-neutral-1`, "MarinTwice".
 - A decision Battlecry's run that leaves a choice open (a cast spell with a plain Discover) holds the next runs until it is answered
   (`DecisionBattlecry.WaitsForChoice`). Check: `decision-play-wait`.
+- A counter is `Actions/CounterRules.cs`: an effect arms a card in play (`CounterRules.Arm(holder, CardType)`), a Secret is one by
+  declaration (`card.Counters`), and `PlayCard` judges each play: a minion before it enters play, a spell after the play's own triggers.
+  A card that leaves the game goes through `Generic.LeaveTheGame`. Check: `counter`.
 - Engine code outside a card's own definition never names a card id: a card declares what it is in its own file (`card.<Property>`, a tag,
   `Rules.Declare`), and a rule only one card has is a declared mechanic (`Actions/<Mechanic>Rules.cs`). The `engine-ids` proof holds the
   count of named ids at 1456 (2026-12-13): a new site fails it; a cleanup lowers the number and says so in the commit. The classification
@@ -225,6 +228,9 @@ that covers your task before you start. Step on something new: add it there in t
 - A crash in a smoke game names its turn, step, action and the top engine frames. When the shared tree does not compile (another
   session's work), build a snapshot: `git archive HEAD` unpacked under `/cache/<name>` in the container with a tar of your own changed
   files over it. Anchor an inserted line on a whole statement, never on a `if` line, and read the site back. Check: `game-counters`.
+- "The first one" is the order of play: order holders by `OrderOfPlay` (stamped when a minion enters the board, a Secret its zone),
+  never by board position. A smoke expectation over plays lists every way the play can end (an Okani mirror counters its own Okani:
+  no Battlecry, no choice). Check: `counter`, `card-TSC_032`.
 ## Commits
 
 - Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.

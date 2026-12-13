@@ -49,7 +49,9 @@ internal static class LeagueFactsProof
         // 2026-12-13 孤胆游侠雷诺（WW_0700，单卡缺口的第一张）往 tokens.txt 加了九张：英雄技能手枪 WW_0700p、七种子弹 WW_0700p1 到
         // WW_0700p7（奥术、冰霜、火焰、神圣、自然、暗影、邪能；神圣的附魔 WW_0700p4e1 排在神圣后面），所以是 641。
         // 同一天感知宝珠（SCH_259，E15 回合开始的选择的第一个样本）往 tokens.txt 加了一张：衍生牌新的命运 SCH_259t，所以是 642。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 642, "642 league cards in the file");
+        // 同一天剑圣奥卡尼（TSC_032，E16 反制的第一个样本）往 tokens.txt 加了两张：选项反制随从 TSC_032t 和反制法术 TSC_032t2，所以是 644。
+        // （异议 MAW_006 是对手池里原来就有的一行，只补了行为，不加行。）
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 644, "644 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、
