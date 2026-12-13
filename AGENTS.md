@@ -200,6 +200,7 @@ that covers your task before you start. Step on something new: add it there in t
   old; if a container command still waits, read that directory before removing it.
 - A build or a proof run does not fit in one ctx call: measured on 2026-12-13, `mcp__context-compress__execute` stops after 30 seconds
   whatever `timeout` it is given. Start those as a background command and read its output when it finishes. With `container.sh --fast` one rebuild with one card's proof fits a call (about 20 s); the full suite (about 28 s) stays one.
+- A host script that starts `tools/league/container.sh` finds Git's bash itself (`numbers.git_bash`): the `bash` Windows resolves from Python is the WSL one, which has no docker. Check: `test_numbers.py`.
 - A proof reads `Power.Aura` through `IAura`: `Type` and `EnchantmentCard` are on `Aura`, so cast first. Four CS1061 in a card proof
   stopped the E13 build.
 - A summoned minion gets its own stats before the summon, not after it: a 0/0 in play is dead to any death settlement a summon trigger
