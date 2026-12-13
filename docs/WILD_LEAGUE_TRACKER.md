@@ -85,7 +85,8 @@
 | 项 | 现状 |
 |---|---|
 | 引擎机制 | E1 到 E20 做完并推送，最后一个提交 `563c30e`（E19） |
-| 数字 | 联赛 proof 96 个，联赛卡 647 行；对手池里没有行为的卡 27 张，能开的牌表 147 副（共 209），主版本能开的原型 13 个（共 32）。`python -I -B tools/league/numbers.py --gauge` 一次出全，不手抄 |
+| 数字 | 联赛 proof 98 个（这个分支上多了 `league-boarlock-line` 和 `league-boarlock-sword-loop`，后一个不过，见下一行），联赛卡 647 行；对手池里没有行为的卡 27 张，能开的牌表 147 副（共 209），主版本能开的原型 13 个（共 32）。`python -I -B tools/league/numbers.py --gauge` 一次出全，不手抄 |
+| 完全可模拟的对战（分支 `exp/exact-matchups`，2026-12-13） | 跑通了，负责人要的两样都有：卡组对卡组的胜率表（横纵轴都是原型）、每局一份日志。62 副完全可模拟的牌表（7 个原型）两两各 20 局，39,060 局，101 局没打完（0.26%），按类 11 种；另有 1 处对局打完了但结果是错的（恩佐斯的操纵打自爆绵羊只有 2 下，负责人出剑的循环转一轮就断）。这是贪心对贪心的基线，和真实天梯差 50 个点以上，不能当卡组强度。表、清单、负责人的真实赢法、攻略对照都在第 3 节「完全可模拟的对战实测」。分支上已提交，没有合并也没有推送；修在 main 上 |
 | 下一张（按牌表版本数） | 凯瑞甘 `SC_004`（英雄牌，14）、孵化池 `SC_000`（场所，9）、寻求指引 `SW_433`（法术，8）、公诉人梅尔特拉尼克斯 `MAW_014`（7）；其余在 5 个版本以下：奥尔多侍从 `BT_020`、智慧圣契 `BT_025`、明澈圣契 `GDB_137`、神性圣契 `GDB_138`、斩星巨刃 `GDB_726`、铁匠锤 `DED_527`、脱罪力证 `REV_504`、裂魔者库尔特鲁斯 `AV_204`、混调师 `VAC_523`、光子炮台 `SC_753` 等。各先碰到什么机制，做到它时再查；已经知道的三条：交易之后的触发、发现完成后的挂钩、英雄每次只受 1 点伤害的上限 |
 | 等负责人定 | 都在第 9 节。2026-12-13 下午新加一条：卡牌提速剩下的三件（AGENTS.md 的 Pitfalls 改索引、设计定稿后交不交子代理、剩下的卡做到哪算完） |
 | 没提交的 | 没有。2026-12-13 下午负责人让把本地做完的都提交，重放一线（记录库、裁开的日志、重放器的「接着比」）和它在三份文档里的行都进了库；2.3 里它那几条标题写的「都没有提交」是当时的情况。几个会话并行时，三份文档里别人的行不带走：提交用「HEAD 加自己的改动」生成 blob（`private/docedits*.js`），量引擎用 `container.sh --head` |
@@ -552,6 +553,65 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
   - `BT_300` 古尔丹之手
   - （2026-12-10：这 9 张和两个衍生都补上了，这副牌表现在整套能打，见第 2 节。这一节其余的数字是 2026-12-08 量的，补卡之后没有重跑。）
 - **引擎的机制支持**：已有规则类的有可交易、潜探、基尔丹、流放、注能、任务线、地标、秘密、巨型、转生、死骑符文和尸体、40 张牌组。灌注有通用的规则类 `Actions/ImbueRules.cs`（2026-12-09 更正，之前写的是“还没有”；它覆盖到哪一步没有核实）。还没有的有锻造、挖掘、法术迸发、狂乱、终场、快枪、荣誉击杀、星舰、迷你化、法力饥渴、通用泰坦技能（只有 `BE_784` 一张专用实现）、通用副牌组（只有 `JAIL_397` 一格和 `JAIL_831` 三格）。
+- **完全可模拟的对战实测（2026-12-13，分支 `exp/exact-matchups`）**：负责人口径是先跑、先看问题，修在 main 上依次做。数字来自 `tools/league/matrix.sh` 的产物和 proof 的输出。
+  - **「完全」**：有行为，并且行为里没有 `// 近似` 标记。池里 689 个 ID：662 个有行为，其中 40 个近似，完全的 622 个。205 副牌表共用的 579 张卡里 555 张有行为，33 张近似，完全的 522 张。209 副牌表里 147 副能开，62 副完全，分 7 个原型：野猪术 18、XL HL Igneous Warrior 20、Pirate Warrior 12、XL Deios Druid 8、N'Zoth Rogue 1、Igneous Warrior 2、XL Blood DK 1。
+  - **跑法**：牌表用键指（牌表字符串的 sha1 前 12 位，`--list` 列出；36 副没有 `deck_id`，只能用键）。整张矩阵：`bash tools/league/matrix.sh <输出目录> <名字> <份数> -- [--games N --trace-games N …]`，一次容器调用里并行几份，产物是 `<名字>.tsv`（每局一行）、`.summary`、`<名字>-trace/`（每局一个日志）和胜率表（`.winrates.md` 原型对原型，`.winrates.tsv` 每副对每副）。一局：`dotnet run -c Release --project sim/league/LeagueSim.csproj -- --deck <键> --opponent <键> --seed N --first 1|2 --check`。接口见第 6 节。
+  - **贪心对贪心的矩阵**（每对 20 局，先手逐局交替，`--check` 开；39,060 局 403 秒，6 个进程；行对列的胜率）：
+
+    | 行对列 | 野猪术 | XL HL Igneous Warrior | Pirate Warrior | XL Deios Druid | Igneous Warrior | N'Zoth Rogue | XL Blood DK |
+    |---|---|---|---|---|---|---|---|
+    | 野猪术 | 52.8 | 1.4 | 1.4 | 9.8 | 1.8 | 9.1 | 1.2 |
+    | XL HL Igneous Warrior | 98.6 | 51.3 | 18.3 | 70.9 | 84.0 | 83.2 | 57.1 |
+    | Pirate Warrior | 98.6 | 81.7 | 52.9 | 96.2 | 93.3 | 99.6 | 87.3 |
+    | XL Deios Druid | 90.2 | 29.1 | 3.8 | 46.7 | 38.8 | 57.9 | 22.3 |
+    | Igneous Warrior | 98.2 | 16.0 | 6.7 | 61.2 | 53.3 | 60.0 | 28.9 |
+    | N'Zoth Rogue | 90.9 | 16.8 | 0.4 | 42.1 | 40.0 | 50.0 | 5.9 |
+    | XL Blood DK | 98.8 | 42.9 | 12.7 | 77.7 | 71.1 | 94.1 | 63.2 |
+
+  - **没打完的 101 局，按类**（修的次序按这张表；每一行都能用上面「一局」的命令复现）：
+
+    | 类 | 局数 | 在哪 | 复现（牌表键、种子、先手） |
+    |---|---|---|---|
+    | `RLK_706` 亚历山德罗斯·莫格莱尼：英雄身上已经有一个激活的触发时再挂一个，`already has an activated trigger`（`Sets/League/Deathknight.cs` 里挂触发时没像别的图腾 sigil 那样按已有的触发走附属） | 79 | 带 XL Blood DK 的格子：对 XL HL Igneous Warrior 29、对 XL Deios Druid 21、对野猪术 20 | `cd4e5e7a7d1f` 对 `445bf35513db`，种子 13，先手 1，第 16 回合 |
+    | `TRL_309t` 猛虎之灵的虎 0 血留在场上（基础卡 `TRL_309` 和一张 0 费法术；`Card.GetTigerCard` 改的是共享的定义） | 7 | 野猪术对 N'Zoth Rogue | `3c6a5bb337bb` 对 `ce99334d07d1`，种子 19，先手 1 |
+    | 打英雄牌被引擎拒绝：`BOT_042` 2 局、`WW_0700` 1 局 | 3 | XL HL Igneous Warrior 对 XL Deios Druid | `de1e639fb8ed` 对 `f3a41b8edb59`，种子 8，先手 2；`7b094ef90c65` 对 `7bac224aac47`，种子 8，先手 2 |
+    | `TOY_330` 齐利亚克斯 0 血留在场上（`EDR_238` 之后） | 3 | XL HL Igneous Warrior 内战 2、对 XL Deios Druid 1 | `7b094ef90c65` 对 `d43cc594e29d`，种子 13，先手 1，第 45 回合 |
+    | 结束回合时抽牌要开一个带选择的效果，而选择已经挂着：`Cannot start a suspendable effect over an existing choice`（`DiscoverRealRules.TryReplaceNormalDraw`） | 2 | XL HL Igneous Warrior 内战 | `76a94c891d51` 对 `d43cc594e29d`，种子 3，先手 1，第 32 回合 |
+    | `DAL_752` 进 `DrawMinionTask` 时越界（`DrawMinionTask.cs:47`） | 2 | 野猪术对 XL Deios Druid | `e652a1b759e5` 对 `a90f56ec5a26`，种子 17，先手 1 |
+    | `CAP_405tb1`（卡扎库斯）空引用（`GodfatherKazakus`） | 1 | N'Zoth Rogue 对 XL Deios Druid | `ce99334d07d1` 对 `f3a41b8edb59`，种子 20，先手 2 |
+    | 空转：`MINION_ATTACK REV_015 UNG_830` 连着 30 次 | 1 | 野猪术对 N'Zoth Rogue | `8a071d0c9eab` 对 `ce99334d07d1`，种子 9，先手 1 |
+    | 空转：`MINION_ATTACK TSC_937t BOT_700` 连着 30 次 | 1 | XL HL Igneous Warrior 内战 | `d43cc594e29d` 对 `46940e7a0879`，种子 8，先手 2 |
+    | `Suspended effect decision does not match its frame`（`ResolutionScheduler.ValidateEffects`） | 1 | XL HL Igneous Warrior 内战 | `de1e639fb8ed` 对 `ea1af5292011`，种子 2，先手 2，第 38 回合 |
+    | `TRL_306` 0 血留在场上 | 1 | N'Zoth Rogue 对 XL Blood DK | `ce99334d07d1` 对 `445bf35513db`，种子 8，先手 2 |
+
+  - **对局打完了、结果不对的一条**：恩佐斯的「操纵」（`BE_017t4`，触发另一个友方随从的亡语两次）打在自爆绵羊上。真实对局（2026-12-11 第 3、1 局的日志）：两次触发先做完，再结算死亡，绵羊被自己第一下炸死，它的亡语是第三下；恩佐斯和 5/5 的恐龙统领各受 6 点，恐龙统领死了。引擎（`Sets/BE/NzothDreamsEnd.cs` 操纵那一支）：两次触发之间就结算了死亡，一共 2 下，恐龙统领剩 1 血。后果：出剑的循环转一轮就断（下一节详述），而这是攻略里这套牌的标准杀法。钉着它的是 `league-boarlock-sword-loop`（现在不过）；这条线上其余环节和真实对局一致，钉在 `league-boarlock-line`（通过）：一回合激活两次、每个技能一次、亡语大军拉回的互不相同、召唤、领域、操纵打恐龙统领拉回两个恩佐斯。
+  - **负责人的真实赢法**（本地记录库里 14 局野猪术，赢 8 局）：
+    - 出剑 1 局：2026-12-08 第 13 局，第 12 回合。绵羊循环转了 8 轮，第十只野猪死掉，装上 15/3 的剑。
+    - 恩佐斯循环把场面滚起来、对手投降 5 局：12-11 第 1 局（绵羊循环，第 15 回合）、第 3 局（内战，绵羊循环加操纵恐龙统领，第 11 回合）、第 6 局（操纵恐龙统领拉回两个恩佐斯，召唤发现龙脉混血兽 `CATA_723`，领域加操纵，第 11 回合）、12-09 第 9 局（第 13 回合起）、12-10 第 7 局（第 14 回合起）。
+    - 对手提前退 2 局：12-08 第 20 局（第 5 回合）、12-09 第 14 局（第 13 回合，恐龙统领加黑暗契约拉回恩佐斯之后）。
+    - 共同点：恩佐斯是弃掉的，不是打出去的（飞翼焊装 3 局、时空利爪的英雄攻击 2 局、维希度斯的窟穴 1 局）；本局只弃恩佐斯这一张随从，所以恐龙统领每死一次必定拉回一个没用过技能的恩佐斯；恐龙统领当回合下、当回合死（黑暗契约 1 费或 `CS3_002`），一共 6 费，循环在第 11 到 15 回合；每个恩佐斯一回合激活两次，一局里激活 2 到 16 次。
+    - 绵羊循环每一轮：亡语大军拉回恐龙统领、绵羊、野猪；操纵打绵羊，三下把它们全炸死（野猪的死加一）；恐龙统领的亡语拉回一个新恩佐斯。一个恩佐斯转一轮，野猪加一。
+    - 模拟里（贪心的野猪术对乱打的对手，其余 62 副各 30 局，1,860 局，每局留了日志）：输的 1,452 局里 91% 是牌库抽空被疲劳磨死；野猪剑一次没出；恩佐斯从手里打出去 130 局（赢 43）；英雄技能一局只用 2 到 3 次。
+  - **和真实天梯比**（HSMonk，钻石到传说，近 7 天；它按职业统计，这里拿对方原型的职业那一格对照）：
+
+    | 原型 | 真实总胜率 | 模拟内战 | 差得最远的格子（模拟 / 真实对那个职业） |
+    |---|---|---|---|
+    | 野猪术 | 59%（26,026 局） | 52.8 | 对 Pirate Warrior 1.4 / 71；对 XL Deios Druid 9.8 / 59；对 N'Zoth Rogue 9.1 / 54；对 XL Blood DK 1.2 / 68 |
+    | XL HL Igneous Warrior | 53% | 51.3 | 对 N'Zoth Rogue 83.2 / 60；对 XL Deios Druid 70.9 / 47；对 Pirate Warrior 18.3 / 55 |
+    | Pirate Warrior | 59% | 52.9 | 对 N'Zoth Rogue 99.6 / 59；对 XL Deios Druid 96.2 / 73；对野猪术 98.6 / 48 |
+    | XL Deios Druid | 58% | 46.7 | 对 Pirate Warrior 3.8 / 73；对野猪术 90.2 / 58 |
+    | Igneous Warrior | 57% | 53.3 | 对 Pirate Warrior 6.7 / 60；对 XL HL Igneous Warrior 16.0 / 60 |
+    | N'Zoth Rogue | 57% | 50.0 | 对 Pirate Warrior 0.4 / 55；对 XL Blood DK 5.9 / 74；对野猪术 90.9 / 54 |
+    | XL Blood DK | 48%（472 局，样本小） | 63.2 | 对 N'Zoth Rogue 94.1 / 32；对野猪术 98.8 / 45 |
+
+    镜子那一格和真实总胜率对得上是巧合（只有 XL Deios Druid 差 11 个点）。其余格子差 50 个点上下：六个原型里四个是组合牌（野猪术、N'Zoth Rogue、XL Deios Druid 是 OTK，Igneous Warrior 叠甲），贪心不攒组件，两边都打不出自己的牌。
+  - **攻略的出处和能用的部分**：HSMonk 每个原型一页（`https://hsmonk.com/meta/wild/<原型 slug>`），有换牌后留在手里的胜率、留牌率和对各职业的胜率，是上面那张表的来源；野猪术留牌率最高的是自爆绵羊 91%、艾尔文野猪 90%、腐心树妖 87%、液力压裂 86%、咒怨之墓 85%、恩佐斯 79%，扔掉的是末日仪式 14%、芬利 13%、时空利爪 14%、黑暗契约 17%、锅炉燃料 20%。旅法师营地「无伤过补丁！补丁后最强——狂野30猪刀术」（2026-11-01，`iyingdi.com/tz/post/5812552`）的原话和负责人的赢法一致：「注意只能弃恩佐斯，除此以外的随从别被弃了」「核心恩佐斯直接丢掉」「打战士快攻留机械绵羊」「就是小吃手速」。HearthPwn 和 NGA 对直接的抓取回 403，Reddit 这台机器连不上，没读到正文；Rock Paper Shotgun 的 N'Zoth Rogue 攻略是 2017 年的，不看。
+  - **对训练的含义**：
+    1. 先修引擎再自对弈。上面那一条算错的直接砍掉这副牌的标准杀法，没修之前网络学到的是「循环不存在」；清单第 1 条让 XL Blood DK 一整行没有结果。
+    2. 贪心不能当对手，也不能当冷启动的老师。训练前每个原型要有会攒组件的策略，或者至少给贪心换上攻略的留牌表。
+    3. 赢法不止一种（出剑、滚场面、发现亡语）正是只用胜负做奖励的理由；野猪死了几只、恩佐斯回来了没有适合做辅助预测头，不适合做成中间奖励。
+    4. 循环一回合要做十几个动作，模拟器没有时钟；军师给建议时要限制一回合的建议步数，不然真实对局里烧绳打不完。
+    5. 六个对手原型也要各做一条主线的直接场景证明，做法同 `league-boarlock-line`。
 
 ## 4. 为什么这样设计
 
@@ -609,12 +669,12 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - **开局**：`Runner.NewGame(spec)` 填 `GameConfig`：狂野格式、`WildLeague = true`、`StartPlayer` 取 `FirstPlayer`、`Shuffle = true`、`RandomSeed` 取 `Seed`、`SkipMulligan = false`、`History = false`、`Logging = false`，玩家名是 “Player 1”“Player 2”；然后 `StartGame()`。
 - **合法的决定**：`Runner.Legal(game)`，顺序固定。换牌时是“留下哪几张”的全部选法（引擎的换牌选项是留下的清单，`ChooseTask.Mulligan`）；挂着待回答的选择时是各个选项（`ChooseTask.Pick`）；其余时候是 `game.CurrentPlayer.Options()`。
 - **执行**：`Runner.Act(game, task)`。挂着待选的效果时只有 `game.TryAnswer(...)` 这一条路（先 `game.GetPendingDecisions()` 取挂着的决定）；别的时候 `game.Process(task)`。两边都换完牌之后由它调用 `game.MainBegin()`。
-- **打完一局**：`Runner.Play(spec, policy1, policy2, afterStep, check)` 返回 `GameResult`（赢家、是否平局、是否打完、回合数、动作数、双方英雄血量、没打完的原因）。没打完不抛异常：回合超过 200、动作超过 20000、一个回合超过 300 个动作、没有合法动作、策略点了不合法的动作、引擎拒绝，都记在 `Error` 里。`check` 为真时每一步之后查不变量。
+- **打完一局**：`Runner.Play(spec, policy1, policy2, afterStep, check, traced)` 返回 `GameResult`（赢家、是否平局、是否打完、回合数、动作数、双方英雄血量、没打完的原因）。`traced` 每一步做完之后调用一次（对局、这一步的动作、第几步、这个动作在做之前的写法），对局日志用它；动作的写法要在做之前取，做完之后实体的位置就不可靠了。没打完不抛异常：回合超过 200、动作超过 20000、一个回合超过 300 个动作、没有合法动作、策略点了不合法的动作、引擎拒绝，都记在 `Error` 里。`check` 为真时每一步之后查不变量。
 - **不变量**：`Invariants.Check(game)`。手牌不超上限、场面不超格、法力水晶在 0 到上限之间、剩下的法力不为负、对局没结束时英雄血量大于 0。
 - **策略**：`IPolicy.Choose(game, player, legal)` 返回一个合法的决定；`Policies.Create(名字, 种子)` 按名字建（`sim/league/Policies.cs`）。`"greedy"` 是简单的贪心：能出的牌都出、先出贵的，法力有剩就用英雄技能，能换掉对面随从自己又不死就换，不然打脸；换牌全留，别的选择随机挑。它不懂具体的卡，也不看隐藏信息。`"random"` 在合法决定里随机挑，换牌全留。种子只决定策略的随机部分。之后接神经网络的也是这个接口，那时输入要换成只含这个玩家看得见的信息。
-- **命令行**（说明在 `sim/league/Program.cs` 开头，参数在 `sim/league/CommandLine.cs`）：`dotnet run -c Release --project sim/league/LeagueSim.csproj -- [--games N] [--seed S] [--deck ID] [--opponent ID] [--policy greedy|random] [--opponent-policy ...] [--check] [--verbose] [--log-dir DIR] [--list] [--describe]`。默认是野猪术内战（`db69f7397791` 对自己）、贪心、种子 1 起 20 局，先手逐局交替。`--check` 每步之后查不变量；`--verbose` 每局打一行；`--log-dir` 每局写一个只有结果摘要的文本文件，不是轨迹；`--list` 列出对手池里的牌表；`--describe` 列出一副牌表里的每一张牌，没有行为的标 `NO BEHAVIOUR`。全部打完退出码 0，有一局没打完是 1。
+- **命令行**（说明在 `sim/league/Program.cs` 开头，参数在 `sim/league/CommandLine.cs`）：`dotnet run -c Release --project sim/league/LeagueSim.csproj -- [--games N] [--seed S] [--deck ID] [--opponent ID] [--first 1|2] [--policy greedy|random] [--opponent-policy ...] [--check] [--verbose] [--log-dir DIR] [--trace-dir DIR] [--trace-games N] [--list] [--describe]`，另有矩阵模式 `[--matrix 键,键,…] [--vs 键] [--shard i/n] [--out 文件]`。`--deck`、`--opponent` 和矩阵里的牌表都认 `deck_id`，也认键（牌表字符串的 sha1 前 12 位，`--list` 列出）。默认是野猪术内战（`db69f7397791` 对自己）、贪心、种子 1 起 20 局，先手逐局交替，`--first` 指定第一局谁先手。`--check` 每步之后查不变量；`--verbose` 每局打一行；`--log-dir` 每局写一个只有结果摘要的文本文件，不是轨迹；`--trace-dir` 每局写一个日志，一步一行（谁、哪张牌、打谁、选了哪个选项，和这一步之后的局面），用来核对模拟对不对，`--trace-games` 是每对牌表留日志的局数（没打完的局都留）；`--list` 列出对手池里的牌表；`--describe` 列出一副牌表里的每一张牌，没有行为的标 `NO BEHAVIOUR`。矩阵模式把两两的牌表各打 `--games` 局，先手逐局交替，每局一行写进 `--out`（两边牌表的键、原型、种子、先手、赢家、回合数、动作数、血量、没打完的原因）。全部打完退出码 0，有一局没打完是 1。
 - **自对弈的底线**：`tests/league/LeagueSelfPlayProof.cs`（`league-selfplay`）。proof 工程引用模拟器（`tests/league/LeagueProof.csproj`），所以 league proof 和模拟器用的是同一份代码。
-- **并行**：模拟器现在是一局一局顺着打的，没有并行。每局由随机种子决定（对局的种子，加两个策略各自的种子），同一个种子重放得到同一局。删减之前查明的“关掉 `History` 就能多线程同时跑很多局”这一轮没有复核。
+- **并行**：矩阵模式按份并行（`--shard i/n`，第 i 份共 n 份）。`bash tools/league/matrix.sh <输出目录> <名字> <份数> -- <模拟器的参数>` 在一次容器调用里构建、起几份、把每局一行的 tsv 收成一份，再调 `python -I -B tools/league/winrates.py` 出胜率表（原型对原型打到标准输出；`--lists` 每副对每副，`--matrix` 整张矩阵）。2026-12-13 实测 6 个进程 403 秒 39,060 局（`--check` 开，约六成的局留了日志）；1、2、4、9、12 份的吞吐没有量。每局由随机种子决定（对局的种子，加两个策略各自的种子），同一个种子重放得到同一局。删减之前查明的“关掉 `History` 就能多线程同时跑很多局”这一轮没有复核。
 - **快照和克隆**：`game.SaveSnapshot()`、`Game.LoadSnapshot(...)` 和 `game.CloneForSimulation(种子)` 引擎里都有，模拟器现在不用；`game.TryAnswer(...)` 模拟器在用（见上面“执行”）。`league-fracking-viscidus` 验过挂着的选择存快照再读回还能作答，`league-pool` 验过克隆带着联赛池。
 - **牌表准入**：`Game` 构造时什么卡都能装进去，狂野格式不检查扩展包；`Cards.IsFormatLegal`（`Model/Cards.cs`）另外要求可收集、有行为。别的牌表还有没有缺行为的卡，`--describe` 会逐张标出来；第 3 节量过缺口，补卡之后没有重新量过。
 - **重放**：有了（2026-12-10）。`dotnet run -c Release --project sim/league/LeagueSim.csproj -- --replay <文件> ... [--replay-dir 目录] [--verbose]` 把记录在引擎里重演，每步之前比可见状态；记录格式以 `tools/league/replay_from_log.py` 开头的 RECORD FORMAT 为准，摆牌库底的约定见第 2 节“液压压裂的结算”，试跑的现状也见第 2 节“日志校验”。引擎自己写的记录（`--record-dir`）重演要求全部步骤对上；对不上的报告第一处差异，不算异常。2026-12-13 加了两个开关：`--replay-report <文件>` 把这次重演的结果写成 JSON（一局一条，读不了的、抛了的也各有一条），`--cards <清单>` 在引擎自己的进程里回答清单里每张卡有没有、有没有行为（每行：卡牌 ID、implemented / no-behaviour / missing、职业、费用、类型）。两样都并进本机记录库的索引（第 0 节常用命令）。
@@ -797,6 +857,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 
 ### M4 多卡组对抗联赛训练（没开始，等训练的新设计）
 
+- [ ] 前提（2026-12-13，分支 `exp/exact-matchups` 上量的，见第 3 节「完全可模拟的对战实测」）：清单里的 12 条在 main 上修掉，`league-boarlock-sword-loop` 通过；六个对手原型各有会攒组件的策略，并各有一条主线的直接场景证明。
 - [ ] 野猪术专用网络和共享对手网络。
 - [ ] 行为克隆冷启动。
 - [ ] 按环境占比抽对手的联赛自对弈，历史快照按优先级采样，定期放剥削者，对第一个可靠版本加 KL 约束。

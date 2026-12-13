@@ -272,6 +272,18 @@ that covers your task before you start. Step on something new: add it there in t
   (`git archive HEAD` unpacked in the container's `/cache`, own files copied over) before believing a proof failure.
 - In a ctx JavaScript call `String.raw` keeps the tool's `\uXXXX` escapes as literal text: write file content with plain
   template literals and search the file for `\u` escapes afterwards.
+- An ability is proved on the targets the owner's own games use, among them the one that dies to its own effect: Mastery of
+  N'Zoth on Explosive Sheep is three blasts in the owner's log and two in the engine, so the loop that equips the Sword
+  stops after one cycle. Check: `league-boarlock-sword-loop` (it fails until the engine is fixed).
+- A greedy-vs-greedy matrix is not deck strength (Boarlock reads 1.4 against Pirate Warrior where the ladder reads 71 for
+  the class): four of the seven fully simulatable archetypes are combo decks and the greedy policy keeps no piece. Each
+  archetype needs a policy that can assemble its own line; a matchup table stands beside HSMonk's page for the archetype,
+  and a guide is dated and read on its own page before it is cited.
+- In a Power.log an Old God's activation is a PLAY block on the Old God with a `SubOption` index that shifts after each
+  use: read the ability from the blocks it triggers, and the turn from `TAG_CHANGE Entity=GameEntity tag=TURN`. A record's
+  step holds the state before its action.
+- `container.sh --fast` rebuilt nothing when the sync gave a source and its dll one timestamp; the touch leaves `bin` and
+  `obj` alone now, and the lock is taken in the main repository's git dir, so worktrees build one at a time.
 ## Commits
 
 - Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.

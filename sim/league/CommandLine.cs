@@ -22,6 +22,13 @@ public sealed class CommandLine
     public string ReplayReport { get; private set; }
     public bool ReplayContinue { get; private set; }
     public string RecordDir { get; private set; }
+    public int First { get; private set; } = 1;
+    public List<string> Matrix { get; private set; } = new();
+    public string Vs { get; private set; }
+    public string Shard { get; private set; }
+    public string Out { get; private set; }
+    public string TraceDir { get; private set; }
+    public int TraceGames { get; private set; } = 3;
 
     public static CommandLine Parse(string[] args)
     {
@@ -52,9 +59,17 @@ public sealed class CommandLine
                 case "--replay-report": options.ReplayReport = Next(); break;
                 case "--replay-continue": options.ReplayContinue = true; break;
                 case "--record-dir": options.RecordDir = Next(); break;
+                case "--first": options.First = int.Parse(Next()); break;
+                case "--matrix": options.Matrix.Add(Next()); break;
+                case "--vs": options.Vs = Next(); break;
+                case "--shard": options.Shard = Next(); break;
+                case "--out": options.Out = Next(); break;
+                case "--trace-dir": options.TraceDir = Next(); break;
+                case "--trace-games": options.TraceGames = int.Parse(Next()); break;
                 default: throw new ArgumentException("unknown option " + args[i]);
             }
         }
+        if (options.First != 1 && options.First != 2) throw new ArgumentException("--first is 1 or 2");
         return options;
     }
 }

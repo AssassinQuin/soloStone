@@ -47,7 +47,9 @@ fi
 IMAGE=${IMAGE:-solostone-dev}
 CACHE=${CACHE:-solostone-work}
 ROOT=$(git rev-parse --show-toplevel)
-GIT_DIR=$(git rev-parse --absolute-git-dir)
+# 锁用主仓库的 git 目录：在工作树（worktree）里跑时 --absolute-git-dir 是 .git/worktrees/<名字>，锁会落到各自的目录下，
+# 「同一时间只跑一个」就不成立了（2026-12-13）；主检出里两个路径是同一个。
+GIT_DIR=$(git rev-parse --path-format=absolute --git-common-dir)
 # 卷上的目录按仓库的路径算名字：每个工作树（worktree）一个，互不覆盖。
 ID=$(printf '%s' "$ROOT" | sha1sum | cut -c1-8)
 
@@ -114,7 +116,9 @@ if [[ -f solostone-hostnow ]]; then
   # --fast：上次同步之后在宿主机上改过的，就是比上次的时刻新的那些。
   mv solostone-hostnow .sync/hostnow.new
   if [[ -f .sync/hostnow ]]; then
-    find . -path ./.sync -prune -o -type f -newer .sync/hostnow -print0 | xargs -0 -r touch
+    # 只碰从宿主机同步来的文件，不碰 bin 和 obj 里上次编出来的产物：产物和刚改的源文件被摸成同一刻的话，编译只比时间戳，
+    # 就当什么都没变，改动编不进去（2026-12-13 在工作树里改模拟器，连着两次没重编）。
+    find . \( -path ./.sync -o -name bin -o -name obj \) -prune -o -type f -newer .sync/hostnow -print0 | xargs -0 -r touch
   fi
 elif [[ -f .sync/head && "$(cat .sync/head)" == "$SOLOSTONE_HEAD" ]]; then
   # --head，HEAD 没变：只有 --with 叠上来的文件是新的。

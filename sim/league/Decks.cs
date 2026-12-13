@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
@@ -14,6 +16,9 @@ namespace LeagueSim;
 public sealed class DeckList
 {
     public string Id { get; }
+    /// <summary>牌表代码的指纹（SHA-1 的前 12 位）。环境统计文件里有 36 副牌表没有 deck_id（2026-12-13 的那份），名字还会
+    /// 重复（同一个名字在「全部」「传说」「传说前 20 天」下各是一副不同的牌表），所以命令行点名一副牌表，用 deck_id 或这个键都行。</summary>
+    public string Key { get; }
     public string Archetype { get; }
     public string Name { get; }
     public string Code { get; }
@@ -30,6 +35,7 @@ public sealed class DeckList
         Archetype = archetype;
         Name = entry.GetProperty("name").GetString();
         Code = entry.GetProperty("code").GetString();
+        Key = KeyOf(Code);
         var deck = DeckSerializer.Deserialize(Code);
         Hero = deck.GetHero() ?? throw new ArgumentException("the deck string names a hero the engine does not have", nameof(Code));
         Cards = deck.CardDbfIds.OrderBy(pair => pair.Key)
@@ -60,10 +66,13 @@ public sealed class DeckList
         return new DeckList(JsonDocument.Parse(json).RootElement.Clone(), "");
     }
 
-    /// <summary>从环境统计文件里按 deck_id 取一副牌表。</summary>
+    public static string KeyOf(string code) => Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(code)))[..12].ToLowerInvariant();
+
+    /// <summary>从环境统计文件里取一副牌表：按 deck_id，或者按牌表代码的键（没有 deck_id 的牌表只有这一个名字）。</summary>
     public static DeckList FromMetaFile(string path, string deckId)
     {
-        var found = ReadMeta(path).FirstOrDefault(pair => pair.Entry.GetProperty("deck_id").GetString() == deckId);
+        var found = ReadMeta(path).FirstOrDefault(pair => pair.Entry.GetProperty("deck_id").GetString() == deckId
+            || KeyOf(pair.Entry.GetProperty("code").GetString() ?? "") == deckId);
         return found.Entry.ValueKind == JsonValueKind.Undefined
             ? throw new ArgumentException("the meta file has no deck " + deckId, nameof(deckId))
             : new DeckList(found.Entry, found.Archetype);

@@ -472,6 +472,20 @@ these kinds.
   `MergedHandTargetReplays`). *Rule:* such a card is not a card gap; a play-time hand target would be a mechanic (E list).
 - **Two copies of a card in hand.** The engine lists one play per copy; without the hand position the replayer played the
   other copy and the hand order was wrong from the next state on. It now prefers the copy at the recorded hand position.
+- **An ability proved on a target that survives is not proved on the deck's own line (2026-12-13).** Mastery of N'Zoth
+  (`BE_017t4`, "trigger another friendly minion's Deathrattle twice") was proved on Cruel Dinomancer, which survives. The
+  owner's line plays it on Explosive Sheep, and the owner's log of 2026-12-11 (game 3, turn 11) shows both triggers, then
+  the deaths, then the Sheep's own Deathrattle: three blasts, 6 damage, the 5/5 Dinomancer dead. The engine settled the
+  deaths between the two triggers and stopped at two (N'Zoth at 5/3, the Dinomancer at 1 health), so the loop that equips
+  the Sword stops after one cycle. *Rule:* take a deck's targets from the owner's games, and among them the one that dies
+  to its own effect. *Check:* `league-boarlock-sword-loop` (it fails until the engine is fixed).
+- **A greedy-vs-greedy matrix is not deck strength (2026-12-13).** The matrix of the 62 fully simulatable lists (39,060
+  games) reads 1.4 for Boarlock against Pirate Warrior where the ladder reads 71 for the class, and 99.6 for Pirate
+  Warrior against N'Zoth Rogue where the ladder reads 59. Four of the seven archetypes are combo decks and the greedy
+  policy keeps no piece. *Rule:* before a matrix is read as matchups, each archetype has a policy that can assemble its
+  own line, and the table stands beside HSMonk's page for the archetype (keep rates by card, win rates by class). A guide
+  page is dated before it is used and read on its own page before it is cited: Rock Paper Shotgun's N'Zoth Rogue guide is
+  from 2017, and a search engine's summary of a thread mixes in sentences from other pages.
 
 ## Facts and merging a batch
 
@@ -574,6 +588,8 @@ these kinds.
 
 - **The bind mount is the slow part, not the build (2026-12-13, measured).** In `solostone-dev` an empty build takes 14.7 s and a rebuild after one card file 24 s on the Windows bind mount, and 3.6 s and 13.8 s on the container's Linux volume; a full sync of the tree (2,454 files, 33 MB) takes 3 s. So `bash tools/league/container.sh --fast '<command>'` syncs the tree into `/cache/tree-<id>` on the volume and runs there: a card file changed, the engine rebuilt and that card's proof run is one call of about 20 s; the full suite is about 28 s and stays a background command. The mode stamps the files that changed with the container's clock (MSBuild compares timestamps only, and the host's clock and the container's are not guaranteed to agree) and removes the files the tree no longer lists; the ignored directories (`private/`) and the files a command writes are not on the tree in that mode, so a command that needs them keeps the plain mode. `--head [--with <file>] '<command>'` builds the committed HEAD in `/cache/head-<id>` instead, for a tree another session has half-edited. *Rule:* build, prove and simulate with `--fast`; measure from `--head` when the shared tree does not compile. Check: `tools/league/container.sh`.
 - **A host script that starts `container.sh` must find Git's bash itself (2026-12-13).** `numbers.py` first ran `bash` from Python and got the WSL one in `System32` ("failed to connect to the docker API at unix:///var/run/docker.sock"): Windows resolves `bash` from the PATH before Git's. *Rule:* locate it from `git --exec-path` (`<Git>\bin\bash.exe`), as `numbers.git_bash` does; inside Git Bash `bash` is already the right one. Check: `test_numbers.py`, "on Windows it is Git's bash".
+- **`--fast` rebuilt nothing after an edit (2026-12-13).** The sync extracts the tree with the host's mtimes and then touches the files newer than the last sync; in the worktree the edited source and the last build's dll ended at one timestamp to the nanosecond, so MSBuild saw nothing newer and the old binary ran twice in a row (`--trace-dir` was refused after the simulator that reads it was written). The touch now leaves `bin` and `obj` alone. *Rule:* when an option written a minute ago is refused, compare the mtimes of the source and of the dll before reading the code again.
+- **The container lock was per worktree (2026-12-13).** `git rev-parse --absolute-git-dir` answers `.git/worktrees/<name>` inside a worktree, so two worktrees could build at once. The lock is taken in `--git-common-dir` now.
 
 ## Match logs
 
@@ -610,6 +626,7 @@ result). The store is local only.
   longer matched, so the records were built wrong. Every name hslog knows for a player is masked now
   (`replay_from_log.PlayerNames`, read off `LogParser.player_manager`; there is no `get_player_by_name`). *Rule:* prove a
   trim by rebuilding the record from the trimmed log and comparing it with the stored one.
+- **An Old God's activation in a Power.log does not name its ability by its index (2026-12-13).** The activation is a PLAY block whose entity is the Old God with `SubOption=k`, and the client drops each used ability from the list, so k shifts after every use (2026-12-11 game 6: 0, 1, then 2, 3, 1, 3 for Army, Mastery, Call, Domain, Mastery, Domain). *Rule:* read the ability from what the block creates and triggers (the token entities `BE_017t3` to `BE_017t6`, the TRIGGER blocks with `TriggerKeyword=DEATHRATTLE`, the entity choices), and take the turn from `TAG_CHANGE Entity=GameEntity tag=TURN`. A record's step holds the state before that step's action and after its draws, so a card missing there was removed by the previous step. *Check:* `league-boarlock-line` was written from these logs.
 
 ## Sub-agents and tokens
 

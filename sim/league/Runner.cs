@@ -98,12 +98,15 @@ public static class Runner
     /// <summary>
     /// 打完一局。没打完（回合或动作超限、引擎拒绝、抛异常）不算失败抛出，而是记在 GameResult 里。
     /// check 为真时每一步之后都查一遍不变量，查出来就当作异常。
+    /// traced：每一步做完之后调用一次，给出对局、这一步的动作、第几步和这个动作的写法（做之前记下的），给对局日志用。
     /// </summary>
-    public static GameResult Play(GameSpec spec, IPolicy policy1, IPolicy policy2, Action<Game, PlayerTask, int> afterStep = null, bool check = false) =>
-        Play(NewGame(spec), policy1, policy2, afterStep, check);
+    public static GameResult Play(GameSpec spec, IPolicy policy1, IPolicy policy2, Action<Game, PlayerTask, int> afterStep = null, bool check = false,
+        Action<Game, PlayerTask, int, string> traced = null) =>
+        Play(NewGame(spec), policy1, policy2, afterStep, check, traced);
 
     /// <summary>把一局已经开好的对局打完（proof 里先摆好场面再交给它）。</summary>
-    public static GameResult Play(Game game, IPolicy policy1, IPolicy policy2, Action<Game, PlayerTask, int> afterStep = null, bool check = false)
+    public static GameResult Play(Game game, IPolicy policy1, IPolicy policy2, Action<Game, PlayerTask, int> afterStep = null, bool check = false,
+        Action<Game, PlayerTask, int, string> traced = null)
     {
         int step = 0, turnStart = 0, turn = game.Turn;
         string stalled = null, lastAction = null, doing = null;
@@ -122,7 +125,8 @@ public static class Runner
                 Controller actor = legal[0].Controller;
                 PlayerTask task = (actor == game.Player1 ? policy1 : policy2).Choose(game, actor, legal);
                 if (task == null || !legal.Contains(task)) { stalled = $"the policy named an action that is not legal at step {step}"; break; }
-                string done = Describe(actor.Id, task);     // 做完之后实体的位置就不可靠了，动作要在做之前记
+                // 玩家是几号看 PlayerId：Controller.Id 是实体的号（两个玩家是 3 和 4），2026-12-13 之前的报错里写的都是它。
+                string done = Describe(actor.PlayerId, task, game);     // 做完之后实体的位置就不可靠了，动作要在做之前记
                 doing = done;
                 if (!Act(game, task)) { stalled = $"the engine rejected the chosen action at step {step}: {done}"; break; }
                 step++;
@@ -137,6 +141,7 @@ public static class Runner
                     if (problems.Count != 0) throw new InvalidOperationException($"after step {step}: {string.Join("; ", problems)}");
                 }
                 afterStep?.Invoke(game, task, step);
+                traced?.Invoke(game, task, step, done);
             }
         }
         catch (Exception error)
@@ -161,9 +166,15 @@ public static class Runner
         };
     }
 
-    /// <summary>一个动作的身份：谁的、哪一种、哪张牌或哪个随从、打谁。不用 PlayerTask.ToString()：动作做完之后它可能抛异常。</summary>
-    private static string Describe(int actor, PlayerTask task) =>
-        $"{actor} {task.PlayerTaskType} {task.Source?.Card?.Id ?? "-"} {task.Target?.Card?.Id ?? "-"}";
+    /// <summary>一个动作的身份：谁的、哪一种、哪张牌或哪个随从、打谁；是一个选择（CHOOSE）时，最后多写选中的是哪几张牌
+    /// （发现选了哪张、恩佐斯用了哪个技能、技能打谁），实体号要在动作做之前查。不用 PlayerTask.ToString()：动作做完之后它可能抛异常。</summary>
+    private static string Describe(int actor, PlayerTask task, Game game)
+    {
+        string choice = task is ChooseTask pick
+            ? string.Join("/", pick.Choices.Select(id => game.IdEntityDic.TryGetValue(id, out var entity) ? entity.Card.Id : id.ToString()))
+            : "";
+        return $"{actor} {task.PlayerTaskType} {task.Source?.Card?.Id ?? "-"} {task.Target?.Card?.Id ?? "-"}{(choice.Length == 0 ? "" : " " + choice)}";
+    }
 }
 
 /// <summary>每一步之后都应该成立的事。查出来一条就是引擎错了。</summary>

@@ -8,6 +8,8 @@ using SabberStoneCore.Model;
 //   dotnet run -c Release --project sim/league/LeagueSim.csproj -- [--games N] [--seed S] [--deck ID] [--opponent ID]
 //       [--policy greedy|random] [--opponent-policy ...] [--check] [--verbose] [--log-dir DIR] [--list] [--describe]
 //       [--record-dir DIR] [--replay FILE ...] [--replay-dir DIR] [--replay-report FILE] [--replay-continue] [--cards FILE]
+//       [--first 1|2] [--matrix ID,ID,... --vs ID --shard I/N --out FILE --trace-dir DIR --trace-games N]
+// --first 第一局谁先手（之后逐局轮流）；单独重打某一局时用。--matrix 见下面 Matrix 上的说明。
 // --record-dir 一边打一边把每局写成回放记录（不洗牌开局，随机数才跟重演的一局同流）；
 // --replay / --replay-dir 把记录在引擎里重演一遍，每步之前比可见状态，全部对上退出码才是 0；
 // --replay-continue 对不上不停：一处记一行，照记录把引擎的可见状态校正过来接着比，一份记录报得出每一步自己的差异（见下面 Replay 上的说明）；
@@ -31,9 +33,12 @@ if (options.Cards != null)
 if (options.List)
 {
     foreach (var deck in DeckList.AllFromMetaFile(meta))
-        Console.WriteLine($"{deck.Id}  {deck.Archetype} / {deck.Name}");
+        Console.WriteLine($"{deck.Id}\t{deck.Key}\t{deck.Archetype} / {deck.Name}");
     return 0;
 }
+
+if (options.Matrix.Count != 0)
+    return Matrix(options, meta);
 
 if (options.RecordDir == null && (options.Replays.Count != 0 || options.ReplayDir != null))
     return Replay(options);
@@ -56,7 +61,7 @@ for (int game = 1; game <= options.Games; game++)
 {
     int seed = options.Seed + game - 1;
     // 先手轮流来，内战才公平。
-    var spec = new GameSpec(deck1, deck2, seed, game % 2 == 1 ? 1 : 2);
+    var spec = new GameSpec(deck1, deck2, seed, game % 2 == 1 ? options.First : 3 - options.First);
     if (options.RecordDir != null) spec = spec with { Shuffled = false };
     GameResult result;
     if (options.RecordDir != null)
@@ -105,6 +110,154 @@ Console.WriteLine($"time {clock.Elapsed.TotalSeconds:F1} s, {(results.Count == 0
 foreach (var stalled in results.Where(r => !r.Finished).Take(5))
     Console.WriteLine("NOT FINISHED: " + stalled.Error);
 return finished.Count == results.Count ? 0 : 1;
+
+// --matrix：点名的牌表两两各打 --games 局，一局一行写进 --out（制表符分开），用来看这些牌表现在能不能好好打完。
+// 同一对里两边不换座（先点名的那副永远是一号位），先手逐局轮流，种子逐局加一。策略每一局重新建，种子取自这一局的种子，
+// 所以其中任何一局都能单独重打：--deck <前一副> --opponent <后一副> --seed <那一局的种子> --games 1 --first <那一局的先手>。
+// --vs 只打含这副牌表的对阵；--shard i/n 只打第 i 份（从 0 数），几个进程分同一份清单。没打完的一局也是一行，原因在最后一栏。
+// 点名牌表用 deck_id，或者用牌表代码的键（--list 的第二栏）：环境统计文件里有牌表没有 deck_id。
+// --trace-dir 给对局留日志（一行一个动作：第几步、第几回合、谁做了什么、做完之后双方看得见的状态），用来核对模拟得对不对。
+// 每对牌表的前 --trace-games 局（默认 3）和每一局没打完的都写，文件名是「两个键-种子-先手.log」，写在 tsv 的最后一栏。
+static int Matrix(CommandLine options, string meta)
+{
+    string[] names = options.Matrix.SelectMany(list => list.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)).Distinct().ToArray();
+    var all = DeckList.AllFromMetaFile(meta);
+    var decks = new List<DeckList>();
+    foreach (string name in names)
+    {
+        DeckList deck = all.FirstOrDefault(candidate => candidate.Id == name || candidate.Key == name);
+        if (deck == null) { Console.Error.WriteLine("the meta file has no deck " + name); return 2; }
+        decks.Add(deck);
+    }
+    DeckList anchor = null;
+    if (options.Vs != null)
+    {
+        anchor = decks.FirstOrDefault(deck => deck.Id == options.Vs || deck.Key == options.Vs);
+        if (anchor == null) { Console.Error.WriteLine("--vs names a deck that is not in --matrix"); return 2; }
+    }
+    int shardIndex = 0, shardOf = 1;
+    if (options.Shard != null)
+    {
+        string[] parts = options.Shard.Split('/');
+        if (parts.Length != 2 || !int.TryParse(parts[0], out shardIndex) || !int.TryParse(parts[1], out shardOf)
+            || shardOf < 1 || shardIndex < 0 || shardIndex >= shardOf)
+        {
+            Console.Error.WriteLine("--shard is i/n with 0 <= i < n");
+            return 2;
+        }
+    }
+    string opponentPolicy = options.OpponentPolicy ?? options.Policy;
+    var pairs = new List<(DeckList A, DeckList B)>();
+    for (int i = 0; i < decks.Count; i++)
+        for (int j = i; j < decks.Count; j++)
+            if (anchor == null || decks[i] == anchor || decks[j] == anchor) pairs.Add((decks[i], decks[j]));
+
+    bool toStdout = options.Out == null || options.Out == "-";
+    var rows = toStdout ? Console.Out : new StreamWriter(options.Out);
+    TextWriter summary = toStdout ? Console.Error : Console.Out;
+    rows.WriteLine("key1\tkey2\tdeck1\tdeck2\tarchetype1\tarchetype2\tseed\tfirst\twinner\ttied\tfinished\tturns\tactions\thealth1\thealth2\terror\ttrace");
+    if (options.TraceDir != null) Directory.CreateDirectory(options.TraceDir);
+    var perPair = new Dictionary<string, int[]>();
+    var unfinished = new Dictionary<string, int>();
+    int played = 0, finishedGames = 0, mine = 0;
+    var clock = Stopwatch.StartNew();
+    for (int p = 0; p < pairs.Count; p++)
+    {
+        if (p % shardOf != shardIndex) continue;
+        var (a, b) = pairs[p];
+        mine++;
+        for (int game = 1; game <= options.Games; game++)
+        {
+            int seed = options.Seed + game - 1;
+            int first = game % 2 == 1 ? 1 : 2;
+            var lines = new List<string>();
+            GameResult result = Runner.Play(new GameSpec(a, b, seed, first),
+                Policies.Create(options.Policy, seed * 7919 + 1), Policies.Create(opponentPolicy, seed * 7919 + 2), check: options.Check,
+                traced: options.TraceDir == null ? null : (g, task, step, done) => lines.Add($"{step}\t{g.Turn}\t{done}\t{Seen(g)}"));
+            string trace = "";
+            if (options.TraceDir != null && (game <= options.TraceGames || !result.Finished))
+            {
+                trace = $"{a.Key}-{b.Key}-{seed}-{first}.log";
+                File.WriteAllLines(Path.Combine(options.TraceDir, trace), new[] {
+                    $"# key1 {a.Key} {a.Id} {a.Archetype} / {a.Name}",
+                    $"# key2 {b.Key} {b.Id} {b.Archetype} / {b.Name}",
+                    $"# seed {seed}, first player {first}, policies {options.Policy} vs {opponentPolicy}{(options.Check ? ", invariants checked" : "")}",
+                    "# step, turn, action (player, kind, source card, target card, and for a choice the cards chosen), then each side as seen after it:"
+                        + " health/armor/attack, mana left/crystals, hand, deck, secrets, weapon, board (card attack/health; t taunt, f frozen, z exhausted)",
+                }.Concat(lines).Concat(new[] {
+                    $"# result: {(result.Finished ? "finished" : "NOT FINISHED")}, winner {result.Winner}, tied {result.Tied}, turns {result.Turns},"
+                        + $" actions {result.Actions}{(result.Error == null ? "" : "; " + result.Error)}",
+                }));
+            }
+            played++;
+            string key = a.Key + " vs " + b.Key;
+            int[] counts = perPair.TryGetValue(key, out int[] found) ? found : perPair[key] = new int[7];
+            // 局数、打完、一号位赢、二号位赢、平、回合合计、动作合计
+            counts[0]++;
+            if (result.Finished) { finishedGames++; counts[1]++; }
+            if (result.Finished && result.Winner == 1) counts[2]++;
+            if (result.Finished && result.Winner == 2) counts[3]++;
+            if (result.Tied) counts[4]++;
+            counts[5] += result.Turns;
+            counts[6] += result.Actions;
+            if (!result.Finished)
+            {
+                string kind = Kind(result.Error);
+                unfinished[kind] = unfinished.GetValueOrDefault(kind) + 1;
+            }
+            rows.WriteLine(string.Join('\t', a.Key, b.Key, a.Id, b.Id, a.Archetype, b.Archetype, seed, first, result.Winner, result.Tied ? 1 : 0,
+                result.Finished ? 1 : 0, result.Turns, result.Actions, result.Hero1Health, result.Hero2Health,
+                (result.Error ?? "").Replace('\n', ' ').Replace('\r', ' ').Replace('\t', ' '), trace));
+        }
+    }
+    clock.Stop();
+    rows.Flush();
+    if (!toStdout) rows.Dispose();
+    summary.WriteLine($"matrix: {decks.Count} decks, {pairs.Count} pairs ({mine} in this shard), {options.Games} games per pair,"
+        + $" seeds {options.Seed}..{options.Seed + options.Games - 1}; policies {options.Policy} vs {opponentPolicy}");
+    foreach (var deck in decks)
+        summary.WriteLine($"  deck {deck.Key} {deck.Id} {deck.Archetype} / {deck.Name}");
+    summary.WriteLine($"games {played}, finished {finishedGames}, not finished {played - finishedGames}; time {clock.Elapsed.TotalSeconds:F1} s,"
+        + $" {(played == 0 ? 0 : clock.Elapsed.TotalMilliseconds / played):F1} ms per game{(options.Check ? ", invariants checked after every action" : "")}");
+    foreach (var pair in perPair.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+    {
+        int[] c = pair.Value;
+        // 对阵多的时候只列有没打完的对阵，全列太长。
+        if (perPair.Count > 100 && c[1] == c[0]) continue;
+        summary.WriteLine($"  {pair.Key}: {c[0]} games, finished {c[1]}, seat 1 won {c[2]}, seat 2 won {c[3]}, tied {c[4]},"
+            + $" turns avg {(c[0] == 0 ? 0 : (double)c[5] / c[0]):F1}, actions avg {(c[0] == 0 ? 0 : (double)c[6] / c[0]):F0}");
+    }
+    foreach (var group in unfinished.OrderByDescending(group => group.Value).Take(60))
+        summary.WriteLine($"NOT FINISHED x{group.Value}: {group.Key}");
+    return played != 0 && finishedGames == played ? 0 : 1;
+}
+
+/// <summary>对局日志里一行写完的双方可见状态：血量/护甲/攻击、剩的法力/水晶、手牌和牌库的张数、奥秘数、武器，然后是战场。</summary>
+static string Seen(Game game)
+{
+    var text = new StringBuilder();
+    foreach (var side in new[] { game.Player1, game.Player2 })
+    {
+        text.Append('P').Append(side.PlayerId).Append(' ').Append(side.Hero.Health).Append('/').Append(side.Hero.Armor).Append('/').Append(side.Hero.AttackDamage)
+            .Append(" m").Append(side.RemainingMana).Append('/').Append(side.BaseMana)
+            .Append(" h").Append(side.HandZone.Count).Append(" d").Append(side.DeckZone.Count)
+            .Append(" s").Append(side.SecretZone.Count).Append(" w").Append(side.Hero.Weapon?.Card.Id ?? "-").Append(" [");
+        foreach (var minion in side.BoardZone)
+            text.Append(minion.Card.Id).Append(' ').Append(minion.AttackDamage).Append('/').Append(minion.Health)
+                .Append(minion.HasTaunt ? "t" : "").Append(minion.IsFrozen ? "f" : "").Append(minion.IsExhausted ? "z" : "").Append("; ");
+        text.Append("]  ");
+    }
+    return text.ToString();
+}
+
+// 没打完的原因归成一类：取第一行、去掉括号里的回合和动作，数字换成 #，同一类的问题数在一起。
+static string Kind(string error)
+{
+    string first = (error ?? "").Split('\n')[0];
+    int at = first.IndexOf(" (turn", StringComparison.Ordinal);
+    if (at > 0) first = first[..at];
+    return System.Text.RegularExpressions.Regex.Replace(first, @"\d+", "#");
+}
 
 static string Describe(DeckList deck)
 {
