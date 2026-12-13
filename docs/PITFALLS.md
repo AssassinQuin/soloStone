@@ -312,6 +312,28 @@ these kinds.
   read the power from `task.Source ?? task.Controller.Hero.HeroPower`, as `sim/league/RecordedGame.cs` does. The same run showed
   that a hero card and a swapping power need no change in `Runner`, the greedy policy or the invariants. Check: `card-WW_0700`.
 
+- **`SetHand` changes the top of the deck (2026-12-13).** `LeagueCardsProof.SetHand` moves the cards the opening deal put in the hand
+  to the bottom of the deck, so after a proof sets a hand the top card is not the first card of the list given to `MechanicProof.Deck`:
+  Sphere of Sapience was offered a Wisp where the proof expected a Raptor. *Rule:* read the top card and the one under it from
+  `DeckZone` after the arrangement, keep the entities and assert on entity ids; the list order is only what the deal sees. Check:
+  `card-SCH_259`.
+- **A proof cannot act for the player whose turn it is not (2026-12-13).** `Controller.Options` of the inactive player has no play, so
+  `MechanicProof.Play` stops with "legal play missing". *Rule:* arm each player inside their own turn: arm the first, end it, arm the
+  second. Check: `card-SCH_259`.
+- **The start of a turn waits for a choice, and the stage says what has not run (2026-12-13).** `Game.MainStartTriggers` runs in two
+  stages (the objectives, then the "start of turn" triggers) and `Game.TurnStartWaiting` records where a pending choice stopped it;
+  the answer resumes there, so the turn's draw waits and nothing runs twice. A proof that sets the stage back to the objectives by
+  hand gets the triggers again, which is right: that stage means they have not run. No card poses a choice in an objective's tick (the
+  ten declared objectives do not), so that stage is reached by hand only. *Rule:* a card poses a start-of-turn choice with a
+  suspendable recipe in its trigger (`SuspendableTask` + `DiscoverThenContinueTask`) and nothing else. Check: `turn-start-choice`.
+- **An objective's tick draws into its owner's hand (2026-12-13).** Famine (`BE_090t1`, the sample objective) draws five cards for its
+  owner on each tick, and the turn's own draw comes after the choice, so a hand count taken before the turn starts is wrong by five.
+  *Rule:* capture the count while the choice is pending and compare after the answer. Check: `turn-start-choice`.
+- **Engine code names card ids (measured 2026-12-13).** Outside the card definitions the engine names a card id 1456 times on 1181
+  lines (256 of them `==` or `case` branches). *Rule:* a card tells the engine what it is through a declaration in its own file; the
+  `engine-ids` proof holds the count at 1456, a new site fails it, and a cleanup lowers the number in the proof and says so in the
+  commit. The classification and the order of work are in the tracker's G list. Check: `engine-ids`.
+
 ## Simulation
 
 - **A policy with no idle guard replays a card that changes nothing.** The greedy policy scored every playable card

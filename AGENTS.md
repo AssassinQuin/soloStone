@@ -70,6 +70,10 @@ you touch the league work, and update its section 2 before you finish.
 - When a card asks a question many cards ask (which minions effects can see, which is left-most), use the engine's shared
   helper (`BoardZone.Interactable` and its `Any`/`Count`/`First`/`LastInteractable` forms), not a loop of its own. If no
   helper exists and the same check is written out in several cards, add one helper and move them onto it.
+- Engine code outside a card's own definition never names a card id: a card declares what it is in its own file (`card.<Property>`, a tag,
+  `Rules.Declare`), and a rule only one card has is a declared mechanic (`Actions/<Mechanic>Rules.cs`). The `engine-ids` proof holds the
+  count of named ids at 1456 (2026-12-13): a new site fails it; a cleanup lowers the number and says so in the commit. The classification
+  is in the tracker's G list.
 
 ## Pitfalls
 
@@ -208,6 +212,12 @@ that covers your task before you start. Step on something new: add it there in t
   `task.Source ?? task.Controller.Hero.HeroPower`. Check: `card-WW_0700`.
 - The coverage gauge skips Zilliax's cosmetic pieces (`TOY_330t5` to `TOY_330t12`, `DeckbuildingRules.IsZilliaxArt`): they never
   enter a game. A count of cards without behaviour comes from the gauge, not from adding up batch reports (44 reported, 38 measured).
+- `SetHand` moves the dealt cards to the deck's bottom: read the top card from `DeckZone` after arranging and assert on entity ids.
+  Check: `card-SCH_259`.
+- A proof arms a player only inside that player's turn. Check: `card-SCH_259`.
+- The start of a turn waits for a choice and resumes from the stage it stopped in (`Game.TurnStartWaiting`); a start-of-turn choice is
+  a suspendable recipe in the trigger. No card poses a choice in an objective's tick, so that stage is reached by hand only.
+  Check: `turn-start-choice`.
 ## Commits
 
 - Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.

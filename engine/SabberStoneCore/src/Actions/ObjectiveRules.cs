@@ -21,7 +21,7 @@ namespace SabberStoneCore.Actions
             internal ISimpleTask Effect;
         }
         private static readonly Dictionary<int, Definition> Definitions = new Dictionary<int, Definition>();
-        public static bool IsInternalTag(GameTag tag) => (int)tag >= 32900 && (int)tag <= 32902;
+        public static bool IsInternalTag(GameTag tag) => (int)tag >= 32900 && (int)tag <= 32901;
         public static bool IsObjective(IPlayable card) => card is Spell && Definitions.ContainsKey(card.Card.AssetId);
         public static bool IsActive(IPlayable card) => IsObjective(card) && card.Zone == card.Controller.SecretZone;
         public static int CompletedRituals(Controller owner) => owner[ObjectiveState.CompletedRituals];
@@ -93,21 +93,13 @@ namespace SabberStoneCore.Actions
             {
                 if (Definitions[actor.Card.AssetId].OwnerEnd) continue;
                 Tick(actor);
-                if (owner.Game.Resolution.HasSuspendedEffect)
-                {
-                    owner.Game[ObjectiveState.PendingStart] = 1;
-                    return false;
-                }
+                // A choice a tick leaves pending stops the start of the turn (Actions.TurnStartChoiceRules);
+                // the answer runs this again, and Tick skips the actors that already ticked.
+                if (owner.Game.Resolution.HasSuspendedEffect) return false;
                 owner.Game.DeathProcessingAndAuraUpdate();
                 if (owner.Game.State == State.COMPLETE) return false;
             }
             return true;
-        }
-        internal static void Resume(Game game)
-        {
-            if (game[ObjectiveState.PendingStart] == 0 || game.Resolution.HasSuspendedEffect || game.State == State.COMPLETE) return;
-            game[ObjectiveState.PendingStart] = 0;
-            game.MainStartTriggers();
         }
     }
 }

@@ -30,6 +30,7 @@ internal static class RenoLoneRangerProof
         NatureBullet();
         ShadowBullet();
         FelBullet();
+        RefreshedInTheSameTurn();
         HandcannonLeftInPlace();
         Smoke();
     }
@@ -161,6 +162,29 @@ internal static class RenoLoneRangerProof
         Check(foe.Hero.Damage == 2, "Fel Bullet deals 2 to the target");
         Check(player.HandZone.Count == hand + 1 && player.DeckZone.Count == deck - 1,
             $"Fel Bullet draws a card: hand {hand} to {player.HandZone.Count}, deck {deck} to {player.DeckZone.Count}");
+    }
+
+    // 一回合里用两次：第二次是因为技能被刷新（「刷新你的英雄技能」那类效果把用过的技能重新点亮，这里照引擎里的做法直接点亮），
+    // 不是换了一颗子弹。同一个回合里始终是同一颗，回合结束才换。刷新的来源（猎人任务线的塔维什 SW_322t4「本局中你每施放一个
+    // 法术就刷新你的英雄技能」）不在对手池里，引擎里也没有它的行为，所以这里只钉「刷新之后」的样子。
+    private static void RefreshedInTheSameTurn()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        MechanicProof.HeroPower(player, Frost);
+        MechanicProof.Mana(player, 10);
+        var foe = Use(player).Foe;
+        string fired = player.Hero.HeroPower.Card.Id;
+        Check(fired == Frost && !player.Options().Any(t => t.PlayerTaskType == PlayerTaskType.HERO_POWER),
+            "after one use the bullet is spent for the turn");
+        player.Hero.HeroPower.IsExhausted = false;
+        MechanicProof.Mana(player, 10);
+        Use(player);
+        Check(foe.Hero.Damage == 4 && player.Hero[GameTag.ARMOR] == 8, $"the refreshed bullet fires again: damage {foe.Hero.Damage}, armor {player.Hero[GameTag.ARMOR]}");
+        Check(player.Hero.HeroPower.Card.Id == Frost, "it is still the same bullet: a refresh does not swap");
+        MechanicProof.EndTurn(player);
+        Check(player.Hero.HeroPower.Card.Id != Frost && Bullets.Contains(player.Hero.HeroPower.Card.Id),
+            "the swap comes at the end of the turn");
     }
 
     // 手枪自己没有效果可点；留在技能位上过了一回合，回合结束时换上一颗子弹。

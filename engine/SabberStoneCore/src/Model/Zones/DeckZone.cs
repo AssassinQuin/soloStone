@@ -193,6 +193,15 @@ namespace SabberStoneCore.Model.Zones
             Add(entity);
         }
 
+		/// <summary>Move a card to the far end of the draw order, without shuffling.</summary>
+		public void PutOnBottom(IPlayable entity)
+		{
+			if (entity.Controller != Controller) throw new ZoneException("Can't add an opponent's entity to own Zones");
+			if (entity.Zone != this && IsFull) throw new ZoneException("The deck is full.");
+			entity.Zone?.Remove(entity);
+			Add(entity, 0);
+		}
+
         public void AddAtRandomPosition(IPlayable entity)
 		{
 			Game.Facts.RequireShuffle();

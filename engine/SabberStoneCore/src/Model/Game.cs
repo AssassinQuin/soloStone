@@ -1168,16 +1168,29 @@ namespace SabberStoneCore.Model
 		/// </summary>
 		public void MainStartTriggers()
 		{
-            if (!Actions.ObjectiveRules.Start(CurrentPlayer)) return;
-			Actions.HandTimelineRules.ControllerStart(CurrentPlayer);
-			//CurrentPlayer.TurnStart = true;
+			// The start of a turn runs in stages (Actions.TurnStartChoiceRules): the objectives, then the "start of turn"
+			// triggers, then the deaths; the turn's draw comes after them. A pending choice stops the sequence in the
+			// stage it reached and the answer goes on from that stage, so the draw waits for the choice.
+			if (TurnStartWaiting < Actions.TurnStartChoiceRules.Triggers)
+			{
+				if (!Actions.ObjectiveRules.Start(CurrentPlayer))
+				{
+					TurnStartGoesOn(Actions.TurnStartChoiceRules.Objectives);
+					return;
+				}
+				if (!TurnStartGoesOn(Actions.TurnStartChoiceRules.Objectives)) return;
 
-			//Game.TaskQueue.StartEvent();
-			Actions.DormantRules.TickControllerStart(CurrentPlayer);
-			foreach (Minion minion in CurrentPlayer.BoardZone.GetSpan())
-                if (!Actions.DormantRules.HasState(minion)) minion.TickDormant();
-			TriggerManager.OnTurnStartTrigger(CurrentPlayer);
-			ProcessTasks();
+				Actions.HandTimelineRules.ControllerStart(CurrentPlayer);
+				//CurrentPlayer.TurnStart = true;
+
+				//Game.TaskQueue.StartEvent();
+				Actions.DormantRules.TickControllerStart(CurrentPlayer);
+				foreach (Minion minion in CurrentPlayer.BoardZone.GetSpan())
+					if (!Actions.DormantRules.HasState(minion)) minion.TickDormant();
+				TriggerManager.OnTurnStartTrigger(CurrentPlayer);
+				ProcessTasks();
+				if (!TurnStartGoesOn(Actions.TurnStartChoiceRules.Triggers)) return;
+			}
 
 			if (History)
 				PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, CurrentPlayer.Id, "", 8, 0, effectIndex: -1));
@@ -1186,11 +1199,37 @@ namespace SabberStoneCore.Model
 			//Game.TaskQueue.EndEvent();
 			if (History)
 				PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
+			if (!TurnStartGoesOn(Actions.TurnStartChoiceRules.Triggers)) return;
 
 			// set next step
 			//NextStep = Step.MAIN_RESOURCE;
+			TurnStartWaiting = 0;
 			NextStep = Step.MAIN_START;
 		}
+
+		// A choice pending in the start of the turn: record the stage it stopped the sequence in (Actions.TurnStartChoiceRules).
+		private bool TurnStartGoesOn(int stopped)
+		{
+			if (!Resolution.HasSuspendedEffect) return true;
+			TurnStartWaiting = stopped;
+			return false;
+		}
+
+		/// <summary>The stage of the start of the turn a pending choice stopped the sequence in; 0 when it is not waiting.</summary>
+		internal int TurnStartWaiting
+		{
+			get => this[Actions.TurnStartChoiceRules.Waiting];
+			set => this[Actions.TurnStartChoiceRules.Waiting] = value;
+		}
+
+		/// <summary>Called after an answer: goes on with the start of the turn from the stage the choice stopped it in.</summary>
+		internal void ResumeTurnStart()
+		{
+			if (TurnStartWaiting == 0 || Step != Step.MAIN_START_TRIGGERS || Resolution.HasSuspendedEffect ||
+				State == State.COMPLETE) return;
+			MainStartTriggers();
+		}
+
 
 		/// <summary>
 		/// Part of the state machine.

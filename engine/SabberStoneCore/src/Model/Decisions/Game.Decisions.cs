@@ -145,7 +145,7 @@ namespace SabberStoneCore.Model
                 Actions.AutoPlayRules.CompleteTurn(this);
                 CheckDeadHeroes();
                 SettleTerminalState();
-                Actions.ObjectiveRules.Resume(this);
+                ResumeTurnStart();
                 RefreshHistoryDisplays();
                 if (_snapshotOperationDepth == 0)
                 {

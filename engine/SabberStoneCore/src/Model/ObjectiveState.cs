@@ -6,6 +6,5 @@ namespace SabberStoneCore.Model.Objectives
     {
         public const GameTag LastTick = (GameTag)32900;
         public const GameTag CompletedRituals = (GameTag)32901;
-        internal const GameTag PendingStart = (GameTag)32902;
     }
 }
