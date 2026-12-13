@@ -53,9 +53,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
             OldGodRules.Branch("engine/old-god/nzoth/mastery/v1",3,
                 OtherTarget(true),OldGodRules.Power((g,c,s,t,stack) => {
                     var target = stack.Playables.LastOrDefault();
-                    for (int i = 0; i < 2 && target?.Zone == c.BoardZone && !((Minion)target).IsDead; i++) {
+                    // 两次触发都做完才结算死亡（负责人的对局 2026-12-11 第 3、1 局的日志）：自爆绵羊被自己第一下炸到 0 血以下，
+                    // 第二次触发照样做，死亡结算时它自己的亡语是第三下。中间不结算，所以也不按「已经死了」跳过第二次，它还在场上。
+                    for (int i = 0; i < 2 && target?.Zone == c.BoardZone; i++) {
                         new ActivateDeathrattleTask(EntityType.TARGET).Process(g,c,g.IdEntityDic[stack.Number2],target);
-                        g.ProcessTasks(); g.DeathProcessingAndAuraUpdate();
+                        g.ProcessTasks();
                     }
                 },targeted:true)));
         private static SelectEntityThenContinueTask OtherTarget(bool deathrattle = false) => new SelectEntityThenContinueTask(
