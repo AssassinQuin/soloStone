@@ -389,6 +389,16 @@ these kinds.
   "Gain an empty Mana Crystal" adds nothing (`ChangeManaCrystal` stops at the cap); the expectation had 21. And after Reno the power
   in the slot is the turn's bullet (`WW_0700p3`), not the Handcannon. *Rule:* an expectation after a gain or a hero card is worked out
   from the state at that moment, or asserts the change ("not the previous one"). Check: `mana-cap`.
+- **A multi-class card answers `Class == INVALID` (2026-12-13).** The card table gives the StarCraft cards no `CLASS` tag and a
+  `MULTIPLE_CLASSES` value (tag 476) instead: Zergling, Nydus Worm and Spawning Pool carry 8453, Photon Cannon 106. A proof that asserts
+  `Class == NEUTRAL` or `Class == MAGE` on such a card fails, and so does a property over what a pool produced: Evocation's "every card
+  is a Mage spell" was checked with `Class == MAGE` and did not know the Mage/Warlock spell `JAM_031`; it failed the day fourteen new
+  cards moved the pool's random picks. Two more follow from the tag: the live Death Knight pool takes every card a Death Knight deck may
+  run (`CardClassRules.IsAllowedInDeck`), so the Zerg cards are in it and `league-facts` skips that pool with the same predicate; and
+  `EffectContext.Controller` is internal, so a task that needs the controller is a `CustomTask` that builds
+  `new EffectContext(g, c.Id, s.Id, null, k)`. *Rule:* assert the tag value for a multi-class card, and ask
+  `CardClassRules.IsAllowedInDeck(card, class)` wherever "is a X card" is the property. Check: `card-SC_010`, `card-SC_753`,
+  `league-facts`, `league-mage` ("every card is a Mage spell").
 
 ## Simulation
 
@@ -486,6 +496,16 @@ these kinds.
   own line, and the table stands beside HSMonk's page for the archetype (keep rates by card, win rates by class). A guide
   page is dated before it is used and read on its own page before it is cited: Rock Paper Shotgun's N'Zoth Rogue guide is
   from 2017, and a search engine's summary of a thread mixes in sentences from other pages.
+- **The invariant did not know a dead minion that waits for a choice (until 2026-12-13).** The mage smoke's seed 38 stopped
+  with `player 1 keeps RLK_547 on the board at 0 health` after `PLAY_CARD RLK_025 RLK_547`: the mage had discovered the Death
+  Knight spell Frost Strike with Prismatic Elemental and cast it at its own 3-health minion. Frost Strike deals its damage,
+  then opens the discover before the death cleanup (retail order, `Sets/CORE/DeathKnight/FrostStrike.cs`), so the minion sits
+  on the board flagged to be destroyed while the choice is open. The invariant accepted only an effect suspended in
+  `Resolution`; this wait is a `Controller.Choice`. The path had never run in a smoke game: fourteen new cards moved the
+  "spell from any class" pool, and the same seed discovered Frost Strike for the first time. *Rule:* before changing a card
+  for "keeps … on the board at 0 health", print the target's zone, `ToBeDestroyed`, `Resolution.HasSuspendedEffect` and the
+  pending offers after the play; a flagged minion with an open choice is a legal wait (`Runner.Invariants` accepts both
+  kinds now). Check: `runner-invariant`.
 
 ## Facts and merging a batch
 
@@ -588,7 +608,19 @@ these kinds.
 
 - **The bind mount is the slow part, not the build (2026-12-13, measured).** In `solostone-dev` an empty build takes 14.7 s and a rebuild after one card file 24 s on the Windows bind mount, and 3.6 s and 13.8 s on the container's Linux volume; a full sync of the tree (2,454 files, 33 MB) takes 3 s. So `bash tools/league/container.sh --fast '<command>'` syncs the tree into `/cache/tree-<id>` on the volume and runs there: a card file changed, the engine rebuilt and that card's proof run is one call of about 20 s; the full suite is about 28 s and stays a background command. The mode stamps the files that changed with the container's clock (MSBuild compares timestamps only, and the host's clock and the container's are not guaranteed to agree) and removes the files the tree no longer lists; the ignored directories (`private/`) and the files a command writes are not on the tree in that mode, so a command that needs them keeps the plain mode. `--head [--with <file>] '<command>'` builds the committed HEAD in `/cache/head-<id>` instead, for a tree another session has half-edited. *Rule:* build, prove and simulate with `--fast`; measure from `--head` when the shared tree does not compile. Check: `tools/league/container.sh`.
 - **A host script that starts `container.sh` must find Git's bash itself (2026-12-13).** `numbers.py` first ran `bash` from Python and got the WSL one in `System32` ("failed to connect to the docker API at unix:///var/run/docker.sock"): Windows resolves `bash` from the PATH before Git's. *Rule:* locate it from `git --exec-path` (`<Git>\bin\bash.exe`), as `numbers.git_bash` does; inside Git Bash `bash` is already the right one. Check: `test_numbers.py`, "on Windows it is Git's bash".
-- **`--fast` rebuilt nothing after an edit (2026-12-13).** The sync extracts the tree with the host's mtimes and then touches the files newer than the last sync; in the worktree the edited source and the last build's dll ended at one timestamp to the nanosecond, so MSBuild saw nothing newer and the old binary ran twice in a row (`--trace-dir` was refused after the simulator that reads it was written). The touch now leaves `bin` and `obj` alone. *Rule:* when an option written a minute ago is refused, compare the mtimes of the source and of the dll before reading the code again.
+- **`--fast` touched the build outputs together with the changed files (until 2026-12-13).** The sync looked for "newer than the previous
+  sync" with a `find` over the whole volume directory, so the `bin/` and `obj/` files the last build had written (124 that day) were in
+  the set, and `touch` gives every operand of one call the same timestamp: the proof assembly came out stamped like the proof sources
+  changed in that round, MSBuild saw no input newer than its output and skipped the compile, and the runner answered `FAIL no league
+  proof is named card-BT_025` after seven seconds (the dll still held `RazorscaleProof` and none of the five new classes). It shows only
+  after a round whose build succeeded and whose next round changes files that already exist: a new file changes the compile list and
+  compiles anyway, and a failed build leaves the old output behind. *Rule:* `--fast` touches only the files of the tree list that are
+  newer than the previous sync; the outputs keep the time the build gave them (a round that finishes in seven seconds after a change
+  compiled nothing). The first fix stopped before the user's command and the call printed nothing with exit code 0: `xargs` appends its
+  arguments after the fixed ones, so `xargs … find -type f …` put the starting points after the expression and the sync died under
+  `set -euo pipefail`, while the caller's `grep | cut | head` reported its last stage. Begin a test of the sync with `echo reached`; end a
+  step that may fail on a vanished file with `|| true`. Check: the `--fast` block of `tools/league/container.sh`; a source changed after a
+  successful build is recompiled (2026-12-13: sources 09:22:49, engine dll 09:22:58, proof dll 09:23:01). The same failure was met once more from a worktree that day (`--trace-dir` was refused twice in a row after the simulator that reads it was written: the source and the last build's dll at one timestamp to the nanosecond); its first fix pruned `bin` and `obj`, the tree list is the better one. *Rule:* when an option written a minute ago is refused, compare the mtimes of the source and of the dll before reading the code again.
 - **The container lock was per worktree (2026-12-13).** `git rev-parse --absolute-git-dir` answers `.git/worktrees/<name>` inside a worktree, so two worktrees could build at once. The lock is taken in `--git-common-dir` now.
 
 ## Match logs

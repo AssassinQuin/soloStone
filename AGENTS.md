@@ -83,6 +83,11 @@ you touch the league work, and update the table in 2.1 before you finish; 2.3 is
 - A Choose One card declares its option cards in its own file: `card.ChooseOne = true; card.ChooseOneOptions = new[] { "<option>", … }`
   in the order of its text (the loader reads the declaration before the table left to upstream cards). "Set your maximum Mana to N" is
   `Generic.SetMaxMana(controller, n)`. Check: `choose-one-options`, `mana-cap`.
+- A card of a family the card table has no tag for (the StarCraft factions Zerg, Protoss, Terran; the Librams) declares it in its own file:
+  `FamilyRules.Declare(card, CardFamily.Protoss)`, tokens included, and engine code asks `FamilyRules.Is`. A reduction for a family is
+  `FamilyRules.CostLess(family, amount, cardType?, zone)` on an enchantment attached to the controller
+  (`AddEnchantmentTask("<id>e", EntityType.CONTROLLER)`), removed by `FamilyRules.RemovedWhenPlayed(family, cardType?)` when the next
+  such card is played; "this turn" is the enchantment's `TAG_ONE_TURN_EFFECT`. Check: `family`.
 - Engine code outside a card's own definition never names a card id: a card declares what it is in its own file (`card.<Property>`, a tag,
   `Rules.Declare`), and a rule only one card has is a declared mechanic (`Actions/<Mechanic>Rules.cs`). The `engine-ids` proof holds the
   count of named ids at 1456 (2026-12-13): a new site fails it; a cleanup lowers the number and says so in the commit. The classification
@@ -154,6 +159,11 @@ that covers your task before you start. Step on something new: add it there in t
   engine lists but that changes nothing, or a minion at zero health that the engine does not treat as dead, is the
   card's fault: fix it in `Sets/League/` and pin it with a direct scenario. Do not bisect the smoke deck, and do not
   change the policy or the engine.
+- The invariant the `Runner` checks after each step accepts two kinds of wait for a minion at zero health that is flagged
+  to be destroyed: an effect suspended in `Resolution`, and an open choice (`Controller.Choice`). Frost Strike `RLK_025`
+  opens its discover before the death cleanup (retail order), so the dead minion stays on the board until the answer. Before
+  changing a card for "keeps … on the board at 0 health", print the target's `ToBeDestroyed` and the pending offers. Check:
+  `runner-invariant`.
 - Never call `PlayerTask.ToString()` after the action was processed: it throws once the source has left its zone.
   Describe an action before it runs.
 - A deck list with a deck-building card carries the sideboard the meta file records (`DeckList.Sideboards`); without
@@ -205,6 +215,14 @@ that covers your task before you start. Step on something new: add it there in t
 - A build or a proof run does not fit in one ctx call: measured on 2026-12-13, `mcp__context-compress__execute` stops after 30 seconds
   whatever `timeout` it is given. Start those as a background command and read its output when it finishes. With `container.sh --fast` one rebuild with one card's proof fits a call (about 20 s); the full suite (about 28 s) stays one.
 - A host script that starts `tools/league/container.sh` finds Git's bash itself (`numbers.git_bash`): the `bash` Windows resolves from Python is the WSL one, which has no docker. Check: `test_numbers.py`.
+- `container.sh --fast` touches only the tree's own files that changed: a `find` over the whole volume directory stamps `bin/` and `obj/`
+  from the last build with the same timestamp as the changed sources, MSBuild skips the compile and the runner reports
+  `no league proof is named card-<ID>` after seven seconds. A container call that prints nothing with exit code 0 stopped in the sync
+  (`set -euo pipefail`): begin a test of the sync with `echo reached`. Check: the `--fast` block of `tools/league/container.sh`.
+- A multi-class card answers `Class == INVALID` and carries `MULTIPLE_CLASSES` (476; the StarCraft cards have no `CLASS` tag): assert the
+  tag value, and ask `CardClassRules.IsAllowedInDeck(card, class)` wherever "is a X card" is a property, over pool output too. The live
+  Death Knight pool holds every card a Death Knight deck may run, Zerg cards included. `EffectContext.Controller` is internal: a task
+  that needs it is a `CustomTask` that builds its own context. Check: `card-SC_010`, `league-facts`, `league-mage`.
 - A proof reads `Power.Aura` through `IAura`: `Type` and `EnchantmentCard` are on `Aura`, so cast first. Four CS1061 in a card proof
   stopped the E13 build.
 - A summoned minion gets its own stats before the summon, not after it: a 0/0 in play is dead to any death settlement a summon trigger
@@ -274,7 +292,7 @@ that covers your task before you start. Step on something new: add it there in t
   template literals and search the file for `\u` escapes afterwards.
 - An ability is proved on the targets the owner's own games use, among them the one that dies to its own effect: Mastery of
   N'Zoth on Explosive Sheep is three blasts in the owner's log and two in the engine, so the loop that equips the Sword
-  stops after one cycle. Check: `league-boarlock-sword-loop` (it fails until the engine is fixed).
+  stops after one cycle (until 2026-12-13). Check: `league-boarlock-sword-loop`.
 - A greedy-vs-greedy matrix is not deck strength (Boarlock reads 1.4 against Pirate Warrior where the ladder reads 71 for
   the class): four of the seven fully simulatable archetypes are combo decks and the greedy policy keeps no piece. Each
   archetype needs a policy that can assemble its own line; a matchup table stands beside HSMonk's page for the archetype,
@@ -282,8 +300,9 @@ that covers your task before you start. Step on something new: add it there in t
 - In a Power.log an Old God's activation is a PLAY block on the Old God with a `SubOption` index that shifts after each
   use: read the ability from the blocks it triggers, and the turn from `TAG_CHANGE Entity=GameEntity tag=TURN`. A record's
   step holds the state before its action.
-- `container.sh --fast` rebuilt nothing when the sync gave a source and its dll one timestamp; the touch leaves `bin` and
-  `obj` alone now, and the lock is taken in the main repository's git dir, so worktrees build one at a time.
+- The container lock is taken in the main repository's git dir (`--git-common-dir`): inside a worktree `--absolute-git-dir`
+  answers its own directory, and two worktrees built at once. *Rule:* when an option written a minute ago is refused, compare the
+  mtimes of the source and of the dll before reading the code again (a `--fast` sync once gave both one timestamp).
 ## Commits
 
 - Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.

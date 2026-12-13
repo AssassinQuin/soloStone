@@ -20,7 +20,7 @@
 1. `git clone https://github.com/AssassinQuin/soloStone.git`，进入目录，确认 `git log` 里能看到本文件。
 2. .NET SDK：`global.json` 锁定 10.0.402，并且不许换到别的版本，所以要用同版本；`dotnet --version` 要报 10.0.402。宿主机不装也行，用下面容器。
 3. Python 3.11，再装 `pip install -r tools/league/requirements.txt`（`hearthstone` 和 `hslog` 两个依赖）。
-4. 自检：`python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`，应报 `Ran 83 tests ... OK`（2026-12-13，含记录库的 7 个、生成器的 3 个和数字脚本的 16 个）；`dotnet run -c Release --project tests/league/LeagueProof.csproj`，应报 `PASS 96 league proofs`（容器的 Linux 卷上约 28 秒）；`dotnet run -c Release --project sim/league/LeagueSim.csproj` 不带参数打 20 局野猪术内战，应报 `finished 20 of 20`，退出码 0。（数字是 2026-12-13 的。）
+4. 自检：`python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`，应报 `Ran 83 tests ... OK`（2026-12-13，含记录库的 7 个、生成器的 3 个和数字脚本的 16 个）；`dotnet run -c Release --project tests/league/LeagueProof.csproj`，应报 `PASS 112 league proofs`（容器的 Linux 卷上约 30 秒）；`dotnet run -c Release --project sim/league/LeagueSim.csproj` 不带参数打 20 局野猪术内战，应报 `finished 20 of 20`，退出码 0。（数字是 2026-12-13 的。）
 5. 读本文件，再读根目录 `AGENTS.md`。本仓库直接在 `main` 上做。
 
 **远程与同步**
@@ -80,14 +80,14 @@
 
 ## 2. 现状（2026-12-10）
 
-### 2.1 现在的状态（做完一个单元就改这张表；最后一次：2026-12-13，`563c30e` 之后）
+### 2.1 现在的状态（做完一个单元就改这张表；最后一次：2026-12-13 傍晚，类 F 和类 A 之后）
 
 | 项 | 现状 |
 |---|---|
-| 引擎机制 | E1 到 E20 做完并推送，最后一个提交 `563c30e`（E19） |
-| 数字 | 联赛 proof 98 个（这个分支上多了 `league-boarlock-line` 和 `league-boarlock-sword-loop`，后一个不过，见下一行），联赛卡 647 行；对手池里没有行为的卡 27 张，能开的牌表 147 副（共 209），主版本能开的原型 13 个（共 32）。`python -I -B tools/league/numbers.py --gauge` 一次出全，不手抄 |
+| 引擎机制 | E1 到 E21 做完；E21（牌族）在 2026-12-13 傍晚类 A 的那一次提交里。模拟器的不变量同一次改了一处（`runner-invariant`） |
+| 数字 | 联赛 proof 112 个，联赛卡 659 行；对手池里没有行为的卡 13 张，能开的牌表 157 副（共 209），主版本能开的原型 15 个（共 32）。`python -I -B tools/league/numbers.py --gauge` 一次出全，不手抄 |
 | 完全可模拟的对战（分支 `exp/exact-matchups`，2026-12-13） | 跑通了，负责人要的两样都有：卡组对卡组的胜率表（横纵轴都是原型）、每局一份日志。62 副完全可模拟的牌表（7 个原型）两两各 20 局，39,060 局，101 局没打完（0.26%），按类 11 种；另有 1 处对局打完了但结果是错的（恩佐斯的操纵打自爆绵羊只有 2 下，负责人出剑的循环转一轮就断）。这是贪心对贪心的基线，和真实天梯差 50 个点以上，不能当卡组强度。表、清单、负责人的真实赢法、攻略对照都在第 3 节「完全可模拟的对战实测」。分支上已提交，没有合并也没有推送；修在 main 上 |
-| 下一张（按牌表版本数） | 凯瑞甘 `SC_004`（英雄牌，14）、孵化池 `SC_000`（场所，9）、寻求指引 `SW_433`（法术，8）、公诉人梅尔特拉尼克斯 `MAW_014`（7）；其余在 5 个版本以下：奥尔多侍从 `BT_020`、智慧圣契 `BT_025`、明澈圣契 `GDB_137`、神性圣契 `GDB_138`、斩星巨刃 `GDB_726`、铁匠锤 `DED_527`、脱罪力证 `REV_504`、裂魔者库尔特鲁斯 `AV_204`、混调师 `VAC_523`、光子炮台 `SC_753` 等。各先碰到什么机制，做到它时再查；已经知道的三条：交易之后的触发、发现完成后的挂钩、英雄每次只受 1 点伤害的上限 |
+| 下一张（按牌表版本数） | 刀锋女王凯瑞甘 `SC_004`（英雄牌，14）、寻求指引 `SW_433`（法术，8）、公诉人梅尔特拉尼克斯 `MAW_014`（7）；其余在 5 个版本以下：铁匠锤 `DED_527`、脱罪力证 `REV_504`、裂魔者库尔特鲁斯 `AV_204`、混调师 `VAC_523`、无语的证人 `MAW_032`、治疗石 `GDB_125`、魔导师晨拥 `AV_200`、野兽追猎者塔维什 `AV_113`、游侠斥候 `GDB_841`、元素使者布鲁坎 `AV_258`。负责人定的顺序是类 B 英雄牌五张（凯瑞甘、库尔特鲁斯、晨拥、塔维什、布鲁坎）→ 类 D 上限（梅尔特拉尼克斯、脱罪力证）和无语的证人 → 类 E 各自一条规则的三张（寻求指引、混调师、治疗石）→ 类 C 两个触发（铁匠锤「交易之后」、游侠斥候「发现之后」）。已经知道的三条：交易之后的触发、发现完成后的挂钩、英雄每次只受 1 点伤害的上限 |
 | 等负责人定 | 都在第 9 节。2026-12-13 下午新加一条：卡牌提速剩下的三件（AGENTS.md 的 Pitfalls 改索引、设计定稿后交不交子代理、剩下的卡做到哪算完） |
 | 没提交的 | 没有。2026-12-13 下午负责人让把本地做完的都提交，重放一线（记录库、裁开的日志、重放器的「接着比」）和它在三份文档里的行都进了库；2.3 里它那几条标题写的「都没有提交」是当时的情况。几个会话并行时，三份文档里别人的行不带走：提交用「HEAD 加自己的改动」生成 blob（`private/docedits*.js`），量引擎用 `container.sh --head` |
 
@@ -96,7 +96,7 @@
 1. 查卡：ID 在 `origin/main` 上没被登记；下载卡页，补丁记录读到最后一行（那是最新版本）；引文对照原页核过。
 2. 机制：先在 2.2 找汇合点，再读命中的那几处。规则写在 `engine/SabberStoneCore/src/Actions/<Mechanic>Rules.cs`，出处写在它的注释里；proof 是 `tests/league/<Mechanic>Proof.cs`（直接场景，用 `MechanicProof.cs` 的辅助）。
 3. 卡：`Sets/League/<ID>.cs`，proof `tests/league/Cards/<ID>.cs`（卡表数值、行为、8 局冒烟），衍生牌进 `facts/league/tokens.txt`，`python tools/gen_league_facts.py` 重新生成（它要写文件进树，不用 `--fast`）。
-4. 循环：`bash tools/league/container.sh --fast '<命令>'`。改卡、重编、只跑这张卡的 proof 一轮约 20 秒，一次调用。
+4. 循环：`bash tools/league/container.sh --fast '<命令>'`。改卡、重编、只跑这张卡的 proof 一轮约 20 秒，一次调用；一类里的几张可以先都写完，再一起跑构建和修复（负责人 2026-12-13 傍晚：“可以多几个卡实现后一起执行修复”）。
 5. 收尾：整套 proof（`--fast`，约 28 秒，当后台命令跑）；`python -I -B tools/league/numbers.py --gauge` 出数字；改这张表；新坑写进 `docs/PITFALLS.md` 和 `AGENTS.md` 各一条；第 8 节勾掉。
 6. 提交（标题一句话）并推送。证明里的数字从卡表读，不靠记。
 
@@ -107,6 +107,7 @@
 | 要加的东西 | 入口 | 还要看 | 搜这个符号（先例） |
 |---|---|---|---|
 | 只有一张卡有的规则 | 新文件 `Actions/<Mechanic>Rules.cs`，规则出处写在注释里 | 卡在自己的文件里声明 | `CounterRules`、`GameCountersRules`、`TurnStartChoiceRules` |
+| 卡表的行里没有标签的一组牌（星灵、异虫、人族、圣契） | `Actions/FamilyRules.cs`：卡在自己的文件里申报，引擎只问 `Is` | 这组牌减费：`CostLess`（挂在玩家身上的附魔带着光环）、`RemovedWhenPlayed`（打出那一种牌时撤掉） | `FamilyRules.` |
 | 一个玩家动作（点场上的牌才发生的） | `Tasks/PlayerTasks/PlayerTask.cs` 的 `PlayerTaskType` 加一项，任务类放 `Tasks/PlayerTasks/<X>Task.cs` | 列出它的地方 `Model/Entities/Controller.cs`；选项按类型分组的输出 `Kettle/PowerOption.cs`；贪心策略按 `PlayerTaskType` 分支（`sim/league/Policies.cs`），看一眼它会不会用 | `PlayerTaskType.TITAN`、`PlayerTaskType.LAUNCH_STARSHIP` |
 | 回合开始、结束时发生的事，和会等的选择 | `Model/Game.cs` 的 `MainStartTriggers`（两个阶段） | 暂停和续跑 `TurnStartWaiting`、`ResumeTurnStart`；`Model/GameEventManager.cs` | `MainStartTriggers` |
 | 记一个数（本局计数、用过的次数） | 玩家或实体上的标签（`Envs/Native.cs` 的 `GameTag`，内部标签从 32700 起） | 在事情发生的地方各记一笔：抽牌 `Actions/Draw.cs`、打出 `Actions/PlayCard.cs`、换区和烧牌 `Actions/Generic.cs`、`Model/Game.Locations.cs` | `GameCountersRules.`、`TitanRules` |
@@ -534,6 +535,8 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 
 **2026-12-13（下午）：清理多余的文件和目录（负责人：“删除，多余文件，目录”）**：宿主机上挂载盘时代留下的 `bin`、`obj`、`__pycache__` 和插件的标记文件 `.video_agent/`（已加进 `.gitignore`）；`private/` 里各会话的一次性脚本、日志、旧快照包和已提交文件的备份（留下记录库、研究笔记、方案文件、wiki 页面、ID 审查的原始数据、最新一次量具输出和 `docedits8.js`）；六条批次和重放一线的 worktree 与分支（它们的文件 main 里都在），scratch worktree；Docker 卷 lane1 到 6、fixcards、wtreplay 和卷里五个旧快照目录（卷从 2.07 GB 到 0.65 GB）；仓库里停掉的工作流留下的四份已完工实施计划（`docs/superpowers/plans/`，在历史里）；`CLAUDE.md` 只留导入 `AGENTS.md` 的一行。没动：生成器的半成品（两个 stash、补丁、`tools/league/cardgen/` 的编译产物），等负责人定 C2。
 
+**2026-12-13（傍晚）：类 F 五张、类 A 九张和 E21「牌族」；`--fast` 的同步漏编修好；模拟器的不变量认得了等着选择的死随从；没有行为的卡 27 → 13 张**：① 负责人 2026-12-13 定了剩下的 27 张的顺序 F → A → B → D → E → C，一类一个单元、一次提交，并说「可以多几个卡实现后一起执行修复」，所以这一批十四张先写完、再一起跑。② **类 F（现有效果拼起来的五张）**：智慧圣契 `BT_025`（附魔 `BT_025e` 带 +1/+1 和亡语；「你的手牌」读作被附魔随从的操控者，卡页没有写打在敌方随从上的情况）、跳虫 `SC_010`、潜入 `GDB_902`、大主教奈丽 `GDB_846`（英雄技能「追踪」`GDB_846hp`）、艾瑞达蛮兵 `GDB_320`；各一个 `card-<ID>` proof。③ **类 A（牌族）**：E21，规则、机制和九张卡写在第 8 节的 E 组里；读法、近似和没做的在第 9 节。④ **`--fast` 漏编**（`tools/league/container.sh`）：同步时 `find` 找「比上次同步新的文件」，把上一次编译写出的 `bin/`、`obj/`（那天 124 个文件）也算了进去，一次 `touch` 给它们和改过的源文件同一个时间戳，MSBuild 于是不重编，runner 报 `no league proof is named card-BT_025`（七秒跑完）。现在只给树清单里改过的文件盖时间戳；修好之后同一轮里改过的已有文件都重编了（源文件 09:22:49，引擎 dll 09:22:58，proof dll 09:23:01）。第一次修的时候 `xargs` 把起点接在 `find` 的表达式后面，同步在 `set -euo pipefail` 下停住，调用什么都没打印、退出码却是 0；两件事都记进了 PITFALLS 和 AGENTS.md。⑤ **两处旧的断言是随机结果变了才翻出来的**：`league-facts` 的死骑活池例外原来按 `Class == DEATHKNIGHT` 挑，活池其实收「死骑牌组能放的卡」，多职业的异虫牌（`SC_000`、`SC_010`、`SC_015`，`MULTIPLE_CLASSES` 8453，职业记的是 INVALID）也在里面，改用引擎自己的 `CardClassRules.IsAllowedInDeck`；`league-mage` 的「唤醒填满手牌，都是法师法术」原来按 `Class == MAGE` 判，不认法师、术士双职业的回响 `JAM_031`，改成同一个谓词。⑥ **模拟器的不变量**：法师冒烟局种子 38 停在「player 1 keeps RLK_547 on the board at 0 health」——是冰霜打击（`RLK_025`，法师用棱彩元素从「任意职业的法术」里发现的）打死随从以后先开发现、答完才清场（零售的次序），属于合法的等待；不变量原来只认 `Resolution` 里挂起的效果，不认旧式的选择。改了 `sim/league/Runner.cs` 的 `Invariants`（两种等待都认），加 `runner-invariant` proof（正反两面）。⑦ C2 的生成器 2026-12-13 量过一次，负责人定停着（第 8 节 C 组）。⑧ 下一单元是类 B（英雄牌五张：凯瑞甘、库尔特鲁斯、晨拥、塔维什、布鲁坎），按「一个会话做一组」换新会话做；它们要用的卡页已经下载到不入库的 `private/wiki/b/`（五张英雄牌和它们的技能、衍生牌、六张改良的奥秘、四种元素的祈愿，共 24 页，还没读）。五张的英雄技能和衍生牌都还不在卡表里，约 30 个 ID 要进 `tokens.txt`；凯瑞甘召唤的虫后（`SC_003`）和塔维什的六张改良奥秘各有自己的行为，不是单纯的衍生牌。数字见 2.1。
+
 ## 3. 实测数据（2026-12-08，用引擎的卡牌注册表实测）
 
 - **对手池**：HSMonk 狂野，钻石到传说，近 7 天，原型总表更新于 2026-12-08，共 314,892 局。32 个原型占全场 74.6%（猎人只有 2 个原型）。205 套带卡组代码的牌表。4 个原型没有成型牌表，用详情页的卡牌清单近似：Cta Paladin、XL HL Leoroxx Hunter、Ohn'ahra Big Shaman、Big Shaman。
@@ -727,7 +730,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 负责人 2026-12-12 停掉补卡的工作流，把卡牌这一块换成下面的任务。顺序就是下面的顺序；每做完一项更新第 2 节，提交，推送。负责人对做法的决定见第 9 节，编译器用得上的引擎事实见第 5 节最后一条。同一天下午负责人又定了顺序：先做 E 组的引擎机制（从法术迸发试点开始，已完成），C2 的生成器停着等；卡牌这一块最后要做成一条管道（C8、C9）。
 
 - [x] **C1 卡牌数据库**：`tools/league/carddb.py` 的 `update`、`diff`、`show`、`stale`、`bump`，每行定义带版本指纹 `fp`。（2026-12-12 完成，`dd318d7`，见第 2 节）
-- [ ] **C2 卡牌编译器**（负责人：优先级最高）。2026-12-12 下午的状态：引擎侧的基础已经进了仓库（`Card.FactsVersion`、`[LeagueCard]` 单卡自登记、`HasModule` / `HasLeagueId` / `HasLeagueModule` / `LeagueVersions`、`league-versions` proof、`GroupProofs` 一次报全、`tools/league/container.sh`）；生成器 `tools/league/cardgen`、`CompiledPlan` / `CompiledRules`、生成的文件和它们的 proof 写了大半、没有跑通，停在 stash 里（第 2 节）。接着做之前要先改两处：对表要认上游 `*CardsGen.cs` 给的旧行为（现在把已经有行为的卡当成没有）；指纹按负责人的决定拆成两个——行为指纹由卡文件钉住，数值指纹单列，只改费用、改身材的补丁由生成器重新生成，不用动手写的文件。负责人定了的：
+- [ ] **C2 卡牌编译器**（负责人：优先级最高）。2026-12-12 下午的状态：引擎侧的基础已经进了仓库（`Card.FactsVersion`、`[LeagueCard]` 单卡自登记、`HasModule` / `HasLeagueId` / `HasLeagueModule` / `LeagueVersions`、`league-versions` proof、`GroupProofs` 一次报全、`tools/league/container.sh`）；生成器 `tools/league/cardgen`、`CompiledPlan` / `CompiledRules`、生成的文件和它们的 proof 写了大半、没有跑通，停在 stash 里（第 2 节）。接着做之前要先改两处：对表要认上游 `*CardsGen.cs` 给的旧行为（现在把已经有行为的卡当成没有）；指纹按负责人的决定拆成两个——行为指纹由卡文件钉住，数值指纹单列，只改费用、改身材的补丁由生成器重新生成，不用动手写的文件。负责人定了的：（2026-12-13 量过一次：生成器对今天的引擎能编过，csproj 加一行；今天能生成的有效结果是 0 张，27 张里只有跳虫 1 张，还是补丁里预生成的那份，它自己的 proof 没过；状态表把 `AT_053`、`CS2_013`、`EX1_606` 报成「没有行为」，引擎里它们是已实现的。负责人定：停着，先做剩下的 27 张。量过的状态存在不入库的 `private/cardgen-measured-2026-12-13.patch`。）
   - 生成器是引擎解决方案里的一个 C# 小程序（放 `tools/league/cardgen/`，引用引擎工程，照 `tools/league/coverage/cardcov.csproj` 的写法），在容器里跑。
   - 入口是一批卡牌 ID：批量生成能编的，并和已经实现（已有行为）的卡牌对表，看这一批是否完毕。
   - 所有卡一个规则：一张卡一个 `.cs`，带版本指纹。编译出来的简单卡也是单独的 `.cs`，挂 `[LeagueCard("ID", dbfId, Version = "<fp>")]`。
@@ -774,7 +777,8 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - [x] **E18 本局计数（game counters）**：无界空宇 `GDB_142`（49 个牌表版本）先碰到，现行 100 费 10/10，「Costs (1) less for each time a card was drawn, played, or destroyed. Battlecry: Destroy all other minions.」（2026-12-13 查完，还没做）。补丁 35.0.0（2026-03-10）125 → 100 费；官方论坛搜了，没有员工帖。页面只注明牌库里被消灭的也算（「This card is also discounted by cards that are destroyed from the deck, such as through Altar of Fire, not just cards destroyed on the battlefield.」）；「双方都算」没有明文（读法，第 9 节）。设计：每个玩家三个本局计数的标签（抽过的牌、打出过的牌、被消灭过的牌），在抽牌、打出、死亡结算三处各记一笔，不靠 History。2026-12-13 完成：机制在 `Actions/GameCountersRules.cs`，记在十处汇合点上，proof `game-counters`、`card-GDB_142`（见第 2 节）。
 - [x] **E19 法力值上限设为 20、抉择的英雄技能**：古夫 `AV_205`（17 个牌表版本），现行文本（补丁 24.2.2 起）「Battlecry: Set your maximum Mana to 20. Gain an empty Mana Crystal. Draw a card.」；补丁 30.2.0（2024-08-20）的修正记录说明是「设为 20」不是「至少 20」；页面备注说换了别的英雄牌也保留（2026-12-13 完成，见第 2 节）。英雄技能「培育」`AV_205p` 是抉择（选项牌 `AV_205a` 冰雪绽放「获得一个空的法力水晶。」、`AV_205pb` 山谷植根「抽一张牌。」）。设计：上限沿用 `MAXRESOURCES`（`NewHeights` 的先例）加「设为」的写法；抉择的选项牌现在是引擎里的 ID 表（`Loader/ChooseOneOptions.cs`，17 处）——照 G 组的做法改成卡侧声明，古夫的技能是第一个走新写法的。 做完的样子：`Actions/Generic.SetMaxMana`（设为，不是加到）；卡侧声明 `card.ChooseOneOptions`，旧表留给还没搬的上游卡；proof `mana-cap`、`choose-one-options`、`card-AV_205`。
 - [x] **E20 战吼留下的选择（decision play waits）**：酒保鲍勃（`BG31_BOB`）的战吼触发两次、第一次选中的绝技自己带发现（2026-12-13 完成，见第 2 节）：余下的运行等那个选择答完，机制在 `Actions/DecisionBattlecry.cs`（`WaitsForChoice`、`ResumeAfterChoice`）。`decision-play-wait`。
-- 剩下的单卡缺口按用量（2026-12-13 夜深重量，按牌表版本数，共 27 张）：凯瑞甘 `SC_004` 14、孵化池 `SC_000` 9、寻求指引 `SW_433` 8、公诉人梅尔特拉尼克斯 `MAW_014` 7，其余在 6 个版本以下。用量最多的那几张（雷诺、感知宝珠、无界空宇、剑圣奥卡尼、锋鳞、古夫）各先碰到的机制 2026-12-13 都做完了（E14 到 E19；异议 `MAW_006` 一并补上），设计和出处写在上面。用量最多的雷诺 `WW_0700`（59 个版本）2026-12-13 做完（E14）；近似原型 XL HL Leoroxx Hunter 里的三张核心系列牌（`CORE_LOE_011`、`CORE_FP1_030`、`CORE_REV_018`）同一天补上，各一个 `card-<ID>` proof。还有几张单卡踩到的缺口：交易之后的触发（`DED_527`、`CORE_DED_009`）、发现完成后的挂钩（`GDB_841`）、「英雄每次只受 1 点伤害」的上限（`REV_504`）。探底现在是逐张卡写的，要不要并成通用机制一起定。
+- [x] **E21 牌族（card family）**：星灵、异虫、圣契这三组牌，卡表的行里没有它们的标签（2026-12-13 傍晚完成，见第 2 节）。规则出处（Hearthstone Wiki 的 Faction 页和各卡页，2026-12-13 下载原页读过）：「The Zerg faction contains the Death Knight, Demon Hunter, Hunter, and Warlock classes.」「The Protoss faction contains the Druid, Mage, Rogue, and Priest classes.」「The Terran faction contains the Paladin, Shaman, and Warrior classes.」；卡页的标签表里有 ZERG=1、PROTOSS=1，圣契是 1546=1；HearthstoneJSON 不导出它们。机制在 `Actions/FamilyRules.cs`：卡在自己的文件里申报（`FamilyRules.Declare(card, CardFamily.Protoss)`，衍生牌也申报），引擎别处只问 `FamilyRules.Is`；两个辅助给用它的卡：`CostLess`（「你的某族某种牌费用减少 N」，手牌加牌库，或只手牌）和 `RemovedWhenPlayed`（打出那一种牌时撤掉，写法同血帆桨手）。星际研究者（`GDB_728`）原来按卡牌 ID 列的七张圣契改成了问它。`family` proof；九张卡：奥尔多侍从 `BT_020`、斩星巨刃 `GDB_726`（圣契本局减 1）、光子炮台 `SC_753`、建造水晶塔 `SC_755`、护盾充能器 `SC_759`（下一张星灵牌减 2；「本回合」靠一回合效果的标签 362）、坑道虫 `SC_015`、孵化池 `SC_000`（联赛里第一个有行为的场所）、明澈圣契 `GDB_137`、神性圣契 `GDB_138`。读法和没做的见第 9 节。
+- 剩下的单卡缺口按用量（2026-12-13 傍晚重量，按牌表版本数，共 13 张；类 F 五张和类 A 九张当天傍晚做完）：凯瑞甘 `SC_004` 14、寻求指引 `SW_433` 8、公诉人梅尔特拉尼克斯 `MAW_014` 7，其余在 5 个版本以下。用量最多的那几张（雷诺、感知宝珠、无界空宇、剑圣奥卡尼、锋鳞、古夫）各先碰到的机制 2026-12-13 都做完了（E14 到 E19；异议 `MAW_006` 一并补上），设计和出处写在上面。用量最多的雷诺 `WW_0700`（59 个版本）2026-12-13 做完（E14）；近似原型 XL HL Leoroxx Hunter 里的三张核心系列牌（`CORE_LOE_011`、`CORE_FP1_030`、`CORE_REV_018`）同一天补上，各一个 `card-<ID>` proof。还有几张单卡踩到的缺口：交易之后的触发（`DED_527`、`CORE_DED_009`）、发现完成后的挂钩（`GDB_841`）、「英雄每次只受 1 点伤害」的上限（`REV_504`）。探底现在是逐张卡写的，要不要并成通用机制一起定。
 - 接下来几张先碰到的东西（2026-12-13 查到）：感知宝珠 `SCH_259` 的「回合开始、抽牌之前的选择会等」和无界空宇 `GDB_142` 的本局计数当天做完了（E15、E18）。剑圣奥卡尼 `TSC_032` 的反制（E16，连异议 `MAW_006`）当天夜里做完了。锋鳞 `TTN_924` 的费用下限（E17）和古夫 `AV_205` 的上限设为 20、抉择的英雄技能（E19）当天深夜也做完了。到这里「接下来几张先碰到的东西」都做完了；再后面几张各先碰到什么，按用量做到它们时再查（交接写在第 2 节最后一条）。
 
 ### G 引擎不认卡牌 ID（负责人 2026-12-13 定：可以机制唯一、卡唯一，但不允许写死 `if id == xxx`，不要补丁式的实现；审查做完，闸已加，清理没开始）
@@ -918,6 +922,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - 等负责人定（2026-12-13 提出，反制，E16；一条近似、两条读法，对局已经能打完）：① 近似——被反制的随从不触发任何「打出随从」的触发。异议页的补丁记录 36.4.0.250339：「Fixed a bug where Objection! could trigger before Double Cross, preventing Double Cross from resolving correctly.」，说的是被反制时对面别的秘密（Double Cross）照常结算；引擎里随从没进战场，就没有触发。真实对局里一边有奥卡尼或异议、另一边有「对手打出随从后」的触发时能看出来。② 读法——沉默后的奥卡尼还挂着反制：反制页、奥卡尼页、沉默页都没有写，卡面只说「while this is alive」。③ 读法——战吼触发两次时两种反制都挂着、各用掉一次：页面只说了第二次只给没选的那个选项。
 - 等负责人定（2026-12-13 提出，费用下限，E17；一条近似、一个范围）：① 近似——锋鳞的下限只挂在双方手牌里的牌上：卡面说的是「卡牌」，英雄技能和牌库里的牌不挂；上限和下限同时存在时下限赢（页面没有写）。② 范围——蓝贴「Patch 22.0 Card Effect Priority Update」的三类优先级（自身属性 > 持续改别的牌 > 一次性改别的牌，同类按打出先后）要不要整套做进引擎的费用算法：锋鳞按它的页面不走那三类（它是特例），所以这张卡不需要；引擎现在的顺序是「牌自己身上的附魔 → 光环按挂上的先后 → 牌自己算的费用 → 上限」。建议先用真实对局日志看有没有对不上的地方再定，不先动。
 - 等负责人定（2026-12-13 提出，古夫，E19；一条读法、两件没做的）：① 读法——法力上限被「设为 20」时，原来高于 20 的水晶跟着丢掉（古夫页 30.2.0 的修正只说了上限设回 20，没说多出来的水晶；引擎里 `Generic.SetMaxMana` 把水晶数压到新上限）。② 没做——`Loader/ChooseOneOptions.cs` 里那 17 处 ID（上游卡的抉择选项牌）搬到卡侧声明上：那是 G 组 ③ 的范围，动的是上游文件；现在声明在先、旧表在后，旧卡的顺序有证明守着。③ 没钉——「同时选两样」（范达尔）对抉择的英雄技能生不生效：引擎的英雄技能选项里有一条「同时选两样」时合成一个动作的走法，抉择页没有写英雄技能的情况，所以没有写证明；要钉的话用真实对局或补一条直接场景。
+- 等负责人定（2026-12-13 傍晚提出，牌族，E21；两条读法、一条近似、两件没做的，对局已经能打完）：① 读法——「抽两张随从牌」（明澈圣契）和「抽两张异虫牌」（坑道虫）是从牌库里随机取两张（`EffectContext.DrawWhere`），不是从牌库顶翻到够数为止；两张卡页都没有备注，依据是卡页的分类（Put into hand、Random）；真实对局记录能定。② 读法——卡表里坑道虫的附魔 `SC_015e` 的文本是「Gives your hero +2 Attack this turn if played this turn.」，卡面和卡页都没写这一条，引擎没有做；有对局记录时核一下抽到的牌打出来英雄有没有 +2 攻击。③ 近似——光子炮台「星灵随从牌减 1」的那一半，牌表里今天没有星灵随从牌，proof 只查到附魔挂在玩家身上、星灵法术和别的随从不减。④ 没做——Faction 页和卡页的提示框写星灵、异虫、人族的牌不进任何随机和发现池，除非牌表一开始就有这一族的牌、或者英雄就是这一族的；这九张用不到它，现在的发现池把它们当普通的牌。⑤ 等核——场所不是最后一次启动之后，引擎按上游钉住的规则跳过拥有者的下一个回合（`Actions/LocationRules.Complete` 的注释「Every non-final use skips the owner's next turn」）；wiki 的 Location 页只写「Each activation costs 1 durability and has a cooldown of 1 turn where it cannot be used.」，没写是哪一个回合。孵化池的 proof 没有钉这一条（第二次启动用 `LocationRules.Reopen`）；如果真实对局里场所每个回合都能用，改的是引擎这一处，影响所有场所。
 - 等负责人定（2026-12-13 下午提出，卡牌提速剩下的三件；流程这一半已经做完，见第 2 节 2.1）：① AGENTS.md 的 Pitfalls 改成按任务类型的一行索引，全文留在 `docs/PITFALLS.md`：重放一线在那一节里的 29 行提交之后再做，现在改会碰到它的草稿。② 规则在主会话查完、设计定稿写进工单以后，机制的代码交不交便宜的子代理写：雷纳索尔王子那次子代理 13 分钟、57 次请求、470 万 token（上下文中位数 7.9 万），主会话自己做一张是 38–52 分钟、2,180 万到 4,010 万 token；交的话要定模型档位。③ 剩下的卡做到哪算完（按 2026-12-13 13:55 的量具，当时 31 张）：挡 2 个牌表以上的做完是 24 张，其余 7 张各只挡 1 个牌表；五个圣契牌表要五张圣契一起做完才解锁。实测和全部选项（A 到 F）在负责人本机的 `private/plan-2026-12-13-card-work-speedup.md`，不入库。
 - 雷诺技能一回合多次用（2026-12-13 查完，不用改）：来源是刷新类效果（猎人任务线的塔维什 `SW_322t4`、法师的寒光智者），不是场上的随从；同一个回合里始终是同一颗子弹，回合结束才换。这两张牌不在对手池里，引擎里也没有它们的行为；要做的时候是「刷新英雄技能」一个机制（卡侧声明；引擎里现在只有零散的 `IsExhausted = false`），`card-WW_0700` 已经钉住「刷新之后」的样子。
 - 等负责人定（2026-12-12 夜提出）：发现池的大小取决于有行为的卡——持枪要挟（`WW_411`）的池现在只有 1 张。要不要给发现类卡定一个候选数的下限，低于下限时是先补池里的卡，还是把这张卡记成近似。另外贪心策略在冒烟里不熔锻，策略要不要学会手牌动作，等训练设计一起定。

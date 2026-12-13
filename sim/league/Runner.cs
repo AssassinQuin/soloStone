@@ -224,10 +224,15 @@ public static class Invariants
             // 0 血还在场上的随从：引擎没发现它死了（没标「待销毁」），或者效果已经做完却没跑死亡结算。两种都是引擎错了：
             // 留着它，打它的攻击每次都白做，对局要卡满三百个动作才报出来（2026-12-12 恶魔猎手那批的冒烟局）。
             // 效果中途的等待不算：多米诺效应先打 2 点再问往哪边，这期间被击倒的随从带着「待销毁」留在场上是合法的。
+            // 等待有两种（2026-12-13 法师的冒烟局种子 38 翻出来的）：挂在 Resolution 上的可挂起效果，和旧式的选择——
+            // 冰霜打击（RLK_025）打死随从以后先开发现、答完才清场（FrostStrike.cs：零售的次序），这个等待是 Controller.Choice。
             if (game.State == State.RUNNING)
+            {
+                bool waiting = game.Resolution.HasSuspendedEffect || player.Choice != null || player.Opponent.Choice != null;
                 foreach (var minion in player.BoardZone)
-                    if (minion.Health <= 0 && (!minion.ToBeDestroyed || !game.Resolution.HasSuspendedEffect))
+                    if (minion.Health <= 0 && (!minion.ToBeDestroyed || !waiting))
                         problems.Add($"{who} keeps {minion.Card.Id} on the board at {minion.Health} health");
+            }
         }
         return problems;
     }

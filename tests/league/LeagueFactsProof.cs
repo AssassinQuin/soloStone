@@ -53,7 +53,10 @@ internal static class LeagueFactsProof
         // （异议 MAW_006 是对手池里原来就有的一行，只补了行为，不加行。）
         // 同一天夜里野性之心古夫（AV_205，E19 的第一个样本）往 tokens.txt 加了三张：英雄技能培育 AV_205p 和它的两张选项牌
         // 冰雪绽放 AV_205a、山谷植根 AV_205pb，所以是 647。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 647, "647 league cards in the file");
+        // 2026-12-13 类 F（现有效果拼起来的五张）：智慧圣契的附魔 BT_025e、大主教奈丽的英雄技能 GDB_846hp，所以是 649。
+        // 2026-12-13 类 A（牌族，E21）往 tokens.txt 加了十张：奥尔多侍从 BT_020e、斩星巨刃 GDB_726e、光子炮台的奖励 SC_755e、
+        // 建造水晶塔 SC_755e2、护盾充能器 SC_759e、坑道虫 SC_015e、明澈圣契 GDB_137e1、神性圣契 GDB_138e 和 GDB_138e2、孵化池 SC_000te，所以是 659。
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 659, "659 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、
@@ -124,9 +127,11 @@ internal static class LeagueFactsProof
         // 例外（2026-12-11，batch-18-deathknight）：死骑没有冻结的 V1 池，引擎按注册表现算一个活池
         // （Cards.Wild[DEATHKNIGHT]，Cards.cs 里 DH 同款），这一批的真实狂野死骑卡按设计就在里面。
         // 这里继续钉住的是“联赛卡不得混进遗留随机池”，所以只跳过死骑这一个类的活池，其余每个池照旧。
+        // 2026-12-13（类 A）：活池收的是「死骑牌组能放的卡」（Model/Cards.cs 用 CardClassRules.IsAllowedInDeck），多职业的异虫牌
+        // （SC_000、SC_010、SC_015）也在里面，按 c.Class 挑不出来，所以这里用同一个谓词跳过。
         var pools = Cards.AllStandard.Concat(Cards.AllWild)
-            .Concat(Cards.Standard.Values.SelectMany(cards => cards).Where(c => c.Class != CardClass.DEATHKNIGHT))
-            .Concat(Cards.Wild.Values.SelectMany(cards => cards).Where(c => c.Class != CardClass.DEATHKNIGHT))
+            .Concat(Cards.Standard.Values.SelectMany(cards => cards).Where(c => !SabberStoneCore.Actions.CardClassRules.IsAllowedInDeck(c, CardClass.DEATHKNIGHT)))
+            .Concat(Cards.Wild.Values.SelectMany(cards => cards).Where(c => !SabberStoneCore.Actions.CardClassRules.IsAllowedInDeck(c, CardClass.DEATHKNIGHT)))
             .Concat(Cards.CostMinionCards(FormatType.FT_STANDARD).Values.SelectMany(cards => cards))
             .Concat(Cards.CostMinionCards(FormatType.FT_WILD).Values.SelectMany(cards => cards))
             .Concat(Cards.BasicTotems);
