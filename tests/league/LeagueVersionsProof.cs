@@ -12,6 +12,10 @@ internal static class LeagueVersionsProof
     [GroupProof("league-versions")]
     internal static void Run()
     {
+        // 登记表是卡牌注册表第一次被用到时才建的。单独跑这一个 proof 时先把它建起来：不碰注册表，下面一条都不查，
+        // 也报「通过」（2026-12-13，类 B 的塔维什那一轮看出来的）。
+        Proof.Check(Cards.All.Any() && EffectModules.LeagueVersions.Count > 0,
+            "the league card registry is built: " + EffectModules.LeagueVersions.Count + " card files registered");
         var stale = new List<string>();
         foreach (var (id, version) in EffectModules.LeagueVersions.OrderBy(entry => entry.Id, StringComparer.Ordinal))
         {

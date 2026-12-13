@@ -62,6 +62,13 @@ namespace SabberStoneCore.Actions
         internal const GameTag Destroyed = (GameTag)34812;
 
         /// <summary>
+        /// Game tag on a player: the attacks its hero has made this game. The count lives where the engine commits an
+        /// attack (<c>Actions/Attack.cs</c>, the two sites that write <c>NumAttacksThisTurn</c>), so an attack the engine
+        /// counts is one counted here.
+        /// </summary>
+        internal const GameTag HeroAttacks = (GameTag)34813;
+
+        /// <summary>
         /// A draw was completed for <paramref name="player"/>. The opening hand and the mulligan are dealt before the game's own
         /// play begins (its step is still one of the opening steps) and are not draws.
         /// </summary>
@@ -86,12 +93,22 @@ namespace SabberStoneCore.Actions
 
         public static void CardDestroyed(Controller player) => player[Destroyed]++;
 
+        /// <summary>
+        /// The hero of <paramref name="player"/> made one attack. An attack that dealt no damage is still one (Kurtrus,
+        /// Demon-Render's page, Patch 23.0.0.135540 (2022-04-05): "Fixed a bug where Kurtrus, Demon-Render would not
+        /// upgrade if the attack did not cause damage (such as attacking into a Divine Shield or a Bulwark of Azzinoth).",
+        /// and Patch 22.2.0.130051 (2022-01-25) for the same rule on the demons); being attacked is not attacking (the
+        /// same page, 2022-04-08: "Fixed a bug where Kurtrus, Demon-Render counted times your hero was attacked as well
+        /// as times you attacked with your hero.").
+        /// </summary>
+        public static void HeroAttacked(Controller player) => player[HeroAttacks]++;
+
         /// <summary>One player's count.</summary>
         public static int Of(Controller player, GameTag counter) => player[counter];
 
         /// <summary>Both players' counts added.</summary>
         public static int Both(Game game, GameTag counter) => game.Player1[counter] + game.Player2[counter];
 
-        public static bool IsInternalTag(GameTag tag) => tag == Drawn || tag == Played || tag == Destroyed;
+        public static bool IsInternalTag(GameTag tag) => tag == Drawn || tag == Played || tag == Destroyed || tag == HeroAttacks;
     }
 }

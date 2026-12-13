@@ -72,6 +72,7 @@ namespace SabberStoneCore.Actions
                     {
                         source.NumAttacksThisTurn++;
                         if (!skipDeathPhase && source.NumAttacksThisTurn >= CombatRules.AttackLimit(source)) source.IsExhausted = true;
+                        if (source is Hero) GameCountersRules.HeroAttacked(c);
                     }
 					// end block
 					if (g.History)
@@ -343,6 +344,8 @@ namespace SabberStoneCore.Actions
 				c.NumOptionsPlayedThisTurn++;
 				if (minion != null)
 					c.NumFriendlyMinionsThatAttackedThisTurn++;
+				else if (hero != null)
+					GameCountersRules.HeroAttacked(c);
 
 				// set exhausted ...
 				if (!noExhaustion && !forcedAttack && numAtk >= CombatRules.AttackLimit(source))
