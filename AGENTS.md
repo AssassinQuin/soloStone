@@ -183,6 +183,10 @@ that covers your task before you start. Step on something new: add it there in t
   Check: `titan`.
 - A proof's by-hand trigger listener is armed on a detached `Entity.FromCard` owner, never on a board minion (zone removal
   deactivates it and throws), and setting `ActivatedTrigger` alone already activates it. Check: `titan`.
+- A card returned to a hand from a graveyard must still be the card that left (in the graveyard, never in play), and it is
+  returned once: Felsoul Jailer's Deathrattle handed back a minion that had been returned, played and killed, and it came in
+  at -1 Health. An ongoing effect on a hand card is not always the card's own aura (Bolvar Fordragon's `OngoingEnchant`): open
+  `Power?.Aura` only, as `SwapRules.ExchangeHandCards` does. Check: `card-CS3_003`, `league-base-cards`.
 - A reproduction names the exact card the failing action named: `CS2_009` in the engine's base file is not `CORE_CS2_009`
   (Core 2026, a `CustomTask`), and a proof with the first passed without the fix. A proof's recipe key registers once (a second
   `new SuspendableTask(key, …)` throws `Duplicate effect recipe`), and a `DiscoverThenContinueTask` with offers leaves the pick
@@ -271,7 +275,8 @@ that covers your task before you start. Step on something new: add it there in t
   the tree's file is then not newer than the last sync: `touch` it on the host, or the next `--fast` skips its compile and the dll
   stays in the control state. Swap back with the same replacement, counted on what the first swap made; never `git checkout` a
   file with uncommitted work. A statement commented out after an unbraced `if`, a `;` or `if (false)` does not compile under
-  warnings-as-errors (CS1023, CS0642, CS0162): keep the statement (`_ = x;`) or invert the condition.
+  warnings-as-errors (CS1023, CS0642, CS0162): keep the statement (`_ = x;`) or invert the condition. A control swaps out
+  everything the fix changed (half a fix leaves the proof passing), and names a text that occurs once.
 - A stopped background `container.sh` or `matrix.sh` run goes on orphaned with the lock held, and nothing reports when it ends:
   let a run finish, or wait until its `container.sh` process has gone before another is started.
 - A multi-class card answers `Class == INVALID` and carries `MULTIPLE_CLASSES` (476; the StarCraft cards have no `CLASS` tag): assert the

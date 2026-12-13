@@ -665,6 +665,19 @@ these kinds.
   `GreedyPolicy.RepeatablePlays` (3) times a turn. Open, the owner's call: the policy does not read a card's text and takes
   the target listed first, so every Banana of that game went to the opponent's Lorekeeper Polkelt while its player had seven
   minions of its own. Check: `league-selfplay` (`RepeatableSpellIsCapped`).
+- **A card came back from the graveyard as the minion that had died (2026-12-13, after the merge with main).** Felsoul Jailer
+  `CS3_003` ("Deathrattle: Return the discarded card") looked up the discarded entity and asked only whether it was still in the
+  opponent's graveyard. N'Zoth's Mastery triggered the living Jailer's Deathrattle, the card returned, was played and killed,
+  and lay in the graveyard again: the Jailer's own death returned that dead entity, and it was played at -1 Health (one game;
+  the card's page has no notes). *Rule:* a return answers "still the card that was discarded": in the graveyard and never in
+  play (`OrderOfPlay`), and once per Jailer. Check: `card-CS3_003`.
+- **An ongoing effect on a hand card is not always the card's own aura (2026-12-13, after the merge with main).**
+  `SwapRules.ShuffleHands` (Togwaggle, Smuggler King `JAIL_852`) kept the cards that carried an `OngoingEffect` and opened
+  `Power.Aura` on each of them. Bolvar Fordragon's `GVG_063` Attack gained in hand is an `OngoingEnchant` on a card whose
+  `Power` has no aura, so the shuffle threw a null reference (two games). `ExchangeHandCards` beside it already asked
+  `Power?.Aura`. *Rule:* open the aura a card has, never the one an ongoing effect suggests; a sibling function in the same
+  file is the first place to look for the form a fix should take. Check: `league-base-cards`
+  (`ShuffledHandsKeepWhatTheCardsGained`).
 
 ## Facts and merging a batch
 
@@ -792,6 +805,10 @@ these kinds.
   never `git checkout` a file with uncommitted work. A control that comments a statement out after an unbraced `if` gets CS1023,
   one that leaves `;` gets CS0642 and `if (false) return;` gets CS0162 (warnings are errors): keep the statement (`_ = x;`) or
   invert the condition. Proof that the right file was compiled: a proof that fails in the control state passes.
+- **A control that swaps out part of a fix proves nothing (2026-12-13).** The Jailer's fix has two parts, the check that the
+  card was never in play and the forgetting after a return; the first control swapped the first part only, the proof passed,
+  and the fix looked unpinned. A text that names the fix must be unique too: the same line existed in a second function.
+  *Rule:* swap back everything the commit changed, and let the swap count its occurrences before it builds.
 - **A stopped background run goes on (2026-12-13).** Stopping the background task that ran `matrix.sh` ended its outer shell
   only: `matrix.sh`, `container.sh` and the container kept running with the lock held, and nothing reports when such a run
   ends. *Rule:* let a container run finish; if one has to go, wait until its `container.sh` process has exited and read the lock
