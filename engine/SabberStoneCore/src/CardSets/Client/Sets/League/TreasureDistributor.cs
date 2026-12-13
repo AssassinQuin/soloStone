@@ -27,7 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 SingleTask = new AddEnchantmentTask("TOY_518e", EntityType.TARGET) } };
         }
 
-        // 均分报酬（TOY_518e）：+1 攻击。
+        // 合理收入（TOY_518e）：+1 攻击。
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

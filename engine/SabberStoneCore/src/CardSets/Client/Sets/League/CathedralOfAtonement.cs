@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
     /// 赎罪教堂（REV_290）：地标（耐久来自卡表）。激活时「使一个随从获得 +2/+1。抽一张牌。」
-    /// 目标随从走地标的激活目标（LocationTargetKind.Minion），+2/+1 是附魔（REV_290e），然后抽一张牌。
+    /// 目标随从走地标的激活目标（LocationTargetKind.Minion），+2/+1 是宽赦（REV_290e）的附魔，然后抽一张牌。
     /// 耐久消耗和激活规则由 LocationRules 自己做（照粘液虚空之室的写法）。
     /// </summary>
     internal static class CathedralOfAtonement

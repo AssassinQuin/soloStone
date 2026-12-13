@@ -10,7 +10,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 液压压裂（WW_092）：「看牌库底 3 张牌，抽一张，销毁其余的。」
+    /// 液力压裂（WW_092）：「看牌库底 3 张牌，抽一张，销毁其余的。」
     /// 选项就是牌库底的三个原实体（不足给现有的张数，牌库空就没有选择、什么也不发生）。
     /// 回答后按选项的顺序逐张处理这三张原实体：轮到选中的那张就把它抽上来（Generic.Draw），
     /// 轮到没选中的就销毁这一张（Generic.DestroyCardBlock：进墓地，当场触发它“被销毁”的效果）。

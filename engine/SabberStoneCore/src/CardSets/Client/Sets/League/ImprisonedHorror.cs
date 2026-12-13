@@ -9,7 +9,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 被囚禁的恐怖（TTN_462，dbf 97614）：「在本局对战中，你每在你的回合受到一点伤害，本牌的
+    /// 被禁锢的恐魔（TTN_462，dbf 97614）：「在本局对战中，你每在你的回合受到一点伤害，本牌的
     /// 法力值消耗便减少（1）点。」费用修正用引擎的可变费用光环（AdaptiveCostEffect，巨人一族同一个
     /// 写法）：每次读费用都从对局历史事实里现算——自己英雄在自己回合受到的伤害总和（含护甲吃掉的，
     /// 和任务线的「受到伤害」一致），进手牌之前的伤害也算数。文本的「受到一点伤害」按英雄计；

@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
     /// 贪婪的伴侣（WW_901）：「战吼：如果你手牌中有其他法力值消耗为2的牌，获取一张幸运币。」
-    /// 「其他」不算它自己：手牌里除本牌之外还有当前费用为 2 的牌才给硬币（GAME_005）。
+    /// 「其他」不算它自己：手牌里除本牌之外还有当前费用为 2 的牌才给幸运币（GAME_005）。
     /// 手牌满时硬币放不进去，就没了。
     /// </summary>
     internal static class GreedyPartner

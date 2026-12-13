@@ -7,7 +7,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 「重演一次战吼」的共用办法（艳丽的金刚鹦鹉、伯尔纳·锤喙）：照上游 Shudderwock（GIL_820）
+    /// 「重演一次战吼」的共用办法（艳丽的金刚鹦鹉、伯尔纳·锤喙）：照上游的沙德沃克（GIL_820）
     /// 的写法，从卡牌定义造一个新实体、随机取一个合法目标，走它自己的 POWER 任务；
     /// 结算挂起的选择按引擎随机自动答（贪心/随机对局里没有玩家可问）。
     /// </summary>

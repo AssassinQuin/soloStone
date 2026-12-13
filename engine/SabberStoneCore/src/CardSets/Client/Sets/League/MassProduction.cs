@@ -9,7 +9,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 大规模生产（MIS_707，dbf 105539）：「抽两张牌。对你的英雄造成 $3 点伤害。将两张本牌的复制
+    /// 批量生产（MIS_707，dbf 105539）：「抽两张牌。对你的英雄造成 $3 点伤害。将两张本牌的复制
     /// 洗入你的牌库。」$3 是面值带法强的写法，伤害照 $ 记号吃法强；两张复制是新实体
     /// （DISPLAYED_CREATOR 指向本牌），洗进牌库。
     /// </summary>

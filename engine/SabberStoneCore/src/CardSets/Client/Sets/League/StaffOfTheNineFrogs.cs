@@ -48,7 +48,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     }
 
     /// <summary>
-    /// 九蛙魔杖召出的蛙（WW_010hexfrog）：白板衍生物，嘲讽来自卡表，攻血由魔杖按只数给定。
+    /// 青蛙（WW_010hexfrog，九蛙魔杖召出的蛙）：白板衍生物，嘲讽来自卡表，攻血由魔杖按只数给定。
     /// </summary>
     internal static class NineFrogsFrog
     {

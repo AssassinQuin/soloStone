@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     }
 
     /// <summary>
-    /// 风暴阻塞者（YOD_041t）：风暴之眼召唤的 5/6 嘲讽元素，白板衍生物（嘲讽、种族来自卡表）。
+    /// 拦路风暴（YOD_041t）：风暴之眼召唤的 5/6 嘲讽元素，白板衍生物（嘲讽、种族来自卡表）。
     /// </summary>
     internal static class Stormblocker
     {

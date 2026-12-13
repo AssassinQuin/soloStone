@@ -7,7 +7,7 @@ using SabberStoneCore.Tasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 星际研究者（GDB_728，dbf 110610）：2 费 2/2 德莱尼。「战吼，法术迸发：抽一张圣契。」
+    /// 星际研究员（GDB_728，dbf 110610）：2 费 2/2 德莱尼。「战吼，法术迸发：抽一张圣契。」
     /// 战吼和法术迸发是同一个效果，法术迸发走 Actions/SpellburstRules。抽圣契用引擎的按条件抽牌
     /// （EffectContext.DrawWhere）：从牌库里随机抽一张圣契，牌库里没有圣契就不抽、不吃疲劳。
     /// 圣契是标签 1546，卡表的行里不带：卡在自己的文件里申报牌族（FamilyRules，E21），这里只问它。

@@ -146,7 +146,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 从扭曲虚空（portal）召唤 amount 个 cardId： SummonTask 自己在满场时停；带 FelFueled 的传送门，
-        // 召唤出来的带 +2 生命和嘲讽（TTN_960t4e）。
+        // 召唤出来的带邪能灌注（TTN_960t4e，+2 生命和嘲讽）。
         private static void SummonFromTheNether(Game g, Controller c, Minion portal, string cardId, int amount)
         {
             var stack = new TaskStack { Playables = new System.Collections.Generic.List<IPlayable>() };

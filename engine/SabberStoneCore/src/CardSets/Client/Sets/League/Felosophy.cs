@@ -10,10 +10,10 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 恶魔哲学（SCH_702，dbf 59726）：「复制你手牌中法力值消耗最低的恶魔牌。流放：使这两张恶魔牌
+    /// 邪能学说（SCH_702，dbf 59726）：「复制你手牌中法力值消耗最低的恶魔牌。流放：使这两张恶魔牌
     /// 获得 +1/+1。」手牌里没有恶魔牌时什么也不发生；手牌满了复制进不去，只结算已有部分。
     /// 复制是原牌同卡的新实体。流放（OutcastRules.PlayedFromEdge，引擎自己的流放判定）成立时给
-    /// 复制和原牌各挂一张 +1/+1 附魔（SCH_702e）——手牌里的随从带着附魔进场，攻血随之生效。
+    /// 复制和原牌各挂一张 +1/+1 的邪说倾向（SCH_702e）——手牌里的随从带着附魔进场，攻血随之生效。
     /// </summary>
     internal static class Felosophy
     {
@@ -43,7 +43,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
     }
 
-    /// <summary> 恶魔哲学附魔（SCH_702e）：「+1/+1」（流放时的增益附魔）。</summary>
+    /// <summary> 邪说倾向（SCH_702e）：「+1/+1」（流放时的增益附魔）。</summary>
     internal static class FelosophyBuff
     {
         internal const int DbfId = 60209;

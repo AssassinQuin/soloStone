@@ -90,7 +90,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             }) };
         }
 
-        // DEEP_017e：亡语召唤 1/1 冲锋、回合结束时死亡的食尸鬼（HERO_11bpt）。
+        // DEEP_017e：亡语召唤 1/1 冲锋的脆弱的食尸鬼（HERO_11bpt，回合结束时死亡）。
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

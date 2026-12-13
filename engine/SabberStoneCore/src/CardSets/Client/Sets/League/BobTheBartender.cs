@@ -44,7 +44,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.ExcludeFromLegacyRandomPools = true;
         }
 
-        // 冻结酒馆（BG31_BOBt）：冻结所有敌方随从（SetGameTagTask 对 FROZEN 走冻结自己的事实和触发）。
+        // 冻结商店（BG31_BOBt）：冻结所有敌方随从（SetGameTagTask 对 FROZEN 走冻结自己的事实和触发）。
         internal static void ConfigureFreeze(Card card)
         {
             Token(card);

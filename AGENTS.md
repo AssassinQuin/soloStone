@@ -39,7 +39,9 @@ you touch the league work, and update the table in 2.1 before you finish; 2.3 is
 
 - A card is identified by its card ID only (`SW_075`, `LOOT_017`). Names are for display, and a Chinese name or card text is
   copied from `facts/league/source/cards.zh.json` (`python tools/league/carddb.py show <ID>` prints the name), never
-  translated: card agents wrote 蹂躏 for 毁灭跳击 `SC_004hp` and 改良 for 强化 on 2026-12-13.
+  translated: card agents wrote 蹂躏 for 毁灭跳击 `SC_004hp` and 改良 for 强化 on 2026-12-13; the old batch files
+  held 86 more (观鸟 for 观赏鸟类 and the like), unified the same night. In a comment a card is named by its
+  official name; a description goes after it (`官方名（ID，说明）`).
 - Card numbers and identity come from the HearthstoneJSON card table in `facts/league/source/`. Refresh it with
   `python tools/league/carddb.py update`: it records what the update changed under `facts/league/db/` and lists the cards
   whose behaviour needs review. `python tools/gen_league_facts.py` regenerates `facts/league/wild.json` and

@@ -9,7 +9,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 本月优秀雇员（WORK_009，dbf 110761）：「战吼：使一个友方随从获得吸血。」直接把
+    /// 月度魔范员工（WORK_009，dbf 110761）：「战吼：使一个友方随从获得吸血。」直接把
     /// GameTag.LIFESTEAL 写在目标随从身上（卡表没给这一批导出附魔牌）；被沉默时随标签一起被清掉，
     /// 和关键字增益的口径一致。
     /// </summary>

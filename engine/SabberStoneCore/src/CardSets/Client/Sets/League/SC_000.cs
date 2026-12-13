@@ -36,7 +36,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             };
         }
 
-        // 孵化池的附魔（SC_000te，dbf 112803）：卡表文本「Your Zerg minions have Rush this turn.」
+        // 虫族速推（SC_000te，dbf 112803，孵化池的附魔）：卡表文本「Your Zerg minions have Rush this turn.」
         [LeagueCard("SC_000te", 112803, Version = "b99216b276a9")]
         internal static void ConfigureRush(Card card)
         {

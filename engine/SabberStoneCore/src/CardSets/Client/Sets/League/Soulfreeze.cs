@@ -9,7 +9,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 灵魂冰封（DEEP_032，dbf 102724）：「冻结一个随从及其相邻随从，对你的英雄造成等同于所冻结
+    /// 灵魂冻结（DEEP_032，dbf 102724）：「冻结一个随从及其相邻随从，对你的英雄造成等同于所冻结
     /// 随从数量的伤害。」目标随从加两邻（引擎现成的 IncludeAdjacentTask；相邻只数可互动的随从）；
     /// 冻结后数这一组里真的被冻上的（免疫一类的挡得住），一只对自己的英雄打 1 点（不吃法强——
     /// 伤害量是随从数，不是面值）。

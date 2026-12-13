@@ -40,7 +40,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 zonePosition: EffectContext.DeathrattlePosition(controller, dead));
         }
 
-        // 假面（REV_015t）：复制变成 2/2。
+        // 变装（REV_015t）：复制变成 2/2。
         internal static void ConfigureCopy(Card card)
         {
             card.Implemented = true;

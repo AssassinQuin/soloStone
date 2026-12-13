@@ -12,7 +12,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 罪恶交响曲（ETC_085，dbf 91001）：「发现并演奏一段乐章。将其他六段乐章洗入你的牌库。」
+    /// 罪孽交响曲（ETC_085，dbf 91001）：「发现并演奏一段乐章。将其他六段乐章洗入你的牌库。」
     /// 七段乐章是固定的七张衍生（ETC_085t..t8，卡表里没有 t5）：发现走挂起选择（对局外用
     /// Game.GetPendingDecisions / TryAnswer 回答；被别的效果间接施放时引擎自己随机选完），
     /// 选中的一段立刻施放（不在手里停留，费用不用付），其余六段各洗一张新实体进牌库。
@@ -72,7 +72,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
     /// <summary>
     /// Movement of Pride（ETC_085t2）：「抽你法力值消耗最高的随从牌。使其法力值消耗减少（6）点。」
-    /// 并列最高时随机抽一张；抽上来后把减费附魔（ETC_085e）挂到那张手上牌上。
+    /// 并列最高时随机抽一张；抽上来后把罪孽交响（ETC_085e，减费附魔）挂到那张手上牌上。
     /// </summary>
     internal static class MovementOfPride
     {

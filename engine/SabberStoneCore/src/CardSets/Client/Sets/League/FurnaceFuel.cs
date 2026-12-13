@@ -7,7 +7,7 @@ using SabberStoneCore.Triggers;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 炉底燃料（WW_441）：「当你打出、弃掉或销毁这张牌时，抽两张牌。」打出走 PowerTask，弃掉走弃牌触发。
+    /// 锅炉燃料（WW_441）：「当你打出、弃掉或销毁这张牌时，抽两张牌。」打出走 PowerTask，弃掉走弃牌触发。
     /// 「销毁」目前只有一种来源：抽到它时手牌已满，被烧掉（Generic.AddHandPhase，经 Trigger.RunCardDestroyed）。
     /// 它在牌库里时触发器是激活的；被烧的那一刻它已经离开牌库，触发器随之移除，所以那一下是按定义补发的。
     /// </summary>
