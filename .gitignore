@@ -31,3 +31,6 @@ ClientOverlay.xml
 /.claude
 /.worktrees
 /.superpowers
+
+# Marker files a plugin leaves in the working directory (plugin_root, a local path): never project content.
+.video_agent/

@@ -111,6 +111,10 @@ that covers your task before you start. Step on something new: add it there in t
   before pushing.
 - One build at a time. `dev-sync: waiting for another dev.sh call` is normal: wait for the notification, do not start a
   second one. Compile once after writing the batch, `| tail -n 30` long output, find with `grep -n` then read line ranges.
+- A scratch file never goes under `tests/league/` while another session may build the same tree (the project compiles every
+  `.cs` under it): keep it in `private/` and build it from a `git archive HEAD` snapshot unpacked in the container's cache
+  volume. Before touching the tree, read `git status --short` and `ps -ef | grep container.sh` for work that is not this
+  session's. Evidence: 2026-12-12, `docs/PITFALLS.md`, "Building and proving on this machine".
 - One card has one owner. Cards are handed out by card ID and a card is registered exactly once: before writing one, check
   that its ID is not registered on `origin/main` (`git grep -n -F '"<ID>"' origin/main -- engine/SabberStoneCore/src/CardSets/Client/Sets`);
   a taken card is skipped and reported. A second registration of its number stops the whole card table from loading.
@@ -243,6 +247,31 @@ that covers your task before you start. Step on something new: add it there in t
   version to build. Check: `cost-floor`.
 - A phrase of a card's text is matched after its whitespace is collapsed; a gain is checked against the cap at that moment; the power
   in the slot after a hero card is asserted as "not the previous one" unless the card pins it. Check: `card-AV_205`, `mana-cap`.
+- The client keeps only its last six sessions of `Power.log` (2026-12-13: the five sessions of the 12-10 trial were gone and only
+  their 8 records were left). A record holds no deck list and none of the opponent's unrevealed cards, so after playing run
+  `tools/league/replay_store.py update private/replay-store --logs <the Logs directory>`; the store is local and never committed.
+- A log's players are not always numbered 1 and 2 (2026-12-12: local 1, opponent 3, no game type, 12 `GAME_RESET` blocks). Such a
+  game makes no record (`player_numbers_not_1_and_2`): the replayer knows seats 1 and 2 only.
+- A replay reports one record's first mismatch and stops (19 records: 177 of 1092 steps compared). One record gives one finding;
+  read it, fix it, run again. Keep each run with `--replay-report` and `replay_store.py index`, never by re-reading output.
+- A deck-top list moved a deck-bottom option (2026-12-11 game: offers `[WW_441, UNG_830, MIS_027]`, the fuel drew the other
+  `UNG_830`; deck 22 against 21). The choice step reserves the bottom segment first. Check: `league-replay`, "BottomOffersStayPut".
+- Skin heroes and skin Hero Powers answer `missing` / `no-behaviour` under `--cards`; the replayer swaps them for the base hero, so
+  they are not gaps. Count collectible cards only.
+- A record with a sideboard card (`ETC_080`, Zilliax) makes the replay throw `Missing sideboard selections`: the record has no
+  sideboard and the replayer builds none. Not fixed (2026-12-13); it is reported as a throw, not a mismatch.
+- One player has two names in a `Power.log` (the `PlayerName=` display name and the battletag): mask every name hslog
+  registers for the player (`replay_from_log.PlayerNames`), and prove a trimmed log by rebuilding the record from it.
+- `--replay-continue` resets the visible state to the record after each divergence, so each line of its report is that
+  step's own; weapons do not survive the reset and a rebuilt hand loses its cost enchantments (2026-12-13). Lines naming
+  only `weapon` / `hero.atk`, or only `costs` all by one amount, are the replayer's, not a card's.
+- A play whose target is a card of the player's own hand (`CATA_490`) is not a play target in the engine: the engine asks
+  by a choice after the play. The replayer answers it with the record's target; a play-time hand target is a mechanic for
+  the E list, not a card gap.
+- Another session's half-finished engine edits break every build of the shared tree: measure from a private snapshot
+  (`git archive HEAD` unpacked in the container's `/cache`, own files copied over) before believing a proof failure.
+- In a ctx JavaScript call `String.raw` keeps the tool's `\uXXXX` escapes as literal text: write file content with plain
+  template literals and search the file for `\u` escapes afterwards.
 ## Commits
 
 - Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.

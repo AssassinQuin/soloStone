@@ -12,6 +12,7 @@ import logging
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
@@ -413,13 +414,14 @@ def _opponent_plays(g, key, pos, nested=None, top=None):
     log.gtag("STEP", "MAIN_END")
 
 
-def _mirror(log, *, names, first, local, start, offer=(1, 2), send=True, play=True, nested=None, top=None):
+def _mirror(log, *, names, first, local, start, offer=(1, 2), send=True, play=True, nested=None, top=None,
+            mode=("GT_RANKED", "FT_WILD")):
     """一局照常走的镜像对局, 本地玩家赢。先手发 3 张、后手发 4 张; 每个回合开始抽一张; 本地玩家自己的
     第一个回合打出 TSC_908, 第二个回合什么都不打就结束; 对手每个回合打出一张随从。offer: 有 MULLIGAN
     清单的玩家; send: 本地玩家发没发留牌; play 为 False 时日志到换牌为止; nested、top: 对手的块里嵌着的
-    两块、打出之前顶层的那一块(见 _opponent_plays)。返回 (对局对象, 实体号)。"""
+    两块、打出之前顶层的那一块(见 _opponent_plays); mode: 日志里的模式和赛制。返回 (对局对象, 实体号)。"""
     other, second = 3 - local, 3 - first
-    g = _Game(log, names=names, first=first, local=local, start=start)
+    g = _Game(log, names=names, first=first, local=local, start=start, mode=mode)
     g.create()
     deck = {local: g.deck(local, ["WW_441", "MIS_027", "BT_300", "LOOT_017"] + [None] * (23 - (local == second))),
             other: g.deck(other, [None] * (26 + (other == first)))}
@@ -888,6 +890,42 @@ class ReplayFromLogTests(LeagueCase):
             self.assertEqual(list(out.iterdir()), [], options)
         record, _ = self._mirror_record()                      # 对照: 两边都换过、本地玩家动过, 才成记录
         self.assertEqual(len(record["steps"]), 5)
+
+    def test_build_game_tells_why_a_game_is_skipped(self):
+        """build_game 除了记录还给出不成记录的原因(记录库按原因计跳过的局); 成记录的原因是 None。"""
+        for options, reason in (({"offer": (1,)}, "no_mulligan_for_both"),
+                                ({"send": False, "play": False}, "local_player_never_acted")):
+            log = _Log()
+            game, _ = _mirror(log, names={1: ANN, 2: BOB}, first=1, local=1, start="10:00:00", **options)
+            parser, skipped = next(iter(replay.read_log(self._write(game.log))))
+            self.assertEqual(replay.build_game(parser, skipped, "s", 1), (None, reason), options)
+        log = _Log()
+        game, _ = _mirror(log, names={1: ANN, 2: BOB}, first=1, local=1, start="10:00:00")   # 对照: 成记录的局
+        parser, skipped = next(iter(replay.read_log(self._write(game.log))))
+        record, reason = replay.build_game(parser, skipped, "s", 1)
+        self.assertEqual((reason, len(record["steps"])), (None, 5))
+
+    def test_a_game_whose_players_are_not_numbered_1_and_2_is_skipped(self):
+        """大厅里坐过别人的对局, 日志里的玩家编号是 1 和 3(2026-12-12 见过一局, 没有模式、一局里 12 个 GAME_RESET):
+        记录里的玩家编号就是日志里的, 引擎的重放器只认 1、2 号, 这样的局不成记录。"""
+        game = replay._Game(None, 0)
+        game.player_entities, game.local_player = {1: 11, 3: 12}, 1
+        game.mulligans = {1: {"opening": [1]}, 3: {"opening": [2]}}
+        self.assertEqual(game.skip_reason(), "player_numbers_not_1_and_2")
+        game.player_entities = {1: 11, 2: 12}                 # 对照: 编号是 1、2, 其余条件也都满足
+        self.assertIsNone(game.skip_reason())
+        game.player_entities = {1: 11}                        # 只有一个玩家
+        self.assertEqual(game.skip_reason(), "not_two_players")
+
+    def test_a_battlegrounds_game_is_skipped_before_its_steps_are_read(self):
+        """日志里 GameType 是战棋的局一上来就跳过, 一步都不攒(一局几百个动作块、几十个玩家): 原因是 battlegrounds。"""
+        self.monkeypatch.setattr(replay._Game, "feed", mock.Mock(side_effect=AssertionError("the game was read")))
+        log = _Log()
+        game, _ = _mirror(log, names={1: ANN, 2: BOB}, first=1, local=1, start="10:00:00",
+                          mode=("GT_BATTLEGROUNDS", "FT_WILD"))
+        parser, skipped = next(iter(replay.read_log(self._write(game.log))))
+        self.assertEqual(replay.build_game(parser, skipped, "s", 1), (None, "battlegrounds"))
+        self.assertIsNone(replay.build(parser, skipped, "s", 1))
 
     # ---------- 6. 枚举表里没有的标签名 ----------
 

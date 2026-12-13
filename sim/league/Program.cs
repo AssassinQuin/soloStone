@@ -7,11 +7,26 @@ using SabberStoneCore.Model;
 // 命令行：用一副或两副牌表自动打若干局，打印统计。只是本地工具，不起任何服务。
 //   dotnet run -c Release --project sim/league/LeagueSim.csproj -- [--games N] [--seed S] [--deck ID] [--opponent ID]
 //       [--policy greedy|random] [--opponent-policy ...] [--check] [--verbose] [--log-dir DIR] [--list] [--describe]
-//       [--record-dir DIR] [--replay FILE ...] [--replay-dir DIR]
+//       [--record-dir DIR] [--replay FILE ...] [--replay-dir DIR] [--replay-report FILE] [--replay-continue] [--cards FILE]
 // --record-dir 一边打一边把每局写成回放记录（不洗牌开局，随机数才跟重演的一局同流）；
-// --replay / --replay-dir 把记录在引擎里重演一遍，每步之前比可见状态，全部对上退出码才是 0。
+// --replay / --replay-dir 把记录在引擎里重演一遍，每步之前比可见状态，全部对上退出码才是 0；
+// --replay-continue 对不上不停：一处记一行，照记录把引擎的可见状态校正过来接着比，一份记录报得出每一步自己的差异（见下面 Replay 上的说明）；
+// --replay-report 把这次重演的结果写成 JSON（一局一条），给本机的记录库用（tools/league/replay_store.py index）；
+// --cards 读一份卡牌 ID 的清单（空白分开，# 开头的不算），在引擎自己的进程里逐张回答：每行
+//     卡牌 ID、制表符、implemented / no-behaviour / missing、职业、费用、类型。
 var options = CommandLine.Parse(args);
 string meta = DeckList.FindFile("data/league/wild-meta-2026-12.json");
+
+if (options.Cards != null)
+{
+    foreach (string id in ReadCardIds(options.Cards))
+    {
+        Card card = ReplayCapture.CardOf(id);
+        Console.WriteLine(card == null ? $"{id}\tmissing"
+            : $"{id}\t{(card.Implemented ? "implemented" : "no-behaviour")}\t{card.Class}\t{card.Cost}\t{card.Type}");
+    }
+    return 0;
+}
 
 if (options.List)
 {
@@ -109,7 +124,10 @@ static void WriteLog(string directory, int number, GameSpec spec, GameResult res
 }
 
 // 重演：一份份记录进引擎，每步之前比状态；一步对不上就停那份记录（后面的步没有意义了）。
-// 退出码：全部记录全部步骤都对上才是 0。合法动作清单（E5）的出入单独报告，不算对不上。
+// --replay-continue：对不上不停。一处记一行（报告里写着之前那一步是什么动作、差在哪），然后照记录把引擎的可见
+// 状态整个校正过来，下一步从记录里的状态出发：后面再对不上就是那一步自己的事，所以一份记录报得出每一步自己的差异，
+// 按卡归并就是引擎做错的卡的清单。已知缺口（2026-12-13）：校正之后武器没保住、重排的手牌丢了费用附魔，这两类行是
+// 重放器自己的。退出码：全部记录全部步骤都对上才是 0。合法动作清单（E5）的出入单独报告，不算对不上。
 static int Replay(CommandLine options)
 {
     var files = new List<string>(options.Replays);
@@ -121,6 +139,7 @@ static int Replay(CommandLine options)
         return 1;
     }
     int failures = 0;
+    var results = new List<(string File, ReplayReport Report, string Error)>();
     foreach (string file in files)
     {
         ReplayRecord record;
@@ -132,19 +151,22 @@ static int Replay(CommandLine options)
         {
             Console.WriteLine($"{Path.GetFileName(file)}: unreadable record ({error.Message})");
             failures++;
+            results.Add((Path.GetFileName(file), null, "unreadable record (" + error.Message + ")"));
             continue;
         }
         ReplayReport report;
         try
         {
-            report = ReplayPlayer.Replay(record, options.Verbose);
+            report = ReplayPlayer.Replay(record, options.Verbose, options.ReplayContinue);
         }
         catch (Exception error)
         {
             Console.WriteLine($"{Path.GetFileName(file)}: replay threw {error.GetType().Name}: {error.Message}");
             failures++;
+            results.Add((Path.GetFileName(file), null, "replay threw " + error.GetType().Name + ": " + error.Message));
             continue;
         }
+        results.Add((Path.GetFileName(file), report, null));
         foreach (string note in report.Notes) Console.WriteLine("  note: " + note);
         foreach (string finding in report.LegalFindings) Console.WriteLine(finding);
         foreach (string retry in report.Retries) Console.WriteLine(retry);
@@ -154,10 +176,40 @@ static int Replay(CommandLine options)
         }
         else
         {
+            int shown = options.Verbose ? report.Mismatches.Count : Math.Min(3, report.Mismatches.Count);
+            for (int i = 0; i < shown; i++) Console.WriteLine("  ~ " + report.Mismatches[i]);
+            if (report.Mismatches.Count > shown)
+                Console.WriteLine($"  ~ ... {report.Mismatches.Count - shown} more in the report file");
             foreach (string detail in report.Details) Console.WriteLine("  " + detail);
             Console.WriteLine($"{Path.GetFileName(file)}: {report}");
             failures++;
         }
     }
+    if (options.ReplayReport != null) WriteReplayReport(options.ReplayReport, results);
     return failures == 0 ? 0 : 1;
 }
+
+// 重演的结果写成 JSON：一局一条，读不了的、重演时抛了的也各有一条（error 一栏）。步数从 0 数（-1 是没有对不上的）。
+static void WriteReplayReport(string path, List<(string File, ReplayReport Report, string Error)> results)
+{
+    var records = results.Select(entry => new
+    {
+        file = entry.File, error = entry.Error,
+        stage = entry.Report?.Stage, stepsCompared = entry.Report?.StepsCompared, stepsMatched = entry.Report?.StepsMatched,
+        fullyMatched = entry.Report?.FullyMatched, firstMismatchStep = entry.Report?.FirstMismatchStep,
+        firstMismatchTurn = entry.Report?.FirstMismatchTurn, winnerLine = entry.Report?.WinnerLine,
+        details = entry.Report?.Details, notes = entry.Report?.Notes, legalFindings = entry.Report?.LegalFindings,
+        retries = entry.Report?.Retries, missingCards = entry.Report?.MissingCards, blankCards = entry.Report?.BlankCards,
+        mismatches = entry.Report?.Mismatches, stepsClean = entry.Report?.StepsClean, continued = entry.Report?.Continued,
+    });
+    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+    File.WriteAllText(path, JsonSerializer.Serialize(new
+    {
+        format = "solostone-replay-report/1", generated = DateTime.Now.ToString("s"), records,
+    }));
+}
+
+// --cards 的清单：空白分开，# 开头的行不看，重复的只问一次（保持清单里的次序）。
+static IEnumerable<string> ReadCardIds(string path) => File.ReadLines(path)
+    .SelectMany(line => line.Split(new[] { ' ', '\t', ',' }, StringSplitOptions.RemoveEmptyEntries))
+    .Where(id => id.Length != 0 && !id.StartsWith('#')).Distinct();

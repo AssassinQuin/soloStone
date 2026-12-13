@@ -106,6 +106,22 @@ public static class DeckScripting
         return null;
     }
 
+    /// <summary>
+    /// 把挑选那一步（打出 WW_092）摆在牌库底的选项重新认出来、占住。回答那一步另起一份 reserved，
+    /// 不占的话顶部清单里一张同名的牌会把底段的选项挪到顶上（2026-12-11 的一局：选项 [WW_441, UNG_830, MIS_027]，
+    /// 炉底燃料抽上来的是另一张 UNG_830）：它先被抽进手，轮到它时已经不在牌库，底段少销毁一张，牌库张数多 1。
+    /// 占住之后顶部清单里的同名牌另换一张填充卡。
+    /// </summary>
+    public static void ReserveBottom(Controller player, IReadOnlyList<string> segment, HashSet<int> reserved)
+    {
+        var deck = player.DeckZone;
+        for (int k = 0; k < segment.Count; k++)
+        {
+            IPlayable card = segment[k] == null ? null : FindUnreserved(deck, segment[k], reserved);
+            if (card != null) reserved.Add(card.Id);
+        }
+    }
+
     // 把 ID 对应的牌挪到给定下标：先从牌库摘出来（不占别人的位），再插回去。占用的实体记进
     // reserved，同一列里（比如底段和顶部清单）不许重复动一张。
     private static string PlaceCard(Game game, Controller player, DeckZone deck, string id, int index, HashSet<int> reserved)

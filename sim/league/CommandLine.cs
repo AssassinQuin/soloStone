@@ -18,6 +18,9 @@ public sealed class CommandLine
     public bool Describe { get; private set; }
     public List<string> Replays { get; private set; } = new();
     public string ReplayDir { get; private set; }
+    public string Cards { get; private set; }
+    public string ReplayReport { get; private set; }
+    public bool ReplayContinue { get; private set; }
     public string RecordDir { get; private set; }
 
     public static CommandLine Parse(string[] args)
@@ -45,6 +48,9 @@ public sealed class CommandLine
                 case "--describe": options.Describe = true; break;
                 case "--replay": options.Replays.Add(Next()); break;
                 case "--replay-dir": options.ReplayDir = Next(); break;
+                case "--cards": options.Cards = Next(); break;
+                case "--replay-report": options.ReplayReport = Next(); break;
+                case "--replay-continue": options.ReplayContinue = true; break;
                 case "--record-dir": options.RecordDir = Next(); break;
                 default: throw new ArgumentException("unknown option " + args[i]);
             }

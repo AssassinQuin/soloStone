@@ -79,7 +79,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from hearthstone.enums import BlockType, CardType, ChoiceType, GameTag, OptionType, PlayState, Step, Zone
+from hearthstone.enums import BlockType, CardType, ChoiceType, GameTag, GameType, OptionType, PlayState, Step, Zone
 from hslog import LogParser
 from hslog.packets import (Block, ChangeEntity, ChosenEntities, Choices, CreateGame, FullEntity, HideEntity,
                            Options, SendChoices, SendOption, ShowEntity, TagChange)
@@ -463,11 +463,26 @@ class _Game:
 
     # ---------- 收尾 ----------
 
-    def record(self, session: str, index: int) -> dict | None:
-        self.close_step()
+    def skip_reason(self) -> str | None:
+        """这一局不成记录的原因(成记录是 None)。原因的名字是记进记录库 sessions.json 的代号, 改了要对上
+        replay_store.py 的 REASONS。"""
+        if len(self.player_entities) != 2:
+            return "not_two_players"
+        if sorted(self.player_entities) != [1, 2]:
+            # 大厅里坐过别人的对局(2026-12-12 的一局日志: 本地是 1 号, 对手是 3 号, 没有模式, 一局里 12 个 GAME_RESET)。
+            # 记录里的玩家编号就是日志里的, 引擎的重放器只认 1、2 号。
+            return "player_numbers_not_1_and_2"
         offered = sum(1 for entry in self.mulligans.values() if entry["opening"])
-        if len(self.player_entities) != 2 or offered != 2 or self.local_player not in self.player_entities:
+        if offered != 2:
+            return "no_mulligan_for_both"
+        if self.local_player not in self.player_entities:
+            return "local_player_never_acted"
+        return None
+
+    def record(self, session: str, index: int) -> dict | None:
+        if self.skip_reason() is not None:
             return None      # 不是两个人各换过一次牌的对局(酒馆战棋、练习之类), 或者本地玩家一步都没动过
+        self.close_step()
         card_of = lambda key: self.cards[key].card_id if key in self.cards else None  # noqa: E731
         for step in self.steps:
             source, target = step.pop("_source", None), step.pop("_target", None)
@@ -501,9 +516,41 @@ class _Game:
                 "skipped_lines": self.skipped, "block_types": dict(self.block_types)}
 
 
-def read_log(path: Path):
+class PlayerNames:
+    """读一局日志时顺带记下每个玩家叫过什么(名字 → 玩家编号), 给裁剪日志换代号用(replay_store.py)。
+    日志里同一个玩家可能不止一个名字: DebugPrintGame 报的名字和别的行里用的昵称不一样(2026-12-11 的一局里一个玩家
+    一个 20 个字符、不带 #, 另一个 11 个字符、带 #)。只认 DebugPrintGame 那一个的话, 别的写法里的名字换不掉, 换过
+    代号的日志里同一个玩家就成了两个人(那一局对手的留牌因此记不上)。所以不自己认名字: hslog 把它们归到了同一个
+    玩家上, 只在它按名字建玩家、找玩家的那个入口上(create_or_update_player, 名字的查找就在它里面)各记一笔——
+    名字 → 它给的那个玩家引用(编号要到读完才齐, 最后再取)。"""
+
+    def __init__(self):
+        self.refs: dict[str, PlayerReference] = {}
+        self.manager = None
+
+    def attach(self, parser: LogParser) -> None:
+        self.manager = parser.player_manager
+        inner = self.manager.create_or_update_player
+
+        def noted(*args, **kwargs):
+            found = inner(*args, **kwargs)
+            name = kwargs.get("name", args[0] if args else None)
+            if isinstance(name, str) and name and found is not None:
+                self.refs.setdefault(name, found)
+            return found
+
+        self.manager.create_or_update_player = noted
+
+    def seats(self) -> dict[str, int]:
+        """名字 → 玩家编号; 没归到哪个玩家上的记 0。以 hslog 登记表里现在的那个为准(读的过程中它可能把两个引用并成一个)。"""
+        registered = getattr(self.manager, "_players_by_name", {})
+        return {name: (registered.get(name) or reference).player_id or 0 for name, reference in self.refs.items()}
+
+
+def read_log(path: Path, on_parser=None):
     """读一个 Power.log, 逐局产出 (这一局的解析器, 跳过的行数)。CREATE_GAME 之前的内容不属于任何一局。
-    每一局用一个新解析器: hslog 按玩家名记账, 同一个账号这局是 1 号、下局是 2 号, 沿用会报前后不一致。"""
+    每一局用一个新解析器: hslog 按玩家名记账, 同一个账号这局是 1 号、下局可能是 2 号, 沿用会报前后不一致。
+    on_parser: 每局新建解析器之后、读它的行之前调用一次(挂 PlayerNames 用)。"""
     parser, skipped = None, 0
     with open(path, encoding="utf-8", errors="replace") as handle:
         for line in handle:
@@ -513,6 +560,8 @@ def read_log(path: Path):
                 if parser is not None and parser.games:
                     yield parser, skipped
                 parser, skipped = LogParser(), 0
+                if on_parser is not None:
+                    on_parser(parser)
             if parser is not None:
                 skipped += _read_line(parser, line)
     if parser is not None and parser.games:
@@ -574,12 +623,22 @@ def session_name(path: Path) -> str:
     return "log-" + hashlib.sha256(str(path.resolve()).encode("utf-8")).hexdigest()[:12]
 
 
-def build(parser: LogParser, skipped: int, session: str, index: int) -> dict | None:
+def build_game(parser: LogParser, skipped: int, session: str, index: int) -> tuple[dict | None, str | None]:
+    """一局的记录, 和它不成记录的原因(成记录是 None, 见 _Game.skip_reason)。战棋(日志里的 GameType)一上来就跳过:
+    一局几百个动作块、几十个玩家, 攒步骤白花时间。"""
+    if parser.game_meta.get("GameType") == GameType.GT_BATTLEGROUNDS:
+        return None, "battlegrounds"
     game = _Game(parser.games[0], skipped)
     for packet, depth in walk(parser.games[0]):
         game.feed(packet, depth)
     game.mode = {MODE_KEYS[key]: name(value) for key, value in parser.game_meta.items() if key in MODE_KEYS}
-    return game.record(session, index)
+    record = game.record(session, index)
+    return record, None if record is not None else game.skip_reason()
+
+
+def build(parser: LogParser, skipped: int, session: str, index: int) -> dict | None:
+    """一局的记录; 不成记录的局(两个人没各换过一次牌, 或者本地玩家一步都没动过)是 None。原因见 build_game。"""
+    return build_game(parser, skipped, session, index)[0]
 
 
 def dump(record: dict, states: bool):

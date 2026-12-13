@@ -439,6 +439,40 @@ these kinds.
   never be true) and three rules the code carried with no scenario pinning them. *Check:* `TitanProof`, "PreventedFromAttacking",
   "Copies", "Windfury".
 
+- **A replay of a log-derived record reports its first mismatch and stops there (2026-12-13).** Nineteen stored games, 1092
+  steps, 177 compared: each record yields one finding, and the findings of its later steps stay hidden. Keep each run as a file
+  (`sim/league --replay-report`, then `tools/league/replay_store.py index --replay-report`); do not re-read console output to
+  collect them. A mode that corrects the visible state to the record and continues is the next thing to build.
+- **A deck-top list moved a deck-bottom option (2026-12-13, `game-2026_12_11_22_11_40-01`).** Fracking's offers were
+  `[WW_441, UNG_830, MIS_027]` and the fuel's two draws brought the *other* `UNG_830`. The choice step's top list found the
+  deck's only `UNG_830` — the offer sitting in the bottom segment — and moved it to the top, where the fuel drew it; it was then
+  in hand when its turn came, so the bottom segment destroyed one card fewer and the deck read 22 against the record's 21.
+  `reserved` was per step, so nothing protected the earlier placement. The choice step now reserves the bottom segment first
+  (`DeckScripting.ReserveBottom`). *Check:* `league-replay`, "BottomOffersStayPut".
+- **The replayer matches a Hero Power by player only.** The record's `power.card` is never compared nor adopted, so a swapped
+  power (`SW_448` Darkbishop Benedictus → `EX1_625t`) stays the engine's default until the damage differs. Fixed on
+  2026-12-13: when the record's power is a card the engine has, the replayer adopts it (`ReplayPlayer.AdoptHeroPowers`); the
+  "3 damage against 1" of one game was this swap, not a minion aura.
+- **A record with a sideboard card makes the replay throw.** `ETC_080` in the opponent's hand: the replayer builds the game
+  without a sideboard and the engine throws `Missing sideboard selections for ETC_080`. It is caught and reported as a throw.
+  Not fixed.
+- **Deck-dependent effects cannot be replayed on a filler deck.** The record has no deck list, so an opponent's deck is
+  Boulderfist Ogres with the named cards placed: Radar Detector (`TSC_079`) finds no Mech in the bottom five, and a card that
+  pulls minions out of the deck (`TOY_518`) pulls none. A new random stream cannot help; the record would have to name the cards
+  that left the deck on their own (the generator pops `deck_out` without writing it).
+- **`--replay-continue` resets the engine's visible state to the record after each divergence, so every line of its report is
+  that step's own problem.** Two gaps are known (2026-12-13, the 11 games of 12-11/12-12: 281 lines): weapons do not survive
+  the next action after a reset (114 lines name only `weapon` and `hero.atk`), and a rebuilt hand loses its cost
+  enchantments (the whole hand off by one number). *Rule:* lines of those two shapes are the replayer's, not a card's; the
+  two scenarios are not in `league-replay` for that reason.
+- **A play whose target is a card of the player's own hand is not a play target in the engine.** `CATA_490` ("choose a card
+  in your hand to discard") is upstream's `DecisionBattlecryTask`: the play takes no target and a choice opens after it. The
+  log names the hand card as the play's target, so the replayer refused the play. It now accepts the untargeted play and
+  answers that choice with the record's target (`ReplayPlayer.TargetsOwnHand`; check: `league-replay`,
+  `MergedHandTargetReplays`). *Rule:* such a card is not a card gap; a play-time hand target would be a mechanic (E list).
+- **Two copies of a card in hand.** The engine lists one play per copy; without the hand position the replayer played the
+  other copy and the hand order was wrong from the next state on. It now prefers the copy at the recorded hand position.
+
 ## Facts and merging a batch
 
 - Every batch commit touches the same files, so each merge conflicts by design. `LeagueCards.cs` and
@@ -516,6 +550,27 @@ these kinds.
   modified files and lost its twenty new ones (the generator, the plan classes, the proofs): they survived only in a backup
   patch written next to it. *Rule:* park work with `git stash -u`, or keep `git diff --binary` plus the untracked files
   beside it, and say in the handoff which one exists.
+- **A scratch file under `tests/league/` is compiled by every other session too (2026-12-12).** While another session was
+  building E13 in the same tree, an observation file was dropped into `tests/league/`: `LeagueProof.csproj` compiles every
+  `.cs` under it, so the other session's next build would have compiled it (a typo there breaks its build, a throwing group
+  fails its full proof run), and a `dotnet run` in place shares its `bin/` and `obj/`. It was moved out before that build
+  started. *Rule:* before touching the tree read `git status --short` and `ps -ef | grep container.sh`: files this session
+  did not change, or a `container.sh` that is not this session's, mean someone else is at work. A file that will not be
+  committed lives under `private/` and is built from a snapshot: `git archive HEAD engine sim tests facts data global.json >
+  private/<name>/head.tar`, then in `container.sh` unpack it to `/cache/<name>/obs`, copy the file into that copy's
+  `tests/league/` and `dotnet run` there (the cache volume keeps `obj/`, so a second run is incremental). A `container.sh`
+  that is still waiting for the lock survives `TaskStop`: it takes the lock later and builds whatever it was pointed at, so
+  `kill` the pid `ps -ef` shows.
+- **Another session's half-finished engine edits break every build of the shared tree** (2026-12-13: a missing semicolon in
+  `DecisionBattlecry.cs`, an hour later `No suspended effect` in a plain greedy game). Work that changes only `sim/`,
+  `tools/` and proofs of its own is measured from a private snapshot instead: `git archive HEAD` unpacked to
+  `/cache/<name>` through `container.sh`, this session's own files copied over before each build, scratch proofs copied
+  from beside it into that copy's `tests/league/`. *Rule:* a proof that fails on the shared tree while another session has
+  engine files modified says nothing about your change until it is reproduced on a snapshot.
+- **In a ctx JavaScript call `String.raw` turns Chinese text into literal `\uXXXX`.** The tool rewrites non-ASCII source
+  into escapes, and a raw template keeps them as six characters: 739 of them landed in a C# file's comments. *Rule:* write
+  file content with plain template literals (escaping backslashes by hand), and after a ctx edit search the file for
+  `\u[0-9a-fA-F]{4}`.
 
 - **The bind mount is the slow part, not the build (2026-12-13, measured).** In `solostone-dev` an empty build takes 14.7 s and a rebuild after one card file 24 s on the Windows bind mount, and 3.6 s and 13.8 s on the container's Linux volume; a full sync of the tree (2,454 files, 33 MB) takes 3 s. So `bash tools/league/container.sh --fast '<command>'` syncs the tree into `/cache/tree-<id>` on the volume and runs there: a card file changed, the engine rebuilt and that card's proof run is one call of about 20 s; the full suite is about 28 s and stays a background command. The mode stamps the files that changed with the container's clock (MSBuild compares timestamps only, and the host's clock and the container's are not guaranteed to agree) and removes the files the tree no longer lists; the ignored directories (`private/`) and the files a command writes are not on the tree in that mode, so a command that needs them keeps the plain mode. `--head [--with <file>] '<command>'` builds the committed HEAD in `/cache/head-<id>` instead, for a tree another session has half-edited. *Rule:* build, prove and simulate with `--fast`; measure from `--head` when the shared tree does not compile. Check: `tools/league/container.sh`.
 - **A host script that starts `container.sh` must find Git's bash itself (2026-12-13).** `numbers.py` first ran `bash` from Python and got the WSL one in `System32` ("failed to connect to the docker API at unix:///var/run/docker.sock"): Windows resolves `bash` from the PATH before Git's. *Rule:* locate it from `git --exec-path` (`<Git>\bin\bash.exe`), as `numbers.git_bash` does; inside Git Bash `bash` is already the right one. Check: `test_numbers.py`, "on Windows it is Git's bash".
@@ -535,6 +590,26 @@ Parsing lessons, encoded in `tools/league/replay_from_log.py`: pin `hslog==1.20.
 games only at `CREATE_GAME`, with a new `LogParser` per game; skip an unparsable line and count it; `HIDE_ENTITY` sets the
 zone; the bracket fields lag one step and their deck positions are always 0, so trust packet tags only. Another tool
 assumed the first player does not draw on turn 1; the logs show it draws one.
+
+Logs do not wait (2026-12-13). The client keeps the `Power.log` of its last six sessions only: the five sessions behind the
+12-10 trial were gone, and the eight records made from them were all that was left. A record carries no deck list and none of the
+opponent's unrevealed cards, so what is not converted is lost for good. `tools/league/replay_store.py update private/replay-store
+--logs <Logs directory>` converts every session whose log grew, keeps the older records (`add`), and writes an index a training
+check can select games from (seat, class, result, the local player's decision points, cards played, cards the engine lacks, replay
+result). The store is local only.
+
+- **A player's number is not always 1 and 2.** One game of 2026-12-12 had the local player at 1 and the opponent at 3 (no game
+  type, twelve `GAME_RESET` blocks). The generator wrote a record the replayer cannot read ("the record has no opening hands":
+  it looks for player 2). Such games now make no record and the reason is counted (`player_numbers_not_1_and_2`); battlegrounds
+  games are skipped before a step is read.
+- **Skin heroes and skin Hero Powers are not gaps.** `--cards` answers `missing` for `HERO_03az` and `no-behaviour` for
+  `CS2_056_H1`; the replayer maps both to the base hero and its default power. Of the 316 ids in the 19 stored games, 20 answered
+  `no-behaviour` and 68 `missing`, but only 13 and 24 are collectible cards.
+- **One player has two names in a log.** A trim that masked only the `PlayerName=` display name left the battletag that
+  hslog registers elsewhere for the same player: 33 names were searched, and in two games the opponent's mulligan keep no
+  longer matched, so the records were built wrong. Every name hslog knows for a player is masked now
+  (`replay_from_log.PlayerNames`, read off `LogParser.player_manager`; there is no `get_player_by_name`). *Rule:* prove a
+  trim by rebuilding the record from the trimmed log and comparing it with the stored one.
 
 ## Sub-agents and tokens
 

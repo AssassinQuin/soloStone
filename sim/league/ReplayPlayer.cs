@@ -21,12 +21,24 @@ public sealed class ReplayReport
     public List<string> LegalFindings { get; } = new();         // E5 的出入：是发现，不算对不上
     public List<string> Notes { get; } = new();                 // 重放时照记录补的东西（隐藏信息、随机结果）：是发现，不算对不上
     public List<string> Retries { get; } = new();               // 每次重试成功的行
+    // 记录点名的卡里引擎没有的（MissingCards）、有卡没有行为的（BlankCards）：这一局里碰见过的都记上，按卡牌 ID 排好。
+    public SortedSet<string> MissingCards { get; } = new(StringComparer.Ordinal);
+    public SortedSet<string> BlankCards { get; } = new(StringComparer.Ordinal);
+    // 接着比（--replay-continue）：对不上不停，一处记一行，之后照记录把引擎的可见状态校正过来，后面的每一步都从
+    // 记录里的状态出发（之后还对不上就是那一步自己的事）。Mismatches 是每一处（第几步、之前那一步做的什么、差在哪），
+    // StepsClean 是之前的状态对上、这一步也做了的步数，Continued 是记录的步骤走完了。
+    public List<string> Mismatches { get; } = new();
+    public int StepsClean { get; internal set; }
+    public bool Continued { get; internal set; }
     internal readonly HashSet<string> Noted = new();            // 记过一次的发现（同一条每一步都会再碰见）
+    internal readonly HashSet<string> Ignored = new();          // 接着比时照记录补不上的那一项（如奥秘张数）：记过一处之后不再比
     public bool FullyMatched => FirstMismatchStep < 0;
     public string WinnerLine { get; internal set; }
 
     public override string ToString() => FullyMatched
         ? $"{StepsCompared} steps compared, {StepsMatched} matched{WinnerLine}"
+        : Continued
+            ? $"walked all {StepsCompared} steps, {StepsClean} clean, {Mismatches.Count} place(s) differ{WinnerLine}"
         : Stage is "setup" or "mulligan"
             ? $"{Stage} mismatch: {Details.FirstOrDefault()}"
             : $"first mismatch at {(Stage == "final" ? "final" : $"step {FirstMismatchStep + 1} (turn {FirstMismatchTurn})")}";
@@ -47,7 +59,7 @@ public static class ReplayPlayer
     // 手牌清单里没揭晓的牌（null）计数时用的名字
     private const string Unknown = "(unknown)";
 
-    public static ReplayReport Replay(ReplayRecord record, bool verbose)
+    public static ReplayReport Replay(ReplayRecord record, bool verbose, bool continueOnMismatch = false)
     {
         var report = new ReplayReport();
         string setupError = Setup(record, report, out Game game);
@@ -66,7 +78,7 @@ public static class ReplayPlayer
             report.Details.Add(mulliganError);
             return report;
         }
-        ReplaySteps(game, record, report, verbose);
+        ReplaySteps(game, record, report, verbose, continueOnMismatch);
         return report;
     }
 
@@ -226,8 +238,9 @@ public static class ReplayPlayer
                 plan.NoRecord = true;                // 没有记录 = 全留
                 continue;
             }
-            // 留下的清单里没揭晓的（null）：引擎手里那张是填充卡，照填充卡留。
-            plan.Keep.AddRange((info.Keep ?? new List<string>()).Select(id => id ?? DeckScripting.FillerCard().Id));
+            // 留下的清单里没揭晓的（null）、引擎里没有的卡：引擎手里那张是填充卡（后者开局发牌时占的位），照填充卡留。
+            plan.Keep.AddRange((info.Keep ?? new List<string>()).Select(id => id == null || ReplayCapture.CardOf(id) == null
+                ? DeckScripting.FillerCard().Id : id));
             var opening = info.Opening;
             int returned = Returned(opening, plan.Keep);
             int slots = returned + (player == record.FirstPlayer ? 1 : 0);   // 先手第一回合开局还抽 1 张
@@ -361,7 +374,7 @@ public static class ReplayPlayer
         internal Game Game;
     }
 
-    private static void ReplaySteps(Game game, ReplayRecord record, ReplayReport report, bool verbose)
+    private static void ReplaySteps(Game game, ReplayRecord record, ReplayReport report, bool verbose, bool continueOnMismatch)
     {
         var snapshots = new List<Snapshot>();
         int local = record.LocalPlayer;
@@ -370,7 +383,15 @@ public static class ReplayPlayer
             var step = record.Steps[s];
             int number = s + 1;
 
+            // 接着比：先让引擎追到记录的这一步（结束的对局接回来、挂着的选择答掉、落下的回合结束掉），再比。
+            if (continueOnMismatch)
+            {
+                Revive(game);
+                if (step.Kind != "choice") Unstick(game);
+                CatchUp(game, step.Turn);
+            }
             Game retry;
+            bool arrived = false;
             var bridged = CompareBefore(game, record, s, report, out var diffs);
             if (bridged != null) game = bridged;
             if (diffs.Count != 0)
@@ -380,10 +401,28 @@ public static class ReplayPlayer
                 if ((retry = TryRetry(record, report, snapshots, s - 1, s, null)) != null) { game = retry; continue; }
                 // 随机救不了：上一步之后要是有牌自己从牌库里出来了（记录里没有牌表），补种进牌库再重做。
                 if ((retry = TryDeckOuts(game, record, report, snapshots, s)) != null) { game = retry; continue; }
-                Fail(report, s, step.Turn, diffs);
-                return;
+                if (!continueOnMismatch)
+                {
+                    Fail(report, s, step.Turn, diffs);
+                    return;
+                }
+                // 接着比：这一处记下来，照记录把引擎的可见状态整个校正过来（Resync），下一步从记录里的状态出发：
+                // 后面再对不上就是那一步自己的事。回合数追不上的这一步做不了，照做不了记。
+                string line = MismatchLine(record, s, diffs);
+                Resync(game, step.State, record, report, s > 0 ? record.Steps[s - 1] : null);
+                bool inTurn = game.Turn == step.State.Turn;
+                if (!inTurn) line += $" — step not replayed: the engine could not get to turn {step.State.Turn}";
+                report.Mismatches.Add(line);
+                NoteFirst(report, s, step.Turn);
+                if (!inTurn) continue;
+                IgnoreLeftovers(game, step.State, record, report, number);
             }
-            report.StepsCompared = report.StepsMatched = s + 1;
+            else
+            {
+                arrived = true;
+                report.StepsClean++;
+            }
+            report.StepsCompared = s + 1;
             if (verbose)
                 Console.WriteLine($"{number} turn {step.Turn} p{step.Actor} {step.Kind} {step.Source?.Card ?? "-"}"
                     + $" -> {step.Target?.Card ?? "-"} : ok");
@@ -400,8 +439,18 @@ public static class ReplayPlayer
             snapshots.RemoveAll(snap => snap.StepIndex < s - 1);
 
             CompareLegal(game, record, s, report);
+            AdoptHeroPowers(game, step.State, record, report);
 
-            string error = ExecuteStep(game, record, s, report);
+            string error;
+            try
+            {
+                error = ExecuteStep(game, record, s, report);
+            }
+            catch (Exception caught) when (continueOnMismatch)
+            {
+                // 接着比时引擎抛了（没实现的英雄牌、塞不下的召唤……）也当这一步做不了：记下来，往下走。
+                error = $"the engine threw {caught.GetType().Name}: {caught.Message}";
+            }
             if (error != null)
             {
                 // 决定清单在挂起的选择之外是确定的，重掷随机数救不了它；只有选择本身是随机的（抽样本、发现），
@@ -414,13 +463,32 @@ public static class ReplayPlayer
                     game = retry;
                     continue;
                 }
+                if (!continueOnMismatch)
+                {
                     Fail(report, s, step.Turn, new[] { error });
-                return;
+                    return;
+                }
+                // 接着比：这一步做不了（引擎没有这张卡、来源不在场上……）。记下来、跳过它。它的结果在下一段状态里：
+                // 先把引擎推进到那儿（下一份状态不是在答一个选择时，挂着的选择答掉；落下的回合结束掉），再照那段状态
+                // 校正，下一步从记录里的状态出发。
+                report.Mismatches.Add($"step {number} (turn {step.Turn}): cannot replay: {error}");
+                NoteFirst(report, s, step.Turn);
+                if (arrived) report.StepsClean--;
+                var next = s + 1 < record.Steps.Count ? record.Steps[s + 1] : null;
+                var nextState = next?.State ?? record.Final;
+                if (nextState != null)
+                {
+                    if (next?.Kind != "choice") Unstick(game);
+                    CatchUp(game, nextState.Turn);
+                    Resync(game, nextState, record, report, step);
+                    IgnoreLeftovers(game, nextState, record, report, number);
+                }
+                continue;
             }
         }
 
         var finalDiffs = CompareState(game, record.Final, local, report, !IsEngineRecord(record));
-        if (finalDiffs.Count != 0)
+        if (finalDiffs.Count != 0 && !continueOnMismatch)
         {
             report.Stage = "final";
             report.FirstMismatchStep = record.Steps.Count;
@@ -428,25 +496,369 @@ public static class ReplayPlayer
             report.Details.AddRange(finalDiffs.Select(d => $"final: {d}"));
             return;
         }
-        report.StepsCompared = report.StepsMatched = record.Steps.Count;
         int recordWinner = record.Result?.Winner ?? 0;
         int engineWinner = game.Player1.PlayState == PlayState.WON ? 1 : game.Player2.PlayState == PlayState.WON ? 2 : 0;
         report.WinnerLine = $", winner {engineWinner} = record {recordWinner}";
+        if (continueOnMismatch)
+        {
+            // 走到头了：第一处对不上的地方照旧报在 FirstMismatchStep 上（外面按它算对没对上），差异都在 Mismatches 里。
+            report.WinnerLine = $", engine's winner {engineWinner}, record's {recordWinner}";
+            if (finalDiffs.Count != 0)
+                report.Mismatches.Add($"final (turn {record.Final.Turn}): {string.Join("; ", finalDiffs.Take(8))}");
+            if (recordWinner != 0 && engineWinner != recordWinner && !(engineWinner == 0 && !AnyoneDead(record.Final)))
+            {
+                report.WinnerLine = $", winner engine {engineWinner} vs record {recordWinner}";
+                report.Mismatches.Add(report.WinnerLine);
+            }
+            report.Continued = true;       // 不再中途停：记录的步骤总是走完（最后一步没有动作块那种照旧算走完）
+            if (report.Mismatches.Count != 0 && report.FirstMismatchStep < 0)
+            {
+                report.Stage = "final";
+                report.FirstMismatchStep = record.Steps.Count;
+                report.FirstMismatchTurn = record.Final.Turn;
+            }
+            if (report.Mismatches.Count != 0)
+            {
+                report.StepsCompared = Math.Max(report.StepsCompared, report.FirstMismatchStep);
+                report.StepsMatched = report.FirstMismatchStep;
+                return;
+            }
+            report.StepsCompared = report.StepsMatched = record.Steps.Count;
+            return;
+        }
+        report.StepsCompared = report.StepsMatched = record.Steps.Count;
         if (recordWinner == 0 || engineWinner == recordWinner) return;
         if (engineWinner == 0 && !AnyoneDead(record.Final))
         {
             // 日志里没有投降这一步：真实对局常常是对面投降、掉线结束的，记录的步骤到不了“分出胜负”的那一下。
             // 最后的状态都对上了，引擎的对局还开着，也没人死：这不算对不上。
             report.WinnerLine = $", record's winner {recordWinner}, the engine's game still open (it ended outside the recorded steps)";
-            report.Notes.Add("the record's game ended outside the recorded steps (a concede leaves no step); the engine's game is still open");
-            return;
+            report.Notes.Add("the record's game ended outside the recorded steps (a concede leaves no step); the engine's game still open");
         }
-        report.Stage = "final";
-        report.FirstMismatchStep = record.Steps.Count;
-        report.FirstMismatchTurn = record.Final.Turn;
-        report.Details.Add($"winner engine {engineWinner} vs record {recordWinner}");
     }
 
+    // 引擎这边的对局已经分出胜负、记录还在走（上一处多算的伤害把人打死了，照记录校正之后没人死）：把对局接回来。
+    // 引擎跑到了记录前面（回合数多了）是退不回去的。
+    private static void Revive(Game game)
+    {
+        if (game.Step != Step.FINAL_GAMEOVER) return;
+        game.Step = Step.MAIN_ACTION;
+        game.NextStep = Step.MAIN_ACTION;
+        game.Player1.PlayState = PlayState.PLAYING;
+        game.Player2.PlayState = PlayState.PLAYING;
+    }
+
+    // 接着比时引擎的回合落在了记录后面（有一步结束回合没做成）：替现在的这个玩家结束回合，直到回合数追上要到的那个。
+    // 追不上（挂着选择、没有结束回合这个动作）就算了，那一步照常记成做不了。
+    private static void CatchUp(Game game, int turn)
+    {
+        for (int i = 0; i < 8 && game.Turn < turn && !HasPendingChoice(game); i++)
+        {
+            var end = Runner.Legal(game).OfType<EndTurnTask>().FirstOrDefault();
+            if (end == null || !Runner.Act(game, end)) return;
+        }
+    }
+
+    // 一步做不了之后引擎里可能挂着没人答的选择（这一步的，或者上一步留下的），后面每一步都会卡在它上面：
+    // 照第一项答掉，让对局能往下走。答错了不要紧，下一步之前照记录校正。
+    private static void Unstick(Game game)
+    {
+        for (int i = 0; i < 4 && HasPendingChoice(game); i++)
+        {
+            var offer = Runner.Legal(game).OfType<ChooseTask>().FirstOrDefault();
+            if (offer == null || !Runner.Act(game, offer)) return;
+        }
+    }
+
+    private static void NoteFirst(ReplayReport report, int s, int turn)
+    {
+        if (report.FirstMismatchStep >= 0) return;
+        report.FirstMismatchStep = s;
+        report.FirstMismatchTurn = turn;
+    }
+
+    // 接着比时一处差异写成一行：第几步、之前那一步是谁的什么动作、差在哪。差异多半是上一步的效果带来的，
+    // 按这一行里的那张卡归并，就是「哪些卡引擎做错了」的清单。
+    private static string MismatchLine(ReplayRecord record, int s, List<string> diffs)
+    {
+        var step = record.Steps[s];
+        var before = s > 0 ? record.Steps[s - 1] : null;
+        string action = before == null ? "the start" : $"step {s} (turn {before.Turn}) p{before.Actor} {before.Kind}/{before.Block ?? "-"}"
+            + $" {before.Source?.Card ?? "-"} -> {before.Target?.Card ?? "-"}{(before.PickedCard != null ? $" pick {before.PickedCard}" : "")}";
+        return $"step {s + 1} (turn {step.Turn}) after {action}: {string.Join("; ", diffs.Take(8))}{(diffs.Count > 8 ? $" (+{diffs.Count - 8})" : "")}";
+    }
+
+    // 记录里玩家现在的英雄技能引擎里认得（有行为），引擎里现在的却是另一张：照记录换过来。皮肤技能引擎里没有行为
+    // （记录里的 CS2_056_H1 和引擎里的 HERO_07bp 是同一个技能），这样的不比。真实对局里技能被换过（对手牌库里的
+    // SW_448 对战开始时换成心灵尖刺）：记录里没有牌表，引擎那边这张牌不在牌库里，换技能是在引擎外面补的，记一笔。
+    private static void AdoptHeroPowers(Game game, StateInfo expected, ReplayRecord record, ReplayReport report)
+    {
+        if (IsEngineRecord(record) || expected == null) return;
+        foreach (int p in new[] { 1, 2 })
+        {
+            string want = expected.Player(p)?.Power?.Card;
+            var current = Player(game, p).Hero.HeroPower;
+            if (want == null || current == null || ReplayCapture.SameCard(current.Card.Id, want)) continue;
+            Card card = ReplayCapture.CardOf(want);
+            if (card == null || !card.Implemented) continue;
+            new SabberStoneCore.Tasks.SimpleTasks.ReplaceHeroPower(card).Process(game, current.Controller, current, null, null);
+            report.Notes.Add($"p{p}'s hero power set to {want} as the record says (the engine had {current.Card.Id};"
+                + " the card that swapped it is in a deck the record does not carry)");
+        }
+    }
+
+    // 接着比时照记录校正引擎的可见状态，让下一步从记录里的状态出发：之后还对不上，就是那一步自己的事，不是上一处的后遗症。
+    // 校正的是英雄（血、护甲、攻击力、冰冻、免疫）、法力、牌库张数、英雄技能用没用过、手牌（张数；本地方逐张点名，
+    // 连费用）、战场（哪些随从、攻、血、旗标）和武器。推不出来的只有奥秘是哪几张（记录只有张数）：引擎里多了的拿走，
+    // 少了的补不上，那一项这一局里不再比。
+    private static void Resync(Game game, StateInfo expected, ReplayRecord record, ReplayReport report, StepInfo done)
+    {
+        if (expected == null) return;
+        bool logRecord = !IsEngineRecord(record);
+        UnscriptDraws(game, done);
+        foreach (int p in new[] { 1, 2 })
+        {
+            var want = expected.Player(p);
+            var player = Player(game, p);
+            if (want == null) continue;
+            var hero = player.Hero;
+            if (want.Hero != null)
+            {
+                // 血量是底血减去已受的伤：降就加伤，升就抬底血（已有的伤不动）。
+                if (hero.Health != want.Hero.Health)
+                {
+                    if (hero.BaseHealth >= want.Hero.Health) hero.Damage = hero.BaseHealth - want.Hero.Health;
+                    else hero.BaseHealth = want.Hero.Health + hero.Damage;
+                }
+                hero.Armor = want.Hero.Armor;
+                hero[GameTag.FROZEN] = want.Hero.Frozen ? 1 : 0;
+                hero[GameTag.IMMUNE] = want.Hero.Immune ? 1 : 0;
+            }
+            if (player.DeckZone.Count != want.Deck) DeckScripting.Resize(game, player, want.Deck);
+            ResyncWeapon(player, want.Weapon, logRecord, report);
+            if (want.Hero != null)
+            {
+                // 英雄的攻击力读出来是自己的一路加上武器的（轮到他时）：先照记录写一次，读出来多出的就是武器那一路，
+                // 再从写进去的数里把它减掉，读出来才是记录的数。
+                hero.AttackDamage = want.Hero.Attack;
+                int excess = hero.AttackDamage - want.Hero.Attack;
+                if (excess != 0) hero.AttackDamage = want.Hero.Attack - excess;
+            }
+            ResyncHand(player, want, p == record.LocalPlayer, report);
+            ResyncBoard(player, want.Board, report);
+            ResyncSecrets(player, want.Secrets, $"p{p}.secrets", report);
+            if (want.Power != null && hero.HeroPower != null)
+                hero.HeroPower[GameTag.EXHAUSTED] = want.Power.Used ? 1 : 0;
+            player[GameTag.TEMP_RESOURCES] = 0;
+            player[GameTag.RESOURCES] = want.Mana;
+            player[GameTag.RESOURCES_USED] = Math.Max(0, want.Mana - want.ManaLeft);
+        }
+    }
+
+    // 手牌照记录摆，整只手按记录的次序重排。对手的手记录里只有张数（没揭晓）：原来的牌各就各位，多的收到一旁，
+    // 少的补填充卡。本地方的手逐张点名：点名的位置放那张牌——这一格已经是它就不动，不然从没点名的位置上挪一张过来
+    // （带着自己的费用），再没有就另起一张（引擎没有的卡用填充卡占着，记进 MissingCards）；没点名的位置留原来在那儿的牌，
+    // 或者多出来的牌。费用照记录里有的。进出手牌走手牌区自己的 Add / Remove。
+    private static void ResyncHand(Controller player, PlayerState want, bool named, ReplayReport report)
+    {
+        var names = want.Hand ?? new List<string>();
+        var pool = player.HandZone.Select(card => (IPlayable)card).ToList();
+        bool Fits(IPlayable slot, string id)
+        {
+            Card card = ReplayCapture.CardOf(id);
+            return card == null ? DeckScripting.IsFillerId(slot.Card.Id) : ReplayCapture.SameCard(slot.Card.Id, id);
+        }
+        var target = new List<IPlayable>();
+        var used = new HashSet<int>();
+        for (int i = 0; i < names.Count; i++)
+        {
+            IPlayable pick = null;
+            if (named && names[i] != null)
+                pick = pool.Where(card => !used.Contains(card.Id) && Fits(card, names[i]))
+                    // 这儿本来就有的先留用；其次是没点名位置上的；最后是放错了位置的（它那一格要的是别的牌）。
+                    .OrderBy(card => card.ZonePosition == i ? 0
+                        : names.Count > card.ZonePosition && names[card.ZonePosition] != null && Fits(card, names[card.ZonePosition]) ? 2 : 1)
+                    .ThenBy(card => card.ZonePosition)
+                    .FirstOrDefault();
+            if (pick == null && (!named || names[i] == null))
+                pick = pool.Where(card => !used.Contains(card.Id))
+                    .OrderBy(card => card.ZonePosition == i ? 0 : DeckScripting.IsFillerId(card.Card.Id) ? 1 : 2)
+                    .ThenBy(card => card.ZonePosition)
+                    .FirstOrDefault();
+            if (pick == null)
+            {
+                Card card = named && names[i] != null ? ReplayCapture.CardOf(names[i]) : null;
+                if (card == null)
+                {
+                    if (named && names[i] != null) report?.MissingCards.Add(names[i]);
+                    card = DeckScripting.FillerCard();
+                }
+                pick = Entity.FromCard(player, card);
+            }
+            used.Add(pick.Id);
+            target.Add(pick);
+        }
+        foreach (var card in pool)
+            if (!used.Contains(card.Id))
+            {
+                player.HandZone.Remove(card);
+                player.SetasideZone.Add(card);
+            }
+        foreach (var card in target)
+            if (card.Zone != null) player.HandZone.Remove(card);
+        for (int i = 0; i < target.Count; i++) player.HandZone.Add(target[i], i);
+        var costs = want.Costs;
+        if (!named || costs == null) return;
+        for (int i = 0; i < names.Count && i < costs.Count; i++)
+            if (names[i] != null && costs[i] is int cost && ReplayCapture.CardOf(names[i]) != null && player.HandZone[i].Cost != cost)
+                player.HandZone[i].Cost = cost;
+    }
+    // 战场照记录摆：位置上一一对得上（卡、是不是地标）时只改攻、血和旗标；对不上就把引擎里的都撤到一旁，按记录的次序
+    // 逐个放进去。进场走战场区自己的 Add：光环照常生效，召唤和进场触发不跑。摆进去的随从没有原来的附魔和触发，
+    // 往下靠的是这里写上的数字。
+    private static void ResyncBoard(Controller player, List<MinionState> want, ReplayReport report)
+    {
+        want ??= new List<MinionState>();
+        var have = player.BoardZone.Slots.ToList();
+        bool alike = have.Count == want.Count;
+        for (int i = 0; alike && i < want.Count; i++)
+            alike = ReplayCapture.SameCard(have[i].Card.Id, want[i].Card) && (have[i] is BoardObject) == (want[i].Kind == "LOCATION");
+        if (!alike)
+        {
+            foreach (var entity in have)
+            {
+                ((IZone)player.BoardZone).Remove(entity);
+                player.SetasideZone.Add(entity);
+            }
+            for (int i = 0; i < want.Count; i++)
+            {
+                Card card = ReplayCapture.CardOf(want[i].Card);
+                if (card == null)
+                {
+                    card = DeckScripting.FillerCard();
+                    report?.MissingCards.Add(want[i].Card);
+                }
+                var entity = Entity.FromCard(player, card);
+                if (entity is BoardObject location) player.BoardZone.Add(location, i);
+                else player.BoardZone.Add((Minion)entity, i);
+            }
+            have = player.BoardZone.Slots.ToList();
+        }
+        for (int i = 0; i < want.Count; i++) Fit(have[i], want[i]);
+    }
+
+    // 一个场上实体照记录改：攻、血（降就加伤，升就抬底血）、旗标、这回合还能不能动。
+    private static void Fit(IPlayable entity, MinionState want)
+    {
+        if (entity is BoardObject location)
+        {
+            location[GameTag.DAMAGE] = location[GameTag.HEALTH] - want.Health;
+        }
+        else if (entity is Minion minion)
+        {
+            // 攻击力读出来带着光环：先照记录写一次，读出来多出的就是光环那一路，再从写进去的数里减掉。
+            minion.AttackDamage = want.Attack;
+            int excess = minion.AttackDamage - want.Attack;
+            if (excess != 0) minion.AttackDamage = want.Attack - excess;
+            if (minion.BaseHealth >= want.Health) minion.Damage = minion.BaseHealth - want.Health;
+            else minion.BaseHealth = want.Health + minion.Damage;
+            minion.HasTaunt = want.Taunt;
+            minion.HasDivineShield = want.Shield;
+            minion.HasStealth = want.Stealth;
+            minion.IsFrozen = want.Frozen;
+            minion.IsSilenced = want.Silenced;
+            minion.IsImmune = want.Immune;
+            minion.HasWindfury = want.Windfury;
+            minion[GameTag.REBORN] = want.Reborn ? 1 : 0;
+            minion.ToBeDestroyed = false;
+        }
+        if (entity is Character figure)
+            figure.NumAttacksThisTurn = want.Exhausted ? CombatRules.AttackLimit(figure) : 0;
+        entity.IsExhausted = want.Exhausted;
+    }
+
+    // 武器照记录摆：记录里没有就卸掉，有就对上卡、攻击力、耐久。换武器走英雄自己的装备和卸下（Hero.AddWeapon /
+    // RemoveWeapon）。日志生成的记录没有耐久的基数，记的是用掉了几点（不大于 0，CompareWeapon）：换算成剩的点数再写。
+    private static void ResyncWeapon(Controller player, WeaponState want, bool logRecord, ReplayReport report)
+    {
+        var hero = player.Hero;
+        Weapon weapon = hero.Weapon;
+        if (want == null)
+        {
+            if (weapon != null) hero.RemoveWeapon();
+            return;
+        }
+        if (weapon == null || !ReplayCapture.SameCard(weapon.Card.Id, want.Card))
+        {
+            Card card = ReplayCapture.CardOf(want.Card);
+            if (weapon != null) hero.RemoveWeapon();
+            if (card == null)
+            {
+                report?.MissingCards.Add(want.Card);
+                return;
+            }
+            if (Entity.FromCard(player, card) is Weapon forged) hero.AddWeapon(forged);
+            if ((weapon = hero.Weapon) == null) return;
+        }
+        weapon.AttackDamage = want.Attack;
+        int left = !logRecord || want.Durability > 0 ? want.Durability : weapon[GameTag.DURABILITY] + want.Durability;
+        weapon[GameTag.DAMAGE] = 0;
+        weapon.Durability = left;
+        weapon.ToBeDestroyed = false;
+    }
+
+    // 校正之前：done 那一步抽掉的牌原先摆在牌库顶等着（ScriptDecks 先摆牌库、后找动作），引擎没把它们抽走时
+    // （那一步做不了，或者引擎里的那张卡不抽），它们还在顶上。从顶上拿掉：不拿的话它们占着位置，往后摆上来的抽牌
+    // 都压在它们上面，牌库见底时就没有填充卡可换了。只看顶上那几格（张数是那一步抽的张数），别处的同名牌不动。
+    private static void UnscriptDraws(Game game, StepInfo done)
+    {
+        if (done?.Draws == null) return;
+        foreach (int p in new[] { 1, 2 })
+        {
+            var drawn = Multiset(done.DrawsOf(p).Where(entry => entry.Tag == null && entry.Card != null).Select(entry => entry.Card));
+            if (drawn.Count == 0) continue;
+            var player = Player(game, p);
+            var deck = player.DeckZone;
+            int depth = drawn.Values.Sum();
+            for (int i = deck.Count - 1; i >= 0 && depth > 0; i--, depth--)
+            {
+                var card = deck[i];
+                string known = drawn.Keys.FirstOrDefault(id => ReplayCapture.SameCard(card.Card.Id, id));
+                if (known == null || drawn[known] == 0) continue;
+                drawn[known]--;
+                deck.Remove(card);
+                player.SetasideZone.Add(card);
+            }
+        }
+    }
+    // 一条出入说的是哪一项："p1.costs[4] engine 8 vs record 9" 说的是 p1.costs[4]。
+    private static string Field(string diff) => diff.Split(" engine ")[0];
+
+    // 校正之后还剩的出入（推不出来的：奥秘是哪几张、随着局面浮动的费用……）在这一局里不再比，只记一笔。
+    // 不这样的话它会在后面每一步再报一次，把清单淹了。回合数不算：那要看引擎追不追得上，每一步都得比。
+    private static void IgnoreLeftovers(Game game, StateInfo state, ReplayRecord record, ReplayReport report, int number)
+    {
+        var left = CompareState(game, state, record.LocalPlayer, report, !IsEngineRecord(record))
+            .Where(diff => !diff.StartsWith("turn ")).ToList();
+        if (left.Count == 0) return;
+        foreach (string diff in left) report.Ignored.Add(Field(diff));
+        report.Notes.Add($"step {number}: after the state was reset to the record these still differ, and are not compared again in this"
+            + $" record: {string.Join("; ", left.Take(6))}{(left.Count > 6 ? $" (+{left.Count - 6})" : "")}");
+    }
+
+    // 奥秘记录里只有张数：引擎里多了的从最后一个起拿走；拿不够（任务、任务线也占着位）或者少了的补不上，
+    // 那一项这一局里不再比（CompareState 看 Ignored），只记一笔。
+    private static void ResyncSecrets(Controller player, int want, string field, ReplayReport report)
+    {
+        while (player.SecretZone.OccupiedSecretSlots > want && player.SecretZone.LastOrDefault() is Spell secret)
+        {
+            player.SecretZone.Remove(secret);
+            player.SetasideZone.Add(secret);
+        }
+        if (player.SecretZone.OccupiedSecretSlots == want || report == null || !report.Ignored.Add(field)) return;
+        report.Notes.Add($"{field}: engine {player.SecretZone.OccupiedSecretSlots} where the record says {want}; the record carries"
+            + " only the number of secrets, so the state was reset without them and this count is not compared again");
+    }
 
     private static void Fail(ReplayReport report, int s, int turn, IEnumerable<string> details)
     {
@@ -733,9 +1145,15 @@ public static class ReplayPlayer
             {
                 Card played = ReplayCapture.CardOf(src.Card);
                 if (played == null)
+                {
+                    report.MissingCards.Add(src.Card);
                     report.Notes.Add($"step {number}: the engine does not have card {src.Card} that p{step.Actor} plays");
+                }
                 else if (!played.Implemented)
+                {
+                    report.BlankCards.Add(src.Card);
                     report.Notes.Add($"step {number}: the engine has card {src.Card} but no behaviour for it (p{step.Actor} plays a blank)");
+                }
             }
             string handError = EnsureHandCard(game, record, s, report);
             if (handError != null) return handError;
@@ -752,8 +1170,11 @@ public static class ReplayPlayer
             // 后面的轮次照第一项答（对手选了什么日志多半也没揭晓）。pick 点名的牌不在引擎的选项里时：它是从
             // 牌库里挑来的（选项取自牌库内容）就报出去，重试的路上把它补种进牌库重做（TryRetry 的 plant）；
             // 是从随机池里发现的就照第一项答，答完把进手的那张换成点名的牌（池子随机抽，换流也抽不中），记一笔发现。
+            // 目标是行动方自己手里一张牌的打出也走这里（日志把「选一张手牌」的目标记在打出的那一块上；引擎是打出之后
+            // 开选择来问）：不论是谁打的，打出之后挂着的那个选择照这个目标答。本地玩家别的选择各有自己的一步，答完这一轮就停。
             // 引擎自己写的记录不走这条路：它的每个选择都单成一步，记录本身就是完整的。
-            if (!IsEngineRecord(record) && step.Kind != "choice" && step.Actor != record.LocalPlayer)
+            bool ownHand = TargetsOwnHand(step);
+            if (!IsEngineRecord(record) && step.Kind != "choice" && (step.Actor != record.LocalPlayer || ownHand))
             {
                 for (int round = 0; round < 4 && HasPendingChoice(game); round++)
                 {
@@ -763,7 +1184,7 @@ public static class ReplayPlayer
                     if (offers.Count == 0) break;
                     string CardOfOffer(ChooseTask offer) => offer.Choices.Count != 0 && game.IdEntityDic.ContainsKey(offer.Choices[0])
                         ? game.IdEntityDic[offer.Choices[0]].Card.Id : "?";
-                    string want = round == 0 ? step.PickedCard : null;
+                    string want = round == 0 ? (ownHand ? step.Target.Card : step.PickedCard) : null;
                     bool swapped = false;
                     ChooseTask chosen;
                     if (want == null)
@@ -776,7 +1197,7 @@ public static class ReplayPlayer
                         if (chosen == null)
                         {
                             var deckPick = DeckPick(record, s);
-                            if (deckPick.HasValue && ReplayCapture.SameCard(deckPick.Value.Card, want))
+                            if (ownHand || deckPick.HasValue && ReplayCapture.SameCard(deckPick.Value.Card, want))
                                 return $"cannot replay step {number} (turn {step.Turn}): pick {want} is not among the engine's"
                                     + $" offers [{string.Join(", ", offers.Select(CardOfOffer))}]";
                             chosen = offers[0];
@@ -794,6 +1215,7 @@ public static class ReplayPlayer
                             + " (a discover from a random pool the replay cannot draw); answered with the first offer and put"
                             + $" {want} in its place");
                     }
+                    if (step.Actor == record.LocalPlayer) break;
                 }
             }
             return null;
@@ -835,6 +1257,9 @@ public static class ReplayPlayer
             Weapon weapon = Player(game, p).Hero.Weapon;
             CompareWeapon(x, a.Weapon, e.Weapon, weapon == null ? 0 : weapon[GameTag.DURABILITY] - weapon.Durability, logRecord, report, diffs);
         }
+        // 接着比时补不上、已经记过一笔的那几项（Ignored）不再比。
+        if (report != null && report.Ignored.Count != 0)
+            diffs.RemoveAll(diff => report.Ignored.Contains(Field(diff)));
         return diffs;
     }
 
@@ -891,8 +1316,12 @@ public static class ReplayPlayer
         // 到它被打出来、或者它的效果该发生的那一步才对不上，报在那儿。
         bool Missing(int i) => logRecord && i < recordHand.Count && recordHand[i] != null
             && ReplayCapture.CardOf(recordHand[i]) == null;
-        void StandIn(int i) => NoteOnce(report, $"{x}.hand {recordHand[i]}",
-            $"the engine does not have card {recordHand[i]} that sits in {x}'s hand; a filler card stands in until it is played");
+        void StandIn(int i)
+        {
+            report?.MissingCards.Add(recordHand[i]);
+            NoteOnce(report, $"{x}.hand {recordHand[i]}",
+                $"the engine does not have card {recordHand[i]} that sits in {x}'s hand; a filler card stands in until it is played");
+        }
         if (indexWise)
         {
             // 本地方：手牌顺序日志里是确切的，按下标比；null 项（没揭晓）跳过。费用只比记录里有的。
@@ -1026,6 +1455,17 @@ public static class ReplayPlayer
                 ? DeckScripting.ScriptBottomOffers(game, Player(game, player), segment, reserved)
                 : DeckScripting.ScriptBottom(game, Player(game, player), segment, reserved);
             if (error != null) return $"p{player}'s deck bottom: {error}";
+        }
+        // 挑选的回答那一步（上一步打出的是 WW_092）：上一步摆在牌库底的选项还在底段等着按次序结算，先占住。
+        // 不占的话顶部清单里一张同名的牌会把它挪到顶上（见 DeckScripting.ReserveBottom）。
+        if (step.Kind == "choice" && s > 0
+            && ReplayCapture.SameCard(record.Steps[s - 1].Source?.Card, RecordedGame.FrackingCardId))
+        {
+            foreach (int player in new[] { 1, 2 })
+            {
+                var segment = record.Steps[s - 1].DeckBottomOf(player);
+                if (segment != null) DeckScripting.ReserveBottom(Player(game, player), segment, reserved);
+            }
         }
         foreach (int player in new[] { 1, 2 })
         {
@@ -1219,15 +1659,27 @@ public static class ReplayPlayer
                 && t.Source.Zone.Type == Zone.HAND && ReplayCapture.SameCard(t.Source.Card.Id, src.Card));
             // 没有动作块的是交易（日志里是 DECK_ACTION 块，目标就是它自己）这类不出牌的动作：先认交易、备战、手牌动作（熔锻），
             // 认不到再当出牌（对局在选项发出后同一刻结束，那一下没有块、也没结算，见 UnresolvedLastOption）。
+            // 同名的好几张：先认记录说的手牌位置上的那一张（本地方的手牌次序日志里是确切的，打了另一张，之后的手牌次序就对不上）。
             IOrderedEnumerable<PlayerTask> ordered = step.Block == null
-                ? same.OrderByDescending(t => t is TradeCardTask).ThenByDescending(t => t is PrepareCardTask).ThenByDescending(t => t is HandActionTask).ThenByDescending(t => t is PlayCardTask)
-                : same.OrderByDescending(t => t is PlayCardTask);
+                ? same.OrderByDescending(t => src.Pos >= 1 && t.Source.ZonePosition + 1 == src.Pos)
+                    .ThenByDescending(t => t is TradeCardTask).ThenByDescending(t => t is PrepareCardTask).ThenByDescending(t => t is HandActionTask).ThenByDescending(t => t is PlayCardTask)
+                : same.OrderByDescending(t => src.Pos >= 1 && t.Source.ZonePosition + 1 == src.Pos).ThenByDescending(t => t is PlayCardTask);
             int? zonePosition = PlayedZonePosition(record, s);
             found = ordered
                 .ThenByDescending(t => wantsTarget && t.ActionTarget == target)
                 .ThenByDescending(t => t is PlayCardTask play && play.Source is (Minion or BoardObject)
                     && zonePosition is int position && play.ZonePosition == position)
                 .FirstOrDefault();
+            // 目标是自己手里的一张牌：引擎不在打出的时候指它，打出之后开一个选择来问（Actions/DecisionBattlecry.cs 那一类）。
+            // 引擎给得出带目标的打法就用它；给不出就认不带目标的那种，那张牌在 ExecuteStep 里答选择时给出。
+            if ((found == null || wantsTarget && found.ActionTarget != target) && TargetsOwnHand(step))
+            {
+                wantsTarget = false;
+                found = ordered
+                    .ThenByDescending(t => t is PlayCardTask play && play.Source is (Minion or BoardObject)
+                        && zonePosition is int position && play.ZonePosition == position)
+                    .FirstOrDefault();
+            }
             if (found == null || wantsTarget && found.ActionTarget != target) return NoMatch(game, legal, step, number);
             return null;
         }
@@ -1310,6 +1762,9 @@ public static class ReplayPlayer
         }
         return null;
     }
+
+    // 这一步的目标是行动方自己手里的一张牌：真实对局在打出时就指它（「选一张手牌弃掉」这类战吼）。
+    private static bool TargetsOwnHand(StepInfo step) => step.Target?.Zone == "HAND" && step.Target.Player == step.Actor;
 
     // 目标参照落到引擎实体：kind HERO 就是那方的英雄（卡牌 ID 忽略，皮肤）；PLAY 上的 MINION/LOCATION
     // 是那方战场第 pos 个；HAND 是那方手牌第 pos 张；SECRET 是那方第 pos 个奥秘。记录给出非 null 的卡牌 ID 时
