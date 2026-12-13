@@ -86,7 +86,7 @@
 |---|---|
 | 引擎机制 | E1 到 E21 做完；E21（牌族）在 2026-12-13 傍晚类 A 的那一次提交里。模拟器的不变量同一次改了一处（`runner-invariant`） |
 | 数字 | 联赛 proof 115 个，联赛卡 659 行；对手池里没有行为的卡 13 张，能开的牌表 157 副（共 209），主版本能开的原型 15 个（共 32）。`python -I -B tools/league/numbers.py --gauge` 一次出全，不手抄 |
-| 完全可模拟的对战（`exp/exact-matchups`，2026-12-13；问题清单当晚修完并回了 main） | 跑通了，负责人要的两样都有：卡组对卡组的胜率表（横纵轴都是原型）、每局一份日志。62 副完全可模拟的牌表（7 个原型）两两各 20 局，39,060 局，101 局没打完（0.26%），按类 11 种；另有 1 处对局打完了但结果是错的（恩佐斯的操纵打自爆绵羊只有 2 下，负责人出剑的循环转一轮就断）。这是贪心对贪心的基线，和真实天梯差 50 个点以上，不能当卡组强度。问题清单当晚修了：95 局的 6 类各有原因、修复和 proof，结果错的那一条也修了。修完之后按原来的 62 副牌表、各对 20 局、同样的种子把整张矩阵重打了一遍（39,060 局）：原先没打完的 66 组牌表对（1320 局）全部打完；没打完 15 局（0.04%），9 类，都在原来打得完的牌表对里（并进 main 的 E21 之后随机池变了，这些对局是新走出来的）。两张表、负责人的真实赢法、攻略对照都在第 3 节「完全可模拟的对战实测」。没有推送 |
+| 完全可模拟的对战（`exp/exact-matchups`，2026-12-13；问题清单当晚修完并回了 main） | 跑通了，负责人要的两样都有：卡组对卡组的胜率表（横纵轴都是原型）、每局一份日志。62 副完全可模拟的牌表（7 个原型）两两各 20 局，39,060 局，101 局没打完（0.26%），按类 11 种；另有 1 处对局打完了但结果是错的（恩佐斯的操纵打自爆绵羊只有 2 下，负责人出剑的循环转一轮就断）。这是贪心对贪心的基线，和真实天梯差 50 个点以上，不能当卡组强度。问题清单当晚修了：95 局的 6 类各有原因、修复和 proof，结果错的那一条也修了。修完之后按原来的 62 副牌表、各对 20 局、同样的种子把整张矩阵重打了一遍（39,060 局）：原先没打完的 66 组牌表对（1320 局）全部打完；没打完 15 局（0.04%），9 类，都在原来打得完的牌表对里（并进 main 的 E21 之后随机池变了，这些对局是新走出来的）。两张表、负责人的真实赢法、攻略对照都在第 3 节「完全可模拟的对战实测」。剩下的 15 局（7 类）2026-12-13 夜修完了（四个根因，`aaea0d7`）：同样的 62 副牌表再打一遍，39,060 局全部打完（470 秒），见第 3 节「第二张问题清单的修的结果」。没有推送 |
 | 下一张（按牌表版本数） | 刀锋女王凯瑞甘 `SC_004`（英雄牌，14）、寻求指引 `SW_433`（法术，8）、公诉人梅尔特拉尼克斯 `MAW_014`（7）；其余在 5 个版本以下：铁匠锤 `DED_527`、脱罪力证 `REV_504`、裂魔者库尔特鲁斯 `AV_204`、混调师 `VAC_523`、无语的证人 `MAW_032`、治疗石 `GDB_125`、魔导师晨拥 `AV_200`、野兽追猎者塔维什 `AV_113`、游侠斥候 `GDB_841`、元素使者布鲁坎 `AV_258`。负责人定的顺序是类 B 英雄牌五张（凯瑞甘、库尔特鲁斯、晨拥、塔维什、布鲁坎）→ 类 D 上限（梅尔特拉尼克斯、脱罪力证）和无语的证人 → 类 E 各自一条规则的三张（寻求指引、混调师、治疗石）→ 类 C 两个触发（铁匠锤「交易之后」、游侠斥候「发现之后」）。已经知道的三条：交易之后的触发、发现完成后的挂钩、英雄每次只受 1 点伤害的上限 |
 | 等负责人定 | 都在第 9 节。2026-12-13 下午新加一条：卡牌提速剩下的三件（AGENTS.md 的 Pitfalls 改索引、设计定稿后交不交子代理、剩下的卡做到哪算完） |
 | 没提交的 | 没有。2026-12-13 下午负责人让把本地做完的都提交，重放一线（记录库、裁开的日志、重放器的「接着比」）和它在三份文档里的行都进了库；2.3 里它那几条标题写的「都没有提交」是当时的情况。几个会话并行时，三份文档里别人的行不带走：提交用「HEAD 加自己的改动」生成 blob（`private/docedits*.js`），量引擎用 `container.sh --head` |
@@ -109,7 +109,7 @@
 | 只有一张卡有的规则 | 新文件 `Actions/<Mechanic>Rules.cs`，规则出处写在注释里 | 卡在自己的文件里声明 | `CounterRules`、`GameCountersRules`、`TurnStartChoiceRules` |
 | 卡表的行里没有标签的一组牌（星灵、异虫、人族、圣契） | `Actions/FamilyRules.cs`：卡在自己的文件里申报，引擎只问 `Is` | 这组牌减费：`CostLess`（挂在玩家身上的附魔带着光环）、`RemovedWhenPlayed`（打出那一种牌时撤掉） | `FamilyRules.` |
 | 一个玩家动作（点场上的牌才发生的） | `Tasks/PlayerTasks/PlayerTask.cs` 的 `PlayerTaskType` 加一项，任务类放 `Tasks/PlayerTasks/<X>Task.cs` | 列出它的地方 `Model/Entities/Controller.cs`；选项按类型分组的输出 `Kettle/PowerOption.cs`；贪心策略按 `PlayerTaskType` 分支（`sim/league/Policies.cs`），看一眼它会不会用 | `PlayerTaskType.TITAN`、`PlayerTaskType.LAUNCH_STARSHIP` |
-| 回合开始、结束时发生的事，和会等的选择 | `Model/Game.cs` 的 `MainStartTriggers`（两个阶段） | 暂停和续跑 `TurnStartWaiting`、`ResumeTurnStart`；`Model/GameEventManager.cs` | `MainStartTriggers` |
+| 回合开始、结束时发生的事，和会等的选择 | `Model/Game.cs` 的 `MainStartTriggers`（两个阶段）和 `MainEnd`；触发是一个批次，留了决定的触发让后面的等（`ProcessBatch`、`GameEventBus.RaiseBatch`、`Game.ResumeHeld`） | 暂停和续跑 `TurnStartWaiting`、`TurnEndWaiting`、`ResumeTurnStart`、`ResumeTurnEnd`；批次里的任务一个一个走（`TaskQueue.ParkRest`）；`Model/GameEventManager.cs` | `MainStartTriggers`、`TurnStartChoiceRules` |
 | 记一个数（本局计数、用过的次数） | 玩家或实体上的标签（`Envs/Native.cs` 的 `GameTag`，内部标签从 32700 起） | 在事情发生的地方各记一笔：抽牌 `Actions/Draw.cs`、打出 `Actions/PlayCard.cs`、换区和烧牌 `Actions/Generic.cs`、`Model/Game.Locations.cs` | `GameCountersRules.`、`TitanRules` |
 | 手牌里的进度（腐化、注能、绽放、熔锻） | `Actions/HandProgressRules.cs`（`HandProgressMode`）和 `Actions/HandActionRules.cs` | 快照要认得它：`Model/Snapshots/SnapshotSchema.cs` | `HandProgressMode` |
 | 费用（上限、下限、自己算费用） | 费用管理器 `Model/Entities/Playable.ManageCostEffects.cs` | 界限钳在费用的出口、不动隐藏费用：`Actions/CostRules.cs`；`Enchants/Effect.cs` 的 `EffectOperator`；`Auras/AuraType.cs` | `EffectOperator.FLOOR`、`CostRules.AtLeast` |
@@ -591,19 +591,26 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
     - 修了（94 局）：莫格莱尼 79（`d820773`：英雄身上已有触发时挂附属的，`league-deathknight`）；猛虎之灵的虎 7（`585ab19`：虎带着自己的属性值进场，不改共享的定义）；齐利亚克斯 3（`219856f`：默丽莎复活的是墓地里的那一份定义，带着模块，`EffectContext.Summon(Card)`）；`DAL_752` 2（同一个提交：按实体抽，`Generic.DrawFromDeck`）；打出被拒绝 3（`2b53741`：被反制的随从不进战场、也不发「打出之后」的事件，为它验过的触发却留着，下一个同种事件来就触发，不管是谁打的。翻出来的是弗洛普 `BOT_434` 把对手打出的牌当成「自己上一个打出的随从」抄了过去，还归了对手，列得出来、付不了钱。现在反制撤掉那一次验证，手牌里不归自己的牌不列出来，`counter`）。
     - 一起修掉的（1 局）：0 血随从不死。引擎只销毁受过伤的、或被销毁效果点名的随从，改成属性值的 0/0 一直留在场上（`Actions/DeathCreationRules.cs`，规则本的 Rule 4a；`585ab19`）；「空转：`MINION_ATTACK REV_015 UNG_830`」那 1 局和齐利亚克斯那 3 局的 0 血壳都是它。结果错的那一条（操纵打自爆绵羊只有 2 下）：`d8e1878`，`league-boarlock-sword-loop` 通过，出剑的循环转 8 轮。
     - 模拟器（`a47e2a9`）：两边都没有 Choice、却挂着新式决定时先答它；动作被拒绝时写出当时挂着什么（这一批里拒绝的原因查了十轮左右才找到，办法记在 PITFALLS）。
-    - 重打：修完之后按原来的 62 副牌表、各对 20 局、同样的种子把整张矩阵重打了一遍，39,060 局，没打完 15 局（0.04%）。原先没打完的 66 组牌表对（1,320 局）全部打完。下面 9 类都在原来打得完的牌表对里，是下一张问题清单，这一轮没有动。
+    - 重打：修完之后按原来的 62 副牌表、各对 20 局、同样的种子把整张矩阵重打了一遍，39,060 局，没打完 15 局（0.04%）。原先没打完的 66 组牌表对（1,320 局）全部打完。下面 9 类都在原来打得完的牌表对里，是下一张问题清单，提出来的那一轮没有动（2026-12-13 夜修完，见下面「第二张问题清单的修的结果」）。
 
     | 类 | 局数 | 复现（牌表键、种子、先手、回合） |
     |---|---|---|
     | 感知宝珠（`SCH_259`）的选择答了以后 `Suspended effect decision does not match its frame`（`ResolutionScheduler.ValidateEffects`，动作是 `CHOOSE - - SCH_259t`）。原来那一局也是它 | 4 | `2c511bc40905` 对 `c3b168896e50`，种子 9，先手 1，第 18 回合 |
     | 打出去的随从 0 血或负血留在场上：`VAC_702t4` 2 局（0 血、-7 血）、`SCH_526` 1 局（-17 血）。原来 `TRL_306` 那一局是同一种 | 3 | `a9a62d97d31a` 对 `af0fca84f792`，种子 10，先手 2，第 38 回合 |
     | `MEND_046t` 打出去时空引用（`Generic.AddEnchantmentBlock`）。三局都是对着 `e267910ad636`、种子 2、先手 2、第 27 回合的同一个动作 | 3 | `76a94c891d51` 对 `e267910ad636`，种子 2，先手 2，第 27 回合 |
-    | 结束回合时开着的旧式选择活到了下一回合的抽牌，`Cannot start a suspendable effect over an existing choice`（等负责人定，E22） | 2 | `0b8da07b2a4e` 对 `57f245524cd8`，种子 9，先手 1，第 26 回合 |
+    | 结束回合时开着的旧式选择活到了下一回合的抽牌，`Cannot start a suspendable effect over an existing choice`（E22，2026-12-13 夜做了） | 2 | `0b8da07b2a4e` 对 `57f245524cd8`，种子 9，先手 1，第 26 回合 |
     | 同一家的：结束回合时要自动打出一张牌，而一个决定挂着，`Cannot autoplay over a pending decision`（`AutoPlayRules.Play`） | 1 | `e1e9d40e6cf5` 对 `ea687d855b2c`，种子 9，先手 1，第 25 回合 |
     | 空转：`PLAY_CARD TIME_042t` 指着 `SCH_428` 连着 30 次 | 1 | `106834d67c14` 对 `76a94c891d51`，种子 10，先手 2，第 25 回合 |
     | `VAC_528` 打出去时 `Draw source must be in the specified game's source deck`（`Generic.DrawFrom`） | 1 | `e1e9d40e6cf5` 对 `e267910ad636`，种子 5，先手 1，第 36 回合 |
 
     - 原先各 1 局、重打里没有再出现的两类：卡扎库斯的药水 `CAP_405tb1` 空引用、`TSC_937t` 的攻击什么也不变。没有复现，没有修，不算修了。
+
+  - **第二张问题清单的修的结果（2026-12-13 夜，分支 `exp/exact-matchups`，`aaea0d7`，并回了 main，没有推送）**：上面表里 7 类 15 局都复现了，四个根因；每一个先查了规则上该是怎样，再写直接场景证明。
+    - 一个回合的触发批次不等决定（E22；表里第 1、4、5 类，7 局）。回合开始和结束的触发是一个批次，留了决定的触发让后面的等，回合的其余部分也等，答完接着走，批次在下一个决定处再停。出处（社区 Advanced rulebook 的回合结构）、设计和做法写在第 8 节 E22。proof `turn-trigger-batch`：回合开始三种顺序、回合结束四种、挂起时复制一局；把挂起换掉，七段都不成立，报的就是那三种异常。
+    - 从牌库上场的随从没离开牌库（第 2、7 类，4 局）。`SummonTask` 可以把别的区域里的牌直接召上场，这里是 Madam Goya（`CFM_672`）带着布朗尼的旧换牌；引擎的 `Add` 不会把牌从原来的区域摘掉，它就同时在场上和牌库的清单里。之后抽到的是同一个实体，带着它在场上受过的伤：再打出去，`VAC_702t4` 就 0 血、-7 血留在场上，`SCH_526` -17 血（第 2 类）；All You Can Eat 的 `VAC_528` 挑牌库里的牌时它不在牌库（第 7 类）。现在召唤之前先离开原来的区域；模拟器多一条不变量（手牌或牌库的清单里列着不在这里的牌）。proof `league-base-cards`、`runner-invariant`。只报出来、没有改的一条：Madam Goya 还是补丁 28.2.0.190416 之前的文本（引擎基础文件；wiki 写了改文本的原因是「due to causing many bugs」），不在联赛定义里，也不在任何牌表和 E.T.C. 的乐队里，只从随机池里来。
+    - 刻在树人身上的法术没有目标（第 3 类，3 局）。Bashana Runetotem 的树人 `MEND_046t` 刻着核心系列的野性印记 `CORE_CS2_009`，双方场上都没有随从时打出，它把法术施放给一个没有给它的目标。Hearthstone Wiki 的 Battlecry 页（Targeting）：「If no suitable target is available, the Battlecry simply will not occur.」。现在只朝着法术认的目标施放，没有就不施放（`Actions/TaughtSpellRules.cs`）。proof `card-MEND_046`。
+    - 回手的牌一直出（第 6 类，1 局）。无穷香蕉 `TIME_042t` 每出一次目标都变大一点，空闲保护拦不住它；那一局它不花法力，贪心策略出到模拟器报「同一个动作 30 次」。规则上玩家可以一直出，这是策略的事：贪心策略一回合里一张回手的牌最多出 3 次（`GreedyPolicy.RepeatablePlays`）。proof `league-selfplay`。它不选目标这件事没有动，等负责人定（第 9 节）。
+    - 重打：修完之后同样的 62 副牌表、各对 20 局、同样的种子再打一遍，39,060 局全部打完（6 个进程 470 秒，每局 69 毫秒，每一步之后查不变量）。表里 7 组复现的那几局都打完了。原型对原型的胜率表跟上一次只差三个格子的最后一位（Boarlock 对 N'Zoth Rogue 9.2 → 8.9，反过来 90.8 → 91.1，XL HL Igneous Warrior 的内战 51.0 → 50.9）。
 
   - **对局打完了、结果不对的一条**：恩佐斯的「操纵」（`BE_017t4`，触发另一个友方随从的亡语两次）打在自爆绵羊上。真实对局（2026-12-11 第 3、1 局的日志）：两次触发先做完，再结算死亡，绵羊被自己第一下炸死，它的亡语是第三下；恩佐斯和 5/5 的恐龙统领各受 6 点，恐龙统领死了。引擎（`Sets/BE/NzothDreamsEnd.cs` 操纵那一支）：两次触发之间就结算了死亡，一共 2 下，恐龙统领剩 1 血。后果：出剑的循环转一轮就断（下一节详述），而这是攻略里这套牌的标准杀法。钉着它的是 `league-boarlock-sword-loop`（当晚修了，`d8e1878`，现在通过）；这条线上其余环节和真实对局一致，钉在 `league-boarlock-line`（通过）：一回合激活两次、每个技能一次、亡语大军拉回的互不相同、召唤、领域、操纵打恐龙统领拉回两个恩佐斯。
   - **负责人的真实赢法**（本地记录库里 14 局野猪术，赢 8 局）：
@@ -738,6 +745,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
   - 附魔里带光环（Power.Aura）不能挂在地标上：`Generic.AddEnchantmentBlock` 对 BoardObject 目标带 Aura 时直接跳过（引擎注释明说 location 光环不支持，触发和亡语可以）。鹦鹉圣地 VAC_409 的解法是挂英雄、地标经 `Enchantment.Creator` 带着走。
   - `Zone.Add` 不把实体从手牌挪走，从手牌召唤要先 `HandZone.Remove` 再 `SummonBlock`（野兽之王莱洛克斯 BT_214 踩到：召唤后实体同时在手牌和场上）。
   - 引擎开局总会发 3/4 张随机牌（`Game.BeginDraw`），`GameConfig` 的 `Player1StartingHand` 是在这一批之外**追加**的手牌，不是替换。proof 要精确的手牌就开局后 `SetHand`（把手牌扫回牌库再摆）。
+  - 引擎的 `Add` 不会把牌从原来的区域摘掉，从牌库召唤也一样（Madam Goya 的旧换牌：随从同时在场上和牌库的清单里，之后抽到的是同一个实体，2026-12-13）：`SummonTask` 现在先 `RemoveFromZone`，模拟器把「清单里列着不在这里的牌」报成不变量。同一天晚上的另外两条：回合开始和结束的触发是一个批次，留了决定的触发让后面的等（E22）；刻在树人身上的法术没有合法的目标就不施放。经过都写在 `docs/PITFALLS.md`。
 
 ## 8. 任务清单
 
@@ -796,7 +804,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - [x] **E19 法力值上限设为 20、抉择的英雄技能**：古夫 `AV_205`（17 个牌表版本），现行文本（补丁 24.2.2 起）「Battlecry: Set your maximum Mana to 20. Gain an empty Mana Crystal. Draw a card.」；补丁 30.2.0（2024-08-20）的修正记录说明是「设为 20」不是「至少 20」；页面备注说换了别的英雄牌也保留（2026-12-13 完成，见第 2 节）。英雄技能「培育」`AV_205p` 是抉择（选项牌 `AV_205a` 冰雪绽放「获得一个空的法力水晶。」、`AV_205pb` 山谷植根「抽一张牌。」）。设计：上限沿用 `MAXRESOURCES`（`NewHeights` 的先例）加「设为」的写法；抉择的选项牌现在是引擎里的 ID 表（`Loader/ChooseOneOptions.cs`，17 处）——照 G 组的做法改成卡侧声明，古夫的技能是第一个走新写法的。 做完的样子：`Actions/Generic.SetMaxMana`（设为，不是加到）；卡侧声明 `card.ChooseOneOptions`，旧表留给还没搬的上游卡；proof `mana-cap`、`choose-one-options`、`card-AV_205`。
 - [x] **E20 战吼留下的选择（decision play waits）**：酒保鲍勃（`BG31_BOB`）的战吼触发两次、第一次选中的绝技自己带发现（2026-12-13 完成，见第 2 节）：余下的运行等那个选择答完，机制在 `Actions/DecisionBattlecry.cs`（`WaitsForChoice`、`ResumeAfterChoice`）。`decision-play-wait`。
 - [x] **E21 牌族（card family）**：星灵、异虫、圣契这三组牌，卡表的行里没有它们的标签（2026-12-13 傍晚完成，见第 2 节）。规则出处（Hearthstone Wiki 的 Faction 页和各卡页，2026-12-13 下载原页读过）：「The Zerg faction contains the Death Knight, Demon Hunter, Hunter, and Warlock classes.」「The Protoss faction contains the Druid, Mage, Rogue, and Priest classes.」「The Terran faction contains the Paladin, Shaman, and Warrior classes.」；卡页的标签表里有 ZERG=1、PROTOSS=1，圣契是 1546=1；HearthstoneJSON 不导出它们。机制在 `Actions/FamilyRules.cs`：卡在自己的文件里申报（`FamilyRules.Declare(card, CardFamily.Protoss)`，衍生牌也申报），引擎别处只问 `FamilyRules.Is`；两个辅助给用它的卡：`CostLess`（「你的某族某种牌费用减少 N」，手牌加牌库，或只手牌）和 `RemovedWhenPlayed`（打出那一种牌时撤掉，写法同血帆桨手）。星际研究者（`GDB_728`）原来按卡牌 ID 列的七张圣契改成了问它。`family` proof；九张卡：奥尔多侍从 `BT_020`、斩星巨刃 `GDB_726`（圣契本局减 1）、光子炮台 `SC_753`、建造水晶塔 `SC_755`、护盾充能器 `SC_759`（下一张星灵牌减 2；「本回合」靠一回合效果的标签 362）、坑道虫 `SC_015`、孵化池 `SC_000`（联赛里第一个有行为的场所）、明澈圣契 `GDB_137`、神性圣契 `GDB_138`。读法和没做的见第 9 节。
-- [ ] **E22 回合开始时也等旧式的选择（没做，2026-12-13 报给负责人）**：完全可模拟的对战重打时有 2 局死在 `Cannot start a suspendable effect over an existing choice`：结束回合的触发开了旧式的选择（`Controller.Choice`），状态机不停，下一回合的抽牌（`DiscoverRealRules.TryReplaceNormalDraw`）要在它上面开一个可挂起的效果；同一家的还有 1 局 `Cannot autoplay over a pending decision`（结束回合时要自动打出一张牌，而一个决定挂着）。现在回合开始分几段走，只在挂着可挂起的效果时停（`Game.MainStartTriggers`、`Actions/TurnStartChoiceRules`，`turn-start-choice`）。要定的只有一条：这是不是同一种等——两边任一有旧式的选择开着，就停在回合开始的触发这一段，答完接着走（`ResumeTurnStart` 在旧式的选择答完之后也要调）。复现在第 3 节重打后的那张表里；做的时候要另写直接场景。
+- [x] **E22 一个回合的触发批次等决定（2026-12-13 夜完成，见第 3 节「修的结果」）**：起因是完全可模拟的对战重打后的 7 局，三种异常。回合开始时感知宝珠（`SCH_259`）的选择挂着，排在它后面的米斯塔·维斯塔（回合开始时自动施放）照常执行，抛 `Cannot autoplay over a pending decision`；纯净龙巢的旧式发现开在宝珠的选择上，答的时候抛 `Suspended effect decision does not match its frame`；顺序倒过来，宝珠抛 `Cannot start a suspendable effect over an existing choice`；回合结束时旧式的选择（`Controller.Choice`）活到下一回合的抽牌（`DiscoverRealRules.TryReplaceNormalDraw`）。规则出处（社区 Advanced rulebook 的回合结构，2026-12-13 下载原页读过，引文对照过）：「End of Turn Phase: All 'end of turn' Triggers (as well as the special case Shadow Madness) are Queued and resolved.」「Start of Turn Phase: All 'start of turn' Triggers (including Corruption and Nightmare and Competitive Spirit …) are Queued and resolved.」「Draw a Card Phase: Your opponent draws one card, and any consequences are resolved now.」一个阶段的触发排成一队依次结算，上一个留下的选择答完才轮到下一个，阶段之间也是这个次序。设计（比当时报的那一条宽：回合开始和结束一样，等的是任何一种决定，停下的是整批）：批次里留了决定的触发让后面的等，任务队列停下后面的任务（`TaskQueue.ParkRest`、`HoldCurrentQueue`），触发派发停下后面的触发（`GameEventBus.RaiseBatch`）；回合的其余部分也等（`TurnStartWaiting`、`TurnEndWaiting`）；答完接着走（`Game.ResumeHeld`，只在答的时候调），批次在下一个决定处再停；复制一局时带着等着的批次（`TaskQueue.CloneHeld`、`GameEventBus.RestoreCloneSubscriptions`；实体用 `Game.CopyOf` 找副本，控制器不在 `IdEntityDic` 里）。规则和出处写在 `Actions/TurnStartChoiceRules.cs` 的注释里，proof `turn-trigger-batch`（回合开始三种顺序、回合结束四种、挂起时复制一局；把挂起换掉，七段都不成立，报的就是上面三种异常）。
 - 剩下的单卡缺口按用量（2026-12-13 傍晚重量，按牌表版本数，共 13 张；类 F 五张和类 A 九张当天傍晚做完）：凯瑞甘 `SC_004` 14、寻求指引 `SW_433` 8、公诉人梅尔特拉尼克斯 `MAW_014` 7，其余在 5 个版本以下。用量最多的那几张（雷诺、感知宝珠、无界空宇、剑圣奥卡尼、锋鳞、古夫）各先碰到的机制 2026-12-13 都做完了（E14 到 E19；异议 `MAW_006` 一并补上），设计和出处写在上面。用量最多的雷诺 `WW_0700`（59 个版本）2026-12-13 做完（E14）；近似原型 XL HL Leoroxx Hunter 里的三张核心系列牌（`CORE_LOE_011`、`CORE_FP1_030`、`CORE_REV_018`）同一天补上，各一个 `card-<ID>` proof。还有几张单卡踩到的缺口：交易之后的触发（`DED_527`、`CORE_DED_009`）、发现完成后的挂钩（`GDB_841`）、「英雄每次只受 1 点伤害」的上限（`REV_504`）。探底现在是逐张卡写的，要不要并成通用机制一起定。
 - 接下来几张先碰到的东西（2026-12-13 查到）：感知宝珠 `SCH_259` 的「回合开始、抽牌之前的选择会等」和无界空宇 `GDB_142` 的本局计数当天做完了（E15、E18）。剑圣奥卡尼 `TSC_032` 的反制（E16，连异议 `MAW_006`）当天夜里做完了。锋鳞 `TTN_924` 的费用下限（E17）和古夫 `AV_205` 的上限设为 20、抉择的英雄技能（E19）当天深夜也做完了。到这里「接下来几张先碰到的东西」都做完了；再后面几张各先碰到什么，按用量做到它们时再查（交接写在第 2 节最后一条）。
 
@@ -880,7 +888,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 
 ### M4 多卡组对抗联赛训练（没开始，等训练的新设计）
 
-- [ ] 前提（2026-12-13，分支 `exp/exact-matchups` 上量的，见第 3 节「完全可模拟的对战实测」）：清单里 101 局的 95 局当晚修掉了（6 类），结果错的那一条也修了，`league-boarlock-sword-loop` 通过；重打整张矩阵还剩 15 局、9 类（第 3 节），其中两类等负责人定（E22）；六个对手原型各有会攒组件的策略，并各有一条主线的直接场景证明。
+- [ ] 前提（2026-12-13，分支 `exp/exact-matchups` 上量的，见第 3 节「完全可模拟的对战实测」）：清单里 101 局的 95 局当晚修掉了（6 类），结果错的那一条也修了，`league-boarlock-sword-loop` 通过；重打整张矩阵剩下的 15 局、7 类（第 3 节）2026-12-13 夜也修完了（E22 一并做了），再打一遍 39,060 局全部打完；六个对手原型各有会攒组件的策略，并各有一条主线的直接场景证明。
 - [ ] 野猪术专用网络和共享对手网络。
 - [ ] 行为克隆冷启动。
 - [ ] 按环境占比抽对手的联赛自对弈，历史快照按优先级采样，定期放剥削者，对第一个可靠版本加 KL 约束。
@@ -949,6 +957,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - 等负责人定：批次 01 到 03 剩下的 61 张（多数缺引擎级机制）和各批跳过的 13 张卡要不要接着补、怎么补；合并各批时留下的工作树、分支和数据卷要不要清。
 - M5 的交付形态。
 - 仓库现在是公开的，里面有暴雪卡牌数据（和上游的做法一样），从另一个工程迁来的脚本也随本仓库按 AGPL 发布。想改成私有，在 GitHub 的仓库设置里改。
+- 等负责人定（2026-12-13 夜提出）：贪心策略不选目标，增益打在对手身上。无穷香蕉（`TIME_042t`）那一局里（第 3 节第二张清单的第 6 类），出牌的人自己场上有七个随从，香蕉每一张都打在对面的博学者普克尔特（`SCH_428`）身上，因为那个目标排在候选的第一个；先手那边第 20 回合也是这样打的。现在只加了「回手的牌一回合最多三次」的上限，方向没有改。两个做法：让它从一张牌第一次打出的效果里学正负（目标变大就只打自己的），十来行、不读牌面；或者不动，留给训练的新设计里每个原型自己的策略。
 
 ## 10. 子任务分解（2026-12-09 负责人点头）
 

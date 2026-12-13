@@ -433,6 +433,25 @@ these kinds.
   listed play is refused, print at each `return false` of `PlayCardBlock`, of `Game.Process` and at the two checks of
   `CommitPayment`, and read the lines before the refusal. Check: `counter` ("Floop in the opponent's hand does not copy the other
   player's minion").
+- **A taught spell that must have a target was cast with none (2026-12-13).** Bashana Runetotem's Treant `MEND_046t` carved
+  with Core Mark of the Wild `CORE_CS2_009` was played with no minion on either board: the Treant's cast handed the spell the
+  target it had not been given, and `Generic.AddEnchantmentBlock` threw a null reference (3 games of the matrix, the same
+  action in each). Hearthstone Wiki, Battlecry, "Targeting" (read on 2026-12-13): "If a Battlecry requires a specific target,
+  that target must be selected immediately after playing the minion." "If no suitable target is available, the Battlecry simply
+  will not occur." *Rule:* `TaughtSpellRules.Cast` casts only at a target the spell accepts, and a spell that must have a
+  target is not cast without one. Check: `card-MEND_046` ("with nothing legal to aim at, the spell is not cast").
+- **The proof carved another version of the card than the game did (2026-12-13).** The first `card-MEND_046` carved `CS2_009`
+  and passed without the fix: the base Mark of the Wild in the engine's base file is "+2/+2" with an enchant, and the crash
+  needs the Core 2026 card `CORE_CS2_009` (`Core2026.MarkoftheWild`, a `CustomTask` that reads its target). *Rule:* a
+  reproduction names the exact card ID the failing action names, and a fix counts only when the same check fails without it.
+- **An effect recipe registers once, and a Discover in a recipe leaves its pick on the stack (2026-12-13).** Two scenarios of
+  `turn-trigger-batch` each built `new SuspendableTask("…/v1", steps)` with one key, and the second threw `Duplicate effect
+  recipe`. `DiscoverThenContinueTask` with an offers function does not put the picked card anywhere; the recipe's next step
+  takes it from `stack.Playables.Last()` (`Actions/CthunRules.cs`). *Rule:* one static instance per proof, and the step after
+  the Discover moves the pick itself.
+- **A proof that stops at its first failing check costs one build per finding (2026-12-13).** `turn-trigger-batch` has seven
+  scenarios and reported one failure per run. *Rule:* the idiom of `LeagueDruidProof`: each scenario in a game of its own
+  inside a `try`, every failure collected and reported together, with the first frames of a crash that is not a failed check.
 
 ## Simulation
 
@@ -546,8 +565,8 @@ these kinds.
   (`DiscoverRealRules.TryReplaceNormalDraw`): a `Controller.Choice` opened by an end-of-turn trigger does not stop the state
   machine, and the start of a turn waits for a suspended effect only (`Game.MainStartTriggers`,
   `Actions/TurnStartChoiceRules`). A sibling threw `Cannot autoplay over a pending decision` (`AutoPlayRules.Play`) at a
-  turn's end. Not fixed: it is the existing mechanic extended to the second kind of wait, so it is E22 in the tracker; the
-  seeds are in its section 3. Check when it is built: `turn-start-choice`.
+  turn's end. Built the same night as E22: see "A turn's triggers resolved over a pending decision" below.
+  Check: `turn-trigger-batch`.
 - **A finding that did not recur is not a fixed one (2026-12-13).** After the merge with main the 66 pair invocations that had
   unfinished games were replayed (3,880 games, none unfinished) and then the whole matrix (39,060 games: 15 unfinished in 9
   kinds, every one in a pair that had finished before), because fourteen new cards moved the random pools and the same seeds
@@ -556,6 +575,46 @@ these kinds.
   negative Health, `VAC_702t4` and `SCH_526`; the frame mismatch on Sphere of Sapience's choice `SCH_259t`). None of them was
   reproduced and fixed. *Rule:* a finding that is not reproduced is reported as open with its seed; the replay of a whole
   matrix after a merge is a new problem list, not a receipt that the old one is gone.
+- **A minion summoned out of the deck stayed listed in the deck (2026-12-13).** `SummonTask` can be handed a card that lies in
+  another zone: Madam Goya (`CFM_672`) plays her text from before patch 28.2.0.190416 in the engine's base file, and with Brann
+  her swap moved the minion to the deck, chose a deck card and summoned it (`MoveToDeck → IncludeTask(DECK) → RandomTask →
+  RemoveFromDeck → SummonTask`). The engine's `Add` never detaches a card from its old zone, so the minion was on the board and
+  in the deck list at once. Golden Kobold `VAC_702t4#155` was drawn turns later as the same entity, with its 6 damage and 0
+  Health; All You Can Eat's `DrawWhere` (`VAC_528`) threw `Draw source must be in the specified game's source deck` (4 games).
+  Madam Goya is in no deck list or band; she is reached through random generation only. *Rule:* a summon out of another zone
+  removes the card from it first (`SummonTask` calls `Generic.RemoveFromZone`), and the `Runner` reports a card that a hand or a
+  deck lists while it is in another zone. Check: `league-base-cards` ("a minion summoned out of the deck is no longer listed in
+  the deck"), `runner-invariant`. Open: Madam Goya's behaviour is the old one and she is not in the league facts (no row, so no
+  card file and no proof); the wiki gives the reason for the rework ("due to causing many bugs").
+- **A turn's triggers resolved over a pending decision (2026-12-13, E22).** A turn's triggers are a batch: the Advanced
+  rulebook's turn structure, "End of Turn Phase: All 'end of turn' Triggers (as well as the special case Shadow Madness) are
+  Queued and resolved." The engine ran the whole batch whatever an earlier trigger had left pending. With Sphere of Sapience's
+  choice open, Mistah Vistah's autoplay threw `Cannot autoplay over a pending decision`; Purified Dragon Nest's classic Discover
+  opened on top of the suspended choice and the answer threw `Suspended effect decision does not match its frame`; in the other
+  order the Sphere threw `Cannot start a suspendable effect over an existing choice`; and at a turn's end a classic choice
+  lived into the next turn's draw (7 games). *Rule:* a trigger of the batch that leaves a decision pending holds the rest, the
+  queued tasks (`TaskQueue.ParkRest`, `HoldCurrentQueue`) and the later triggers (`GameEventBus.RaiseBatch`), and with them the
+  rest of the turn (`TurnStartWaiting`, `TurnEndWaiting`); an answer goes on (`Game.ResumeHeld`) and the batch stops again at
+  its next decision. Check: `turn-trigger-batch` (seven orders and a copy of a waiting game; with the hold swapped out, all
+  seven fail with the three exceptions above).
+- **The resume ran after every task, and a batch task drained the batch itself (2026-12-13).** The first build of the batch
+  hold resumed after any `PlayerTask` in `Game.ProcessCore`, so END_TURN's own task released the end-of-turn batch with no
+  answer given; and a trigger's task can call `game.ProcessTasks()` itself (`AutoPlayRules.Play → ResolveSpell`), which ran
+  the triggers parked behind it. *Rule:* resume after an answer only (`ChooseTask`), and a task of a batch runs alone.
+  Check: `turn-trigger-batch`.
+- **A copy of a game with a held batch threw or replayed it (2026-12-13).** The clone maps entities through `IdEntityDic`,
+  which holds playables only, and the end-of-turn event's sender is the controller: the copy stopped with
+  `KeyNotFoundException` in `GameEventBus.RestoreCloneSubscriptions`. The resume index of the copied batch was counted before
+  its entry was added, so a copy resumed from the trigger that had already been answered. *Rule:* map an entity of the source
+  game with `Game.CopyOf` (a controller by its seat), and count what lies before `Next` after adding it. Check:
+  `turn-trigger-batch` ("a copy of a waiting game").
+- **The idle guard does not catch a card that comes back to the hand (2026-12-13).** Infinite Banana `TIME_042t` ("Give a
+  minion +1/+1. (This stays in your hand.)") grows its target with every play, so the visible state changes and the greedy
+  policy replayed it until the `Runner` stopped the thirtieth identical action (one game, turn 25; the card cost nothing
+  there). *Rule:* the greedy policy plays a card that is back in the hand after it was played at most
+  `GreedyPolicy.RepeatablePlays` (3) times a turn. Open, the owner's call: the policy does not read a card's text and takes
+  the target listed first, so every Banana of that game went to the opponent's Lorekeeper Polkelt while its player had seven
+  minions of its own. Check: `league-selfplay` (`RepeatableSpellIsCapped`).
 
 ## Facts and merging a batch
 
@@ -672,6 +731,20 @@ these kinds.
   step that may fail on a vanished file with `|| true`. Check: the `--fast` block of `tools/league/container.sh`; a source changed after a
   successful build is recompiled (2026-12-13: sources 09:22:49, engine dll 09:22:58, proof dll 09:23:01). The same failure was met once more from a worktree that day (`--trace-dir` was refused twice in a row after the simulator that reads it was written: the source and the last build's dll at one timestamp to the nanosecond); its first fix pruned `bin` and `obj`, the tree list is the better one. *Rule:* when an option written a minute ago is refused, compare the mtimes of the source and of the dll before reading the code again.
 - **The container lock was per worktree (2026-12-13).** `git rev-parse --absolute-git-dir` answers `.git/worktrees/<name>` inside a worktree, so two worktrees could build at once. The lock is taken in `--git-common-dir` now.
+- **A control build leaves the container's copy in the control state (2026-12-13).** To show that a proof fails without its fix, the
+  script swapped one expression in the container's copy (`--fast`) and swapped it back. Edits made in the container never reach
+  the tree, but the tree's file is not newer than the last sync either: the next `--fast` extracts it with its old time, MSBuild
+  sees no input newer than the dll built from the control and skips the compile, so the engine stays in the control state while
+  the tree reads right. And the restore counted a text that two pre-existing lines contain as well, stopped at its assertion and
+  left the container's copy in the control state; `git checkout` was no way back, since the file held uncommitted work. *Rule:*
+  after a control run `touch` the file on the host; swap back with the same replacement and count only what the first swap made;
+  never `git checkout` a file with uncommitted work. A control that comments a statement out after an unbraced `if` gets CS1023,
+  one that leaves `;` gets CS0642 and `if (false) return;` gets CS0162 (warnings are errors): keep the statement (`_ = x;`) or
+  invert the condition. Proof that the right file was compiled: a proof that fails in the control state passes.
+- **A stopped background run goes on (2026-12-13).** Stopping the background task that ran `matrix.sh` ended its outer shell
+  only: `matrix.sh`, `container.sh` and the container kept running with the lock held, and nothing reports when such a run
+  ends. *Rule:* let a container run finish; if one has to go, wait until its `container.sh` process has exited and read the lock
+  directory before another is started. A matrix run is read from its `.stdout` and `.summary` files.
 
 ## Match logs
 

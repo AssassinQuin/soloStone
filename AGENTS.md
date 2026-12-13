@@ -72,7 +72,9 @@ you touch the league work, and update the table in 2.1 before you finish; 2.3 is
   helper (`BoardZone.Interactable` and its `Any`/`Count`/`First`/`LastInteractable` forms), not a loop of its own. If no
   helper exists and the same check is written out in several cards, add one helper and move them onto it.
 - A card taken out of the setaside zone is removed first: `Generic.RemoveFromZone(controller, card)` then `Generic.AddHandPhase`. The
-  engine's `Add` never detaches a card from its old zone. Check: `league-neutral-1`, "MarinTwice".
+  engine's `Add` never detaches a card from its old zone. Check: `league-neutral-1`, "MarinTwice". The same holds for a minion
+  summoned out of the deck (`SummonTask` removes it; Madam Goya's old swap once left a minion on the board and in the deck list):
+  the `Runner` reports a card that a hand or deck lists while it is elsewhere. Check: `league-base-cards`, `runner-invariant`.
 - A decision Battlecry's run that leaves a choice open (a cast spell with a plain Discover) holds the next runs until it is answered
   (`DecisionBattlecry.WaitsForChoice`). Check: `decision-play-wait`.
 - A counter is `Actions/CounterRules.cs`: an effect arms a card in play (`CounterRules.Arm(holder, CardType)`), a Secret is one by
@@ -126,7 +128,9 @@ that covers your task before you start. Step on something new: add it there in t
 - A spell that must have a target is never cast without one. A cast from outside the hand that prefers some targets
   (`LeagueMageCasts.Cast`) chooses among the card's legal targets when none of the preferred ones fits, and lets the engine
   fizzle it when there is none; a cast with a null target reaches tasks that read it and throws. Prove the recast of a
-  minion-only spell on an empty enemy board.
+  minion-only spell on an empty enemy board. A spell carved into a minion and cast when the minion is played is cast only at
+  a target it accepts; with none the cast does not happen (Battlecry: "If no suitable target is available, the Battlecry simply
+  will not occur."). Check: `card-MEND_046`.
 - A temporary card is marked before it enters the hand (`TemporaryRules.Make` first, then `Generic.AddHandPhase`): with a
   full hand the card is burnt on its way in and cannot be marked afterwards. Prove it with a full hand while the
   choice is pending.
@@ -145,6 +149,11 @@ that covers your task before you start. Step on something new: add it there in t
   Check: `titan`.
 - A proof's by-hand trigger listener is armed on a detached `Entity.FromCard` owner, never on a board minion (zone removal
   deactivates it and throws), and setting `ActivatedTrigger` alone already activates it. Check: `titan`.
+- A reproduction names the exact card the failing action named: `CS2_009` in the engine's base file is not `CORE_CS2_009`
+  (Core 2026, a `CustomTask`), and a proof with the first passed without the fix. A proof's recipe key registers once (a second
+  `new SuspendableTask(key, …)` throws `Duplicate effect recipe`), and a `DiscoverThenContinueTask` with offers leaves the pick
+  on the stack (`stack.Playables.Last()`). A proof of several scenarios runs each in a game of its own and reports every failure
+  at once (`LeagueDruidProof`). Check: `card-MEND_046`, `turn-trigger-batch`.
 - `DeckList.Cards` is dbfId-ascending and `Shuffled = false` keeps it: a recorded game reaches a chosen card only if it
   sorts first (start it in the opening hand), and a meta smoke deck with a hero card crashes when its new hero power is
   unimplemented. Check: `titan`.
@@ -155,6 +164,10 @@ that covers your task before you start. Step on something new: add it there in t
 - A policy needs an idle guard: a card that can be replayed and changes nothing visible (a 0-cost "Repeatable this
   turn" spell with nothing to hit) is played until the turn's action cap. The greedy policy drops such a card for the
   rest of the turn.
+- The idle guard does not catch a card that comes back to the hand and changes its target each time (Infinite Banana
+  `TIME_042t`): the greedy policy plays such a card at most `GreedyPolicy.RepeatablePlays` times a turn. It neither reads a
+  card's text nor chooses a target (the one listed first wins), so a 0-cost Banana went to the opponent's minion while its
+  player had seven of its own: open, the owner's call (tracker section 9). Check: `league-selfplay`.
 - A stall names its action: the `Runner` stops after thirty identical actions in a row and says which. An attack the
   engine lists but that changes nothing, or a minion at zero health that the engine does not treat as dead, is the
   card's fault: fix it in `Sets/League/` and pin it with a direct scenario. Do not bisect the smoke deck, and do not
@@ -219,6 +232,13 @@ that covers your task before you start. Step on something new: add it there in t
   from the last build with the same timestamp as the changed sources, MSBuild skips the compile and the runner reports
   `no league proof is named card-<ID>` after seven seconds. A container call that prints nothing with exit code 0 stopped in the sync
   (`set -euo pipefail`): begin a test of the sync with `echo reached`. Check: the `--fast` block of `tools/league/container.sh`.
+- A control build (the fix swapped out to show that a proof fails) edits the container's copy, which never reaches the tree, and
+  the tree's file is then not newer than the last sync: `touch` it on the host, or the next `--fast` skips its compile and the dll
+  stays in the control state. Swap back with the same replacement, counted on what the first swap made; never `git checkout` a
+  file with uncommitted work. A statement commented out after an unbraced `if`, a `;` or `if (false)` does not compile under
+  warnings-as-errors (CS1023, CS0642, CS0162): keep the statement (`_ = x;`) or invert the condition.
+- A stopped background `container.sh` or `matrix.sh` run goes on orphaned with the lock held, and nothing reports when it ends:
+  let a run finish, or wait until its `container.sh` process has gone before another is started.
 - A multi-class card answers `Class == INVALID` and carries `MULTIPLE_CLASSES` (476; the StarCraft cards have no `CLASS` tag): assert the
   tag value, and ask `CardClassRules.IsAllowedInDeck(card, class)` wherever "is a X card" is a property, over pool output too. The live
   Death Knight pool holds every card a Death Knight deck may run, Zerg cards included. `EffectContext.Controller` is internal: a task
@@ -311,7 +331,11 @@ that covers your task before you start. Step on something new: add it there in t
 - A countered minion raises no "played" event and cancels its validation (`Trigger.CancelValidation`); `Options()` lists only
   plays the engine accepts. To see why a listed play is refused, print at each `return false` of `PlayCardBlock`,
   `Game.Process` and `CommitPayment`. Check: `counter`.
-- An old-style `Choice` open at a turn's end is not waited for at the next turn's draw (open; E list).
+- A turn's triggers are a batch that waits: a trigger that leaves a decision pending holds the queued tasks and the later
+  triggers, and with them the rest of the turn, at a turn's start and at its end (`Game.ProcessBatch`, `GameEventBus.RaiseBatch`,
+  `Game.ResumeHeld`; `Actions/TurnStartChoiceRules`). A resume runs after an answer only (`ChooseTask`), and a task of a batch
+  runs alone, since one can call `game.ProcessTasks()` itself. A copy maps the event's sender with `Game.CopyOf`: a controller
+  is not in `IdEntityDic`. Check: `turn-trigger-batch`, `turn-start-choice`.
 ## Commits
 
 - Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.
