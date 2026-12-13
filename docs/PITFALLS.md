@@ -368,6 +368,20 @@ these kinds.
 - **`MechanicProof.InHand` takes the only card of an id (2026-12-13).** It is `Single`: with two Boars in the hand it throws "Sequence contains
   more than one matching element". *Rule:* with duplicates in a hand take `HandZone.First(c => c.Card.Id == id)`. Check: `counter`.
 
+- **A cost bound is clamped at the exits, never on the hidden cost (2026-12-13, E17).** The cost manager already had
+  `EffectOperator.CAP` (never more than N, one Dungeon Run treasure); the floor ("Cards can't cost less than (N)") is its
+  mirror. Like the bound at 0 (the Cost page: "The hidden cost is simply the original mana cost with all subsequent
+  modifications, and has no lower limit") it is applied where the actual cost leaves (`CostManager.GetCost`,
+  `CostRules.AtLeast` after the one-use rules): a Coin at hidden -2 costs 2 under Razorscale and 3 after Loatheb's 5, not 7.
+  *Rule:* before building a cost rule read `CostManager` for the operator that is already half of it. Check: `cost-floor`.
+- **A card's patch list is read from its page, to the end (2026-12-13).** Razorscale was written down as added in 20.0.0 and
+  unchanged; the page's Patch changes section says added in 27.0.0.181554 and fixed in 27.2.0.183876 ("cards that reduce
+  their own Cost were able to cost less than 2"), and that fix is a rule the proof now pins. *Rule:* the last line of the patch
+  list is the version to build, and it is read with the rest of the page, not the table of contents. Check: `cost-floor`.
+- **A play is an event of the count too (2026-12-13).** The Ceaseless Expanse was expected at 100 - 50 right after Razorscale
+  was played; the play is one of the counted events (49). *Rule:* an expectation over a running count re-reads the count
+  (`GameCountersRules.Both`) at the moment of the check. Check: `cost-floor`.
+
 ## Simulation
 
 - **A policy with no idle guard replays a card that changes nothing.** The greedy policy scored every playable card

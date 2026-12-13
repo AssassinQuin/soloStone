@@ -77,6 +77,8 @@ you touch the league work, and update its section 2 before you finish.
 - A counter is `Actions/CounterRules.cs`: an effect arms a card in play (`CounterRules.Arm(holder, CardType)`), a Secret is one by
   declaration (`card.Counters`), and `PlayCard` judges each play: a minion before it enters play, a spell after the play's own triggers.
   A card that leaves the game goes through `Generic.LeaveTheGame`. Check: `counter`.
+- A cost floor ("Cards can't cost less than (N)") is a cost aura with `EffectOperator.FLOOR` on `AuraType.HANDS`; it is clamped
+  where the actual cost leaves (`CostRules.AtLeast`), never on the hidden cost. Check: `cost-floor`.
 - Engine code outside a card's own definition never names a card id: a card declares what it is in its own file (`card.<Property>`, a tag,
   `Rules.Declare`), and a rule only one card has is a declared mechanic (`Actions/<Mechanic>Rules.cs`). The `engine-ids` proof holds the
   count of named ids at 1456 (2026-12-13): a new site fails it; a cleanup lowers the number and says so in the commit. The classification
@@ -231,6 +233,9 @@ that covers your task before you start. Step on something new: add it there in t
 - "The first one" is the order of play: order holders by `OrderOfPlay` (stamped when a minion enters the board, a Secret its zone),
   never by board position. A smoke expectation over plays lists every way the play can end (an Okani mirror counters its own Okani:
   no Battlecry, no choice). Check: `counter`, `card-TSC_032`.
+- A cost bound is clamped at the exits of the cost, never on the hidden cost (the cap and the floor are mirrors; read
+  `CostManager` before building a cost rule). A card's patch list is read from its page to the end: the last entry is the
+  version to build. Check: `cost-floor`.
 ## Commits
 
 - Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.

@@ -276,8 +276,38 @@ namespace SabberStoneCore.Actions
                     if (rule.OnlyTemporary || rule.HeroPower && rule.Reduction > 0)
                         amount = Math.Max(0, amount - rule.Reduction);
                 }
-            return amount;
+            return AtLeast(source, amount);
         }
+
+        /// <summary>
+        /// The cost a card is charged at: at least 0, and at least the floor held over it (a card in play with "Cards can't
+        /// cost less than (N)", an aura with <see cref="EffectOperator.FLOOR"/> over the hands).
+        /// <para>
+        /// Sources (read on the pages on 2026-12-13):
+        /// </para>
+        /// <list type="bullet">
+        /// <item>The Hearthstone Wiki's Cost page: "If a card's or Hero Power's modified cost would be negative, 0 is displayed
+        /// and used instead" and "This minimum of 0 is only enforced after all other cost modifications have been taken into
+        /// account"; "The hidden cost is simply the original mana cost with all subsequent modifications, and has no lower
+        /// limit. The actual cost, which is displayed on the card or Hero Power and charged when the card is played or the Hero
+        /// Power is used, is the greater of the hidden cost and 0."</item>
+        /// <item>The page of the first card with a floor, Razorscale ("Cards can't cost less than (2)."): "Razorscale's
+        /// enchantment is a unique one, where it does not follow the usual card effect priority rules" and "Razorscale in
+        /// this instance takes priority to never let any card cost less than 2."</item>
+        /// <item>Blizzard's "Patch 22.0 Card Effect Priority Update" (2021-12-01), the usual order a floor is an exception
+        /// to: "Cards referencing their own properties (e.g. Eye Beam) take priority over cards referencing other cards'
+        /// properties continuously (e.g. Taintheart Tormentor), which then take priority over cards referencing other cards'
+        /// properties in a single instance (e.g. Freezing Trap)." "As always, there may also be some special cases where
+        /// certain cards break the general rules so that they can work as intended."</item>
+        /// </list>
+        /// <para>
+        /// So a floor is a bound like the one at 0: it stays out of the hidden cost (<c>CostManager.GetCost</c> keeps the
+        /// hidden cost in its cache and holds the actual cost at it), and no reduction, continuous or one-use, takes a card
+        /// below it. 近似：of a floor and a cap (<see cref="EffectOperator.CAP"/>) together the floor wins; the pages say
+        /// nothing of it.
+        /// </para>
+        /// </summary>
+        internal static int AtLeast(Playable source, int amount) => Math.Max(source.CostFloor, Math.Max(0, amount));
 
         internal static int AfterExternalCostAuras(Playable source, int amount)
         {

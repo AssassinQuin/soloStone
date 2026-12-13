@@ -25,6 +25,9 @@ namespace SabberStoneCore.Model.Entities
 			private int _cachedValue;
 			private bool _toBeUpdated;
 			private AdaptiveCostEffect _adaptiveCostEffect;
+			// 下限：「卡牌费用不能少于 (N)」在费用光环里是 FLOOR 运算符，这里记其中最大的一个。它不进隐藏费用，只在实际费用的出口处夹
+			// （和 0 的夹法一样，规则出处见 Actions/CostRules.AtLeast）。
+			private int _floor;
 
 			public CostManager()
 			{
@@ -44,6 +47,7 @@ namespace SabberStoneCore.Model.Entities
                 _costEnchantments.AddRange(original._costEnchantments);
                 AdjacencySources.AddRange(original.AdjacencySources);
                 TransformBaseCost = original.TransformBaseCost;
+                _floor = original._floor;
 			}
 
 			public int CachedValue
@@ -58,6 +62,7 @@ namespace SabberStoneCore.Model.Entities
 			public void AddCostAura(EffectOperator @operator, int value, int sourceId = 0)
 			{
 				_costEffects.Add((@operator, value, sourceId));
+                if (@operator == EffectOperator.FLOOR) _floor = Math.Max(_floor, value);
 
                 // A capped cache has lost information; replay the retained aura operations.
                 if (_cachedValue == int.MaxValue || _cachedValue == int.MinValue) _toBeUpdated = true;
@@ -87,12 +92,23 @@ namespace SabberStoneCore.Model.Entities
                     if (_costEffects[i] == (@operator, value, sourceId)) { index = i; break; }
                 if (index < 0) return;
                 _costEffects.RemoveAt(index);
+                if (@operator == EffectOperator.FLOOR) _floor = FloorOf(_costEffects);
                 // A later SET may have overwritten the removed operation; replay survivors in order.
                 _toBeUpdated = true;
 			}
 
             internal bool HasAuraEffects => _costEffects.Count != 0;
             private bool HasCostCap => _costEffects.Exists(e => e.Operator == EffectOperator.CAP);
+            /// <summary>The highest floor the cost auras hold over this card; 0 when none does.</summary>
+            internal int Floor => _floor;
+
+            private static int FloorOf(List<(EffectOperator Operator, int Value, int Source)> effects)
+            {
+                int floor = 0;
+                foreach (var e in effects)
+                    if (e.Operator == EffectOperator.FLOOR) floor = Math.Max(floor, e.Value);
+                return floor;
+            }
 
             internal void HashAuras(StringBuilder hash)
             {
@@ -165,7 +181,7 @@ namespace SabberStoneCore.Model.Entities
 				// A retained transform's scalar already includes its auras; replay from the signed pre-aura input.
 				int cost = _toBeUpdated || HasCostCap ? GetCostInternal(TransformBaseCost ?? c) : _cachedValue;
 
-				return cost > 0 ? cost : 0;
+				return Math.Max(_floor, cost > 0 ? cost : 0);
 			}
 
 			internal void QueueUpdate()
@@ -216,14 +232,14 @@ namespace SabberStoneCore.Model.Entities
                 TransformBaseCost = newCardCost;
 				newCardCost = GetCostInternal(newCardCost);
 
-				return newCardCost > 0 ? newCardCost : 0;
+				return Math.Max(_floor, newCardCost > 0 ? newCardCost : 0);
 			}
 
             internal (EffectOperator Operator, int Value)[] PersistentOperations() => _costEnchantments.ToArray();
 
             internal int WithoutExternalAuras(int c) => Math.Max(0, GetCostInternal(c, false, false));
 
-            internal int GetOverlayCost(int c) => Math.Max(0, GetCostInternal(c, false));
+            internal int GetOverlayCost(int c) => Math.Max(_floor, Math.Max(0, GetCostInternal(c, false)));
 
 			private int GetCostInternal(int c, bool cache = true, bool includeAuras = true)
 			{
@@ -250,6 +266,9 @@ namespace SabberStoneCore.Model.Entities
 							break;
 						case EffectOperator.CAP:
 							cap = Math.Min(cap, e.Value);
+							break;
+						// A floor is a bound, not an operation on the hidden cost: it is applied where the actual cost leaves.
+						case EffectOperator.FLOOR:
 							break;
 						default:
 							throw new ArgumentOutOfRangeException();
@@ -282,6 +301,7 @@ namespace SabberStoneCore.Model.Entities
         // Reading Cost can cache the printed cost, even before a setter assigns the same value.
         internal int? _explicitCost;
         internal EntityCostState _costOverlay;
+        internal int CostFloor => _costManager?.Floor ?? 0;
 
         internal int NumericCost
         {
