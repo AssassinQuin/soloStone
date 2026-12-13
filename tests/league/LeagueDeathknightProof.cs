@@ -446,6 +446,27 @@ internal static class LeagueDeathknightProof
             EndTurn(game, game.Player1);
             Check(game.Player2.Hero.Health == 21, $"the effect lasts for the rest of the game: {game.Player2.Hero.Health}");
         });
+        // 两张：各挂一个，回合结束一共 6 点。
+        Scenario("RLK_706 twice", () => {
+            var game = NewGame(Copies("CS2_168", 10), Copies("CS2_168", 10));
+            SetHand(game, game.Player1, "RLK_706", "RLK_706");
+            Play(game, "RLK_706");
+            Play(game, "RLK_706");
+            EndTurn(game, game.Player1);
+            Check(game.Player2.Hero.Health == 24, $"two Mograines deal 6 at the end of the turn: {game.Player2.Hero.Health}");
+        });
+        // 英雄身上已经挂着一个触发：时光领主迪奥斯让战吼触发两次，同一个战吼的第二遍挂在英雄身上时，第一遍的触发还在。
+        // 2026-12-13 的 39,060 局里有 79 局死在这里（「already has an activated trigger」）。
+        Scenario("RLK_706 with its Battlecry doubled", () => {
+            var game = NewGame(Copies("CS2_168", 10), Copies("CS2_168", 10));
+            SetHand(game, game.Player1, "TIME_064", "RLK_706");
+            Play(game, "TIME_064");
+            Check(game.Player1.ExtraBattlecry, "Chrono-Lord Deios doubles Battlecries");
+            Play(game, "RLK_706");
+            EndTurn(game, game.Player1);
+            // 两遍战吼各挂一个效果，迪奥斯让回合结束的效果触发两次：3 点 × 2 × 2。
+            Check(game.Player2.Hero.Health == 18, $"both runs of the Battlecry hang their effect and each fires twice under Deios: 12 damage, got {30 - game.Player2.Hero.Health}");
+        });
     }
 
     // RLK_730：感染敌方随从；自己回合结束各吃 2 点，吸血回血；对手回合不触发。

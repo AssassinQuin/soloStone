@@ -414,6 +414,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 对你的对手造成3点伤害。」触发器挂在英雄身上（英雄整局都在场，死了英雄对局也就完了），
     /// 战吼时用引擎的 Trigger.Activate 现场激活，不放在 Power.Trigger 里（否则随从一死触发器就没了）。
     /// EitherTurn 默认 false：只有自己回合结束才触发。
+    /// 英雄身上已经挂着一个触发时，这一个按附属触发挂上去（写法同图腾的印记）：两张莫格莱尼，或者时光领主迪奥斯让战吼触发两次
+    /// （2026-12-13 的 39,060 局里有 79 局死在这里：「already has an activated trigger」）。
     /// </summary>
     internal static class AlexandrosMograine
     {
@@ -425,7 +427,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) =>
                 new Trigger(TriggerType.TURN_END) { SingleTask = new DamageTask(3, EntityType.OP_HERO) }
-                    .Activate(controller.Hero)) };
+                    .Activate(controller.Hero, asAncillary: controller.Hero.ActivatedTrigger != null)) };
         }
     }
 
