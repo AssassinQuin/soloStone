@@ -1,12 +1,20 @@
 #!/usr/bin/env bash
 
-# 把整个仓库目录挂进 solostone-dev 容器，在里面执行一条命令（仓库根目录下，读写）。编译、跑 proof、跑卡牌编译器都直接
-# 落在仓库这棵树上：不用把文件同步进卷，生成的文件也拿得回来；编译产物（bin/、obj/）被 .gitignore 挡在外面。
+# 在 solostone-dev 容器里执行一条命令（仓库根目录下）。三种跑法：
 #
-#   bash tools/league/container.sh '<命令>'        在仓库内任意位置执行；命令里的换行和引号照常写
-#     bash tools/league/container.sh 'dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release'
-#     bash tools/league/container.sh 'dotnet run -c Release --project tests/league/LeagueProof.csproj'
-#     bash tools/league/container.sh 'dotnet run -c Release --project tools/league/cardgen/CardGen.csproj -- --status'
+#   bash tools/league/container.sh '<命令>'        挂载盘：整个仓库读写挂到 /src，命令写的文件落回这棵树
+#     bash tools/league/container.sh 'python tools/gen_league_facts.py'
+#   bash tools/league/container.sh --fast '<命令>'  Linux 卷：先把工作树同步进 /cache/tree-<id>/，在那里跑。编译、proof、模拟器、量具用这种
+#     bash tools/league/container.sh --fast 'dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release'
+#     bash tools/league/container.sh --fast 'dotnet run -c Release --project tests/league/LeagueProof.csproj -- --card-AV_205-only'
+#   bash tools/league/container.sh --head [--with <文件>]... '<命令>'   Linux 卷，内容换成已提交的 HEAD，再叠加上面点名的文件
+#     bash tools/league/container.sh --head 'dotnet run -c Release --project tests/league/LeagueProof.csproj'
+#
+# 为什么有 --fast：挂载盘上文件访问慢，空编译 15 秒、改一个卡牌文件重编 24 秒；卷上是 4 秒和 14 秒，同步一次 3 秒，
+# 所以「改卡、重编、只跑这张卡的 proof」一轮 20 秒（连同同步和启动），一次调用就够（2026-12-13 量的）。整套 proof 28 秒，当后台命令跑。
+# --fast 带过去的是 git 列得出的文件：已跟踪的，加上未跟踪又没被忽略的，带着没提交的改动；被忽略的目录（private/、
+# references/、data/carddb）和命令在卷上写出来的文件都不在这棵树上。要读它们，或者要把生成的文件留在树上，用挂载盘那种。
+# --head 给「别的会话的半成品让共享树编不过」的时候用：量的是 HEAD，不是工作树。
 #
 # 镜像建一次：docker build -t solostone-dev .（仓库根目录；环境变量 IMAGE 换镜像）。
 # NuGet 包缓存在命名卷里（环境变量 CACHE，默认 solostone-work，和常用命令里跑 proof 用的是同一个），容器换了不用重新下载。
@@ -14,8 +22,25 @@
 # 本地那个 dev.sh 的锁在的话也等它。只在 Git Bash（Windows）和 Linux 上试过。
 set -euo pipefail
 
-if [[ $# -eq 0 ]]; then
-  sed -n '/^# 把整个仓库目录/,/^set -euo/p' "$0" | sed 's/^# \{0,1\}//' | sed '$d'
+usage() {
+  sed -n '/^# 在 solostone-dev 容器里执行/,/^set -euo/p' "$0" | sed 's/^# \{0,1\}//' | sed '$d'
+}
+
+MODE=tree
+WITH=()
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --fast|--head) MODE=${1#--} ;;
+    --with)
+      if [[ $# -lt 2 || -z $2 ]]; then usage >&2; echo "container: --with needs a file" >&2; exit 2; fi
+      WITH+=("$2"); shift ;;
+    *) break ;;
+  esac
+  shift
+done
+if [[ $# -eq 0 || ( $MODE != head && ${#WITH[@]} -gt 0 ) ]]; then
+  usage >&2
+  [[ $# -gt 0 ]] && echo "container: --with goes with --head" >&2
   exit 2
 fi
 
@@ -23,6 +48,8 @@ IMAGE=${IMAGE:-solostone-dev}
 CACHE=${CACHE:-solostone-work}
 ROOT=$(git rev-parse --show-toplevel)
 GIT_DIR=$(git rev-parse --absolute-git-dir)
+# 卷上的目录按仓库的路径算名字：每个工作树（worktree）一个，互不覆盖。
+ID=$(printf '%s' "$ROOT" | sha1sum | cut -c1-8)
 
 if [[ $(uname -s) == MINGW* || $(uname -s) == MSYS* ]]; then
   # docker 要 D:/... 形式的路径，并且不能让它把 /src 改写成别的。
@@ -55,7 +82,9 @@ acquire() {
   echo $$ > "$lock/pid"
 }
 acquire "$LOCK"
+TMP=$(mktemp -d)
 release() {
+  rm -rf "$TMP"
   rm -f "$LOCK/pid"
   # 容器刚退时共享层可能还握着这个目录：多试几秒；还不行就留给下一次运行按「没有 pid 的旧目录」认领。
   local i; for i in 1 2 3 4 5 6; do rmdir "$LOCK" 2>/dev/null && return 0; sleep 1; done
@@ -71,5 +100,68 @@ if [[ -d "$OTHER" ]]; then
   fi
 fi
 
-timeout 1500 docker run --rm -v "$ROOT_WIN:/src" -v "$CACHE:/cache" -w /src \
-  -e NUGET_PACKAGES=/cache/.nuget/packages "$IMAGE" bash -c "$*"
+# 容器里同步用的那一段：tar 从标准输入进来（树，加几份清单），解到卷上的目录里，然后接着执行用户的命令。
+# 清单都写成 solostone-<名字>，免得和仓库里的文件重名。
+SYNC=$(cat <<'EOF'
+set -euo pipefail
+mkdir -p "$SOLOSTONE_DIR/.sync"
+cd "$SOLOSTONE_DIR"
+tar -xf -
+mv solostone-list .sync/list.new
+# 编译只比时间戳，而文件的 mtime 来自宿主机（--head 时是提交时间），和容器的钟不保证一致：这次变过的文件的 mtime
+# 一律改成容器的现在，免得刚改的文件看起来不比上一次的产物新，被漏编。
+if [[ -f solostone-hostnow ]]; then
+  # --fast：上次同步之后在宿主机上改过的，就是比上次的时刻新的那些。
+  mv solostone-hostnow .sync/hostnow.new
+  if [[ -f .sync/hostnow ]]; then
+    find . -path ./.sync -prune -o -type f -newer .sync/hostnow -print0 | xargs -0 -r touch
+  fi
+elif [[ -f .sync/head && "$(cat .sync/head)" == "$SOLOSTONE_HEAD" ]]; then
+  # --head，HEAD 没变：只有 --with 叠上来的文件是新的。
+  xargs -0 -r touch < solostone-touch
+else
+  xargs -0 -r touch < .sync/list.new
+fi
+# 上次有、这次没有的文件从卷上去掉，免得还在被编译（工作树里删了，或者 HEAD 里删了）。
+if [[ -f .sync/list ]]; then
+  LC_ALL=C comm -z -23 <(LC_ALL=C sort -z .sync/list) <(LC_ALL=C sort -z .sync/list.new) | xargs -0 -r rm -f --
+fi
+mv .sync/list.new .sync/list
+[[ ! -e .sync/hostnow.new ]] || mv .sync/hostnow.new .sync/hostnow
+rm -f solostone-touch
+[[ -z "${SOLOSTONE_HEAD:-}" ]] || printf '%s' "$SOLOSTONE_HEAD" > .sync/head
+set +euo pipefail
+EOF
+)
+
+case $MODE in
+  tree)
+    timeout 1500 docker run --rm -v "$ROOT_WIN:/src" -v "$CACHE:/cache" -w /src \
+      -e NUGET_PACKAGES=/cache/.nuget/packages "$IMAGE" bash -c "$*"
+    ;;
+  fast)
+    DIR=/cache/tree-$ID
+    git ls-files -co --exclude-standard -z > "$TMP/solostone-list"
+    tar --null --no-recursion -T "$TMP/solostone-list" -cf "$TMP/tree.tar"
+    # 树都读完之后才建这个空文件：它的 mtime 是这一次同步的宿主机时刻，下一次同步拿它比「哪些文件改过了」。
+    : > "$TMP/solostone-hostnow"
+    tar -rf "$TMP/tree.tar" -C "$TMP" solostone-list solostone-hostnow
+    ;;
+  head)
+    DIR=/cache/head-$ID
+    git ls-tree -r --name-only -z HEAD > "$TMP/solostone-list"
+    git archive --format=tar HEAD > "$TMP/tree.tar"
+    : > "$TMP/solostone-touch"
+    if [[ ${#WITH[@]} -gt 0 ]]; then
+      printf '%s\0' "${WITH[@]}" > "$TMP/solostone-touch"
+      cat "$TMP/solostone-touch" >> "$TMP/solostone-list"
+      tar --null --no-recursion -T "$TMP/solostone-touch" -rf "$TMP/tree.tar"
+    fi
+    tar -rf "$TMP/tree.tar" -C "$TMP" solostone-list solostone-touch
+    ;;
+esac
+if [[ $MODE != tree ]]; then
+  timeout 1500 docker run --rm -i -v "$CACHE:/cache" \
+    -e NUGET_PACKAGES=/cache/.nuget/packages -e SOLOSTONE_DIR="$DIR" -e SOLOSTONE_HEAD="$(git rev-parse HEAD)" \
+    "$IMAGE" bash -c "$SYNC"$'\n'"$*" < "$TMP/tree.tar"
+fi

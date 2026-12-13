@@ -517,6 +517,8 @@ these kinds.
   patch written next to it. *Rule:* park work with `git stash -u`, or keep `git diff --binary` plus the untracked files
   beside it, and say in the handoff which one exists.
 
+- **The bind mount is the slow part, not the build (2026-12-13, measured).** In `solostone-dev` an empty build takes 14.7 s and a rebuild after one card file 24 s on the Windows bind mount, and 3.6 s and 13.8 s on the container's Linux volume; a full sync of the tree (2,454 files, 33 MB) takes 3 s. So `bash tools/league/container.sh --fast '<command>'` syncs the tree into `/cache/tree-<id>` on the volume and runs there: a card file changed, the engine rebuilt and that card's proof run is one call of about 20 s; the full suite is about 28 s and stays a background command. The mode stamps the files that changed with the container's clock (MSBuild compares timestamps only, and the host's clock and the container's are not guaranteed to agree) and removes the files the tree no longer lists; the ignored directories (`private/`) and the files a command writes are not on the tree in that mode, so a command that needs them keeps the plain mode. `--head [--with <file>] '<command>'` builds the committed HEAD in `/cache/head-<id>` instead, for a tree another session has half-edited. *Rule:* build, prove and simulate with `--fast`; measure from `--head` when the shared tree does not compile. Check: `tools/league/container.sh`.
+
 ## Match logs
 
 A `Power.log` holds player names and account ids. The hard rules in `AGENTS.md` apply. These are the two ways they were

@@ -1,0 +1,88 @@
+"""numbers(tools/league/numbers.py): 从各段输出里取数字; 取不到就报错, 不猜。"""
+import os
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+
+from league import numbers  # noqa: E402
+
+from league_case import LeagueCase  # noqa: E402
+
+GAUGE = ("ARCH\tBig Shaman\t307\t0.0010\t0\t0\t\n"
+         "SUMMARY\tcards=689\timpl=661\tunimpl=28tabsent=0\tidmismatch=0\tdbf_collisions=2\n"
+         "DECKS\ttotal=209\tplayable=131\tapprox=4\n"
+         "GAMES\tmeta_total=314892\tprimary_total=50413\tprimary_playable_archetypes=11/32\n")
+
+
+class Definitions(LeagueCase):
+    def test_counts_lines_like_grep_c(self):
+        self.assertEqual(numbers.count_definitions('{"id": "A"}\n{"id": "B"}\n{"x": 1}\n'), 2)
+
+    def test_one_line_with_the_pattern_twice_is_one(self):
+        self.assertEqual(numbers.count_definitions('{"id": "A", "id": "B"}\n'), 1)
+
+    def test_empty(self):
+        self.assertEqual(numbers.count_definitions(""), 0)
+
+
+class ProofsAndTests(LeagueCase):
+    def test_pass_line(self):
+        self.assertEqual(numbers.parse_proofs("  smoke: 15 plays\nPASS 96 league proofs\n"), 96)
+
+    def test_a_selected_run_counts_what_ran(self):
+        self.assertEqual(numbers.parse_proofs("PASS 1 league proofs (card-AV_205)\n"), 1)
+
+    def test_a_failure_is_not_a_number(self):
+        with self.assertRaises(ValueError) as caught:
+            numbers.parse_proofs("FAIL counter: a minion countered before it enters play\n  at CounterProof.cs:42\n")
+        self.assertIn("FAIL counter", str(caught.exception))
+
+    def test_ran_and_ok(self):
+        self.assertEqual(numbers.parse_unittest("...\nRan 67 tests in 2.130s\n\nOK\n"), 67)
+
+    def test_one_test_is_still_a_run(self):
+        self.assertEqual(numbers.parse_unittest("Ran 1 test in 0.001s\n\nOK\n"), 1)
+
+    def test_a_failed_or_unfinished_run_is_not_a_number(self):
+        for text in ("Ran 67 tests in 2.130s\n\nFAILED (failures=1)\n", "Ran 3 tests in 0.1s\n\nKeyboardInterrupt\n", ""):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                numbers.parse_unittest(text)
+
+
+class Gauge(LeagueCase):
+    def test_the_five_numbers(self):
+        self.assertEqual(numbers.parse_gauge(GAUGE),
+                         {"cards": 28, "decks": 131, "deck_total": 209, "arch": 11, "arch_total": 32})
+
+    def test_unimpl_comes_from_the_summary_not_from_a_card_row(self):
+        # the GAMES line carries other totals; only DECKS says how many deck lists there are
+        self.assertEqual(numbers.parse_gauge(GAUGE)["deck_total"], 209)
+
+    def test_a_missing_line_is_not_a_number(self):
+        for cut in ("DECKS", "GAMES", "SUMMARY"):
+            text = "".join(line + "\n" for line in GAUGE.splitlines() if not line.startswith(cut))
+            with self.subTest(cut=cut), self.assertRaises(ValueError):
+                numbers.parse_gauge(text)
+
+
+class Commands(LeagueCase):
+    def test_the_container_is_called_in_fast_mode(self):
+        self.assertEqual(numbers.container()[1:], ["tools/league/container.sh", "--fast"])
+
+    @unittest.skipUnless(os.name == "nt", "only Windows has a second bash in PATH")
+    def test_on_windows_it_is_git_s_bash_not_the_wsl_one(self):
+        # the WSL bash in System32 has no docker: the first run answered "failed to connect to the docker API"
+        bash = Path(numbers.git_bash())
+        self.assertTrue(bash.is_file(), bash)
+        # <Git>\bin\bash.exe or <Git>\usr\bin\bash.exe
+        self.assertIn("git", [bash.parent.parent.name.lower(), bash.parent.parent.parent.name.lower()])
+        self.assertNotIn("system32", str(bash).lower())
+
+    def test_the_gauge_reads_the_pool(self):
+        self.assertIn("tools/league/coverage/cardcov.csproj -- " + numbers.META, numbers.GAUGE_COMMAND)
+        self.assertTrue(numbers.META.startswith("data/league/"))
+
+    def test_definitions_reads_the_committed_facts_file(self):
+        self.assertEqual(numbers.FACTS.relative_to(numbers.ROOT).as_posix(), "facts/league/wild.json")

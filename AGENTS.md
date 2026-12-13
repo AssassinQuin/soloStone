@@ -15,8 +15,8 @@ replayer is still being built).
 
 This fork split from upstream SoloStone on 2026-12-09 and keeps its engine only. The game plugin, the installer and the
 upstream test suites are gone. Upstream's AI is not used: training and advising are designed here. The rules the owner
-set, the measured state and the task list are in [docs/WILD_LEAGUE_TRACKER.md](docs/WILD_LEAGUE_TRACKER.md); read it before
-you touch the league work, and update its section 2 before you finish.
+set, the measured state and the task list are in [docs/WILD_LEAGUE_TRACKER.md](docs/WILD_LEAGUE_TRACKER.md); read its sections 2.1 (the state table, with the way a group of cards is built) and 2.2 (the engine's hook points) before
+you touch the league work, and update the table in 2.1 before you finish; 2.3 is history and is read only where a question points into it.
 
 ## Build and test
 
@@ -25,11 +25,12 @@ you touch the league work, and update its section 2 before you finish.
 - League proofs: `dotnet run -c Release --project tests/league/LeagueProof.csproj` runs all of them in a few seconds and
     reports every failure; add `-- --<name>-only` for one (several names are allowed). A proof that crashes prints its stack.
 - League tools: `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`.
+- The numbers a commit records (proofs, definitions, tool tests, the gauge's three): `python -I -B tools/league/numbers.py --gauge` prints them; none is copied by hand.
 - Simulator: `dotnet run -c Release --project sim/league/LeagueSim.csproj` plays 20 Boarlock mirror games; the options are
     listed at the top of `sim/league/Program.cs`, the interface is in the tracker's section 6.
 - No SDK on the host: build and run in the container. The root `Dockerfile` builds `solostone-dev`; the run lines are in
   the tracker's 常用命令 table. `bash tools/league/container.sh '<command>'` runs a command in `solostone-dev` with the
-  whole repository mounted read-write, so builds, proofs and generated files land on this tree; it takes a lock, one at a
+  whole repository mounted read-write, so builds, proofs and generated files land on this tree; `--fast` syncs the tree into the container's Linux volume first (3 s) and runs there, which builds, proofs, the simulator and the gauge use (a rebuild with one card's proof is one call of about 20 s); `--head` runs the committed HEAD instead, `--with <file>` adding files of the tree; it takes a lock, one at a
   time.
 - Run what covers your change before you commit: a league proof for an engine change, the league tools' tests for a tool
   change. Do not change a proof's expected value to make it pass; find out why it changed.
@@ -198,7 +199,7 @@ that covers your task before you start. Step on something new: add it there in t
   call then waited 25 minutes for a lock nobody held (2026-12-12). The script now reclaims a lock directory that is empty and 30 seconds
   old; if a container command still waits, read that directory before removing it.
 - A build or a proof run does not fit in one ctx call: measured on 2026-12-13, `mcp__context-compress__execute` stops after 30 seconds
-  whatever `timeout` it is given. Start those as a background command and read its output when it finishes.
+  whatever `timeout` it is given. Start those as a background command and read its output when it finishes. With `container.sh --fast` one rebuild with one card's proof fits a call (about 20 s); the full suite (about 28 s) stays one.
 - A proof reads `Power.Aura` through `IAura`: `Type` and `EnchantmentCard` are on `Aura`, so cast first. Four CS1061 in a card proof
   stopped the E13 build.
 - A summoned minion gets its own stats before the summon, not after it: a 0/0 in play is dead to any death settlement a summon trigger
@@ -244,7 +245,7 @@ that covers your task before you start. Step on something new: add it there in t
 ## Commits
 
 - Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.
-- Message style `<type>: <change>; <change>`. Never rewrite pushed history, never `--no-verify`.
+- Message style `<type>: <change>; <change>`: one line that says what changed; the details are written once, in the tracker. Never rewrite pushed history, never `--no-verify`.
 
 ## Hard rules
 

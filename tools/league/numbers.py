@@ -1,0 +1,129 @@
+"""写进 tracker 的那几行数字, 一条命令出 (2026-12-13 起; 之前每次从几段输出里手抄)。
+
+    python -I -B tools/league/numbers.py                  定义数、工具单测数、卡表指纹检查、联赛 proof 数
+    python -I -B tools/league/numbers.py --gauge          再跑一遍量具, 加上对手池的三样 (多一两分钟)
+    python -I -B tools/league/numbers.py --no-container   不进容器: 只算定义数
+
+proof 和量具在容器里跑 (tools/league/container.sh --fast, Linux 卷)。每样一行, 五样都取到了再给一行照 tracker 的写法。
+哪一样取不到数字就不编: 报出那段输出的最后几行, 退出码 1。
+"""
+import argparse
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+FACTS = ROOT / "facts" / "league" / "wild.json"
+META = "data/league/wild-meta-2026-12.json"
+PROOF_COMMAND = "dotnet run -c Release --project tests/league/LeagueProof.csproj 2>&1"
+GAUGE_COMMAND = ("dotnet run -c Release --project tools/league/coverage/cardcov.csproj -- "
+                 + META + " /tmp/numbers-cards.tsv /tmp/numbers-decks.tsv 2>&1")
+
+
+def git_bash():
+    """Git Bash 的 bash.exe。Windows 上 PATH 里的 bash 可能是 WSL 的 (那边没有 docker), 所以按 git 装在哪找。"""
+    if os.name != "nt":
+        return "bash"
+    exec_path = _run(["git", "--exec-path"]).stdout.strip()  # <Git>\\mingw64\\libexec\\git-core
+    git_root = Path(exec_path).resolve().parents[2]
+    for candidate in (git_root / "bin" / "bash.exe", git_root / "usr" / "bin" / "bash.exe"):
+        if candidate.is_file():
+            return str(candidate)
+    return "bash"
+
+
+def container():
+    return [git_bash(), "tools/league/container.sh", "--fast"]
+
+
+def _tail(text, n=6):
+    lines = [line for line in text.splitlines() if line.strip()]
+    return "\n".join(lines[-n:])
+
+
+def count_definitions(text):
+    """和 grep -c '"id": ' facts/league/wild.json 一个数: 数的是含这个写法的行, 不是出现的次数。"""
+    return sum(1 for line in text.splitlines() if '"id": ' in line)
+
+
+def parse_proofs(text):
+    """整套 proof 的最后一行 (PASS 96 league proofs)。没有这一行, 就把输出的最后几行原样抛出去。"""
+    hits = re.findall(r"PASS (\d+) league proofs", text)
+    if not hits:
+        raise ValueError(_tail(text) or "no PASS line")
+    return int(hits[-1])
+
+
+def parse_unittest(text):
+    """unittest 的结尾 (Ran 67 tests in ... / OK)。没跑完或者没过就不算。"""
+    ran = re.search(r"^Ran (\d+) tests? in ", text, re.M)
+    if not ran or not re.search(r"^OK\b", text, re.M):
+        raise ValueError(_tail(text))
+    return int(ran.group(1))
+
+
+def parse_gauge(text):
+    """量具自己打的三行 (SUMMARY / DECKS / GAMES) 里的五个数; 少一个就不算。"""
+    decks = re.search(r"^DECKS\s+total=(\d+)\s+playable=(\d+)", text, re.M)
+    arch = re.search(r"primary_playable_archetypes=(\d+)/(\d+)", text)
+    cards = re.search(r"\bunimpl=(\d+)", text)
+    if not (decks and arch and cards):
+        raise ValueError("gauge output lacks its SUMMARY / DECKS / GAMES lines\n" + _tail(text))
+    return {"cards": int(cards.group(1)), "decks": int(decks.group(2)), "deck_total": int(decks.group(1)),
+            "arch": int(arch.group(1)), "arch_total": int(arch.group(2))}
+
+
+def _run(command):
+    return subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="打印写进 tracker 的数字")
+    ap.add_argument("--gauge", action="store_true", help="再跑一遍量具, 加上对手池的三样")
+    ap.add_argument("--no-container", action="store_true", help="不进容器, 只算定义数")
+    args = ap.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8")
+    got, bad = {}, []
+
+    got["definitions"] = count_definitions(FACTS.read_text(encoding="utf-8"))
+    print(f"definitions\t{got['definitions']}")
+
+    if not args.no_container:
+        def step(label, command, parse):
+            out = _run(command)
+            try:
+                got[label] = parse(out.stdout + out.stderr)
+                print(f"{label}\t{got[label]}")
+            except ValueError as exc:
+                bad.append(f"{label}: {exc}")
+                print(f"{label}\tMISSING")
+
+        step("tool tests", [sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", "tests/league-tools",
+                            "-p", "test_*.py"], parse_unittest)
+        stale = _run([sys.executable, "-I", "-B", "tools/league/carddb.py", "stale"])
+        if stale.returncode == 0:
+            print("carddb stale\tok")
+        else:
+            bad.append("carddb stale: " + (stale.stdout + stale.stderr).strip())
+            print("carddb stale\tSTALE")
+        step("league proofs", container() + [PROOF_COMMAND], parse_proofs)
+        if args.gauge:
+            step("gauge", container() + [GAUGE_COMMAND], parse_gauge)
+
+    for line in bad:
+        print("---\n" + line)
+    if bad:
+        return 1
+    g = got.get("gauge")
+    if g:
+        print(f"gauge\t{g['cards']} cards without a behaviour; {g['decks']} of {g['deck_total']} deck lists playable; "
+              f"{g['arch']} of {g['arch_total']} primary archetypes")
+        print(f"联赛 proof {got['league proofs']} 个，联赛卡 {got['definitions']} 行，对手池里没有行为的卡 {g['cards']} 张，"
+              f"能开的牌表 {g['decks']} 副，主版本能开的原型 {g['arch']} 个。")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
