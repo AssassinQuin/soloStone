@@ -181,7 +181,10 @@ namespace SabberStoneCore.Actions
                 TransferController(card, ((HandZone)card.Zone).Controller);
                 foreach (var aura in card.Controller.HandZone.Auras.ToArray()) aura.EntityAdded(card);
                 card.Power?.Trigger?.Activate(card, TriggerActivation.HAND);
-                if (ownAuras.Contains(card)) card.Power.Aura.Activate(card);
+                // An ongoing effect on a hand card is not always the card's own aura: Bolvar Fordragon's Attack gained in hand is
+                // an OngoingEnchant on the card, which has no aura to open (Togwaggle, Smuggler King, 2026-12-13, two games of
+                // the matrix). As in ExchangeHandCards above.
+                if (ownAuras.Contains(card)) card.Power?.Aura?.Activate(card);
             }
             CostRules.RefreshHandAuras(game);
             game.AuraUpdate();

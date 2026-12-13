@@ -9,7 +9,7 @@ using SabberStoneCore.Model.Entities;
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class LeagueBaseCardsProof
 {
-    private const string Tiger = "TRL_309", TigerToken = "TRL_309t";
+    private const string Tiger = "TRL_309", TigerToken = "TRL_309t", Togwaggle = "JAIL_852", Bolvar = "GVG_063";
 
     private static void Check(bool value, string message) => Proof.Check(value, message);
 
@@ -20,10 +20,58 @@ internal static class LeagueBaseCardsProof
         Merithra();
         JepettoJoybuzz();
         ASummonedDeckCardLeavesTheDeck();
+        ShuffledHandsKeepWhatTheCardsGained();
         Console.WriteLine("PASS league base cards: Spirit of the Tiger summons its Tiger through the engine, a 0/0 dies at once,"
             + " and the Tiger's definition is never changed; Merithra brings a dead Zilliax back as it was built, with its modules;"
             + " Jepetto Joybuzz draws two minions as cards, not as deck positions, when the first one's when-drawn effect"
-            + " takes the second; a minion summoned out of the deck is no longer listed in the deck");
+            + " takes the second; a minion summoned out of the deck is no longer listed in the deck; Togwaggle's shuffle moves a"
+            + " card that gained Attack in hand without throwing, and each hand keeps its size, its cards and what they gained");
+    }
+
+    // 流浪商人之王托瓦格尔（JAIL_852，8 费 5/5）：「战吼：将双方玩家的手牌放在一起洗混。」wiki 的备注（2026-12-13 下载原页读过）：
+    // 「This card shuffles both hands together, then deals back a number of cards to each player equal to how many they had after
+    // this card was played.」以前有一局抛空引用（2026-12-13 夜并进 main（类 D、E、C）之后重打的 39,060 局里 2 局没打完）：洗手的
+    // 规则把「身上挂着持续效果」当成「自己带着光环」，去开一张没有光环的牌的光环（Actions/SwapRules.cs 的 ShuffleHands）。
+    // 那一局里是伯瓦尔·弗塔根（GVG_063）：「如果这张牌在你的手牌中，每当一个友方随从死亡，便获得+1攻击力」，涨的攻击是挂在
+    // 牌上的持续附魔，这张牌没有光环。三局的手牌数各不相同，分法跟着变：出牌人的伯瓦尔换到对面去的那一局以前必抛。
+    private static void ShuffledHandsKeepWhatTheCardsGained()
+    {
+        var card = Cards.FromId(Togwaggle);
+        Check(card.Type == CardType.MINION && card.Cost == 8 && card.ATK == 5 && card.Health == 5,
+            $"Togwaggle, Smuggler King is an 8 mana 5/5: {card.Cost} mana {card.ATK}/{card.Health}");
+        int printed = Cards.FromId(Bolvar).ATK, crossed = 0;
+        for (int mine = 1; mine <= 3; mine++)
+        {
+            var game = LeagueCardsProof.NewGame(true, MechanicProof.Coin);
+            var (player, foe) = (game.Player1, game.Player2);
+            LeagueCardsProof.SetHand(game, player, Enumerable.Repeat(Bolvar, mine).ToArray());
+            LeagueCardsProof.SetHand(game, foe, Togwaggle, Bolvar);
+            // 两边各死一个随从：各自手里的伯瓦尔涨 1 点攻击。
+            var wisp = LeagueCardsProof.Summon(player, MechanicProof.Wisp);
+            MechanicProof.Damage(game, wisp, 1);
+            game.DeathProcessingAndAuraUpdate();
+            MechanicProof.EndTurn(player);
+            wisp = LeagueCardsProof.Summon(foe, MechanicProof.Wisp);
+            MechanicProof.Damage(game, wisp, 1);
+            game.DeathProcessingAndAuraUpdate();
+            var gained = player.HandZone.Concat(foe.HandZone).Where(c => c.Card.Id == Bolvar).ToArray();
+            Check(gained.Length == mine + 1 && gained.All(c => c[GameTag.ATK] == printed + 1),
+                $"each Bolvar gained Attack in its owner's hand: [{string.Join(", ", gained.Select(c => c[GameTag.ATK]))}], printed {printed}");
+            var dealt = MechanicProof.InHand(foe, Bolvar);
+            var before = player.HandZone.Concat(foe.HandZone).Where(c => c.Card.Id != Togwaggle).Select(c => c.Card.Id).OrderBy(id => id).ToArray();
+            int theirs = foe.HandZone.Count - 1;                      // 托瓦格尔自己打出以后离开手牌
+            MechanicProof.Mana(foe, 10);
+            MechanicProof.Play(foe, MechanicProof.InHand(foe, Togwaggle));
+            if (dealt.Zone == player.HandZone) crossed++;
+            var hands = player.HandZone.Concat(foe.HandZone).ToArray();
+            Check(foe.BoardZone.Any(m => m.Card.Id == Togwaggle) && player.HandZone.Count == mine && foe.HandZone.Count == theirs
+                && hands.Select(c => c.Card.Id).OrderBy(id => id).SequenceEqual(before) && hands.All(c => c.Zone == c.Controller.HandZone)
+                && gained.All(c => c[GameTag.ATK] == printed + 1),
+                $"the shuffle keeps each hand's size, every card and what the cards gained: {mine} and {theirs} cards,"
+                + $" Attack [{string.Join(", ", gained.Select(c => c[GameTag.ATK]))}]");
+            Check(Invariants.Check(game).Count == 0, "the simulator's invariants hold: " + string.Join("; ", Invariants.Check(game)));
+        }
+        Check(crossed > 0, $"in at least one of the three shuffles the caster's Bolvar lands in the other hand: {crossed}");
     }
 
     // 经由任务栈从别的区域召唤上场的随从离开原来的区域（Tasks/SimpleTasks/SummonTask.cs）。引擎的 Add 不会把牌从原来的区域摘掉
