@@ -1,3 +1,4 @@
+using System.Linq;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Enums;
@@ -38,6 +39,9 @@ namespace SabberStoneCore.Loader
         {
             if (parent.Id == "JAIL_EVENT_100t" && parent[GameTag.MODULAR_ENTITY_PART_1] != 0)
                 parent = Cards.FromAssetId(parent[GameTag.MODULAR_ENTITY_PART_1]);
+            // A card declares its own option cards (Card.ChooseOneOptions, in its own file). The table below is left to
+            // the cards that have not been moved onto the declaration yet.
+            if (parent.ChooseOneOptions != null) return parent.ChooseOneOptions.Select(Cards.FromId).ToArray();
             switch (parent.Id)
             {
                 case "TRL_343": return new[] { Cards.FromId("TRL_343at1"), Cards.FromId("TRL_343ct1"), Cards.FromId("TRL_343dt1"), Cards.FromId("TRL_343bt1") };

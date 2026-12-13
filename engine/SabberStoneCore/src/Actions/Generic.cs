@@ -100,6 +100,38 @@ namespace SabberStoneCore.Actions
 				return true;
 			};
 
+
+		/// <summary>
+		/// Sets the player's maximum Mana (a card's "Set your maximum Mana to N"): the line the permanent Mana Crystals
+		/// grow to at the start of a turn and the gains stop at (<see cref="ChangeManaCrystal"/>). It is the player's, so
+		/// it stays when the hero is replaced.
+		/// <para>
+		/// Sources (read on the pages on 2026-12-13):
+		/// </para>
+		/// <list type="bullet">
+		/// <item>The Hearthstone Wiki's Mana page: "A player's default maximum mana crystals are 10. This can be increased by
+		/// some cards, e.g. Wildheart Guff and New Heights, after which the same rules apply but for the new maximum mana. The
+		/// cap for permanent mana crystals is 99."</item>
+		/// <item>The page of the first card that sets it, Wildheart Guff: "When played, the maximum mana for the player is
+		/// increased to 20 instead of 10. This effect remains for the rest of the game even if the player plays another hero
+		/// card." Its patch notes of 30.2.0.205267: "Fixed a bug where if your max mana was already above 20, Wildheart Guff
+		/// wouldn't reset it to 20." So it is set, not raised.</item>
+		/// </list>
+		/// <para>
+		/// 读法: permanent Mana Crystals above the new maximum are lost with it (the pages say nothing of that case).
+		/// </para>
+		/// </summary>
+		public static void SetMaxMana(Controller c, int maximum)
+		{
+			c[GameTag.MAXRESOURCES] = maximum;
+			if (c.BaseMana <= maximum) return;
+			int before = c.BaseMana;
+			c.BaseMana = maximum;
+			c.UsedMana = Math.Min(c.UsedMana, maximum);
+			c.Game.Facts.BaseManaChanged(c, before);
+		}
+
+
 		public static Func<Controller, Minion, bool> ReturnToHandBlock
 			=> delegate (Controller c, Minion minion)
 			{

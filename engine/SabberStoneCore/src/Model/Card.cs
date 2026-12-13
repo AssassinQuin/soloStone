@@ -79,7 +79,8 @@ namespace SabberStoneCore.Model
 		public bool CantBeTargetedByHeroPowers => CantBeTargetedBySpells;
 		public bool CantAttack { get; private set; }
 		public bool Modular { get; private set; }
-		public bool ChooseOne { get; private set; }
+		// 抉择：卡表标签里有 CHOOSE_ONE，或者卡在自己的文件里声明了选项牌（下面一行 ChooseOneOptions，Configure 里置位）。
+		public bool ChooseOne { get; internal set; }
 		public bool Combo { get; private set; }
 		public bool IsSecret { get; private set; }
 		public bool IsQuest { get; private set; }
@@ -882,6 +883,10 @@ namespace SabberStoneCore.Model
 		// 「反制」：这张牌在秘密区里的时候，反制对手打出的下一张这种牌（Actions/CounterRules）；不是反制的牌就是 null。
 		// 由效果挂上去的反制（剑圣奥卡尼的战吼）是牌身上的状态，记在标签上，不在这里。
 		internal CardType? Counters { get; set; }
+
+		// 抉择的选项牌（卡表里选项那张牌的卡牌 ID），照卡面上的顺序；不是抉择就是 null。卡在 Configure 里声明这一行，
+		// 引擎 Loader/ChooseOneOptions.Resolve 先看它；那里的 ID 表只留给还没搬过来的上游卡（追踪表 G 组 ③）。
+		internal string[] ChooseOneOptions { get; set; }
 		public System.Collections.Generic.IReadOnlyList<string> ColossalAppendageIds => Actions.ColossalRules.AppendagesFor(Id);
 
 		/// <summary>

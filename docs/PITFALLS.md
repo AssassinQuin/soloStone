@@ -382,6 +382,14 @@ these kinds.
   was played; the play is one of the counted events (49). *Rule:* an expectation over a running count re-reads the count
   (`GameCountersRules.Both`) at the moment of the check. Check: `cost-floor`.
 
+- **A phrase of a card's text is matched after its whitespace is collapsed (2026-12-13).** A proof looked for "Gain an empty Mana
+  Crystal." in `card.Text` and failed: the text wraps inside the sentence ("Gain an empty Mana\nCrystal.") and starts with `[x]`.
+  *Rule:* `Regex.Replace(card.Text.Replace("[x]", ""), @"\s+", " ")` before a `Contains`. Check: `card-AV_205`.
+- **A gain is checked against the cap at that moment (2026-12-13).** With the maximum set to 20 and 20 permanent Mana Crystals,
+  "Gain an empty Mana Crystal" adds nothing (`ChangeManaCrystal` stops at the cap); the expectation had 21. And after Reno the power
+  in the slot is the turn's bullet (`WW_0700p3`), not the Handcannon. *Rule:* an expectation after a gain or a hero card is worked out
+  from the state at that moment, or asserts the change ("not the previous one"). Check: `mana-cap`.
+
 ## Simulation
 
 - **A policy with no idle guard replays a card that changes nothing.** The greedy policy scored every playable card
