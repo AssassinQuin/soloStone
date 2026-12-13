@@ -44,7 +44,9 @@ internal static class LeagueFactsProof
         // 同一天夜里泰坦的另外四个（E12b：艾欧娜尔、阿曼苏尔、高戈奈斯、脱困尤格-萨隆）往 tokens.txt 加了十三张：
         // 前三个泰坦各三张技能牌，艾欧娜尔另有永恒古树 TTN_903t4（阿曼苏尔的附魔 TTN_429e 和混乱触须 YOG_514
         // 引擎自带文件里已有行为，不用补），所以是 626。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 626, "626 league cards in the file");
+        // 同一天夜里星舰（E13：超级电容器、恶火）往 tokens.txt 加了六张：超级电容器的附魔 SC_405e、恶火的变身目标
+        // 恶蝠 SC_412t 和它的两个伺服器附魔、两艘星舰 SC_999t（战列巡航舰）和 GDB_100t2（流亡者的希望），所以是 632。
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 632, "632 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、

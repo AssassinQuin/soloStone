@@ -150,6 +150,12 @@ these kinds.
 - **One ctx call ends after 30 seconds on this host (2026-12-13).** A build sent through `mcp__context-compress__execute` with Git's
   `bash.exe` was cut off at 30000 ms with `timeout` set far higher; the lock it had taken was released by the exit trap, so nothing was
   left behind. *Rule:* a build or a proof run is started as a background command and its output is read when it finishes.
+- **`Power.Aura` is an `IAura` (2026-12-13, E13).** `tests/league/Cards/SC_412.cs` read `.Type` and `.EnchantmentCard` on it and the
+  build stopped with four CS1061; both are fields of `Aura`. *Rule:* `card.Power?.Aura as Aura` first. *Check:* `card-SC_412`.
+- **Stats are written before the summon (2026-12-13, E13 review).** The launched ship is a 0/0 definition that receives the sum of its
+  pieces; the first version summoned it and set the sums afterwards, so any death settlement a summon trigger runs saw a minion at zero
+  health. `AttackDamage` and `BaseHealth` are plain setters and work before the entity is on the board. *Check:* `starship`,
+  "LaunchSummonsAndRunsEffects".
 - **`CustomTask` takes a void lambda only.** An expression lambda that returns a value compiles and drops the value; a block with `return`
   fails with CS8030. A minion's battlecry is `PowerTask` (`Power` has no `BattlecryTask`), and `Power` lives in `SabberStoneCore.Enchants`.
   *Check:* the first build of a new card file.

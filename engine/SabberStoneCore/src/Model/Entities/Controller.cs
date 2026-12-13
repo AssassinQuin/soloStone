@@ -547,6 +547,13 @@ if (abilityTargets.Length == 0) continue;
 			}
 			#endregion
 
+			#region LaunchStarshipTask
+			// 星舰：账上至少一张配件、法力够、战场没满，就列出「发射」这一个动作（Actions/StarshipRules）。
+			// 它不是攻击、不占攻击次数，一场对局发射几艘没有限制（账清了要等下一张配件死去才有下一艘）。
+			if (Actions.StarshipRules.CanLaunch(this))
+				allOptions.Add(new LaunchStarshipTask(this, Cards.FromId(Actions.StarshipRules.ShipCard(this))));
+			#endregion
+
             if (BoardZone.HasLocations)
                 foreach (BoardObject location in BoardZone.GetLocations())
                 {

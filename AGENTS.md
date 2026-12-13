@@ -60,6 +60,10 @@ you touch the league work, and update its section 2 before you finish.
 - A Titan is `card.TitanAbilities = new[] { "<ability 1>", … }` in card order (`Actions/TitanRules`, `TitanTask`, `PlayerTaskType.TITAN`);
   its ability tokens are 0-cost spell cards with their own `[LeagueCard]` in the Titan's file. An ability is not a spell cast: no
   after-cast event, no spell counters, no spell-damage. Titans stay out of every random and discover pool (`DeckbuildingRules.NeverGenerated`).
+- A Starship Piece is a card whose definition row carries tag 3568 (`StarshipRules.IsPiece`): a dead piece is recorded on its owner, and
+  launching is a player action (`Actions/StarshipRules.cs`, `LaunchStarshipTask`, `PlayerTaskType.LAUNCH_STARSHIP`, 5 mana). "Also
+  triggers on launch" is `card.StarshipLaunchTask = <task>`; "Transforms if you launched a Starship this game" is
+  `card.TransformAfterLaunch = "<id>"`.
 - A facts row holds tag numbers, read by name: `HEALTH` is 45, `ATK` 47, `COST` 48. Take numbers through the engine
   (`card.Cost`, `card[GameTag.ATK]`, `card[GameTag.HEALTH]`) or `python tools/league/carddb.py show <ID>`, never by
   position in the row.
@@ -179,6 +183,10 @@ that covers your task before you start. Step on something new: add it there in t
   old; if a container command still waits, read that directory before removing it.
 - A build or a proof run does not fit in one ctx call: measured on 2026-12-13, `mcp__context-compress__execute` stops after 30 seconds
   whatever `timeout` it is given. Start those as a background command and read its output when it finishes.
+- A proof reads `Power.Aura` through `IAura`: `Type` and `EnchantmentCard` are on `Aura`, so cast first. Four CS1061 in a card proof
+  stopped the E13 build.
+- A summoned minion gets its own stats before the summon, not after it: a 0/0 in play is dead to any death settlement a summon trigger
+  runs (`StarshipRules.Launch`). Check: `starship`.
 - `CustomTask` takes a void lambda only; a minion's battlecry is `PowerTask` (`Power` has no `BattlecryTask`).
 - A proof needs a source to deal damage or give armour (`TakeDamage(null, n)` throws, `ArmorTask` without a source does nothing): use
   `tests/league/MechanicProof.cs` (`Damage`, `Armor`, `Mana` before every play that needs an amount, `Answer`, `PendingOptions`, which

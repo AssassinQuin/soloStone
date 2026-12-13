@@ -625,6 +625,9 @@ namespace SabberStoneCore.Model
                  !(titanUse.Source is Minion titanBody) ||
                  !TitanRules.CanUse(titanUse.Controller, titanBody, titanUse.Index)
                  || (titanUse.Ability?.MustHaveTargetToPlay ?? false) && titanUse.Target == null)) return false;
+            if (gameTask is Tasks.PlayerTasks.LaunchStarshipTask starshipLaunch &&
+                (starshipLaunch.Game != this || starshipLaunch.DecisionId != _optionsDecisionId
+                 || !StarshipRules.CanLaunch(starshipLaunch.Controller))) return false;
 			if (Resolution.HasSuspendedEffect && !(gameTask is ConcedeTask)) return false;
             if (SpellCompletion != null && !(gameTask is ChooseTask) && !(gameTask is ConcedeTask)) return false;
             // Rewind can settle summons left pending (after a choice) before its snapshot; keep that history with this action.
@@ -1510,6 +1513,8 @@ namespace SabberStoneCore.Model
 				foreach (Minion minion in DeadMinions)
 					minion.LastBoardPosition = minion.ZonePosition;
 				var deathCosts = DeadMinions.ToDictionary(m => m.Id, m => m.Cost);
+				// 星舰：进墓地会把附魔清掉，进循环之前先记下这批死者死时的攻血（Actions/StarshipRules）。
+				var starshipStats = DeadMinions.ToDictionary(m => m.Id, m => (m.AttackDamage, m.BaseHealth));
 				// 注能：这一批死去随从的持有者，一个持有者出现一次就是一个随从死去了（Actions/HandProgressRules）。
 				// 先取快照：亡语引出的新死亡是下一批的事。
 				var deadOwners = DeadMinions.Select(m => m.Controller).ToArray();
@@ -1544,6 +1549,7 @@ namespace SabberStoneCore.Model
 					PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
 
 				Actions.HandProgressRules.AfterMinionDeaths(deadOwners);
+				Actions.StarshipRules.AfterMinionDeaths(this, DeadMinions, starshipStats);
 				DeadMinions.Clear();
 			}
 

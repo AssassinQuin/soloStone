@@ -249,3 +249,12 @@ TTN_800t3
 YOG_516t
 YOG_516t2
 YOG_516t3
+
+# 2026-12-12 夜，星舰（E13）：两张卡的附魔和变身目标，两艘船（Paladin/Shaman/Warrior 的 Battlecruiser、
+# 其余职业共用的 The Exile's Hope）。
+SC_405e
+SC_412e1
+SC_412e2
+SC_412t
+SC_999t
+GDB_100t2

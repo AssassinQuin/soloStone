@@ -209,9 +209,11 @@ public static class RecordedGame
                 // 摆的位置照日志的 selectedPosition：战场从左数第几个（1 起）。引擎的 ZonePosition 从 0 数。
                 Position = task is PlayCardTask play && play.Source is (Minion or BoardObject) ? play.ZonePosition + 1 : null,
                 // 泰坦技能也写 pick（技能牌的卡牌 ID）：同一头泰坦有几个技能，重放要认得出是哪一个。
+                // 星舰发射同样写 pick（船的卡牌 ID）。
                 Pick = task is ChooseTask pick
                     ? new List<string> { _game.IdEntityDic[pick.Choices[0]].Card.Id }
-                    : task is TitanTask titanUse ? new List<string> { titanUse.Ability.Id } : null,
+                    : task is TitanTask titanUse ? new List<string> { titanUse.Ability.Id }
+                    : task is LaunchStarshipTask launch ? new List<string> { launch.Ship.Id } : null,
                 Legal = task is ChooseTask ? null : ReplayCapture.LegalSignature(legal),
                 Draws = new List<DrawEntry>(),
                 DeckBottom = null,
@@ -330,6 +332,10 @@ public static class RecordedGame
         private EntityRef SourceRef(PlayerTask task)
         {
             if (task is HeroAttackTask) return EntityRefOf(task.Controller.Hero);
+            // 发射星舰没有来源实体（等待发射的船不建实体）：造一条 STARSHIP 来源，重放按它认（ReplayPlayer 的同款分支）。
+            if (task is LaunchStarshipTask launch)
+                return new EntityRef { Player = NumberOf(launch.Controller), Zone = Zone.SETASIDE.ToString(),
+                    Kind = "STARSHIP", Pos = 0, Card = launch.Ship.Id };
             var source = task.Source ?? (task is HeroPowerTask ? task.Controller.Hero.HeroPower : null);
             return EntityRefOf(source);
         }

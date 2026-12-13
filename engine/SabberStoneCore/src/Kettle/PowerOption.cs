@@ -121,6 +121,11 @@ namespace SabberStoneCore.Kettle
                     MainOption = new PowerSubOption { EntityId = titan.Source.Id,
                         Targets = titan.ActionTarget != null ? new System.Collections.Generic.List<int> { titan.ActionTarget.Id } : null } });
 
+            // 发射星舰：等待发射的船不建实体，选项挂在玩家自己身上（LaunchStarshipTask 没有来源实体）。
+            foreach (PlayerTask launch in list.Where(p => p.PlayerTaskType == PlayerTaskType.LAUNCH_STARSHIP))
+                result.PowerOptionList.Add(new PowerOption { OptionType = OptionType.POWER,
+                    MainOption = new PowerSubOption { EntityId = launch.Controller.Id } });
+
 			var minionAttacks = list.Where(p => p.PlayerTaskType == PlayerTaskType.MINION_ATTACK).ToList();
 			foreach (int sourceId in minionAttacks.Select(p => p.Source.Id).Distinct())
 			{

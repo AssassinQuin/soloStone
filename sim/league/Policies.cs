@@ -126,7 +126,8 @@ public sealed class GreedyPolicy : IPolicy
             case PlayerTaskType.END_TURN:
                 return 0;
             default:
-                return 9;   // 地标、随从身上的可激活效果、交易、备战、泰坦技能（一个技能一局只用一次，不会空转到上限）
+                return 9;   // 地标、随从身上的可激活效果、交易、备战、泰坦技能（一个技能一局只用一次，不会空转到上限）、
+                            // 星舰发射（一艘要等一张配件死去才再给，5 费召一个随从，也不是空转动作）
         }
     }
 

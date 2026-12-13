@@ -870,6 +870,14 @@ namespace SabberStoneCore.Model
 		// 泰坦：它的三个技能（卡表里 0 费法术衍生物的卡牌 ID），照卡面上的顺序；不是泰坦就是 null。
 		// 技能怎么用、怎么结算见 Actions/TitanRules，卡在 Configure 里只写这一行。
 		internal string[] TitanAbilities { get; set; }
+
+		// 星舰配件的「Also triggers on launch」：发射时以船为来源再跑一次的这个任务（通常是它的战吼那一个）。
+		// 见 Actions/StarshipRules，卡在 Configure 里把战吼那一个任务再挂这一行。
+		internal Tasks.ISimpleTask StarshipLaunchTask { get; set; }
+
+		// 「Transforms if you launched a Starship this game」：主人发射星舰那一刻变成的那张卡的卡牌 ID；
+		// 场上、手里的换，之后打出的进战场就是这张（Actions/StarshipRules）。没有就是 null。
+		internal string TransformAfterLaunch { get; set; }
 		public System.Collections.Generic.IReadOnlyList<string> ColossalAppendageIds => Actions.ColossalRules.AppendagesFor(Id);
 
 		/// <summary>

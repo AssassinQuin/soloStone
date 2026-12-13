@@ -196,6 +196,10 @@ public static class ReplayCapture
                 case TitanTask titan:
                     (kind, id) = SignatureOf(titan.Source);
                     break;
+                case LaunchStarshipTask launch:
+                    kind = "STARSHIP";
+                    id = launch.Ship.Id;
+                    break;
                 default:
                     continue;   // 别的任务类型不出现在合法清单里
             }
@@ -237,6 +241,8 @@ public static class ReplayCapture
             case TitanTask titan:
                 return $"{actor} titan {DescribeEntity(titan.Source, game)} uses {titan.Ability.Id}"
                     + (titan.ActionTarget != null ? $" -> {DescribeEntity(titan.ActionTarget, game)}" : "");
+            case LaunchStarshipTask launch:
+                return $"{actor} launches {launch.Ship.Id}";
             case ChooseTask choose:
                 return $"{actor} chooses [{string.Join(", ", choose.Choices)}]";
             default:

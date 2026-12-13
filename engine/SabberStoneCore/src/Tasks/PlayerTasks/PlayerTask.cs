@@ -25,7 +25,9 @@ namespace SabberStoneCore.Tasks.PlayerTasks
 		// 在手里对一张牌做一个动作（熔锻）。加新的手牌动作不再加任务种类，只加 Actions/HandActionRules 里的种类。
 		HAND_ACTION = 11,
 		// 用泰坦的一个技能（代替攻击），一个技能一个任务。排在枚举末尾：录好的对局存的是编号，不能重排。
-		TITAN = 12
+		TITAN = 12,
+		// 发射星舰（Actions/StarshipRules），一回合至多几次没有限制、一次 5 费。同样排在末尾，编号不能重排。
+		LAUNCH_STARSHIP = 13
 	}
 
 	//[DebuggerTypeProxy(typeof(PlayerTaskDebuggerProxy))]

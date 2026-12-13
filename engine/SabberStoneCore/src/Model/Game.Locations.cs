@@ -35,6 +35,8 @@ namespace SabberStoneCore.Model
                 if (location.Zone == location.Controller.BoardZone) location.LastBoardPosition = location.ZonePosition;
             if (History) PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.DEATHS, 1, "", 0, 0));
             var deathCosts = DeadMinions.ToDictionary(m => m.Id, m => m.Cost);
+            // 星舰：死时的攻血在进墓地（附魔会被清掉）之前记下，见 Game.GraveYard 同一处。
+            var starshipStats = DeadMinions.ToDictionary(m => m.Id, m => (m.AttackDamage, m.BaseHealth));
             var deadOwners = new System.Collections.Generic.List<Controller>();   // 注能：见 Game.GraveYard
             foreach (IPlayable entity in dead)
             {
@@ -55,6 +57,7 @@ namespace SabberStoneCore.Model
                 deadOwners.Add(minion.Controller);
             }
             Actions.HandProgressRules.AfterMinionDeaths(deadOwners);
+            Actions.StarshipRules.AfterMinionDeaths(this, dead.OfType<Minion>(), starshipStats);
             if (History) PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
         }
     }

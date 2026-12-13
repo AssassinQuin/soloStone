@@ -414,6 +414,8 @@ namespace SabberStoneCore.Actions
 				ColossalRules.OnBodyEntered(minion);
 				// 微型化、巨型化：从手里打出时、别的打出效果之前，往手里加它的 Mini、Gigantic 版（Actions/OnPlayRules）。
 				if (playedFromHand) OnPlayRules.AddVersions(c, minion, handPosition);
+				// 星舰：主人这局发射过星舰的话，「发射后变身」的卡进战场就是变换后的那张（Actions/StarshipRules）。
+				StarshipRules.TransformOnPlay(c, minion);
                 QuestRules.BeforeMinionBattlecry(c, minion);
 
 				// - PreSummon Phase --> PreSummon Phase Trigger (Tidecaller)

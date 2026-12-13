@@ -1203,6 +1203,15 @@ public static class ReplayPlayer
                 ?? (wantsTarget ? null : powers.FirstOrDefault());
             return found == null ? NoMatch(game, legal, step, number) : null;
         }
+        if (src.Kind == "STARSHIP")
+        {
+            // 发射星舰：等待发射的船不建实体，记录里是造出来的 STARSHIP 来源（RecordedGame.SourceRef）；按玩家认，
+            // 船的卡牌 ID 用来挑（哪一艘只看主人的职业，正常只有一种）。
+            var launches = legal.OfType<LaunchStarshipTask>().Where(t => t.Controller == actor).ToList();
+            found = launches.FirstOrDefault(t => step.PickedCard != null && ReplayCapture.SameCard(t.Ship.Id, step.PickedCard))
+                ?? launches.FirstOrDefault();
+            return found == null ? NoMatch(game, legal, step, number) : null;
+        }
         if (src.Zone == "HAND")
         {
             // 出手牌（引擎把少数手牌当“激活”给，比如 BE_017 这类：来源对上就行）。
