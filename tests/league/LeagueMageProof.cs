@@ -478,7 +478,10 @@ internal static class LeagueMageProof
         SetHand(game, game.Player1, "BT_006");
         Play(game, "BT_006");
         Check(game.Player1.HandZone.Count == 10, $"the hand is full: {game.Player1.HandZone.Count}");
-        Check(game.Player1.HandZone.All(c => c.Card.Class == CardClass.MAGE && c.Card.Type == CardType.SPELL),
+        // 「是法师法术」按引擎的谓词判（法师牌组能放的卡）：池里有法师、术士双职业的回响 JAM_031，它的职业记的是术士。
+        // 2026-12-13 类 A 的十四张卡进池以后随机结果变了，这一手抽到了它，原来按 Class == MAGE 判的那一条不认它。
+        Check(game.Player1.HandZone.All(c => SabberStoneCore.Actions.CardClassRules.IsAllowedInDeck(c.Card, CardClass.MAGE)
+                && c.Card.Type == CardType.SPELL),
             $"every card is a Mage spell: [{string.Join(", ", HandIds(game.Player1))}]");
         Check(game.Player1.HandZone.All(TemporaryRules.IsTemporary), "every card is Temporary");
     }

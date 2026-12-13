@@ -111,10 +111,13 @@ mv solostone-list .sync/list.new
 # 编译只比时间戳，而文件的 mtime 来自宿主机（--head 时是提交时间），和容器的钟不保证一致：这次变过的文件的 mtime
 # 一律改成容器的现在，免得刚改的文件看起来不比上一次的产物新，被漏编。
 if [[ -f solostone-hostnow ]]; then
-  # --fast：上次同步之后在宿主机上改过的，就是比上次的时刻新的那些。
+  # --fast：上次同步之后在宿主机上改过的，就是比上次的时刻新的那些。只在树的清单里找：整个目录里找会把上一次编译写出的
+  # bin/ 和 obj/ 也算进来（它们也比上次的时刻新），一次 touch 给所有文件同一个时间戳，产物就不比刚改的源文件旧，编译于是
+  # 被跳过，改过的 proof 没进 dll（2026-12-13，七秒跑完，runner 报 no league proof is named card-BT_025）。
   mv solostone-hostnow .sync/hostnow.new
   if [[ -f .sync/hostnow ]]; then
-    find . -path ./.sync -prune -o -type f -newer .sync/hostnow -print0 | xargs -0 -r touch
+    # 起点要写在 find 的表达式前面，xargs 只会往后接参数，所以经 sh -c "$@" 传；清单里有、卷上没有的文件（刚删的）跳过，不算错。
+    xargs -0 -r -a .sync/list.new sh -c 'find "$@" -type f -newer .sync/hostnow -print0 2>/dev/null || true' sh | xargs -0 -r touch
   fi
 elif [[ -f .sync/head && "$(cat .sync/head)" == "$SOLOSTONE_HEAD" ]]; then
   # --head，HEAD 没变：只有 --with 叠上来的文件是新的。
