@@ -400,6 +400,40 @@ these kinds.
   `CardClassRules.IsAllowedInDeck(card, class)` wherever "is a X card" is the property. Check: `card-SC_010`, `card-SC_753`,
   `league-facts`, `league-mage` ("every card is a Mage spell").
 
+- **A doubled Battlecry that hangs a trigger on the hero threw "already has an activated trigger" (until 2026-12-13).** 79 of the
+  39,060 matchup games stopped in Alexandros Mograine (`RLK_706`, `Sets/League/Deathknight.cs`): his end-of-turn trigger hangs on the
+  hero, and under Chrono-Lord Deios (`TIME_064`) the Battlecry runs twice. A trigger hung a second time on an owner that already has
+  one is an ancillary one (`Activate(owner, asAncillary: owner.ActivatedTrigger != null)`), as the totem sigils do. *Rule:* every
+  trigger a card hangs on a shared owner (the hero, a weapon) is written for the second hanging. Check: `league-deathknight` (two
+  Mograines are 6 damage; the doubled Battlecry under Deios is 12).
+- **A minion at 0 Health that nothing damaged stayed on the board (until 2026-12-13).** The engine destroyed a minion only when it
+  was damaged or hit by a destroy effect. A 0/0 put there by a stat change (Spirit of the Tiger's Tiger behind a 0-Cost spell) sat
+  on the board at 0 Health and every attack into it changed nothing. The Death Creation Step takes every minion at 0 or less
+  Health (Advanced rulebook, Rule 4a, read on 2026-12-13): `Actions/DeathCreationRules.MarkWounded` runs at the start of
+  `Game.GraveYard()`. *Rule:* Health is the one test of death; "was it damaged" is not. Check: `league-base-cards` (the Tiger).
+- **A resurrect looked the card up by id and got the collectible definition (until 2026-12-13).** Merithra (`EDR_238`) brought a dead
+  Zilliax back as the 0-mana 0/0 collectible card: the modules are summed on the entity while the deck is built, and the id leads
+  to the chassis. Three games kept a 0-Health Zilliax on the board. *Rule:* a resurrect, a copy and a "return it as it was" pass
+  the definition the dead entity carried (`EffectContext.Summon(Card)`), never the id. Check: `league-base-cards` (9 mana 5/7 with
+  Taunt and Divine Shield).
+- **An effect that draws chosen cards drew deck positions (until 2026-12-13).** `DrawMinionTask` picked indices and drew
+  `indices[i]` one by one; a when-drawn effect in between (Interrogation's Ninja `TLC_513t2`: summon itself and draw a
+  replacement) moved the deck, and Jepetto Joybuzz's second draw went past its end (two games). It chooses the cards first and
+  draws each as an entity (`Generic.DrawFromDeck`); a chosen card the replacement draw took is not replaced by another pick (an
+  approximation, written at the task). *Rule:* read a token's type from the card table before building a scenario on it
+  (`SW_439t` is a spell that casts when drawn, not a minion). Check: `league-base-cards` (Jepetto).
+- **A countered minion left its play's triggers armed (until 2026-12-13).** A play validates its triggers
+  (`Trigger.ValidateTriggers`, `SequenceType.PlayCard`) before it runs and its events fire them. A countered minion leaves the
+  game before it enters play and raises no "played" event, so its validated triggers stayed armed for the next event of that
+  sequence, whoever raised it. Flobbidinous Floop (`BOT_434`, "a copy of the last minion you played") in one hand copied the
+  other player's next card and became that player's card; `Options()` listed the play (it never asks `IsPlayableByPlayer`) and
+  `CostRules.CommitPayment` refused it. Three games stopped there, and the refusal message said nothing was pending. The counter
+  cancels the validation now (`Trigger.CancelValidation`), and `Options()` offers no hand card that is not the player's own.
+  *Rule:* a sequence that stops after its validation cancels it, and a listed play is one the engine accepts. To see why a
+  listed play is refused, print at each `return false` of `PlayCardBlock`, of `Game.Process` and at the two checks of
+  `CommitPayment`, and read the lines before the refusal. Check: `counter` ("Floop in the opponent's hand does not copy the other
+  player's minion").
+
 ## Simulation
 
 - **A policy with no idle guard replays a card that changes nothing.** The greedy policy scored every playable card
@@ -506,6 +540,22 @@ these kinds.
   for "keeps … on the board at 0 health", print the target's zone, `ToBeDestroyed`, `Resolution.HasSuspendedEffect` and the
   pending offers after the play; a flagged minion with an open choice is a legal wait (`Runner.Invariants` accepts both
   kinds now). Check: `runner-invariant`.
+
+- **An old-style `Choice` open at a turn's end survives into the next turn's draw (open, 2026-12-13).** Twice in the first matrix
+  and twice in its replay a game threw `Cannot start a suspendable effect over an existing choice` in `MainDraw`
+  (`DiscoverRealRules.TryReplaceNormalDraw`): a `Controller.Choice` opened by an end-of-turn trigger does not stop the state
+  machine, and the start of a turn waits for a suspended effect only (`Game.MainStartTriggers`,
+  `Actions/TurnStartChoiceRules`). A sibling threw `Cannot autoplay over a pending decision` (`AutoPlayRules.Play`) at a
+  turn's end. Not fixed: it is the existing mechanic extended to the second kind of wait, so it is E22 in the tracker; the
+  seeds are in its section 3. Check when it is built: `turn-start-choice`.
+- **A finding that did not recur is not a fixed one (2026-12-13).** After the merge with main the 66 pair invocations that had
+  unfinished games were replayed (3,880 games, none unfinished) and then the whole matrix (39,060 games: 15 unfinished in 9
+  kinds, every one in a pair that had finished before), because fourteen new cards moved the random pools and the same seeds
+  play other games. Of the four kinds that had each stopped one game, two did not recur (Kazakus's golem `CAP_405tb1` played
+  without saved parts; a `TSC_937t` attack that changed nothing) and two recur in other games (a played minion left at 0 or
+  negative Health, `VAC_702t4` and `SCH_526`; the frame mismatch on Sphere of Sapience's choice `SCH_259t`). None of them was
+  reproduced and fixed. *Rule:* a finding that is not reproduced is reported as open with its seed; the replay of a whole
+  matrix after a merge is a new problem list, not a receipt that the old one is gone.
 
 ## Facts and merging a batch
 

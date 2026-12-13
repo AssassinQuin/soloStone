@@ -90,7 +90,7 @@ you touch the league work, and update the table in 2.1 before you finish; 2.3 is
   such card is played; "this turn" is the enchantment's `TAG_ONE_TURN_EFFECT`. Check: `family`.
 - Engine code outside a card's own definition never names a card id: a card declares what it is in its own file (`card.<Property>`, a tag,
   `Rules.Declare`), and a rule only one card has is a declared mechanic (`Actions/<Mechanic>Rules.cs`). The `engine-ids` proof holds the
-  count of named ids at 1456 (2026-12-13): a new site fails it; a cleanup lowers the number and says so in the commit. The classification
+  count of named ids at 1455 (1456 on 2026-12-13 until the Tiger cleanup): a new site fails it; a cleanup lowers the number and says so in the commit. The classification
   is in the tracker's G list.
 
 ## Pitfalls
@@ -303,6 +303,15 @@ that covers your task before you start. Step on something new: add it there in t
 - The container lock is taken in the main repository's git dir (`--git-common-dir`): inside a worktree `--absolute-git-dir`
   answers its own directory, and two worktrees built at once. *Rule:* when an option written a minute ago is refused, compare the
   mtimes of the source and of the dll before reading the code again (a `--fast` sync once gave both one timestamp).
+- A doubled Battlecry that hangs a trigger on the hero must hang an ancillary one. Check: `league-deathknight`.
+- Death is 0 or less Health, not "was damaged": `DeathCreationRules.MarkWounded` runs at the start of `GraveYard`. Check:
+  `league-base-cards`.
+- A resurrect passes the definition the dead entity carried (`EffectContext.Summon(Card)`), never the id, and an effect that
+  draws chosen cards draws entities (`Generic.DrawFromDeck`), not deck positions. Check: `league-base-cards`.
+- A countered minion raises no "played" event and cancels its validation (`Trigger.CancelValidation`); `Options()` lists only
+  plays the engine accepts. To see why a listed play is refused, print at each `return false` of `PlayCardBlock`,
+  `Game.Process` and `CommitPayment`. Check: `counter`.
+- An old-style `Choice` open at a turn's end is not waited for at the next turn's draw (open; E list).
 ## Commits
 
 - Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.
