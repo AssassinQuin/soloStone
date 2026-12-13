@@ -42,6 +42,11 @@ acquire() {
       rm -f "$lock/pid"; rmdir "$lock" 2>/dev/null || true
       continue
     fi
+    # 没有 pid 文件的锁目录：上一次运行写 pid 之前被打断，或者被打断时容器还没退、rmdir 没成功（2026-12-12 夜，
+    # 之后每次调用都白等 25 分钟）。给「刚建目录、还没写 pid」的那一次 30 秒，过了就当它作废。
+    if [[ -z "$holder" && $(( $(date +%s) - $(stat -c %Y "$lock" 2>/dev/null || echo 0) )) -ge 30 ]] && rmdir "$lock" 2>/dev/null; then
+      continue
+    fi
     if [[ $waited == 0 ]]; then echo "container: waiting for another container call to finish" >&2; fi
     waited=$((waited + 10))
     if [[ $waited -ge 1500 ]]; then echo "container: gave up waiting for the lock after 25 minutes" >&2; exit 124; fi
@@ -50,7 +55,12 @@ acquire() {
   echo $$ > "$lock/pid"
 }
 acquire "$LOCK"
-trap 'rm -f "$LOCK/pid"; rmdir "$LOCK" 2>/dev/null || true' EXIT
+release() {
+  rm -f "$LOCK/pid"
+  # 容器刚退时共享层可能还握着这个目录：多试几秒；还不行就留给下一次运行按「没有 pid 的旧目录」认领。
+  local i; for i in 1 2 3 4 5 6; do rmdir "$LOCK" 2>/dev/null && return 0; sleep 1; done
+}
+trap release EXIT
 # 本地的 dev.sh（不入库）用另一个锁；它在的话也按先来后到。
 OTHER="$ROOT/.superpowers/sdd/2026-12-09-t2-boarlock-playable/.devsh.lock"
 if [[ -d "$OTHER" ]]; then

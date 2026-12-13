@@ -174,6 +174,11 @@ that covers your task before you start. Step on something new: add it there in t
   "Another minion" and "non-Titan minion" each write that predicate (`Sets/League/TTN_800.cs`, `TTN_429.cs`). Check: `titan`.
 - A printed number is read before it is written down: the number of choices a discover offers is not the size of its pool (E12b
   reported Aman's Legendary pool as 3; it is 493), and a comment's tag list is copied from the definition row, not from memory.
+- An interrupted `tools/league/container.sh` run can leave `.git/solostone-container.lock` behind without a `pid` file, and every later
+  call then waited 25 minutes for a lock nobody held (2026-12-12). The script now reclaims a lock directory that is empty and 30 seconds
+  old; if a container command still waits, read that directory before removing it.
+- A build or a proof run does not fit in one ctx call: measured on 2026-12-13, `mcp__context-compress__execute` stops after 30 seconds
+  whatever `timeout` it is given. Start those as a background command and read its output when it finishes.
 - `CustomTask` takes a void lambda only; a minion's battlecry is `PowerTask` (`Power` has no `BattlecryTask`).
 - A proof needs a source to deal damage or give armour (`TakeDamage(null, n)` throws, `ArmorTask` without a source does nothing): use
   `tests/league/MechanicProof.cs` (`Damage`, `Armor`, `Mana` before every play that needs an amount, `Answer`, `PendingOptions`, which

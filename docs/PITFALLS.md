@@ -141,6 +141,15 @@ these kinds.
   task's own criteria (`Cards.RandomPool(game, PoolDestination.Hand, source).All` filtered to Legendary minions) is 493. The same file
   comment claimed a `TAUNT=1` tag on Eonar, whose definition row has none. *Rule:* "print the pool" means its size, and a tag list is copied
   from the definition row. *Check:* `TitanProof`, "AmanThul".
+- **An interrupted container run left a lock nobody held (2026-12-12, found 2026-12-13).** `tools/league/container.sh` takes its lock by
+  making `.git/solostone-container.lock` and reclaiming it only when the `pid` inside names a dead process. A run that was interrupted left
+  the directory empty (the exit trap had removed `pid` and its `rmdir` did not succeed), so the reclaim never fired and every later call
+  printed "waiting for another container call" for 25 minutes. *Rule:* the script now also reclaims a lock directory that is empty and 30
+  seconds old, and retries its own `rmdir`; a command that still waits is read first (`ls` the directory, `docker ps`), then the empty
+  directory is removed.
+- **One ctx call ends after 30 seconds on this host (2026-12-13).** A build sent through `mcp__context-compress__execute` with Git's
+  `bash.exe` was cut off at 30000 ms with `timeout` set far higher; the lock it had taken was released by the exit trap, so nothing was
+  left behind. *Rule:* a build or a proof run is started as a background command and its output is read when it finishes.
 - **`CustomTask` takes a void lambda only.** An expression lambda that returns a value compiles and drops the value; a block with `return`
   fails with CS8030. A minion's battlecry is `PowerTask` (`Power` has no `BattlecryTask`), and `Power` lives in `SabberStoneCore.Enchants`.
   *Check:* the first build of a new card file.
