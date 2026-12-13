@@ -512,6 +512,15 @@ namespace SabberStoneCore.Model.Entities
 				game.TaskQueue.Enqueue(task, source.Controller, source, null);
 			}
 
+			// Check if the source is an Honorable Kill (Actions/HonorableKillRules.cs): exact damage required to kill,
+			// on the owner's turn; judged here where the damage settles, once per hit target. This hit must be the one that
+			// brought it to 0: a character already at 0 that takes no damage stays at 0 and is not an Honorable Kill.
+			if (Actions.HonorableKillRules.Matches(source, this, game.CurrentPlayer, healthBefore > 0))
+			{
+				game.Log(LogLevel.VERBOSE, BlockType.TRIGGER, "TakeDamage", !_logging ? "" : $"{source}' Honorable Kill is triggered.");
+				game.TaskQueue.Enqueue(source.Card.HonorableKillTask, source.Controller, source, this);
+			}
+
 			game.ProcessTasks();
 			game.TaskQueue.EndEvent();
 			game.CurrentEventData = temp;

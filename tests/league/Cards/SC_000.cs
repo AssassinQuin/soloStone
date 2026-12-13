@@ -8,7 +8,8 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 孵化池（SC_000，引擎文件 Sets/League/SC_000.cs）：1 费的场所，耐久 2，多职业普通，异虫，
 // 「获取一张1/1的跳虫。亡语：在本回合中，你的异虫随从具有突袭。」
 // 一张牌一组断言：卡表数值、启动加一张跳虫且耐久减 1、同一回合不能再启动、耐久用完时场上的异虫随从有了突袭而别的随从没有、
-// 第二次启动靠引擎的重新开启（下一次启动在哪个回合见文件里的说明）、回合结束突袭没了、冒烟。
+// 回合结束突袭没了、不是最后一次的启动之后跳过拥有者的下一个回合、冒烟。
+// 亡语那一段在同一回合里查，第二次启动用的是引擎的重新开启；冷却的规则由 SkipsTheOwnersNextTurn 跨回合查。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class SpawningPoolProof
 {
@@ -21,6 +22,7 @@ internal static class SpawningPoolProof
         MechanicProof.Registered(Id, Rush);
         Numbers();
         TapAddsAZergling();
+        SkipsTheOwnersNextTurn();
         Smoke();
     }
 
@@ -57,9 +59,8 @@ internal static class SpawningPoolProof
         Check(!player.Options().Any(t => t.PlayerTaskType == PlayerTaskType.ACTIVATE_LOCATION && ReferenceEquals(t.Source, pool)),
             "the Spawning Pool cannot be used again this turn");
 
-        // 第二次启动用引擎自己的重新开启（LocationRules.Reopen，同血帆桨手和潮汐之池的做法），不钉「下一次启动在哪个回合」：
-        // 引擎现在按上游钉住的规则，不是最后一次的启动之后跳过拥有者的下一个回合（LocationRules.Complete 的注释），
-        // wiki 的 Location 页只写「cooldown of 1 turn」，哪一种等负责人用对局核（tracker 第 9 节）。
+        // 这里的第二次启动用引擎自己的重新开启（LocationRules.Reopen，同血帆桨手和潮汐之池的做法），为的是在同一回合里查亡语；
+        // 「下一次启动在哪个回合」由下面的 SkipsTheOwnersNextTurn 钉住。
         SabberStoneCore.Actions.LocationRules.Reopen(pool);
         use = MechanicProof.Find(player, PlayerTaskType.ACTIVATE_LOCATION, pool);
         Check(use != null && game.Process(use), "the second activation is accepted");
@@ -70,6 +71,39 @@ internal static class SpawningPoolProof
             $"the Deathrattle gives Rush to the Zerg minion only: Zergling {zergling[GameTag.RUSH]}, Raptor {raptor[GameTag.RUSH]}");
         MechanicProof.EndTurn(player);
         Check(zergling[GameTag.RUSH] == 0 && !zergling.IsRush, "the Rush ends with the turn");
+    }
+
+    // 冷却一条（2026-12-13 夜定的）：不是最后一次的启动之后，拥有者的下一个回合用不了，隔一个回合才又能用。
+    // 出处：wiki 的 Location 页 Notes「When a location's ability is used, it cannot be used in the following turn.」
+    // （Songbird 2022-06-27 的推文）；负责人 12-11 的三局对局（维希度斯的窟穴 WON_103）里，启动后
+    // LOCATION_ACTION_COOLDOWN=1、EXHAUSTED=1，拥有者下一个回合开始只有冷却回 0，那一回合的选项里它报
+    // REQ_NOT_EXHAUSTED_LOCATION。这是所有场所共有的规则，改的是 Actions/LocationRules。
+    private static void SkipsTheOwnersNextTurn()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        MechanicProof.Mana(player, 10);
+        MechanicProof.SetHand(player, Id);
+        MechanicProof.Play(player, MechanicProof.InHand(player, Id));
+        var pool = player.BoardZone.GetLocations().Single();
+        var use = MechanicProof.Find(player, PlayerTaskType.ACTIVATE_LOCATION, pool);
+        Check(use != null && game.Process(use), "the first activation is accepted");
+        Check(pool.Durability == 1 && pool[GameTag.LOCATION_ACTION_COOLDOWN] == 1 && pool[GameTag.EXHAUSTED] == 1,
+            $"one Durability is used and the location is on its cooldown: {pool.Durability} left, cooldown {pool[GameTag.LOCATION_ACTION_COOLDOWN]}, exhausted {pool[GameTag.EXHAUSTED]}");
+
+        MechanicProof.EndTurn(player);
+        MechanicProof.EndTurn(player.Opponent);
+        Check(game.CurrentPlayer == player && pool.Zone == player.BoardZone && pool.Durability == 1
+              && MechanicProof.Find(player, PlayerTaskType.ACTIVATE_LOCATION, pool) == null,
+            "on the owner's next turn the Spawning Pool is still in play with 1 Durability and cannot be used");
+
+        MechanicProof.EndTurn(player);
+        MechanicProof.EndTurn(player.Opponent);
+        use = MechanicProof.Find(player, PlayerTaskType.ACTIVATE_LOCATION, pool);
+        Check(use != null && game.Process(use), "the turn after, the second activation is accepted");
+        game.DeathProcessingAndAuraUpdate();
+        Check(pool.Zone == player.GraveyardZone && MechanicProof.Hand(player).Count(id => id == Zergling) == 2,
+            $"the second Zergling is added and the used-up Spawning Pool is gone: {string.Join(", ", MechanicProof.Hand(player))}");
     }
 
     private static void Smoke()

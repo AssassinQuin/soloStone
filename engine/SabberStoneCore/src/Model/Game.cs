@@ -1269,7 +1269,6 @@ namespace SabberStoneCore.Model
 			MainEnd();
 		}
 
-
 		/// <summary>
 		/// Part of the state machine.
 		/// Runs when STATE = RUNNING &amp;&amp; NEXTSTEP = MAIN_RESOURCE

@@ -89,18 +89,28 @@ namespace SabberStoneCore.Actions
         public static bool Holds(IPlayable card, CardType type) => (card[Armed] & Bit(type)) != 0;
 
         /// <summary>
+        /// Of the counters the opponent of <paramref name="player"/> holds against a card of that type, the holder that
+        /// entered play first; null when there is none. Nothing is taken here: <see cref="Take"/> goes off with it, and a
+        /// Secret that has to know beforehand whether it will be the one taken asks this.
+        /// </summary>
+        internal static IPlayable First(Controller player, CardType type)
+        {
+            var opponent = player.Opponent;
+            int bit = Bit(type);
+            return opponent.SecretZone.Where(secret => secret.Card.Counters == type).Cast<IPlayable>()
+                .Concat(opponent.BoardZone.Where(minion => (minion[Armed] & bit) != 0))
+                .OrderBy(held => held.OrderOfPlay).FirstOrDefault();
+        }
+
+        /// <summary>
         /// The counter the opponent of <paramref name="player"/> holds against <paramref name="played"/>: of several, the
         /// holder that entered play first. It goes off and its holder is returned; null when there is none. Called once
         /// per play, where the play is judged.
         /// </summary>
         internal static IPlayable Take(Controller player, IPlayable played)
         {
-            var opponent = player.Opponent;
-            var type = played.Card.Type;
-            int bit = Bit(type);
-            IPlayable holder = opponent.SecretZone.Where(secret => secret.Card.Counters == type).Cast<IPlayable>()
-                .Concat(opponent.BoardZone.Where(minion => (minion[Armed] & bit) != 0))
-                .OrderBy(held => held.OrderOfPlay).FirstOrDefault();
+            int bit = Bit(played.Card.Type);
+            IPlayable holder = First(player, played.Card.Type);
             if (holder is Spell revealed) Reveal(revealed);
             else if (holder != null) holder[Armed] &= ~bit;
             return holder;

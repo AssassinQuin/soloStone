@@ -37,7 +37,9 @@ you touch the league work, and update the table in 2.1 before you finish; 2.3 is
 
 ## Cards
 
-- A card is identified by its card ID only (`SW_075`, `LOOT_017`). Names are for display.
+- A card is identified by its card ID only (`SW_075`, `LOOT_017`). Names are for display, and a Chinese name or card text is
+  copied from `facts/league/source/cards.zh.json` (`python tools/league/carddb.py show <ID>` prints the name), never
+  translated: card agents wrote 蹂躏 for 毁灭跳击 `SC_004hp` and 改良 for 强化 on 2026-12-13.
 - Card numbers and identity come from the HearthstoneJSON card table in `facts/league/source/`. Refresh it with
   `python tools/league/carddb.py update`: it records what the update changed under `facts/league/db/` and lists the cards
   whose behaviour needs review. `python tools/gen_league_facts.py` regenerates `facts/league/wild.json` and
@@ -79,7 +81,18 @@ you touch the league work, and update the table in 2.1 before you finish; 2.3 is
   (`DecisionBattlecry.WaitsForChoice`). Check: `decision-play-wait`.
 - A counter is `Actions/CounterRules.cs`: an effect arms a card in play (`CounterRules.Arm(holder, CardType)`), a Secret is one by
   declaration (`card.Counters`), and `PlayCard` judges each play: a minion before it enters play, a spell after the play's own triggers.
-  A card that leaves the game goes through `Generic.LeaveTheGame`. Check: `counter`.
+  Of several, the holder that entered play first goes off; a Secret that must know beforehand whether it is that one asks
+  `CounterRules.First`. A card that leaves the game goes through `Generic.LeaveTheGame`. Check: `counter`, `card-AV_113`.
+- Honorable Kill is `card.HonorableKillTask = <task>` on the source card (`Actions/HonorableKillRules.cs`); it is judged where
+  damage settles (`Character.TakeDamage`): the source's controller's turn, a target that was alive and lands exactly on 0.
+  Check: `honorable-kill`, `card-AV_200`.
+- A hero card needs no card code beyond its own text: `PlayCard.PlayHeroCore` keeps the old hero's health base and damage, adds the
+  armor and installs the row's HERO_POWER; a multi-class hero keeps the class. A `$` number in a Hero Power's text is Hero Power
+  Damage (`Hero.HeroPowerDamage`), not Spell Damage. Check: `card-SC_004`.
+- "Refresh this" on a Hero Power is `Trigger = HeroPowerRefreshRules.AfterFriendlyMinionAttack()` (`Actions/HeroPowerRefreshRules.cs`;
+  only the power in the slot is refreshed). "Your hero attacks this game" is a game counter, `GameCountersRules.HeroAttacks`,
+  written where `Actions/Attack.cs` commits an attack: one that dealt no damage counts, being attacked does not.
+  Check: `hero-power-refresh`, `hero-attack-counter`, `card-AV_204`.
 - A cost floor ("Cards can't cost less than (N)") is a cost aura with `EffectOperator.FLOOR` on `AuraType.HANDS`; it is clamped
   where the actual cost leaves (`CostRules.AtLeast`), never on the hidden cost. Check: `cost-floor`.
 - A Choose One card declares its option cards in its own file: `card.ChooseOne = true; card.ChooseOneOptions = new[] { "<option>", … }`
@@ -92,7 +105,7 @@ you touch the league work, and update the table in 2.1 before you finish; 2.3 is
   such card is played; "this turn" is the enchantment's `TAG_ONE_TURN_EFFECT`. Check: `family`.
 - Engine code outside a card's own definition never names a card id: a card declares what it is in its own file (`card.<Property>`, a tag,
   `Rules.Declare`), and a rule only one card has is a declared mechanic (`Actions/<Mechanic>Rules.cs`). The `engine-ids` proof holds the
-  count of named ids at 1455 (1456 on 2026-12-13 until the Tiger cleanup): a new site fails it; a cleanup lowers the number and says so in the commit. The classification
+  count of named ids at 1455: a new site fails it; a cleanup lowers the number and says so in the commit. The classification
   is in the tracker's G list.
 
 ## Pitfalls
@@ -160,7 +173,8 @@ that covers your task before you start. Step on something new: add it there in t
 - A quoted rule counts only after it was read on the page. E12a's `TitanRules` cited a sentence that is not on the wiki's Titan
   page and says the opposite (the page: a Titan prevented from attacking can't use its abilities), and the code followed the quote.
   Download the page once (`curl` with a browser User-Agent gets wiki.gg; `WebFetch`'s model rewrites sentences) and check every
-  quotation in a rule comment, yours or a sub-agent's, against its text. Check: `titan`, "PreventedFromAttacking".
+  quotation in a rule comment, yours or a sub-agent's, against its text: read its Notes too, not the lead alone, and search the
+  quotation in the page (lower case, letters and digits only; 3 of 36 were off on 2026-12-13). Check: `titan`, "PreventedFromAttacking".
 - A policy needs an idle guard: a card that can be replayed and changes nothing visible (a 0-cost "Repeatable this
   turn" spell with nothing to hit) is played until the turn's action cap. The greedy policy drops such a card for the
   rest of the turn.
@@ -264,6 +278,10 @@ that covers your task before you start. Step on something new: add it there in t
 - A Hero Power that carries a trigger removes it when it is replaced: `Zone.Remove` removes an entity's trigger, the setaside zone
   it moves to does not, so a replaced power keeps firing. Its task checks `c.Hero.HeroPower == s`. Count the powers a turn end
   creates. Check: `swapping-hero-power`.
+- A `$` number in a hero power's text is Hero Power Damage, and a split adds it once to the total: a hit sent through `DamageTask`
+  adds it to every hit. Check: `card-SC_004`.
+- A proof over the league card registry passes alone with nothing checked: the registry is built the first time the card table is
+  loaded. Build it and check the count first, and read the number in the PASS line. Check: `league-versions`.
 - The power in the Hero Power slot is offered with id 0, so its task has no `Source`: find it by type and target and read
   `task.Source ?? task.Controller.Hero.HeroPower`. Check: `card-WW_0700`.
 - The coverage gauge skips Zilliax's cosmetic pieces (`TOY_330t5` to `TOY_330t12`, `DeckbuildingRules.IsZilliaxArt`): they never
@@ -308,6 +326,10 @@ that covers your task before you start. Step on something new: add it there in t
   the E list, not a card gap.
 - Another session's half-finished engine edits break every build of the shared tree: measure from a private snapshot
   (`git archive HEAD` unpacked in the container's `/cache`, own files copied over) before believing a proof failure.
+- Another session can move `HEAD` in the shared working tree while your unit is uncommitted (2026-12-13: nine commits, the
+  uncommitted edits carried over): read `git log -1` before a count or a number is written down, and take the last ones after
+  your last merge (E22 was taken by the other session while this one planned to use it). `git apply --3way --stat` applies
+  nothing: `--stat` only prints the diffstat.
 - In a ctx JavaScript call `String.raw` keeps the tool's `\uXXXX` escapes as literal text: write file content with plain
   template literals and search the file for `\u` escapes afterwards.
 - An ability is proved on the targets the owner's own games use, among them the one that dies to its own effect: Mastery of

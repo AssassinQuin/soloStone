@@ -214,6 +214,25 @@ these kinds.
   checks that its owner is still the power in play (`Actions/SwappingHeroPowerRules.cs`). The proof counts the Hero Power entities
   a turn end creates, so a second listener shows as two. Upstream's Dr. Boom powers carry the same sentence and the same latent
   bug; they were left alone. Check: `swapping-hero-power`.
+- **A `$` number in a Hero Power's text is Hero Power Damage, not Spell Damage (2026-12-13).** Kerrigan's Ravage (`SC_004hp`,
+  "Deal $3 damage randomly split among all enemies") came back from a sub-agent with the `$3` read through
+  `SpellDamageRules.Amount`, and with every hit of the split sent through `DamageTask`, which adds the Hero Power Damage to
+  each hit. *Rule:* the number is `Hero.HeroPowerDamage` (the hero-power branch of `Generic.DamageCharFunc`), added once to
+  the total and doubled once by `HERO_POWER_DOUBLE`; a hit of the split deals its plain 1 and leaves the death settlement
+  to the caller (`SplitHits.Inline(…, deathProcessing: false)`). Check: `card-SC_004` ("Spell Damage does not change the
+  Ravage", "with Wildfire the Ravage deals 3 + 1 Zerg + 1 = 5 to the lone enemy hero, one point a hit").
+- **A hero card is played by the engine (2026-12-13).** `PlayCard.PlayHeroCore` keeps the old hero's health base and damage,
+  adds the card's armor and installs the Hero Power the row's HERO_POWER tag names; a multi-class hero keeps the player's
+  class (the Kerrigan page says so of Reno). So a hero card's file holds its battlecry and its tokens only, and the first
+  thing to check on a hero card is not the hero. Pinned so it stays: `card-SC_004` (40 health with Prince Renathal, 30
+  without; the class unchanged; 5 armor), `card-AV_200`.
+- **A card agent's Chinese names and card texts were its own translation (2026-12-13, all five card agents of class B).** In comments and
+  proof messages: 毁灭跳击 `SC_004hp` as 蹂躏, 奥术爆裂 `AV_200p2` as 奥术涌爆, 陨烬之怒 `AV_204p` as 灰羽之怒, the Improved
+  secrets as 改良 where the table says 强化, the Invocations as 祈愿 where it says 祈咒; the 「卡表文本」 quotes were translated
+  by hand, and one carried a reading into the quote (「至少两个随从」 where the table says 「控制着两个随从」). The English
+  quotations, which the rules rest on, were right. The same slip was made twice in a report that day (维希度斯的窟穴, 潮汐之池).
+  *Rule:* a Chinese name or text comes from `facts/league/source/cards.zh.json` (`python tools/league/carddb.py show
+  <ID>`); after merging a card agent's files, run that command over every id it wrote and compare.
 
 ## Proofs
 
@@ -452,6 +471,17 @@ these kinds.
 - **A proof that stops at its first failing check costs one build per finding (2026-12-13).** `turn-trigger-batch` has seven
   scenarios and reported one failure per run. *Rule:* the idiom of `LeagueDruidProof`: each scenario in a game of its own
   inside a `try`, every failure collected and reported together, with the first frames of a crash that is not a failed check.
+- **`league-versions` passed alone without checking one card (2026-12-13).** The league card registry
+  (`EffectModules.LeagueVersions`, `Cards.All`) is filled the first time the card table is loaded. Run by itself the proof
+  loaded nothing, its loop went over an empty table and it printed `PASS`: a stale fingerprint would have waited for the
+  next full run. *Rule:* a proof over a table that is built on first use builds it and checks the count first
+  (`Cards.All.Any() && LeagueVersions.Count > 0`), and the number in a PASS line is read before the PASS is. Check:
+  `league-versions` (the number in its PASS line is that of the registered cards: 165 on 2026-12-13, alone and in the suite).
+- **A sub-agent's proof pinned a thin pool's size and its one card (2026-12-13).** The Larva's pool (`SC_003t`, "a random Zerg
+  minion") held one card with a behaviour, and the proof asserted `1` and that card. The next merge adds Zerg minions and
+  the proof would have failed on a correct card. *Rule:* the existing one about pool-dependent counts holds for the proof
+  that is written with the card too: assert the property (every member is a Zerg minion, not the Hive Queen), print the
+  size, name the thin pool in the tracker. Check: `card-SC_004`.
 
 ## Simulation
 
@@ -595,8 +625,8 @@ these kinds.
   lived into the next turn's draw (7 games). *Rule:* a trigger of the batch that leaves a decision pending holds the rest, the
   queued tasks (`TaskQueue.ParkRest`, `HoldCurrentQueue`) and the later triggers (`GameEventBus.RaiseBatch`), and with them the
   rest of the turn (`TurnStartWaiting`, `TurnEndWaiting`); an answer goes on (`Game.ResumeHeld`) and the batch stops again at
-  its next decision. Check: `turn-trigger-batch` (seven orders and a copy of a waiting game; with the hold swapped out, all
-  seven fail with the three exceptions above).
+  its next decision. Check: `turn-trigger-batch` (seven orders and a copy of a waiting game; with the hold swapped out, each
+  order that was read of the report failed with one of the three exceptions above, or with the turn not waiting).
 - **The resume ran after every task, and a batch task drained the batch itself (2026-12-13).** The first build of the batch
   hold resumed after any `PlayerTask` in `Game.ProcessCore`, so END_TURN's own task released the end-of-turn batch with no
   answer given; and a trigger's task can call `game.ProcessTasks()` itself (`AutoPlayRules.Play → ResolveSpell`), which ran
@@ -713,7 +743,8 @@ these kinds.
 - **In a ctx JavaScript call `String.raw` turns Chinese text into literal `\uXXXX`.** The tool rewrites non-ASCII source
   into escapes, and a raw template keeps them as six characters: 739 of them landed in a C# file's comments. *Rule:* write
   file content with plain template literals (escaping backslashes by hand), and after a ctx edit search the file for
-  `\u[0-9a-fA-F]{4}`.
+  `\u[0-9a-fA-F]{4}`. The same call keeps a wiki page's markup as entities (2026-12-13: `[x]&lt;b&gt;Battlecry:` in a
+  card's comment): search for `&lt;` and `&gt;` too.
 
 - **The bind mount is the slow part, not the build (2026-12-13, measured).** In `solostone-dev` an empty build takes 14.7 s and a rebuild after one card file 24 s on the Windows bind mount, and 3.6 s and 13.8 s on the container's Linux volume; a full sync of the tree (2,454 files, 33 MB) takes 3 s. So `bash tools/league/container.sh --fast '<command>'` syncs the tree into `/cache/tree-<id>` on the volume and runs there: a card file changed, the engine rebuilt and that card's proof run is one call of about 20 s; the full suite is about 28 s and stays a background command. The mode stamps the files that changed with the container's clock (MSBuild compares timestamps only, and the host's clock and the container's are not guaranteed to agree) and removes the files the tree no longer lists; the ignored directories (`private/`) and the files a command writes are not on the tree in that mode, so a command that needs them keeps the plain mode. `--head [--with <file>] '<command>'` builds the committed HEAD in `/cache/head-<id>` instead, for a tree another session has half-edited. *Rule:* build, prove and simulate with `--fast`; measure from `--head` when the shared tree does not compile. Check: `tools/league/container.sh`.
 - **A host script that starts `container.sh` must find Git's bash itself (2026-12-13).** `numbers.py` first ran `bash` from Python and got the WSL one in `System32` ("failed to connect to the docker API at unix:///var/run/docker.sock"): Windows resolves `bash` from the PATH before Git's. *Rule:* locate it from `git --exec-path` (`<Git>\bin\bash.exe`), as `numbers.git_bash` does; inside Git Bash `bash` is already the right one. Check: `test_numbers.py`, "on Windows it is Git's bash".
@@ -745,6 +776,15 @@ these kinds.
   only: `matrix.sh`, `container.sh` and the container kept running with the lock held, and nothing reports when such a run
   ends. *Rule:* let a container run finish; if one has to go, wait until its `container.sh` process has exited and read the lock
   directory before another is started. A matrix run is read from its `.stdout` and `.summary` files.
+- **`git apply --3way --stat` applies nothing (2026-12-13).** With `--stat` git prints the diffstat and stops, so a
+  sub-agent's patch to two engine files was not in the tree after the call that was meant to merge it; the next `git
+  status` showed no staged line and the patch was applied again without the flag. *Rule:* `git apply --3way <patch>`, then
+  read `git status --short` for the staged lines before the first build.
+- **Another session moved `HEAD` under this one (2026-12-13).** While the class B unit sat uncommitted in the shared working
+  tree, the replay session fast-forwarded `main` by nine commits in it. The uncommitted edits were carried over (the
+  tracker's one added line included), so nothing was lost, but every number read before that moment was stale: the proof
+  count, and the next E number (E22 was taken by the other session while this one planned to use it). *Rule:* read
+  `git log -1` before a number or a name is written down, and take the last numbers after the last merge.
 
 ## Match logs
 
@@ -795,6 +835,18 @@ result). The store is local only.
 - Duplicate parallel work is pure waste: see the nine cards above.
 - Every agent starts empty. Besides its ask it loads only `AGENTS.md`, so a rule every agent must know goes there, and
   this file is where the detail lives.
+- **Check a sub-agent's quotations with a search before merging (2026-12-13).** 36 English quotations in the rule comments of
+  five card agents: three were off. One had `…` inside the brackets where words were left out, one was two pieces of a
+  sentence spliced ("choose Hero Powers to resolve their effects immediately" for "choose 2 of 4 Hero Powers to resolve
+  their effects immediately"), one was the page's markup written as entities. *Rule:* lower-case both sides, keep letters and
+  digits only, and search every `「…」` that holds English over the downloaded pages in `private/wiki/`; what is not found is
+  written out whole or stays outside the brackets as a paraphrase.
+- **Five card agents at once, one worktree each (2026-12-13, class B).** Each agent got its own worktree
+  (`.worktrees/b-<name>`, ignored by git) with the shared files copied in; an agent that had to edit an existing engine file
+  exported `git diff -- engine sim tools` as a patch for the main session to merge, and a worktree build took the main
+  tree's lock first. They came back in 36 to 67 minutes at 10.2M to 19.6M tokens (the longest had two new mechanics and
+  two existing engine files to touch); the main session spent two rounds on review (Ravage's `$3`, the Chinese names of
+  every agent, three quotations, a thin pool pinned, an unused helper). The worktrees are removed at the unit's commit.
 
 ## Workflow scripts on this host
 

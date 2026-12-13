@@ -876,6 +876,10 @@ namespace SabberStoneCore.Model
 		// 见 Actions/StarshipRules，卡在 Configure 里把战吼那一个任务再挂这一行。
 		internal Tasks.ISimpleTask StarshipLaunchTask { get; set; }
 
+		// 荣誉击杀（「Honorable Kill: …」）：带关键词的来源造成刚好打死的伤害时，以它为来源再跑的这个任务。
+		// 判定见 Actions/HonorableKillRules（伤害结算处），卡在 Configure 里声明这一行；没有就是 null。
+		internal Tasks.ISimpleTask HonorableKillTask { get; set; }
+
 		// 「Transforms if you launched a Starship this game」：主人发射星舰那一刻变成的那张卡的卡牌 ID；
 		// 场上、手里的换，之后打出的进战场就是这张（Actions/StarshipRules）。没有就是 null。
 		internal string TransformAfterLaunch { get; set; }

@@ -289,3 +289,35 @@ GDB_137e1
 GDB_138e
 GDB_138e2
 SC_000te
+# 2026-12-13 夜 类 B（英雄牌）：凯瑞甘 SC_003 虫后（可收集，但不在对手池的牌表里）、SC_003t 幼虫、SC_003te、SC_004hp 蹂躏；
+# 库尔特鲁斯 AV_204p、AV_204e、AV_204t2；晨拥 AV_200p2；塔维什 AV_113p、六张改良奥秘 AV_113t1、t2、t3、t7、t8、t9 和 AV_113t2e、t3t2、t9e；
+# 布鲁坎 AV_258p、p2、pt、pt3、pt4、pt7、AV_258t、t2、t3、t4、t6。
+SC_003
+SC_003t
+SC_003te
+SC_004hp
+AV_204e
+AV_204p
+AV_204t2
+AV_200p2
+AV_113p
+AV_113t1
+AV_113t2
+AV_113t2e
+AV_113t3
+AV_113t3t2
+AV_113t7
+AV_113t8
+AV_113t9
+AV_113t9e
+AV_258p
+AV_258p2
+AV_258pt
+AV_258pt3
+AV_258pt4
+AV_258pt7
+AV_258t
+AV_258t2
+AV_258t3
+AV_258t4
+AV_258t6
