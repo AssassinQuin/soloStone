@@ -100,7 +100,14 @@ namespace SabberStoneCore.Enums
         /// The effect will be triggered after this Titan has used one of its abilities ("After this uses an ability");
         /// the sender is the Titan. Raised from Actions/TitanRules.Use once the ability's own effect has resolved.
         /// </summary>
-        AFTER_TITAN_ABILITY
+        AFTER_TITAN_ABILITY,
+        /// <summary>
+        /// The effect will be triggered after a player completes a Discover ("After you Discover a card"): the player
+        /// picked one of the offered cards. The sender is the picked card; a Discover whose pick is summoned, cast or
+        /// kept whole raises it all the same. Raised from Actions/DiscoverRules.Complete at the completion funnel
+        /// (DiscoverRealRules.Completed), so every completion path raises it exactly once.
+        /// </summary>
+        AFTER_DISCOVER
 	}
 
 	/// <summary>

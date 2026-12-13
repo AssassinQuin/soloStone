@@ -11,7 +11,8 @@ using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
 // 潜行者这一批（batch-11-rogue，26 张卡）的行为，清单是 .superpowers/survey/batch-11-rogue.tsv。
-// 25 张写了行为：23 张照文本，2 张是近似版（DED_004 只有可交易、没有交易后的减费；TTN_726 只管结算时已经在战场上的随从）。
+// 25 张写了行为：24 张照文本，1 张是近似版（TTN_726 只管结算时已经在战场上的随从；
+// DED_004 交易后的减费曾缺引擎的交易后触发，2026-12-13 引擎有了 Actions/TradeRules，补上，照文本钉住）。
 // 1 张不做（ULD_286）：它的联赛行为另一路已经做了，不在这里重复登记，这里也不对它断言。
 // SCH_305 的换回时机照实测规则写：施放的那回合结束就换回，不是卡面上说的「下个回合」。
 // 每张写了行为的卡一段检查，按文本钉数值、目标和触发时机；末尾是冒烟局：双方的牌表由这一批能打出的牌加填充牌组成。
@@ -62,8 +63,9 @@ internal static class LeagueRogueProof
         Scenario("WC_016", ShroudOfConcealment);
         Smoke();
         Proof.Check(Failures.Count == 0, string.Join(" || ", Failures));
-        Console.WriteLine("PASS league rogue: 25 Rogue cards behave (23 by their text, 2 approximations: DED_004 without its"
-            + " after-trade discount, TTN_726 only for minions already on the battlefield); Gone Fishin' dredges then draws on Combo,"
+        Console.WriteLine("PASS league rogue: 25 Rogue cards behave (24 by their text, 1 approximation:"
+            + " TTN_726 only for minions already on the battlefield; DED_004 discounts a hand spell after its trade);"
+            + " Gone Fishin' dredges then draws on Combo,"
             + " the Combo spells replace their normal task, Quick Pick draws after the hero attacks, Breakdance summons a Dancer with"
             + " the returned stats, Everything Must Go and Scribbling Stenographer cost less per card drawn or played this turn,"
             + " Prize Plunderer deals 1 per other card played, Serrated Bone Spike makes the next card cost 2 less only when the minion dies,"
@@ -266,7 +268,8 @@ internal static class LeagueRogueProof
         return player.Choice.Choices.Select(id => game.IdEntityDic[id]).ToArray();
     }
 
-    // 黑水弯刀（近似版）：1 费 2/2，可交易；交易后洗进牌库并抽一张。交易后的减费没有做，这里不断言它。
+    // 黑水弯刀：1 费 2/2，可交易；交易后洗进牌库并抽一张，手牌里的一张法术减 1 费
+    // （手里唯一的法术是火球术，抽上来的 CS2_179 是 Frozen Wind Fang 随从，减费落不到它头上）。
     private static void BlackwaterCutlass()
     {
         var game = NewGame();
@@ -283,6 +286,9 @@ internal static class LeagueRogueProof
         Check(cutlass.Zone.Type == Zone.DECK && player.DeckZone.Count == deck, "the traded weapon is shuffled into the deck and a card is drawn");
         Check(HandIds(player).SequenceEqual(new[] { "CS2_029", "CS2_179" }), $"trading leaves the other card and the drawn one: [{string.Join(",", HandIds(player))}]");
         Check(player.UsedMana == 1, $"trading costs 1 mana: {player.UsedMana} used");
+        Check(InHand(player, "CS2_029").Cost == 3 && InHand(player, "CS2_179").Cost == 4,
+            $"the after-trade discount took 1 off the only hand spell (it printed 4) and left the minion at 4: "
+            + $"{InHand(player, "CS2_029").Cost} and {InHand(player, "CS2_179").Cost}");
 
         game = NewGame();
         player = game.Player1;

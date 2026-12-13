@@ -435,6 +435,8 @@ namespace SabberStoneCore.Model.Entities
 				if (!Actions.ImbueRules.CanPlay(Controller, Card)) return false;
                 if (SabberStoneCore.Actions.PrepareRules.BlocksPlay(this)) return false;
                 if (Actions.PlayLockRules.BlocksPlay(this)) return false;
+                // A hand lock on the controller (only the left- and right-most cards) is a player-level play ban.
+                if (Actions.HandLockRules.BlocksPlay(Controller, this)) return false;
 				if (Card.HideStat)
 				{
 					Game.Log(LogLevel.VERBOSE, BlockType.PLAY, "Playable",

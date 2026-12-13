@@ -74,8 +74,7 @@ namespace SabberStoneCore.Actions
         {
             AutoPlayRules.AdvanceDiscoverQuest(c);
             if (chosen[BoundEntity] != 0) chosen = c.Game.IdEntityDic[chosen[BoundEntity]];
-            foreach (var vault in c.BoardZone.Where(m => m.Card.Id == "TLC_483" && !m.IsSilenced && !m.IsDormant).OrderBy(m => m.OrderOfPlay).ToArray())
-                vault.Power.PowerTask.Process(c.Game, c, vault, chosen);
+            DiscoverRules.Complete(c, chosen);
         }
 
         private static bool IsMap(Enchantment e) => e.Card.Id == "TLC_515e" || e.Card.Id == "TLC_464e";

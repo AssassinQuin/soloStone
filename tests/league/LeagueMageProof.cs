@@ -178,13 +178,13 @@ internal static class LeagueMageProof
     private static IPlayable Option(Game game, int index) =>
         game.IdEntityDic[OnePending(game).Options[index].EntityId];
 
-    // 登记核对：这一批的每张卡（含衍生物）都有行为，跳过的 Solid Alibi 还没有；异议 2026-12-13 由 E16（反制）补上了，有它自己的 card-MAW_006。
+    // 登记核对：这一批的每张卡（含衍生物）都有行为；跳过的 Solid Alibi 和异议后来都补上了，各有自己的 card proof。
     private static void Registered()
     {
         foreach (var id in Batch.Concat(new[] { "BAR_546e", "TOY_373t", "VAC_520t", "VAC_520t2", "VAC_524e", "VAC_524e2", "VAC_428e" }))
             Check(Cards.FromId(id).Implemented, "league mage card has a behaviour: " + id);
         Check(Cards.FromId("MAW_006").Implemented, "Objection! has a behaviour since E16 (Actions/CounterRules; proof card-MAW_006)");
-        Check(!Cards.FromId("REV_504").Implemented, "Solid Alibi stays unimplemented (no hero damage cap mechanism)");
+        Check(Cards.FromId("REV_504").Implemented, "Solid Alibi has a behaviour since 2026-12-13 (Actions/DamageCapRules; proof card-REV_504)");
     }
 
     // ------------------------------------------------------------------ 逐卡检查

@@ -226,7 +226,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("LOE_119", new CardDef(new Power
 			{
 				// Hero damage caps need a target finalized by damage redirection.
-			}));
+			}) { Configure = card => SabberStoneCore.Actions.DamageCapRules.Declare(card, 1) });
 
 			// ------------------------------------------- SPELL - MAGE
 			// [LOE_002] Forgotten Torch - COST:3

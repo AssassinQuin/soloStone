@@ -315,6 +315,9 @@ namespace SabberStoneCore.Triggers
 				case TriggerType.AFTER_TITAN_ABILITY:
 					source.Game.TriggerManager.AfterTitanAbilityTrigger += instance._processHandler;
 					break;
+				case TriggerType.AFTER_DISCOVER:
+					source.Game.TriggerManager.AfterDiscoverTrigger += instance._processHandler;
+					break;
 			}
 
 			return instance;
@@ -419,6 +422,13 @@ namespace SabberStoneCore.Triggers
 				Validate(source);
 
 			if (!Validated)
+				return;
+
+			// 「奥秘不会被揭示」的全局闸门（Actions/SecretRevealRules，规则出处在那里）：场上有一张声明了它的随从时，
+			// 任何一方的秘密都不激活——任务不入队，秘密留在秘密区里。判定在派发处（这里），不放在 Validate：打出随从的
+			// 序列先装填（ValidateTriggers 在战吼之前）再派发事件，证人在序列中途进场也要拦；中途离场就不拦，同一读法。
+			// 打出秘密本身不经过这里，照常。
+			if (_isSecret && _owner.Zone?.Type == Zone.SECRET && Actions.SecretRevealRules.RevealBlocked(Game))
 				return;
 
 		    ProcessInternal(source);
@@ -640,6 +650,9 @@ namespace SabberStoneCore.Triggers
 					break;
 				case TriggerType.AFTER_TITAN_ABILITY:
 					Game.TriggerManager.AfterTitanAbilityTrigger -= _processHandler;
+					break;
+				case TriggerType.AFTER_DISCOVER:
+					Game.TriggerManager.AfterDiscoverTrigger -= _processHandler;
 					break;
 				default:
 				    throw new ArgumentOutOfRangeException();

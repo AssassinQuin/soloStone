@@ -10,7 +10,7 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 元素使者布鲁坎（AV_258，引擎文件 Sets/League/AV_258.cs）：8 费 30 血 5 甲的萨满传说英雄牌，「战吼：唤起两种元素之力。」
 // 战吼是两步选择：第一步四个祈咒里选一个当场生效，第二步在剩下三个里选一个当场生效，然后技能换成没选的
 // 两个之一（随机，读法）；四个祈咒和两个总技能每回合切换（引擎在回合结束换，读法）。一张牌一组断言：卡表数值、
-// 战吼两步选择、每一步的效果、技能的切换、四张法术衍生牌和土元素、冒烟。
+// 战吼两步选择、每一步的效果、技能的切换、四张法术衍生牌和土灵守护者、冒烟。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class BrukanOfTheElementsProof
 {
@@ -83,7 +83,7 @@ internal static class BrukanOfTheElementsProof
             $"Earthen Guardian is a 2 mana 2/3 Elemental: {elemental.Cost} mana, {elemental[GameTag.ATK]}/{elemental[GameTag.HEALTH]}");
     }
 
-    // 战吼的第一步：四个祈咒里选一个。选大地祈咒：两条 2/3 嘲讽的土元素当场落地；第二步在剩下三个里选，没有大地祈咒。
+    // 战吼的第一步：四个祈咒里选一个。选大地祈咒：两个 2/3 嘲讽的土灵守护者当场落地；第二步在剩下三个里选，没有大地祈咒。
     // 选火焰祈咒：敌方英雄当场挨 6 点；然后战吼收尾，技能是没选的两个之一（流水、闪电）。
     private static void TheBattlecryChoosesEarthAndFire()
     {
@@ -174,7 +174,7 @@ internal static class BrukanOfTheElementsProof
             $"left in place over a turn, Command is swapped for an invocation: {player.Hero.HeroPower.Card.Id}");
     }
 
-    // 大地祈咒的法术（AV_258t）：0 费，召唤两条 2/3 嘲讽的土元素。
+    // 大地祈咒的法术（AV_258t）：0 费，召唤两个 2/3 嘲讽的土灵守护者。
     private static void EarthSpellSummons()
     {
         var game = MechanicProof.NewGame();

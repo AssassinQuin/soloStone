@@ -1372,7 +1372,11 @@ namespace SabberStoneCore.Model
 			CurrentPlayer.SnapshotCardsPlayedThisTurn();
 			CurrentPlayer.CardsPlayedThisTurn.Clear();
 
-			CurrentPlayer.Hero.DamageTakenThisTurn = 0;
+			// "Damage taken this turn" is this turn for both heroes: both counters are cleared here, so every turn starts at zero.
+			// Clearing only the current player's left the damage a hero took on the opponent's turn inside "this turn" on its own
+			// next turn (2026-12-13). Pinned by a league card proof: damage taken on the opponent's turn is not restored.
+			Player1.Hero.DamageTakenThisTurn = 0;
+			Player2.Hero.DamageTakenThisTurn = 0;
 
 			if (RushMinions.Count > 0)
 			{

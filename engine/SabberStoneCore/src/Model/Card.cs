@@ -880,6 +880,11 @@ namespace SabberStoneCore.Model
 		// 判定见 Actions/HonorableKillRules（伤害结算处），卡在 Configure 里声明这一行；没有就是 null。
 		internal Tasks.ISimpleTask HonorableKillTask { get; set; }
 
+		// 可交易的「在你交易此牌后」（"After you Trade this"）：这张牌被交易（回了牌库）以后跑的这个任务，
+		// 以它为来源、它的控制者为执行者，这时它在牌库里。判定见 Actions/TradeRules（交易动作的结尾），
+		// 卡在 Configure 里声明这一行；没有就是 null。
+		internal Tasks.ISimpleTask AfterTradeTask { get; set; }
+
 		// 「Transforms if you launched a Starship this game」：主人发射星舰那一刻变成的那张卡的卡牌 ID；
 		// 场上、手里的换，之后打出的进战场就是这张（Actions/StarshipRules）。没有就是 null。
 		internal string TransformAfterLaunch { get; set; }
@@ -891,6 +896,15 @@ namespace SabberStoneCore.Model
 		// 抉择的选项牌（卡表里选项那张牌的卡牌 ID），照卡面上的顺序；不是抉择就是 null。卡在 Configure 里声明这一行，
 		// 引擎 Loader/ChooseOneOptions.Resolve 先看它；那里的 ID 表只留给还没搬过来的上游卡（追踪表 G 组 ③）。
 		internal string[] ChooseOneOptions { get; set; }
+
+		// 「你的英雄每次只会受到 N 点伤害」（脱罪力证、活化铠甲这一类）：随从在场上未沉默、或附魔挂在英雄身上时，
+		// 英雄的每一次伤害结算最多 N 点（Actions/DamageCapRules）。卡在自己的文件里声明这一行；没有声明就是 0。
+		internal int HeroDamageCap { get; set; }
+
+		// 「Secrets can't be revealed」（无语的证人）：这张随从在场的时候，双方的奥秘都不激活、不翻开（持续的，同它的
+		// AURA 标签）。闸门在哪里、规则出处见 Actions/SecretRevealRules；卡在 Configure 里声明这一行；沉默了就不算。
+		internal bool SecretsCantBeRevealed { get; set; }
+
 		public System.Collections.Generic.IReadOnlyList<string> ColossalAppendageIds => Actions.ColossalRules.AppendagesFor(Id);
 
 		/// <summary>
