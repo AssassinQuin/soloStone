@@ -68,11 +68,17 @@ namespace SabberStoneCore.EffectSystem
         public TaskState Heal(int targetId, int amount) => RunLegacy(new HealTask(amount, EntityType.TARGET), targetId);
 
         /// <summary>Zero-based board position; -1 appends. Returns 0 when the legacy task cannot summon.</summary>
-        public int Summon(string cardId, int position = -1)
+        public int Summon(string cardId, int position = -1) => Summon(Cards.FromId(cardId), position);
+
+        /// <summary>
+        /// Summons this definition as it is. A minion assembled while the deck was built (Zilliax with its two modules) is
+        /// not its collectible card: that one is 0/0 until the modules are summed in. A resurrect that looks the id up again
+        /// summons the empty chassis (2026-12-13: three of the 39,060 matchup games kept a 0-Health Zilliax on the board).
+        /// </summary>
+        public int Summon(Card card, int position = -1)
         {
             var stack = new TaskStack { Playables = new List<IPlayable>(), Number = position + 1 };
-            var task = new SummonTask(position < 0 ? SummonSide.DEFAULT : SummonSide.NUMBER,
-                Cards.FromId(cardId), addToStack: true);
+            var task = new SummonTask(position < 0 ? SummonSide.DEFAULT : SummonSide.NUMBER, card, addToStack: true);
             task.Process(_game, Controller, Source, null, stack);
             return stack.Playables.FirstOrDefault()?.Id ?? 0;
         }

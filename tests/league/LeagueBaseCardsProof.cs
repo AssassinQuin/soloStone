@@ -16,8 +16,84 @@ internal static class LeagueBaseCardsProof
     internal static void Run()
     {
         SpiritOfTheTiger();
+        Merithra();
+        JepettoJoybuzz();
         Console.WriteLine("PASS league base cards: Spirit of the Tiger summons its Tiger through the engine, a 0/0 dies at once,"
-            + " and the Tiger's definition is never changed");
+            + " and the Tiger's definition is never changed; Merithra brings a dead Zilliax back as it was built, with its modules;"
+            + " Jepetto Joybuzz draws two minions as cards, not as deck positions, when the first one's when-drawn effect"
+            + " takes the second");
+    }
+
+    // 耶比托·乔巴斯（DAL_752）：「战吼：从你的牌库抽两张随从牌。将其攻击力、生命值和法力值消耗改为 1。」它从牌库顶那张定下的抽起。
+    // 先抽到的那张带着「抽到时」的效果时（TLC_513t2，Interrogation 洗进牌库的：抽到时召唤自己并补抽一张），牌库就变了：
+    // 补抽走的是牌库顶，也就是定下的第二张；第二张再按开始时的位置去抽就越界（2026-12-13 的 39,060 局里 2 局没打完）。
+    // 现在按实体抽，被补抽走的那张不再抽（近似，见 DrawMinionTask）。牌表从顶往下是四张硬币（三张起手、一张第一回合抽），
+    // 然后是牌库最后两张。
+    private static void JepettoJoybuzz()
+    {
+        var coins = Enumerable.Repeat(Cards.FromId(MechanicProof.Coin), 24).ToList();
+        foreach (var (first, second, rest, what) in new[] {
+            (MechanicProof.Ogre, MechanicProof.Ogre, coins, "plain"),
+            ("TLC_513t2", MechanicProof.Ogre, Enumerable.Empty<Card>(), "ninja") })
+        {
+            var deck = Enumerable.Repeat(Cards.FromId(MechanicProof.Coin), 4)
+                .Concat(new[] { Cards.FromId(first), Cards.FromId(second) }).Concat(rest).ToList();
+            var game = LeagueCardsProof.NewGame(true, deck, Enumerable.Repeat(Cards.FromId(MechanicProof.Coin), 30), new[] { "DAL_752" });
+            var player = game.Player1;
+            Check(player.DeckZone.TopCard.Card.Id == first, $"the {what} minion is on top of the deck");
+            MechanicProof.Mana(player, 10);
+            MechanicProof.Play(player, MechanicProof.InHand(player, "DAL_752"));
+            var ogres = player.HandZone.Where(c => c.Card.Id == MechanicProof.Ogre).ToList();
+            var ogre = ogres.FirstOrDefault();
+            Check(ogre != null, $"{what}: the Ogre is in hand afterwards");
+            Console.WriteLine($"  Jepetto ({what}): the Ogre in hand is {ogre.Cost} mana {ogre[GameTag.ATK]}/{ogre[GameTag.HEALTH]}");
+            if (what == "plain")
+            {
+                Check(ogres.Count == 2, "both minions were drawn");
+                Check(ogres.All(c => c[GameTag.ATK] == 1 && c[GameTag.HEALTH] == 1 && c.Cost == 1),
+                    "both are set to 1/1 for 1");
+            }
+            else
+            {
+                Check(player.DeckZone.IsEmpty, "the deck is empty: the Ninja and its replacement draw took the last two cards");
+                var ninja = player.BoardZone.SingleOrDefault(m => m.Card.Id == "TLC_513t2");
+                Check(ninja != null, "the Ninja's when-drawn effect summoned it");
+                Console.WriteLine($"  the Ninja Jepetto drew is on the board as {ninja.AttackDamage}/{ninja.Health}"
+                    + $" (printed {Cards.FromId("TLC_513t2").ATK}/{Cards.FromId("TLC_513t2").Health})");
+                Check(ogres.Count == 1 && ogre[GameTag.ATK] == Cards.FromId(MechanicProof.Ogre).ATK
+                    && ogre[GameTag.HEALTH] == Cards.FromId(MechanicProof.Ogre).Health && ogre.Cost == Cards.FromId(MechanicProof.Ogre).Cost,
+                    "the Ogre came with the replacement draw, not with Jepetto: unchanged");
+            }
+            Check(game.State == State.RUNNING, $"{what}: the Battlecry ran through");
+        }
+    }
+
+    // 默丽莎（EDR_238）：「战吼：复活本局死亡过的所有不同的友方随从，费用不低于 8 的。」齐利亚克斯是两个模块在构筑时合成的，
+    // 复活出来的是墓地里的那一份定义，带着模块。以前按卡牌 ID 重新查，查到的是 0 费 0/0 的可收集卡，0 血的空壳留在场上
+    // （2026-12-13 的 39,060 局里 3 局没打完）。数值从打出去的那一只身上读。
+    private static void Merithra()
+    {
+        var game = SideboardProof.ZilliaxGame(SideboardProof.Virus, SideboardProof.Perfect);
+        var player = game.Player1;
+        var zilliax = player.HandZone.Single(c => c.Card.Id == SideboardProof.Zilliax);
+        int cost = zilliax.Cost, attack = zilliax[GameTag.ATK], health = zilliax[GameTag.HEALTH];
+        Check(cost >= 8, $"Virus and Perfect make a Zilliax Merithra can return: {cost} mana");
+        MechanicProof.Mana(player, 10);
+        MechanicProof.Play(player, zilliax);
+        var played = player.BoardZone.Single(m => m.Card.Id == SideboardProof.Zilliax);
+        played.ToBeDestroyed = true;
+        game.DeathProcessingAndAuraUpdate();
+        Check(player.BoardZone.Count == 0, "the Zilliax is dead");
+
+        MechanicProof.SetHand(player, "EDR_238");
+        MechanicProof.Mana(player, 10);
+        MechanicProof.Play(player, MechanicProof.InHand(player, "EDR_238"));
+        var back = player.BoardZone.SingleOrDefault(m => m.Card.Id == SideboardProof.Zilliax);
+        Check(back != null, "Merithra brings the Zilliax back");
+        Console.WriteLine($"  the Zilliax Merithra raised: {back.Cost} mana {back.AttackDamage}/{back.Health}");
+        Check(back.AttackDamage == attack && back.Health == health && back.Cost == cost && back.HasTaunt && back[GameTag.DIVINE_SHIELD] == 1,
+            $"it comes back as it was built, with its modules: {cost} mana {attack}/{health} with Taunt and Divine Shield,"
+            + $" got {back.Cost} mana {back.AttackDamage}/{back.Health}");
     }
 
     // 猛虎之灵（TRL_309）：你施放法术之后，召唤一个属性值等于其法力值消耗的虎。硬币召出来的 0/0 当场死掉；

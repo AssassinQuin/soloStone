@@ -93,20 +93,15 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				}
 			}
 
+			// 先定下抽哪几张，再一张张按实体抽：每抽一张都会跑「抽到时」的效果（TLC_513t2 抽到时召唤自己并补抽一张），
+			// 牌库的位置就变了，按开始时的位置去抽第二张会越界（2026-12-13 的 39,060 局里 2 局死在 DAL_752）。随机数的调用次序没有变。
+			// 近似：定下的那张已经被补抽走了，这一张就不抽了（没有找到写明这时该不该另挑一张的出处）。
+			var chosen = new List<IPlayable>(_amount);
 			if (indices.Count <= _amount)
 				for (int i = indices.Count - 1; i >= 0; i--)
-				{
-					if (addToStack)
-						stack.Playables.Add(deck[indices[i]]);
-					Generic.Draw(controller, indices[i]);
-				}
+					chosen.Add(deck[indices[i]]);
 			else if (_amount == 1)
-			{
-				int pick = indices[game.Random.Next(indices.Count)];
-				if (addToStack)
-					stack.Playables.Add(deck[pick]);
-				Generic.Draw(controller, pick);
-			}
+				chosen.Add(deck[indices[game.Random.Next(indices.Count)]]);
 			else
 			{
 				int amountLeft = _amount;
@@ -120,9 +115,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 
 					if (rnd.NextDouble() < p)
 					{
-						if (addToStack)
-							stack.Playables.Add(deck[indices[i]]);
-						Generic.Draw(controller, indices[i]);
+						chosen.Add(deck[indices[i]]);
 						if (--amountLeft == 0)
 							break;
 						total--;
@@ -130,6 +123,14 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					else
 						total--;
 				}
+			}
+
+			foreach (IPlayable card in chosen)
+			{
+				if (card.Zone != controller.DeckZone) continue;
+				if (addToStack)
+					stack.Playables.Add(card);
+				Generic.DrawFromDeck(controller, card);
 			}
 
 			return TaskState.COMPLETE;

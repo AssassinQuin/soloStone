@@ -74,6 +74,13 @@ namespace SabberStoneCore.Actions
 
         public static IPlayable Draw(Controller controller, int index) => CompleteDraw(controller, controller.DeckZone.Remove(index));
 
+        /// <summary>
+        /// Draws this card out of its controller's deck, wherever it sits now. An effect that draws chosen cards names the
+        /// cards, not their positions: an earlier draw's when-drawn effect may already have moved the deck, and may have
+        /// drawn that very card (2026-12-13: Jepetto Joybuzz's second draw went past the end of the deck).
+        /// </summary>
+        public static IPlayable DrawFromDeck(Controller controller, IPlayable card) => CompleteDraw(controller, controller.DeckZone.Remove(card));
+
         private static IPlayable CompleteDraw(Controller controller, IPlayable playable)
         {
             using var cardStateEntry = controller.HandZone.DeferCardStateEntry();
