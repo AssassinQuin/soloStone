@@ -80,6 +80,7 @@ namespace SabberStoneCore.Actions
             var game = controller.Game;
             game.Log(LogLevel.INFO, BlockType.ACTION, "DrawPhase", !game.Logging ? "" : $"{controller.Name} draws {playable}");
             controller.NumCardsDrawnThisTurn++;
+            Actions.GameCountersRules.DrawCompleted(game, controller);
             controller.LastCardDrawn = playable.Id;
 
             bool entered = !DrawReplacementRules.RetainOverdraw(controller, playable) && AddDrawnHandPhase(controller, playable);

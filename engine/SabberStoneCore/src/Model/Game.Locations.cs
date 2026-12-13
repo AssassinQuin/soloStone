@@ -15,6 +15,7 @@ namespace SabberStoneCore.Model
                 location.ZonePosition = -1;
                 // Free the slot and emit GRAVEYARD now; enchantment removal queues granted Deathrattles.
                 location.Controller.GraveyardZone.MoveTo(location);
+                Actions.GameCountersRules.CardDestroyed(location.Controller);
                 location[GameTag.DAMAGE] = 0;
             }
             // Final charges free their slot now; GraveYard queues their Deathrattle after the recipe.
@@ -43,6 +44,7 @@ namespace SabberStoneCore.Model
                 if (entity is BoardObject location) { RetireBoardObject(location); continue; }
                 var minion = (Minion)entity;
                 Actions.CorpseRules.RecordDeath(minion);
+                Actions.GameCountersRules.CardDestroyed(minion.Controller);
                 Facts.Died(minion, deathCosts[minion.Id]);
                 TriggerManager.OnDeathTrigger(minion);
                 bool reborn = minion[GameTag.REBORN] == 1 && minion[GameTag.HAS_BEEN_REBORN] == 0;

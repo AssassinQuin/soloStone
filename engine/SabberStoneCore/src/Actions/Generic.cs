@@ -133,6 +133,7 @@ namespace SabberStoneCore.Actions
 			=> delegate (Controller c, IPlayable playable)
 			{
 				c.GraveyardZone.Add(playable.Zone.Remove(playable));
+				GameCountersRules.CardDestroyed(playable.Controller);
 				SabberStoneCore.Triggers.Trigger.RunCardDestroyed(playable);
 			};
 
@@ -149,6 +150,7 @@ namespace SabberStoneCore.Actions
 					c.Game.Facts.CardBurned(playable);
 					c.GraveyardZone.Add(playable);
 					bool burntDraw = entryKind == HistoryHandEntryKind.Draw || entryKind == HistoryHandEntryKind.TurnStartDraw;
+					GameCountersRules.Overdrawn(c, burntDraw);
 					if (c.Game.History && burntDraw)
 						c.Game.PowerHistory.BurnedCard(playable.Id);
 					// 抽到才发现手牌满，是“被销毁”（炉底燃料抽 2）；别的原因进不了手牌只算没有生成。

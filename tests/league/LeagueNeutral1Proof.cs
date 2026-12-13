@@ -35,6 +35,7 @@ internal static class LeagueNeutral1Proof
         BobRefresh();
         BobTriple();
         Marin();
+        MarinTwice();
         MarinGoldenKobold();
         MiracleSalesman();
         FrenziedFelwing();
@@ -241,6 +242,31 @@ internal static class LeagueNeutral1Proof
         Check(player.DeckZone.Count == deck + 3, $"the other three treasures are shuffled into the deck: {player.DeckZone.Count}, was {deck}");
         Check(player.DeckZone.Count(c => c.Card.Id == "VAC_702t2" || c.Card.Id == "VAC_702t3" || c.Card.Id == "VAC_702t4") == 3,
             "the shuffled treasures are the three unchosen ones");
+    }
+
+    // 经理马林的战吼触发两次（铜须·凯恩·血蹄在场）：选两次，两张进手牌，其余六张洗进牌库，旁区里不再留宝藏。
+    // 2026-12-13 的冒烟局：第一次选中的那张进了手牌却还留在旁区的列表里，第二次交付就撞上它（ZoneException）。
+    private static void MarinTwice()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        Summon(player, "LOE_077");
+        game.DeathProcessingAndAuraUpdate();
+        Check(player.ExtraBattlecry, "Brann Bronzebeard is in play: Battlecries trigger twice");
+        LeagueCardsProof.SetHand(game, player, "VAC_702");
+        LeagueCardsProof.Play(game, "VAC_702");
+        var first = Offered(player, "Marin offers the four fantastic treasures a first time");
+        int deck = player.DeckZone.Count;
+        AnswerRecipe(game, player, first[0]);
+        Check(player.HandZone.Single().Id == first[0].Id && player.DeckZone.Count == deck + 3,
+            $"the first choice: one treasure in hand, three in the deck: hand {player.HandZone.Count}, deck +{player.DeckZone.Count - deck}");
+        Check(!player.SetasideZone.Any(p => p.Id == first[0].Id), "the chosen treasure is no longer listed in the setaside zone");
+        var second = Offered(player, "Marin offers the four fantastic treasures a second time");
+        Check(second.Length == 4 && second.All(p => first.All(f => f.Id != p.Id)), "the second choice is a fresh set of four");
+        AnswerRecipe(game, player, second[0]);
+        Check(player.HandZone.Count == 2 && player.DeckZone.Count == deck + 6,
+            $"twice: two treasures in hand, six in the deck: hand {player.HandZone.Count}, deck +{player.DeckZone.Count - deck}");
+        Check(!player.SetasideZone.Any(p => p.Card.Id.StartsWith("VAC_702t")), "no treasure is left in the setaside zone");
     }
 
     // 选黄金小鬼（进手牌），再打出它：手牌全部换成传说随从，每张少 1 费。

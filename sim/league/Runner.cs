@@ -106,7 +106,7 @@ public static class Runner
     public static GameResult Play(Game game, IPolicy policy1, IPolicy policy2, Action<Game, PlayerTask, int> afterStep = null, bool check = false)
     {
         int step = 0, turnStart = 0, turn = game.Turn;
-        string stalled = null, lastAction = null;
+        string stalled = null, lastAction = null, doing = null;
         int repeats = 0;
         try
         {
@@ -123,6 +123,7 @@ public static class Runner
                 PlayerTask task = (actor == game.Player1 ? policy1 : policy2).Choose(game, actor, legal);
                 if (task == null || !legal.Contains(task)) { stalled = $"the policy named an action that is not legal at step {step}"; break; }
                 string done = Describe(actor.Id, task);     // 做完之后实体的位置就不可靠了，动作要在做之前记
+                doing = done;
                 if (!Act(game, task)) { stalled = $"the engine rejected the chosen action at step {step}: {done}"; break; }
                 step++;
                 // 同一个玩家连着做三十次一模一样的动作就是在空转：不等单回合的上限，现在就报，并说出是哪一个动作
@@ -140,7 +141,15 @@ public static class Runner
         }
         catch (Exception error)
         {
-            return new GameResult { Turns = game.Turn, Actions = step, Error = $"{error.GetType().Name}: {error.Message}" };
+            // 抛异常也要说出在做哪一步（和停摆一样）：只报异常名的时候，还得二分牌表才知道是哪张牌（2026-12-13 两个冒烟局）。
+            // 引擎里最靠上的几帧一并给出，文件和行号来自构建出来的符号。
+            var frames = (error.StackTrace ?? "").Split('\n')
+                .Select(line => line.Trim()).Where(line => line.Contains(".cs:")).Take(6).ToList();
+            return new GameResult {
+                Turns = game.Turn, Actions = step,
+                Error = $"{error.GetType().Name}: {error.Message} (turn {game.Turn}, action {step + 1}: {doing ?? "before the first action"})"
+                    + (frames.Count == 0 ? "" : "\n    " + string.Join("\n    ", frames))
+            };
         }
         bool finished = game.State == State.COMPLETE;
         return new GameResult {

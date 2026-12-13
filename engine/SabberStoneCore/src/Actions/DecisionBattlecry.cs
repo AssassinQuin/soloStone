@@ -24,6 +24,14 @@ namespace SabberStoneCore.Actions
         internal static bool IsDecisionRecipe(Controller c) => HasDecisionPlay(c) || HasDecisionSpell(c) || c[AutomaticDecisionTag] != 0 || LocationRules.HasPending(c);
         internal static bool HasDecisionPlay(Controller controller) => controller[DecisionSource] != 0;
 
+        /// <summary>A decision play is pending, nothing suspends behind it, and a choice is open: the choice its own run left.</summary>
+        private static bool WaitsForChoice(Game game) => !game.Resolution.HasSuspendedEffect
+            && (game.Player1.Choice != null || game.Player2.Choice != null);
+
+        // 战吼的一次运行留下了一个后面没有挂起效果的选择（它打出了一张带普通发现的法术，鲍勃选中「刷新酒馆」时就是这样）：
+        // 余下的运行等那个选择答完。引擎一次只开一个选择。战吼页和鲍勃页都没有写这种情况；「第二次运行排在第一次运行
+        // 打出的法术之后」是读法，记在追踪表第 9 节。2026-12-13 的冒烟局：战吼触发两次，第二次运行想隔着绝技的发现再开一个
+        // 选择，抛出 "Cannot start a suspendable effect over an existing choice"。
         private static void BeginDecisionPlay(Controller c, IPlayable source, ICharacter target, DecisionBattlecryTask task)
         {
             if (HasDecisionPlay(c)) throw new InvalidOperationException("A decision play is already pending.");
@@ -35,11 +43,27 @@ namespace SabberStoneCore.Actions
                 || source.Combo && c.IsComboActive && c.ControllerAuraEffects[GameTag.EXTRA_MINION_BATTLECRIES_BASE] == 1) ? 2 : 1;
             OverloadBlock(c, source, c.Game.History);
             RunDecisionBattlecries(c, task);
-            if (!c.Game.Resolution.HasSuspendedEffect)
+            if (!c.Game.Resolution.HasSuspendedEffect && !WaitsForChoice(c.Game))
             {
                 CancelDecisionPlay(c);
                 FinishDecisionPlay(c,source);
             }
+        }
+
+        /// <summary>
+        /// Called after an action was processed: a decision play that waits for the choice its own run left open goes on once that
+        /// choice has been answered (<see cref="WaitsForChoice"/>). Nothing else reaches a pending play with no suspended effect
+        /// and no open choice.
+        /// </summary>
+        internal static void ResumeAfterChoice(Game game)
+        {
+            if (game.State != State.RUNNING || game.Resolution.HasSuspendedEffect || WaitsForChoice(game)) return;
+            foreach (var c in new[] { game.Player1, game.Player2 })
+                if (HasDecisionPlay(c))
+                {
+                    RestoreDecisionPlayEvent(c);
+                    ResumeDecisionPlay(c);
+                }
         }
 
         private static void FinishDecisionPlay(Controller c,IPlayable source)
@@ -64,6 +88,7 @@ namespace SabberStoneCore.Actions
                 if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
                 game.ProcessTasks();
                 if (game.Resolution.HasSuspendedEffect) return;
+                if (WaitsForChoice(game)) return;
             }
         }
 
@@ -83,7 +108,7 @@ namespace SabberStoneCore.Actions
             var game = c.Game;
             // Resolve branch reactions before the next activation rebuilds its offers, without ending the Battlecry phase.
             game.ProcessTasks();
-            if (game.Resolution.HasSuspendedEffect)
+            if (game.Resolution.HasSuspendedEffect || WaitsForChoice(game))
             {
                 if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
                 game.CurrentEventData = null;
@@ -94,7 +119,7 @@ namespace SabberStoneCore.Actions
             bool echo = c[DecisionEcho] != 0;
             var task = (DecisionBattlecryTask)PayloadRules.DecisionDefinition(c, c[DecisionDefinition]).Power.PowerTask;
             RunDecisionBattlecries(c, task);
-            if (!game.Resolution.HasSuspendedEffect)
+            if (!game.Resolution.HasSuspendedEffect && !WaitsForChoice(game))
             {
                 CancelDecisionPlay(c);
                 FinishDecisionPlay(c,source);
@@ -113,9 +138,12 @@ namespace SabberStoneCore.Actions
             foreach (var c in new[] { game.Player1, game.Player2 })
             {
                 if (!HasDecisionPlay(c)) continue;
-                if (!game.Resolution.HasSuspendedEffect || DarkGifts.RecipeSource(game, c.Choice?.SourceId ?? 0) != c[DecisionSource] ||
-                    !game.IdEntityDic.ContainsKey(c[DecisionSource]) || c[DecisionRemaining] < 0 || c[DecisionRemaining] > 1 ||
-                    !(PayloadRules.DecisionDefinition(c, c[DecisionDefinition])?.Power?.PowerTask is DecisionBattlecryTask recipe) ||
+                if (!game.IdEntityDic.ContainsKey(c[DecisionSource]) || c[DecisionRemaining] < 0 || c[DecisionRemaining] > 1 ||
+                    !(PayloadRules.DecisionDefinition(c, c[DecisionDefinition])?.Power?.PowerTask is DecisionBattlecryTask recipe))
+                    throw new System.Runtime.Serialization.SerializationException("Invalid decision battlecry continuation.");
+                // A play that waits for the choice its own run left open has no frame of its own (WaitsForChoice).
+                if (WaitsForChoice(game)) continue;
+                if (DarkGifts.RecipeSource(game, c.Choice?.SourceId ?? 0) != c[DecisionSource] ||
                     game.Resolution.EffectFrames.First().RecipeKey != recipe.Recipe.RecipeKey)
                     throw new System.Runtime.Serialization.SerializationException("Invalid decision battlecry continuation.");
             }

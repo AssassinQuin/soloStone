@@ -319,6 +319,7 @@ namespace SabberStoneCore.Actions
                 foreach (var other in others) if (other.Zone == deck)
                 {
                     if (!DrawReplacementRules.DestroyOffboard(other)) other.Controller.GraveyardZone.Add(deck.Remove(other));
+                    GameCountersRules.CardDestroyed(other.Controller);
                 }
             RetainMap(source, choice, selected, real);
             return real.Id;

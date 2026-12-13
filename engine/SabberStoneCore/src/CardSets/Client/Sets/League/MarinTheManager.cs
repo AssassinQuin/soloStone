@@ -33,10 +33,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 其余三张洗入牌库（随机位置，Generic.ShuffleIntoDeck），选中的进手牌（手牌满就烧掉）。
+        // 选中的先从旁区拿出来再进手牌：引擎的 AddHand 不会自己把它从原来的区域摘掉，别的卡也都先走 Generic.RemoveFromZone。
+        // 2026-12-13 的冒烟局：战吼触发两次时，第一次选中的那张进了手牌却还留在旁区的列表里，第二次交付去拿「其余的」就撞上它。
         private static void Deliver(Game game, Controller controller, IEntity source, IPlayable target, TaskStack stack)
         {
             var chosen = stack.Playables.SingleOrDefault();
             if (chosen == null) return;
+            Generic.RemoveFromZone(controller, chosen);
             var others = controller.SetasideZone
                 .Where(p => p[GameTag.CREATOR] == source.Id && Treasures.Contains(p.Card.Id) && p.Id != chosen.Id).ToArray();
             foreach (var treasure in others)

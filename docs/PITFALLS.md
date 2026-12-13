@@ -334,6 +334,25 @@ these kinds.
   `engine-ids` proof holds the count at 1456, a new site fails it, and a cleanup lowers the number in the proof and says so in the
   commit. The classification and the order of work are in the tracker's G list. Check: `engine-ids`.
 
+- **A card taken out of the setaside zone is removed by the taker (2026-12-13).** `Generic.AddHandPhase(controller, card)` adds a card
+  to the hand and leaves it listed in the setaside zone: the engine's `Add` and `MoveTo` never detach a card from its old zone. Marin the
+  Manager delivered his chosen treasure that way; with his Battlecry triggered once nothing crashed but the card sat in two zones, and
+  triggered twice the second delivery met it ("ZoneException: Couldn't remove entity from zone"). *Rule:* `Generic.RemoveFromZone(controller, card)`
+  first, as the nine other league cards that bring a setaside card to the hand do; a loop that removes cards from a zone re-reads the zone,
+  never a list taken earlier. Check: `league-neutral-1`, "MarinTwice".
+- **A decision Battlecry's run can leave a choice open (2026-12-13, E20).** A Battlecry that casts a spell with a plain Discover (Bob the
+  Bartender's "Refresh the Tavern") leaves a bare choice: no decision spell, no suspended effect, an idle task queue, only `Controller.Choice`
+  set. With the Battlecry triggered twice the next run then started over it ("Cannot start a suspendable effect over an existing choice").
+  *Rule:* the runs still to come wait for that choice (`DecisionBattlecry.WaitsForChoice`), and the tail of `ProcessCore` resumes the play
+  once it is answered (`ResumeAfterChoice`); the snapshot validator accepts the waiting state. Check: `decision-play-wait`.
+- **A hook inserted after a condition line (2026-12-13).** A script that inserts a line after an anchor put the weapon counter between
+  `if (Weapon.HasDeathrattle)` and its body: only weapons with a Deathrattle were counted, and activating the Deathrattle became
+  unconditional. The proof caught it ("a weapon that runs out of Durability is one destroyed card"). *Rule:* anchor an insertion on a whole
+  statement, never on a line that opens a block, and read every site back after an automated edit. Check: `game-counters`.
+- **Assume nothing about the opening of a game (2026-12-13).** Two expectations of the game counters were wrong on the same day: the
+  first player draws on turn 1 (the entry in Match logs has the logs), and the opening deal is not a draw (the wiki's Draw page).
+  *Rule:* read the Draw page and the pitfall list before writing a count that starts at zero. Check: `game-counters`.
+
 ## Simulation
 
 - **A policy with no idle guard replays a card that changes nothing.** The greedy policy scored every playable card
@@ -438,6 +457,13 @@ these kinds.
   reaches the host. It answers "how many deck lists load", not "which cards have behaviour". A tool that needs the latter runs in
   the engine's own process (a small project that references the engine, like `cardcov`) and asks the registry there.
   *Rule:* before starting the gauge, check whether a registry query is the actual question.
+- **A crash in a smoke game named only its exception (until 2026-12-13).** Two meta smoke games crashed after The Ceaseless Expanse joined
+  the table and the same seed played a different game (one latent bug in a league card, one gap in the engine's decision play). The
+  message was "ZoneException: Couldn't remove entity from zone" with no action and no frame, and the shared tree could not be built
+  because another session's simulator files were mid-edit. *Rule:* `Runner.Play` now reports the turn, the step, the action and the top
+  engine frames of a crash; diagnose in a snapshot (`git archive HEAD` unpacked under `/cache/<name>` in the container, then a tar of your
+  own changed files unpacked over it) when the shared tree does not compile, and never leave a diagnostic in a shared file. Check:
+  `league-neutral-1`, `decision-play-wait`.
 - **The coverage gauge counted Zilliax's cosmetic pieces as missing cards (until 2026-12-13).** Zilliax's sideboard lists eight
   cosmetic pieces (`TOY_330t5` to `TOY_330t12`) beside the modules; they never enter a game and need no behaviour, but `cardcov`
   tallied them like any sideboard pick, so 58 deck lists with Zilliax were reported blocked and the cards without behaviour were

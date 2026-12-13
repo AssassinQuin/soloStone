@@ -174,6 +174,7 @@ namespace SabberStoneCore.Model.Entities
 		{
 			if (Weapon == null)
 				return;
+			Actions.GameCountersRules.CardDestroyed(Controller);
 
 			if (Weapon.HasDeathrattle)
 				Weapon.ActivateTask(PowerActivation.DEATHRATTLE);

@@ -70,6 +70,10 @@ you touch the league work, and update its section 2 before you finish.
 - When a card asks a question many cards ask (which minions effects can see, which is left-most), use the engine's shared
   helper (`BoardZone.Interactable` and its `Any`/`Count`/`First`/`LastInteractable` forms), not a loop of its own. If no
   helper exists and the same check is written out in several cards, add one helper and move them onto it.
+- A card taken out of the setaside zone is removed first: `Generic.RemoveFromZone(controller, card)` then `Generic.AddHandPhase`. The
+  engine's `Add` never detaches a card from its old zone. Check: `league-neutral-1`, "MarinTwice".
+- A decision Battlecry's run that leaves a choice open (a cast spell with a plain Discover) holds the next runs until it is answered
+  (`DecisionBattlecry.WaitsForChoice`). Check: `decision-play-wait`.
 - Engine code outside a card's own definition never names a card id: a card declares what it is in its own file (`card.<Property>`, a tag,
   `Rules.Declare`), and a rule only one card has is a declared mechanic (`Actions/<Mechanic>Rules.cs`). The `engine-ids` proof holds the
   count of named ids at 1456 (2026-12-13): a new site fails it; a cleanup lowers the number and says so in the commit. The classification
@@ -218,6 +222,9 @@ that covers your task before you start. Step on something new: add it there in t
 - The start of a turn waits for a choice and resumes from the stage it stopped in (`Game.TurnStartWaiting`); a start-of-turn choice is
   a suspendable recipe in the trigger. No card poses a choice in an objective's tick, so that stage is reached by hand only.
   Check: `turn-start-choice`.
+- A crash in a smoke game names its turn, step, action and the top engine frames. When the shared tree does not compile (another
+  session's work), build a snapshot: `git archive HEAD` unpacked under `/cache/<name>` in the container with a tar of your own changed
+  files over it. Anchor an inserted line on a whole statement, never on a `if` line, and read the site back. Check: `game-counters`.
 ## Commits
 
 - Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.

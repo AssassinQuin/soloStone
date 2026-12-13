@@ -696,6 +696,8 @@ namespace SabberStoneCore.Model
 
             CheckDeadHeroes();
             SettleTerminalState();
+            // A decision play that waited for the choice its own run left open goes on once that choice is answered.
+            Actions.Generic.ResumeAfterChoice(this);
             // A failed action can leave its queue stranded. A human concession still has a real terminal outcome;
             // keep the queue untouched and record only that outcome, with no further action or achievement execution.
             if (_interruptedAction && gameTask is ConcedeTask && gameTask.Controller == Player1 && State == State.COMPLETE
@@ -1561,6 +1563,7 @@ namespace SabberStoneCore.Model
 				{
 					Log(LogLevel.INFO, BlockType.PLAY, "Game", !Logging ? "" : $"{minion} is Dead! Graveyard say 'Hello'!");
 					Actions.CorpseRules.RecordDeath(minion);
+					Actions.GameCountersRules.CardDestroyed(minion.Controller);
 					// Death event created
 					Facts.Died(minion, deathCosts[minion.Id]);
 					TriggerManager.OnDeathTrigger(minion);

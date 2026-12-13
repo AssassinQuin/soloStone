@@ -101,6 +101,7 @@ namespace SabberStoneCore.Actions
                 QuestRules.SettleHandCountChanges(c);
 
 				c.NumCardsPlayedThisTurn++;
+				Actions.GameCountersRules.CardPlayed(c);
 				c.LastCardPlayed = source.Id;
 
 				// record played cards for effect of cards like Obsidian Shard and Lynessa Sunsorrow

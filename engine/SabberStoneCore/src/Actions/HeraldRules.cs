@@ -118,6 +118,7 @@ namespace SabberStoneCore.Actions
                 var victim = candidates[source.Game.Random.Next(candidates.Length)];
                 source.Game.OnRandomHappened(true);
                 if (!DrawReplacementRules.DestroyOffboard(victim)) owner.Opponent.GraveyardZone.Add(owner.Opponent.DeckZone.Remove(victim));
+                GameCountersRules.CardDestroyed(victim.Controller);
             }
             else
             {
