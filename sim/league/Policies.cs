@@ -48,14 +48,22 @@ public sealed class RandomPolicy : IPolicy
 /// 空转保护：一张牌打出后对局里什么都看不到变化（0 费的「可重复」法术，场上又没有它要打的目标），
 /// 这一回合里就不再出它。没有这条，它会一直出下去，一个回合几百个动作，对局被判成卡住
 /// （2026-12-12 扫描术士牌表，种子 270：AV_285 连打了三百多次）。
+/// 回手的牌：打出去又回到手里的牌（无穷香蕉）每打一次目标都变大一点，空转保护拦不住它，它不花法力时也停不下来
+/// （2026-12-13 整张矩阵，第 25 回合同一个动作三十次）。一回合里最多打 <see cref="RepeatablePlays"/> 次，之后当它空闲。
 /// </summary>
 public sealed class GreedyPolicy : IPolicy
 {
+    /// <summary>一回合里一张打出去又回到手里的牌最多打几次。</summary>
+    public const int RepeatablePlays = 3;
+
     private readonly Random _random;
     private readonly HashSet<string> _idle = new HashSet<string>();   // 这一回合里打出后什么都没变的牌
+    private readonly Dictionary<string, int> _repeated = new Dictionary<string, int>();   // 这一回合里回手的牌打了几次
     private Game _lastGame;
     private int _turn = -1;
+    private Controller _lastPlayer;
     private string _lastCard, _lastState;
+    private int _lastCopies;   // 上一次出牌前出牌的人手里同名的牌有几张
     public string Name => "greedy";
 
     public GreedyPolicy(int seed) => _random = new Random(seed);
@@ -66,10 +74,15 @@ public sealed class GreedyPolicy : IPolicy
         if (!ReferenceEquals(game, _lastGame) || game.Turn != _turn)
         {
             _lastGame = game; _turn = game.Turn;
-            _idle.Clear(); _lastCard = null;
+            _idle.Clear(); _repeated.Clear(); _lastCard = null;
         }
-        else if (_lastCard != null && state == _lastState)
-            _idle.Add(_lastCard);          // 上一次出的那张牌没有留下任何看得见的变化
+        else if (_lastCard != null && ReferenceEquals(player, _lastPlayer))
+        {
+            if (state == _lastState)
+                _idle.Add(_lastCard);          // 上一次出的那张牌没有留下任何看得见的变化
+            else if (player.HandZone.Count(card => card.Card.Id == _lastCard) >= _lastCopies)
+                _repeated[_lastCard] = (_repeated.TryGetValue(_lastCard, out int times) ? times : 0) + 1;   // 打出去又回到手里
+        }
 
         PlayerTask best = null;
         double bestScore = double.NegativeInfinity;
@@ -82,7 +95,9 @@ public sealed class GreedyPolicy : IPolicy
                 best = task;
             }
         }
+        _lastPlayer = player;
         _lastCard = best != null && best.PlayerTaskType == PlayerTaskType.PLAY_CARD ? best.Source?.Card.Id : null;
+        _lastCopies = _lastCard == null ? 0 : player.HandZone.Count(card => card.Card.Id == _lastCard);
         _lastState = state;
         return best;
     }
@@ -117,7 +132,9 @@ public sealed class GreedyPolicy : IPolicy
                     return 50 + choose.Choices.Count;
                 return 50 + _random.NextDouble();
             case PlayerTaskType.PLAY_CARD:
-                return task.Source != null && _idle.Contains(task.Source.Card.Id) ? -500 : 10 + (task.Source?.Cost ?? 0);
+                return task.Source != null && (_idle.Contains(task.Source.Card.Id)
+                        || _repeated.TryGetValue(task.Source.Card.Id, out int times) && times >= RepeatablePlays)
+                    ? -500 : 10 + (task.Source?.Cost ?? 0);
             case PlayerTaskType.HERO_POWER:
                 return player.HandZone.IsFull ? -1 : 6;
             case PlayerTaskType.MINION_ATTACK:

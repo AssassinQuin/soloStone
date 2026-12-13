@@ -131,6 +131,8 @@ namespace SabberStoneCore.Model
                         Actions.LocationRules.Resume(owner);
                         Actions.RepeatRules.ContinueHeroPower(owner);
                     }
+                    // The trigger batch this decision stopped (the start or the end of a turn) goes on; it may stop again.
+                    ResumeHeld();
                     // A resumed real effect can summon/destroy before opening its next prompt.
                     // Settle that work so the exposed decision is a valid snapshot boundary.
                     // Decision Battlecries retain their phase (including pending deaths) across prompts.
@@ -145,6 +147,7 @@ namespace SabberStoneCore.Model
                 Actions.AutoPlayRules.CompleteTurn(this);
                 CheckDeadHeroes();
                 SettleTerminalState();
+                ResumeTurnEnd();
                 ResumeTurnStart();
                 RefreshHistoryDisplays();
                 if (_snapshotOperationDepth == 0)

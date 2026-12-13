@@ -23,13 +23,15 @@ internal static class LeagueSelfPlayProof
         SelfPlay(deck);
         Replay(deck);
         IdleSpellEndsTheTurn();
+        RepeatableSpellIsCapped();
         GhostMinionIsReported();
         DyingMinionMidEffectIsNotReported();
         RepeatedActionIsReported();
         DeckBuildingCardCarriesItsSideboard();
         Console.WriteLine("PASS league selfplay: the Boarlock deck enters a league game whole, with a behaviour for all 30 cards;"
             + " mirror games finish with the invariants holding and every card played; a seed replays to the same game;"
-            + " the greedy policy stops replaying a spell that changes nothing; a minion at zero health that the engine does not treat as dead"
+            + " the greedy policy stops replaying a spell that changes nothing, and plays a card that comes back to the hand"
+            + " three times a turn at most; a minion at zero health that the engine does not treat as dead"
             + " is reported while it is still on the board, and one that waits for the rest of an effect is not;"
             + " the same action thirty times in a row is reported as a stall;"
             + " a deck list with a deck-building card carries the sideboard the meta file records");
@@ -98,6 +100,43 @@ internal static class LeagueSelfPlayProof
         }
         Check(plays == 1 && steps < 40,
             $"a spell that changes nothing is played once and then the turn goes on: {plays} plays in {steps} steps");
+    }
+
+    // 回手的牌：无穷香蕉打出去又回到手里，每打一次目标都变大一点，空转保护拦不住它。贪心策略一回合里最多打几次，之后留着它
+    // （2026-12-13 整张矩阵，106834d67c14 对 76a94c891d51 种子 10 后手：第 25 回合同一个动作三十次，对局没打完）。
+    private static void RepeatableSpellIsCapped()
+    {
+        var game = WarlockMirror();
+        var player = game.Player1;
+        player.UsedMana = 0; player.TemporaryMana = 0;
+        MechanicProof.SetHand(player, "TIME_042t");      // 手里只有香蕉：打完几次之后法力和目标都还够，是策略自己不再出它
+        LeagueCardsProof.Summon(player, "CS2_168");
+        var policy = new GreedyPolicy(5);
+        var aimed = new Dictionary<Minion, (int attack, int health, int times)>();
+        int plays = 0, steps = 0;
+        while (steps++ < 40)
+        {
+            var task = policy.Choose(game, player, Runner.Legal(game));
+            if (task.PlayerTaskType == PlayerTaskType.END_TURN) break;
+            if (task.Source?.Card.Id == "TIME_042t" && task.Target is Minion minion)
+            {
+                // 香蕉打的是哪一个就记哪一个：打之前记下它的身材。
+                aimed.TryGetValue(minion, out var before);
+                aimed[minion] = before.times == 0 ? (minion[GameTag.ATK], minion[GameTag.HEALTH], 1) : (before.attack, before.health, before.times + 1);
+            }
+            if (!Runner.Act(game, task)) break;
+            if (task.Source?.Card.Id == "TIME_042t") plays++;
+        }
+        Check(plays == GreedyPolicy.RepeatablePlays && steps < 40 && aimed.Count > 0
+                && aimed.All(pair => pair.Key[GameTag.ATK] == pair.Value.attack + pair.Value.times
+                    && pair.Key[GameTag.HEALTH] == pair.Value.health + pair.Value.times)
+                && player.HandZone.Any(card => card.Card.Id == "TIME_042t")
+                && Runner.Legal(game).Any(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD && task.Source?.Card.Id == "TIME_042t"),
+            $"a card that comes back to the hand is played {GreedyPolicy.RepeatablePlays} times and then kept, though it could still be played:"
+            + $" {plays} plays in {steps} steps, at {aimed.Count} minions, {string.Join(", ", aimed.Select(pair =>
+                $"{pair.Key.Card.Id} {pair.Key[GameTag.ATK]}/{pair.Key[GameTag.HEALTH]} after {pair.Value.times}"))},"
+            + $" {player.HandZone.Count(card => card.Card.Id == "TIME_042t")} in hand, {player.RemainingMana} mana, step {game.Step},"
+            + $" legal [{string.Join(", ", Runner.Legal(game).Select(task => task.PlayerTaskType + (task.Source == null ? "" : " " + task.Source.Card.Id)))}]");
     }
 
     // 0 血还在场上的随从是不变量查出来的错：在它出现的那一步就报，并说出是哪一张。

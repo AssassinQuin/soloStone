@@ -71,9 +71,19 @@ namespace SabberStoneCore.Actions
         {
             var taught = PayloadRules.Entries(source, 1).FirstOrDefault();
             if (taught == null) return;
+            Card cast = mode.HasValue ? taught.ChooseOnePlayables[mode.Value - 1].Card : taught.Card;
+            bool accepted = target is ICharacter aimed && (taught.ChooseOne && !mode.HasValue
+                ? taught.ChooseOnePlayables.Any(option => AcceptsTarget(c, option.Card, aimed))
+                : AcceptsTarget(c, cast, aimed));
+            // A spell that must have a target is cast only at a target it accepts. The card asks for a target only "if
+            // available", so with nothing legal to aim at it is played without one, and the cast reached a task that read
+            // the target (2026-12-13, a Treant with Mark of the Wild on an empty board, three games).
+            // Source: Hearthstone Wiki, Battlecry, "Targeting" (read on 2026-12-13): "If a Battlecry requires a specific
+            // target, that target must be selected immediately after playing the minion." … "If no suitable target is
+            // available, the Battlecry simply will not occur."
+            if (cast.MustHaveTargetToPlay && !accepted) return;
             var spell = Entity.FromCard(c, taught.Card, new EntityData { [GameTag.DISPLAYED_CREATOR] = source.Id });
-            if (mode.HasValue && target is ICharacter character && !AcceptsTarget(c, spell.ChooseOnePlayables[mode.Value - 1].Card, character))
-                target = null;
+            if (!accepted) target = null;
             new PlayTask(PlayType.SPELL, EntityType.TARGET).ProcessWithMode(g, c, source, target,
                 new TaskStack { Playables = new[] { spell } }, mode);
         }

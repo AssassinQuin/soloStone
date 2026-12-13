@@ -97,6 +97,7 @@ namespace SabberStoneCore.Model
 		//private readonly Stack<Event> _eventStack;
 		private readonly Queue<TaskInstance> _baseQueue;
 		private readonly Queue<TaskInstance> _pendingTasks;
+        private readonly List<TaskInstance> _held = new List<TaskInstance>();
 		private int _executionDepth;
 
 		public TaskQueue(Game game)
@@ -227,6 +228,52 @@ namespace SabberStoneCore.Model
 			do CurrentQueue.Enqueue(_pendingTasks.Dequeue());
 			while (_pendingTasks.Count != 0);
 		}
+
+        /// <summary>The tasks of a batch that wait for the answer to a decision an earlier task left pending (Game.ResumeHeld).</summary>
+        internal bool HasHeld => _held.Count != 0;
+
+        /// <summary>Parks every task of the current queue but its first: the first runs alone, and a drain it starts itself
+        /// does not reach the others (Game.ProcessBatch).</summary>
+        internal void ParkRest()
+        {
+            if (CurrentQueue == null || CurrentQueue.Count < 2) return;
+            var first = CurrentQueue.Dequeue();
+            HoldCurrentQueue();
+            CurrentQueue.Enqueue(first);
+        }
+
+        /// <summary>
+        /// Takes the tasks of the current queue out of it, in order, ahead of the ones already held: the queue is quiescent
+        /// again while they wait. What the running task queued behind its own decision goes first, the parked rest after it.
+        /// </summary>
+        internal void HoldCurrentQueue()
+        {
+            if (CurrentQueue == null) return;
+            int at = 0;
+            while (CurrentQueue.Count != 0) _held.Insert(at++, CurrentQueue.Dequeue());
+        }
+
+        /// <summary>Puts the held tasks back, in order, at the end of the current queue.</summary>
+        internal void ReleaseHeld()
+        {
+            if (CurrentQueue == null) CurrentQueue = new Queue<TaskInstance>();
+            foreach (var task in _held) CurrentQueue.Enqueue(task);
+            _held.Clear();
+        }
+
+        /// <summary>
+        /// A copy carries the batch the source is holding, over the copied entities. Only a turn's start or end holds a
+        /// batch, and their tasks carry no death trigger and no history cast.
+        /// </summary>
+        internal void CloneHeld(TaskQueue source, Game game)
+        {
+            foreach (var task in source._held)
+                _held.Add(new TaskInstance(task.Task, game.ControllerById(task.Controller.Id),
+                    task.Source == null ? null : game.CopyOf(task.Source),
+                    task.Target == null ? null : (IPlayable)game.CopyOf(task.Target),
+                    game.Resolution.Queued(task.Task), task.DeathId, task.OrderDeathByPlay, task.DeathOrder,
+                    historyTrigger: task.HistoryTrigger, triggerKeyword: task.TriggerKeyword, subOption: task.SubOption));
+        }
 
 		internal void ObserveOrder()
         {

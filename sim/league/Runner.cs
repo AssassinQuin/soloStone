@@ -221,6 +221,12 @@ public static class Invariants
             int overLocked = Math.Max(0, player.OverloadLocked - player.BaseMana - player.TemporaryMana);
             if (player.RemainingMana < -overLocked) problems.Add($"{who} has {player.RemainingMana} mana left");
             if (game.State == State.RUNNING && player.Hero.Health <= 0) problems.Add($"{who} is at {player.Hero.Health} health in a running game");
+            // 牌库或手牌的列表里列着一张不在这里的牌：引擎的 Add 不会把牌从原来的区域摘掉（docs/PITFALLS.md），哪一条路忘了先摘，
+            // 牌库里就留下一张“幽灵”——之后抽到的是同一个实体，带着它在战场上受过的伤（2026-12-13：Madam Goya 召唤的黄金狗头人）。
+            foreach (var (zone, name) in new[] { ((SabberStoneCore.Model.Zones.LimitedZone<IPlayable>)player.DeckZone, "deck"), (player.HandZone, "hand") })
+                foreach (var card in zone)
+                    if (card.Zone != zone)
+                        problems.Add($"{who}'s {name} lists {card.Card.Id}#{card.Id}, which is in {(card.Zone == null ? "no zone" : card.Zone.Type.ToString())}");
             // 0 血还在场上的随从：引擎没发现它死了（没标「待销毁」），或者效果已经做完却没跑死亡结算。两种都是引擎错了：
             // 留着它，打它的攻击每次都白做，对局要卡满三百个动作才报出来（2026-12-12 恶魔猎手那批的冒烟局）。
             // 效果中途的等待不算：多米诺效应先打 2 点再问往哪边，这期间被击倒的随从带着「待销毁」留在场上是合法的。

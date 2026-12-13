@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using LeagueSim;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -18,10 +19,48 @@ internal static class LeagueBaseCardsProof
         SpiritOfTheTiger();
         Merithra();
         JepettoJoybuzz();
+        ASummonedDeckCardLeavesTheDeck();
         Console.WriteLine("PASS league base cards: Spirit of the Tiger summons its Tiger through the engine, a 0/0 dies at once,"
             + " and the Tiger's definition is never changed; Merithra brings a dead Zilliax back as it was built, with its modules;"
             + " Jepetto Joybuzz draws two minions as cards, not as deck positions, when the first one's when-drawn effect"
-            + " takes the second");
+            + " takes the second; a minion summoned out of the deck is no longer listed in the deck");
+    }
+
+    // 经由任务栈从别的区域召唤上场的随从离开原来的区域（Tasks/SimpleTasks/SummonTask.cs）。引擎的 Add 不会把牌从原来的区域摘掉
+    // （docs/PITFALLS.md），牌库里的牌被召唤以后还列在牌库里，成了一张「幽灵」。2026-12-13 的 39,060 局里 4 局没打完：
+    // Madam Goya（CFM_672，引擎基础文件里是补丁 28.2 之前的「交换」版）的战吼被铜须布朗卜翻倍，目标随从第二次从牌库拉上场，
+    // 牌库里还列着它；它在场上受了致命伤死去，下一回合抽到的却是同一个实体，带着 6 点伤害、0 血入场（黄金狗头人 2 局、
+    // 巴罗夫领主 1 局）；另一局是自助大餐（VAC_528）选中了牌库里那张已经在场上的牌。
+    // 牌表从顶往下是四张硬币（三张起手、一张第一回合抽），然后是牌库里唯一的一个随从 Ogre。
+    private static void ASummonedDeckCardLeavesTheDeck()
+    {
+        var deck = Enumerable.Repeat(Cards.FromId(MechanicProof.Coin), 4).Concat(new[] { Cards.FromId(MechanicProof.Ogre) })
+            .Concat(Enumerable.Repeat(Cards.FromId(MechanicProof.Coin), 25)).ToList();
+        var game = LeagueCardsProof.NewGame(true, deck, Enumerable.Repeat(Cards.FromId(MechanicProof.Coin), 30), new[] { "CFM_672" });
+        var player = game.Player1;
+        LeagueCardsProof.Summon(player, "LOE_077");          // Brann Bronzebeard: Battlecries trigger twice
+        var boar = LeagueCardsProof.Summon(player, MechanicProof.Boar);
+        int deckBefore = player.DeckZone.Count;
+        MechanicProof.Mana(player, 10);
+        var goya = MechanicProof.InHand(player, "CFM_672");
+        MechanicProof.Play(player, goya, boar);
+
+        // 第一遍：Ogre 离开牌库上场，野猪进牌库；第二遍：牌库里唯一的随从是野猪，它被拉回场上。
+        Check(player.BoardZone.Count == 4 && boar.Zone == player.BoardZone
+            && player.BoardZone.Any(m => m.Card.Id == MechanicProof.Ogre) && player.BoardZone.Contains(goya),
+            $"the Ogre and the Boar are both on the board with Brann and Madam Goya: {player.BoardZone.Count} minions,"
+            + $" the Boar is in {boar.Zone?.Type}");
+        Check(player.DeckZone.Count == deckBefore - 1 && player.DeckZone.All(c => c.Zone == player.DeckZone && c is not Minion),
+            $"the deck lists no minion and no card that is elsewhere: {player.DeckZone.Count} cards,"
+            + $" {player.DeckZone.Count(c => c.Zone != player.DeckZone)} elsewhere");
+        Check(boar.Health == 1 && !boar.ToBeDestroyed, $"the Boar came back undamaged: {boar.Health} health");
+
+        // 它在场上死了，牌库里没有它：之后抽不到一具尸体。
+        MechanicProof.Damage(game, boar, 2);
+        game.DeathProcessingAndAuraUpdate();
+        Check(boar.Zone == player.GraveyardZone && player.DeckZone.All(c => c.Card.Id != MechanicProof.Boar),
+            "the Boar dies into the graveyard and the deck never lists it");
+        Check(Invariants.Check(game).Count == 0, "the simulator's invariants hold: " + string.Join("; ", Invariants.Check(game)));
     }
 
     // 耶比托·乔巴斯（DAL_752）：「战吼：从你的牌库抽两张随从牌。将其攻击力、生命值和法力值消耗改为 1。」它从牌库顶那张定下的抽起。

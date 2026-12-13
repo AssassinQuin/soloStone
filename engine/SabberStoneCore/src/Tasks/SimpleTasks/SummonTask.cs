@@ -136,6 +136,13 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					return TaskState.STOP;
 				}
 
+				// A minion summoned out of another zone leaves that zone first. The engine's Add never detaches a card from its
+				// old zone (docs/PITFALLS.md), so a deck card summoned through the stack stayed listed in the deck as well: it was
+				// drawn again as the same entity, with the damage it had taken on the board, and a draw that picks a deck card found
+				// it outside the deck (2026-12-13, Madam Goya's copy of a Golden Kobold; All You Can Eat).
+				if (summonEntity?.Zone != null && summonEntity.Zone != controller.BoardZone)
+					Generic.RemoveFromZone(controller, summonEntity);
+
 				int summonPosition = GetPosition(in source, Side, stack?.Number ?? 0, ref alternateCount);
 
 				if (summonPosition > controller.BoardZone.SlotCount)

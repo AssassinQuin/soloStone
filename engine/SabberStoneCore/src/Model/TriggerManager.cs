@@ -294,7 +294,8 @@ namespace SabberStoneCore.Model
 
 	    internal void OnEndTurnTrigger(IEntity sender)
 	    {
-			Events.Raise(new EndTurnEvent(sender));
+			// End-of-turn triggers execute as they are reached, so the batch is this dispatch: it stops at a pending decision.
+			Events.RaiseBatch(new EndTurnEvent(sender));
 	    }
 
 	    internal void OnTurnStartTrigger(IEntity sender)

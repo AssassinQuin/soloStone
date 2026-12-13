@@ -519,6 +519,7 @@ namespace SabberStoneCore.Model
                 ControllerById(game.Rewind.ControllerId).Choice = null;
 
 			TaskQueue = new TaskQueue(this);
+			TaskQueue.CloneHeld(game.TaskQueue, this);
             if (detached) Generic.ClearDecisionPlay(Player1, Player2);
 
 			SetIndexer(game._idIndex, game._oopIndex);
@@ -578,6 +579,14 @@ namespace SabberStoneCore.Model
 			//return _players.First(p => p.Id == entityID);
 			return entityID == 2 ? _players[0] : _players[1];
 		}
+
+		/// <summary>
+		/// This game's copy of an entity of the game it was copied from. A controller is not in the entity registry
+		/// (<see cref="IdEntityDic"/> holds playables only), so it is found by its seat.
+		/// </summary>
+		internal IEntity CopyOf(IEntity entity) => entity == null ? null
+			: entity is Controller controller ? ControllerById(controller.Id)
+			: IdEntityDic.TryGetValue(entity.Id, out var copy) ? copy : null;
 
 		/// <summary>Process the specified task.
 		/// The game will execute the desired task and all effects coupled either
@@ -698,6 +707,14 @@ namespace SabberStoneCore.Model
             SettleTerminalState();
             // A decision play that waited for the choice its own run left open goes on once that choice is answered.
             Actions.Generic.ResumeAfterChoice(this);
+            // An answer given as a player task (an old-style choice): the trigger batch it stopped goes on, and with it the
+            // start or the end of the turn that was waiting for it (Actions.TurnStartChoiceRules). No-op otherwise.
+            if (gameTask is ChooseTask)
+            {
+                ResumeHeld();
+                ResumeTurnEnd();
+                ResumeTurnStart();
+            }
             // A failed action can leave its queue stranded. A human concession still has a real terminal outcome;
             // keep the queue untouched and record only that outcome, with no further action or achievement execution.
             if (_interruptedAction && gameTask is ConcedeTask && gameTask.Controller == Player1 && State == State.COMPLETE
@@ -1190,7 +1207,7 @@ namespace SabberStoneCore.Model
 				foreach (Minion minion in CurrentPlayer.BoardZone.GetSpan())
 					if (!Actions.DormantRules.HasState(minion)) minion.TickDormant();
 				TriggerManager.OnTurnStartTrigger(CurrentPlayer);
-				ProcessTasks();
+				ProcessBatch();
 				if (!TurnStartGoesOn(Actions.TurnStartChoiceRules.Triggers)) return;
 			}
 
@@ -1209,15 +1226,17 @@ namespace SabberStoneCore.Model
 			NextStep = Step.MAIN_START;
 		}
 
-		// A choice pending in the start of the turn: record the stage it stopped the sequence in (Actions.TurnStartChoiceRules).
+		// A decision pending in the start of the turn: record the stage it stopped the sequence in (Actions.TurnStartChoiceRules).
+		// It is a suspended effect or an old-style choice of either player: the triggers after the one that left it are held
+		// until the answer (ProcessBatch, ResumeHeld).
 		private bool TurnStartGoesOn(int stopped)
 		{
-			if (!Resolution.HasSuspendedEffect) return true;
+			if (!DecisionPending) return true;
 			TurnStartWaiting = stopped;
 			return false;
 		}
 
-		/// <summary>The stage of the start of the turn a pending choice stopped the sequence in; 0 when it is not waiting.</summary>
+		/// <summary>The stage of the start of the turn a pending decision stopped the sequence in; 0 when it is not waiting.</summary>
 		internal int TurnStartWaiting
 		{
 			get => this[Actions.TurnStartChoiceRules.Waiting];
@@ -1227,9 +1246,27 @@ namespace SabberStoneCore.Model
 		/// <summary>Called after an answer: goes on with the start of the turn from the stage the choice stopped it in.</summary>
 		internal void ResumeTurnStart()
 		{
-			if (TurnStartWaiting == 0 || Step != Step.MAIN_START_TRIGGERS || Resolution.HasSuspendedEffect ||
-				State == State.COMPLETE) return;
+			if (TurnStartWaiting == 0 || TurnStartWaiting == Actions.TurnStartChoiceRules.EndBatch || Step != Step.MAIN_START_TRIGGERS ||
+				DecisionPending || State == State.COMPLETE) return;
 			MainStartTriggers();
+		}
+
+		/// <summary>
+		/// The end of the turn waits for a decision its end-of-turn triggers left pending: the same tag as
+		/// <see cref="TurnStartWaiting"/> (the step tells the two apart), value <see cref="Actions.TurnStartChoiceRules.EndBatch"/>.
+		/// </summary>
+		internal int TurnEndWaiting
+		{
+			get => this[Actions.TurnStartChoiceRules.Waiting];
+			set => this[Actions.TurnStartChoiceRules.Waiting] = value;
+		}
+
+		/// <summary>Called after an answer: goes on with the end of the turn once none of its triggers waits any more.</summary>
+		internal void ResumeTurnEnd()
+		{
+			if (TurnEndWaiting != Actions.TurnStartChoiceRules.EndBatch || Step != Step.MAIN_END || DecisionPending ||
+				State == State.COMPLETE) return;
+			MainEnd();
 		}
 
 
@@ -1308,12 +1345,24 @@ namespace SabberStoneCore.Model
 
 			//CurrentPlayer.TurnStart = false;
 
-			TaskQueue.StartEvent();
-			// Freeze eligibility before ordinary end effects; resolve expiry at the shared boundary below.
-            Actions.TemporaryRules.BeginControllerEnd(CurrentPlayer);
-			TriggerManager.OnEndTurnTrigger(CurrentPlayer);
-			ProcessTasks();
-			TaskQueue.EndEvent();
+			if (TurnEndWaiting != Actions.TurnStartChoiceRules.EndBatch)
+			{
+				TaskQueue.StartEvent();
+				// Freeze eligibility before ordinary end effects; resolve expiry at the shared boundary below.
+				Actions.TemporaryRules.BeginControllerEnd(CurrentPlayer);
+				// The end-of-turn triggers resolve one at a time: a decision one of them leaves pending holds the rest until it is
+				// answered (TriggerManager.OnEndTurnTrigger, ProcessBatch), and with it the rest of the end of the turn.
+				TriggerManager.OnEndTurnTrigger(CurrentPlayer);
+				ProcessBatch();
+				TaskQueue.EndEvent();
+				if (DecisionPending)
+				{
+					TurnEndWaiting = Actions.TurnStartChoiceRules.EndBatch;
+					return;
+				}
+			}
+			else if (DecisionPending || TaskQueue.HasHeld || TriggerManager.Events.HasHeld) return;
+			TurnEndWaiting = 0;
 			DeathProcessingAndAuraUpdate();
             Actions.CardStateBoundary.ControllerEnd(CurrentPlayer);
             Actions.AuraSpellRules.ExpireEnd(this);
@@ -1695,9 +1744,38 @@ namespace SabberStoneCore.Model
 		/// <summary>
 		/// Process enqueued tasks.
 		/// </summary>
-		internal void ProcessTasks() => DrainTasks(false);
+		internal void ProcessTasks() => DrainTasks(false, false);
 
-		private void DrainTasks(bool drainDeathrattleTasks)
+		/// <summary>
+		/// A turn's trigger batch (the start or the end of a turn): the drain stops when one of its triggers left a decision
+		/// pending, and the rest of the batch waits for the answer (<see cref="ResumeHeld"/>) instead of resolving over it
+		/// (Actions.TurnStartChoiceRules).
+		/// </summary>
+		internal void ProcessBatch() => DrainTasks(false, true);
+
+		/// <summary>A decision waits for an answer: an effect suspended in the Resolution, or an old-style choice of either player.</summary>
+		internal bool DecisionPending => Resolution.HasSuspendedEffect || Player1.Choice != null || Player2.Choice != null;
+
+		/// <summary>
+		/// After an answer: the trigger batch a pending decision stopped goes on with what it held, and stops again at its
+		/// next decision. The batch holds in two places: the triggers that execute as they are reached (the end of a turn)
+		/// keep the rest of their dispatch (<see cref="GameEventBus.ResumeHeld"/>), the queued ones the rest of the queue
+		/// (<see cref="TaskQueue.ReleaseHeld"/>).
+		/// </summary>
+		internal void ResumeHeld()
+		{
+			if (TaskQueue.HasHeld)
+			{
+				TaskQueue.ReleaseHeld();
+				DrainTasks(false, true);
+			}
+			if (!TriggerManager.Events.HasHeld) return;
+			TaskQueue.StartEvent();
+			try { TriggerManager.Events.ResumeHeld(); DrainTasks(false, true); }
+			finally { TaskQueue.EndEvent(); }
+		}
+
+		private void DrainTasks(bool drainDeathrattleTasks, bool batch = false)
 		{
             using var resolution = Resolution.Enter(ResolutionKind.TaskDrain);
 			TaskQueue queue = TaskQueue;
@@ -1705,10 +1783,20 @@ namespace SabberStoneCore.Model
             queue.ObserveOrder();
 			while (!queue.IsEmpty)
 			{
+				// In a batch a task runs alone: a drain it starts itself cannot take the rest of the batch with it.
+				if (batch) queue.ParkRest();
 				if (queue.Process(drainDeathrattleTasks) != TaskState.COMPLETE)
 				{
 					Log(LogLevel.INFO, BlockType.PLAY, "Game", !Logging ? "" : "Something really bad happend during proccessing, please analyze!");
 				}
+				if (!batch) continue;
+				// A decision is pending: the rest of the batch waits for the answer. Nothing is: the rest comes back.
+				if (DecisionPending)
+				{
+					queue.HoldCurrentQueue();
+					return;
+				}
+				queue.ReleaseHeld();
 			}
 		}
 

@@ -14,7 +14,24 @@ internal static class RunnerInvariantProof
     internal static void Run()
     {
         ADeadMinionWaitingForAChoice();
-        Console.WriteLine("PASS runner invariant: a dead minion that waits for a choice is left alone, one that waits for nothing is reported");
+        ACardListedWhereItIsNotIsReported();
+        Console.WriteLine("PASS runner invariant: a dead minion that waits for a choice is left alone, one that waits for nothing is reported;"
+            + " a card a deck or hand lists while it is elsewhere is reported");
+    }
+
+    // 牌库或手牌的列表里列着一张不在这里的牌：报出来。引擎的 Add 不会把牌从原来的区域摘掉（PITFALLS），哪一条路召唤牌的时候
+    // 忘了先摘，牌库里就留下一张「幽灵」（2026-12-13：Madam Goya 召唤的黄金狗头人带着旧伤被再次抽到）。这里直接往牌库里加一张
+    // 手牌，不把它从手牌里摘掉。
+    private static void ACardListedWhereItIsNotIsReported()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        Check(Invariants.Check(game).Count == 0, "a fresh game has no problem: " + string.Join("; ", Invariants.Check(game)));
+        var card = player.HandZone[0];
+        player.DeckZone.Add(card);
+        var problems = Invariants.Check(game);
+        Check(problems.Count == 1 && problems[0].Contains($"hand lists {card.Card.Id}#{card.Id}, which is in DECK"),
+            "a card the hand lists while the deck holds it is one problem: " + string.Join("; ", problems));
     }
 
     // 猎人英雄（不是死骑）用冰霜打击打死自己的 2/3：随从标着待销毁留在场上，发现开着；答完以后它进了墓地。
