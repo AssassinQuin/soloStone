@@ -256,7 +256,12 @@ internal static class LeagueNeutral2Proof
         Check(choice != null && choice.Choices.Count >= 1, "casting a spell while holding arms the discover");
         var offered = game.IdEntityDic[choice.Choices[0]];
         Check(offered.Zone == game.Player1.DeckZone, "the offers are the player's own deck cards");
+        // 卡面说「Discover a card from your deck」：选完发「在你发现一张牌后」，带着选中的那张。
+        var listener = new MechanicProof.DiscoverListener(game.Player1);
         Answer(game.Player1, offered);
+        listener.Remove();
+        Check(listener.Raised == 1 && listener.LastSenderId == offered.Id,
+            $"the pick raises the after-Discover event once with the picked card: {listener.Raised}, sender {listener.LastSenderId}");
         Check(game.Player1.HandZone.Count == handBefore, "the discovered card replaces the played grader in hand");
         Check(game.Player1.HandZone.Any(c => c.Card.Id == offered.Card.Id && c != offered),
             "a copy of the chosen deck card lands in hand");
@@ -281,7 +286,12 @@ internal static class LeagueNeutral2Proof
         var choice = game2.Player1.Choice;
         Check(choice != null && choice.Choices.Count == 3, "three spells while holding offer all three to discover");
         var picked = game2.IdEntityDic[choice.Choices[0]];
+        // 卡面说「从中发现一张」（ctx.Discover 那条路，EffectContext.Discover 标记）：选完发「在你发现一张牌后」。
+        var listener = new MechanicProof.DiscoverListener(game2.Player1);
         Answer(game2.Player1, picked);
+        listener.Remove();
+        Check(listener.Raised == 1 && listener.LastSenderId == picked.Id,
+            $"the pick raises the after-Discover event once with the picked card: {listener.Raised}, sender {listener.LastSenderId}");
         Check(game2.Player1.HandZone.Any(c => c.Card.Id == picked.Card.Id),
             "a copy of the chosen spell lands in hand");
     }

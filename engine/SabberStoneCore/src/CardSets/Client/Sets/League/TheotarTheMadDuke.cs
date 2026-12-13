@@ -28,7 +28,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         {
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
+            // 卡面的两段都是发现：选择按发现记（LeagueChoices.DiscoverPick），答完各发一次
+            // 「在你发现一张牌后」（league-discover-event 的扫描核对）。
             LeagueChoices.AnswerBy(card, MineChosen);
+            LeagueChoices.DiscoverPick(card);
             card.Power = new Power { PowerTask = StateTaskList.Chain(OpenMine, LeagueChoices.Deliver) };
         }
 
@@ -37,8 +40,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         {
             if (c.HandZone.IsEmpty || c.Opponent.HandZone.IsEmpty) return;
             var ctx = new EffectContext(g, c.Id, s.Id, t?.Id, k);
-            if (LeagueChoices.PickExisting(ctx, ctx.SampleDistinct(c.HandZone.ToArray(), 3), MineChosen))
-                g.Facts.MarkDiscover(c.Choice);      // 卡面是发现，历史里按发现记
+            LeagueChoices.PickExisting(ctx, ctx.SampleDistinct(c.HandZone.ToArray(), 3), MineChosen);
         });
 
         // 第一步答完：选中的先不动，把第二步排进队列（source 是战吼的西塔尔，target 是我选中的那张）。
@@ -54,9 +56,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static readonly ISimpleTask OpenTheirs = new CustomTask((g, c, s, t, k) =>
         {
             var ctx = new EffectContext(g, c.Id, s.Id, t?.Id, k);
-            if (LeagueChoices.PickExisting(ctx, ctx.SampleDistinct(c.Opponent.HandZone.ToArray(), 3),
-                    theirs => Swap((IPlayable)t, theirs)))
-                g.Facts.MarkDiscover(c.Choice);
+            LeagueChoices.PickExisting(ctx, ctx.SampleDistinct(c.Opponent.HandZone.ToArray(), 3),
+                theirs => Swap((IPlayable)t, theirs));
         });
 
         private static void Swap(IPlayable mine, IPlayable theirs) => SwapRules.ExchangeHandCards(mine, theirs);

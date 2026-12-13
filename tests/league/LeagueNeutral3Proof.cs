@@ -169,7 +169,12 @@ internal static class LeagueNeutral3Proof
         Check(choice != null && choice.Choices.Count == 7, "the battlecry offers the seven amulets");
         var offer = game.IdEntityDic[choice.Choices.First(id => game.IdEntityDic[id].Card.Id == "VAC_959t08t")];
         Check(offer.Card.Id == "VAC_959t08t", "the real Amulet of Energy is among the offers");
+        // 卡面说「Discover an amazing Amulet」：选完发「在你发现一张牌后」，带着选中的那张。
+        var listener = new MechanicProof.DiscoverListener(game.Player1);
         Answer(game.Player1, offer);
+        listener.Remove();
+        Check(listener.Raised == 1 && listener.LastSenderId == offer.Id,
+            $"the pick raises the after-Discover event once with the picked card: {listener.Raised}, sender {listener.LastSenderId}");
         Check(game.Player1.HandZone.Any(c => c.Card.Id == "VAC_959t08t"), "the real amulet lands in my hand");
         Check(game.Player2.HandZone.Any(c => c.Card.Id == "VAC_959t08"), "the phony amulet lands in the enemy hand");
 

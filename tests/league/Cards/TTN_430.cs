@@ -38,7 +38,10 @@ internal static class TTN_430Proof
         MechanicProof.Mana(player, 2);
         MechanicProof.Play(player, MechanicProof.InHand(player, played));
         Check(MechanicProof.PendingOptions(game, player) == 3, "three minion cards from the deck are offered");
-        var offered = MechanicProof.Answer(game, player);
+        // 卡面说「发现」：选完发「在你发现一张牌后」，带着选中的那张（两个版本各钉一次）。
+        var listener = new MechanicProof.DiscoverListener(player);
+        var offered = MechanicProof.AnswerRaisesDiscoverEvent(game, player, listener);
+        listener.Remove();
         Check(inDeck.Contains(offered.Card.Id) && offered.Card.Type == CardType.MINION, "the offered cards are minions from the deck: " + offered.Card.Id);
         Check(player.HandZone.Count == copies && player.HandZone.All(c => c.Card.Id == offered.Card.Id),
             $"{played}: {copies} cop{(copies == 1 ? "y" : "ies")} of the chosen card in hand: {string.Join(",", MechanicProof.Hand(player))}");

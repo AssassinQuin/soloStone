@@ -27,7 +27,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.ExcludeFromLegacyRandomPools = true;
             card.ForgeTarget = "TTN_430t";
             card.Power = new Power { PowerTask = new DecisionSpellTask("league/ttn-430-creation-protocol/v1",
-                new DiscoverThenContinueTask(DeckMinionOffers), ToHand(1)) };
+                // 卡面说「发现」：选择按发现记，答完发「在你发现一张牌后」（league-discover-event 的扫描核对）。
+                new DiscoverThenContinueTask(DeckMinionOffers, DiscoverRealRules.PrepareDiscover), ToHand(1)) };
         }
 
         // 熔锻后的造物协议（TTN_430t）：发现的复制到手，再获取一张它的复制。
@@ -37,7 +38,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("league/ttn-430t-creation-protocol-forged/v1",
-                new DiscoverThenContinueTask(DeckMinionOffers), ToHand(2)) };
+                new DiscoverThenContinueTask(DeckMinionOffers, DiscoverRealRules.PrepareDiscover), ToHand(2)) };
         }
 
         private static Card[] DeckMinionOffers(Game g, Controller c, IEntity s, TaskStack k)

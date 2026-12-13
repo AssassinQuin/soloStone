@@ -9,7 +9,10 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Decisions;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.PlayerTasks;
+using SabberStoneCore.Tasks.SimpleTasks;
+using SabberStoneCore.Triggers;
 
 // 打出时判定的关键字和手里变形的几个机制（压轴、法力渴求、快速射击、熔锻、腐化、微型化/巨型化、绽放）的 proof 共用的写法。
 // LeagueCardsProof 的那几个只认一号玩家、法力顶满，这里要摆法力、过回合、找手牌动作。检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
@@ -159,5 +162,39 @@ internal static class MechanicProof
         Console.WriteLine($"  {label} mirror, {seeds} greedy games: player 1 won {run.Outcome[1]}, player 2 won {run.Outcome[2]}, tied {run.Outcome[0]}"
             + $" in {clock.Elapsed.TotalSeconds:F1} s; plays: {string.Join(", ", run.Played.OrderByDescending(p => p.Value).Select(p => p.Key + " " + p.Value))}");
         return run;
+    }
+
+    // 「在你发现一张牌后」的监听器（AfterDiscoverProof 同款，各张发现的卡共用）：挂在不在场上的实体上
+    // （zone 摘除的坑，写法同 TitanProof.NotASpell），只认自己人的发现——按发现的人判，和引擎自己的触发
+    // （Actions/DiscoverRules.AfterDiscover）同一个口径：选中的牌是对面的实体（西塔尔换牌的第二段）也算，
+    // 记事件次数和最后一次选中的实体号。一张卡的 proof 用它钉「选完发一次、带着选中的那张」。
+    internal sealed class DiscoverListener
+    {
+        public int Raised;
+        public long LastSenderId;
+        private readonly Trigger _trigger;
+
+        internal DiscoverListener(Controller player)
+        {
+            _trigger = new Trigger(TriggerType.AFTER_DISCOVER)
+            {
+                TriggerSource = TriggerSource.FRIENDLY_EVENT_SOURCE,
+                SingleTask = new CustomTask((g, c, s, t, k) => { Raised++; LastSenderId = t?.Id ?? 0; })
+            }.Activate(Entity.FromCard(player, Cards.FromId(Wisp)));
+        }
+
+        internal void Remove() => _trigger?.Remove();
+    }
+
+    // 一段「这张卡的发现选完发事件」的共用断言：监听器挂着，选 prefer 的那张（null 就选第一张），
+    // 恰好发一次、sender 是选中的那张。返回选中的实体。
+    internal static IPlayable AnswerRaisesDiscoverEvent(Game game, Controller player, DiscoverListener listener,
+        Func<IPlayable, bool> prefer = null)
+    {
+        int before = listener.Raised;
+        var picked = Answer(game, player, prefer);
+        Check(listener.Raised == before + 1, $"the pick raises the after-Discover event exactly once: {listener.Raised - before}");
+        Check(listener.LastSenderId == picked.Id, $"the event carries the picked card: {listener.LastSenderId} vs {picked.Id}");
+        return picked;
     }
 }

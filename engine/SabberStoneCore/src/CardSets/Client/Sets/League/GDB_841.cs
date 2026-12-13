@@ -29,7 +29,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 触发没激活，本来就收不到；任务里再按实体拦一道（t.Id == s.Id），把补丁的规则钉在卡自己的文件里。</item>
     /// </list>
     /// 「获取一张它的复制」是进手牌：Generic.Copy 到 Zone.HAND，手牌满了 AddHandPhase 照引擎的规矩烧掉。
-    /// 触发挂在 Actions/DiscoverRules.AfterDiscover（TriggerType.AFTER_DISCOVER，TriggerSource.FRIENDLY），
+    /// 触发挂在 Actions/DiscoverRules.AfterDiscover（TriggerType.AFTER_DISCOVER，「你」按发现的人判：
+    /// TriggerSource.FRIENDLY_EVENT_SOURCE，选中的牌是对面的——西塔尔换牌的第二段——也算你的发现），
     /// 任务里的 target 是发现选中的那张牌。
     /// </summary>
     internal static class RangariScout

@@ -34,6 +34,22 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>同 AnswerBy，回调多拿一个开选择的源实体（选择已被收走时，源只能从续段的来源拿）。</summary>
         internal static void AnswerBySpell(Card card, Action<IPlayable, IPlayable> chosen) => SpellAnswers[card.AssetId] = chosen;
 
+        // 卡面说「发现」的卡在 Configure 里声明（DiscoverPick）：PickExisting 开出的选择按发现记
+        // （HistoryDiscoverId），答完由引擎的发现收口（DiscoverRealRules.Completed）发「在你发现一张牌后」。
+        // 出处（Hearthstone Wiki 的 Discover 页 Notes、游侠斥候页 Notes，2026-12-13 读过原页）：卡面写着
+        // 「Discover」的选择就是发现，不限选完进手牌的那一种。league-discover-event 这个 proof 的完整性扫描
+        // 拿这份声明核对（Power 图里看不见 CustomTask 里的开选择）。
+        private static readonly HashSet<int> DiscoverPicks = new HashSet<int>();
+
+        /// <summary>Configure 里声明本卡的选择是发现（同 AnswerBy 的登记写法，一张卡声明一次）。</summary>
+        internal static void DiscoverPick(Card card) => DiscoverPicks.Add(card.AssetId);
+
+        /// <summary>league-discover-event 的扫描问这一张：卡的选择是否声明为发现。</summary>
+        internal static bool MarksDiscover(Card card) => DiscoverPicks.Contains(card.AssetId);
+
+        /// <summary>声明过的卡（league-discover-event 的扫描反方向核对：声明只给卡面说「发现」的卡）。</summary>
+        internal static IReadOnlyCollection<int> DeclaredDiscoverPicks => DiscoverPicks;
+
         /// <summary>
         /// 开「在现有实体里选一张」的选择。offers 为空：返回 false，什么都不做，卡面其余效果照做；
         /// 否则选择挂起，返回 true，等玩家回答（挂着期间没有别的效果会跑），调用方随后把抽牌之类的
@@ -51,6 +67,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 game.IdEntityDic[id][Generic.PrivateDecisionOfferTag] = controller.PlayerId;
             controller.Choice.AfterChooseTask = Deliver;
             Answers[source.Card.AssetId] = chosen;
+            // 声明为发现的卡（DiscoverPick）：这一次选择按发现记，答完发「在你发现一张牌后」。
+            if (DiscoverPicks.Contains(source.Card.AssetId)) controller.Game.Facts.MarkDiscover(controller.Choice);
             return true;
         }
 

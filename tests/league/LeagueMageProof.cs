@@ -241,7 +241,10 @@ internal static class LeagueMageProof
         Check(offers.SequenceEqual(new[] { "CS2_023", "CS2_026" }),
             $"the offers are exactly the distinct spells cast this game: [{string.Join(", ", offers)}]");
         var chosenId = Option(game, 0).Card.Id;
-        Answer(game, 0);
+        // 卡面说「发现」：选完发「在你发现一张牌后」，带着选中的那张。
+        var listener = new MechanicProof.DiscoverListener(game.Player1);
+        MechanicProof.AnswerRaisesDiscoverEvent(game, game.Player1, listener, p => p.Card.Id == chosenId);
+        listener.Remove();
         Check(game.Player1.HandZone.Any(c => c.Card.Id == chosenId),
             "the answered copy is in hand: " + chosenId);
 
@@ -263,7 +266,10 @@ internal static class LeagueMageProof
         Check(offers.SequenceEqual(new[] { "CS2_023", "CS2_024", "CS2_029" }),
             $"the offers are exactly Frostbolt, Arcane Intellect and Fireball: [{string.Join(", ", offers)}]");
         var chosenId = Option(game, 0).Card.Id;
-        Answer(game, 0);
+        // 卡面说「发现」（固定三张也是发现）：选完发「在你发现一张牌后」，带着选中的那张。
+        var listener = new MechanicProof.DiscoverListener(game.Player1);
+        MechanicProof.AnswerRaisesDiscoverEvent(game, game.Player1, listener, p => p.Card.Id == chosenId);
+        listener.Remove();
         var inHand = game.Player1.HandZone.Single();
         Check(inHand.Card.Id == chosenId, "the chosen spell is in hand: " + inHand.Card.Id);
         Check(TemporaryRules.IsTemporary(inHand), "the chosen spell is Temporary");
@@ -505,7 +511,10 @@ internal static class LeagueMageProof
             .Select(id => game.IdEntityDic[id]).ToArray();
         Check(offers.Length == 3 && offers.All(o => o.Card.Type == CardType.MINION && o.Card.Class == CardClass.MAGE),
             "a deck with minions discovers three Mage minions");
-        Answer(game, 0);
+        // 卡面说「发现」：选完发「在你发现一张牌后」，带着选中的那张。
+        var listener = new MechanicProof.DiscoverListener(game.Player1);
+        MechanicProof.AnswerRaisesDiscoverEvent(game, game.Player1, listener, p => ReferenceEquals(p, offers[0]));
+        listener.Remove();
         Check(game.Player1.HandZone.Count(c => c.Card.Type == CardType.MINION) == 1,
             "the chosen Mage minion is in hand");
     }

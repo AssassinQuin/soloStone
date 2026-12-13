@@ -107,8 +107,12 @@ you touch the league work, and update the table in 2.1 before you finish; 2.3 is
 - "After you Trade this" is `card.AfterTradeTask = <task>` (`Actions/TradeRules.cs`): it runs on the traded card in its deck
   once the trade has resolved. Check: `after-trade`, `card-DED_527`.
 - "After you Discover a card" is `Trigger = DiscoverRules.AfterDiscover(task)` (`Actions/DiscoverRules.cs`,
-  `TriggerType.AFTER_DISCOVER`): raised where a Discover completes; a recipe's choice counts as a Discover only when the card
-  passes `DiscoverRealRules.PrepareDiscover` to `DiscoverThenContinueTask`. Check: `after-discover`, `card-GDB_841`.
+  `TriggerType.AFTER_DISCOVER`), raised where a Discover completes and judged by who discovered (a pick from the
+  opponent's hand is your Discover too). A card whose text says "Discover" marks its pick as a Discover, whatever its
+  recipe: a Func recipe passes `DiscoverRealRules.PrepareDiscover` as the second argument (fixed offers: the first), a
+  choice among existing entities declares `LeagueChoices.DiscoverPick(card)`; a choice whose text does not say Discover
+  raises nothing. `league-discover-event` scans every Discover-text league card for an unmarked recipe. Check:
+  `after-discover`, `league-discover-event`, `card-GDB_841`.
 - "Craft a custom 1-Cost Potion" is `PotionCraftRules.Craft("<potion id>")` (`Actions/PotionCraftRules.cs`: Kazakus's
   1-Cost ingredients, two picks). Check: `potion-craft`, `card-VAC_523`.
 - "Damage your hero has taken this turn" is `Hero.DamageTakenThisTurn`, cleared for both heroes at every turn end.

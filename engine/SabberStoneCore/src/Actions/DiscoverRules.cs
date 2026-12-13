@@ -34,27 +34,37 @@ namespace SabberStoneCore.Actions
     /// </summary>
     internal static class DiscoverRules
     {
-        /// <summary>「在你发现一张牌后」的触发：TriggerSource.FRIENDLY 只认自己人的发现；task 里的 target 是选中的那张牌。</summary>
+        /// <summary>「在你发现一张牌后」的触发：「你」是发现的人——EventSource 记发现者（FRIENDLY_EVENT_SOURCE 按
+        /// 它判，选中的牌是对面的也算你的发现：癫狂公爵西塔尔选对面的那张，游侠斥候页 Notes 说
+        /// 「if a card says "Discover" and the player picks a card, Rangari Scout generates a copy of that card」）；
+        /// task 里的 target 是选中的那张牌。</summary>
         internal static Trigger AfterDiscover(ISimpleTask task) => new Trigger(TriggerType.AFTER_DISCOVER)
         {
-            TriggerSource = TriggerSource.FRIENDLY,
+            TriggerSource = TriggerSource.FRIENDLY_EVENT_SOURCE,
             SingleTask = task
         };
 
         /// <summary>发现完成，发一次 AFTER_DISCOVER（写法同 TitanRules.Use 的「用了技能之后」：事件自己的队列里结算）。
-        /// 没有人听就不动队列：场上没有「在你发现一张牌后」的卡时，发现完成的路径和从前一字不差。</summary>
+        /// 没有人听就不动队列：场上没有「在你发现一张牌后」的卡时，发现完成的路径和从前一字不差。
+        /// 事件的窗口里 CurrentEventData.EventSource 是发现者（上面的「你」），EventTarget 是选中的那张。</summary>
         internal static void Complete(Controller c, IPlayable chosen)
         {
             var game = c.Game;
             if (!game.TriggerManager.Events.HasSubscribers<AfterDiscoverEvent>()) return;
             game.TaskQueue.StartEvent();
+            var previousEvent = game.CurrentEventData;
+            game.CurrentEventData = new EventMetaData(c.Hero, chosen);
             try
             {
                 game.TriggerManager.OnAfterDiscoverTrigger(chosen);
                 game.ProcessTasks();
                 game.DeathProcessingAndAuraUpdate();
             }
-            finally { game.TaskQueue.EndEvent(); }
+            finally
+            {
+                game.CurrentEventData = previousEvent;
+                game.TaskQueue.EndEvent();
+            }
         }
     }
 }

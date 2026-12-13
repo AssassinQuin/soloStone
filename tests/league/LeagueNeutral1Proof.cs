@@ -130,13 +130,20 @@ internal static class LeagueNeutral1Proof
         var mineOffers = player.Choice.Choices.Select(id => game.IdEntityDic[id]).ToArray();
         Check(mineOffers.Length == 3 && mineOffers.All(p => p.Zone == player.HandZone), "three offers, all from the own hand");
         var mine = mineOffers[0];
+        // 卡面的两段都是发现：每段答完各发一次「在你发现一张牌后」，带着各自选中的那张。
+        var listener = new MechanicProof.DiscoverListener(player);
         Answer(player, mine);
+        Check(listener.Raised == 1 && listener.LastSenderId == mine.Id,
+            $"the first pick raises the after-Discover event once with its picked card: {listener.Raised}, sender {listener.LastSenderId}, mine {mine.Id}");
         Check(player.Choice != null, "a second choice is pending over the opponent's hand");
         var theirOffers = player.Choice.Choices.Select(id => game.IdEntityDic[id]).ToArray();
         Check(theirOffers.Length == 3 && theirOffers.All(p => p.Zone == game.Player2.HandZone), "three offers, all from the opponent's hand");
         var theirs = theirOffers[1];
         int myHand = player.HandZone.Count, theirHand = game.Player2.HandZone.Count;
         Answer(player, theirs);
+        listener.Remove();
+        Check(listener.Raised == 2 && listener.LastSenderId == theirs.Id,
+            $"the second pick raises it once each with its own picked card: {listener.Raised}, sender {listener.LastSenderId}, theirs {theirs.Id}");
         Check(mine.Zone == game.Player2.HandZone && theirs.Zone == player.HandZone, "the two chosen cards swapped hands");
         Check(mine.Controller == game.Player2 && theirs.Controller == player, "the swapped cards follow their new controllers");
         Check(player.HandZone.Count == myHand && game.Player2.HandZone.Count == theirHand,

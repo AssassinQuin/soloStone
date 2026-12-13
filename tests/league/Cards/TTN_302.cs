@@ -36,11 +36,14 @@ internal static class TTN_302Proof
         MechanicProof.SetHand(player, played);
         MechanicProof.Mana(player, 2);
         MechanicProof.Play(player, MechanicProof.InHand(player, played));
+        // 卡面说「发现」：每一段的选完都发「在你发现一张牌后」，带着选中的那张。
+        var listener = new MechanicProof.DiscoverListener(player);
         for (int i = 0; i < times; i++)
         {
-            var offered = MechanicProof.Answer(game, player, c => c.Card.Class == CardClass.HUNTER);
+            var offered = MechanicProof.AnswerRaisesDiscoverEvent(game, player, listener, c => c.Card.Class == CardClass.HUNTER);
             Check(player.SecretZone.Any(s => s.Id == offered.Id), $"round {i + 1}: the chosen Secret is cast: {offered.Card.Id}");
         }
+        listener.Remove();
         Check(player.SecretZone.Count == times && MechanicProof.PendingOptions(game, player) == 0,
             $"{played}: {times} Secret{(times == 1 ? "" : "s")} in the secret zone and no choice left open: {player.SecretZone.Count}");
     }

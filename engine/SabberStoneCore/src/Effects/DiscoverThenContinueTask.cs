@@ -64,6 +64,8 @@ namespace SabberStoneCore.Tasks.SimpleTasks
             _reductionBudget = reductionBudget; _discount = discount;
         }
 
+        private readonly Action<IEntity, IPlayable> _fixedPrep;
+
         /// <summary>Ordered fixed branches; no random sampling. Repetition is owned by the recipe.</summary>
         public DiscoverThenContinueTask(string firstCardId, params string[] otherCardIds)
         {
@@ -72,6 +74,20 @@ namespace SabberStoneCore.Tasks.SimpleTasks
                 cardIds.Distinct().Count() != cardIds.Length)
                 throw new ArgumentException("Fixed choices require distinct card IDs.", nameof(cardIds));
             _fixedOffers = cardIds;
+        }
+
+        /// <summary>固定选项也可以是发现：卡面说「发现」的固定选项把准备步骤带在这里（Func 配方是第二个
+        /// 构造参数，这里同一条路）——选择按发现记（HistoryDiscoverId），答完由 DiscoverRealRules.Completed
+        /// 发「在你发现一张牌后」（league-discover-event 的扫描核对）。</summary>
+        public DiscoverThenContinueTask(Action<IEntity, IPlayable> prepareOffer, string firstCardId, params string[] otherCardIds)
+        {
+            if (prepareOffer == null) throw new ArgumentNullException(nameof(prepareOffer));
+            var cardIds = new[] { firstCardId }.Concat(otherCardIds ?? Array.Empty<string>()).ToArray();
+            if (cardIds.Any(string.IsNullOrWhiteSpace) ||
+                cardIds.Distinct().Count() != cardIds.Length)
+                throw new ArgumentException("Fixed choices require distinct card IDs.", nameof(cardIds));
+            _fixedOffers = cardIds;
+            _fixedPrep = prepareOffer;
         }
         public DiscoverThenContinueTask(CardType cardType = CardType.INVALID, CardClass cardClass = CardClass.INVALID)
             => _discover = new DiscoverTask(cardType, cardClass, choiceAction: ChoiceAction.STACK);
@@ -117,6 +133,8 @@ namespace SabberStoneCore.Tasks.SimpleTasks
                 result = _fixedOffers == null ? _discover.Process(game, controller, source, target, stack) :
                     Actions.Generic.CreateChoiceCards(controller, source, null, ChoiceType.GENERAL, ChoiceAction.STACK,
                         _fixedOffers.Select(Cards.FromId).ToArray(), null) ? TaskState.COMPLETE : TaskState.STOP;
+            if (_fixedPrep != null && controller.Choice != null)
+                foreach (int id in controller.Choice.Choices) _fixedPrep(source, game.IdEntityDic[id]);
             if (controller.Choice != null)
                 foreach (int id in controller.Choice.Choices)
                     game.IdEntityDic[id][Actions.Generic.PrivateDecisionOfferTag] = controller.PlayerId;

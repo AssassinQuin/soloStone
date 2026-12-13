@@ -44,7 +44,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.ExcludeFromLegacyRandomPools = true;
             card.ForgeTarget = "TTN_302t";
             card.Power = new Power { PowerTask = new DecisionSpellTask("league/ttn-302-titanforged-traps/v1",
-                new DiscoverThenContinueTask(SecretOffers(DbfId)), CastChosen) };
+                // 卡面说「发现」：选择按发现记，答完发「在你发现一张牌后」（league-discover-event 的扫描核对）。
+                new DiscoverThenContinueTask(SecretOffers(DbfId), DiscoverRealRules.PrepareDiscover), CastChosen) };
         }
 
         // 熔锻后的泰坦锻造陷阱（TTN_302t）：发现并施放两个秘密。
@@ -54,8 +55,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("league/ttn-302t-titanforged-traps-forged/v1",
-                new DiscoverThenContinueTask(SecretOffers(ForgedDbfId)), CastChosen,
-                new DiscoverThenContinueTask(SecretOffers(ForgedDbfId)), CastChosen) };
+                new DiscoverThenContinueTask(SecretOffers(ForgedDbfId), DiscoverRealRules.PrepareDiscover), CastChosen,
+                new DiscoverThenContinueTask(SecretOffers(ForgedDbfId), DiscoverRealRules.PrepareDiscover), CastChosen) };
         }
 
         private static Func<Game, Controller, IEntity, TaskStack, Card[]> SecretOffers(int sourceDbfId) => (g, c, s, k) => {

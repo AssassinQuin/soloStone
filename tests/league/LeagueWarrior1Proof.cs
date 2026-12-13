@@ -791,7 +791,13 @@ internal static class LeagueWarrior1Proof
         var offeredIds = player.Choice.Choices.Select(id => game.IdEntityDic[id].Card.Id).OrderBy(id => id).ToArray();
         Check(offeredIds.SequenceEqual(new[] { "CS2_108", "EX1_407", "EX1_606" }),
             "the offers are Execute, Shield Block and Brawl: " + string.Join(",", offeredIds));
+        // 卡面说「发现」：选完发「在你发现一张牌后」，带着选中的那张（开选择在卡自己的任务里，
+        // 标记是 EffectContext.Discover 那条路——league-discover-event 的扫描把这一路单列，事件在这里钉）。
+        var listener = new MechanicProof.DiscoverListener(player);
         var discovered = Pick(player, "EX1_606");
+        listener.Remove();
+        Check(listener.Raised == 1 && listener.LastSenderId == discovered.Id,
+            $"the pick raises the after-Discover event once with the picked card: {listener.Raised}, sender {listener.LastSenderId}");
         // 打出一张、发现进手一张：手里的张数和打出前一样，其中正好一张是盾牌格挡。
         Check(HandIds(player).Count(id => id == "EX1_606") == 1 && player.HandZone.Count == hand,
             $"the hand holds the one discovered Shield Block beside the dealt cards: " + string.Join(",", HandIds(player)));

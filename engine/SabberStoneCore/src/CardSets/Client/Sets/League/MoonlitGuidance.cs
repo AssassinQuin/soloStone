@@ -30,10 +30,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("league/ded-002-moonlit-guidance/v1",
-                new DiscoverThenContinueTask(Offers), TakeCopy) };
+                // 卡面说「发现」：按发现记挪到 DiscoverThenContinueTask 的准备步骤里（league-discover-event 的
+                // 扫描靠 OfferPreparations 表核对，图里看不见 Offers 自己做的标记）。
+                new DiscoverThenContinueTask(Offers, DiscoverRealRules.PrepareDiscover), TakeCopy) };
         }
 
-        // 牌库里随机三张不同的牌做选项（不足三张给现有的张数，牌库空就没有选择）；标成发现。
+        // 牌库里随机三张不同的牌做选项（不足三张给现有的张数，牌库空就没有选择）；按发现记在准备步骤里做。
         private static Card[] Offers(Game game, Controller controller, IEntity source, TaskStack stack)
         {
             using var scope = game.Facts.ChoiceOffers();
@@ -44,7 +46,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             {
                 Generic.CreateChoice(controller, source, ChoiceType.GENERAL, ChoiceAction.STACK,
                     picked.Select(real => CursedCatacombs.CreateOffer(controller, source, real).Id).ToList());
-                game.Facts.MarkDiscover(controller.Choice);
             }
             return Array.Empty<Card>();
         }

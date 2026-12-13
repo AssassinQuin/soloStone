@@ -350,7 +350,12 @@ internal static class LeagueDruidProof
         Check(offered.SequenceEqual(new[] { "CS2_012", "CS2_013", "OG_047" }),
             $"the three offers are Swipe, Wild Growth and Feral Rage: [{string.Join(',', offered)}]");
         int chosen = pending.Options.First(o => game.IdEntityDic[o.EntityId].Card.Id == "CS2_013").EntityId;
+        // 卡面说「发现」：选完发「在你发现一张牌后」，带着选中的那张。
+        var listener = new MechanicProof.DiscoverListener(player);
         Answer(game, pending, chosen);
+        listener.Remove();
+        Check(listener.Raised == 1 && listener.LastSenderId == chosen,
+            $"the pick raises the after-Discover event once with the picked card: {listener.Raised}, sender {listener.LastSenderId}");
         Check(HandIds(player).SequenceEqual(new[] { "CS2_013" }), $"the picked card goes into the hand: [{string.Join(',', HandIds(player))}]");
         Check(player.HandZone.Single().Cost == LeagueFacts.Resolve(game, Cards.FromId("CS2_013")).Cost,
             $"the copy is the league's Wild Growth: it costs {player.HandZone.Single().Cost}");
@@ -583,7 +588,14 @@ internal static class LeagueDruidProof
         var offered = pending.Options.Select(o => game.IdEntityDic[game.IdEntityDic[o.EntityId][DiscoverRealRules.BoundEntity]]).ToArray();
         Check(offered.Select(p => p.Id).OrderBy(id => id).SequenceEqual(player.DeckZone.Select(p => p.Id).OrderBy(id => id).ToArray()),
             "the three offers are bound to the three cards of the deck");
-        Answer(game, pending, pending.Options.First(o => game.IdEntityDic[game.IdEntityDic[o.EntityId][DiscoverRealRules.BoundEntity]].Id == original.Id).EntityId);
+        int chosen = pending.Options.First(o => game.IdEntityDic[game.IdEntityDic[o.EntityId][DiscoverRealRules.BoundEntity]].Id == original.Id).EntityId;
+        // 卡面说「发现」：选完发「在你发现一张牌后」，带着选中的那张（标记由 DiscoverThenContinueTask 的准备步骤做；
+        // 选项绑着牌库里的原实体，事件带的是原实体——DiscoverRealRules.Completed 的 BoundEntity 重定向）。
+        var listener = new MechanicProof.DiscoverListener(player);
+        Answer(game, pending, chosen);
+        listener.Remove();
+        Check(listener.Raised == 1 && listener.LastSenderId == original.Id,
+            $"the pick raises the after-Discover event once, with the deck card the offer is bound to: {listener.Raised}, sender {listener.LastSenderId}, bound {original.Id}");
         Check(player.HandZone.Count == 1 && player.HandZone[0].Card.Id == "CS2_186" && player.HandZone[0].Id != original.Id,
             "the pick puts a copy of the War Golem into the hand");
         Check(original.Zone == player.DeckZone && player.DeckZone.Count == deck, "the original stays in the deck");

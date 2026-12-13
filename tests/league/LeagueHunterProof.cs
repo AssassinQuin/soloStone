@@ -194,7 +194,12 @@ internal static class LeagueHunterProof
                 && game.IdEntityDic[task.Choices[0]].Card.Id == "CS2_168",
                 "the discovery offers exactly the one minion card of the deck");
             var copy = (IPlayable)game.IdEntityDic[task.Choices[0]];
+            // 卡面说「发现」：选完发「在你发现一张牌后」，带着选中的那张。
+            var listener = new MechanicProof.DiscoverListener(game.Player1);
             Answer(game.Player1, copy);
+            listener.Remove();
+            Check(listener.Raised == 1 && listener.LastSenderId == copy.Id,
+                $"the pick raises the after-Discover event once with the picked card: {listener.Raised}, sender {listener.LastSenderId}");
             Check(HandCount(game.Player1, "CS2_168") == 1, "a copy of the chosen card joins the hand");
             foreach (var murloc in game.Player1.DeckZone.Where(p => p.Card.Id == "CS2_168"))
                 Check(murloc[GameTag.ATK] == 4 && murloc[GameTag.HEALTH] == 2,

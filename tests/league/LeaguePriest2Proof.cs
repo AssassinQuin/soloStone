@@ -236,7 +236,12 @@ internal static class LeaguePriest2Proof
                 && offers.Count(p => p.Card.Id == "CS2_120") == 1,
             "the discover offers one card of the opponent's hand and two of their deck");
         var opponentsCopy = InHand(opponent, "CS2_186");
+        // 卡面说「发现」：选完发「在你发现一张牌后」，带着选中的那张。
+        var listener = new MechanicProof.DiscoverListener(player);
         Answer(player, offers.Single(p => p.Card.Id == "CS2_186").Id);
+        listener.Remove();
+        Check(listener.Raised == 1 && listener.LastSenderId == offers.Single(p => p.Card.Id == "CS2_186").Id,
+            $"the pick raises the after-Discover event once with the picked card: {listener.Raised}, sender {listener.LastSenderId}");
         var stolen = player.HandZone.Single(c => c.Card.Id == "CS2_186");
         Check(stolen.Id != opponentsCopy.Id && stolen.Cost == 7, "the chosen card entered hand as a fresh copy at its printed cost");
         Check(InHand(opponent, "CS2_186").Id == opponentsCopy.Id, "the opponent's original card stayed in their hand");

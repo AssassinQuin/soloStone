@@ -33,7 +33,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask(RecipeKey,
-                new DiscoverThenContinueTask(Offers), PlayChosen) };
+                // 卡面说「发现」：按发现记挪到 DiscoverThenContinueTask 的准备步骤里（league-discover-event 的
+                // 扫描靠 OfferPreparations 表核对，图里看不见 Offers 自己做的标记）。
+                new DiscoverThenContinueTask(Offers, DiscoverRealRules.PrepareDiscover), PlayChosen) };
         }
 
         private static Card[] Offers(Game game, Controller controller, IEntity source, TaskStack stack)
@@ -41,7 +43,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             using var scope = game.Facts.ChoiceOffers();
             Generic.CreateChoiceCards(controller, source, null, ChoiceType.GENERAL, ChoiceAction.STACK,
                 Movements.Select(Cards.FromId).ToArray(), null);
-            game.Facts.MarkDiscover(controller.Choice);
             return Array.Empty<Card>();
         }
 

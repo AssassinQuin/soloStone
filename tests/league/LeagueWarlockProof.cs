@@ -249,7 +249,12 @@ internal static class LeagueWarlockProof
         Check(Offered(game, pending).Length == 7, "the discover offers the seven Movements");
         var desire = Offered(game, pending).First(c => c.Card.Id == "ETC_085t6");
         int deckCount = p1.DeckZone.Count;
+        // 卡面说「发现并演奏一段」：选完发「在你发现一张牌后」，带着选中的那段（标记在准备步骤里做）。
+        var listener = new MechanicProof.DiscoverListener(p1);
         Answer(game, pending, desire.Id);
+        listener.Remove();
+        Check(listener.Raised == 1 && listener.LastSenderId == desire.Id,
+            $"the pick raises the after-Discover event once with the picked Movement: {listener.Raised}, sender {listener.LastSenderId}");
         Check(p1.DeckZone.Count == deckCount + 6, "the other six Movements shuffle into the deck");
         Check(new[] { "ETC_085t", "ETC_085t2", "ETC_085t3", "ETC_085t4", "ETC_085t7", "ETC_085t8" }
                 .All(id => p1.DeckZone.Count(c => c.Card.Id == id) == 1),

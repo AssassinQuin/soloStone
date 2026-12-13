@@ -27,7 +27,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new DecisionSpellTask("league/rev-253/v1",
-                    new DiscoverThenContinueTask(Offers), AddChosenToHand)
+                    // 卡面说「发现」：选择按发现记，答完发「在你发现一张牌后」（league-discover-event 的扫描核对）。
+                    new DiscoverThenContinueTask(Offers, DiscoverRealRules.PrepareDiscover), AddChosenToHand)
             };
         }
 

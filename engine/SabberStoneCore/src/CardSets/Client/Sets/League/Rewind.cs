@@ -32,7 +32,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                             && f.Definition.ReadDefinition().Type == CardType.SPELL)
                         .GroupBy(f => f.Definition.DbfId)
                         .Select(group => group.First().Definition.ReadDefinition())
-                        .ToArray()),
+                        .ToArray(),
+                    // 卡面说「发现」：选择按发现记，答完发「在你发现一张牌后」（league-discover-event 的扫描核对）。
+                    DiscoverRealRules.PrepareDiscover),
                 new CustomTask((g, c, s, t, k) =>
                 {
                     var chosen = k.Playables?.LastOrDefault();

@@ -212,7 +212,12 @@ internal static class LeagueShamanProof
                 && offers.Select(p => p.Card.Id).OrderBy(id => id).SequenceEqual(
                     new[] { "CS2_046", "EX1_246", "EX1_259" }.OrderBy(id => id)),
             "Thrall's Gift offers exactly Lightning Storm, Hex and Bloodlust");
+        // 卡面说「发现」（固定三张也是发现）：选完发「在你发现一张牌后」，带着选中的那张。
+        var listener = new MechanicProof.DiscoverListener(player);
         Answer(player, offers[0].Id);
+        listener.Remove();
+        Check(listener.Raised == 1 && listener.LastSenderId == offers[0].Id,
+            $"the pick raises the after-Discover event once with the picked card: {listener.Raised}, sender {listener.LastSenderId}");
         Check(CountIn(player, offers[0].Card.Id) == 1, "the discovered spell entered hand");
         Play(player, "CORE_GIFT_06");
         Check(player.Choice != null, "the Core version opens the same discover");
@@ -437,7 +442,12 @@ internal static class LeagueShamanProof
         Check(player.Choice != null && offers.Length == 2 && offers.All(p => p.Card.Type == CardType.SPELL),
             "Triangulate offers the deck's spells (two distinct ones here)");
         var chosenId = offers[0].Card.Id;
+        // 卡面说「发现」：选完发「在你发现一张牌后」，带着选中的那张。
+        var listener = new MechanicProof.DiscoverListener(player);
         Answer(player, offers[0].Id);
+        listener.Remove();
+        Check(listener.Raised == 1 && listener.LastSenderId == offers[0].Id,
+            $"the pick raises the after-Discover event once with the picked card: {listener.Raised}, sender {listener.LastSenderId}");
         Check(CountIn(player, chosenId, deck: true) == 4, "the deck holds the discovered spell 4 times (original + 3 copies)");
     }
 
@@ -575,7 +585,12 @@ internal static class LeagueShamanProof
                 && offers.All(p => p.Card.Type == CardType.MINION && p.Card.Cost == 8),
             $"Nebula discovers 8-Cost minions ({offers.Length} offered)");
         var chosenId = offers[0].Card.Id;
+        // 卡面说「发现」（近似：两次发现合成一次，见类说明）：这一次选择答完发「在你发现一张牌后」，带着选中的那张。
+        var listener = new MechanicProof.DiscoverListener(player);
         Answer(player, offers[0].Id);
+        listener.Remove();
+        Check(listener.Raised == 1 && listener.LastSenderId == offers[0].Id,
+            $"the pick raises the after-Discover event once with the picked card: {listener.Raised}, sender {listener.LastSenderId}");
         Check(player.BoardZone.Count == 2 && player.BoardZone.All(m => m.Card.Id == chosenId),
             "the chosen 8-Cost minion was summoned twice (single-discover approximation)");
         Check(player.BoardZone.All(m => m[GameTag.TAUNT] == 1 && m[GameTag.CANT_BE_TARGETED_BY_SPELLS] == 1

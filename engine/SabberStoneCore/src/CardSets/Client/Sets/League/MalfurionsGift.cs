@@ -26,16 +26,17 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("league/gift-10-malfurions-gift/v1",
-                new DiscoverThenContinueTask(Offers), TakeChosen) };
+                // 卡面说「发现」：按发现记挪到 DiscoverThenContinueTask 的准备步骤里（league-discover-event 的
+                // 扫描靠 OfferPreparations 表核对，图里看不见 Offers 自己做的标记）。
+                new DiscoverThenContinueTask(Offers, DiscoverRealRules.PrepareDiscover), TakeChosen) };
         }
 
-        // 固定的三个选项，按文本的顺序；标成发现。
+        // 固定的三个选项，按文本的顺序；按发现记在准备步骤里做。
         private static Card[] Offers(Game game, Controller controller, IEntity source, TaskStack stack)
         {
             using var scope = game.Facts.ChoiceOffers();
             Generic.CreateChoiceCards(controller, source, null, ChoiceType.GENERAL, ChoiceAction.STACK,
                 new[] { Cards.FromId("OG_047"), Cards.FromId("CS2_013"), Cards.FromId("CS2_012") }, null);
-            game.Facts.MarkDiscover(controller.Choice);
             return System.Array.Empty<Card>();
         }
 

@@ -40,7 +40,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         {
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
+            // 卡面说「发现」：现有实体选择按发现记（LeagueChoices.DiscoverPick），答完发
+            // 「在你发现一张牌后」（league-discover-event 的扫描核对）。
             LeagueChoices.AnswerBy(card, Resolve);
+            LeagueChoices.DiscoverPick(card);
             card.Power = new Power { PowerTask = StateTaskList.Chain(OpenChoice, LeagueChoices.Deliver) };
         }
 
@@ -400,7 +403,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         {
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
+            // 卡面说「发现」：现有实体选择按发现记（LeagueChoices.DiscoverPick），答完发
+            // 「在你发现一张牌后」（league-discover-event 的扫描核对）。
             LeagueChoices.AnswerBy(card, Resolve);
+            LeagueChoices.DiscoverPick(card);
             card.Power = new Power { PowerTask = StateTaskList.Chain(OpenChoice, LeagueChoices.Deliver) };
         }
 

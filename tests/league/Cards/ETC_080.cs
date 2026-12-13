@@ -30,7 +30,10 @@ internal static class ETC_080Proof
         Check(player.RemainingMana == 0 && player.BoardZone.Single().AttackDamage == 4 && player.BoardZone.Single().Health == 4,
             "played for his 4 mana as a 4/4");
         Check(MechanicProof.PendingOptions(game, player) == 3, "the Battlecry offers the three cards of the band");
-        MechanicProof.Answer(game, player, p => p.Card.Id == MechanicProof.Ogre);
+        // 卡面说「Discover」：选完发「在你发现一张牌后」，带着选中的那张。
+        var listener = new MechanicProof.DiscoverListener(player);
+        MechanicProof.AnswerRaisesDiscoverEvent(game, player, listener, p => p.Card.Id == MechanicProof.Ogre);
+        listener.Remove();
         Check(MechanicProof.Hand(player).SequenceEqual(new[] { MechanicProof.Ogre })
             && SideboardProof.BandLeft(player).SequenceEqual(new[] { MechanicProof.Raptor, MechanicProof.Boar }),
             $"the discovered card is in hand and out of the band: hand [{string.Join(", ", MechanicProof.Hand(player))}], band [{string.Join(", ", SideboardProof.BandLeft(player))}]");

@@ -34,7 +34,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             if (card.AssetId == CoreDbfId) card.Tags[GameTag.COLLECTIBLE] = 0;
             card.Power = new Power {
                 PowerTask = new DecisionSpellTask(recipeKey,
-                    new DiscoverThenContinueTask("EX1_259", "EX1_246", "CS2_046"),
+                    // 卡面说「发现」（固定的三张也是发现）：选择按发现记，答完发「在你发现一张牌后」
+                    // （league-discover-event 的扫描核对；Discover 页 Notes：玩家必须从给的牌里选一张）。
+                    new DiscoverThenContinueTask(DiscoverRealRules.PrepareDiscover, "EX1_259", "EX1_246", "CS2_046"),
                     new CustomTask((g, c, s, t, stack) =>
                     {
                         var chosen = stack.Playables?.LastOrDefault();

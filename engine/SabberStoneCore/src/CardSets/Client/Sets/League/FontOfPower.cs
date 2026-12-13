@@ -31,8 +31,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = StateTaskList.Suspendable("league/bt-021-font-of-power/v1",
+                // 卡面说「发现」：选择按发现记，答完发「在你发现一张牌后」（league-discover-event 的扫描核对）。
                 new DiscoverThenContinueTask((g, c, s, k) =>
-                    c.DeckZone.Any(p => p.Card.Type == CardType.MINION) ? SampleMageMinions(g, c, s) : Array.Empty<Card>()),
+                    c.DeckZone.Any(p => p.Card.Type == CardType.MINION) ? SampleMageMinions(g, c, s) : Array.Empty<Card>(),
+                    DiscoverRealRules.PrepareDiscover),
                 new CustomTask((g, c, s, t, k) =>
                 {
                     var chosen = k.Playables?.LastOrDefault();
