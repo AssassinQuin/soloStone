@@ -74,7 +74,31 @@ public static class Runner
         }
         if (game.CurrentPlayer.Choice == null && game.CurrentOpponent.Choice != null)
             return game.CurrentOpponent.Choice.Choices.Select(id => (PlayerTask)ChooseTask.Pick(game.CurrentOpponent, id)).ToList();
+        if (game.CurrentPlayer.Choice == null)
+        {
+            // 两边的 Choice 都是空的，却挂着一条要人回答的决定（引擎的新式决定不一定体现在 Choice 上）：先答它，谁的都一样，
+            // 不答的话列出来的是普通动作，哪一个都会被引擎拒绝。
+            var pending = Pending(game);
+            if (pending != null)
+            {
+                Controller owner = pending.ControllerId == game.Player1.Id ? game.Player1 : game.Player2;
+                return pending.Options.Select(option => (PlayerTask)ChooseTask.Pick(owner, option.EntityId)).ToList();
+            }
+        }
         return game.CurrentPlayer.Options();
+    }
+
+    /// <summary>引擎里挂着的、要人回答的决定；「现在能做什么」那一条不算。没有就是 null。</summary>
+    public static PendingDecision Pending(Game game) =>
+        game.GetPendingDecisions().FirstOrDefault(d => d.Kind != DecisionKind.Options);
+
+    /// <summary>引擎拒绝一个动作时，把当时挂着的东西写出来：阶段、有没有待选的效果、两边的决定和 Choice。</summary>
+    public static string Waiting(Game game)
+    {
+        var decisions = game.GetPendingDecisions().Select(d => $"{(d.ControllerId == game.Player1.Id ? 1 : 2)}:{d.Kind}({d.Options.Count})");
+        string ChoiceOf(Controller player) => player.Choice == null ? "-" : player.Choice.ChoiceType.ToString();
+        return $"step {game.Step}, suspended effect {game.Resolution.HasSuspendedEffect}, decisions [{string.Join(", ", decisions)}],"
+            + $" choices {ChoiceOf(game.Player1)}/{ChoiceOf(game.Player2)}";
     }
 
     /// <summary>
@@ -85,8 +109,8 @@ public static class Runner
     {
         if (game.Resolution.HasSuspendedEffect)
         {
-            var pending = game.GetPendingDecisions().Single();
-            return task is ChooseTask choice
+            var pending = Pending(game);
+            return task is ChooseTask choice && pending != null
                 && game.TryAnswer(new DecisionAnswer(pending.Id, task.Controller.Id, choice.Choices), out _);
         }
         bool accepted = game.Process(task);
@@ -128,7 +152,7 @@ public static class Runner
                 // 玩家是几号看 PlayerId：Controller.Id 是实体的号（两个玩家是 3 和 4），2026-12-13 之前的报错里写的都是它。
                 string done = Describe(actor.PlayerId, task, game);     // 做完之后实体的位置就不可靠了，动作要在做之前记
                 doing = done;
-                if (!Act(game, task)) { stalled = $"the engine rejected the chosen action at step {step}: {done}"; break; }
+                if (!Act(game, task)) { stalled = $"the engine rejected the chosen action at step {step}: {done}; waiting: {Waiting(game)}"; break; }
                 step++;
                 // 同一个玩家连着做三十次一模一样的动作就是在空转：不等单回合的上限，现在就报，并说出是哪一个动作
                 // （2026-12-12 恶魔猎手、中立三两批的冒烟局各自卡了三百多个动作才报，还得二分牌表才知道是哪个动作）。
