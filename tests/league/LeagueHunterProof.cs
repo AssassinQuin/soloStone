@@ -15,8 +15,8 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // DiscoverRealRules.Completed，没有通用的发现触发，补它属于引擎级机制，这批不做。
 // 所以写了行为的是 24 张（CS3_015/LEG_CS3_015、REV_360/CORE_REV_360、REV_361/CORE_REV_361 是三个证件对，
 // 各共用一份 Configure）。近似的口径在每张卡的段落注释里：观察鸟/太阳之望的「无论它们在哪」按结算那一刻
-// 有的实体算；瑟尔杜林的「套牌里没有相同的牌」按战吼结算时的牌库算；狗狗饼干的「在你交易此牌后」缺
-// 交易触发没做（同死骑批跳过的 DED_527）。灵种的休眠走引擎现成的 DormantRules。
+// 有的实体算；瑟尔杜林的「套牌里没有相同的牌」按战吼结算时的牌库算；狗狗饼干的「在你交易此牌后」
+// 2026-12-13 引擎有了 Actions/TradeRules，补上，照文本钉住。灵种的休眠走引擎现成的 DormantRules。
 // 每张写了行为的卡一段检查，按文本钉数值、目标和触发时机；末尾是冒烟局：双方的牌表由这一批能打出的牌
 // 加填充牌组成。一段里有一条检查不成立，这一段就地停住，记下说明，其余各段照跑；最后一起报出来。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
@@ -65,7 +65,8 @@ internal static class LeagueHunterProof
         Console.WriteLine("PASS league hunter: 24 Hunter cards behave by their text (three id pairs share one"
             + " behaviour); the wildseeds sleep and wake through the engine's DormantRules with Wild Spirits"
             + " accelerating them, the two secrets reveal themselves and fire once, the wherever-they-are"
-            + " buffs reach hand, deck and board, and the smoke decks finish greedy games with the invariants"
+            + " buffs reach hand, deck and board, Doggie Biscuit gives a friendly minion Rush after its trade,"
+            + " and the smoke decks finish greedy games with the invariants"
             + " holding and every card played");
     }
 
@@ -544,7 +545,8 @@ internal static class LeagueHunterProof
         });
     }
 
-    // CORE_DED_009：目标随从 +2/+3；可交易在定义里（交易后的那一段没有引擎触发，这批没做）。
+    // CORE_DED_009：目标随从 +2/+3；交易后给一个友方随从突袭（随机哪一个不钉，场上只有它一个），
+    // 刚进场的它当场醒（本回合就能打随从）；场上没有友方随从时交易，什么都不发生。
     private static void DoggieBiscuit()
     {
         Scenario("CORE_DED_009", () => {
@@ -554,6 +556,27 @@ internal static class LeagueHunterProof
             Check(Cards.FromId("CORE_DED_009")[GameTag.TRADEABLE] == 1, "the card is tradeable");
             Play(game.Player1, "CORE_DED_009", grunt.Id);
             Check(grunt.AttackDamage == 4 && grunt.Health == 5, "the minion is buffed to 4/5");
+
+            game = NewGame(deck, deck, hand1: new[] { "CORE_DED_009" });
+            var player = game.Player1;
+            var minion = Summon(player, "CS2_121");
+            player.BaseMana = 10; player.UsedMana = 0; player.TemporaryMana = 0;
+            var biscuit = player.HandZone.Single(c => c.Card.Id == "CORE_DED_009");
+            var trade = player.Options().OfType<TradeCardTask>().SingleOrDefault(t => t.Source.Id == biscuit.Id);
+            Check(trade != null, "trading CORE_DED_009 is a legal action");
+            Check(game.Process(trade), "trading CORE_DED_009 is accepted");
+            Check(biscuit.Zone.Type == Zone.DECK, "the traded biscuit is back in the deck");
+            Check(minion.IsRush && !minion.IsExhausted && minion.AttackableByRush,
+                $"the after-trade Rush wakes the friendly minion: rush {minion.IsRush}, exhausted {minion.IsExhausted}");
+
+            game = NewGame(deck, deck, hand1: new[] { "CORE_DED_009" });
+            player = game.Player1;
+            player.BaseMana = 10; player.UsedMana = 0; player.TemporaryMana = 0;
+            biscuit = player.HandZone.Single(c => c.Card.Id == "CORE_DED_009");
+            trade = player.Options().OfType<TradeCardTask>().SingleOrDefault(t => t.Source.Id == biscuit.Id);
+            Check(trade != null, "trading CORE_DED_009 with no minion up is a legal action");
+            Check(game.Process(trade), "trading CORE_DED_009 with no minion up is accepted");
+            Check(biscuit.Zone.Type == Zone.DECK, "the traded biscuit is back in the deck and nothing else happened");
         });
     }
 

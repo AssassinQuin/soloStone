@@ -54,7 +54,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             }) };
         }
 
-        // 奥术爆裂（AV_200p2，dbf 67047）：2 费英雄技能。卡表文本「造成$2伤害。荣誉消灭：获得+2伤害。」
+        // 奥术爆裂（AV_200p2，dbf 67047）：2 费英雄技能。卡表文本「造成$2点伤害。荣誉消灭：获得+2伤害。」
         // （「Deal 2 damage. Honorable Kill: Gain +2 damage.」；补丁 26.0.0（2023-04-04）起的现行文本，24.2.2
         // 一度是 +1。）卡表行带 HONORABLE_KILL=1（引擎的 GameTag 枚举里没有这个名字，按数字 1920 读）；wiki 页的
         // 全标签还有 TAG_SCRIPT_DATA_NUM_1=2，但生成出的定义行不带它，所以 +2 按卡面文本写成下面的常量（和

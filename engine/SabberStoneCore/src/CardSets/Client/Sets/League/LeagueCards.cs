@@ -479,8 +479,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(63407, "WC_701", Felrattler.Configure);           // 核心版同名卡（CORE_WC_701）的行为照搬
 
             // 猎人这一批（batch-19-hunter）。灵种的休眠走引擎现成的 DormantRules；ULD_156 不在这一批里：
-            // 它的联赛行为另一路已经做了，不在这里重复登记。GDB_841 拉达里侦察兵需要「在你发现一张牌后」的
-            // 完成事件，引擎里只有 TLC_483 被硬接进 DiscoverRealRules.Completed，没有通用的发现触发，跳过（见 proof 头注释）。
+            // 它的联赛行为另一路已经做了，不在这里重复登记。GDB_841 游侠斥候当时因缺「在你发现一张牌后」的
+            // 完成事件被跳过；2026-12-13 起引擎有了通用的发现完成触发（Actions/DiscoverRules.AfterDiscover，
+            // 发现完成处发事件），它在自己的文件 Sets/League/GDB_841.cs 里登记，TLC_483 的硬接也挪到了同一触发上。
             register(Birdwatching.DbfId, "VAC_408", Birdwatching.Configure);
             register(Birdwatching.EnchantDbfId, "VAC_408e", Birdwatching.ConfigureEnchant);
             register(ParrotSanctuary.DbfId, "VAC_409", ParrotSanctuary.Configure);

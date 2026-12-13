@@ -43,7 +43,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 总技能：AV_258pt7 是卡表指向的技能（雷诺的手枪的位置），AV_258p 是 wiki 标成 unused 的旧技能，文本相同。
         internal const string Command = "AV_258pt7", Mastery = "AV_258p";
 
-        // 和四个祈咒同文本的四张 0 费法术，和土元素衍生物。
+        // 和四个祈咒同文本的四张 0 费法术，和土灵守护者。
         internal const string EarthSpell = "AV_258t", WaterSpell = "AV_258t2", FireSpell = "AV_258t3", LightningSpell = "AV_258t4";
         internal const string Elemental = "AV_258t6";
 
@@ -154,7 +154,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Power = new Power { PowerTask = effect };
         }
 
-        // 土元素（AV_258t6，dbf 70123）：2 费 2/3 的元素随从，嘲讽是卡表自带的标签，自己没有行为。
+        // 土灵守护者（AV_258t6，dbf 70123）：2 费 2/3 的元素随从，嘲讽是卡表自带的标签，自己没有行为。
         [LeagueCard("AV_258t6", 70123, Version = "3a219d269c9d")]
         internal static void ConfigureElemental(Card card)
         {

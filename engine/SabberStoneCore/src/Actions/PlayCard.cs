@@ -41,6 +41,8 @@ namespace SabberStoneCore.Actions
                 if (source is Spell zoneSpell && !c.SecretZone.CanPlay(zoneSpell)) return false;
                 if (PrepareRules.BlocksPlay(source)) return false;
                 if (PlayLockRules.BlocksPlay(source)) return false;
+                // A hand lock on the player (only the left- and right-most cards) stops directly built plays too.
+                if (HandLockRules.BlocksPlay(c, source)) return false;
                 if (target != null && !(target is ICharacter) &&
                     !LocationRules.TargetsLocations(source.Card)) return false;
                 if (LocationRules.TargetsLocations(source.Card) &&

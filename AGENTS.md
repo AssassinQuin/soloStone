@@ -91,6 +91,24 @@ you touch the league work, and update the table in 2.1 before you finish; 2.3 is
   only the power in the slot is refreshed). "Your hero attacks this game" is a game counter, `GameCountersRules.HeroAttacks`,
   written where `Actions/Attack.cs` commits an attack: one that dealt no damage counts, being attacked does not.
   Check: `hero-power-refresh`, `hero-attack-counter`, `card-AV_204`.
+- A restriction on what a player may play from hand ("can only play their left- and right-most cards") is
+  `Actions/HandLockRules.cs`: the enchantment declares itself (`HandLockRules.Declare(card)`) and removes itself at the end
+  of its controller's turn (`HandLockRules.Expiry()`); `BlocksPlay` is asked in `Options`, `IsPlayableByPlayer` and
+  `PlayCardBlock`. Check: `hand-lock`, `card-MAW_014`.
+- "Your hero can only take N damage at a time" is a declaration on the holder (`DamageCapRules.Declare(card, n)`): a minion's
+  aura or an enchantment on the hero; `DamageCapRules.HeroCap` is asked once in `Character.TakeDamage`, before Armor and
+  before the predamage triggers. Check: `damage-cap`, `card-REV_504`.
+- "Secrets can't be revealed" is `card.SecretsCantBeRevealed = true` on the minion (`Actions/SecretRevealRules.cs`): both
+  players' Secrets stay shut while it is in play and not silenced. Check: `secret-reveal`, `card-MAW_032`.
+- "After you Trade this" is `card.AfterTradeTask = <task>` (`Actions/TradeRules.cs`): it runs on the traded card in its deck
+  once the trade has resolved. Check: `after-trade`, `card-DED_527`.
+- "After you Discover a card" is `Trigger = DiscoverRules.AfterDiscover(task)` (`Actions/DiscoverRules.cs`,
+  `TriggerType.AFTER_DISCOVER`): raised where a Discover completes; a recipe's choice counts as a Discover only when the card
+  passes `DiscoverRealRules.PrepareDiscover` to `DiscoverThenContinueTask`. Check: `after-discover`, `card-GDB_841`.
+- "Craft a custom 1-Cost Potion" is `PotionCraftRules.Craft("<potion id>")` (`Actions/PotionCraftRules.cs`: Kazakus's
+  1-Cost ingredients, two picks). Check: `potion-craft`, `card-VAC_523`.
+- "Damage your hero has taken this turn" is `Hero.DamageTakenThisTurn`, cleared for both heroes at every turn end.
+  Check: `card-GDB_125`.
 - A cost floor ("Cards can't cost less than (N)") is a cost aura with `EffectOperator.FLOOR` on `AuraType.HANDS`; it is clamped
   where the actual cost leaves (`CostRules.AtLeast`), never on the hidden cost. Check: `cost-floor`.
 - A Choose One card declares its option cards in its own file: `card.ChooseOne = true; card.ChooseOneOptions = new[] { "<option>", … }`
@@ -103,7 +121,7 @@ you touch the league work, and update the table in 2.1 before you finish; 2.3 is
   such card is played; "this turn" is the enchantment's `TAG_ONE_TURN_EFFECT`. Check: `family`.
 - Engine code outside a card's own definition never names a card id: a card declares what it is in its own file (`card.<Property>`, a tag,
   `Rules.Declare`), and a rule only one card has is a declared mechanic (`Actions/<Mechanic>Rules.cs`). The `engine-ids` proof holds the
-  count of named ids at 1455: a new site fails it; a cleanup lowers the number and says so in the commit. The classification
+  count of named ids at 1452: a new site fails it; a cleanup lowers the number and says so in the commit. The classification
   is in the tracker's G list.
 
 ## Pitfalls
@@ -129,6 +147,9 @@ that covers your task before you start. Step on something new: add it there in t
   before pushing.
 - One build at a time. `dev-sync: waiting for another dev.sh call` is normal: wait for the notification, do not start a
   second one. Compile once after writing the batch, `| tail -n 30` long output, find with `grep -n` then read line ranges.
+- An agent that waited for the container lock with background until-loops is woken again by every stale loop notification
+  after it has finished, at about 250k tokens a wake (2026-12-13, the Seek Guidance agent, four wakes): stop it once its
+  final report is in, and tell an agent in its brief to end its own background waits before it reports.
 - A scratch file never goes under `tests/league/` while another session may build the same tree (the project compiles every
   `.cs` under it): keep it in `private/` and build it from a `git archive HEAD` snapshot unpacked in the container's cache
   volume. Before touching the tree, read `git status --short` and `ps -ef | grep container.sh` for work that is not this
@@ -309,7 +330,16 @@ that covers your task before you start. Step on something new: add it there in t
 - Another session can move `HEAD` in the shared working tree while your unit is uncommitted (2026-12-13: nine commits, the
   uncommitted edits carried over): read `git log -1` before a count or a number is written down, and take the last ones after
   your last merge (E22 was taken by the other session while this one planned to use it). `git apply --3way --stat` applies
-  nothing: `--stat` only prints the diffstat.
+  nothing: `--stat` only prints the diffstat; and `git apply --3way` prints `Applied … cleanly` for every file it could apply
+  and then, when one file of the same patch fails, applies none of them: read `git status --short` for the files the patch
+  names after every call, and `--exclude` the files already edited by hand.
+- A reading that keeps the engine's old behaviour against the card's text or a quoted rule is a bug to fix, not a reading
+  to record (2026-12-13: `DamageTakenThisTurn` was cleared for one hero only; a damage redirector bypassed the cap where the
+  rulebook says the cap goes first). Prove the cross-turn and the combination cases. Check: `card-GDB_125`, `damage-cap`.
+- A flag declared on a card definition is not an aura to Silence: a declaration that stands for one asks `IsSilenced` where
+  it is read. Check: `card-MAW_032`.
+- `LeagueCardsProof.NewGame` deals the same game every time (its seed is fixed): a proof that needs a different random result
+  builds its own `GameConfig` with a seed. Check: `potion-craft`.
 - In a ctx JavaScript call `String.raw` keeps the tool's `\uXXXX` escapes as literal text: write file content with plain
   template literals and search the file for `\u` escapes afterwards.
 - An ability is proved on the targets the owner's own games use, among them the one that dies to its own effect: Mastery of

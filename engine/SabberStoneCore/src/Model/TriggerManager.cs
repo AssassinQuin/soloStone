@@ -154,6 +154,11 @@ namespace SabberStoneCore.Model
             add => Events.Subscribe<AfterTitanAbilityEvent>(value);
             remove => Events.Unsubscribe<AfterTitanAbilityEvent>(value);
         }
+        public event TriggerHandler AfterDiscoverTrigger
+        {
+            add => Events.Subscribe<AfterDiscoverEvent>(value);
+            remove => Events.Unsubscribe<AfterDiscoverEvent>(value);
+        }
         public event TriggerHandler GameStartTrigger
         {
             add => Events.Subscribe<GameStartEvent>(value);
@@ -385,6 +390,11 @@ namespace SabberStoneCore.Model
 	    internal void OnAfterTitanAbilityTrigger(IEntity sender)
 	    {
 		    Events.Raise(new AfterTitanAbilityEvent(sender));
+	    }
+
+	    internal void OnAfterDiscoverTrigger(IEntity sender)
+	    {
+		    Events.Raise(new AfterDiscoverEvent(sender));
 	    }
 
 	    internal void OnGameStartTrigger()

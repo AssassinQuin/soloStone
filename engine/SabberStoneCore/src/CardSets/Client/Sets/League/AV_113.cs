@@ -52,9 +52,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
             // 战吼两次发现、两次施放：写法同熔锻后的泰坦锻造陷阱（TTN_302t），第一次选完施放完才开第二次。
+            // 两段都带 DiscoverRealRules.PrepareDiscover：卡面说的是「发现」（Discover 页 Notes：玩家必须从给的牌里选一张），
+            // 这两张选完要算一次发现完成——「在你发现一张牌后」的触发（游侠斥候：两张强化的奥秘各给一张复制）才能收到。
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("league/av-113/v1",
-                new DiscoverThenContinueTask(Offers), CastChosen,
-                new DiscoverThenContinueTask(Offers), CastChosen) };
+                new DiscoverThenContinueTask(Offers, DiscoverRealRules.PrepareDiscover), CastChosen,
+                new DiscoverThenContinueTask(Offers, DiscoverRealRules.PrepareDiscover), CastChosen) };
         }
 
         // 六张强化奥秘里还没挂在自己奥秘区的那几张，随机取三张不重复（不到三张就全给）；奥秘区满了不开选择。

@@ -193,6 +193,14 @@ namespace SabberStoneCore.Model.Events
         public AfterTitanAbilityEvent(IEntity sender) => Sender = sender;
     }
 
+    /// <summary>"After you Discover a card"; the sender is the card the player picked (the completion funnel's chosen).</summary>
+    public readonly record struct AfterDiscoverEvent : IGameEvent
+    {
+        public IEntity Sender { get; }
+        public string Channel => nameof(TriggerManager.AfterDiscoverTrigger);
+        public AfterDiscoverEvent(IEntity sender) => Sender = sender;
+    }
+
     public readonly record struct GameStartEvent : IGameEvent
     {
         public IEntity Sender { get; }

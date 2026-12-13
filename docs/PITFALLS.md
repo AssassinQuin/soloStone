@@ -233,6 +233,22 @@ these kinds.
   quotations, which the rules rest on, were right. The same slip was made twice in a report that day (维希度斯的窟穴, 潮汐之池).
   *Rule:* a Chinese name or text comes from `facts/league/source/cards.zh.json` (`python tools/league/carddb.py show
   <ID>`); after merging a card agent's files, run that command over every id it wrote and compare.
+- **A sub-agent recorded the engine's old behaviour as a reading where the text says otherwise (2026-12-13, twice in one
+  unit).** (1) `Hero.DamageTakenThisTurn` was cleared at the turn's end for the current player's hero only, so the damage a
+  hero took on the opponent's turn was still "this turn" on its own next turn; the Healthstone agent (`GDB_125`, "Restore all
+  damage your hero has taken this turn") wrote that into a comment as a reading, and its proof skipped the cross-turn case.
+  (2) `CombatRules.CapHeroDamage` let a damage redirector (Bolf Ramshield) take the whole hit with no cap; the Solid Alibi
+  agent kept that as a reading while quoting, in the same comment, the rulebook's example that says the opposite ("your Bolf
+  Ramshield will intercept 1 damage"). *Rule:* the card's text and a quoted rule beat the engine's old behaviour: change the
+  engine (both heroes' counters are cleared at every turn end, `Game.MainEnd`; the cap goes before the redirector,
+  `DamageCapRules`) and prove the cross-turn case and the combination with the card that shares the hook. Check:
+  `card-GDB_125` ("damage taken on the opponent's turn is not restored"), `damage-cap` ("with the cap in play the
+  redirector intercepts 1").
+- **A flag declared on a card definition is not an aura to Silence (2026-12-13).** `card.SecretsCantBeRevealed = true` kept
+  blocking Secrets after the Witness (`MAW_032`, an AURA card) was silenced: Silence removes enchantments and triggers, not a
+  property on the definition. *Rule:* a declaration that stands for an aura asks `IsSilenced` where it is read
+  (`SecretRevealRules.Blocks`, as `DamageCapRules` does), and the card's proof silences it once. Check: `card-MAW_032` ("a
+  silenced witness blocks nothing").
 
 ## Proofs
 
@@ -463,6 +479,10 @@ these kinds.
   the proof would have failed on a correct card. *Rule:* the existing one about pool-dependent counts holds for the proof
   that is written with the card too: assert the property (every member is a Zerg minion, not the Hive Queen), print the
   size, name the thin pool in the tracker. Check: `card-SC_004`.
+- **A new game in a proof is always the same game (2026-12-13).** `LeagueCardsProof.NewGame` seeds its games with 1 and
+  deals them unshuffled, so a proof that opened a second game to see another random draw saw the same one (the potion-craft
+  proof dealt the same ingredients every time). *Rule:* a proof that needs a different random result builds its own
+  `GameConfig` with a seed (`potion-craft` does), and asserts a property over what came in rather than one deal.
 
 ## Simulation
 
@@ -706,7 +726,12 @@ these kinds.
 - **`git apply --3way --stat` applies nothing (2026-12-13).** With `--stat` git prints the diffstat and stops, so a
   sub-agent's patch to two engine files was not in the tree after the call that was meant to merge it; the next `git
   status` showed no staged line and the patch was applied again without the flag. *Rule:* `git apply --3way <patch>`, then
-  read `git status --short` for the staged lines before the first build.
+  read `git status --short` for the staged lines before the first build. The same day, a second round: `git apply --3way`
+  printed `Applied patch to … cleanly` for five files of a patch, failed on a sixth (`does not match index`: a file edited by
+  hand after it was staged) and applied none of the six. The build passed, since nothing missing was compiled in, and four
+  proofs of two agents then failed in the main tree in a way that looked like a merge conflict. *Rule:* after every
+  `git apply` read `git status --short` for each file the patch names (a filtered `git status` hid it for two rounds), and
+  `--exclude` the files already edited by hand.
 - **Another session moved `HEAD` under this one (2026-12-13).** While the class B unit sat uncommitted in the shared working
   tree, the replay session fast-forwarded `main` by nine commits in it. The uncommitted edits were carried over (the
   tracker's one added line included), so nothing was lost, but every number read before that moment was stale: the proof
@@ -767,13 +792,23 @@ result). The store is local only.
   sentence spliced ("choose Hero Powers to resolve their effects immediately" for "choose 2 of 4 Hero Powers to resolve
   their effects immediately"), one was the page's markup written as entities. *Rule:* lower-case both sides, keep letters and
   digits only, and search every `「…」` that holds English over the downloaded pages in `private/wiki/`; what is not found is
-  written out whole or stays outside the brackets as a paraphrase.
+  written out whole or stays outside the brackets as a paraphrase. A fourth kind came with the next eight agents (classes
+  D, E, C): a quotation attributed to one page that joins a sentence of another page with this page's own ("Overtaken
+  damage isn't carried over to the next questline's steps" is on neither; the Demon Seed page has "Overtaken damage isn't
+  carried over to the next Questline", the Questline page "Over-achieved progressions are not carried to the next
+  questline's steps"). A miss is read as "find the page that holds it", not as "the helper lacks the page".
 - **Five card agents at once, one worktree each (2026-12-13, class B).** Each agent got its own worktree
   (`.worktrees/b-<name>`, ignored by git) with the shared files copied in; an agent that had to edit an existing engine file
   exported `git diff -- engine sim tools` as a patch for the main session to merge, and a worktree build took the main
   tree's lock first. They came back in 36 to 67 minutes at 10.2M to 19.6M tokens (the longest had two new mechanics and
   two existing engine files to touch); the main session spent two rounds on review (Ravage's `$3`, the Chinese names of
   every agent, three quotations, a thin pool pinned, an unused helper). The worktrees are removed at the unit's commit.
+  The same with eight agents and six new mechanics on the same night (classes D, E, C): 14 to 55 minutes at 6.4M to
+  45.2M tokens; the cheapest was one card with one rule file, the dearest a questline of five cards.
+- **A parked agent is stopped once its final report is in (2026-12-13).** An agent that waited for the container lock
+  with background until-loops is woken again by every stale loop notification after it has finished, and each wake
+  costs about 250k tokens for nothing (the Seek Guidance agent: four wakes). The main session stops the agent (TaskStop)
+  when the report has arrived; a brief tells an agent to end its own background waits before it reports.
 
 ## Workflow scripts on this host
 

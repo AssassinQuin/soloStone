@@ -88,7 +88,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         /// <summary>
-        /// 变身中的幼虫（SC_003te，dbf 113571）：卡表文本「随机变成一张异虫随从牌。」变过身的卡靠它接着
+        /// 变形幼虫（SC_003te，dbf 113571）：卡表文本「随机变成一张异虫随从牌。」变过身的卡靠它接着
         /// 每个拥有者回合的开始再变（写法同 OG_123e）；打出时附魔随打出摘掉（RemoveWhenPlayed），变身的能力就没了
         /// （Shifter Zerus 页：「the transformation ability lost」）。
         /// </summary>

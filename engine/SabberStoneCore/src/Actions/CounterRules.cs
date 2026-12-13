@@ -97,7 +97,10 @@ namespace SabberStoneCore.Actions
         {
             var opponent = player.Opponent;
             int bit = Bit(type);
-            return opponent.SecretZone.Where(secret => secret.Card.Counters == type).Cast<IPlayable>()
+            // 「奥秘不会被揭示」（Actions/SecretRevealRules，规则出处在那里）：场上有一张声明了它的随从时，秘密区
+            // 里这份反制（一张秘密）不激活、不翻开；武装在随从身上的反制不是秘密，照常。
+            bool blocked = SecretRevealRules.RevealBlocked(player.Game);
+            return opponent.SecretZone.Where(secret => secret.Card.Counters == type && !blocked).Cast<IPlayable>()
                 .Concat(opponent.BoardZone.Where(minion => (minion[Armed] & bit) != 0))
                 .OrderBy(held => held.OrderOfPlay).FirstOrDefault();
         }

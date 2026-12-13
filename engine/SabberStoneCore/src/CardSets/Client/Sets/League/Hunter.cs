@@ -677,12 +677,22 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>
     /// 狗狗饼干（CORE_DED_009）：「可交易 使一个随从获得+2/+3。在你交易此牌后，使一个友方随从获得突袭。」
     /// 可交易是引擎现成的交换选项（TradeCardTask）；+2/+3 走效果系统的两张效果（沉默可抹掉）。
-    /// 近似：「在你交易此牌后」那一段需要引擎在交易时发一个触发事件，现在的引擎没有（同死骑批跳过的 DED_527），
-    /// 这一段这批没做，见报告。
+    /// 「在你交易此牌后」是引擎的交易后触发（Actions/TradeRules.cs，出处是 Tradeable 页备注：交易走完以后
+    /// 被交易的实体带着附魔回牌库）：交易走完，被交易的饼干在牌库里跑自己的任务，给一个友方随从突袭——
+    /// 「一个」按随机读（Doggie Biscuit 页 2026-12-13 下载读过，页面没有 Notes，卡面的机制标签里带着 Random）。
+    /// 突袭是 SET 的效果（ADD 到不了 HasRush），刚进场的随从当场醒来（效果系统对突袭的既有处理：
+    /// IsExhausted 放开、AttackableByRush 打开）；场上没有友方随从就什么都不发生。
     /// </summary>
     internal static class DoggieBiscuit
     {
         internal const int DbfId = 102192;
+
+        // 交易后的突袭：随机的友方随从获得突袭；被交易的饼干自己这时在牌库里。
+        private static readonly ISimpleTask RushAFriendly = new CustomTask((game, controller, source, target, stack) => {
+            var minions = controller.BoardZone.Interactable.ToArray();
+            if (minions.Length == 0) return;
+            new Effect(GameTag.RUSH, EffectOperator.SET, 1).ApplyTo(minions[game.Random.Next(minions.Length)]);
+        });
 
         internal static void Configure(Card card)
         {
@@ -695,6 +705,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 Effects.Attack_N(2).ApplyTo(minion);
                 Effects.Health_N(3).ApplyTo(minion);
             }) };
+            card.AfterTradeTask = RushAFriendly;
         }
     }
 
