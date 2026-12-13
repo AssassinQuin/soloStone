@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>
     /// 恶魔研习（SCH_158，dbf 59628）：「发现一张恶魔牌。你的下一张恶魔牌法力值消耗减少（1）点。」
     /// 发现从离线池里按种族恶魔三选一，选中的新实体进手牌；随后把 SCH_158e 挂到玩家身上：
-    /// 它的手牌光环把减费附魔（SCH_158e2）带到手里每一张恶魔牌上，任一张恶魔随从被打出时
+    /// 它的手牌光环把研习恶魔（SCH_158e2，减费附魔）带到手里每一张恶魔牌上，任一张恶魔随从被打出时
     /// （费用结算在先、触发在后）光环撤掉，只减一张。
     /// </summary>
     internal static class DemonicStudies

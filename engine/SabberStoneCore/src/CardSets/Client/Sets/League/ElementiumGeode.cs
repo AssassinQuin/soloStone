@@ -7,7 +7,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 元素晶簇（DEEP_030，dbf 102435）：「战吼，亡语：抽一张牌，并对你的英雄造成 2 点伤害。」
+    /// 源质晶簇（DEEP_030，dbf 102435）：「战吼，亡语：抽一张牌，并对你的英雄造成 2 点伤害。」
     /// 战吼和亡语同一段：抽一张（牌库空就空转），再对自己的英雄打 2 点（不吃法强——随从效果）。
     /// </summary>
     internal static class ElementiumGeode

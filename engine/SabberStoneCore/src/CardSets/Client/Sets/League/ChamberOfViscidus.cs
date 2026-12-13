@@ -10,7 +10,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 粘液虚空之室（WON_103）：地标（冷却 2，数字来自 facts）。激活时「看手里的 3 张牌，
+    /// 维希度斯的窟穴（WON_103）：地标（冷却 2，数字来自 facts）。激活时「看手里的 3 张牌，
     /// 选一张弃掉，抽两张牌」：三个选项用 ctx.SampleDistinct 从手里随机抽三个原实体
     /// （此时地标早已离手；不足给现有的张数，手里没牌就不开选择），冷却标签照卡自己的定义，
     /// 激活的花费和耗耐久由 LocationRules 自己做。回答后把选中的真的弃掉

@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Power = new Power { PowerTask = new AddEnchantmentTask(Enchant, EntityType.CONTROLLER) };
         }
 
-        // 建造水晶塔的附魔（SC_755e2，dbf 118197）：卡表文本「Your next Protoss card this turn costs (2) less.」
+        // 灵能矩阵（SC_755e2，dbf 118197，建造水晶塔的附魔）：卡表文本「Your next Protoss card this turn costs (2) less.」
         [LeagueCard("SC_755e2", 118197, Version = "5f43b341bc18")]
         internal static void ConfigureEnchant(Card card)
         {

@@ -7,7 +7,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 反噬（YOP_033，dbf 61971）：「抽三张牌。对你的英雄造成 $3 点伤害。」$3 吃法强。
+    /// 赛车回火（YOP_033，dbf 61971）：「抽三张牌。对你的英雄造成 $3 点伤害。」$3 吃法强。
     /// </summary>
     internal static class Backfire
     {

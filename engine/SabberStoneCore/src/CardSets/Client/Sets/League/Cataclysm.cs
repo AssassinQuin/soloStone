@@ -7,7 +7,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 灾祸（LOOT_417）：联赛里改为「消灭所有随从。随机弃两张牌。」（自带是弃掉整手牌，见 LootapaloozaCardsGen）。
+    /// 大灾变（LOOT_417）：联赛里改为「消灭所有随从。随机弃两张牌。」（自带是弃掉整手牌，见 LootapaloozaCardsGen）。
     /// 这张卡没有出牌条件。先消灭再弃牌：弃掉的可能是炉底燃料、古尔丹之手，它们触发的抽牌在消灭之后结算。
     /// </summary>
     internal static class Cataclysm

@@ -8,7 +8,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 理直气壮的顾客（SW_089，dbf 64898）：「战吼：对所有其他随从造成等同于你手牌数量的伤害。」
+    /// 资深顾客（SW_089，dbf 64898）：「战吼：对所有其他随从造成等同于你手牌数量的伤害。」
     /// 「所有其他」包括双方的随从（不含顾客自己，不含英雄），手牌数在结算时数；
     /// 伤害量不带 $ 记号，不吃法强。随从用引擎的共用战场口径（Interactable）。
     /// </summary>

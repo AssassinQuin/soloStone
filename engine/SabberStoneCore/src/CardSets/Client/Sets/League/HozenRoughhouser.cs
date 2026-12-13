@@ -27,7 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 SingleTask = new AddEnchantmentTask("VAC_938e", EntityType.TARGET) } };
         }
 
-        // 撒野（VAC_938e）：+1/+1。
+        // 粗暴好斗（VAC_938e）：+1/+1。
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

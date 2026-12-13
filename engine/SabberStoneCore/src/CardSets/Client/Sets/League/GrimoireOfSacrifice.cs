@@ -8,7 +8,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 献祭魔典（BAR_910，dbf 63191）：「消灭一个友方随从。对所有敌方随从造成 $2 点伤害。」
+    /// 牺牲魔典（BAR_910，dbf 63191）：「消灭一个友方随从。对所有敌方随从造成 $2 点伤害。」
     /// 目标只能是友方随从；先消灭祭品，再对全部敌方随从造成 2 点伤害（吃法强）。
     /// </summary>
     internal static class GrimoireOfSacrifice

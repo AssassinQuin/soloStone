@@ -43,7 +43,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             Generic.LeaveTheGame(owner, eaten);
         }
 
-        // 被吞噬（WC_030e）：按脚本数值加攻血（附魔的数值是战吼当时抄下来的攻血）。
+        // 吞噬消化（WC_030e）：按脚本数值加攻血（附魔的数值是战吼当时抄下来的攻血）。
         internal static void ConfigureStats(Card card)
         {
             card.Implemented = true;

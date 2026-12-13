@@ -8,7 +8,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 厄运指挥家林（ETC_071，dbf 90463）：嘲讽（卡表标签），亡语：「双方玩家各抽两张牌，各弃两张牌，
+    /// 末日管弦家林恩（ETC_071，dbf 90463）：嘲讽（卡表标签），亡语：「双方玩家各抽两张牌，各弃两张牌，
     /// 并各摧毁牌库顶的两张牌。」按文本的顺序一人一轮三件事：先抽两张（手牌满就烧掉），再从当时的手牌里
     /// 随机弃两张（不够就全弃），最后摧毁牌库顶的两张（牌库里剩几张毁几张）；先主方后对方。
     /// 牌库顶是 DeckZone 的末尾（抽牌就是从那里抽）。毁掉走 DestroyCardBlock：进墓地并当场触发

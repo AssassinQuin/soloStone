@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// （但不能少于1点）。」手牌光环（活着才在）：条件是「对局历史事实里查不到它是开局牌库的牌，
     /// 且牌面费用不小于 5」。第二个条件是近似：引擎的费用效果没有「不低于 1」的下限（费用效果只有
     /// 加减乘设和上限，见 Enchants.EffectOperator），无条件地 -4 会把 1-4 费的生成牌减到 0 费，
-    /// 贪心自对弈里 0 费回响牌（GIL_145）会无限循环；文本的本意是这类牌降到 1 费。只作用于手牌
+    /// 贪心自对弈里 0 费的敲响警钟（GIL_145，回响牌）会无限循环；文本的本意是这类牌降到 1 费。只作用于手牌
     /// 也是近似：文本说的是所有牌。见汇报。
     /// </summary>
     internal static class TaethelanBloodwatcher

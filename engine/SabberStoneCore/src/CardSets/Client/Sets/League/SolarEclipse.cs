@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 走引擎自己的“再施放一次”机制：RepeatRules.Grant 给控制者挂一层充能（附魔 DMF_058e），
     /// 本回合从手里打出的下一个法术被记上“还要再放一次”，结算完再照原目标放一遍（DecisionSpell.FinishDecisionCast）。
     /// 充能的附魔带“本回合”标签（卡表里的 TAG_ONE_TURN_EFFECT），回合结束时随一回合效果一起清掉；
-    /// 没打出去也就不再留着。写法同 EMERALD_DREAM 的泰兰德（EDR_464e2）。
+    /// 没打出去也就不再留着。写法同 EMERALD_DREAM 的月神引力（EDR_464e2）。
     /// </summary>
     internal static class SolarEclipse
     {

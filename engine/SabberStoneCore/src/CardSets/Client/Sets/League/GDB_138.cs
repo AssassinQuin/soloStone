@@ -37,7 +37,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             }) };
         }
 
-        // 神性圣契的附魔（GDB_138e，dbf 111649）：卡表文本「+3/+3.」
+        // 神圣学识（GDB_138e，dbf 111649，神性圣契的附魔）：卡表文本「+3/+3.」
         [LeagueCard("GDB_138e", 111649, Version = "7883e5291502")]
         internal static void ConfigureBuff(Card card)
         {
@@ -46,7 +46,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(3), Effects.Health_N(3)) };
         }
 
-        // 回手的载体（GDB_138e2，dbf 115363）：自己回合结束时手牌里加一张神性圣契，然后撤掉。
+        // 神性圣契（GDB_138e2，dbf 115363，回手的载体）：自己回合结束时手牌里加一张神性圣契，然后撤掉。
         [LeagueCard("GDB_138e2", 115363, Version = "9f39903d99a8")]
         internal static void ConfigureReturn(Card card)
         {

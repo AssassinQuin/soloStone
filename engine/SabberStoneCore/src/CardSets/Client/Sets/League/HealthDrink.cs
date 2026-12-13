@@ -10,7 +10,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 「健康」饮料（VAC_951，dbf 107923）：「吸血。对一个随从造成 $3 点伤害。（还剩3杯！）」
+    /// “健康”饮品（VAC_951，dbf 107923）：「吸血。对一个随从造成 $3 点伤害。（还剩3杯！）」
     /// 这瓶饮料共三杯：打出去一次就少一杯，剩下的杯数还握在手里——VAC_951t「还剩2杯」和
     /// VAC_951t2「最后一杯」就是同一瓶剩下的杯数。打出的那杯照常进墓地，进手牌的是新一杯的实体；
     /// 手牌满了放不进去，那一杯就没了。最后一杯打完不再补。三张共用同一段行为：

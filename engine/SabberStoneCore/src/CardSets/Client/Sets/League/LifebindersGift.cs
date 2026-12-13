@@ -27,7 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int GrowthEnchantDbfId = 101995;
 
         // 这张选项牌用到的随机池：自然法术，任意职业的都行。EffectContext.PickRandomCard 要求配方、筛选模板和费用绑定都有登记。
-        // 打出抉择牌时引擎交给选项牌效果的来源是母牌（TTN_955），所以取池时按选项牌自己的编号认这张登记。
+        // 打出抉择牌时引擎交给选项牌效果的来源是母牌生命缚誓者的礼物（TTN_955），所以取池时按选项牌自己的编号认这张登记。
         [OfflinePool("TTN_955A", BloomDbfId)]
         internal static PoolRequirement[] BloomPool() =>
             new[] { new PoolRequirement("nature-spell", OfflinePoolDeclarations.NatureSpell(), new[] { "DRUID" }) };
