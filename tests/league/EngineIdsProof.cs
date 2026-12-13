@@ -9,9 +9,10 @@ using System.Text.RegularExpressions;
 // 今天还没有做到：2026-12-13 量的是 1456 处。这是一把闸：只能少，不能多。
 internal static class EngineIdsProof
 {
-    // 2026-12-13 的基线：1181 行里 1456 次。按目录：Actions 630、Loader 482、Model 148、Presentation 72、Tasks 60、
-    // Kettle 34、Config 22、Conditions 3、Effects 5。
-    private const int Baseline = 1456;
+    // 2026-12-13 的基线：1456 次（1181 行）。按目录：Actions 630、Loader 482、Model 148、Presentation 72、Tasks 60、
+    // Kettle 34、Config 22、Conditions 3、Effects 5。同一天少了一处：Model 里的 Card.GetTigerCard（它改的是共享的定义）删掉了，
+    // 猛虎之灵的虎在自己的卡牌定义里带着数值，所以是 1455，Model 147。
+    private const int Baseline = 1455;
 
     // 双引号里的卡牌 ID：SW_075、LOOT_017、CORE_LOE_011、GAME_005，带衍生牌和附魔的后缀（SW_075t、WW_0700p4e1、FP1_030e）。
     private static readonly Regex IdLiteral = new Regex(

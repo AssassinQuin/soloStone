@@ -904,8 +904,14 @@ namespace SabberStoneCore.CardSets.Standard
 					.SetTask(new CustomTask((g, c, s, t, stack) =>
 					{
 						if (c.BoardZone.IsFull) return;
-						Card instance = Card.GetTigerCard(t[GameTag.TAG_LAST_KNOWN_COST_IN_HAND], g.History);
-						Entity.FromCard(in c, in instance, zone: c.BoardZone, creator: in s);
+						// 虎的数值记在它自己的实体上（写法同灌注的魔像），不改共享的定义；并且走引擎的召唤：
+						// 0 费法术召出来的 0/0 当场死掉。以前直接放进战场，0 血的虎一直留在场上（2026-12-13 的 39,060 局里 7 局）。
+						int n = t[GameTag.TAG_LAST_KNOWN_COST_IN_HAND];
+						var tiger = (Minion)Entity.FromCard(in c, Cards.FromId("TRL_309t"),
+							new EntityData { [GameTag.ATK] = n, [GameTag.HEALTH] = n, [GameTag.CREATOR] = s.Id });
+						tiger.AttackDamage = n;
+						tiger.BaseHealth = n;
+						Generic.SummonBlock(g, tiger, -1, (IPlayable)s);
 					}))
 					.SetSource(TriggerSource.FRIENDLY)
 					.GetTrigger())

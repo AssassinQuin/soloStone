@@ -1347,19 +1347,5 @@ namespace SabberStoneCore.Model
 
 			return potion;
 		}
-
-		public static Card GetTigerCard(int value, bool modifyTags)
-		{
-			Card instance = Cards.FromId("TRL_309t");
-			instance.ATK = value;
-			instance.Health = value;
-			if (modifyTags)
-			{
-				instance.Tags[GameTag.ATK] = value;
-				instance.Tags[GameTag.HEALTH] = value;
-			}
-
-			return instance;
-		}
 	}
 }

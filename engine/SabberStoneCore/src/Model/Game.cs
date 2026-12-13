@@ -1527,6 +1527,8 @@ namespace SabberStoneCore.Model
 		public void GraveYard()
 		{
             using var resolution = Resolution.Enter(ResolutionKind.DeathCreation);
+            // 先按血量标：0 血及以下的随从在这一步都算死，不论它怎么到的那里（Actions/DeathCreationRules.cs）。
+            Actions.DeathCreationRules.MarkWounded(this);
             // A later trigger can consume/transform a pending victim before death creation.
             DeadMinions.RemoveAll(minion => minion.Zone != minion.Controller.BoardZone);
             // Retail: damage alone leaves a minion mortally wounded only until this step; one lifted above 0 Health by a heal,
