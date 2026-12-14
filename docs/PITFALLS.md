@@ -984,3 +984,70 @@ For whoever writes the next dynamic workflow here.
   answer "not found" until the server is restarted. The `plugin` index is of code this fork deleted
   and the `hs_game_bot` index holds real match logs: search neither. A first scan can report every file dropped
   with zero chunks; run `update_codebase_scan` again.
+
+## Training the advisor (2026-12-14)
+
+The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samples.cs` (every decision to a file),
+`tools/league/train` (the trainer) and `NeuralPolicy` (plays the exported ONNX). The engine was not touched for it.
+
+- **A loop needs a stop rule that holds when the loop makes no progress.** The Boarlock line's cycle (N'Zoth's Army, then
+  Mastery on the sheep) was bounded by boar deaths: in games where no boar had died yet, the cycle never reached the Sword
+  and the turn ran into the simulator's 300-action cap (404 of 4,100 games, last action `ACTIVATE_OLD_GOD` or a Mastery
+  choice). The greedy fallback beside it activated the Old God whenever the line policy had declined to, because a
+  `PLAY_CARD`-shaped fallback treats an activation as an ordinary action. *Rule:* count a turn's cycles and stop at two
+  when nothing died; an activation the line policy decides is taken out of the fallback's list. Check:
+  `league-boarlock-line-policy` (`FreeCyclesATurn`).
+- **The seed is not the first player.** `GameSpec(deck1, deck2, seed, first)`; a proof that passed its seed as the first
+  player threw `IndexOutOfRangeException` in `Game.StartGame`, and the Release stack pointed at a line in `Game.cs` that
+  had nothing to do with it. `Runner.NewGame` now refuses anything but 1 and 2 and says so; a proof uses `seed % 2 + 1`.
+  Check: `league-neural-policy`.
+- **ONNX Runtime's .NET API has no `Tensor<T>.Create` and no `(T[], bool, params int[])` constructor** (package
+  `Microsoft.ML.OnnxRuntime` 1.32.0, the version the Python side has). `new DenseTensor<T>(array, new[] { 1, rows }, false)`
+  is the one to use: the last argument false means the array is row-major. `session.Run` returns an
+  `IDisposableReadOnlyList` (a `using var`), and a session is created once per model file: the matrix mode builds a policy
+  per game. Check: `league-neural-policy`.
+- **A CHOOSE row had its two cards the wrong way round.** The picked option went into `Card2` and the asking card into
+  `Card`, so a Mastery target and a Discover pick looked the same to the model. *Rule:* `Card` is the option, `Card2` the
+  card that asked. Check: `league-observation` (it builds an observation by hand and reads each row back).
+- **`--vs` names a deck that must also be in `--matrix`.** With the anchor left out the matrix has no pair: the run
+  prints a header and zero rows and exits 0.
+- **The sample file's layout: a decision's 48-byte head and then its rows, decision by decision.** The Python reader
+  first took all the heads of a game and then all the rows, and so did the test's writer: both agreed and both were wrong.
+  A reader is read against a real file: `samples.read` checks that the games end at the file's last byte. Check:
+  `test_train.py` (`test_reads_back_what_the_layout_holds`, and the first real file).
+- **The answer in a sample is the index inside the action rows, not the row of the input.** A cross entropy or an argmax
+  over whole rows compares an index with a row offset, and the agreement looks low for a reason that is not the model's.
+  `Batch.start` carries where each decision's action rows begin. Check: `test_train.py`
+  (`test_the_answer_counts_from_the_action_rows_not_from_the_first_row`).
+- **`import onnxruntime` crashed (access violation in `MSVCP140.dll`) after the machine was rebooted.** The Python here is
+  anaconda's, and its folder carries `MSVCP140.dll` 14.27; a Python process looks for a dependency in its own folder
+  first, and onnxruntime 1.32 needs a newer runtime (System32 has 14.51). *Rule:* `tools/league/train/vc_runtime.py`
+  loads the System32 one by full path, and it is imported before torch: torch loads the old one, and once it is in the
+  process a later request by name gets the old one. Check: `test_train.py` on this host (it crashed with the preload
+  after torch).
+- **`torch.onnx.export` takes a tuple of inputs, not a generator**, and its `dynamo` argument exists only in newer torch
+  (2.2 refuses it): `export` passes it when the signature has it. The legacy exporter needs `onnx` installed, which the
+  system Python lacks: the export tests skip there.
+- **A host command piped into `tail` hid a crash.** `python … | tail -n 60` printed nothing for a segmentation fault and
+  looked like an empty test run. *Rule:* write to a log and read `${PIPESTATUS[0]}`.
+- **A trace is written in the matrix mode only**, and the matrix alternates the first player from its own first game: a
+  single-game replay with `--first` reproduces nothing. Replay the game in the matrix with the pair's two keys and a seed
+  one lower (the trace file's name ends with the first player).
+- **A clone of a looping policy has no "stop" (2026-12-14, the first generation).** The line policy stops its cycle on
+  a count it keeps itself (two free cycles when no boar has died, 30 after), and the observation does not carry that count.
+  The same position was therefore labelled "go" in one game and "stop" in another, the network learned the majority, and
+  401 of its 4,100 games (9.8%) ran a turn past the simulator's 300-action cap, the last action always N'Zoth's
+  activation or a choice inside it. *Rule:* a policy needs a guard (`NeuralPolicy.RepeatLimit`, 24 of one action a turn:
+  after that the games finished, 34.4% against the teacher's 38.0%), and what a rule reads has to be in the observation
+  if the network is to learn it. Check: `league-neural-policy` (`RepeatGuard`).
+- **A seed is one shuffle of each deck.** 25 seeds against 205 opponents are 5,125 games and 25 opening orders of the
+  Boarlock deck. "Every 5th game held out" kept five of those orders: the held-out games reached the Sword in 5%, the
+  other games in 17%, and the value head's Brier on them (0.27) was worse than a constant. *Rule:* read line statistics
+  over all the games, say which seeds a number comes from, and sample by seed when a number has to be trusted.
+- **A relay hid the policy's value.** `RecordingPolicy` asked the `Switchable` relay it wraps for `IValuePolicy.LastValue`;
+  the relay did not implement it, so every sample's value was NaN and "fell back to greedy" read `None`. The relay now
+  forwards the value. Check: `test_train.py` (`test_line_stats_are_one_seats_and_say_who_won`).
+- **Two fits at once on one GPU are slower than the sum of their parts** (an epoch of 606,000 decisions took 412 s beside
+  another fit, 215 s alone). Run them one after the other.
+- **`cat t-*.tsv | wc -l` counts the six header lines too.** Every matrix of this round was reported as 4,106 games; it has
+  4,100 (205 lists times 20) and six per-game tables with a header each. Count rows whose first column is not `key1`.

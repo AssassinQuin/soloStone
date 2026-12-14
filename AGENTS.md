@@ -9,9 +9,14 @@ advisor for the Wild deck 野猪术 (Boarlock): mulligan and play suggestions, t
 
 The current round (owner, 2026-12-09) is simulation: Boarlock against the other main Wild decks, games that finish
 quickly and correctly, and the engine checked against the owner's real match logs. `sim/league` is a small simulator that
-plays deck lists against each other under a greedy or a random policy, and `tools/league/replay_from_log.py` turns the
+plays deck lists against each other under a greedy, a random, the Boarlock line (`line-boarlock`, a scripted teacher) or a
+neural policy, and `tools/league/replay_from_log.py` turns the
 owner's local `Power.log` files into anonymous replay records for checking the engine step by step (the engine-side
 replayer is still being built).
+
+The advisor's pipeline (2026-12-14): `sim/league/Observation.cs` encodes what a player sees, `Samples.cs` writes every
+decision to a sample file, `tools/league/train` fits the policy on those files and exports ONNX, and `NeuralPolicy` plays
+that file in the simulator. What the first generation measures is in the tracker's 2.1 and its section on training.
 
 This fork split from upstream SoloStone on 2026-12-09 and keeps its engine only. The game plugin, the installer and the
 upstream test suites are gone. Upstream's AI is not used: training and advising are designed here. The rules the owner
@@ -28,6 +33,10 @@ you touch the league work, and update the table in 2.1 before you finish; 2.3 is
 - The numbers a commit records (proofs, definitions, tool tests, the gauge's three): `python -I -B tools/league/numbers.py --gauge` prints them; none is copied by hand.
 - Simulator: `dotnet run -c Release --project sim/league/LeagueSim.csproj` plays 20 Boarlock mirror games; the options are
     listed at the top of `sim/league/Program.cs`, the interface is in the tracker's section 6.
+- Trainer: `python -I -B tools/train_league.py fit|evaluate|parity|winloss …` (`tools/league/train`) reads sample files only and
+    never touches the engine. It needs torch, onnx and onnxruntime, which are in a virtual environment under `private/`
+    (never committed) and not in the system Python; its tests are part of the league tools' tests and skip what the Python
+    they run in lacks. Sample files are written by a simulator run without `--fast`, so that they land under `private/`.
 - No SDK on the host: build and run in the container. The root `Dockerfile` builds `solostone-dev`; the run lines are in
   the tracker's 常用命令 table. `bash tools/league/container.sh '<command>'` runs a command in `solostone-dev` with the
   whole repository mounted read-write, so builds, proofs and generated files land on this tree; `--fast` syncs the tree into the container's Linux volume first (3 s) and runs there, which builds, proofs, the simulator and the gauge use (a rebuild with one card's proof is one call of about 20 s); `--head` runs the committed HEAD instead, `--with <file>` adding files of the tree; it takes a lock, one at a
@@ -419,6 +428,41 @@ that covers your task before you start. Step on something new: add it there in t
   `Game.ResumeHeld`; `Actions/TurnStartChoiceRules`). A resume runs after an answer only (`ChooseTask`), and a task of a batch
   runs alone, since one can call `game.ProcessTasks()` itself. A copy maps the event's sender with `Game.CopyOf`: a controller
   is not in `IdEntityDic`. Check: `turn-trigger-batch`, `turn-start-choice`.
+- A policy that loops needs a stop rule that holds when the loop makes no progress: the Boarlock line's cycle is bounded by
+  boar deaths, and in games where no boar had died it spun to the 300-action cap (404 of 4,100 games). Count a turn's
+  cycles and stop at two when nothing died, and take the Old God's activation out of the greedy fallback, which played what
+  the line policy had declined. Check: `league-boarlock-line-policy`.
+- The seed is not the first player: `GameSpec(deck1, deck2, seed, first)`. A proof that passed the seed as the first player
+  crashed in `StartGame` on a line that pointed elsewhere (Release). `Runner.NewGame` refuses anything but 1 and 2; a proof
+  uses `seed % 2 + 1`. Check: `league-neural-policy`.
+- ONNX Runtime's .NET tensors: `Tensor<T>.Create` and the `(T[], bool, params int[])` constructor do not exist;
+  `new DenseTensor<T>(array, new[] { 1, rows }, false)` is row-major (the last argument false), and the run's outputs are an
+  `IDisposableReadOnlyList` (a `using var`). Check: `league-neural-policy`.
+- A CHOOSE row carries the picked option in `Card` and the card that asked in `Card2`; the other way round a model cannot
+  tell a Mastery target from a Discover pick. The proof builds an observation by hand and reads every row back. Check:
+  `league-observation`.
+- `--vs` names a deck that must also be in `--matrix`: with the anchor left out the matrix has no pair and reports nothing
+  wrong.
+- A sample file holds each decision's 48-byte head and then its rows, decision by decision. A reader that takes all the
+  heads first passes a file written by hand from the same misunderstanding and fails on the simulator's: read a real file
+  and check that its games end at the file's last byte (`samples.read`). Check: `test_train.py`.
+- The answer in a sample is the index inside the action rows, not the row of the input: a loss or an argmax over whole rows
+  compares an index with a row offset. `Batch.start` carries where the action rows begin. Check: `test_train.py`.
+- `import onnxruntime` crashes in a Python whose own folder carries an old `MSVCP140.dll` (anaconda's is 14.27): the System32
+  one is loaded by full path before torch is imported (`tools/league/train/vc_runtime.py`). After torch it is too late; the
+  old one is already in the process. Check: `test_train.py` on this host.
+- `torch.onnx.export` takes a tuple of inputs, not a generator, and has its `dynamo` argument only in newer torch: `export`
+  passes it when the signature has it.
+- A host command piped into `tail` hides a crash: `python … | tail` printed nothing for a segmentation fault. Write to a log
+  and read `${PIPESTATUS[0]}`.
+- A clone of a looping policy has no "stop". The line policy's stop rule reads a count of a turn's cycles that the
+  observation does not carry, so the same position was labelled "go" and "stop": the first generation stalled in 401 of
+  4,100 games (a turn over 300 actions, all in N'Zoth's loop). `NeuralPolicy.RepeatLimit` (24 of one action a turn) takes
+  the action away instead. What a stop rule reads goes into the observation, or the guard stays. Check:
+  `league-neural-policy` (`RepeatGuard`).
+- A seed is one shuffle of each deck: 25 seeds against 205 opponents are 5,125 games and 25 opening orders of the
+  Boarlock deck. Every n-th game held out is a handful of shuffles (5 of 25 reached the Sword in 5% of the games, the rest
+  in 17%): read line statistics over all the games and say which seeds a number comes from.
 ## Commits
 
 - Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.
