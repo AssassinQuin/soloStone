@@ -3,12 +3,14 @@
   python -I -B tools/train_league.py fit --samples <目录> --out <模型.onnx> [--extra <目录>] [--epochs 12] [--batch 256]
   python -I -B tools/train_league.py evaluate --model <模型.pt> --samples <目录>
   python -I -B tools/train_league.py parity --model <模型.pt> --dump <模拟器 --dump-model 写的文件>
+  python -I -B tools/train_league.py winloss --run <一轮的目录> --seed <起始种子>
 
   fit        策略头学老师的答案，价值头学这一局的输赢，换牌头学老师留哪几张。--samples 里每第 n 局留出（--holdout），
              只用来量、不学；--extra 是另一批样本（对手座位的），全拿来学。每一轮末在留出的局上量吻合率和 Brier，
              吻合率最高的那一轮存下来：.pt 给训练器，.onnx 给模拟器（NeuralPolicy），.json 是这些数字。
   evaluate   逐个决定比网络挑的和老师标的是不是同一个动作：总体、分阶段；Brier；每个座位的线统计（恩佐斯上场、出剑、激活几次）。
   parity     同一批局面：模拟器里 ONNX Runtime 算出来的，和这里的 torch、onnxruntime 算出来的对拍。
+  winloss    这一轮里野猪术的每一局是怎么赢、怎么输的，按对手的原型分开数（winloss.py）。
 
 答案里的下标是合法清单里的下标，也就是动作段里的第几行，不是整个输入里的第几行：打分和交叉熵都按动作段算。
 torch 和 onnxruntime 不在系统 Python 里，用训练用的虚拟环境。
@@ -30,6 +32,7 @@ import torch
 import torch.nn.functional as F
 
 from . import samples as S
+from . import winloss
 from .model import INPUTS, OUTPUTS, HAND_ROWS, HAND_OFFSET, Net, export
 
 ROWS = 192          # NeuralPolicy.Rows
@@ -352,6 +355,10 @@ def main(argv=None) -> int:
     check.add_argument("--dump", required=True)
     check.add_argument("--device", default="cpu")
     check.set_defaults(work=parity)
+    how = commands.add_parser("winloss", help="how the Boarlock games of a simulator run were won and lost, by archetype")
+    how.add_argument("--run", required=True, help="the run's directory: t-<i>.tsv and shard<i>of6-<seed>-seat<n>.ls1")
+    how.add_argument("--seed", type=int, required=True)
+    how.set_defaults(work=lambda args: winloss.show(args.run, args.seed))
     args = parser.parse_args(argv)
     return args.work(args)
 

@@ -31,6 +31,7 @@ else:
 if torch is not None:
     from league.train import samples as S
     from league.train import train as T
+    from league.train import winloss as W
     from league.train.model import OUTPUTS, Net, export
 
 MISSING = "torch and onnxruntime are not in this Python (the training venv has them)"
@@ -264,6 +265,50 @@ class Learning(LeagueCase):
             model.policy.bias.fill_(1.0)                      # 每个动作行同分：取到的是动作段的第一行，第 8 行
             picked = model(**batch.tensors)[0].argmax(1) - batch.start
         self.assertEqual(picked.tolist(), [0])
+
+
+@unittest.skipIf(torch is None, MISSING)
+class WinAndLoss(LeagueCase):
+    """怎么赢的、怎么输的（winloss.py）：出过剑、恩佐斯上过场、恩佐斯弃掉了，各是每局统计里的第 3、4、7 个。"""
+
+    @staticmethod
+    def stats(sword=0, board=0, discarded=1):
+        return [0, 0, sword, board, 0, 0, discarded, 0]
+
+    def test_a_game_is_named_from_its_three_facts(self):
+        self.assertEqual(W.classify(self.stats(sword=1), True), W.WON_SWORD)
+        self.assertEqual(W.classify(self.stats(board=1), True), W.WON_BOARD)
+        self.assertEqual(W.classify(self.stats(), True), W.WON_EARLY)
+        self.assertEqual(W.classify(self.stats(discarded=0), False), W.LOST_EARLY)
+        self.assertEqual(W.classify(self.stats(), False), W.LOST_SETUP)
+        self.assertEqual(W.classify(self.stats(board=1), False), W.LOST_BOARD)
+        self.assertEqual(W.classify(self.stats(sword=1, board=1), False), W.LOST_SWORD)
+
+    def test_each_shard_table_is_joined_with_its_sample_files_by_seat(self):
+        header = "key1\tkey2\tdeck1\tdeck2\tarchetype1\tarchetype2\tseed\tfirst\twinner\ttied\tfinished\n"
+        rows = ["kb\tk1\tdb69f7397791\ta1b2c3d4e5f6\tBoarlock\tShadow Priest\t1\t1\t1\t0\t1\n",
+                "kb\tk1\tdb69f7397791\ta1b2c3d4e5f6\tBoarlock\tShadow Priest\t2\t2\t2\t0\t1\n",
+                "k2\tkb\t32b40a812217\tdb69f7397791\tMiracle Druid\tBoarlock\t1\t1\t0\t0\t0\n"]
+        (self.tmp_path / "t-0.tsv").write_text(header + "".join(rows), encoding="utf-8")
+        mulligan = dict(hand=3, mine=0, theirs=0, counts=0, actions=0)
+        won_by_sword = dict(winner=1, finished=1, turns=12, stats=[6, 2, 1, 1, 8, 10, 1, 0], decisions=[decision(1, 0, 0, 3, 1, seed=1, **mulligan)])
+        lost_early = dict(winner=2, finished=1, turns=9, stats=[0] * 8, decisions=[decision(1, 0, 0, 3, 1, seed=2, **mulligan)])
+        unfinished = dict(winner=0, finished=0, turns=30, stats=[0] * 8, decisions=[decision(2, 0, 0, 3, 1, seed=3, **mulligan)])
+        write_samples(self.tmp_path / "shard0of6-7-seat1.ls1", VOCAB, "shard0of6-7", [won_by_sword, lost_early])
+        write_samples(self.tmp_path / "shard0of6-7-seat2.ls1", VOCAB, "shard0of6-7", [unfinished])
+        table = W.table(self.tmp_path, 7)
+        self.assertEqual([line[0] for line in table], ["Shadow Priest", "Miracle Druid", "ALL"])
+        priest = dict(zip(["games", "won", *W.KINDS], table[0][1:]))
+        self.assertEqual((priest["games"], priest["won"]), (2, 0.5))
+        self.assertEqual((priest[W.WON_SWORD], priest[W.LOST_EARLY]), (0.5, 0.5))      # 一局靠剑赢了，一局恩佐斯没弃掉就输了
+        druid = dict(zip(["games", "won", *W.KINDS], table[1][1:]))
+        self.assertEqual((druid[W.UNFINISHED], druid["won"]), (1.0, 0.0))
+        self.assertEqual(table[2][1], 3)
+        # 表里多一行、样本里没有：次序对不上了就报错，不静默地少数。
+        with (self.tmp_path / "t-0.tsv").open("a", encoding="utf-8") as handle:
+            handle.write(rows[0])
+        with self.assertRaisesRegex(ValueError, "same order"):
+            W.table(self.tmp_path, 7)
 
 
 @unittest.skipIf(onnx is None or onnxruntime is None, NO_RUNTIME)
