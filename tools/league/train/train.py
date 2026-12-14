@@ -1,0 +1,360 @@
+"""训练器的命令行（只读样本文件，不碰引擎）。入口是 tools/train_league.py：
+
+  python -I -B tools/train_league.py fit --samples <目录> --out <模型.onnx> [--extra <目录>] [--epochs 12] [--batch 256]
+  python -I -B tools/train_league.py evaluate --model <模型.pt> --samples <目录>
+  python -I -B tools/train_league.py parity --model <模型.pt> --dump <模拟器 --dump-model 写的文件>
+
+  fit        策略头学老师的答案，价值头学这一局的输赢，换牌头学老师留哪几张。--samples 里每第 n 局留出（--holdout），
+             只用来量、不学；--extra 是另一批样本（对手座位的），全拿来学。每一轮末在留出的局上量吻合率和 Brier，
+             吻合率最高的那一轮存下来：.pt 给训练器，.onnx 给模拟器（NeuralPolicy），.json 是这些数字。
+  evaluate   逐个决定比网络挑的和老师标的是不是同一个动作：总体、分阶段；Brier；每个座位的线统计（恩佐斯上场、出剑、激活几次）。
+  parity     同一批局面：模拟器里 ONNX Runtime 算出来的，和这里的 torch、onnxruntime 算出来的对拍。
+
+答案里的下标是合法清单里的下标，也就是动作段里的第几行，不是整个输入里的第几行：打分和交叉熵都按动作段算。
+torch 和 onnxruntime 不在系统 Python 里，用训练用的虚拟环境。
+"""
+from __future__ import annotations
+
+from . import vc_runtime  # noqa: F401   必须在 torch 之前：见那个文件的说明
+
+import argparse
+import json
+import math
+import sys
+import time
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from . import samples as S
+from .model import INPUTS, OUTPUTS, HAND_ROWS, HAND_OFFSET, Net, export
+
+ROWS = 192          # NeuralPolicy.Rows
+PHASES = {2: "ordinary", 3: "discard", 4: "feed", 5: "setup", 6: "loop"}
+DEFAULT_WEIGHTS = {1: 1.0, 2: 1.0, 3: 2.0, 4: 2.0, 5: 2.0, 6: 2.0}
+HEADS = ("label", "phase", "mulligan", "hand", "outcome", "has_outcome", "start")
+
+
+class Batch:
+    """一批决定，补到 ROWS 行，已经送到设备上。start 是每个决定的动作段从第几行开始。"""
+
+    def __init__(self, s: S.Samples, kinds: np.ndarray, idx: np.ndarray, device):
+        size = len(idx)
+        card = np.full((size, ROWS), -1, dtype=np.int64)
+        card2 = np.full((size, ROWS), -1, dtype=np.int64)
+        num = np.zeros((size, ROWS, S.WIDTH), dtype=np.float32)
+        kind = np.zeros((size, ROWS), dtype=np.int64)
+        valid = np.zeros((size, ROWS), dtype=np.float32)
+        action = np.zeros((size, ROWS), dtype=np.float32)
+        lengths = s.lengths()
+        for i, d in enumerate(idx):
+            n = min(int(lengths[d]), ROWS)
+            a = s.start[d]
+            card[i, :n] = s.card[a:a + n]
+            card2[i, :n] = s.card2[a:a + n]
+            num[i, :n] = s.num[a:a + n]
+            kind[i, :n] = kinds[a:a + n]
+            valid[i, :n] = 1
+            act = min(int(s.actions[d]), n)
+            if act:
+                action[i, n - act:n] = 1
+        self.tensors = dict(card=torch.from_numpy(card), card2=torch.from_numpy(card2), num=torch.from_numpy(num),
+                            kind=torch.from_numpy(kind), valid=torch.from_numpy(valid), is_action=torch.from_numpy(action))
+        outcome = s.outcome()[idx]
+        self.label = torch.from_numpy(s.label[idx])
+        self.phase = torch.from_numpy(s.phase[idx].astype(np.int64))
+        self.mulligan = torch.from_numpy((s.kind[idx] == 0).astype(np.float32))
+        self.hand = torch.from_numpy(s.hand[idx].astype(np.int64))
+        self.outcome = torch.from_numpy(np.nan_to_num(outcome, nan=0.0))
+        self.has_outcome = torch.from_numpy(np.isfinite(outcome))
+        self.start = torch.from_numpy(s.action_start()[idx].astype(np.int64))
+        self.tensors = {key: value.to(device) for key, value in self.tensors.items()}
+        for name in HEADS:
+            setattr(self, name, getattr(self, name).to(device))
+
+
+def iterate(s: S.Samples, kinds: np.ndarray, idx: np.ndarray, batch: int, device):
+    for at in range(0, len(idx), batch):
+        yield Batch(s, kinds, idx[at:at + batch], device)
+
+
+def usable(s: S.Samples) -> np.ndarray:
+    """能进网络的决定：行数不超过 Rows；换牌的都行，其余的至少要有一个动作。"""
+    return np.nonzero((s.lengths() <= ROWS) & ((s.kind == 0) | (s.actions > 0)))[0]
+
+
+def training_cards(s: S.Samples, idx: np.ndarray) -> torch.Tensor:
+    """要学的那几个决定的行上出现过的卡（card 和 card2）：模型见过哪些卡，只按要学的决定算，留出的局不算。"""
+    chosen = np.zeros(s.decisions, dtype=bool)
+    chosen[idx] = True
+    rows = chosen[np.repeat(np.arange(s.decisions), s.lengths())]
+    return torch.from_numpy(np.concatenate([s.card[rows], s.card2[rows]]).astype(np.int64))
+
+
+def loss_of(model: Net, batch: Batch, weights: torch.Tensor) -> tuple[torch.Tensor, dict]:
+    logits, value, keep, _ = model(**batch.tensors)
+    labelled = batch.label >= 0
+    plain = labelled & (batch.mulligan == 0)
+    scores = F.log_softmax(logits.masked_fill(batch.tensors["is_action"] == 0, -1.0e9), dim=1)
+    chosen = scores.gather(1, (batch.start + batch.label.clamp(min=0)).unsqueeze(1)).squeeze(1)
+    w = weights[batch.phase] * plain
+    policy = (-chosen * w).sum() / w.sum().clamp(min=1)
+    rows = torch.arange(HAND_ROWS, device=keep.device)
+    in_hand = (rows[None, :] < batch.hand[:, None]).float()
+    target = ((batch.label[:, None] >> rows[None, :]) & 1).float() * in_hand
+    mask = in_hand * batch.mulligan[:, None] * labelled[:, None]
+    keep_loss = (F.binary_cross_entropy_with_logits(keep, target, reduction="none") * mask).sum() / mask.sum().clamp(min=1)
+    value_loss = (F.binary_cross_entropy(value, batch.outcome, reduction="none") * batch.has_outcome.float()).sum()
+    value_loss = value_loss / batch.has_outcome.float().sum().clamp(min=1)
+    return policy + 0.5 * keep_loss + 0.5 * value_loss, dict(policy=policy.item(), keep=keep_loss.item(), value=value_loss.item())
+
+
+@torch.no_grad()
+def score(model: Net, s: S.Samples, kinds: np.ndarray, idx: np.ndarray, device, batch: int = 512) -> dict:
+    """吻合率（总体、分阶段）、换牌整手留对的比例、Brier。只在带着答案的普通决定上比动作。"""
+    hit = defaultdict(int)
+    total = defaultdict(int)
+    keep_hit = keep_total = keep_cards = keep_cards_total = 0
+    brier = count = 0.0
+    for part in iterate(s, kinds, idx, batch, device):
+        logits, value, keep, _ = model(**part.tensors)
+        picked = logits.argmax(1) - part.start
+        same = (picked == part.label) & (part.label >= 0)
+        plain = (part.mulligan == 0) & (part.label >= 0)
+        for phase in PHASES:
+            chosen = plain & (part.phase == phase)
+            hit[phase] += int((same & chosen).sum())
+            total[phase] += int(chosen.sum())
+        hit[0] += int((same & plain).sum())
+        total[0] += int(plain.sum())
+        rows = torch.arange(HAND_ROWS, device=keep.device)
+        in_hand = (rows[None, :] < part.hand[:, None]).float()
+        predicted = ((keep > 0).float() * in_hand).long()
+        truth = ((part.label[:, None] >> rows[None, :]) & 1).long() * in_hand.long()
+        mulligan = (part.mulligan == 1) & (part.label >= 0)
+        keep_hit += int(((predicted == truth).all(1) & mulligan).sum())
+        keep_total += int(mulligan.sum())
+        keep_cards += int((((predicted == truth).float() * in_hand) * mulligan[:, None]).sum())
+        keep_cards_total += int((in_hand * mulligan[:, None]).sum())
+        known = part.has_outcome
+        brier += float(((value - part.outcome) ** 2 * known.float()).sum())
+        count += float(known.float().sum())
+    out = {"decisions": total[0], "agreement": hit[0] / total[0] if total[0] else float("nan")}
+    for phase, name in PHASES.items():
+        out[name] = {"agreement": hit[phase] / total[phase] if total[phase] else float("nan"), "decisions": total[phase]}
+    out["mulligan"] = {"exact": keep_hit / keep_total if keep_total else float("nan"),
+                       "per card": keep_cards / keep_cards_total if keep_cards_total else float("nan"), "decisions": keep_total}
+    out["brier"] = brier / count if count else float("nan")
+    return out
+
+
+def seat_games(s: S.Samples, seat: int) -> np.ndarray:
+    """这个座位做过决定的局。"""
+    return np.unique(s.game[s.seat == seat])
+
+
+def line_stats(s: S.Samples, games: np.ndarray, seat: int) -> dict:
+    """一个座位在一些局里的线统计：恩佐斯上过场、出过剑的局各占多少，平均激活几次，第一次激活在第几回合。"""
+    games = np.asarray(games, dtype=np.int64)
+    if len(games) == 0:
+        return {"games": 0}
+    stats = s.stats[games]
+    finished = s.finished[games] == 1
+    mine = np.isin(s.game, games) & (s.seat == seat)
+    # 策略报过胜率的（网络策略）才量：它只在退回贪心时不报。
+    fallback = float(np.isnan(s.value[mine]).mean()) if np.isfinite(s.value[mine]).any() else None
+    return {
+        "games": int(len(games)),
+        "finished": int(finished.sum()),
+        "won": float((s.winner[games][finished] == seat).mean()) if finished.any() else float("nan"),
+        "BE_017 on the board": float((stats[:, 3] == 1).mean()),
+        "saw the sword": float((stats[:, 2] == 1).mean()),
+        "activations per game": float(stats[:, 0].mean()),
+        "first activation turn (games that activated)": float(stats[:, 4][stats[:, 4] > 0].mean()) if (stats[:, 4] > 0).any() else float("nan"),
+        "discarded BE_017": float((stats[:, 6] == 1).mean()),
+        "fell back to greedy": fallback,
+    }
+
+
+def load_model(path: Path, device) -> Net:
+    saved = torch.load(path, map_location=device, weights_only=False)
+    model = Net(saved["vocab"], dim=saved["dim"], heads=saved["heads"], layers=saved["layers"]).to(device)
+    model.load_state_dict(saved["state"])
+    return model.eval()
+
+
+def fit(args) -> int:
+    device = torch.device(args.device)
+    started = time.time()
+    base = sorted(Path(args.samples).glob("*.ls1"))
+    extra = sorted(Path(args.extra).glob("*.ls1")) if args.extra else []
+    s = S.load(base + extra, seats=[int(x) for x in args.seats] if args.seats else None)
+    kinds = s.row_kinds()
+    # 留出的局只从 --samples 里取，均匀撒开；--extra 的局全都学。
+    base_games = np.nonzero(s.source < len(base))[0]
+    hold = base_games[np.arange(len(base_games)) % args.holdout == args.holdout - 1]
+    all_idx = usable(s)
+    in_hold = np.isin(s.game[all_idx], hold)
+    train_idx, hold_idx = all_idx[~in_hold], all_idx[in_hold]
+    print(f"samples: {s.decisions} decisions in {len(s.winner)} games ({len(train_idx)} to train on, {len(hold_idx)} held out of {len(hold)} games,"
+          f" {len(all_idx)} of {s.decisions} fit the network), vocabulary {len(s.vocab)} cards; loaded in {time.time() - started:.1f} s", flush=True)
+    model = Net(len(s.vocab), dim=args.dim, heads=args.heads, layers=args.layers).to(device)
+    model.mark_seen(training_cards(s, train_idx))
+    weights = torch.ones(8, device=device)
+    for phase, weight in args.weights.items():
+        weights[phase] = weight
+    optimiser = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
+    steps = math.ceil(len(train_idx) / args.batch) * args.epochs
+    schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimiser, steps)
+    labelled = float((s.label[train_idx] >= 0).mean())
+    print(f"model: {sum(p.numel() for p in model.parameters()):,} parameters on {device}; {labelled:.1%} of the training decisions carry an answer;"
+          f" {int(model.seen.sum())} cards seen", flush=True)
+    best, best_state, best_epoch = None, None, 0
+    for epoch in range(1, args.epochs + 1):
+        model.train()
+        order = np.random.default_rng(args.seed + epoch).permutation(train_idx)
+        totals, parts = 0.0, defaultdict(float)
+        clock = time.time()
+        step = 0
+        for step, batch in enumerate(iterate(s, kinds, order, args.batch, device), 1):
+            loss, each = loss_of(model, batch, weights)
+            optimiser.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimiser.step()
+            schedule.step()
+            totals += loss.item()
+            for key, value in each.items():
+                parts[key] += value
+        model.eval()
+        result = score(model, s, kinds, hold_idx, device)
+        result["line"] = {f"seat {seat}": line_stats(s, np.intersect1d(hold, seat_games(s, seat)), int(seat)) for seat in np.unique(s.seat)}
+        print(f"epoch {epoch}: loss {totals / max(1, step):.4f}"
+              f" (policy {parts['policy'] / step:.4f}, keep {parts['keep'] / step:.4f}, value {parts['value'] / step:.4f});"
+              f" held out: agreement {result['agreement']:.3f}, mulligan exact {result['mulligan']['exact']:.3f}, brier {result['brier']:.3f};"
+              f" by phase " + " ".join(f"{name} {result[name]['agreement']:.3f}" for name in PHASES.values())
+              + f"; {time.time() - clock:.1f} s", flush=True)
+        if best is None or result["agreement"] > best["agreement"]:
+            best, best_epoch = result, epoch
+            best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
+    model.load_state_dict(best_state)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    torch.save({"state": model.state_dict(), "vocab": len(s.vocab), "dim": args.dim, "heads": args.heads, "layers": args.layers}, out.with_suffix(".pt"))
+    export(model, out, ROWS)
+    summary = {"model": str(out), "samples": str(args.samples), "extra": args.extra, "best epoch": best_epoch, "epochs": args.epochs,
+               "trained on": len(train_idx), "held out": len(hold_idx), "games": len(s.winner), "held-out result": best,
+               "seconds": round(time.time() - started, 1)}
+    out.with_suffix(".json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+    print("RESULT " + json.dumps(summary, ensure_ascii=False))
+    return 0
+
+
+def evaluate(args) -> int:
+    device = torch.device(args.device)
+    s = S.load(sorted(Path(args.samples).glob("*.ls1")), seats=[int(x) for x in args.seats] if args.seats else None)
+    model = load_model(Path(args.model), device)
+    idx = usable(s)
+    result = score(model, s, s.row_kinds(), idx, device)
+    result["decisions that fit the network"] = len(idx) / s.decisions
+    result["line"] = {f"seat {seat}": line_stats(s, seat_games(s, int(seat)), int(seat)) for seat in np.unique(s.seat)}
+    print("RESULT " + json.dumps(result, ensure_ascii=False, indent=1))
+    return 0
+
+
+def parity(args) -> int:
+    """模拟器的输出对 torch 和 onnxruntime：逐个决定比动作行的分、胜率、换牌的分。
+    模拟器那边一行一个 JSON，键是 C# 的写法（Card、Card2、Num、Hand、Mine、Theirs、Counts、Actions、logits、value、keep）。"""
+    import onnxruntime
+
+    device = torch.device(args.device)
+    model = load_model(Path(args.model), device)
+    session = onnxruntime.InferenceSession(str(Path(args.model).with_suffix(".onnx")), providers=["CPUExecutionProvider"])
+    worst = defaultdict(float)
+    records = 0
+    for line in Path(args.dump).read_text(encoding="utf-8").splitlines():
+        if not line.startswith("{"):
+            continue
+        record = json.loads(line)
+        n = S.FIXED_ROWS + record["Hand"] + record["Mine"] + record["Theirs"] + record["Counts"] + record["Actions"]
+        card, card2 = np.full((1, ROWS), -1, dtype=np.int64), np.full((1, ROWS), -1, dtype=np.int64)
+        num = np.zeros((1, ROWS, S.WIDTH), dtype=np.float32)
+        kind = np.zeros((1, ROWS), dtype=np.int64)
+        valid, action = np.zeros((1, ROWS), dtype=np.float32), np.zeros((1, ROWS), dtype=np.float32)
+        card[0, :n] = record["Card"]
+        card2[0, :n] = record["Card2"]
+        num[0, :n] = np.array(record["Num"], dtype=np.float32).reshape(n, S.WIDTH)
+        # 补的空行照模拟器的摆法：没有卡是 -1，种类 0。
+        kind[0, :n] = S.row_kinds(np.arange(n), record["Hand"], record["Mine"], record["Theirs"], record["Counts"])
+        valid[0, :n] = 1
+        action[0, n - record["Actions"]:n] = 1
+        arrays = dict(card=card, card2=card2, num=num, kind=kind, valid=valid, is_action=action)
+        tensors = {key: torch.from_numpy(value) for key, value in arrays.items()}
+        with torch.no_grad():
+            logits, value, keep, unseen = model(**tensors)
+        ort = session.run(list(OUTPUTS), dict(zip(INPUTS, (card, card2, num, kind, valid, action))))
+        torch_logits, torch_keep = logits.numpy()[0], keep.numpy()[0]
+        held = min(record["Hand"], HAND_ROWS)                 # 换牌的分只有手牌那几行有意义
+        if record["Actions"]:
+            worst["logits torch against the simulator"] = max(worst["logits torch against the simulator"],
+                                                              float(np.abs(torch_logits[n - record["Actions"]:n] - record["logits"]).max()))
+        worst["value torch against the simulator"] = max(worst["value torch against the simulator"], abs(float(value) - record["value"]))
+        worst["keep torch against the simulator"] = max(worst["keep torch against the simulator"], float(np.abs(torch_keep[:held] - record["keep"][:held]).max()) if held else 0.0)
+        worst["logits onnx against torch"] = max(worst["logits onnx against torch"], float(np.abs(ort[0][0, :n] - torch_logits[:n]).max()))
+        worst["value onnx against torch"] = max(worst["value onnx against torch"], abs(float(ort[1][0]) - float(value)))
+        worst["keep onnx against torch"] = max(worst["keep onnx against torch"], float(np.abs(ort[2][0] - torch_keep).max()))
+        worst["unseen onnx against torch"] += int(int(ort[3][0]) != int(unseen))
+        records += 1
+    ok = records > 0 and max(value for key, value in worst.items() if "unseen" not in key) < 1e-4 and worst["unseen onnx against torch"] == 0
+    print("RESULT " + json.dumps({"decisions": records, "worst differences": dict(worst), "ok": ok}))
+    return 0 if ok else 1
+
+
+def weights(text: str) -> dict:
+    out = dict(DEFAULT_WEIGHTS)
+    for item in text.split(","):
+        if item.strip():
+            phase, weight = item.split("=")
+            out[int(phase)] = float(weight)
+    return out
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="train the Boarlock advisor's policy from simulator samples")
+    commands = parser.add_subparsers(dest="command", required=True)
+    run = commands.add_parser("fit")
+    run.add_argument("--samples", required=True)
+    run.add_argument("--extra", help="more sample files (the other seats'); every game in them is trained on")
+    run.add_argument("--out", required=True)
+    run.add_argument("--seats", nargs="*", help="only these seats' decisions (1, 2); default both")
+    run.add_argument("--epochs", type=int, default=12)
+    run.add_argument("--batch", type=int, default=256)
+    run.add_argument("--lr", type=float, default=5e-4)
+    run.add_argument("--dim", type=int, default=64)
+    run.add_argument("--heads", type=int, default=4)
+    run.add_argument("--layers", type=int, default=2)
+    run.add_argument("--weights", type=weights, default=dict(DEFAULT_WEIGHTS), help="per-phase weight, e.g. 3=2,6=3")
+    run.add_argument("--holdout", type=int, default=10, help="every n-th game of --samples is held out")
+    run.add_argument("--seed", type=int, default=1)
+    run.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    run.set_defaults(work=fit)
+    look = commands.add_parser("evaluate")
+    look.add_argument("--model", required=True)
+    look.add_argument("--samples", required=True)
+    look.add_argument("--seats", nargs="*")
+    look.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    look.set_defaults(work=evaluate)
+    check = commands.add_parser("parity")
+    check.add_argument("--model", required=True)
+    check.add_argument("--dump", required=True)
+    check.add_argument("--device", default="cpu")
+    check.set_defaults(work=parity)
+    args = parser.parse_args(argv)
+    return args.work(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
