@@ -18,8 +18,8 @@ namespace SabberStoneCore.Actions
         private const GameTag DecisionEcho = (GameTag)(31005);
         internal const GameTag AutomaticDecisionTag = (GameTag)31007;
         public const GameTag PrivateDecisionOfferTag = (GameTag)(31006);
-        // 31008 is live Outcast state; 31009 is reserved for future secret-pick proxies.
-        public static bool IsDecisionInternalTag(GameTag tag) => (int)tag >= 31001 && (int)tag <= 31009
+        // 31008 is live Outcast state; 31009 is reserved for future secret-pick proxies; 31010-31013 are PlayTailRules' held play tail.
+        public static bool IsDecisionInternalTag(GameTag tag) => (int)tag >= 31001 && (int)tag <= 31013
             || InfinityRules.IsInternalTag(tag) || tag == ImbueRules.UndeadPlayedTurn || RepeatRules.IsInternalTag(tag) || TurnQueueRules.IsInternalTag(tag) || AutoPlayRules.IsInternalTag(tag);
         internal static bool IsDecisionRecipe(Controller c) => HasDecisionPlay(c) || HasDecisionSpell(c) || c[AutomaticDecisionTag] != 0 || LocationRules.HasPending(c);
         internal static bool HasDecisionPlay(Controller controller) => controller[DecisionSource] != 0;

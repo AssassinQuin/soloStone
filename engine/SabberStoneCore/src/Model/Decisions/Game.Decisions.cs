@@ -131,6 +131,8 @@ namespace SabberStoneCore.Model
                         Actions.LocationRules.Resume(owner);
                         Actions.RepeatRules.ContinueHeroPower(owner);
                     }
+                    // A plain battlecry's held play tail (Actions/PlayTailRules) finishes once nothing is pending.
+                    Actions.PlayTailRules.Resume(this);
                     // The trigger batch this decision stopped (the start or the end of a turn) goes on; it may stop again.
                     ResumeHeld();
                     // A resumed real effect can summon/destroy before opening its next prompt.

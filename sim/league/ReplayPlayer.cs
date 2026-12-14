@@ -29,6 +29,9 @@ public sealed class ReplayReport
     // StepsClean 是之前的状态对上、这一步也做了的步数，Continued 是记录的步骤走完了。
     public List<string> Mismatches { get; } = new();
     public int StepsClean { get; internal set; }
+    // RedoneSteps 是「这一步之前的状态对不上、回到上一步之前换一条随机数流重做才对上」的步数：这些步不算干净
+    // （TryRetry）。账是：走过的每一步要么干净、要么在 Mismatches 里有一行、要么重做过。
+    public int RedoneSteps { get; internal set; }
     public bool Continued { get; internal set; }
     internal readonly HashSet<string> Noted = new();            // 记过一次的发现（同一条每一步都会再碰见）
     internal readonly HashSet<string> Ignored = new();          // 接着比时照记录补不上的那一项（如奥秘张数）：记过一处之后不再比
@@ -398,9 +401,9 @@ public static class ReplayPlayer
             {
                 // 这一步之前的状态是上一步执行出来的：上一步里有记录罩不住的随机（随机目标、随机弃牌、抽样本）。
                 // 回到上一步之前，换一条随机数流把这一步重做一遍。
-                if ((retry = TryRetry(record, report, snapshots, s - 1, s, null)) != null) { game = retry; continue; }
+                if ((retry = TryRetry(record, report, snapshots, s - 1, s, null)) != null) { report.RedoneSteps++; game = retry; continue; }
                 // 随机救不了：上一步之后要是有牌自己从牌库里出来了（记录里没有牌表），补种进牌库再重做。
-                if ((retry = TryDeckOuts(game, record, report, snapshots, s)) != null) { game = retry; continue; }
+                if ((retry = TryDeckOuts(game, record, report, snapshots, s)) != null) { report.RedoneSteps++; game = retry; continue; }
                 if (!continueOnMismatch)
                 {
                     Fail(report, s, step.Turn, diffs);

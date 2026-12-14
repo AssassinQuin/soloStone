@@ -28,6 +28,14 @@ public static class RecordedGame
         return result;
     }
 
+    /// <summary>在一局摆好的对局上照 <see cref="Play"/> 的写法记一步（做出这个动作并记下它），返回这一步。proof 用它钉记录器的单条规则。</summary>
+    public static StepInfo RecordStep(Game game, PlayerTask task)
+    {
+        var recorder = new Recorder(game, null, false);
+        recorder.RecordStep(task, Runner.Legal(game));
+        return recorder.Record.Steps[0];
+    }
+
     /// <summary>一个正在写的对局：一局的一切中间状态都挂在这上面。</summary>
     private sealed class Recorder
     {
@@ -43,13 +51,13 @@ public static class RecordedGame
             _check = check;
             Record = new ReplayRecord {
                 FormatField = ReplayRecord.Format,
-                Source = new SourceInfo { Session = "solostone", Game = (int)spec.Seed, Start = "1" },
-                FirstPlayer = spec.FirstPlayer,
+                Source = new SourceInfo { Session = "solostone", Game = spec == null ? 0 : (int)spec.Seed, Start = "1" },
+                FirstPlayer = spec?.FirstPlayer ?? 1,
                 LocalPlayer = 1,
                 Players = new Dictionary<string, PlayerInfo>
                 {
-                    ["1"] = new() { Hero = game.Player1.Hero.Card.Id, Power = game.Player1.Hero.HeroPower.Card.Id, Local = true },
-                    ["2"] = new() { Hero = game.Player2.Hero.Card.Id, Power = game.Player2.Hero.HeroPower.Card.Id, Local = false }
+                    ["1"] = new() { Hero = game.Player1.Hero.Card.Id, Power = game.Player1.Hero.HeroPower?.Card.Id, Local = true },
+                    ["2"] = new() { Hero = game.Player2.Hero.Card.Id, Power = game.Player2.Hero.HeroPower?.Card.Id, Local = false }
                 },
                 Mulligan = new Dictionary<string, MulliganInfo>
                 {
@@ -162,7 +170,7 @@ public static class RecordedGame
 
         // 一个决定 = 记录里的一个步骤。state/legal 记执行之前，draws 和 deck_bottom 靠执行前后
         // 的手牌、牌库差算出来。
-        private void RecordStep(PlayerTask task, IReadOnlyList<PlayerTask> legal)
+        internal void RecordStep(PlayerTask task, IReadOnlyList<PlayerTask> legal)
         {
             var handsBefore = HandEntities();
             var decksBefore = DeckEntities();
@@ -178,6 +186,10 @@ public static class RecordedGame
             int frackingPickEntity = task is ChooseTask && PendingChoiceSourceId() == FrackingCardId
                 ? ((ChooseTask)task).Choices[0]
                 : -1;
+            // 这一步挂着的压裂选项（实体号）：没选中的会被销毁。其中「抽到即召唤」的牌（下面 boardDraws 那一段）
+            // 离开的是牌库底那一段，要标 bottom，重演方才不会去牌库顶找它（2026-12-14，league-replay 种子 102：
+            // 候选是 [液力压裂, 小鬼]，重演方报 p2 的牌库里没有填充卡可换成小鬼）。
+            HashSet<int> frackingOfferEntities = frackingPickEntity != -1 ? PendingChoiceEntities() : null;
             // 一般选择里选中的那个实体：它要是这一步里从牌库进的手牌，就是从牌库中间挑走的（诅咒阁楼、
             // 时光之潮这类从牌库里发现），照 RECORD FORMAT 标 "deck"。这类选择的选项是替身（真身在牌库里），
             // 顺着替身的 BoundEntity 链接找回真身；压裂那类的选项本来就是原实体，没有链接。
@@ -267,9 +279,17 @@ public static class RecordedGame
                 var onBoard = new[] { _game.Player1.BoardZone, _game.Player2.BoardZone }
                     .SelectMany(zone => zone.Slots).ToList();
                 var boardDraws = new List<DrawEntry>();
+                var stillInDeck = new HashSet<int>(deckAfter.Select(card => card.Id));
                 foreach (var pair in departed.Where(pair => pair.Value > 0))
-                    foreach (var card in onBoard.Where(card => card.Card.Id == pair.Key).Take(pair.Value))
-                        boardDraws.Add(new DrawEntry(player, pair.Key));
+                {
+                    int recorded = Math.Min(pair.Value, onBoard.Count(card => card.Card.Id == pair.Key));
+                    // 压裂没选中的选项是从牌库底那一段离开的（被销毁）：其中几张就是这个卡牌 ID，就记几条 bottom。
+                    int fromBottom = frackingOfferEntities == null ? 0 : Math.Min(recorded, decksBefore[player].Count(id =>
+                        frackingOfferEntities.Contains(id) && !stillInDeck.Contains(id)
+                        && _game.IdEntityDic.TryGetValue(id, out var gone) && gone.Card.Id == pair.Key));
+                    for (int i = recorded - fromBottom; i > 0; i--) boardDraws.Add(new DrawEntry(player, pair.Key));
+                    for (int i = fromBottom; i > 0; i--) boardDraws.Add(new DrawEntry(player, pair.Key, DrawEntry.Bottom));
+                }
                 step.Draws.InsertRange(0, boardDraws);
             }
             Record.Steps.Add(step);
@@ -284,6 +304,15 @@ public static class RecordedGame
                     var source = _game.IdEntityDic[player.Choice.SourceId];
                     return source.Card.Id;
                 }
+            return null;
+        }
+
+        // 现在挂着的 GENERAL 选择的选项（实体号）；没有挂着的选择时是 null。
+        private HashSet<int> PendingChoiceEntities()
+        {
+            foreach (var player in new[] { _game.Player1, _game.Player2 })
+                if (player.Choice is { ChoiceType: ChoiceType.GENERAL })
+                    return new HashSet<int>(player.Choice.Choices);
             return null;
         }
 

@@ -170,7 +170,9 @@ namespace SabberStoneCore.Actions
 				}
 
                 if (source is Spell && source.Power?.PowerTask is DecisionSpellTask) c[DecisionEcho] = 0;
-                if (HasDecisionPlay(c) || HasDecisionSpell(c))
+                // A held minion tail (PlayTailRules) defers FinishCardPlay the same way a decision play does.
+                if (PlayTailRules.Holds(c)) PlayTailRules.NoteTail(c, echo, playedCost);
+                if (HasDecisionPlay(c) || HasDecisionSpell(c) || PlayTailRules.Holds(c))
                 {
                     if (history && !HasDecisionSpell(c)) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
                     game.CurrentEventData = null;
@@ -181,7 +183,7 @@ namespace SabberStoneCore.Actions
                 return true;
             };
 
-        private static void FinishCardPlay(Controller c, IPlayable source, bool echo, int playedCost = -1)
+        internal static void FinishCardPlay(Controller c, IPlayable source, bool echo, int playedCost = -1)
         {
             PayloadRules.FinishPlay(c, source);
             OutcastRules.EndPrimary(source);
@@ -529,11 +531,14 @@ namespace SabberStoneCore.Actions
 					game.TaskQueue.EndEvent();
 				}
 
+                // A plain battlecry that left a decision pending: the play's tail waits for the answer
+                // (Actions/PlayTailRules; the decision play above has its own gate).
+                if (PlayTailRules.Hold(c, minion, target)) return true;
                 FinishMinionPlay(c, game, minion);
                 return true;
             }
 
-        private static void FinishMinionPlay(Controller c, Game game, Minion minion)
+        internal static void FinishMinionPlay(Controller c, Game game, Minion minion)
         {
                 // Primary power is over (a suspended registered effect parks it for its own resume).
                 OutcastRules.EndPrimary(minion);

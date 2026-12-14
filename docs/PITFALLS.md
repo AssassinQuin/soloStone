@@ -1051,3 +1051,65 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
   another fit, 215 s alone). Run them one after the other.
 - **`cat t-*.tsv | wc -l` counts the six header lines too.** Every matrix of this round was reported as 4,106 games; it has
   4,100 (205 lists times 20) and six per-game tables with a header each. Count rows whose first column is not `key1`.
+
+## Fixing the first generation's problem list (2026-12-14, evening)
+
+Four problems were listed in the tracker (section 3) and fixed; three more were found on the way. No card's behaviour
+was changed: two fixes are in the engine's rules, one in the simulator's greedy policy, one in a tool.
+
+- **A plain battlecry that opens a choice holds the play's tail until the answer.** Big Questline Priest, 6 games:
+  the priest played Chillin' Vol'jin (`VAC_957`), whose battlecry opens a GENERAL choice through `LeagueChoices.PickExisting`,
+  and the game threw "Cannot start a suspendable effect over an existing choice" from `FinishMinionPlay`. A decision
+  battlecry (`DecisionBattlecryTask`) and spells (`BeginDecisionSpell`) already return before the tail and resume after
+  the answer; a plain battlecry went straight on, and among the after-play triggers Seek Guidance's progress recipe
+  (a `SuspendableTask` that opens a Discover) ran over the open choice. *Rule:* `Actions/PlayTailRules.cs` holds the
+  tail (after-play triggers, `FinishCardPlay`) on the controller's tags when the battlecry phase ends with a decision
+  pending and finishes it from the two answer paths; a card file is not touched. The exception now names the recipe and
+  both pending choices, and the `Runner`'s error report adds `Waiting(game)`. Check: `play-tail-choice`.
+- **Destroying Mana Crystals takes the spent part down with them, and `UsedMana` has a floor of 0.** Miracle Druid,
+  seed 1016: Living Mana (`UNG_111`) at 6 crystals with 5 spent removed 6 and the old `UsedMana += amount` recorded -1,
+  so a player with no crystal had one phantom Mana, and the next turn start was reported at -1. The wiki's Living Mana
+  page (downloaded and read on 2026-12-14): the spell touches permanent crystals only and only as many as the board has
+  room for; nothing says the Treants die at the end of a turn, so they stay. Check: `living-mana`.
+- **A stall where both minions keep coming back is the policy's, not the card's.** N'Zoth Rogue, seeds 14 and 17:
+  "the same action 30 times in a row: 2 MINION_ATTACK REV_015 UNG_830". The stall report now prints the named minions:
+  the Dinotamer was a healthy 3/5 and the Revelers were healthy, so no minion at zero health; the attacker's and the
+  defender's entity ids changed at every step. Printed pools: the Reveler's Deathrattle saw `[REV_015, REV_015]`, the
+  only minions left in a deck of 13 cards, and the Warlock's discard pool held one minion, the Dinotamer. Every attack
+  killed both and each side grew a new one, so the cycle of three attacks left the board as it was. The card page's
+  patch list (26.4.0.175913, read on the page): the Deathrattle excludes "this minion", not every Masked Reveler, so the
+  engine was right. *Rule:* read the page before a card is changed for a stall, and give the policy the stop rule:
+  `GreedyPolicy` keeps the shapes of a turn (cards and numbers, not entity ids) and drops the last action when a shape
+  comes back. Check: `league-selfplay` (`RegeneratingStandoffEndsTheAttacks`; without the guard the scenario gives 29
+  hits and the stall, with it 3 and a finished game). The card table's Masked Reveler is 6 mana 4/4: the loop in a real
+  game runs on the 2/2 copies, so the scenario gives its first Reveler the copy enchantment `REV_015t`.
+- **`container.sh --head --with <a tracked file>` listed the file twice, and the next run deleted it from the volume.**
+  A HEAD snapshot then failed with "The name 'LeagueCards.cs' does not exist in the current context" (and later
+  `MaskedReveler.cs`). The cleanup of "files the last list had and this one has not" ran `comm -23` over sorted lists,
+  and a line twice in the first list and once in the second is reported as gone (`printf 'a\0b\0b\0c\0' | sort -z |
+  comm -z -23 - new` prints `b`). *Rule:* both lists are deduplicated (`sort -z -u`) before `comm`. A snapshot damaged
+  this way is rebuilt by removing `/cache/head-<id>` on the volume.
+- **Docker Desktop after a reboot can be up without its socket.** `dockerd` ran in the VM and `/var/run/docker.sock`
+  did not exist; every `docker` call hung, also the ones the container script and the lock wait make. Waiting did not
+  bring it back. *Rule:* end `Docker Desktop.exe` and `com.docker.backend.exe`, `wsl --shutdown`, start Docker Desktop
+  again and wait for `docker info` (minutes); remove the lock directory the stopped run left.
+- **The recorder's rule "a summon-when-drawn card that left the deck is a draw" caught one that Fracking destroyed.**
+  `league-replay`, seed 102: p2's deck held Fracking and an Imp (`CAP_400t2t`); the Imp was an offer, was not picked and
+  was destroyed, an Imp of the same name stood on the board, and the recorder wrote a draw with no tag, so the replayer
+  looked for the Imp on the deck top while the bottom segment was reserved ("no filler left in p2's deck for
+  CAP_400t2t"). *Rule:* an offer that leaves the deck leaves it from the bottom segment and is tagged `bottom`
+  (`RecordedGame.RecordStep`, by entity). `RecordedGame.RecordStep(game, task)` records one step of a prepared game for
+  a proof. Check: `league-replay` (`DestroyedOfferIsNotATopDraw`).
+- **A proof that fails at one check may never reach its later ones.** `league-replay` stopped after the seed-102 replay
+  had failed, so its continue-mode checks had not been running; they failed as soon as seed 102 passed. Two of them were
+  written against one recorded game's path. "The rest of the steps are clean" was `steps - 1`, which holds only when no
+  step had to be redone on another random stream (`TryRetry`, not counted as clean): now every step compared is clean,
+  reported or redone (`ReplayReport.RedoneSteps`). And the unknown-card check took the first untargeted play after a
+  quarter of the game, which in the new game was Hand of Gul'dan (`BT_300`, draws 3): continue mode cannot put the cards
+  a skipped step drew back into the opponent's hand with their costs (its report says so in a note), and 33 lines
+  followed; the check now skips a step that draws. Still open, the owner's call: rebuilding the hand after a skipped
+  draw. *Rule:* when a policy or the engine changes, the games a proof records change with them.
+- **The full suite does not build in the shared tree while another session has half-written cards in it** (here:
+  `TTN_700.cs`, `TSC_645.cs`, new that evening and not this session's). `numbers.py` runs `--fast` and reports
+  `league proofs MISSING` with the build error. *Rule:* the suite and the gauge were run by hand on
+  `container.sh --head --with <this session's own 16 files>`, and the commit names only those files.

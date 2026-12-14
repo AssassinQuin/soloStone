@@ -22,15 +22,18 @@ namespace LeagueSim;
 /// </summary>
 public static class DeckScripting
 {
-    private static readonly string[] FillerCandidates = { "CS2_200", "CS2_042", "CS2_186" };
+    private static readonly string[] FillerCandidates = { "CS2_200", "CS2_186" };
 
-    /// <summary>无部落无文本的 Vanilla 随从当填充卡：没揭过的牌本来就该是“普通的一张”。</summary>
+    /// <summary>无部落无文本的 Vanilla 随从当填充卡：没揭过的牌本来就该是“普通的一张”。
+    /// 有指向战吼的混进来会在重演里偷偷打 3 点（2026-12-14 清单里的火元素，见追踪表问题清单）：
+    /// 条件里再加上“没有文本、没有 PowerTask”，清单自己守自己的约定。</summary>
     public static Card FillerCard()
     {
         foreach (string id in FillerCandidates)
         {
             Card card = Cards.FromId(id);
-            if (card != null && card.Implemented && card.Type == CardType.MINION) return card;
+            if (card != null && card.Implemented && card.Type == CardType.MINION
+                && card.Text == null && card.Power?.PowerTask == null) return card;
         }
         throw new InvalidOperationException("no vanilla filler card available (tried " + string.Join(", ", FillerCandidates) + ")");
     }

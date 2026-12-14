@@ -27,12 +27,61 @@ internal static class LeagueReplayProof
         Corrupt(records);
         ContinueStaysClean(records);
         BottomOffersStayPut();
+        DestroyedOfferIsNotATopDraw();
         clock.Stop();
         Console.WriteLine($"PASS league replay: engine games written as records replay action by action with every"
             + $" step's visible state matching and the winner matching; corrupted records are reported at the right"
             + $" step without throwing; in continue mode one broken step leaves one line and the rest of the steps clean;"
-            + $" a play that names a card of the player's own hand replays through the choice the engine opens after it"
-            + $" ({clock.Elapsed.TotalSeconds:F1} s)");
+            + $" a play that names a card of the player's own hand replays through the choice the engine opens after it;"
+            + $" a summon-when-drawn card that Fracking destroys among its offers is recorded as leaving the deck's bottom,"
+            + $" not as a draw from the top ({clock.Elapsed.TotalSeconds:F1} s)");
+    }
+
+    // 压裂没选中的候选里有一张「抽到即召唤」的牌（严厉判决的小鬼 CAP_400t2t）：它在这一步被销毁，不进手牌。
+    // 记录器按卡牌 ID 把牌库里少的这张记成抽牌；它离开的是牌库底那一段，要带 "bottom"：不带的话重演方会去牌库顶
+    // 找它，而底段的候选是占住的（2026-12-14，种子 102 的内战：候选 [液力压裂, 小鬼]，库里没有填充卡可换）。
+    private static void DestroyedOfferIsNotATopDraw()
+    {
+        const string Imp = "CAP_400t2t";
+        // 记录器开局要读两边的英雄和英雄技能：配好英雄的一局（照 LeagueSelfPlayProof 的术士内战）。
+        var warlock = Cards.FromId("HERO_07");
+        var wisps = Enumerable.Repeat(Cards.FromId(MechanicProof.Wisp), 10).ToList();
+        var game = new Game(new GameConfig {
+            RandomSeed = 1, StartPlayer = 1, Shuffle = false, SkipMulligan = true, Logging = false,
+            FormatType = FormatType.FT_WILD, WildLeague = true,
+            Player1HeroCard = warlock, Player1HeroClass = CardClass.WARLOCK,
+            Player2HeroCard = warlock, Player2HeroClass = CardClass.WARLOCK,
+            Player1Deck = wisps, Player2Deck = wisps.ToList() });
+        game.StartGame();
+        var player = game.Player1;
+        MechanicProof.SetHand(player, RecordedGame.FrackingCardId);
+        // 牌库从底往上：迅猛龙、小鬼、迅猛龙（下标 0 是最底下）。对面场上放一只同名的小鬼：记录器靠它认出「抽到即召唤」。
+        foreach (var card in player.DeckZone.ToArray()) player.SetasideZone.Add(player.DeckZone.Remove(card));
+        foreach (string id in new[] { MechanicProof.Raptor, Imp, MechanicProof.Raptor })
+            Entity.FromCard(player, Cards.FromId(id), new EntityData { [GameTag.ZONE] = (int)Zone.DECK }, player.DeckZone);
+        LeagueCardsProof.Summon(game.Player2, Imp);
+        game.DeathProcessingAndAuraUpdate();
+        MechanicProof.Mana(player, 10);
+        var deck = player.DeckZone.Select(card => card.Card.Id).ToList();
+        Check(deck.SequenceEqual(new[] { MechanicProof.Raptor, Imp, MechanicProof.Raptor }),
+            $"the deck holds Raptor, Imp, Raptor from the bottom: [{string.Join(", ", deck)}]");
+
+        var play = Runner.Legal(game).First(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD
+            && task.Source.Card.Id == RecordedGame.FrackingCardId);
+        var playStep = RecordedGame.RecordStep(game, play);
+        Check(playStep.DeckBottom != null && playStep.DeckBottom["1"].SequenceEqual(new[] { MechanicProof.Raptor, Imp, MechanicProof.Raptor }),
+            $"the Fracking step records the three offers of the deck's bottom: [{string.Join(", ", playStep.DeckBottom?["1"] ?? new List<string>())}]");
+
+        int raptor = player.Choice.Choices.First(id => game.IdEntityDic[id].Card.Id == MechanicProof.Raptor);
+        var pick = Runner.Legal(game).OfType<ChooseTask>().First(task => task.Choices[0] == raptor);
+        var choiceStep = RecordedGame.RecordStep(game, pick);
+        Check(player.HandZone.Count(card => card.Card.Id == MechanicProof.Raptor) == 1 && player.DeckZone.Count == 0,
+            $"the picked Raptor is drawn and the other two offers are destroyed: hand {string.Join(", ", player.HandZone.Select(card => card.Card.Id))},"
+            + $" deck {player.DeckZone.Count}");
+        Check(choiceStep.DrawsOf(1).Any(draw => draw.Card == Imp && draw.Tag == DrawEntry.Bottom)
+                && !choiceStep.DrawsOf(1).Any(draw => draw.Card == Imp && draw.Tag == null),
+            $"the destroyed Imp is recorded as leaving from the bottom, not as a draw from the top:"
+            + $" [{string.Join("; ", choiceStep.Draws.Select(draw => $"p{draw.Player} {draw.Card} {draw.Tag ?? "-"}"))}]");
     }
 
     // 写记录的几局：野猪术内战贪心、贪心对随机，先手各占一半；有一局主动换掉一张起手牌，
@@ -202,13 +251,17 @@ internal static class LeagueReplayProof
     }
 
     // 第一个出牌的步骤（手牌里打出来、不带目标、后面一步不是答选择），从四分之一处找起，后面至少留三步。
+    // 挑一步换成引擎没有的卡：四分之一之后第一张不带目标、后面不跟选择、也不抽牌的出牌。抽牌的那一步不挑：
+    // 跳过它之后重演器补不回对手手里抽上来的那几张和它们的费用（接着比模式的已知局限，报告里有一条 note），
+    // 后面会连锁对不上（2026-12-14：贪心策略加了循环保护之后这一步轮到古尔丹之手 BT_300，抽 3 张，报了 33 行）。
+    // 这一项验的是「跳过一步之后其余各步照记录的状态接着比」，抽牌那一步补不回来的事另外记在追踪表里。
     private static int FirstPlay(ReplayRecord record)
     {
         for (int i = record.Steps.Count / 4; i < record.Steps.Count - 3; i++)
         {
             var step = record.Steps[i];
             if (step.Kind != "option" || step.Block != "PLAY" || step.Source?.Zone != "HAND" || step.Target != null
-                || record.Steps[i + 1].Kind == "choice") continue;
+                || record.Steps[i + 1].Kind == "choice" || step.DrawsOf(step.Actor).Any()) continue;
             return i;
         }
         return -1;
@@ -235,7 +288,12 @@ internal static class LeagueReplayProof
         Check(report.Mismatches.Count == 1, $"{what}: expected exactly one line, got {report.Mismatches.Count}: {lines}");
         Check(report.FirstMismatchStep == from || report.FirstMismatchStep == from + 1,
             $"{what}: the line is at step {report.FirstMismatchStep + 1}, expected {from + 1} or {from + 2}: {lines}");
-        Check(report.StepsClean == broken.Steps.Count - 1, $"{what}: {report.StepsClean} of {broken.Steps.Count} steps clean: {lines}");
+        // 走过的每一步要么干净、要么就是报的那一行、要么换随机数流重做过（重做的不算干净，ReplayReport.RedoneSteps）。
+        // 写死「步数减一都干净」的前提是录出来的这局没有要重做的步，牌路一变就不成立（2026-12-14：贪心策略加了循环保护
+        // 之后，种子 101 的局多了一步重做，105 步干净变成了 104）。
+        Check(report.StepsCompared == broken.Steps.Count
+                && report.StepsClean == report.StepsCompared - report.Mismatches.Count - report.RedoneSteps,
+            $"{what}: {report.StepsClean} of {broken.Steps.Count} steps clean, {report.Mismatches.Count} line(s), {report.RedoneSteps} redone: {lines}");
         Check(report.Mismatches.All(line => !line.StartsWith("winner")), $"{what}: the winner no longer matches: {report.WinnerLine}");
         return report;
     }

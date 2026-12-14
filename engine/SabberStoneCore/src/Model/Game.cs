@@ -707,6 +707,8 @@ namespace SabberStoneCore.Model
             SettleTerminalState();
             // A decision play that waited for the choice its own run left open goes on once that choice is answered.
             Actions.Generic.ResumeAfterChoice(this);
+            // A plain battlecry's held play tail (Actions/PlayTailRules) likewise finishes once nothing is pending.
+            Actions.PlayTailRules.Resume(this);
             // An answer given as a player task (an old-style choice): the trigger batch it stopped goes on, and with it the
             // start or the end of the turn that was waiting for it (Actions.TurnStartChoiceRules). No-op otherwise.
             if (gameTask is ChooseTask)

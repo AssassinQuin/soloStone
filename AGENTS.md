@@ -62,6 +62,12 @@ you touch the league work, and update the table in 2.1 before you finish; 2.3 is
   with `[LeagueCard("ID", dbfId, Version = "<fp>", Corrected = …)]` on `static void Configure(Card)`, and its proof in
   `tests/league/Cards/<ID>.cs` (`card-<ID>`). `Version` is the row's `fp`; `league-versions` lists the files whose
   fingerprint is stale. A corrected card (one in `wild-patch.json`) sets `Corrected = true`.
+- From 2026-12-14 (the owner's rule) a change to an existing card's behaviour is made on the card in the standard form:
+  its own file with `[LeagueCard("ID", dbfId, Version = "<fp>", Corrected = ...)]` and its own proof
+  `tests/league/Cards/<ID>.cs`. An old registration (`LeagueCards.cs`, a multi-card class file, an upstream
+  `*CardsGen.cs`) is not patched in place. An engine-level fault is fixed in `Actions/<Mechanic>Rules.cs` with a proof
+  and no card file changes. The split of the fingerprint into a behaviour one and a numbers one is decided (tracker
+  section 9) and not built.
 - A minion's Spellburst is `Trigger = SpellburstRules.Trigger(task)` (`Actions/SpellburstRules.cs`); the rules it encodes
   and where the engine already provides them are in that file's comment. "After you cast a spell" fires for spells played
   from hand only, which is the retail rule.
@@ -461,6 +467,30 @@ that covers your task before you start. Step on something new: add it there in t
   the action away instead. What a stop rule reads goes into the observation, or the guard stays. Check:
   `league-neural-policy` (`RepeatGuard`).
 - A seed is one shuffle of each deck: 25 seeds against 205 opponents are 5,125 games and 25 opening orders of the
+- A plain battlecry that opens a choice holds the play's tail until the answer (`Actions/PlayTailRules.cs`): a decision
+  battlecry and a spell already had that gate, `LeagueChoices.PickExisting` from a plain one did not, and the after-play
+  triggers ran a recipe over the open choice ("Cannot start a suspendable effect over an existing choice", which now
+  names the recipe and both choices; a crash report also prints what is pending). Check: `play-tail-choice`.
+- Destroying Mana Crystals takes the spent part down with them and `UsedMana` has a floor of 0
+  (`Generic.ChangeManaCrystal`): Living Mana at 6 crystals with 5 spent recorded -1 and gave one phantom Mana.
+  Check: `living-mana`.
+- A stall where both minions keep coming back is the policy's, not the card's: read the card page's patch list before a
+  card is changed for a stall (Masked Reveler 26.4.0.175913, "not this minion"), print the pool the Deathrattle draws
+  from, and give the policy the stop rule (`GreedyPolicy`: a shape of this turn seen again drops the last action). The
+  card table's Reveler is 6 mana 4/4; the loop runs on its 2/2 copies. Check: `league-selfplay`.
+- `container.sh --head --with <a tracked file>` listed the file twice, and the next run's cleanup deleted it from the
+  volume ("The name 'X' does not exist" on a HEAD snapshot): the two lists are deduplicated before `comm`.
+- The recorder's "a summon-when-drawn card that left the deck is a draw" rule caught an Imp that Fracking destroyed: an
+  offer leaves the deck from the bottom segment and is tagged `bottom`. Check: `league-replay`.
+- A proof that fails at one check may never reach its later ones: `league-replay`'s continue-mode checks were written
+  against one recorded game and held only until a policy change gave the game another path. Every step compared is now
+  clean, reported or redone (`ReplayReport.RedoneSteps`); the unknown-card check skips a step that draws, because
+  continue mode cannot rebuild the hand after it (open, the owner's call).
+- When every docker call hangs after a reboot, Docker Desktop is up without its socket: end `Docker Desktop.exe` and
+  `com.docker.backend.exe`, `wsl --shutdown`, start it again, and remove the lock directory the stopped run left.
+- While another session has half-written cards in the shared tree the suite does not build there and `numbers.py`
+  reports `league proofs MISSING`: run the suite and the gauge by hand on `container.sh --head --with <your own files>`
+  and commit only your own files.
   Boarlock deck. Every n-th game held out is a handful of shuffles (5 of 25 reached the Sword in 5% of the games, the rest
   in 17%): read line statistics over all the games and say which seeds a number comes from.
 ## Commits

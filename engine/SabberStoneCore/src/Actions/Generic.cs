@@ -88,12 +88,17 @@ namespace SabberStoneCore.Actions
 				{
 					c.Game.Log(LogLevel.INFO, BlockType.PLAY, "ChangeManaCrystal", !c.Game.Logging ? "" : $"{c.Name} is back to minimum of 0 mana crystals.");
 					c.BaseMana = 0;
+					if (!fill) c.UsedMana = Math.Max(0, c.UsedMana + amount);
 				}
 				else
 				{
 					c.BaseMana = total;
+					// 拆掉的空水晶里含着花掉的部分：UsedMana 跟着降，但底是 0。不设底的话，活体法力（UNG_111）
+					// 在 6 水晶、本回合已花 5 时拆 6 颗，UsedMana 记成 −1，剩法力凭空多出 1（0 水晶还能出 1 费的牌；
+					// 2026-12-14 奇迹德对局，追踪表问题清单）。临时法力（幸运币、激活）不在这笔账里，照 wiki 的
+					// Living Mana 页（2026-12-14 下载原页读过）：效果只动永久水晶，临时法力剩下多少还是多少。
 					if (!fill)
-						c.UsedMana += amount;
+						c.UsedMana = Math.Max(0, c.UsedMana + amount);
 				}
 				c.Game.Facts.BaseManaChanged(c,baseMana);
 

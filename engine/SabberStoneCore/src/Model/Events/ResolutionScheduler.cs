@@ -141,13 +141,22 @@ namespace SabberStoneCore.Model.Events
             };
         }
 
+        private static string DescribeChoice(Game game, Choice choice)
+        {
+            if (choice == null) return "-";
+            string src = game.IdEntityDic.TryGetValue(choice.SourceId, out var entity)
+                ? entity.Card.Id : "entity " + choice.SourceId;
+            return $"{choice.ChoiceType} src={src}, {choice.Choices.Count} 张";
+        }
+
         internal TaskState RunEffect(Game game, string recipeKey, Controller controller, IEntity source, IPlayable target, TaskStack stack)
         {
             if (_effects != null && _effects.Count != 0)
                 throw new InvalidOperationException("An effect is already running or suspended; nest recipes as explicit steps.");
             EffectFrameRecipes.Resolve(recipeKey);
             if (game.Player1.Choice != null || game.Player2.Choice != null)
-                throw new InvalidOperationException("Cannot start a suspendable effect over an existing choice.");
+                throw new InvalidOperationException("Cannot start a suspendable effect over an existing choice."
+                    + $" (starting {recipeKey}; P1 {DescribeChoice(game, game.Player1.Choice)}; P2 {DescribeChoice(game, game.Player2.Choice)})");
             if (_effects == null) _effects = new List<EffectFrame>();
             _effects.Add(new EffectFrame(recipeKey, controller, source, target, stack));
             return ContinueEffect(game);

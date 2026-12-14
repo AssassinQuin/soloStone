@@ -27,13 +27,15 @@ internal static class LeagueSelfPlayProof
         GhostMinionIsReported();
         DyingMinionMidEffectIsNotReported();
         RepeatedActionIsReported();
+        RegeneratingStandoffEndsTheAttacks();
         DeckBuildingCardCarriesItsSideboard();
         Console.WriteLine("PASS league selfplay: the Boarlock deck enters a league game whole, with a behaviour for all 30 cards;"
             + " mirror games finish with the invariants holding and every card played; a seed replays to the same game;"
             + " the greedy policy stops replaying a spell that changes nothing, and plays a card that comes back to the hand"
             + " three times a turn at most; a minion at zero health that the engine does not treat as dead"
             + " is reported while it is still on the board, and one that waits for the rest of an effect is not;"
-            + " the same action thirty times in a row is reported as a stall;"
+            + " the same action thirty times in a row is reported as a stall; in a standoff where both minions keep"
+            + " coming back the greedy policy stops after one turn of the cycle and the game finishes;"
             + " a deck list with a deck-building card carries the sideboard the meta file records");
     }
 
@@ -189,6 +191,48 @@ internal static class LeagueSelfPlayProof
         Check(!result.Finished && result.Actions == Runner.MaxRepeats
                 && result.Error.Contains($"{Runner.MaxRepeats} times in a row") && result.Error.Contains("AV_285"),
             $"a repeated action is reported as soon as it repeats: {result.Actions} actions, {result.Error}");
+    }
+
+    // 循环保护（2026-12-14 第一代对 N'Zoth Rogue 两副牌表，种子 14 和 17：第 19 回合同一个攻击三十次，对局没打完）。
+    // 盗贼的假面狂欢者（REV_015）带突袭，亡语召唤牌库里一个随从的 2/2 复制；牌库里剩下的随从只有假面狂欢者时，
+    // 复制出来的还是它。对面的恐龙统领（UNG_830）5 攻，亡语召回这局弃掉的随机一个随从；弃掉的随从只有它时，每次都回到场上。
+    // 贪心策略让狂欢者撞统领：两边都死、各自又生出一张新的，统领还是满血，三步一循环，什么都没推进。
+    // 卡页的补丁记录（26.4.0.175913，2026-12-14 下载原页读过）：亡语排除的只是死去的那一个实体
+    // （"check for 'not Masked Reveler' instead of 'not this minion'"），牌库里另一张假面狂欢者是合法的对象，
+    // 所以这是对局真实的样子，该停手的是策略：一回合里到过的局面又回来了，上一次做的动作这一回合不再做。
+    private static void RegeneratingStandoffEndsTheAttacks()
+    {
+        var game = new Game(new GameConfig {
+            RandomSeed = 1, StartPlayer = 2, Shuffle = false, SkipMulligan = true, Logging = false,
+            FormatType = FormatType.FT_WILD, WildLeague = true,
+            Player1HeroCard = Cards.FromId("HERO_07"), Player1HeroClass = CardClass.WARLOCK,
+            Player2HeroCard = Cards.FromId("HERO_03"), Player2HeroClass = CardClass.ROGUE,
+            Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_168"), 10).ToList(),
+            Player2Deck = Enumerable.Repeat(Cards.FromId("REV_015"), 10).ToList() });
+        game.StartGame();
+        var rogue = game.Player2;
+        var dino = LeagueCardsProof.Summon(game.Player1, "UNG_830");
+        game.Player1.DiscardedEntities.Add(dino.Id);      // 这局弃掉的随从只有它：亡语每次都只能召回它
+        var reveler = LeagueCardsProof.Summon(rogue, "REV_015");
+        // 卡表现在这张是 6 费 4/4；实战里循环的是亡语复制出来的 2/2，这里照它的身材摆（同一张复制附魔 REV_015t）。
+        Generic.AddEnchantmentBlock(game, Cards.FromId("REV_015t"), reveler, reveler);
+        var legal = Runner.Legal(game);
+        Check(ReferenceEquals(game.CurrentPlayer, rogue) && reveler.AttackDamage == 2 && reveler.Health == 2 && reveler.AttackableByRush
+                && legal.Any(task => task.PlayerTaskType == PlayerTaskType.MINION_ATTACK && task.Target == dino)
+                && !legal.Any(task => task.PlayerTaskType == PlayerTaskType.MINION_ATTACK && task.Target == game.Player1.Hero),
+            $"on its entry turn the 2/2 Reveler, with Rush, may attack the Dinotamer and not the hero:"
+            + $" {reveler.AttackDamage}/{reveler.Health}, rush {reveler.AttackableByRush}");
+
+        // 盗贼第一回合：狂欢者撞统领三次是一个循环（5/5 → 3/5 → 1/5 → 死了回到 5/5），之后不再撞，回合结束，整局打得完。
+        int hits = 0, turn = game.Turn;
+        var result = Runner.Play(game, new GreedyPolicy(1), new GreedyPolicy(2), (g, task, step) =>
+        {
+            if (g.Turn == turn && task.PlayerTaskType == PlayerTaskType.MINION_ATTACK
+                && task.Source?.Card.Id == "REV_015" && task.Target is Minion defender && defender.Card.Id == "UNG_830") hits++;
+        }, check: true);
+        Check(hits == 3 && result.Finished,
+            $"the Reveler hits the Dinotamer {hits} times on the Rogue's first turn (one turn of the cycle),"
+            + $" then the game finishes: {(result.Finished ? "finished" : "NOT FINISHED: " + result.Error)}, {result.Turns} turns");
     }
 
     // 牌表从环境统计文件进一局联赛对局：两边各 30 张，每张都有行为，费用和文件里的一样（校正卡看的是联赛对局里那一版）。

@@ -100,9 +100,16 @@ public static class Runner
     public static string Waiting(Game game)
     {
         var decisions = game.GetPendingDecisions().Select(d => $"{(d.ControllerId == game.Player1.Id ? 1 : 2)}:{d.Kind}({d.Options.Count})");
-        string ChoiceOf(Controller player) => player.Choice == null ? "-" : player.Choice.ChoiceType.ToString();
+        string ChoiceOf(Controller player) => player.Choice == null ? "-"
+            : $"{player.Choice.ChoiceType}(src={SourceCard(game, player.Choice.SourceId)}, {player.Choice.Choices.Count} 张)";
         return $"step {game.Step}, suspended effect {game.Resolution.HasSuspendedEffect}, decisions [{string.Join(", ", decisions)}],"
             + $" choices {ChoiceOf(game.Player1)}/{ChoiceOf(game.Player2)}";
+    }
+
+    private static string SourceCard(Game game, int entityId)
+    {
+        try { return game.IdEntityDic[entityId].Card.Id; }
+        catch { return "entity " + entityId; }
     }
 
     /// <summary>
@@ -162,7 +169,7 @@ public static class Runner
                 // （2026-12-12 恶魔猎手、中立三两批的冒烟局各自卡了三百多个动作才报，还得二分牌表才知道是哪个动作）。
                 repeats = done == lastAction ? repeats + 1 : 1;
                 lastAction = done;
-                if (repeats >= MaxRepeats) { stalled = $"turn {game.Turn}: the same action {repeats} times in a row: {done}"; break; }
+                if (repeats >= MaxRepeats) { stalled = $"turn {game.Turn}: the same action {repeats} times in a row: {done}" + AttackState(game, done); break; }
                 if (check)
                 {
                     var problems = Invariants.Check(game);
@@ -178,9 +185,13 @@ public static class Runner
             // 引擎里最靠上的几帧一并给出，文件和行号来自构建出来的符号。
             var frames = (error.StackTrace ?? "").Split('\n')
                 .Select(line => line.Trim()).Where(line => line.Contains(".cs:")).Take(6).ToList();
+            string waiting;
+            try { waiting = Waiting(game); }
+            catch { waiting = "（崩得太深，挂起状态读不出来）"; }
             return new GameResult {
                 Turns = game.Turn, Actions = step,
                 Error = $"{error.GetType().Name}: {error.Message} (turn {game.Turn}, action {step + 1}: {doing ?? "before the first action"})"
+                    + "\n    " + waiting
                     + (frames.Count == 0 ? "" : "\n    " + string.Join("\n    ", frames))
             };
         }
@@ -192,6 +203,24 @@ public static class Runner
             Hero1Health = game.Player1.Hero.Health, Hero2Health = game.Player2.Hero.Health,
             Error = stalled
         };
+    }
+
+    /// <summary>空转的是一次攻击时，把攻击方、被打方的现场写出来（0 血不死的「僵尸」是这类空转最常见的原因，
+    /// 2026-12-14 假面狂欢者打恐龙统领的空转就是这样定的）。</summary>
+    private static string AttackState(Game game, string done)
+    {
+        var parts = done.Split(' ');
+        if (parts.Length < 4 || parts[1] != "MINION_ATTACK") return "";
+        string State(Minion m) => m == null ? "-"
+            : $"{m.Card.Id} a{m.AttackDamage} h{m.Health}/{m.BaseHealth} dmg{m.Damage} tbd={m.ToBeDestroyed} zone={m.Zone.Type}"
+            + $" dormant={m[GameTag.DORMANT]} untouch={m[GameTag.UNTOUCHABLE]}";
+        var ids = new[] { parts[2], parts[3] };
+        var named = game.Player1.BoardZone.Concat(game.Player2.BoardZone)
+            .Where(m => ids.Contains(m.Card.Id)).Select(State).ToList();
+        string waiting;
+        try { waiting = Waiting(game); }
+        catch { waiting = "（崩得太深，挂起状态读不出来）"; }
+        return "\n    " + string.Join("; ", named) + "\n    " + waiting;
     }
 
     /// <summary>一个动作的身份：谁的、哪一种、哪张牌或哪个随从、打谁；是一个选择（CHOOSE）时，最后多写选中的是哪几张牌

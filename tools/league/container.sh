@@ -128,8 +128,10 @@ else
   xargs -0 -r touch < .sync/list.new
 fi
 # 上次有、这次没有的文件从卷上去掉，免得还在被编译（工作树里删了，或者 HEAD 里删了）。
+# 两份清单先去重：--head --with 一个 HEAD 里也有的文件（改过还没提交的），清单里它出现两次，comm 会把多出来的那一份
+# 当成「没了」而从卷上删掉，下一次构建就报这个文件不存在（2026-12-14 两次：LeagueCards.cs、MaskedReveler.cs）。
 if [[ -f .sync/list ]]; then
-  LC_ALL=C comm -z -23 <(LC_ALL=C sort -z .sync/list) <(LC_ALL=C sort -z .sync/list.new) | xargs -0 -r rm -f --
+  LC_ALL=C comm -z -23 <(LC_ALL=C sort -z -u .sync/list) <(LC_ALL=C sort -z -u .sync/list.new) | xargs -0 -r rm -f --
 fi
 mv .sync/list.new .sync/list
 [[ ! -e .sync/hostnow.new ]] || mv .sync/hostnow.new .sync/hostnow

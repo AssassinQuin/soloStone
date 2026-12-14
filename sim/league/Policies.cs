@@ -62,6 +62,9 @@ public sealed class RandomPolicy : IPolicy
 /// （2026-12-12 扫描术士牌表，种子 270：AV_285 连打了三百多次）。
 /// 回手的牌：打出去又回到手里的牌（无穷香蕉）每打一次目标都变大一点，空转保护拦不住它，它不花法力时也停不下来
 /// （2026-12-13 整张矩阵，第 25 回合同一个动作三十次）。一回合里最多打 <see cref="RepeatablePlays"/> 次，之后当它空闲。
+/// 循环保护：一回合里到过的局面又回来了（按卡牌和数值认，不按实体号：死了又生出一张新的，样子不变），
+/// 说明从上一次到这里什么都没推进，上一次做的那个动作这一回合里不再做（2026-12-14 第一代对 N'Zoth Rogue，种子 14 和 17：
+/// 盗贼的假面狂欢者撞野猪术的恐龙统领，两边死了各自又生出一张新的，统领还是满血，同一个攻击三十次，对局没打完）。
 /// </summary>
 public sealed class GreedyPolicy : IPolicy
 {
@@ -69,12 +72,13 @@ public sealed class GreedyPolicy : IPolicy
     public const int RepeatablePlays = 3;
 
     private readonly Random _random;
-    private readonly HashSet<string> _idle = new HashSet<string>();   // 这一回合里打出后什么都没变的牌
+    private readonly HashSet<string> _idle = new HashSet<string>();   // 这一回合里打出后什么都没变的牌，和转了一圈的动作
     private readonly Dictionary<string, int> _repeated = new Dictionary<string, int>();   // 这一回合里回手的牌打了几次
+    private readonly HashSet<string> _shapes = new HashSet<string>();   // 这一回合里到过的局面
     private Game _lastGame;
     private int _turn = -1;
     private Controller _lastPlayer;
-    private string _lastCard, _lastState;
+    private string _lastCard, _lastState, _lastAct;
     private int _lastCopies;   // 上一次出牌前出牌的人手里同名的牌有几张
     public string Name => "greedy";
 
@@ -86,7 +90,7 @@ public sealed class GreedyPolicy : IPolicy
         if (!ReferenceEquals(game, _lastGame) || game.Turn != _turn)
         {
             _lastGame = game; _turn = game.Turn;
-            _idle.Clear(); _repeated.Clear(); _lastCard = null;
+            _idle.Clear(); _repeated.Clear(); _lastCard = null; _shapes.Clear(); _lastAct = null;
         }
         else if (_lastCard != null && ReferenceEquals(player, _lastPlayer))
         {
@@ -95,6 +99,9 @@ public sealed class GreedyPolicy : IPolicy
             else if (player.HandZone.Count(card => card.Card.Id == _lastCard) >= _lastCopies)
                 _repeated[_lastCard] = (_repeated.TryGetValue(_lastCard, out int times) ? times : 0) + 1;   // 打出去又回到手里
         }
+        // 这一回合里到过的局面又回来了：上一次做的动作记进空转。回答选择不算动作（它记的是开出这个选择的那个动作）。
+        if (!_shapes.Add(Shape(player)) && _lastAct != null && ReferenceEquals(player, _lastPlayer))
+            _idle.Add(_lastAct);
 
         PlayerTask best = null;
         double bestScore = double.NegativeInfinity;
@@ -111,6 +118,7 @@ public sealed class GreedyPolicy : IPolicy
         _lastCard = best != null && best.PlayerTaskType == PlayerTaskType.PLAY_CARD ? best.Source?.Card.Id : null;
         _lastCopies = _lastCard == null ? 0 : player.HandZone.Count(card => card.Card.Id == _lastCard);
         _lastState = state;
+        if (best != null && best.PlayerTaskType != PlayerTaskType.CHOOSE) _lastAct = Act(best);
         return best;
     }
 
@@ -132,6 +140,48 @@ public sealed class GreedyPolicy : IPolicy
         return text.ToString();
     }
 
+    /// <summary>循环保护认的局面：范围同 <see cref="Seen"/>，但随从按卡牌 ID、位置、数值、这回合攻击过几次、圣盾认，不按实体号；
+    /// 自己手牌里的牌按卡牌 ID 认（对面手牌的内容它看不见，只数张数）。武器耐久和英雄这回合攻击过几次也算。</summary>
+    private static string Shape(Controller player)
+    {
+        var game = player.Game;
+        var text = new System.Text.StringBuilder();
+        foreach (var side in new[] { game.Player1, game.Player2 })
+        {
+            text.Append(side.Hero.Health).Append(':').Append(side.Hero.Damage).Append(':').Append(side.Hero.Armor)
+                .Append(':').Append(side.Hero.AttackDamage).Append(':').Append(side.Hero.NumAttacksThisTurn)
+                .Append(':').Append(side.Hero.Weapon?.Durability ?? 0)
+                .Append(':').Append(side.UsedMana).Append(':').Append(side.TemporaryMana).Append(':').Append(side.BaseMana)
+                .Append(':').Append(side.HandZone.Count).Append(':').Append(side.DeckZone.Count).Append(':').Append(side.SecretZone.Count).Append(' ');
+            foreach (var minion in side.BoardZone)
+                text.Append(minion.Card.Id).Append('/').Append(minion.AttackDamage).Append('/').Append(minion.Health)
+                    .Append('/').Append(minion.Damage).Append('/').Append(minion.NumAttacksThisTurn)
+                    .Append(minion.HasTaunt ? "t" : "").Append(minion.IsFrozen ? "f" : "").Append(minion.HasDivineShield ? "s" : "").Append(' ');
+            if (ReferenceEquals(side, player))
+                text.Append('[').Append(string.Join(",", side.HandZone.Select(card => card.Card.Id).OrderBy(id => id, StringComparer.Ordinal))).Append("] ");
+            text.Append("| ");
+        }
+        return text.ToString();
+    }
+
+    /// <summary>一个动作的身份：出牌是卡牌 ID（空转保护照旧按牌认），攻击是「哪张牌打谁」，其余带牌的动作是种类加卡牌；
+    /// 选择、结束回合、投降不记。</summary>
+    private static string Act(PlayerTask task)
+    {
+        string target = task.Target is Minion minion ? minion.Card.Id : "hero";
+        switch (task.PlayerTaskType)
+        {
+            case PlayerTaskType.PLAY_CARD: return task.Source?.Card.Id;
+            case PlayerTaskType.MINION_ATTACK: return $"attack:{task.Source?.Card.Id}:{target}";
+            case PlayerTaskType.HERO_ATTACK: return $"attack:hero:{target}";
+            case PlayerTaskType.HERO_POWER: return "power";
+            case PlayerTaskType.CHOOSE:
+            case PlayerTaskType.END_TURN:
+            case PlayerTaskType.CONCEDE: return null;
+            default: return $"{task.PlayerTaskType}:{task.Source?.Card.Id}";
+        }
+    }
+
     private double Score(Controller player, PlayerTask task)
     {
         switch (task.PlayerTaskType)
@@ -148,15 +198,14 @@ public sealed class GreedyPolicy : IPolicy
                         || _repeated.TryGetValue(task.Source.Card.Id, out int times) && times >= RepeatablePlays)
                     ? -500 : 10 + (task.Source?.Cost ?? 0);
             case PlayerTaskType.HERO_POWER:
-                return player.HandZone.IsFull ? -1 : 6;
+                return _idle.Contains(Act(task)) ? -500 : player.HandZone.IsFull ? -1 : 6;
             case PlayerTaskType.MINION_ATTACK:
             case PlayerTaskType.HERO_ATTACK:
-                return Attack(player, task);
+                return _idle.Contains(Act(task)) ? -500 : Attack(player, task);
             case PlayerTaskType.END_TURN:
                 return 0;
             default:
-                return 9;   // 地标、随从身上的可激活效果、交易、备战、泰坦技能（一个技能一局只用一次，不会空转到上限）、
-                            // 星舰发射（一艘要等一张配件死去才再给，5 费召一个随从，也不是空转动作）
+                return _idle.Contains(Act(task)) ? -500 : 9;   // 地标、随从身上的可激活效果、交易、备战、泰坦技能、星舰发射
         }
     }
 
