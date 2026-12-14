@@ -61,8 +61,8 @@ HEROES = {1: ("HERO_07", "HERO_07bp"), 2: ("HERO_08", "HERO_08bp")}
 # RECORD FORMAT 里列的字段; 步骤上的 block、choice 只在有的步上有。
 RECORD_FIELDS = {"format", "source", "first_player", "local_player", "players", "mulligan", "steps", "final",
                  "result", "skipped_lines", "block_types"}
-STEP_FIELDS = {"actor", "kind", "source", "target", "position", "pick", "legal", "draws", "deck_bottom", "turn",
-               "state", "block", "choice"}
+STEP_FIELDS = {"actor", "kind", "source", "target", "position", "pick", "legal", "draws", "deck_bottom", "deck_out",
+               "turn", "state", "block", "choice"}
 VIEW_FIELDS = {"mana", "mana_left", "hero", "board", "hand", "costs", "power", "weapon", "deck", "secrets"}
 
 
@@ -964,7 +964,7 @@ class ReplayFromLogTests(LeagueCase):
                          {"actor": 2, "kind": "block", "block": "PLAY",
                           "source": _ref(2, "HAND", "MINION", 1, "CS2_168"),
                           "target": None, "position": None, "pick": None, "legal": None, "draws": [],
-                          "deck_bottom": None, "turn": 2})
+                          "deck_bottom": None, "deck_out": None, "turn": 2})
         self.assertEqual({key: steps[3][key] for key in ("actor", "kind", "source", "legal", "draws", "turn")},
                          {"actor": 2, "kind": "end_turn", "source": None, "legal": None,
                           "draws": [[1, "LOOT_017"]], "turn": 2})

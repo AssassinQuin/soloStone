@@ -487,6 +487,13 @@ that covers your task before you start. Step on something new: add it there in t
   clean, reported or redone (`ReplayReport.RedoneSteps`); the unknown-card check skips a step that draws, because
   continue mode cannot rebuild the hand after it (open, the owner's call).
 - When every docker call hangs after a reboot, Docker Desktop is up without its socket: end `Docker Desktop.exe` and
+- The local replay store archives every client session's raw Power.log under `raw-logs/` (`replay_store.py update`
+  does it automatically; the owner's rule: all local game logs are kept as training material). Names are allowed only
+  inside raw-logs/; the store tests enforce that.
+- Replay completeness lives in the replayer: hidden draws get candidate plants, `deck_out` cards are planted back at
+  the deck's bottom, the local hand is aligned to the record before every compare (`AlignLocalHand`,
+  `AlignHandCosts`). The remaining per-game divergence lines are the report's, not a card's, when they name cards the
+  engine does not have or machinery still unmapped (Old God activations from real logs).
   `com.docker.backend.exe`, `wsl --shutdown`, start it again, and remove the lock directory the stopped run left.
 - While another session has half-written cards in the shared tree the suite does not build there and `numbers.py`
   reports `league proofs MISSING`: run the suite and the gauge by hand on `container.sh --head --with <your own files>`

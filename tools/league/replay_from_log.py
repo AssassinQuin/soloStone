@@ -46,7 +46,7 @@ RECORD FORMAT (solostone-replay/1), 每局一个 JSON 对象:
                                               别的步上是 null
   legal                                       本地玩家的 option 步和 end_turn 步上有: 那一刻合法的动作, 每项
                                               [来源的类型, 来源的卡牌 ID]; 结束回合不算在内。别的步上是 null
-  draws, deck_bottom, turn, state             这一步里进的牌、牌库底的牌(见下)、全局回合数、动作之前的状态
+  draws, deck_bottom, deck_out, turn, state   这一步里进的牌、牌库底的牌(见下)、自己从牌库离开的牌(被施放的、被销毁的, 按玩家给卡牌 ID; 重演方补种回牌库再重做这一步)、全局回合数、动作之前的状态
 动作的来源和目标写成 {player, zone, kind, pos, card}: 哪个玩家的、动作时在哪个区(HAND、PLAY……)、
 什么类型的牌(MINION、SPELL、HERO、HERO_POWER、LOCATION……)、第几位(手牌和战场从 1 数, 英雄是 0)、
 卡牌 ID(对手的牌到日志结束都没揭晓是 null)。draws 是 [玩家编号, 卡牌 ID 或 null] 的列表, 按进手牌的先后。带第三项的不用摆到牌库顶:
@@ -301,7 +301,6 @@ class _Game:
             step["_bottom"] = set(bottom)
             target["_bottom"] = set(bottom)
             target["_deck_bottom"] = {who: bottom}
-        step.pop("deck_out", None)
 
     def open_step(self, **step):
         self.close_step()
@@ -493,6 +492,10 @@ class _Game:
             if step["kind"] == "choice" and picked is not None and picked not in marks:
                 marks[picked] = "deck"      # 从牌库里挑的(不在顶上也不在底下): 挑中哪张见 pick
             step["draws"] = [[who, card_of(key)] + ([marks[key]] if key in marks else []) for who, key in step["draws"]]
+            # 这一步里自己从牌库离开的牌(被施放的、被销毁的——TLC_438 从牌库里施放法术、2026-12-14): 卡牌 ID 按
+            # 玩家给出去, 重演方把它们补种回牌库再重做这一步。
+            outs = step.pop("deck_out", None) or {}
+            step["deck_out"] = {str(player): [card_of(key) for key in keys] for player, keys in outs.items()} or None
             step["pick"] = [card_of(key) for key in step["pick"]] if step["pick"] is not None else None
             step["deck_bottom"] = {str(player): [card_of(key) for key in keys] for player, keys in deck_bottom.items()} if deck_bottom else None
         mulligan = {}

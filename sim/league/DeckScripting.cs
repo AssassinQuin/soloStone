@@ -194,6 +194,24 @@ public static class DeckScripting
     /// <summary>这张牌是不是填充卡（没揭晓过的牌在重演的牌库、手牌里都是它）。</summary>
     public static bool IsFillerId(string id) => id == FillerCard().Id;
 
+    /// <summary>按顺序把一批牌种到牌库底（一张换一张填充卡，张数不动）：重演的补种用。引擎没有的卡整个不做。</summary>
+    public static bool PlantBottom(Game game, int playerNumber, IReadOnlyList<string> ids)
+    {
+        var player = playerNumber == 1 ? game.Player1 : game.Player2;
+        var deck = player.DeckZone;
+        foreach (string id in ids)
+        {
+            Card card = ReplayCapture.CardOf(id);
+            if (card == null) return false;
+            var filler = TakeFiller(deck, new HashSet<int>());
+            if (filler == null) return false;
+            deck.Remove(filler);
+            var created = Entity.FromCard(player, card);
+            Generic.InsertIntoDeck(player, created, 0);
+        }
+        return true;
+    }
+
     /// <summary>
     /// 把牌库凑到 size 张：多出来的补填充卡，少的从底下拿走填充卡。只动填充卡（已知的牌都是记录点名的），
     /// 补的和拿的都在底下，不碰顶上等着抽的。填充卡不够拿时返回 false。

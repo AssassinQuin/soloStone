@@ -1113,3 +1113,39 @@ was changed: two fixes are in the engine's rules, one in the simulator's greedy 
   `TTN_700.cs`, `TSC_645.cs`, new that evening and not this session's). `numbers.py` runs `--fast` and reports
   `league proofs MISSING` with the build error. *Rule:* the suite and the gauge were run by hand on
   `container.sh --head --with <this session's own 16 files>`, and the commit names only those files.
+
+## Making the local replays complete (2026-12-14, late)
+
+The owner's ask: today's five real games were to replay fully, and every local log is to be kept as training material.
+Four root causes were fixed; the state of every game is in the store's replay report (private/replay-store, local only).
+
+- **The opponent's hidden draws need a plant, not a report.** After Chillin' Vol'jin-style effects draw a card the log
+  never reveals (the draw entry is `[player, null]`), the replayer's deck of fillers has nothing that matches the
+  drawing effect's filter (SW_444's "draw a Shadow spell"), the engine draws nothing and the hand counts drift. *Rule:*
+  `DeckOuts` offers hidden-draw candidate plants (a Shadow spell, a Mech, a cheap spell - each verified by redoing the
+  step on a clone; a wrong candidate fails the redo). Games 2026_12_14_19_14_53-01/-02 (the owner's two losses to the
+  priest) now replay with zero mismatched steps.
+- **Casts and destructions inside the deck are recorded as `deck_out`.** TLC_438 casts a random cheap spell from the
+  deck; the record now carries `deck_out: {player: [ids]}` (replay_from_log records the DECK-to-not-HAND zone
+  transitions), and the replayer plants those cards at the deck's bottom together with the step's known draws (the
+  bottom matters: TSC_079 scans the deck's bottom five). Old records without the field replay as before.
+- **The local player's hand is aligned to the record before every compare.** Random generations differ between the
+  real game and the replay, and the recorder's own draw entries can name the wrong entity (game 2026_12_14_19_14_53-03:
+  the entry said Backstab, the hand state held Fatal Shadow). `AlignLocalHand` swaps position by position; known hand
+  costs are aligned too (`AlignHandCosts`, also before the final compare - the opponent's costs are known where the log
+  carries them).
+- **GIL_203 (Rebuke) applied its tax one phase early.** The upstream aura taxed immediately and wore off at the caster's
+  turn end; the real game (three of the owner's logs) taxes only during the victim's next turn. Fixed in
+  `Sets/League/Rebuke.cs` (registered in LeagueCards.cs without the attribute - the card has no corrected row), with
+  `Aura.RenewAll` learning `AuraType.OP_HAND` (restless auras re-evaluate on every update; the switch threw before).
+  Check: `card-GIL_203`.
+- **Never `rm -rf` a private path without absolute paths.** With the shell's cwd silently back at the main tree, one
+  `rm -rf private/replay-store` meant for the isolated worktree deleted the whole store: records, trimmed logs,
+  raw-logs, sessions, index. Recovered: the records from `private/train-run/records-backup`, 18 games' records and
+  trimmed logs rebuilt from the client logs that still existed, raw-logs re-archived from the client. Lost for good:
+  the trimmed logs of the sessions whose client logs had already rotated (2026_12_08 and 2026_12_11_08_46; the records
+  of those games survive). *Rule:* the store is written by `replay_store.py` only; destructive commands name absolute
+  paths and verify the cwd first.
+- **Raw Power.logs are training material now (the owner's rule).** `replay_store.py update` archives every session's
+  Power.log under `raw-logs/` before converting; the name-scan test exempts that directory (names are allowed only
+  there) and asserts the archive exists.

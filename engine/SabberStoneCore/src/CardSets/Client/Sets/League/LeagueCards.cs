@@ -579,6 +579,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             // 照 DRG_056 的做法在这里登记（2026-12-14，恩佐斯的召唤 BE_017t3 发现池的第一类）。
             register(KhartutDefender.DbfId, "ULD_208", KhartutDefender.Configure);
             register(Octosari.DbfId, "ULD_177", Octosari.Configure);
+            // 责难（GIL_203）：上游的生效窗口提前了一个阶段（当场 +5、施法者回合结束撤），实战日志（2026-12-14）
+            // 给的是「下个回合」才 +5、下个回合结束撤（追踪表问题清单之外）。卡表里没有校正行，照 ULD_208 的做法在这里登记。
+            register(Rebuke.RebukeDbfId, "GIL_203", Rebuke.Configure);
+            register(Rebuke.EnchantDbfId, "GIL_203e", Rebuke.ConfigureEnchantment);
         }
     }
 }

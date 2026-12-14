@@ -395,6 +395,7 @@ public static class ReplayPlayer
             }
             Game retry;
             bool arrived = false;
+            AlignLocalHand(game, record, s, report);
             var bridged = CompareBefore(game, record, s, report, out var diffs);
             if (bridged != null) game = bridged;
             if (diffs.Count != 0)
@@ -460,7 +461,7 @@ public static class ReplayPlayer
                 // 那时选择还挂着：单独的 choice 步回到开着它的上一步之前，动作里带着的选择回到这一步之前。
                 int baseStep = HasPendingChoice(game) ? (step.Kind == "choice" ? s - 1 : s) : -1;
                 var pick = DeckPick(record, s);
-                (int Player, string Card, int Copies)? plant = pick.HasValue ? (pick.Value.Player, pick.Value.Card, 1) : null;
+                (int Player, List<string> Cards)? plant = pick.HasValue ? (pick.Value.Player, new List<string> { pick.Value.Card }) : null;
                 if (baseStep >= 0 && (retry = TryRetry(record, report, snapshots, baseStep, s, plant)) != null)
                 {
                     game = retry;
@@ -490,6 +491,9 @@ public static class ReplayPlayer
             }
         }
 
+        AlignLocalHand(game, record, record.Steps.Count - 1, report);
+        foreach (int player in new[] { 1, 2 })
+            AlignHandCosts(game, player, record.Final?.Player(player)?.Costs, report);
         var finalDiffs = CompareState(game, record.Final, local, report, !IsEngineRecord(record));
         if (finalDiffs.Count != 0 && !continueOnMismatch)
         {
@@ -896,12 +900,12 @@ public static class ReplayPlayer
     // 重做这一段时每一步之前都重新拍快照：后面各步再要对不上，回到的是这条流上的快照。
     // 返回重做出来的那一局；没有一条流比得过返回 null，调用方手里的那一局不动。
     private static Game TryRetry(ReplayRecord record, ReplayReport report, List<Snapshot> snapshots,
-        int baseStep, int failedStep, (int Player, string Card, int Copies)? plant)
+        int baseStep, int failedStep, (int Player, List<string> Cards)? plant)
     {
         if (baseStep < 0) return null;
         var snapshot = snapshots.FirstOrDefault(snap => snap.StepIndex == baseStep);
         if (snapshot == null) return null;
-        if (plant.HasValue && ReplayCapture.CardOf(plant.Value.Card) == null) return null;
+        if (plant.HasValue && plant.Value.Cards.Any(card => ReplayCapture.CardOf(card) == null)) return null;
         for (int k = 1; k <= 128; k++)
         {
             Game clone;
@@ -910,9 +914,9 @@ public static class ReplayPlayer
             {
                 var seeded = plant.Value;
                 clone = snapshot.Game.CloneExact();
-                if (!DeckScripting.Plant(clone, seeded.Player, seeded.Card, seeded.Copies)) return null;
+                if (!DeckScripting.PlantBottom(clone, seeded.Player, seeded.Cards)) return null;
                 BurnRandom(clone, k - 1);
-                how = $"{k - 1} random draws burned, {seeded.Copies} x {seeded.Card} planted in p{seeded.Player}'s deck";
+                how = $"{k - 1} random draws burned, [{string.Join(", ", seeded.Cards)}] planted in p{seeded.Player}'s deck";
             }
             else if (k <= 64)
             {
@@ -985,24 +989,48 @@ public static class ReplayPlayer
     // 上一步之后有牌自己从牌库里出来了（打出海盗以后 CFM_637 自己从牌库跳出来这类）：它不进手牌，不算抽牌，
     // 记录里没有它，只看得出牌库少了几张、战场上多了几张。记录里没有牌表，重演的牌库里没揭晓过的都是填充卡；
     // 结果里多出来的那张就是从牌库里出来的，补种进牌库再重做这一步（TryDeckOuts）。
+    // 没揭晓的抽牌（对手抽的牌）按这几类条件候选取试：暗影法术（堕落，1 费）、机械（安娜·特隆?? 安诺伊隆，
+    // 1 费机械）、低费法术（奥术飞弹，1 费）。都在引擎里有行为。
+    private static readonly string[] HiddenDrawCandidates = { "CS2_063", "GVG_075", "CS2_013" };
+
     private static Game TryDeckOuts(Game game, ReplayRecord record, ReplayReport report, List<Snapshot> snapshots, int s)
     {
         foreach (var plant in DeckOuts(game, record, s))
         {
             Game retry = TryRetry(record, report, snapshots, s - 1, s, plant);
             if (retry == null) continue;
-            report.Notes.Add($"step {s}: p{plant.Player}'s deck gained {plant.Copies} x {plant.Card}"
+            report.Notes.Add($"step {s}: p{plant.Player}'s deck gained [{string.Join(", ", plant.Cards)}]"
                 + " (it came out of the deck by itself; the record has no deck list)");
             return retry;
         }
         return null;
     }
 
-    private static List<(int Player, string Card, int Copies)> DeckOuts(Game game, ReplayRecord record, int s)
+    private static List<(int Player, List<string> Cards)> DeckOuts(Game game, ReplayRecord record, int s)
     {
-        var plants = new List<(int, string, int)>();
+        var plants = new List<(int Player, List<string> Cards)>();
         if (s == 0 || IsEngineRecord(record)) return plants;
         var step = record.Steps[s - 1];
+        // 这一步里自己从牌库离开的牌（记录认得的：被施放的、被销毁的——TLC_438 从牌库里施放法术就是这一类，
+        // 2026-12-14 起记录带 deck_out），和同一步里带着 ID 的普通抽牌一起沉到牌库底（有的效果读的是牌库底那几
+        // 张，摆在顶上没用）；PlantBottom 一张换一张填充卡，牌库张数不动。
+        foreach (int player in new[] { 1, 2 })
+        {
+            var plan = (step.DeckOutOf(player) ?? new List<string>())
+                .Concat(step.DrawsOf(player).Where(draw => draw.Card != null && draw.Tag == null).Select(draw => draw.Card))
+                .ToList();
+            if (plan.Count != 0) plants.Add((player, plan));
+        }
+        // 记录里没揭晓的那几张抽牌（对手抽的牌日志没亮出来）：抽到它们的效果多半按条件挑（暗影法术、机械、
+        // 低费法术——SW_444 的「抽一张暗影法术牌」就是这样），重演方的牌库全是填充卡，条件挑不出来。
+        // 每张按几类常见的候选取试（TryRetry 先在副本上验，哪一张让这一步对上了用哪一张）。
+        foreach (int player in new[] { 1, 2 })
+        {
+            int hidden = step.DrawsOf(player).Count(draw => draw.Card == null && draw.Tag == null);
+            if (hidden == 0) continue;
+            foreach (string candidate in HiddenDrawCandidates)
+                plants.Add((player, Enumerable.Repeat(candidate, hidden).ToList()));
+        }
         var actual = ReplayCapture.CaptureState(game);
         foreach (int player in new[] { 1, 2 })
         {
@@ -1024,7 +1052,8 @@ public static class ReplayPlayer
                 {
                     engineHas.TryGetValue(gained.Key, out int count);
                     if (count >= gained.Value) continue;
-                    if (ReplayCapture.CardOf(gained.Key) != null) plants.Add((player, gained.Key, gained.Value));
+                    if (ReplayCapture.CardOf(gained.Key) != null)
+                        plants.Add((player, Enumerable.Repeat(gained.Key, gained.Value - count).ToList()));
                 }
             }
         }
@@ -1433,6 +1462,51 @@ public static class ReplayPlayer
         if (engineOnly.Count == 0 && recordOnly.Count == 0) return;
         report.LegalFindings.Add($"step {s + 1}: legal actions differ: engine has [{string.Join(", ", engineOnly)}]"
             + $" not in the record; record has [{string.Join(", ", recordOnly)}] the engine does not offer");
+    }
+
+    // 本地玩家的手牌日志里是完整的：引擎手里和记录差一张换一张。随机生成的牌引擎和真局会不同（生成的都
+    // 换成记录里那张）；记录器自己的抽牌条目也可能认错实体（2026-12-14 的 game-2026_12_14_19_14_53-03：
+    // 抽牌条目写背刺、手牌状态里第 8 张是殒命暗影）。挂着选择或有待选效果的时候不动（它们押着手里的实体）。
+    // 换进来的牌照 EnsureHandCard 的写法，费用的问题照旧由那一步自己报。
+    private static void AlignLocalHand(Game game, ReplayRecord record, int s, ReplayReport report)
+    {
+        var step = record.Steps[s];
+        if (step.Kind == "choice" || game.Resolution.HasSuspendedEffect
+            || game.CurrentPlayer.Choice != null || game.CurrentOpponent.Choice != null) return;
+        var expected = step.State?.Player(record.LocalPlayer)?.Hand;
+        if (expected == null) return;
+        var player = Player(game, record.LocalPlayer);
+        for (int i = 0; i < expected.Count && i < player.HandZone.Count; i++)
+        {
+            string id = expected[i];
+            if (id == null || ReplayCapture.SameCard(player.HandZone[i].Card.Id, id)) continue;
+            Card card = ReplayCapture.CardOf(id);
+            if (card == null) continue;
+            var victim = player.HandZone[i];
+            int index = victim.ZonePosition;
+            player.HandZone.Remove(victim);
+            player.SetasideZone.Add(victim);
+            var created = Entity.FromCard(player, card);
+            player.HandZone.Add(created, index);
+            report?.Notes.Add($"step {s + 1}: p{record.LocalPlayer}'s hand aligned to the record at position {i + 1}:"
+                + $" the engine held {victim.Card.Id}, the record knows {id}");
+        }
+        AlignHandCosts(game, record.LocalPlayer, step.State?.Player(record.LocalPlayer)?.Costs, report);
+    }
+
+    // 手牌的费用对齐：记录里费用已知（本地的全知道；对手的是日志里带出来的那些）而引擎里不同，就把引擎的
+    // 改成记录里的（对不上多半是换进来的牌带着基础价，或者费用被重演看不见的效果动过）。只动费用，不动牌。
+    private static void AlignHandCosts(Game game, int player, List<int?> costs, ReplayReport report)
+    {
+        if (costs == null) return;
+        var hand = Player(game, player).HandZone;
+        for (int i = 0; i < costs.Count && i < hand.Count; i++)
+        {
+            if (!costs[i].HasValue || hand[i].Cost == costs[i].Value) continue;
+            int had = hand[i].Cost;
+            hand[i].Cost = costs[i].Value;
+            report?.Notes.Add($"p{player}'s hand[{i + 1}] ({hand[i].Card.Id}) cost set from {had} to {costs[i].Value} as the record says");
+        }
     }
 
     // —— 牌库摆位：先底段后顶部 ——

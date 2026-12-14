@@ -718,6 +718,10 @@ namespace SabberStoneCore.Auras
 				case AuraType.HAND:
                     Owner.Controller.HandZone.ForEach(Renew);
                     break;
+                case AuraType.OP_HAND:
+                    // 责难（GIL_203e）这一类「下个回合」的费用光环：条件随回合翻转，RenewAll 要能重扫对手的手牌。
+                    Owner.Controller.Opponent.HandZone.ForEach(Renew);
+                    break;
                 case AuraType.HANDS:
 					Owner.Controller.HandZone.ForEach(Renew);
 					Owner.Controller.Opponent.HandZone.ForEach(Renew);

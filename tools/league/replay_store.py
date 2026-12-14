@@ -54,6 +54,7 @@ import argparse
 import json
 import re
 import shutil
+from shutil import copyfile
 import sys
 import tempfile
 from collections import Counter
@@ -343,6 +344,15 @@ class Store:
                 "records": kept, "skipped": dict(sorted(reasons.items()))}
 
     def update(self, logs_root: Path, force: bool = False) -> list[str]:
+        # 原始 Power.log 全部归档(raw-logs/, 2026-12-14 负责人的规则: 本地所有游戏日志都要保存, 作训练素材)。
+        # 客户端只留六个会话, 不归档的轮转就没了。已归档且没变化的跳过。
+        raws = self.root / "raw-logs"
+        raws.mkdir(parents=True, exist_ok=True)
+        for session, log in find_sessions(logs_root):
+            archive = raws / f"{session}-Power.log"
+            size = log.stat().st_size
+            if not (archive.exists() and archive.stat().st_size == size):
+                copyfile(log, archive)
         sessions = self.sessions()
         lines = []
         for session, log in find_sessions(logs_root):

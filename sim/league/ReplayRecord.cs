@@ -81,6 +81,8 @@ public sealed class StepInfo
     [JsonPropertyName("legal")] public string[][] Legal { get; set; }
     [JsonPropertyName("draws")] public List<DrawEntry> Draws { get; set; }
     [JsonPropertyName("deck_bottom")] public Dictionary<string, List<string>> DeckBottom { get; set; }
+    // 这一步里自己从牌库离开的牌（被施放的、被销毁的），按玩家给卡牌 ID；引擎自己写的记录没有这一项。
+    [JsonPropertyName("deck_out")] public Dictionary<string, List<string>> DeckOut { get; set; }
     [JsonPropertyName("turn")] public int Turn { get; set; }
     [JsonPropertyName("state")] public StateInfo State { get; set; }
 
@@ -89,6 +91,9 @@ public sealed class StepInfo
 
     public IEnumerable<DrawEntry> DrawsOf(int player) =>
         Draws?.Where(entry => entry.Player == player) ?? Enumerable.Empty<DrawEntry>();
+
+    public List<string> DeckOutOf(int player) =>
+        DeckOut != null && DeckOut.TryGetValue(player.ToString(), out var ids) ? ids : null;
 
     /// <summary>选中的牌的卡牌 ID（对手没揭晓的选择是 null）；不是带选择的一步是 null。</summary>
     public string PickedCard => Pick != null && Pick.Count != 0 ? Pick[0] : null;

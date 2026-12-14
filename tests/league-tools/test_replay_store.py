@@ -84,7 +84,13 @@ class ReplayStoreTests(LeagueCase):
         session = replay.session_name(log)
         self.assertRegex(session, r"^log-[0-9a-f]{12}$")
         out = self._main("update", self.store, "--logs", self.logs)
-        written = "".join(p.read_text(encoding="utf-8") for p in self.store.rglob("*") if p.is_file())
+        # 原始 Power.log 归档在 raw-logs/(2026-12-14 负责人的规则: 本地所有游戏日志都要保存, 作训练素材),
+        # 人名只允许在那里; 店里其余的文件(记录、裁剪日志、两份索引)一个都不许有。
+        archive = self.store / "raw-logs" / f"{session}-Power.log"
+        self.assertTrue(archive.exists() and base.ANN in archive.read_text(encoding="utf-8"),
+            "the raw Power.log is archived under raw-logs/ with the names it carries")
+        written = "".join(p.read_text(encoding="utf-8") for p in self.store.rglob("*")
+                          if p.is_file() and "raw-logs" not in p.parts)
         self.assertIn(session, out)
         for text in (out, written):
             self.assertNotIn("Ann Desktop", text)
