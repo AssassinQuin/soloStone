@@ -249,6 +249,25 @@ these kinds.
   property on the definition. *Rule:* a declaration that stands for an aura asks `IsSilenced` where it is read
   (`SecretRevealRules.Blocks`, as `DamageCapRules` does), and the card's proof silences it once. Check: `card-MAW_032` ("a
   silenced witness blocks nothing").
+- **A collectible card outside the opponent pool has no definition row until it is listed in `facts/league/tokens.txt`, and a card
+  that already sits in the engine's base file with the card table's values never gets one (2026-12-14).** N'Zoth's Call
+  (`BE_017t3`) held 69 of 111 Warlock and neutral Deathrattle minions of cost 5 or more; 37 of the 42 missing had no row at all,
+  because `gen_league_facts.py` emits rows for the opponent pool and for `--ids` (default `tokens.txt`) only. Khartut Defender
+  `ULD_208` and Octosari `ULD_177` are in the base file with values equal to the card table, so the generator emits nothing for
+  them; `[LeagueCard]` needs a non-blank `Version`, and `league-versions` reports "no definition row" for a file without one.
+  *Rule:* list the card and its tokens in `tokens.txt`, regenerate, take `fp` from the new row. A base-file card without a row goes
+  in `Sets/League/<ID>.cs` with the class and `Configure`, and one `register(...)` line goes into `LeagueCards.cs`, as `DRG_056`
+  does. Check: `card-ULD_208`, `card-ULD_177`.
+- **A Deathrattle that summons (2026-12-14).** The engine removes the dying minion before its Deathrattle (`Game.GraveYard`:
+  `Zone.Remove`, then `ActivateTask(DEATHRATTLE)`), as the wiki's Deathrattle page says the real game does ("…destroyed and removed
+  from the board"), so on a full board the slot it left is free and the token fits. `SummonSide.DEFAULT` puts the token on the right
+  of the board (`ScrapyardColossus`, `BT_155`); `SummonSide.DEATHRATTLE` puts it where the minion died (upstream's
+  `Core2026/CairneBloodhoof`). A bare `SummonTask` as the DeathrattleTask returns STOP on a full board, and that STOP leaks out
+  when the Deathrattle is triggered on a living minion with a full board (N'Zoth's Mastery); `StateTaskList` (`ComplexTask.Create`
+  and `.Conditional`) returns COMPLETE instead, so a random pick with no candidate inside a chain is harmless too. *Rule:*
+  `ComplexTask.Conditional(new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull), new SummonTask("<token>", SummonSide.DEATHRATTLE))`,
+  and prove the position, six and seven minions up, and the trigger on a living minion. Check: `card-BAR_072`, `card-DMF_533`,
+  `card-REV_251`.
 
 ## Proofs
 
@@ -827,6 +846,12 @@ these kinds.
   tracker's one added line included), so nothing was lost, but every number read before that moment was stale: the proof
   count, and the next E number (E22 was taken by the other session while this one planned to use it). *Rule:* read
   `git log -1` before a number or a name is written down, and take the last numbers after the last merge.
+- **Another session's half-finished `sim/league` file broke the proof build (2026-12-14).** The proof project depends on
+  `LeagueSim`, so an untracked `sim/league/Observation.cs` that did not compile failed `tests/league` as well; soon after the
+  session's `Samples.cs` referenced it. `container.sh --fast` carries every file git lists, untracked ones included. *Rule:* build
+  and prove with `container.sh --head --with <file>`, naming only your own files (a loop over `git status --short` picked up the
+  other session's file once); `numbers.py` runs `--fast`, so on such a tree run its proof and gauge commands by hand on the same
+  snapshot and say so where the numbers are recorded.
 
 ## Match logs
 

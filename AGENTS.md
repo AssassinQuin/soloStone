@@ -79,6 +79,11 @@ you touch the league work, and update the table in 2.1 before you finish; 2.3 is
   engine's `Add` never detaches a card from its old zone. Check: `league-neutral-1`, "MarinTwice". The same holds for a minion
   summoned out of the deck (`SummonTask` removes it; Madam Goya's old swap once left a minion on the board and in the deck list):
   the `Runner` reports a card that a hand or deck lists while it is elsewhere. Check: `league-base-cards`, `runner-invariant`.
+- A collectible card outside the opponent pool gets its definition row by being listed in `facts/league/tokens.txt` (the generator's
+  only extra list) together with its tokens; regenerate, then take `fp` from the new row. A card whose definition is already in the
+  engine's base file with the card table's values gets no row, so there is no fingerprint to pin: it cannot carry `[LeagueCard]`
+  (`Version` is required; `league-versions` reports "no definition row"); its file holds the class and `Configure` without the
+  attribute and one `register(...)` line goes into `LeagueCards.cs`. Check: `card-ULD_208`, `card-ULD_177`.
 - A decision Battlecry's run that leaves a choice open (a cast spell with a plain Discover) holds the next runs until it is answered
   (`DecisionBattlecry.WaitsForChoice`). Check: `decision-play-wait`.
 - A counter is `Actions/CounterRules.cs`: an effect arms a card in play (`CounterRules.Arm(holder, CardType)`), a Secret is one by
@@ -182,6 +187,13 @@ that covers your task before you start. Step on something new: add it there in t
 - A direct `Generic.SummonBlock` does not check for a full board and throws `ZoneException` on one: stop at
   `BoardZone.IsFull` and summon as many as fit (`SummonTask` does this itself). Prove the card with six and with
   seven minions up.
+- A Deathrattle that summons: the engine takes the dying minion off the board before its Deathrattle (`Game.GraveYard`), as the real
+  game does, so on a full board the slot it left is free; `new SummonTask("<token>", SummonSide.DEATHRATTLE)` puts the token where it
+  died (`SummonSide.DEFAULT` puts it on the right). Wrap it in `ComplexTask.Conditional(new SelfCondition(p => p.Controller != null
+  && !p.Controller.BoardZone.IsFull), …)`: a Deathrattle triggered on a living minion (N'Zoth's Mastery) with a full board then
+  summons nothing and leaks no STOP. A chain built with `ComplexTask.Create` swallows a member's STOP (a random pick with no
+  candidate); a bare task as the DeathrattleTask does not. Prove the position, six and seven minions up, and the trigger on a living
+  minion. Check: `card-BAR_072`, `card-DMF_533`, `card-REV_251`.
 - A drawn card is not always in the hand afterwards: with a full hand it is burnt, a "cast when drawn" card has left
   it. Check `drawn.Zone == controller.HandZone` before moving a drawn card on (Magatha, JAM_036). Prove it with a full
   hand.
@@ -363,6 +375,9 @@ that covers your task before you start. Step on something new: add it there in t
   the E list, not a card gap.
 - Another session's half-finished engine edits break every build of the shared tree: measure from a private snapshot
   (`git archive HEAD` unpacked in the container's `/cache`, own files copied over) before believing a proof failure.
+  `container.sh --head --with <file>` does it in one call: name only your own files (the proof project depends on `sim/league`, so a
+  half-edited file there breaks the proofs too), and `numbers.py` runs `--fast`, so on such a tree run its proof and gauge commands
+  by hand on the same snapshot (2026-12-14).
 - Another session can move `HEAD` in the shared working tree while your unit is uncommitted (2026-12-13: nine commits, the
   uncommitted edits carried over): read `git log -1` before a count or a number is written down, and take the last ones after
   your last merge (E22 was taken by the other session while this one planned to use it). `git apply --3way --stat` applies

@@ -575,6 +575,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             // 螃蟹骑士（YOP_031）：「突袭，风怒」都在定义标签里（RUSH、WINDFURY），白板进场。
             // 真实卡表的乘蟹遨游（YOP_031e「本回合风怒」）是纯附魔，这张牌用不上，不登记。
             register(61969, "YOP_031", card => card.Implemented = true);
+            // 卡塔图防御者（ULD_208）、八爪巨怪（ULD_177）：定义在自带的卡牌文件里、和卡表一致，联赛没有带指纹的行，挂不了 [LeagueCard]，
+            // 照 DRG_056 的做法在这里登记（2026-12-14，恩佐斯的召唤 BE_017t3 发现池的第一类）。
+            register(KhartutDefender.DbfId, "ULD_208", KhartutDefender.Configure);
+            register(Octosari.DbfId, "ULD_177", Octosari.Configure);
         }
     }
 }

@@ -56,7 +56,11 @@ internal static class LeagueFactsProof
         // 2026-12-13 类 F（现有效果拼起来的五张）：智慧圣契的附魔 BT_025e、大主教奈丽的英雄技能 GDB_846hp，所以是 649。
         // 2026-12-13 类 A（牌族，E21）往 tokens.txt 加了十张：奥尔多侍从 BT_020e、斩星巨刃 GDB_726e、光子炮台的奖励 SC_755e、
         // 建造水晶塔 SC_755e2、护盾充能器 SC_759e、坑道虫 SC_015e、明澈圣契 GDB_137e1、神性圣契 GDB_138e 和 GDB_138e2、孵化池 SC_000te，所以是 659；2026-12-13 夜类 B 先把 29 张衍生牌补进 tokens.txt（凯瑞甘 SC_003、SC_003t、SC_003te、SC_004hp，库尔特鲁斯 AV_204p、AV_204e、AV_204t2，晨拥 AV_200p2，塔维什 AV_113p、AV_113t1、t2、t2e、t3、t3t2、t7、t8、t9、t9e，布鲁坎 AV_258p、p2、pt、pt3、pt4、pt7、t、t2、t3、t4、t6），所以是 688；2026-12-13 夜类 D、E、C 再补八张（梅尔特拉尼克斯 MAW_014e2、脱罪力证 REV_504e、铁匠锤 DED_527e 三个附魔，寻求指引 SW_433t、SW_433t2、SW_433t3、SW_433t3a，混调师 VAC_523t），所以是 696。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 696, "696 league cards in the file");
+        // 2026-12-14 恩佐斯的召唤（BE_017t3「发现并召唤一个法力值消耗大于或等于（5）点的亡语随从」）发现池的第一类往 tokens.txt 加了 20 张：12 张不在对手池里的
+        // 可收集卡（火刃侍僧 BAR_072、龙喉巡天者 BT_726、沼泽兽 REV_012、火圈鬼母 DMF_533、邪鬼皇后 TOY_914、石裔干将 REV_375、改进型恐惧魔王 BT_304、强音雷象 ETC_086、
+        // 裂肤石像鬼 RLK_029、巨型猫头鹰 AV_704、罪奔者 REV_251、淤泥喷射者 WON_128）和 8 张衍生牌（BAR_072t、BT_726t、REV_012t、DMF_533t、TOY_914t、REV_375t、BT_304t、
+        // WON_128t），所以是 716。同一类里的卡塔图防御者（ULD_208）、八爪巨怪（ULD_177）定义在自带的文件里，不占行。
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 716, "716 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、
