@@ -42,6 +42,10 @@ public static class Runner
 
     public static Game NewGame(GameSpec spec)
     {
+        // 先手只能是 1 或 2。不先查的话，引擎在开局时按下标取玩家，报的是一处越界和一串引擎里的调用栈，看不出是这里传错了
+        // （2026-12-14，一个 proof 把种子当成了先手）。
+        if (spec.FirstPlayer != 1 && spec.FirstPlayer != 2)
+            throw new ArgumentException("the first player is 1 or 2, not " + spec.FirstPlayer, nameof(spec));
         var game = new Game(new GameConfig {
             Player1Name = "Player 1", Player2Name = "Player 2",
             Player1HeroCard = spec.Deck1.Hero, Player1HeroClass = spec.Deck1.Hero.Class, Player1Deck = spec.Deck1.Cards.ToList(),
@@ -199,6 +203,9 @@ public static class Runner
             : "";
         return $"{actor} {task.PlayerTaskType} {task.Source?.Card?.Id ?? "-"} {task.Target?.Card?.Id ?? "-"}{(choice.Length == 0 ? "" : " " + choice)}";
     }
+
+    /// <summary>一个动作的身份，给策略数「同一种动作这一回合做过几次」用（<see cref="NeuralPolicy.RepeatLimit"/>）。动作做之前查。</summary>
+    public static string Key(PlayerTask task, Game game) => Describe(0, task, game);
 }
 
 /// <summary>每一步之后都应该成立的事。查出来一条就是引擎错了。</summary>

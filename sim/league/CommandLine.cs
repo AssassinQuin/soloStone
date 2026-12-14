@@ -30,6 +30,19 @@ public sealed class CommandLine
     public string TraceDir { get; private set; }
     public int TraceGames { get; private set; } = 3;
 
+    // 训练那一线：--as-deck 配 --as-policy（拿着这副牌表的座位用这种策略），--labeler（在旁边标答案的老师），
+    // --samples-dir 配 --sample-seats（1、2、deck、both），--policy neural 要的 --model 和 --temperature。
+    public string AsDeck { get; private set; }
+    public string AsPolicy { get; private set; } = "greedy";
+    public string Labeler { get; private set; }
+    public string SamplesDir { get; private set; }
+    public string SampleSeats { get; private set; } = "both";
+    public string Model { get; private set; }
+    public double Temperature { get; private set; }
+    public string DumpModel { get; private set; }
+    public int DumpDecisions { get; private set; } = 200;
+    public PolicySettings Settings => new() { Model = Model, Temperature = Temperature };
+
     public static CommandLine Parse(string[] args)
     {
         var options = new CommandLine();
@@ -66,6 +79,15 @@ public sealed class CommandLine
                 case "--out": options.Out = Next(); break;
                 case "--trace-dir": options.TraceDir = Next(); break;
                 case "--trace-games": options.TraceGames = int.Parse(Next()); break;
+                case "--as-deck": options.AsDeck = Next(); break;
+                case "--as-policy": options.AsPolicy = Next(); break;
+                case "--labeler": options.Labeler = Next(); break;
+                case "--samples-dir": options.SamplesDir = Next(); break;
+                case "--sample-seats": options.SampleSeats = Next(); break;
+                case "--model": options.Model = Next(); break;
+                case "--temperature": options.Temperature = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+                case "--dump-model": options.DumpModel = Next(); break;
+                case "--dump-decisions": options.DumpDecisions = int.Parse(Next()); break;
                 default: throw new ArgumentException("unknown option " + args[i]);
             }
         }

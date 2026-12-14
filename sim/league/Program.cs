@@ -9,6 +9,11 @@ using SabberStoneCore.Model;
 //       [--policy greedy|random] [--opponent-policy ...] [--check] [--verbose] [--log-dir DIR] [--list] [--describe]
 //       [--record-dir DIR] [--replay FILE ...] [--replay-dir DIR] [--replay-report FILE] [--replay-continue] [--cards FILE]
 //       [--first 1|2] [--matrix ID,ID,... --vs ID --shard I/N --out FILE --trace-dir DIR --trace-games N]
+//       [--as-deck ID --as-policy NAME] [--labeler NAME] [--samples-dir DIR [--sample-seats 1|2|deck|both]] [--model FILE] [--temperature T]
+// 策略的名字：greedy、random、line-boarlock（野猪术的线策略，当老师）、neural（要 --model）。
+// --as-deck 配 --as-policy：拿着这副牌表的座位用这种策略，另一个座位照 --policy / --opponent-policy（矩阵里一副牌表两个座位都会坐到）。
+// --samples-dir：把要记的座位（--sample-seats，默认两个都记）的每个决定写成样本文件，格式见 sim/league/Samples.cs；
+// --labeler：网络自己打的时候请一个策略在旁边标答案（老师只判、不出手）。
 // --first 第一局谁先手（之后逐局轮流）；单独重打某一局时用。--matrix 见下面 Matrix 上的说明。
 // --record-dir 一边打一边把每局写成回放记录（不洗牌开局，随机数才跟重演的一局同流）；
 // --replay / --replay-dir 把记录在引擎里重演一遍，每步之前比可见状态，全部对上退出码才是 0；
@@ -37,6 +42,9 @@ if (options.List)
     return 0;
 }
 
+if (options.DumpModel != null)
+    return DumpModel(options, meta);
+
 if (options.Matrix.Count != 0)
     return Matrix(options, meta);
 
@@ -52,8 +60,7 @@ if (options.Describe)
     return 0;
 }
 
-var policy1 = Policies.Create(options.Policy, options.Seed * 7919 + 1);
-var policy2 = Policies.Create(options.OpponentPolicy ?? options.Policy, options.Seed * 7919 + 2);
+using SeatPolicies seats = SeatPolicies.Open(options, "games-" + options.Seed);
 
 var results = new List<GameResult>();
 var clock = Stopwatch.StartNew();
@@ -63,6 +70,7 @@ for (int game = 1; game <= options.Games; game++)
     // 先手轮流来，内战才公平。
     var spec = new GameSpec(deck1, deck2, seed, game % 2 == 1 ? options.First : 3 - options.First);
     if (options.RecordDir != null) spec = spec with { Shuffled = false };
+    IPolicy policy1 = seats.Seat(1, deck1, seed), policy2 = seats.Seat(2, deck2, seed);
     GameResult result;
     if (options.RecordDir != null)
     {
@@ -96,7 +104,7 @@ if (options.RecordDir != null)
 
 var finished = results.Where(r => r.Finished).ToList();
 Console.WriteLine($"decks: {deck1.Name} ({deck1.Id}) vs {deck2.Name} ({deck2.Id})");
-Console.WriteLine($"policies: {policy1.Name} vs {policy2.Name}; games {results.Count}, seeds {options.Seed}..{options.Seed + results.Count - 1}, first player alternates");
+Console.WriteLine($"policies: {seats.Description}; games {results.Count}, seeds {options.Seed}..{options.Seed + results.Count - 1}, first player alternates");
 Console.WriteLine($"finished {finished.Count} of {results.Count}; player 1 won {finished.Count(r => r.Winner == 1)}, player 2 won {finished.Count(r => r.Winner == 2)},"
     + $" tied {finished.Count(r => r.Tied)}");
 if (finished.Count != 0)
@@ -110,6 +118,35 @@ Console.WriteLine($"time {clock.Elapsed.TotalSeconds:F1} s, {(results.Count == 0
 foreach (var stalled in results.Where(r => !r.Finished).Take(5))
     Console.WriteLine("NOT FINISHED: " + stalled.Error);
 return finished.Count == results.Count ? 0 : 1;
+
+// --dump-model：网络策略（--model）打 --games 局，把一号位前 --dump-decisions 个决定的输入（编好的行）和模型的输出
+// （动作行的分数、胜率、换牌的分）一行一个 JSON 写进这个文件，给 tools/league/train/train.py parity 对拍：
+// 同一批局面，C# 这边的 ONNX Runtime 算的要和 torch 算的一样。
+static int DumpModel(CommandLine options, string meta)
+{
+    var deck1 = DeckList.FromMetaFile(meta, options.Deck);
+    var deck2 = options.Opponent == options.Deck ? deck1 : DeckList.FromMetaFile(meta, options.Opponent);
+    var neural = new NeuralPolicy(options.Model, options.Seed * 7919 + 1);
+    var lines = new List<string>();
+    int taken = 0;
+    neural.OnOutput = (observation, scores, value, keep) =>
+    {
+        if (taken++ >= options.DumpDecisions || observation.Overflow) return;
+        lines.Add(JsonSerializer.Serialize(new {
+            observation.Card, observation.Card2, observation.Num, observation.Hand, observation.Mine, observation.Theirs, observation.Counts,
+            observation.Actions, logits = scores[observation.ActionStart..(observation.ActionStart + observation.Actions)], value, keep,
+        }));
+    };
+    for (int game = 1; game <= options.Games; game++)
+    {
+        int seed = options.Seed + game - 1;
+        Runner.Play(new GameSpec(deck1, deck2, seed, game % 2 == 1 ? options.First : 3 - options.First), neural,
+            Policies.Create(options.OpponentPolicy ?? options.Policy, seed * 7919 + 2, options.Settings), check: options.Check);
+    }
+    File.WriteAllLines(options.DumpModel, lines);
+    Console.WriteLine($"dumped {lines.Count} decisions of {neural.Decisions} ({neural.Fallbacks} fell back to greedy) to {options.DumpModel}");
+    return 0;
+}
 
 // --matrix：点名的牌表两两各打 --games 局，一局一行写进 --out（制表符分开），用来看这些牌表现在能不能好好打完。
 // 同一对里两边不换座（先点名的那副永远是一号位），先手逐局轮流，种子逐局加一。策略每一局重新建，种子取自这一局的种子，
@@ -146,7 +183,7 @@ static int Matrix(CommandLine options, string meta)
             return 2;
         }
     }
-    string opponentPolicy = options.OpponentPolicy ?? options.Policy;
+    using SeatPolicies seats = SeatPolicies.Open(options, $"shard{shardIndex}of{shardOf}-{options.Seed}");
     var pairs = new List<(DeckList A, DeckList B)>();
     for (int i = 0; i < decks.Count; i++)
         for (int j = i; j < decks.Count; j++)
@@ -172,7 +209,7 @@ static int Matrix(CommandLine options, string meta)
             int first = game % 2 == 1 ? 1 : 2;
             var lines = new List<string>();
             GameResult result = Runner.Play(new GameSpec(a, b, seed, first),
-                Policies.Create(options.Policy, seed * 7919 + 1), Policies.Create(opponentPolicy, seed * 7919 + 2), check: options.Check,
+                seats.Seat(1, a, seed), seats.Seat(2, b, seed), check: options.Check,
                 traced: options.TraceDir == null ? null : (g, task, step, done) => lines.Add($"{step}\t{g.Turn}\t{done}\t{Seen(g)}"));
             string trace = "";
             if (options.TraceDir != null && (game <= options.TraceGames || !result.Finished))
@@ -181,7 +218,7 @@ static int Matrix(CommandLine options, string meta)
                 File.WriteAllLines(Path.Combine(options.TraceDir, trace), new[] {
                     $"# key1 {a.Key} {a.Id} {a.Archetype} / {a.Name}",
                     $"# key2 {b.Key} {b.Id} {b.Archetype} / {b.Name}",
-                    $"# seed {seed}, first player {first}, policies {options.Policy} vs {opponentPolicy}{(options.Check ? ", invariants checked" : "")}",
+                    $"# seed {seed}, first player {first}, {seats.Description}{(options.Check ? ", invariants checked" : "")}",
                     "# step, turn, action (player, kind, source card, target card, and for a choice the cards chosen), then each side as seen after it:"
                         + " health/armor/attack, mana left/crystals, hand, deck, secrets, weapon, board (card attack/health; t taunt, f frozen, z exhausted)",
                 }.Concat(lines).Concat(new[] {
@@ -214,11 +251,12 @@ static int Matrix(CommandLine options, string meta)
     rows.Flush();
     if (!toStdout) rows.Dispose();
     summary.WriteLine($"matrix: {decks.Count} decks, {pairs.Count} pairs ({mine} in this shard), {options.Games} games per pair,"
-        + $" seeds {options.Seed}..{options.Seed + options.Games - 1}; policies {options.Policy} vs {opponentPolicy}");
+        + $" seeds {options.Seed}..{options.Seed + options.Games - 1}; {seats.Description}");
     foreach (var deck in decks)
         summary.WriteLine($"  deck {deck.Key} {deck.Id} {deck.Archetype} / {deck.Name}");
     summary.WriteLine($"games {played}, finished {finishedGames}, not finished {played - finishedGames}; time {clock.Elapsed.TotalSeconds:F1} s,"
         + $" {(played == 0 ? 0 : clock.Elapsed.TotalMilliseconds / played):F1} ms per game{(options.Check ? ", invariants checked after every action" : "")}");
+    if (NeuralPolicy.Summary() != "") summary.WriteLine("  " + NeuralPolicy.Summary());
     foreach (var pair in perPair.OrderBy(pair => pair.Key, StringComparer.Ordinal))
     {
         int[] c = pair.Value;

@@ -15,13 +15,25 @@ public interface IPolicy
     PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal);
 }
 
-/// <summary>按名字建一个策略。命令行和 proof 都从这里建；种子只决定它的随机部分。</summary>
+/// <summary>建策略时要的额外几样：网络策略要的模型文件和采样温度。别的策略不看。</summary>
+public sealed class PolicySettings
+{
+    public string Model { get; init; }
+    public double Temperature { get; init; }
+}
+
+/// <summary>
+/// 按名字建一个策略。命令行和 proof 都从这里建；种子只决定它的随机部分。
+/// greedy、random 是不懂牌的；line-boarlock 是野猪术的线策略（老师）；neural 读一个 ONNX 模型文件，要 <see cref="PolicySettings.Model"/>。
+/// </summary>
 public static class Policies
 {
-    public static IPolicy Create(string kind, int seed) => kind switch
+    public static IPolicy Create(string kind, int seed, PolicySettings settings = null) => kind switch
     {
         "random" => new RandomPolicy(seed),
         "greedy" => new GreedyPolicy(seed),
+        "line-boarlock" => new BoarlockLinePolicy(new GreedyPolicy(seed)),
+        "neural" => new NeuralPolicy(settings?.Model, seed, settings?.Temperature ?? 0),
         _ => throw new ArgumentException("unknown policy '" + kind + "'; use greedy or random", nameof(kind))
     };
 }
