@@ -1196,3 +1196,26 @@ Four root causes were fixed; the state of every game is in the store's replay re
   不进 `Registered`。同批踩的还有两处：随从的 `ZonePosition` 是 0 基（亡语召唤位置的断言写 1 错了）；
   实体的费用读 `entity.Cost`，`entity.Card.Cost` 是卡牌定义的费用——光环改过的费用在定义上看不到
   （自然研习的 -1 在 `Card.Cost` 上读不到，差一轮才找到）。Check: `card-GDB_321`、`card-SCH_147`、`card-SCH_333`。
+
+## The six-group parallel card round (2026-12-15 evening)
+
+- **`ComplexTask.Create(ConditionTask, …)` 是无条件串联**：条件任务在里面只是顺序执行的一步，门不起作用；条件门要用
+  `ComplexTask.Conditional(SelfCondition, task)`（条件不满足整段跳过）。战吼条件（护甲≥4、法力渴求）都踩过。
+  Check: `card-MAW_028`、`card-NX2_010`。
+- **武器的「+N 耐久」要写基值标签 `weapon[GameTag.DURABILITY] += N`**：`weapon.Durability` 的 setter 按「当前耐久」
+  覆写基值，把跨攻击累计的磨损（DAMAGE，攻击结算 +1、从不清零）丢掉——第二次加成就白加。`weapon.Damage++` 只对
+  「失去耐久」成立。Check: `card-MIS_101`。
+- **永久费用附魔必须用 typed 效果 `Cost.Effect(ADD, n)`**：裸 `new Effect(GameTag.COST, …)` 在永久 Enchant 里只写
+  标签、费用不动（一次性路径才走 `CostRules.AddModifier`）；`AddModifier` 对 CAP 直接抛异常——「费用最高不超过 N」
+  要在施放时刻判，附魔带不了。Check: `card-DRG_315`。
+- **「发现」的任务要摆在 Power 图里**：藏在 CustomTask 的 lambda 里现 `new DiscoverTask(...).Process(...)` 对
+  `league-discover-event` 的反射是隐形的，被判「没有标记路径」。条件 + 发现用 `ComplexTask.Conditional` 摆进任务树。
+  Check: `card-WON_066`。
+- **proof 的冒烟/直接场景会被新卡进池改变**（坑的又一例）：变身池今天多了一张 2 费的 `SC_023`，昨天给 1 费法力的
+  场景就打不出去了——这类场景的法力给足（`Mana(player, 10)`），断言的是可打性不是花费。Check: `card-SC_004`。
+- **proof 里英雄攻击的回血断言要算防守方反击**：反击在死亡结算之前照发（被打死的那只也反击一次）。
+  Check: `card-DED_522`。
+- **基文件里 `CS2_231` 是小精灵（0 费）不是死亡之翼**——「经典填料先查 ID」又一例；已验证的 10 费随从填料是
+  AT_072 瓦里安。Check: `card-DRG_315`。
+- **`SetHand(player, Id, Id)` 摆两张同名牌后 `MechanicProof.InHand`（Single）抛 "more than one match"**——多份同名
+  用 `HandZone.First(p => p.Card.Id == id)`。Check: `card-LEG_CS3_033`、`card-ETC_540`。

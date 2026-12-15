@@ -67,7 +67,13 @@ internal static class LeagueFactsProof
         // 骑士和 Prime 的衍生、奥的灰烬 BT_735t 等；青玉魔像 CFM_712_t01 和阿努比萨斯之力 ULD_183e 的定义在自带的文件里、不占行；蛋里有什么 DRG_086e 走校正行、也不占行），所以是 770。
         // 2026-12-15 重演对账的四张阻塞卡加 7 张：制造法力饼干 YOP_019 和它的饼干 YOP_019t、自然研习 SCH_333 和它的附魔 SCH_333e、
         // 骨网之卵 SCH_147 和它的蜘蛛 SCH_147t、变异生命体 GDB_321，所以是 777。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 777, "777 league cards in the file");
+        // 同日六组并发补齐重演对账清单再加 31 张（G1 的四张有定义没行为、不占行）：G2 发现家族 安插证据 REV_313+REV_313e、和善的银行职员
+        // WW_384、旅行社职员 VAC_438、亮石旋岩虫 DEEP_024+DEEP_024t、无底玩具箱 TOY_851；G3 弃牌亡语 厨师曲奇 DED_522+DED_522t、邪恶低语
+        // DMF_119+DMF_119e、魔鬼交易 RLK_211+RLK_211t、恶魔交易 WORK_014、石英碎击槌 DEEP_016；G4 费用计数 幽影猫头鹰 DMF_060、散布消息
+        // ETC_384、阿肯尼特的启示 GDB_852、渊誓者法警 MAW_028、死亡甲虫 NX2_010+NX2_010e、脊针爬虫 SC_023；G5 随机杂项 烟火技师 ETC_540、
+        // 玩具故障 MIS_107、并鳍奇兵 TSC_960、凯丽娅·邪魂 AV_267、白银之手新兵变体 CS2_101t2；G6 复杂机制 失火 WORK_026+WORK_026e、时光大盗
+        // 姆诺兹多 WON_066、海绵斧 MIS_101，所以是 808。
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 808, "808 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、

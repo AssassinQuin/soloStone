@@ -34,6 +34,14 @@ class ProofsAndTests(LeagueCase):
     def test_a_selected_run_counts_what_ran(self):
         self.assertEqual(numbers.parse_proofs("PASS 1 league proofs (card-AV_205)\n"), 1)
 
+    def test_fail_line_reports_the_reds(self):
+        """红了给出总数和红名单（league-replay 欠账期数字.py 不再报 MISSING）。"""
+        self.assertEqual(numbers.parse_proofs("FAIL 1 of 224 league proofs: league-replay\n"),
+                         "224 条里有红：league-replay")
+        parsed = numbers.parse_proofs("FAIL 2 of 30 league proofs: card-a: x; card-b: y\n")
+        self.assertIn("card-a", parsed)
+        self.assertIn("card-b", parsed)
+
     def test_a_failure_is_not_a_number(self):
         with self.assertRaises(ValueError) as caught:
             numbers.parse_proofs("FAIL counter: a minion countered before it enters play\n  at CounterProof.cs:42\n")

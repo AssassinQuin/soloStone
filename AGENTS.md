@@ -567,3 +567,12 @@ fresh sub-agent with a finished design (E11) cost 57 requests and 4.7M. Rules:
   `is registered exactly once` (upstream-implemented, not in the league registry); the dummy (`CS2_120`,
   `CS2_029`) is only for scenarios. A minion's `ZonePosition` is 0-based. An entity's cost is `entity.Cost`;
   `entity.Card.Cost` is the definition's and cannot see a cost aura. Check: `card-GDB_321`, `card-SCH_147`.
+- `ComplexTask.Create(ConditionTask, …)` chains unconditionally; the gate is `ComplexTask.Conditional(SelfCondition, task)`.
+  A weapon's "+N Durability" writes the base tag (`weapon[GameTag.DURABILITY] += N`); the `Durability` setter drops
+  accumulated DAMAGE. Permanent cost enchants need typed `Cost.Effect(ADD, n)`; `CostRules.AddModifier` rejects CAP.
+  A Discover task hidden inside a CustomTask lambda is invisible to `league-discover-event`'s Power-graph reflection —
+  put condition and discover into the task tree. Check: `card-MAW_028`, `card-MIS_101`, `card-DRG_315`, `card-WON_066`.
+- Proof gotchas from the six-group round: a hero-attack lifesteal assertion counts the defender's riposte (it swings
+  before death processing); `CS2_231` in the base file is a Wisp (0 cost), not Deathwing; `SetHand` with two copies of
+  an id makes `MechanicProof.InHand` (Single) throw — use `HandZone.First`; scenario mana should cover the pool
+  (`Mana(player, 10)`), the assert is playability not the cost. Check: `card-DED_522`, `card-DRG_315`, `card-LEG_CS3_033`, `card-SC_004`.
