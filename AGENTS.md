@@ -500,6 +500,34 @@ that covers your task before you start. Step on something new: add it there in t
   and commit only your own files.
   Boarlock deck. Every n-th game held out is a handful of shuffles (5 of 25 reached the Sword in 5% of the games, the rest
   in 17%): read line statistics over all the games and say which seeds a number comes from.
+## Dispatching agents
+
+The burn is measured now: `python -I -B tools/league/cost_report.py --days 7` reads the local usage store
+read-only. The 7 days to 2026-12-15 spent 4.6B tokens, 99.6% of it re-sent context and 98.7% of that read
+from cache — the lever is context size times turns, not cache misses. One workflow hole ran nine parallel
+write lanes for 1.1B. One card-group session that never rotated ("添加术士五费以上亡语卡") carried a context
+that grew to about 390k tokens and paid 154M for it, output only 0.3% of the total; the same work from a
+fresh sub-agent with a finished design (E11) cost 57 requests and 4.7M. Rules:
+
+- One session, one group, then a fresh session. A session's cost grows with every card it adds (21.8M, 28M,
+  40.1M measured over three cards in one session); the 154M session is that curve run to the end.
+- Sequential beats parallel wherever agents write. One agent at a time per file set; parallel lanes only for
+  independent reads or disjoint files, each with a stated token budget.
+- One agent per group of cards, never one per card. The brief carries: scope (files, card IDs), pointers
+  (tracker 2.1/2.2, the PITFALLS section), the ctx and codebase-search rules, the budget, and "end your own
+  background waits before you report".
+- Whole file in one Write; many small Edits are many turns (3,299 Edits and 3,291 Reads in those 7 days,
+  each turn re-billing the whole context). Grep, then read ranges; never re-read what a report stated.
+- Deterministic gates decide numbers (`numbers.py --gauge`, the proofs); review by risk; no reviewer and
+  checker on one deliverable; documentation goes to an agent as finished text.
+- Two or three fix rounds on one thing is the limit: report what is looping instead of continuing
+  (owner, 2026-12-13).
+- The dispatcher stops a sub-agent once its final report is in (TaskStop): a stale background wake costs
+  about 250k tokens.
+- AGENTS.md, docs/ and everything an agent already holds stay byte-stable while it runs: an edit invalidates
+  its cache and re-bills the whole prompt. Volatile reminders go through PITFALLS-NOTE.txt, never into this
+  file mid-run.
+
 ## Commits
 
 - Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.

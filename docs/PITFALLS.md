@@ -925,6 +925,17 @@ result). The store is local only.
   costs about 250k tokens for nothing (the Seek Guidance agent: four wakes). The main session stops the agent (TaskStop)
   when the report has arrived; a brief tells an agent to end its own background waits before it reports.
 
+- **The burn is measured, one command (2026-12-15).** `python -I -B tools/league/cost_report.py --days 7`
+  reads the local usage store read-only (a temp-dir copy of `~/.zcode/cli/db/db.sqlite`, deleted after; the
+  original is never touched) and prints the total, per day, per session, per workflow hole and per tool. Run
+  it before and after a multi-agent unit and say the numbers.
+- **A card-group session that never rotated paid 154M for one batch (2026-12-13, "添加术士五费以上亡语卡").**
+  396 requests, 154.6M tokens, output 0.3% of the total: the context grew to about 390k and every turn
+  re-billed it; 273 of the tool calls were Bash (container rounds), 86 were small Edits. The same work
+  handed to a fresh sub-agent with the design already settled was E11: 13 minutes, 57 requests, 4.7M.
+  Section 2.1's "one session, one group then a fresh one" is the fix; the dispatch rules are in `AGENTS.md`,
+  "Dispatching agents".
+
 ## Workflow scripts on this host
 
 For whoever writes the next dynamic workflow here.
