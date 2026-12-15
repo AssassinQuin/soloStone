@@ -65,7 +65,9 @@ internal static class LeagueFactsProof
         // 感染的食尸鬼 RLK_653、血肉巨兽 RLK_830、浮夸的大四学长 SCH_709、游戏主持奈姆希 TOY_524、艾萨拉的哨兵 TSC_919、科隆加恩 TTN_330、艾雅·黑掌 WON_136、
         // 瓦斯坦恩·鹿盔 WON_345、星系远征军 GDB_862、维伦 GDB_131、战争之骑士瑞文戴尔 NX2_034、侏儒飞行员诺莉亚 TOY_100、奥 BT_735）和 30 张衍生牌（各自附魔、
         // 骑士和 Prime 的衍生、奥的灰烬 BT_735t 等；青玉魔像 CFM_712_t01 和阿努比萨斯之力 ULD_183e 的定义在自带的文件里、不占行；蛋里有什么 DRG_086e 走校正行、也不占行），所以是 770。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 770, "770 league cards in the file");
+        // 2026-12-15 重演对账的四张阻塞卡加 7 张：制造法力饼干 YOP_019 和它的饼干 YOP_019t、自然研习 SCH_333 和它的附魔 SCH_333e、
+        // 骨网之卵 SCH_147 和它的蜘蛛 SCH_147t、变异生命体 GDB_321，所以是 777。
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 777, "777 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、

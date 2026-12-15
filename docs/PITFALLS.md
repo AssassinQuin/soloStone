@@ -1191,3 +1191,8 @@ Four root causes were fixed; the state of every game is in the store's replay re
 - **proof 在打出/召唤之后，场上实体从卡牌 ID 重读**：`MechanicProof.Play` 把随从落在最左边，场景开头的
   `BoardZone[0]` 引用打出后就悬空了（打死一只不相干的，后面断言全歪；index 重读两块的两种结果都已踩过）。
   Check: `card-GDB_131`, `card-RLK_653`。
+- **`MechanicProof.Registered` 只收联赛注册的卡**：经典卡填料传进去会报 `is registered exactly once`——
+  `CS2_120`（河流鳄鱼）、`CS2_029`（火球术）这类在上游基文件里有行为、不在联赛注册表里；填料只进场景，
+  不进 `Registered`。同批踩的还有两处：随从的 `ZonePosition` 是 0 基（亡语召唤位置的断言写 1 错了）；
+  实体的费用读 `entity.Cost`，`entity.Card.Cost` 是卡牌定义的费用——光环改过的费用在定义上看不到
+  （自然研习的 -1 在 `Card.Cost` 上读不到，差一轮才找到）。Check: `card-GDB_321`、`card-SCH_147`、`card-SCH_333`。

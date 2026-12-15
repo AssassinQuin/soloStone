@@ -470,6 +470,8 @@ that covers your task before you start. Step on something new: add it there in t
   the action away instead. What a stop rule reads goes into the observation, or the guard stays. Check:
   `league-neural-policy` (`RepeatGuard`).
 - A seed is one shuffle of each deck: 25 seeds against 205 opponents are 5,125 games and 25 opening orders of the
+  Boarlock deck. Every n-th game held out is a handful of shuffles (5 of 25 reached the Sword in 5% of the games, the rest
+  in 17%): read line statistics over all the games and say which seeds a number comes from.
 - A plain battlecry that opens a choice holds the play's tail until the answer (`Actions/PlayTailRules.cs`): a decision
   battlecry and a spell already had that gate, `LeagueChoices.PickExisting` from a plain one did not, and the after-play
   triggers ran a recipe over the open choice ("Cannot start a suspendable effect over an existing choice", which now
@@ -489,7 +491,6 @@ that covers your task before you start. Step on something new: add it there in t
   against one recorded game and held only until a policy change gave the game another path. Every step compared is now
   clean, reported or redone (`ReplayReport.RedoneSteps`); the unknown-card check skips a step that draws, because
   continue mode cannot rebuild the hand after it (open, the owner's call).
-- When every docker call hangs after a reboot, Docker Desktop is up without its socket: end `Docker Desktop.exe` and
 - The local replay store archives every client session's raw Power.log under `raw-logs/` (`replay_store.py update`
   does it automatically; the owner's rule: all local game logs are kept as training material). Names are allowed only
   inside raw-logs/; the store tests enforce that.
@@ -497,12 +498,11 @@ that covers your task before you start. Step on something new: add it there in t
   the deck's bottom, the local hand is aligned to the record before every compare (`AlignLocalHand`,
   `AlignHandCosts`). The remaining per-game divergence lines are the report's, not a card's, when they name cards the
   engine does not have or machinery still unmapped (Old God activations from real logs).
+- When every docker call hangs after a reboot, Docker Desktop is up without its socket: end `Docker Desktop.exe` and
   `com.docker.backend.exe`, `wsl --shutdown`, start it again, and remove the lock directory the stopped run left.
 - While another session has half-written cards in the shared tree the suite does not build there and `numbers.py`
   reports `league proofs MISSING`: run the suite and the gauge by hand on `container.sh --head --with <your own files>`
   and commit only your own files.
-  Boarlock deck. Every n-th game held out is a handful of shuffles (5 of 25 reached the Sword in 5% of the games, the rest
-  in 17%): read line statistics over all the games and say which seeds a number comes from.
 - 衍生物的 dbfId 只从卡表读（`cards.en.json` 的 dbfId、生成后 wild.json 行的 `dbf`）：号猜错了整张卡表加载不了
   （`Effect module identity mismatch`，全红）。Check: `card-YOP_004`。
 - 「每当本随从攻击时」的被打目标走 `AfterAttackRules.Register`（见 Cards 一节）；离线池的清单只收可收集且已实现的卡，
@@ -563,3 +563,7 @@ fresh sub-agent with a finished design (E11) cost 57 requests and 4.7M. Rules:
 `engine/` rules engine · `sim/league/` league simulator · `facts/` card data · `data/league/` opponent pool ·
 `tools/league/` Python tools · `tests/league/` engine proofs · `tests/league-tools/` tool tests ·
 `docs/WILD_LEAGUE_TRACKER.md` the progress record.
+- A proof's `MechanicProof.Registered` takes league-registered cards only: a classic filler passed to it fails
+  `is registered exactly once` (upstream-implemented, not in the league registry); the dummy (`CS2_120`,
+  `CS2_029`) is only for scenarios. A minion's `ZonePosition` is 0-based. An entity's cost is `entity.Cost`;
+  `entity.Card.Cost` is the definition's and cannot see a cost aura. Check: `card-GDB_321`, `card-SCH_147`.

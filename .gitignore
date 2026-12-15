@@ -38,3 +38,4 @@ ClientOverlay.xml
 # Local-only tooling: the owner's dev-container setup and browser-MCP logs.
 /.devcontainer
 /.playwright-mcp
+/.zcode
