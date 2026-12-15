@@ -1160,3 +1160,34 @@ Four root causes were fixed; the state of every game is in the store's replay re
 - **Raw Power.logs are training material now (the owner's rule).** `replay_store.py update` archives every session's
   Power.log under `raw-logs/` before converting; the name-scan test exempts that directory (names are allowed only
   there) and asserts the archive exists.
+- **衍生物的 dbfId 不能猜。** 姆希凡 Prime 的选项牌我猜了 57994/57995，卡表里是 57783/57784（守卫和冲锋手同理）；
+  号对不上时整张卡表加载不了（`Effect module identity mismatch: BT_136ta`，191 个 proof 全红）。dbfId 只从卡表
+  （`cards.en.json` 的 dbfId、生成后 wild.json 行的 `dbf`）读。Check: `card-YOP_004`。
+- **AFTER_ATTACK 的事件里只有攻击者，被打目标不在里面**（`AfterAttackEvent(sender)`）。要读被打目标的攻击后效果走
+  `AfterAttackRules.Register(dbfId, 步骤)`：触发里挂它返回的任务（存下 `EventTarget`），步骤在攻击结算完之后跑，
+  `stack.Number1` 就是被打目标的实体号（TheLeviathan 同一条路）。误用事件的 `target` 参数会把攻击者自己当成被打目标。
+  Check: `card-TTN_330`、`card-TOY_100`。
+- **离线池的清单只收「可收集且已实现」的卡**（`LeaguePools.Extras`），衍生牌不在里面：拉斯维克斯的九张 Prime 是
+  固定衍生池，`PickRandomCard` 永远拿不到（静默返回 null）。固定的小池直接随机取（`game.Random` + `OnRandomHappened`），
+  不登记 OfflinePool。`OfflinePoolFilter.Random` 也没有 `cardIds` 参数——固定卡池走构造器 `new OfflinePoolFilter(cardIds: …)`
+  只在配 Discover 这类确实要池的场景。Check: `card-YOP_004`。
+- **校正行里可以有附魔**（蛋里有什么 `DRG_086e`，2026-12-14 第一张）：`league-facts` 的校正比对原来给每张校正卡
+  开局摆进牌库，附魔进不了牌库（`unknown cardType ENCHANTMENT`）——牌库摆白板、在对局里 `Resolve`；校正版的
+  `Implemented` 可以和自带版不同（行为只配在校正版上）。校正卡要赋新的 Power（`UseBehaviourFrom` 会共用，就地改连
+  普通对局一起改）。
+- **手牌里的随从读攻血用标签**（`p[GameTag.ATK]`）：`IPlayable` 上没有 `AttackDamage`/`Health`，那是 `ICharacter`
+  的；手牌加成落在标签上，进场时带进去。Check: `card-AV_130`。
+- **复生是 1 点血回来，不是满状态**（无敌的复生体 5/1）。Choose One 随从的打出在每个选项下各给一条打法
+  （`Finds(player, PLAY_CARD, source)` 两条），不是打出后再 Answer。proof 的 `Mana(player, n)` 封顶 10
+  （`BaseMana` 直接设，两张 5+6 费的牌一回合放不下，分两回合）。Check: `card-RLK_592`、`card-YOP_004`、`card-TOY_524`。
+- **攻击后效果注册一次只跑一次，场景里别摆嘲讽**（有嘲讽在场攻击目标被锁死，攻击直接被拒）；proof 在打出/召唤之后
+  从场上按卡牌 ID 重读实体——场景开头的引用在牌面变动后就是悬空的（打错一只不死，后面的断言全歪）。Check:
+  `card-TOY_100`、`card-RLK_653`。
+- **快照的 `Materialize()` 只有数值没有 Power**：维伦重触发德莱尼的战吼时，行为要查活卡——按 dbf 回注册表
+  （`Cards.FromAssetId(f.DbfId)`），`?.` 会把空的 Power 静默跳过，重触发无声无息。Check: `card-GDB_131`。
+- **磁力的合并附魔是 `<id>e`，卡表里有的命名成 `<id>e1`**（羁押装置 `TTN_700e1`）：`MagneticTask` 的解析加了
+  e → e1 的回落。离线池的清单只收可收集的卡，磁力合并的附魔卡要有联赛行（带行为）才能挂上。
+  Check: `card-TTN_700`。
+- **proof 在打出/召唤之后，场上实体从卡牌 ID 重读**：`MechanicProof.Play` 把随从落在最左边，场景开头的
+  `BoardZone[0]` 引用打出后就悬空了（打死一只不相干的，后面断言全歪；index 重读两块的两种结果都已踩过）。
+  Check: `card-GDB_131`, `card-RLK_653`。
