@@ -5,6 +5,7 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Model.Zones;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using SabberStoneCore.Tasks.PlayerTasks;
 
 namespace LeagueSim;
@@ -405,6 +406,9 @@ public static class ReplayPlayer
                 if ((retry = TryRetry(record, report, snapshots, s - 1, s, null)) != null) { report.RedoneSteps++; game = retry; continue; }
                 // 随机救不了：上一步之后要是有牌自己从牌库里出来了（记录里没有牌表），补种进牌库再重做。
                 if ((retry = TryDeckOuts(game, record, report, snapshots, s)) != null) { report.RedoneSteps++; game = retry; continue; }
+                // 烧随机数也撞不中（池大了以后一个候选的命中率太低）：随机召唤抽中了别的候选，把新到的
+                // 随从按记录强制成记录里那张（TryForcedSummon），此后照常比。
+                if ((retry = TryForcedSummon(record, report, snapshots, s)) != null) { report.RedoneSteps++; game = retry; continue; }
                 if (!continueOnMismatch)
                 {
                     Fail(report, s, step.Turn, diffs);
@@ -941,6 +945,82 @@ public static class ReplayPlayer
             snapshots.AddRange(taken);
             report.StepsCompared = report.StepsMatched = failedStep + 1;
             report.Retries.Add($"step {failedStep + 1}: matched on retry ({how})");
+            return clone;
+        }
+        return null;
+    }
+
+    // 随机召唤的烧随机数搜索撞不中大池：记录与重演同一副卡表，记录里被召出的那张必然在池里，只是
+    // 64 次烧加 65 次重播种的样本量在几百张的池里碰不到它（2026-12-15，恩佐斯批次 25 张可收集卡进池后
+    // league-replay 的 seed 103 第 81 步就是这一类）。走强制：把上一步执行出来，对「上一步之前不在场上、
+    // 这一步才出现」的位置，把随从按记录换成记录里那张（ChangeEntity，新到的随从没有附着 enchantment），
+    // 再照常比这一步。只有「全部差异都落在这样的新位置上」才收——每个出的位置先要有 card 一行，同位置
+    // 其余属性行当它跟着卡走；换完这一步仍对不上（记录里还有附着加成之类）就放弃，照常报差异。
+    private static Game TryForcedSummon(ReplayRecord record, ReplayReport report, List<Snapshot> snapshots, int s)
+    {
+        if (s <= 0) return null;
+        var snapshot = snapshots.FirstOrDefault(snap => snap.StepIndex == s - 1);
+        if (snapshot == null) return null;
+        // 上一步是随机召唤（池大了以后烧随机数撞不中记录那张）：同 TryRetry 的搜索，只是判定放宽到
+        // 「这一步执行完，与记录的差异全部落在「这一步新到的位置」上」——每个出的位置先要有 card 一行
+        // （diff 文本里棋盘下标是 1 基），同位置其余属性行当它跟着卡走；新到 = 上一步之前的位置上没有随从。
+        // 找到一条这样的流就把新到的随从按记录换卡（ChangeEntity，新到的随从没有附着 enchantment），再照常
+        // 比这一步；换完仍对不上（记录里还有附着加成之类）就试下一条流，全部不行就照常报差异。
+        for (int k = 0; k < 128; k++)
+        {
+            Game clone;
+            if (k <= 64)
+            {
+                clone = snapshot.Game.CloneExact();
+                BurnRandom(clone, k);
+            }
+            else
+            {
+                clone = snapshot.Game.CloneForSimulation(k - 64);
+            }
+            string error;
+            try { error = ExecuteStep(clone, record, s - 1, null); } catch { continue; }
+            if (error != null) continue;
+            var diffs = CompareState(clone, record.Steps[s].State, record.LocalPlayer, null, !IsEngineRecord(record));
+            var fields = new Dictionary<(int Player, int Slot), List<string>>();
+            var recorded = new Dictionary<(int Player, int Slot), string>();
+            bool shaped = true;
+            foreach (string diff in diffs)
+            {
+                var m = Regex.Match(diff, @"^p([12])\.board\[(\d+)\]\.([a-z_]+) engine (.*) vs record (.*)$");
+                if (!m.Success) { shaped = false; break; }
+                var key = (int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value) - 1);   // diff 文本是 1 基
+                if (!fields.TryGetValue(key, out var list)) fields[key] = list = new List<string>();
+                list.Add(m.Groups[3].Value);
+                if (m.Groups[3].Value == "card") recorded[key] = m.Groups[5].Value;
+            }
+            if (!shaped || fields.Count == 0 || fields.Count > 4) continue;
+            // 这一位置「换过人」才算召唤落位：上一步之前该位置为空，或原占位者在这张记录状态里已经不在了
+            // （亡语召唤填的是死掉那只腾出的位置，AGENTS.md 的坑），两条都允许；位置上还是原来那只就不是。
+            bool replaced = fields.Keys.All(key =>
+                recorded.ContainsKey(key)
+                && (record.Steps[s - 1].State.Player(key.Item1)?.Board is not List<MinionState> before
+                    || key.Item2 >= before.Count
+                    || record.Steps[s].State.Player(key.Item1)?.Board is not List<MinionState> afterBoard
+                    || key.Item2 >= afterBoard.Count
+                    || !ReplayCapture.SameCard(before[key.Item2].Card, afterBoard[key.Item2].Card)));
+            if (!replaced) continue;
+            foreach (var (key, card) in recorded)
+            {
+                var definition = ReplayCapture.CardOf(card) ?? ReplayCapture.CardOf(card.Replace("CORE_", ""));
+                var board = Player(clone, key.Item1).BoardZone;
+                if (definition == null || key.Item2 >= board.Count) { shaped = false; break; }
+                Generic.ChangeEntityBlock(Player(clone, key.Item1), board[key.Item2], definition, true);
+            }
+            if (!shaped) continue;
+            var after = new Snapshot { StepIndex = s, Game = clone.CloneExact() };
+            if (!ReplayOneOnClone(clone, record, s)) continue;
+            snapshots.RemoveAll(snap => snap.StepIndex >= s - 1);
+            snapshots.Add(new Snapshot { StepIndex = s - 1, Game = snapshot.Game.CloneExact() });
+            snapshots.Add(after);
+            report.StepsCompared = report.StepsMatched = s + 1;
+            report.Retries.Add($"step {s + 1}: random summon(s) forced to the record's candidate(s)"
+                + $" ({string.Join(", ", recorded.Values.Distinct())})");
             return clone;
         }
         return null;

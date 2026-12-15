@@ -18,6 +18,12 @@ internal static class GroupProofs
     // 不带 --<name>-only 跑全部；带了只跑点名的。返回进程退出码：全部通过 0，有一个失败 1，名字不存在 2。
     internal static int Run(string[] args)
     {
+        // 每次运行先报构建身份：引擎 dll 的构建时刻和大小。源文件改了、dll 还是旧的时刻，第一行就看得见
+        // （--fast 同步把 obj/ 戳成和源同一秒、MSBuild 跳过编译的坑踩过多次，2026-12-15 加）。
+        var engine = System.IO.Path.Combine(AppContext.BaseDirectory, "SabberStoneCore.dll");
+        if (System.IO.File.Exists(engine))
+            Console.WriteLine($"build: SabberStoneCore.dll {System.IO.File.GetLastWriteTimeUtc(engine):yyyy-MM-dd HH:mm:ss} UTC, "
+                + new System.IO.FileInfo(engine).Length + " bytes");
         var entries = typeof(GroupProofs).Assembly.GetTypes()
             .SelectMany(type => type.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
             .Select(method => (Method: method, Spec: method.GetCustomAttribute<GroupProofAttribute>()))
