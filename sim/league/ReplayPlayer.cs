@@ -65,6 +65,9 @@ public static class ReplayPlayer
 
     public static ReplayReport Replay(ReplayRecord record, bool verbose, bool continueOnMismatch = false)
     {
+        // 装载边界的一次性翻译：画/装饰变体 ID 折回引擎的权威 ID（ReplayCapture.Cosmetic），之后牌表、手牌、
+        // 打出、状态的比较全部只见权威 ID，下游不再各自折。
+        TranslateCosmetics(record);
         var report = new ReplayReport();
         string setupError = Setup(record, report, out Game game);
         if (setupError != null)
@@ -602,6 +605,57 @@ public static class ReplayPlayer
     // 记录里玩家现在的英雄技能引擎里认得（有行为），引擎里现在的却是另一张：照记录换过来。皮肤技能引擎里没有行为
     // （记录里的 CS2_056_H1 和引擎里的 HERO_07bp 是同一个技能），这样的不比。真实对局里技能被换过（对手牌库里的
     // SW_448 对战开始时换成心灵尖刺）：记录里没有牌表，引擎那边这张牌不在牌库里，换技能是在引擎外面补的，记一笔。
+    // 画/装饰变体 ID 的装载翻译：记录里所有点名的卡（换牌/抽牌/打出/拾取/牌库底/牌库离开、手牌/场上/
+    // 英雄技能/武器）都过一遍 ReplayCapture.Cosmetic。记录对象是本次重演私有的，就地改写。
+    private static void TranslateCosmetics(ReplayRecord record)
+    {
+        if (record == null) return;
+        foreach (var mull in record.Mulligan?.Values ?? Enumerable.Empty<MulliganInfo>())
+        {
+            if (mull.Opening != null) mull.Opening = mull.Opening.Select(Cosm).ToList();
+            if (mull.Keep != null) mull.Keep = mull.Keep.Select(Cosm).ToList();
+            if (mull.Draws != null) mull.Draws = mull.Draws.Select(d => d.Card == null ? d : new DrawEntry(d.Player, Cosm(d.Card), d.Tag)).ToList();
+        }
+        foreach (var step in record.Steps ?? new List<StepInfo>())
+        {
+            if (step.Source?.Card != null) step.Source.Card = Cosm(step.Source.Card);
+            if (step.Target?.Card != null) step.Target.Card = Cosm(step.Target.Card);
+            if (step.Pick != null) step.Pick = step.Pick.Select(Cosm).ToList();
+            if (step.Draws != null) step.Draws = step.Draws.Select(d => d.Card == null ? d : new DrawEntry(d.Player, Cosm(d.Card), d.Tag)).ToList();
+            if (step.DeckBottom != null) step.DeckBottom = step.DeckBottom.ToDictionary(kv => kv.Key, kv => kv.Value.Select(Cosm).ToList());
+            if (step.DeckOut != null) step.DeckOut = step.DeckOut.ToDictionary(kv => kv.Key, kv => kv.Value.Select(Cosm).ToList());
+            TranslateState(step.State);
+        }
+        TranslateState(record.Final);
+    }
+
+    private static void TranslateState(StateInfo state)
+    {
+        if (state == null) return;
+        foreach (int p in new[] { 1, 2 })
+        {
+            var pl = state.Player(p);
+            if (pl == null) continue;
+            if (pl.Hand != null) pl.Hand = pl.Hand.Select(Cosm).ToList();
+            if (pl.Board != null) foreach (var m in pl.Board) m.Card = Cosm(m.Card);
+            if (pl.Power?.Card != null) pl.Power.Card = Cosm(pl.Power.Card);
+            if (pl.Weapon?.Card != null) pl.Weapon.Card = Cosm(pl.Weapon.Card);
+        }
+    }
+
+    private static string Cosm(string id) => ReplayCapture.Cosmetic(id);
+
+    // 记录里这只随从的出场状态：从这一步之后的状态起找打出去的那只（卡名 = 记录点名的 ID），最后落到 final。
+    private static MinionState RecordedMinion(ReplayRecord record, int s, int actor, string id)
+    {
+        for (int i = s + 1; i < record.Steps.Count; i++)
+        {
+            var hit = record.Steps[i].State?.Player(actor)?.Board?.FirstOrDefault(m => m.Card == id);
+            if (hit != null) return hit;
+        }
+        return record.Final?.Player(actor)?.Board?.FirstOrDefault(m => m.Card == id);
+    }
+
     private static void AdoptHeroPowers(Game game, StateInfo expected, ReplayRecord record, ReplayReport report)
     {
         if (IsEngineRecord(record) || expected == null) return;
@@ -1669,6 +1723,20 @@ public static class ReplayPlayer
         actor.HandZone.Remove(victim);
         actor.SetasideZone.Add(victim);
         var created = Entity.FromCard(actor, card);
+        // 折回的奇利亚斯画框：模块数值不在 ID 里（卡表的组装框架是 0/0 占位），记录的出场状态才有——把记录里
+        // 这只的攻血（和嘲讽）在进手时就写上（AV_130 同一条路：手牌标签随进场带入），0/0 框架才不会当场死。
+        if (DeckbuildingRules.IsZilliaxArt(want))
+        {
+            var played = RecordedMinion(record, s, step.Actor, want);
+            if (played != null)
+            {
+                created[GameTag.ATK] = played.Attack;
+                created[GameTag.HEALTH] = played.Health;
+                if (played.Taunt) created[GameTag.TAUNT] = 1;
+                report?.Notes.Add($"step {s + 1}: {want} is a Zilliax art frame; its module stats come from the record's board"
+                    + $" ({played.Attack}/{played.Health}{(played.Taunt ? ", taunt" : "")}), adopted onto the stand-in");
+            }
+        }
         actor.HandZone.Add(created, index);
         report?.Notes.Add($"step {s + 1}: p{step.Actor} plays {want}: the replay's hand did not hold it (it was generated at random), put in place of an unrevealed card");
         // 换进来的牌带着引擎默认的费用；这一下出不起时（记录里出得起，费用被重演看不见的效果降过——

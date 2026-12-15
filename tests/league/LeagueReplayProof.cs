@@ -120,6 +120,7 @@ internal static class LeagueReplayProof
                 + $" replayed {report.StepsMatched}/{report.StepsCompared} steps matched"
                 + (report.Retries.Count == 0 ? "" : $" ({report.Retries.Count} retries)"));
         }
+        CosmeticVariantsFold();
         // 换牌那局：keep 真的少了牌，先手的 draws 以回合 1 的抽牌收尾。
         var returning = records[^1];
         var mulligan = returning.MulliganOf(returning.FirstPlayer);
@@ -302,6 +303,20 @@ internal static class LeagueReplayProof
     // 一张和牌库底的选项同名的牌（2026-12-11 的一局：选项 [WW_441, UNG_830, MIS_027]，炉底燃料抽上来的是另一张
     // UNG_830）时不能挪那个选项：挪到顶上它就先被抽进手，轮到它时已经不在牌库，底段少销毁一张，牌库张数多 1。
     // 回答那一步先把底段占住（ReplayPlayer.ScriptDecks 调 ReserveBottom），顶部清单就另换一张填充卡。
+    // 画/装饰变体的装载翻译（ReplayCapture.Cosmetic，Replay() 入口对整条记录调用）：真实对局里同卡的
+    // 不同画版本以自己的 ID 出现（日志的牌表、手牌、打出都点名它们）。已注册的 ID 是它自己的身份，不折。
+    private static void CosmeticVariantsFold()
+    {
+        Check(ReplayCapture.Cosmetic("TOY_330t9") == "TOY_330t5" && ReplayCapture.Cosmetic("TOY_330t11") == "TOY_330t5",
+            "the Zilliax art frames fold to the assembled TOY_330t5");
+        Check(ReplayCapture.Cosmetic("CS2_101t3") == "CS2_101t" && ReplayCapture.Cosmetic("CS2_101t8") == "CS2_101t",
+            "the Silver Hand Recruit art variants fold to CS2_101t");
+        Check(ReplayCapture.Cosmetic("CS2_101t2") == "CS2_101t2",
+            "the registered CS2_101t2 keeps its own identity (the fold skips implemented ids)");
+        Check(ReplayCapture.CardOf(ReplayCapture.Cosmetic("TOY_330t11")) != null,
+            "the folded frame resolves in the engine's card table");
+    }
+
     private static void BottomOffersStayPut()
     {
         Card filler = DeckScripting.FillerCard();
