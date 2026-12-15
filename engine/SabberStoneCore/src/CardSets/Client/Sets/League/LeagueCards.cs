@@ -583,6 +583,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             // 给的是「下个回合」才 +5、下个回合结束撤（追踪表问题清单之外）。卡表里没有校正行，照 ULD_208 的做法在这里登记。
             register(Rebuke.RebukeDbfId, "GIL_203", Rebuke.Configure);
             register(Rebuke.EnchantDbfId, "GIL_203e", Rebuke.ConfigureEnchantment);
+            // 阿努比萨斯战争使者（ULD_183）和它的附魔阿努比萨斯之力（ULD_183e）、显眼的诱饵（ULD_706）、多彩龙卵（DRG_086）：
+            // 定义在自带的卡牌文件里、和卡表一致，联赛没有带指纹的行，挂不了 [LeagueCard]，照 ULD_208 的做法在这里登记
+            // （2026-12-14，恩佐斯的召唤池的第二批）。附魔「蛋里有什么？」（DRG_086e）在自带文件里的数值和卡表不一致，
+            // 生成器出了校正行，所以在 DRG_086.cs 里走 Corrected = true，不在这里。
+            register(AnubisathWarbringer.DbfId, "ULD_183", AnubisathWarbringer.Configure);
+            register(54258, "ULD_183e", AnubisathWarbringer.ConfigureEnchant);
+            register(BlatantDecoy.DbfId, "ULD_706", BlatantDecoy.Configure);
+            register(ChromaticEgg.DbfId, "DRG_086", ChromaticEgg.Configure);
         }
     }
 }

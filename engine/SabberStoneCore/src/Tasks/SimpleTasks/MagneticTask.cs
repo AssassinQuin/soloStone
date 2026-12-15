@@ -11,6 +11,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU Affero General Public License for more details.
 #endregion
+using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -46,7 +47,16 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			if (game.History)
 				s[GameTag.TAG_SCRIPT_DATA_NUM_1] = t.Id;
 
-			Generic.AddEnchantmentBlock(game, Cards.FromId(s.Card.Id + "e"), s, t, s.AttackDamage,
+			// 合并附魔是本卡的 "<id>e"；卡表里有的命名成 "<id>e1"（羁押装置 TTN_700e1），找不到 e 就取 e1。
+			Card enchantCard = Cards.All.FirstOrDefault(c => c.Id == s.Card.Id + "e")
+				?? Cards.All.FirstOrDefault(c => c.Id == s.Card.Id + "e1");
+			if (enchantCard == null)
+			{
+				game.Log(LogLevel.ERROR, BlockType.POWER, "Magnetic", $"no merge enchantment for {source}");
+				return TaskState.STOP;
+			}
+
+			Generic.AddEnchantmentBlock(game, enchantCard, s, t, s.AttackDamage,
 				s.BaseHealth, 0);
 
 			// Aggregate triggers

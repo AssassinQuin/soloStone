@@ -60,7 +60,12 @@ internal static class LeagueFactsProof
         // 可收集卡（火刃侍僧 BAR_072、龙喉巡天者 BT_726、沼泽兽 REV_012、火圈鬼母 DMF_533、邪鬼皇后 TOY_914、石裔干将 REV_375、改进型恐惧魔王 BT_304、强音雷象 ETC_086、
         // 裂肤石像鬼 RLK_029、巨型猫头鹰 AV_704、罪奔者 REV_251、淤泥喷射者 WON_128）和 8 张衍生牌（BAR_072t、BT_726t、REV_012t、DMF_533t、TOY_914t、REV_375t、BT_304t、
         // WON_128t），所以是 716。同一类里的卡塔图防御者（ULD_208）、八爪巨怪（ULD_177）定义在自带的文件里，不占行。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 716, "716 league cards in the file");
+        // 同一天第二批（负责人定了「剩下的都做」）往 tokens.txt 加了 55 张：25 张可收集卡（积木魔像 MIS_314、积雷母舰 TSC_645、魔药始祖龙 SCH_711、羁押装置 TTN_700、
+        // 过气明星 ETC_349、铁锈特使拉斯维克斯 YOP_004、军团士兵 AV_130、塞拉赞恩 DEEP_036、娃娃机 DMF_069、流形泥浆怪 RLK_540、白骨领主霜语 RLK_591、无敌 RLK_592、
+        // 感染的食尸鬼 RLK_653、血肉巨兽 RLK_830、浮夸的大四学长 SCH_709、游戏主持奈姆希 TOY_524、艾萨拉的哨兵 TSC_919、科隆加恩 TTN_330、艾雅·黑掌 WON_136、
+        // 瓦斯坦恩·鹿盔 WON_345、星系远征军 GDB_862、维伦 GDB_131、战争之骑士瑞文戴尔 NX2_034、侏儒飞行员诺莉亚 TOY_100、奥 BT_735）和 30 张衍生牌（各自附魔、
+        // 骑士和 Prime 的衍生、奥的灰烬 BT_735t 等；青玉魔像 CFM_712_t01 和阿努比萨斯之力 ULD_183e 的定义在自带的文件里、不占行；蛋里有什么 DRG_086e 走校正行、也不占行），所以是 770。
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 770, "770 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、
@@ -148,9 +153,15 @@ internal static class LeagueFactsProof
         foreach (var patch in LeagueFacts.Patch.Overlay.Cards)
         {
             string id = patch.CardId;
+            // 附魔不进牌库，开不了局（2026-12-14：蛋里有什么 DRG_086e 是第一张校正的附魔）。牌库摆一张普通白板开局，
+            // 校正版照样在联赛对局里换上，标签的比对和下面一样做。
+            Game enchantGame = null;
+            if (Cards.FromId(id).Type == CardType.ENCHANTMENT)
+                enchantGame = LeagueGame(true, MechanicProof.Wisp);
+            string deckCard = enchantGame == null ? id : MechanicProof.Wisp;
             var shipped = Cards.FromId(id);
-            var corrected = LeagueFacts.Resolve(LeagueGame(true, id), shipped);
-            Proof.Check(ReferenceEquals(LeagueFacts.Resolve(LeagueGame(false, id), shipped), shipped),
+            var corrected = LeagueFacts.Resolve(enchantGame ?? LeagueGame(true, deckCard), shipped);
+            Proof.Check(ReferenceEquals(LeagueFacts.Resolve(enchantGame == null ? LeagueGame(false, id) : LeagueGame(false, deckCard), shipped), shipped),
                 "switch off leaves the card alone: " + id);
             Proof.Check(ReferenceEquals(LeagueFacts.Resolve(null, shipped), shipped), "no game leaves the card alone: " + id);
             Proof.Check(!ReferenceEquals(corrected, shipped) && corrected.Id == shipped.Id && corrected.AssetId == shipped.AssetId,
@@ -162,8 +173,12 @@ internal static class LeagueFactsProof
                     Proof.Check(corrected[tag.GameTag] == (int)tag.TagValue, $"a correction carries tag {(int)tag.GameTag}: {id}");
             // 有联赛行为的校正卡（LOOT_017 黑暗契约、LOOT_417 灾祸）配了新的 Power，动不到注册表那张；其余仍共用原 Power。
             if (EffectModules.LeagueByCardId.Contains(id))
-                Proof.Check(!ReferenceEquals(corrected.Power, shipped.Power) && corrected.Implemented == shipped.Implemented,
+            {
+                // 自带文件里没有行为的校正卡（蛋里有什么 DRG_086e，2026-12-14）：行为只配在校正版上，
+                // 自带版的 Implemented 仍是 false，这里只要求校正版已实现。
+                Proof.Check(!ReferenceEquals(corrected.Power, shipped.Power) && corrected.Implemented,
                     "the corrected card with a league behaviour carries its own Power: " + id);
+            }
             else
                 Proof.Check(corrected.Power == shipped.Power && corrected.Implemented == shipped.Implemented,
                     "a correction keeps the shipped behaviour: " + id);

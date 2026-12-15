@@ -80,6 +80,9 @@ you touch the league work, and update the table in 2.1 before you finish; 2.3 is
 - A Titan is `card.TitanAbilities = new[] { "<ability 1>", … }` in card order (`Actions/TitanRules`, `TitanTask`, `PlayerTaskType.TITAN`);
   its ability tokens are 0-cost spell cards with their own `[LeagueCard]` in the Titan's file. An ability is not a spell cast: no
   after-cast event, no spell counters, no spell-damage. Titans stay out of every random and discover pool (`DeckbuildingRules.NeverGenerated`).
+- 「每当本随从攻击时」读不到被打目标：AFTER_ATTACK 的事件只有攻击者，走 `AfterAttackRules.Register(dbfId, 步骤)`
+  （`Actions/AfterAttackRules.cs`，TheLeviathan 同一条路）——触发里挂它返回的任务，步骤在攻击结算完之后跑，
+  `stack.Number1` 是被打目标的实体号。Check: `card-TTN_330`, `card-TOY_100`.
 - A Starship Piece is a card whose definition row carries tag 3568 (`StarshipRules.IsPiece`): a dead piece is recorded on its owner, and
   launching is a player action (`Actions/StarshipRules.cs`, `LaunchStarshipTask`, `PlayerTaskType.LAUNCH_STARSHIP`, 5 mana). "Also
   triggers on launch" is `card.StarshipLaunchTask = <task>`; "Transforms if you launched a Starship this game" is
@@ -500,6 +503,14 @@ that covers your task before you start. Step on something new: add it there in t
   and commit only your own files.
   Boarlock deck. Every n-th game held out is a handful of shuffles (5 of 25 reached the Sword in 5% of the games, the rest
   in 17%): read line statistics over all the games and say which seeds a number comes from.
+- 衍生物的 dbfId 只从卡表读（`cards.en.json` 的 dbfId、生成后 wild.json 行的 `dbf`）：号猜错了整张卡表加载不了
+  （`Effect module identity mismatch`，全红）。Check: `card-YOP_004`。
+- 「每当本随从攻击时」的被打目标走 `AfterAttackRules.Register`（见 Cards 一节）；离线池的清单只收可收集且已实现的卡，
+  固定衍生池直接随机取（`game.Random` + `OnRandomHappened`），不登记 OfflinePool。Check: `card-YOP_004`。
+- 快照的 `Materialize()` 只有数值没有 Power，行为按 dbf 回注册表拿（`Cards.FromAssetId`）；复生是 1 点血回来；
+  Choose One 的打出每个选项一条打法（`Finds`），不是打出后再 Answer；proof 的 `Mana` 封顶 10。Check:
+  `card-GDB_131`, `card-RLK_592`, `card-YOP_004`, `card-TOY_524`.
+
 ## Commits
 
 - Work on `main` directly. This fork takes nothing from upstream but the engine, so there is nothing to merge.
