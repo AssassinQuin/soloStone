@@ -34,3 +34,7 @@ ClientOverlay.xml
 
 # Marker files a plugin leaves in the working directory (plugin_root, a local path): never project content.
 .video_agent/
+
+# Local-only tooling: the owner's dev-container setup and browser-MCP logs.
+/.devcontainer
+/.playwright-mcp
