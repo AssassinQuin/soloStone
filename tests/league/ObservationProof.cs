@@ -196,6 +196,7 @@ internal static class ObservationProof
         var many = Enumerable.Range(0, Observation.MaxActions + 30).Select(_ => (PlayerTask)EndTurnTask.Any(game.Player1)).ToList();
         Observation observation = Observation.Build(game, game.Player1, many);
         Check(observation.Overflow && observation.Actions == Observation.MaxActions, "more legal actions than the cap are cut at the cap and said so");
+        Check((observation.OverflowReasons & ObservationOverflow.ActionLimit) != 0, "action truncation has a specific diagnostic reason");
         Check(!Observation.Build(game, game.Player1, Runner.Legal(game)).Overflow, "an ordinary legal list is not cut");
     }
 

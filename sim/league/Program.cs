@@ -10,10 +10,10 @@ using SabberStoneCore.Model;
 //       [--record-dir DIR] [--replay FILE ...] [--replay-dir DIR] [--replay-report FILE] [--replay-continue] [--cards FILE]
 //       [--first 1|2] [--matrix ID,ID,... --vs ID --shard I/N --out FILE --trace-dir DIR --trace-games N]
 //       [--as-deck ID --as-policy NAME] [--labeler NAME] [--samples-dir DIR [--sample-seats 1|2|deck|both]] [--model FILE] [--temperature T]
-// 策略的名字：greedy、random、line-boarlock（野猪术的线策略，当老师）、neural（要 --model）。
+// 策略的名字：greedy、random、line-boarlock（野猪术的线策略，当老师）、neural（要 --model）、mcts（可选 --mcts-simulations）。
 // --as-deck 配 --as-policy：拿着这副牌表的座位用这种策略，另一个座位照 --policy / --opponent-policy（矩阵里一副牌表两个座位都会坐到）。
 // --samples-dir：把要记的座位（--sample-seats，默认两个都记）的每个决定写成样本文件，格式见 sim/league/Samples.cs；
-// --labeler：网络自己打的时候请一个策略在旁边标答案（老师只判、不出手）。
+// --labeler：网络自己打的时候请一个策略在旁边标答案（老师只判、不出手）；配 mcts 且不记样本时，量老师判票的一致率。
 // --first 第一局谁先手（之后逐局轮流）；单独重打某一局时用。--matrix 见下面 Matrix 上的说明。
 // --record-dir 一边打一边把每局写成回放记录（不洗牌开局，随机数才跟重演的一局同流）；
 // --replay / --replay-dir 把记录在引擎里重演一遍，每步之前比可见状态，全部对上退出码才是 0；
@@ -115,6 +115,20 @@ if (finished.Count != 0)
 }
 Console.WriteLine($"time {clock.Elapsed.TotalSeconds:F1} s, {(results.Count == 0 ? 0 : clock.Elapsed.TotalMilliseconds / results.Count):F0} ms per game"
     + (options.Check ? ", invariants checked after every action" : ""));
+if (seats.MctsSeats.Count != 0)
+{
+    long dec = seats.MctsSeats.Sum(m => m.Decisions), fb = seats.MctsSeats.Sum(m => m.Fallbacks),
+         built = seats.MctsSeats.Sum(m => m.SearchBuilt), visits = seats.MctsSeats.Sum(m => m.SumRootVisits),
+         ms = seats.MctsSeats.Sum(m => m.TotalMs);
+    double Rate(long part) => dec == 0 ? 0 : 100.0 * part / dec;
+    Console.WriteLine($"mcts: {dec} searchable decisions, {fb} fell back to the rollout ({Rate(fb):F1}%),"
+        + $" the tree picked in {built} ({Rate(built):F1}%), root visits {visits} overall"
+        + $" ({(dec == 0 ? 0 : (double)visits / dec):F1} of {seats.MctsSeats[0].Simulations} per decision),"
+        + $" {ms} ms total ({(dec == 0 ? 0 : (double)ms / dec):F1} ms per decision)");
+}
+if (seats.Agreement.Judged != 0)
+    Console.WriteLine($"teacher agreement: {options.Labeler} picked the same action in {seats.Agreement.Agree} of {seats.Agreement.Judged}"
+        + $" searchable decisions ({100.0 * seats.Agreement.Agree / seats.Agreement.Judged:F1}%)");
 foreach (var stalled in results.Where(r => !r.Finished).Take(5))
     Console.WriteLine("NOT FINISHED: " + stalled.Error);
 return finished.Count == results.Count ? 0 : 1;

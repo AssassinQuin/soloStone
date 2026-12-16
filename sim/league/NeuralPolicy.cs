@@ -19,7 +19,7 @@ namespace LeagueSim;
 /// </summary>
 public sealed class NeuralPolicy : IValuePolicy
 {
-    public const int Rows = 192;
+    public const int Rows = Observation.MaxRows;
     public const string InputCard = "card", InputCard2 = "card2", InputNum = "num", InputKind = "kind", InputValid = "valid", InputAction = "is_action";
     public const string OutputLogits = "logits", OutputValue = "value", OutputKeep = "keep", OutputUnseen = "unseen";
 
@@ -38,6 +38,8 @@ public sealed class NeuralPolicy : IValuePolicy
     public int Decisions { get; private set; }
     /// <summary>上一个决定是不是退回了贪心。</summary>
     public bool LastWasFallback { get; private set; }
+    /// <summary>上一次输入被截断时的具体原因；没有截断则为 None。</summary>
+    public ObservationOverflow LastOverflowReasons { get; private set; }
     public float LastValue { get; private set; } = float.NaN;
 
     /// <summary>每答一个决定调用一次：编好的行、动作行的分数、胜率、换牌的分。给对拍用（--dump-model）。</summary>
@@ -89,8 +91,10 @@ public sealed class NeuralPolicy : IValuePolicy
         AllDecisions++;
         LastValue = float.NaN;
         LastWasFallback = false;
+        LastOverflowReasons = ObservationOverflow.None;
         IReadOnlyList<PlayerTask> allowed = player.Choice?.ChoiceType == ChoiceType.MULLIGAN ? legal : Allowed(game, legal);
         Observation observation = Observation.Build(game, player, allowed);
+        LastOverflowReasons = observation.OverflowReasons;
         if (observation.Overflow || observation.Rows > Rows) return Fallback(game, player, allowed);
         Pack(observation);
         using var outputs = _session.Run(Inputs());

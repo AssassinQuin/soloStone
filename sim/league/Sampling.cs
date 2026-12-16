@@ -30,6 +30,14 @@ public sealed class SeatPolicies : IDisposable
     private readonly Switchable[] _acting = { new Switchable(), new Switchable() };
     private readonly Switchable[] _teacher = { new Switchable(), new Switchable() };
     private readonly bool[] _hasTeacher = new bool[2];
+    private readonly List<MctsPolicy> _mctsSeats = new();
+    private long _judged, _agree;
+
+    /// <summary>这一轮里各局建过的 mcts 策略：聚合计数（Decisions/Fallbacks/…）在策略实例上，Program 汇总打印。</summary>
+    public IReadOnlyList<MctsPolicy> MctsSeats => _mctsSeats;
+
+    /// <summary>0.6 探针：老师判票的（判过的，同票的）可搜索决定数；不记样本而配了 --labeler 的 mcts 座位才累计。</summary>
+    public (long Judged, long Agree) Agreement => (_judged, _agree);
 
     public string Description { get; }
 
@@ -64,6 +72,13 @@ public sealed class SeatPolicies : IDisposable
         bool mine = _options.AsDeck != null && (deck.Id == _options.AsDeck || deck.Key == _options.AsDeck);
         string kind = mine ? _options.AsPolicy : seat == 1 ? _options.Policy : _options.OpponentPolicy ?? _options.Policy;
         IPolicy policy = Policies.Create(kind, seed * 7919 + (seat == 1 ? 1 : 2), _options.Settings);
+        if (policy is MctsPolicy mcts)
+        {
+            _mctsSeats.Add(mcts);
+            // 0.6 探针：不记样本而配了 --labeler 的 mcts 座位，老师在旁边对每个可搜索的决定判一次同票（老师只判、不出手）。
+            if (_recorders[seat - 1] == null && _options.Labeler != null)
+                return new LabelAgreement(mcts, Policies.Create(_options.Labeler, seed * 7919 + 10 + seat, _options.Settings), this);
+        }
         if (_recorders[seat - 1] == null || !Records(seat, mine)) return policy;
         _acting[seat - 1].Inner = policy;
         _hasTeacher[seat - 1] = _options.Labeler != null && policy is not IJudging;
@@ -99,5 +114,39 @@ public sealed class SeatPolicies : IDisposable
     public void Dispose()
     {
         foreach (RecordingPolicy recorder in _recorders) recorder?.Dispose();
+    }
+
+    /// <summary>包着 mcts：它先选，老师对同一局面再判一次。换牌和唯一合法动作不算（那不是搜索的决定）。</summary>
+    private sealed class LabelAgreement : IPolicy
+    {
+        private readonly MctsPolicy _mcts;
+        private readonly IPolicy _teacher;
+        private readonly SeatPolicies _owner;
+
+        public LabelAgreement(MctsPolicy mcts, IPolicy teacher, SeatPolicies owner)
+        {
+            _mcts = mcts;
+            _teacher = teacher;
+            _owner = owner;
+        }
+
+        public string Name => _mcts.Name + "+agreement";
+
+        public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
+        {
+            PlayerTask task = _mcts.Choose(game, player, legal);
+            bool searchable = player.Choice?.ChoiceType != ChoiceType.MULLIGAN && legal.Count > 1;
+            if (searchable)
+            {
+                _owner._judged++;
+                PlayerTask pick = _teacher.Choose(game, player, legal);
+                // 同票：引用相等（两个策略都从同一张 legal 表里挑），退一步按类型+来源+目标。
+                if (pick != null && (ReferenceEquals(pick, task)
+                    || (task != null && pick.PlayerTaskType == task.PlayerTaskType
+                        && pick.Source?.Id == task.Source?.Id && pick.Target?.Id == task.Target?.Id)))
+                    _owner._agree++;
+            }
+            return task;
+        }
     }
 }

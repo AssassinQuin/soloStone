@@ -31,7 +31,8 @@ public sealed class CommandLine
     public int TraceGames { get; private set; } = 3;
 
     // 训练那一线：--as-deck 配 --as-policy（拿着这副牌表的座位用这种策略），--labeler（在旁边标答案的老师），
-    // --samples-dir 配 --sample-seats（1、2、deck、both），--policy neural 要的 --model 和 --temperature。
+    // --samples-dir 配 --sample-seats（1、2、deck、both），--policy neural 要的 --model 和 --temperature；
+    // --mcts-simulations 给 mcts 策略用。
     public string AsDeck { get; private set; }
     public string AsPolicy { get; private set; } = "greedy";
     public string Labeler { get; private set; }
@@ -41,7 +42,8 @@ public sealed class CommandLine
     public double Temperature { get; private set; }
     public string DumpModel { get; private set; }
     public int DumpDecisions { get; private set; } = 200;
-    public PolicySettings Settings => new() { Model = Model, Temperature = Temperature };
+    public int MctsSimulations { get; private set; }
+    public PolicySettings Settings => new() { Model = Model, Temperature = Temperature, MctsSimulations = MctsSimulations };
 
     public static CommandLine Parse(string[] args)
     {
@@ -86,6 +88,7 @@ public sealed class CommandLine
                 case "--sample-seats": options.SampleSeats = Next(); break;
                 case "--model": options.Model = Next(); break;
                 case "--temperature": options.Temperature = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
+                case "--mcts-simulations": options.MctsSimulations = int.Parse(Next()); break;
                 case "--dump-model": options.DumpModel = Next(); break;
                 case "--dump-decisions": options.DumpDecisions = int.Parse(Next()); break;
                 default: throw new ArgumentException("unknown option " + args[i]);

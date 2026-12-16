@@ -1191,3 +1191,8 @@ Four root causes were fixed; the state of every game is in the store's replay re
 - **proof 在打出/召唤之后，场上实体从卡牌 ID 重读**：`MechanicProof.Play` 把随从落在最左边，场景开头的
   `BoardZone[0]` 引用打出后就悬空了（打死一只不相干的，后面断言全歪；index 重读两块的两种结果都已踩过）。
   Check: `card-GDB_131`, `card-RLK_653`。
+
+## The search-frontend probe's first round (2026-12-16)
+
+- **把诊断标志升格成门控语义，会破 proofs pin 的行为**：`Observation.Overflow` 从「只有动作截断」放宽成「任何截断」（六位的 `ObservationOverflow`：手牌、场面、计数、动作、行数）是诊断上的改进，但 `NeuralPolicy` 的退回、`Samples.cs` 的跳过、dump-model 的跳过都以它为门——计数段（坟场一类的累计）在普通局里就会到 64 组，门一宽，`league-samples` 的「每条决定都落盘」红（43 条被跳过），`league-neural-policy` 的同种子确定性检查也红。修法：门控恢复旧口径（`Overflow => ActionLimit`），六位标志只做诊断，两条 proof 转绿。门控和诊断分开；动门控前先看哪些调用方在读它。（分歧的确切通路没有追到底；实证结论是门控回到被 pin 的行为，两条 proof 就绿。）
+- **macOS 没有 GNU timeout**：`container.sh` 的 `timeout 1500 docker …` 在这台机器上以 127 退出、日志全空（127 = command not found；`bash -x` 一眼定位，普通重跑只会再 127 一次）。脚本现在开头识别机器：有 `timeout` 用现成的，macOS 无 coreutils 时退到 `gtimeout`，再退到本 shell 里定义的 perl alarm 等价函数（alarm 在 exec 之后仍生效）。Windows Git Bash 与 Linux 自带 timeout，不受影响。

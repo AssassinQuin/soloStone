@@ -45,11 +45,23 @@ public static class CardIndex
 /// （目标、选项、泰坦的技能），<see cref="Num"/> 是 <see cref="Width"/> 个数，各段有自己的排法，写在各个编行的方法上。
 /// 所有的数都放得进 16 位整数。</para>
 /// </summary>
+[Flags]
+public enum ObservationOverflow
+{
+    None = 0,
+    HandLimit = 1 << 0,
+    MyBoardLimit = 1 << 1,
+    TheirBoardLimit = 1 << 2,
+    CountLimit = 1 << 3,
+    ActionLimit = 1 << 4,
+    RowLimit = 1 << 5
+}
+
 public sealed class Observation
 {
     public const int Width = 16;
     public const int FixedRows = 7;
-    public const int MaxHand = 10, MaxBoard = 7, MaxCounts = 64, MaxActions = 96;
+    public const int MaxHand = 10, MaxBoard = 7, MaxCounts = 64, MaxActions = 96, MaxRows = 192;
     public const int None = -1;
 
     // 行的种类
@@ -71,8 +83,11 @@ public sealed class Observation
     public int Actions { get; private set; }
     /// <summary>这是一次换牌决定：手牌段是发到的牌，没有动作段。</summary>
     public bool Mulligan { get; private set; }
-    /// <summary>合法动作超过了 <see cref="MaxActions"/>，只编了前那么多。</summary>
-    public bool Overflow { get; private set; }
+    /// <summary>输入中有信息因固定容量而被截断；每种各占一位，给诊断用。各调用方按自己的需要挑原因。</summary>
+    public ObservationOverflow OverflowReasons { get; private set; }
+    /// <summary>与旧语义一致：只有动作段被截断才算——NeuralPolicy、Samples、dump-model 都以它为门，
+    /// 换牌之外的段（计数、行数）截断只是记录，不改变调用方行为（proofs pin 这一点）。</summary>
+    public bool Overflow => (OverflowReasons & ObservationOverflow.ActionLimit) != 0;
 
     public int Rows => Card.Length;
     public int CountStart => FixedRows + Hand + Mine + Theirs;
@@ -175,6 +190,7 @@ public sealed class Observation
             ? me.Choice.Choices.Select(id => game.IdEntityDic.TryGetValue(id, out IPlayable dealt) ? dealt : null).Where(e => e != null).ToList()
             : me.HandZone.ToList();
         hand.Sort((a, b) => a.ZonePosition.CompareTo(b.ZonePosition));
+        if (hand.Count > MaxHand) observation.OverflowReasons |= ObservationOverflow.HandLimit;
         foreach (IPlayable held in hand.Take(MaxHand))
         {
             EntityRow(held, n);
@@ -183,6 +199,8 @@ public sealed class Observation
         }
         observation.Hand = handIds.Count;
 
+        if (me.BoardZone.Count > MaxBoard) observation.OverflowReasons |= ObservationOverflow.MyBoardLimit;
+        if (them.BoardZone.Count > MaxBoard) observation.OverflowReasons |= ObservationOverflow.TheirBoardLimit;
         foreach (Minion minion in me.BoardZone.Take(MaxBoard)) { EntityRow(minion, n); Add(CardIndex.Of(minion.Card.Id), None); observation.Mine++; }
         foreach (Minion minion in them.BoardZone.Take(MaxBoard)) { EntityRow(minion, n); Add(CardIndex.Of(minion.Card.Id), None); observation.Theirs++; }
 
@@ -192,7 +210,11 @@ public sealed class Observation
         {
             foreach (var group in ids.Where(id => id != null).GroupBy(id => id).OrderBy(group => CardIndex.Of(group.Key)))
             {
-                if (counted >= MaxCounts) return;
+                if (counted >= MaxCounts)
+                {
+                    observation.OverflowReasons |= ObservationOverflow.CountLimit;
+                    return;
+                }
                 n[0] = (short)zone;
                 n[1] = Clip(group.Count());
                 Add(CardIndex.Of(group.Key), None);
@@ -219,9 +241,10 @@ public sealed class Observation
                 Add(card, card2);
                 observation.Actions++;
             }
-            observation.Overflow = legal.Count > MaxActions;
+            if (legal.Count > MaxActions) observation.OverflowReasons |= ObservationOverflow.ActionLimit;
         }
 
+        if (cards.Count > MaxRows) observation.OverflowReasons |= ObservationOverflow.RowLimit;
         observation.Card = cards.ToArray();
         observation.Card2 = cards2.ToArray();
         observation.Num = nums.ToArray();

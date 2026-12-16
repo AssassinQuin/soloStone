@@ -22,6 +22,16 @@
 # 本地那个 dev.sh 的锁在的话也等它。只在 Git Bash（Windows）和 Linux 上试过。
 set -euo pipefail
 
+# 机器识别：GNU timeout 不是每台机器都带（macOS 默认没有 coreutils）。有 timeout 或 gtimeout 就用现成的，
+# 都没有就在本 shell 里定义等价的 timeout（perl 的 alarm 在 exec 之后仍生效）。Git Bash 和 Linux 自带 timeout，不受影响。
+if ! command -v timeout >/dev/null 2>&1; then
+  if command -v gtimeout >/dev/null 2>&1; then
+    timeout() { gtimeout "$@"; }
+  else
+    timeout() { local n="$1"; shift; perl -e 'alarm shift @ARGV; exec @ARGV' "$n" "$@"; }
+  fi
+fi
+
 usage() {
   sed -n '/^# 在 solostone-dev 容器里执行/,/^set -euo/p' "$0" | sed 's/^# \{0,1\}//' | sed '$d'
 }
