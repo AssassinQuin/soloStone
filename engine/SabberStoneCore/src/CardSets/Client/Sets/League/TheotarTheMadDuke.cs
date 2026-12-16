@@ -56,8 +56,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static readonly ISimpleTask OpenTheirs = new CustomTask((g, c, s, t, k) =>
         {
             var ctx = new EffectContext(g, c.Id, s.Id, t?.Id, k);
+            int mineId = t.Id;   // 闭包只带实体号：快照/重试换了图，回答时在选中实体自己的图里解析
             LeagueChoices.PickExisting(ctx, ctx.SampleDistinct(c.Opponent.HandZone.ToArray(), 3),
-                theirs => Swap((IPlayable)t, theirs));
+                theirs => Swap((IPlayable)theirs.Controller.Opponent.Game.IdEntityDic[mineId], theirs));
         });
 
         private static void Swap(IPlayable mine, IPlayable theirs) => SwapRules.ExchangeHandCards(mine, theirs);

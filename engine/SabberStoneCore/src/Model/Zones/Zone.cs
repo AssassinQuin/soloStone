@@ -402,6 +402,8 @@ namespace SabberStoneCore.Model.Zones
 			else
 			{
 				Array.Copy(entities, i + 1, entities, i, _count - i);
+				// 左移以后最后一个槽还留着移除前的引用（幻影条目，2026-12-15 seed 103 的诊断）：压实，清掉它。
+				entities[_count] = default;
 			}
 
 			entity.Zone = null;
@@ -538,6 +540,8 @@ namespace SabberStoneCore.Model.Zones
 
 			if (pos < --_count)
 				Array.Copy(entities, pos + 1, entities, pos, _count - pos);
+			// 尾槽压实（删最后一张时 pos == _count，清的就是它；左移后清的是多出来的末尾引用）。
+			entities[_count] = default;
 
 			Game.Facts.Residence(entity,Type,false);
 			entity.Zone = null;
@@ -561,6 +565,7 @@ namespace SabberStoneCore.Model.Zones
 			T entity = _entities[index];
 			if (index < --_count)
 				Array.Copy(_entities, index + 1, _entities, index, _count - index);
+			_entities[_count] = default;
 
 			Game.Facts.Residence(entity,Type,false);
 			entity.Zone = null;
@@ -631,6 +636,8 @@ namespace SabberStoneCore.Model.Zones
 				Array.Copy(entities, pos + 1, entities, pos, count - pos);
 
 			_count = count;
+			// 尾槽压实：PositioningZone 的枚举按 _count 走，但 Slots/FindIndex 这类读原数组的会看见槽里的旧引用。
+			entities[_count] = default;
 
 			Reposition(pos);
 

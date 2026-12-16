@@ -32,6 +32,10 @@ RECORD FORMAT (solostone-replay/1), 每局一个 JSON 对象:
   result{winner}                              赢家的编号, 分不出是 0
   skipped_lines                               这一局解析不了、跳过的行数
   block_types{"PLAY": 次数, ...}               这一局每种块各出现过多少次(嵌套的也算)
+  decks{"1": {"cards": [卡牌 ID, ...], "sideboards": {"来源 ID": [选件, ...]}}, ...}
+                                              两副牌的牌表(按发牌顺序)和构筑类卡的边栏选件。只有引擎自己写的记录带
+                                              (sim/league 的 RecordedGame), 重演方照单建牌, 同种子同顺序, 重演是
+                                              确定性的; 日志写的记录没有这一项(牌库的内容客户端看不见)
 每一步(step):
   actor, kind                                 谁做的(玩家编号)、哪一类: option(本地玩家发了一个选项: 打出、攻击、
                                               用英雄技能、交易……)、choice(回答了一次一般选择)、end_turn(结束回合,

@@ -102,12 +102,22 @@ public static class ReplayPlayer
         string hero2 = StartingHero(record, 2);
         if (hero1 == null || hero2 == null) return "the record names a hero the engine does not have";
         long seed = IsEngineRecord(record) ? record.Source.Game : 1;
+        // 记录带着牌表（引擎自己写的记录）：照单建牌，同种子同顺序，重演是确定性的——没有占位卡、没有补种。
+        // 日志写的记录没有牌表，还是开局手牌加占位卡重建。
+        List<Card> deck1 = record.DeckOf(1)?.Cards.Select(Cards.FromId).ToList()
+            ?? DeckScripting.OpeningDeck(record.MulliganOf(1).Opening, filler);
+        List<Card> deck2 = record.DeckOf(2)?.Cards.Select(Cards.FromId).ToList()
+            ?? DeckScripting.OpeningDeck(record.MulliganOf(2).Opening, filler);
+        var sideboards1 = record.DeckOf(1)?.Sideboards ?? DefaultSideboards(deck1, Cards.FromId(hero1).Class, 1, report);
+        var sideboards2 = record.DeckOf(2)?.Sideboards ?? DefaultSideboards(deck2, Cards.FromId(hero2).Class, 2, report);
         var config = new GameConfig {
             Player1Name = "Player 1", Player2Name = "Player 2",
             Player1HeroCard = Cards.FromId(hero1), Player1HeroClass = Cards.FromId(hero1).Class,
-            Player1Deck = DeckScripting.OpeningDeck(record.MulliganOf(1).Opening, filler),
+            Player1Deck = deck1,
             Player2HeroCard = Cards.FromId(hero2), Player2HeroClass = Cards.FromId(hero2).Class,
-            Player2Deck = DeckScripting.OpeningDeck(record.MulliganOf(2).Opening, filler),
+            Player2Deck = deck2,
+            Player1Sideboards = sideboards1,
+            Player2Sideboards = sideboards2,
             FormatType = FormatType.FT_WILD, WildLeague = true,
             StartPlayer = record.FirstPlayer, Shuffle = false, RandomSeed = seed,
             SkipMulligan = false, History = false, Logging = false
@@ -138,6 +148,42 @@ public static class ReplayPlayer
             }
         }
         return null;
+    }
+
+    // 记录不带牌表，重演的牌表由开局手牌加填充卡拼出来：构筑类卡（乐队经理 ETC_080 这类）在牌里而没有选件时，
+    // 引擎建局就抛「Missing sideboard selections」（12_10_09_03_57-07 那局卡在这上面）。给它配一份能过
+    // DeckbuildingRules.Validate 的默认选件——记录里的真选件看不见，之后走到从选件里拿牌的步按分歧报。
+    // 齐利亚斯取前两个模块（正好两个不同的模块，StartingCard 会把它们合成出场的那张）；其余按卡表顺序取
+    // 头几张合规的卡，避开主牌里已有的（张数上限把选件和主牌合起来算）。
+    private static IReadOnlyDictionary<string, string[]> DefaultSideboards(List<Card> deck, CardClass heroClass, int player, ReplayReport report)
+    {
+        var boards = new Dictionary<string, string[]>();
+        HashSet<string> main = deck.Select(card => card.Id).ToHashSet();
+        foreach (string source in main.Where(DeckbuildingRules.HasSideboard))
+        {
+            string[] picks;
+            if (source == DeckbuildingRules.Zilliax)
+                picks = DeckbuildingRules.ZilliaxModules.Take(2).ToArray();
+            else
+            {
+                int slots = DeckbuildingRules.SlotCount(source);
+                var found = new List<string>(slots);
+                foreach (Card card in Cards.All)
+                {
+                    if (found.Count == slots) break;
+                    if (main.Contains(card.Id) || !DeckbuildingRules.Eligible(source, card, FormatType.FT_WILD)) continue;
+                    if (source == DeckbuildingRules.BandManager && heroClass != CardClass.INVALID
+                        && !CardClassRules.IsAllowedInDeck(card, heroClass)) continue;
+                    found.Add(card.Id);
+                }
+                if (found.Count != slots) continue;   // 凑不齐就不配，让 Validate 原样报缺选件
+                picks = found.ToArray();
+            }
+            boards[source] = picks;
+            report.Notes.Add($"p{player}'s {source} carries a default sideboard [{string.Join(", ", picks)}]"
+                + " (the record has no deck list; the real selection is unknown)");
+        }
+        return boards;
     }
 
     // 开局手牌的次序换成记录里的次序：逐个位置看，记录在这一位点名的那张牌引擎手里有、却不在这一位，就换过来。
@@ -1063,8 +1109,22 @@ public static class ReplayPlayer
             {
                 var definition = ReplayCapture.CardOf(card) ?? ReplayCapture.CardOf(card.Replace("CORE_", ""));
                 var board = Player(clone, key.Item1).BoardZone;
-                if (definition == null || key.Item2 >= board.Count) { shaped = false; break; }
-                Generic.ChangeEntityBlock(Player(clone, key.Item1), board[key.Item2], definition, true);
+                // 差异文本里的棋盘下标是物理位（含地标）：地标模式下区域下标器数的是随从、会错位/越界，
+                // 必须走 GetSlot（2026-12-16，seed 103 第 81 步：地标在场，强制换卡全部被静默拒绝）。
+                if (definition == null || key.Item2 >= board.SlotCount) { shaped = false; break; }
+                var victim = board.GetSlot(key.Item2);
+                // 强制换卡是「同一召唤事件换候选」，不是真变身：ChangeEntity 的变形语义（本回合变过身不能攻击）
+                // 会写上召唤失调，而新到随从的失调只由那次召唤决定（对手回合召唤没有失调）。把换卡前的
+                // exhaustion/攻击数还原给新实体（2026-12-16，seed 103 第 81 步：换完剩一条 exhausted 差异）。
+                bool wasExhausted = victim is Minion ex && ex.IsExhausted;
+                int hadAttacks = victim is Minion at ? at.NumAttacksThisTurn : 0;
+                Generic.ChangeEntityBlock(Player(clone, key.Item1), victim, definition, true);
+                if (board.GetSlot(key.Item2) is Minion fresh
+                    && (fresh.IsExhausted != wasExhausted || fresh.NumAttacksThisTurn != hadAttacks))
+                {
+                    fresh.IsExhausted = wasExhausted;
+                    fresh.NumAttacksThisTurn = hadAttacks;
+                }
             }
             if (!shaped) continue;
             var after = new Snapshot { StepIndex = s, Game = clone.CloneExact() };

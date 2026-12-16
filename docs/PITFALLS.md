@@ -1219,3 +1219,55 @@ Four root causes were fixed; the state of every game is in the store's replay re
   AT_072 瓦里安。Check: `card-DRG_315`。
 - **`SetHand(player, Id, Id)` 摆两张同名牌后 `MechanicProof.InHand`（Single）抛 "more than one match"**——多份同名
   用 `HandZone.First(p => p.Card.Id == id)`。Check: `card-LEG_CS3_033`、`card-ETC_540`。
+
+## Walking the whole store through (2026-12-16)
+
+The owner's ask: every local game walks to its last step, then the local work is pushed. Four blockers fell in one round;
+the state of every game is in the store's replay report (private/, local only).
+
+- **A zone array keeps phantom entries beyond its live range.** Every removal (`LimitedZone.Remove(T)`, `Remove(int)`,
+  `PositioningZone.Remove`, `UnlimitedZone.Remove`) left the vacated tail slot holding the removed reference: enumeration
+  respects `_count`, but readers of the raw array do not — `BoardZone.Slots` (the replayer's CaptureState), `UnlimitedZone.ChangeEntity`'s
+  `Array.FindIndex`, `Hash`/`FullPrint`. This was the 2026-12-15 "seed 103 phantom fourth JAIL_851" and the three real records
+  throwing `ZoneException: Can't add an opponent's entity to own Zones` (a phantom a later summon landed on, or a phantom the
+  choice callback picked up). *Rule:* clear the vacated slot (`entities[_count] = default`) in every removal path. Check:
+  `zone-compaction`.
+- **A LeagueChoices answer callback must not capture in-graph objects.** The answer registry is static (`Answers`), and the
+  retry machinery answers inherited choices on a *cloned* graph: a closure holding the old graph's controller/entity moves the
+  new graph's entity into the old graph's zone (`GoneFishin`'s `PutOnTop` threw; three real records dead). *Rule:* capture only
+  entity **ids** and resolve them in the chosen entity's own graph (`chosen.Controller.Game.IdEntityDic`) at answer time; derive
+  the controller from `chosen.Controller` like `Fracking` already did. Check: `game-2026_12_08_18_56_32-14`, `game-2026_12_12_10_50_39-08/-09`.
+- **A record board index is a physical slot; BoardZone's indexer counts minions.** With a location on the board the two disagree
+  (`board[4]` = slot 4 including the location at slot 1, but `this[3]` is the 3rd *minion*). `TryForcedSummon` compared the parsed
+  slot against `board.Count` and every stream was silently rejected (locations on the board → index ≥ Count). *Rule:* record-side
+  board positions go through `Slots`/`GetSlot`/`SlotCount`, never the zone indexer. Check: league-replay seed 103 step 81.
+- **`Generic.ChangeEntity` writes summoning exhaustion (transform semantics); a forced candidate swap is not a transform.** The
+  newly swapped minion carried `exhausted=True` where the record's opponent-turn deathrattle summon carried none (the engine's own
+  fresh summon is also clean). `TryForcedSummon` now restores the pre-change exhaustion/attack count onto the new entity. Check:
+  seed 103 replay 105/105.
+- **Filler exhaustion and range misses are LOUD failures, not degradations (the owner's call, 2026-12-16).** An earlier round
+  made `DeckScripting.PlaceCard` degrade silently ("no filler left", an out-of-range index → place nothing); the owner reverted
+  it: 「不要什么都退化！有时候报错才是对的！数据都是错的，这个模拟器还有什么意义！」— a silent wrong placement poisons every
+  number downstream; a loud failure costs one debugging round. *Rule:* when the script cannot honour the record, fail the step.
+  The cases that motivated the degrade are fixed structurally instead (below). Check: `league-replay` green.
+- **An engine-written record now embeds its decks (solostone-replay/1 optional `decks` field).** The replayer used to rebuild
+  both decks from the opening hands plus filler cards — throwing away the one thing the recorder knew exactly. With `decks`
+  (ordered card ids + sideboards) the replay builds the real deck, same seed, same order: deterministic, no fillers, no plants.
+  Seed 104's "no filler left for END_016" class of failures is gone for engine records. Log-derived records (no deck list in
+  the client log) keep the filler path. Check: league-replay replays five records of 88–108 steps with zero retries.
+- **The engine record now captures "casts when drawn" as draws (deck-diff capture in `RecordedGame.RecordStep`).** Corrupted
+  Blood (TRL_541t) enters the hand and casts within the same step, so the hand's net delta never shows it; the copies shuffled
+  into decks never showed either. The replay then placed the wrong card at the draw depth and diverged (seed 104 step 85:
+  p2 hp 27 vs 21). The mechanic per the engine's implementation (`TrollCardsGen.cs`): TopdeckTask = damage 3 → **DrawTask (a
+  replacement draw)** → CopyTask (+2 copies) — a cast CHAIN: draw CB#1 (−3) → replacement draw = CB#2 (−3) → replacement draw
+  = the real card (hand) → +4 copies; deck 5−3+4=6, hp −6, hand +1. *Rule:* transient draws occupy EARLIER draw depths — insert
+  them before the hand-entering draws, and skip entities already recorded by the board-summon path (double entries else).
+  Check: seed 104 replays 88/88 steps matched.
+- **A record has no deck list, so a main-deck sideboard source has no selections.** `DeckbuildingRules.Validate(complete: true)`
+  threw at game build for `game-2026_12_10_09_03_57-07` (E.T.C.'s band). The replayer attaches a `DefaultSideboards` that passes
+  Validate (Zilliax's first two modules; the band filled from the card table with cards the main deck does not hold); the real
+  selection stays unknown and band picks still report as mismatches. Check: that record walks all 161 steps.
+- **A silent debug print means a stale binary first, a wrong theory second.** Three instrumented runs printed nothing because the
+  container tree-mode incremental build had not compiled the just-edited file (dll/obj same-second timestamps — the known stamp
+  trap, this time without `--fast`). *Check:* grep the built dll for the marker string (as **UTF-16LE** — .NET literals do not
+  appear as ASCII) before trusting a silent run.

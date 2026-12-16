@@ -381,8 +381,10 @@ that covers your task before you start. Step on something new: add it there in t
   `UNG_830`; deck 22 against 21). The choice step reserves the bottom segment first. Check: `league-replay`, "BottomOffersStayPut".
 - Skin heroes and skin Hero Powers answer `missing` / `no-behaviour` under `--cards`; the replayer swaps them for the base hero, so
   they are not gaps. Count collectible cards only.
-- A record with a sideboard card (`ETC_080`, Zilliax) makes the replay throw `Missing sideboard selections`: the record has no
-  sideboard and the replayer builds none. Not fixed (2026-12-13); it is reported as a throw, not a mismatch.
+- A record with a sideboard card (`ETC_080`, Zilliax) used to make the replay throw `Missing sideboard selections`; fixed
+  2026-12-16: the replayer attaches a default sideboard that passes `Validate` (`DefaultSideboards`, Zilliax's first two
+  modules, the band filled from the card table with cards the main deck does not hold); the record's real selection stays
+  unknown, so a pick from the band still reports as its own mismatch. Check: `game-2026_12_10_09_03_57-07` walks all 161 steps.
 - One player has two names in a `Power.log` (the `PlayerName=` display name and the battletag): mask every name hslog
   registers for the player (`replay_from_log.PlayerNames`), and prove a trimmed log by rebuilding the record from it.
 - `--replay-continue` resets the visible state to the record after each divergence, so each line of its report is that

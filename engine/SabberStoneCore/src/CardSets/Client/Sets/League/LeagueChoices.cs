@@ -24,6 +24,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class LeagueChoices
     {
         // 回答回调按卡登记：Configure 里登记一次，PickExisting 再把传进来的回调写一遍（同一份，幂等）。
+        // 回调闭包不许捕获图内对象（controller、实体、区域）：登记表是静态的，快照/重试换了图（CloneExact）之后
+        // 继承的选择会在新图里被作答，旧图的闭包配新图的实体就被区域的属主检查挡下（2026-12-16，GoneFishin，
+        // 三局真实记录卡死）。要带就带实体号，回答时从选中实体的图里解析（chosen.Controller.Game.IdEntityDic）。
         private static readonly ConcurrentDictionary<int, Action<IPlayable>> Answers = new();
         // 只要“选中的实体 + 开选择的源实体”两样的卡走这一本（混乱吞噬：源是法术，祭品敌方的编号记在它身上）。
         private static readonly ConcurrentDictionary<int, Action<IPlayable, IPlayable>> SpellAnswers = new();

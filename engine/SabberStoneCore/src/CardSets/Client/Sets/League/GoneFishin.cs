@@ -38,8 +38,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         {
             bool opened = LeagueChoices.PickExisting(new EffectContext(game, controller.Id, source.Id, target?.Id, stack),
                 controller.DeckZone.Take(3).ToList(), chosen => {
-                    controller.DeckZone.PutOnTop(chosen);
-                    if (combo) Generic.Draw(controller);
+                    // 回答时从选中的实体现拿它的主人：快照/重试换了图（CloneExact），闭包里捕获的 controller
+                    // 是旧图的对象，配新图的实体会被区域的属主检查挡下（2026-12-16，三局真实记录卡在这上面）。
+                    var owner = chosen.Controller;
+                    owner.DeckZone.PutOnTop(chosen);
+                    if (combo) Generic.Draw(owner);
                 });
             if (!opened && combo) Generic.Draw(controller);
         }

@@ -152,7 +152,16 @@ internal static class LeagueReplayProof
         Check(drawStep >= 0 && drawStep + 1 < draw.Steps.Count, "the clean record has no mid-game draw with a following step");
         var entry = draw.Steps[drawStep].Draws.First(entry => entry.Card != null && entry.Tag == null);
         var stepEntry = draw.Steps[drawStep].Draws.IndexOf(entry);
-        draw.Steps[drawStep].Draws[stepEntry] = new DrawEntry(entry.Player, FillerId);
+        // 换上的假卡得是牌表里真的有的另一张（记录现在带牌表，重演方照单建牌、没有占位卡可换），还得
+        // 不在这一步开始时的手里——起手把同名的都抓走了，牌库里就没有副本可摆。摆得出它，篡改才落到
+        // 下一步的手牌比较上；摆不出的卡在脚本那一步就被挡下，报不到手牌差异。
+        // 日志记录没有牌表，重演的牌库里全是占位卡，换填充卡就行。
+        var handNow = draw.Steps[drawStep].State.Player(entry.Player)?.Hand ?? new List<string>();
+        var replacement = draw.DeckOf(entry.Player)?.Cards.FirstOrDefault(id => !ReplayCapture.SameCard(id, entry.Card)
+                && !handNow.Contains(id))
+            ?? (draw.DeckOf(entry.Player) == null ? FillerId : null);
+        Check(replacement != null, "the record's deck has no second distinct card to corrupt the draw with");
+        draw.Steps[drawStep].Draws[stepEntry] = new DrawEntry(entry.Player, replacement);
         ReplayExpect(draw, drawStep + 1, "a changed draw");
 
         // 少一步：被删那步的动作没发生，下一步开始前状态对不上。
