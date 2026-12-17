@@ -4,24 +4,32 @@ For people and coding agents alike. Be direct and brief.
 
 ## What this is
 
-A Hearthstone rules engine (modified SabberStone, AGPL) with the Wild league data and tools built on it. The goal is an
-advisor for the Wild deck 野猪术 (Boarlock): mulligan and play suggestions, trained on self-play in this engine.
+A Hearthstone rules engine (modified SabberStone, AGPL) with the Wild league data and tools built on it. The goal
+(owner, 2026-12-17) is a **general Wild deck model, completed by adversarial training**: search self-play trains it
+(the network plays itself and the pool through a Monte-Carlo tree search over sampled opponent worlds; the policy head
+learns root visits, the value head learns real outcomes), and the tree search stays on at delivery as an optional
+amplifier — the recorded shape is model + search. 野猪术 (Boarlock) is the first deck: its line policy stays as teacher
+and yardstick, and round 0 trains on the Boarlock mirror before the pool opens.
 
-The current round (owner, 2026-12-09) is simulation: Boarlock against the other main Wild decks, games that finish
-quickly and correctly, and the engine checked against the owner's real match logs. `sim/league` is a small simulator that
-plays deck lists against each other under a greedy, a random, the Boarlock line (`line-boarlock`, a scripted teacher) or a
-neural policy, and `tools/league/replay_from_log.py` turns the
-owner's local `Power.log` files into anonymous replay records for checking the engine step by step (the engine-side
-replayer is still being built).
+The current round (owner, 2026-12-17) is value-network V2 on the way to that loop: steps 0–2 are done (opponent belief
+in the encoding, sample format 2), step 3 — the search tree in `sim/league/MctsPolicy.cs`, no rollouts, per-decision
+timing — is next; the step table is in
+`docs/superpowers/specs/2026-12-17-value-network-v2-revision-design.md`. `sim/league` is a small simulator that plays
+deck lists against each other under a greedy, a random, the Boarlock line (`line-boarlock`, a scripted teacher), a
+neural policy or the search policy, and `tools/league/replay_from_log.py` turns the
+owner's local `Power.log` files into anonymous replay records for checking the engine step by step (the replayer
+replays records step-exact and converts them to sample files).
 
 The advisor's pipeline (2026-12-14): `sim/league/Observation.cs` encodes what a player sees, `Samples.cs` writes every
-decision to a sample file, `tools/league/train` fits the policy on those files and exports ONNX, and `NeuralPolicy` plays
-that file in the simulator. What the first generation measures is in the tracker's 2.1 and its section on training.
+decision to a sample file, `tools/league/train` fits policy, value and belief heads on those files and exports ONNX,
+and `NeuralPolicy` plays that file in the simulator. What the first generation measures is in the tracker's 2.1 and its
+section on training.
 
 This fork split from upstream SoloStone on 2026-12-09 and keeps its engine only. The game plugin, the installer and the
 upstream test suites are gone. Upstream's AI is not used: training and advising are designed here. The rules the owner
 set, the measured state and the task list are in [docs/WILD_LEAGUE_TRACKER.md](docs/WILD_LEAGUE_TRACKER.md); read its sections 2.1 (the state table, with the way a group of cards is built) and 2.2 (the engine's hook points) before
-you touch the league work, and update the table in 2.1 before you finish; 2.3 is history and is read only where a question points into it.
+you touch the league work, and update the table in 2.1 — and README's milestone table, if a milestone moved — before
+you finish; 2.3 is history and is read only where a question points into it.
 
 ## Build and test
 

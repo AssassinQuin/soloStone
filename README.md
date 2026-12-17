@@ -1,29 +1,44 @@
 # SoloStone engine: Wild league
 
 A Hearthstone rules engine, kept from [SoloStone](https://github.com/KeyStarr/SoloStone) (a heavily modified
-[SabberStone](https://github.com/HearthSim/Sabberstone)), plus the Wild league data and tools built on it. The goal is an
-advisor for the Wild deck 野猪术 (Boarlock): mulligan and play suggestions, trained on self-play in this engine.
+[SabberStone](https://github.com/HearthSim/Sabberstone)), plus the Wild league data and tools built on it.
 
-This fork split from upstream on 2026-12-09. It keeps the engine and nothing else of SoloStone: the game plugin, the
-installer and the upstream test suites are gone. Upstream's AI is not used either; training and advising are designed here.
+**The goal (owner, 2026-12-17) is a general Wild deck model, completed by adversarial training.** The adversarial
+training is search self-play: the network plays itself and the pool through a Monte-Carlo tree search that samples
+opponent worlds, learns the policy head from the search's root visits and the value head from real outcomes, and every
+round must beat the last on paired games. The search is the training engine, not an intermediate to throw away — at
+delivery it stays on as an optional amplifier (the recorded shape is *model + search*). 野猪术 (Boarlock) is the first
+deck: its scripted line (`line-boarlock`) stays as the training teacher and the correctness yardstick, and round 0
+trains on the Boarlock mirror before the 32-archetype Wild pool opens up. The PPO plan (V-trace, snapshot pools,
+exploiters) is postponed until the loop stalls — the decisions are recorded in the tracker's section 9.
 
-The current round (set on 2026-12-09) is simulation: Boarlock against the other main Wild decks, games that finish
-quickly and correctly, and the engine checked against the owner's real match logs. The Boarlock deck plays whole today.
-The other deck lists have not been counted again since these cards were added; the last count is in the tracker's
-section 3.
+## Milestones
+
+Progress at a glance. Every number behind a row lives in the tracker, `docs/WILD_LEAGUE_TRACKER.md` (state table in
+2.1, history in 2.3); a row moves only when its evidence landed in the tracker.
+
+| # | Milestone | What it covers | Status |
+|---|---|---|---|
+| M1 | The engine plays the Wild pool | Boarlock and the pool lists finish quickly and correctly; every league proof green; no pool card without behaviour | ✅ 2026-12-17 |
+| M2 | First-generation pipeline | observation → samples → trainer → ONNX → neural policy; real-match replay step-exact; owner-agreement number in `evaluate` | ✅ 2026-12-17 |
+| M3 | Opponent belief in the encoding (V2 steps 0–2) | container training flow; candidate-deck rows + `deck` tensor + Bayesian posterior + activation count; sample format 2; trainer follows | ✅ 2026-12-17 |
+| M4 | Value network V2 passes acceptance (steps 3–9) | search tree with per-decision timing; world-sampling design approved and built; round-0 mirror samples with forward-simulated labels; networks trained side by side; the six acceptance lines | 🔄 step 3 is next |
+| M5 | Self-play loop running (steps 10–11) | loop design approved and built; one paired win-rate table per round; interruptible and resumable | ⬜ |
+| M6 | General model over the pool | mirror → cross-play over the 28 playable archetypes; enough is when the owner reads the tables and says so; delivery = model + search | ⬜ |
 
 ## Layout
 
 | Path | What |
 |---|---|
 | `engine/` | The rules engine: the rules and the behaviour of about 11,000 cards |
-| `sim/league/` | The league simulator: plays two deck lists against each other under a greedy or a random policy |
+| `sim/league/` | The league simulator: plays deck lists against each other under a greedy, a random, the Boarlock line, a neural policy or the search policy; encodes observations and writes sample files |
 | `facts/` | Card data: the engine's base card file and the Wild league files |
-| `data/league/` | The opponent pool: archetypes and deck lists |
-| `tools/league/`, `tools/gen_league_facts.py` | Card table, deck code and pool tools, and the tool that turns a `Power.log` into anonymous replay records (Python) |
-| `tests/league/` | Engine proofs for the league (C#, a few seconds; one of them plays Boarlock mirror games through the simulator) |
+| `data/league/` | The opponent pool: 32 archetypes with real deck lists |
+| `tools/league/`, `tools/gen_league_facts.py` | Card table, deck code and pool tools; the trainer (`tools/league/train`); the tool that turns a `Power.log` into anonymous replay records (Python) |
+| `tests/league/` | Engine proofs for the league (C#, a few seconds) |
 | `tests/league-tools/` | Tests of the Python tools |
 | `docs/WILD_LEAGUE_TRACKER.md` | Rules, measured state and task list: the single progress record |
+| `docs/superpowers/specs/` | The approved designs; the current one is `2026-12-17-value-network-v2-revision-design.md` |
 
 ## Build and test
 
@@ -31,7 +46,10 @@ section 3.
 - `dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release`
 - `dotnet run -c Release --project tests/league/LeagueProof.csproj`
 - `pip install -r tools/league/requirements.txt`, then `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`
-- Nothing needs to be installed on the host: the root `Dockerfile` builds an image with that SDK and Python.
+- The trainer (`python -I -B tools/train_league.py fit|evaluate|parity|winloss …`) needs torch, onnx and onnxruntime;
+  they live in a virtual environment, not the system Python.
+- Nothing needs to be installed on the host: the root `Dockerfile` builds an image with that SDK and Python
+  (`bash tools/league/container.sh '<command>'` runs one command in it).
 
 ## Run the simulator
 
@@ -44,7 +62,8 @@ prints the results. Options go after `--`, for example `-- --games 30 --policy g
 `python -I -B tools/league/replay_from_log.py --out <dir> <Power.log>` writes one anonymous JSON record per game, for
 replaying it in the engine and comparing the state after each step. The record format `solostone-replay/1` is documented
 at the top of that file. A real `Power.log` holds player names: it is read only on the owner's machine, and neither the
-log nor the records are committed. The engine-side replayer is still being built.
+log nor the records are committed. The engine-side replayer replays a record step-exact (zero retries on the checked
+records) and converts records into sample files tagged `owner-replay`; `evaluate` reports the owner-agreement rate.
 
 ## Licence
 
