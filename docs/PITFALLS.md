@@ -1223,7 +1223,7 @@ Four root causes were fixed; the state of every game is in the store's replay re
 ## The search-frontend probe's first round (2026-12-16)
 
 - **把诊断标志升格成门控语义，会破 proofs pin 的行为**：`Observation.Overflow` 从「只有动作截断」放宽成「任何截断」（六位的 `ObservationOverflow`：手牌、场面、计数、动作、行数）是诊断上的改进，但 `NeuralPolicy` 的退回、`Samples.cs` 的跳过、dump-model 的跳过都以它为门——计数段（坟场一类的累计）在普通局里就会到 64 组，门一宽，`league-samples` 的「每条决定都落盘」红（43 条被跳过），`league-neural-policy` 的同种子确定性检查也红。修法：门控恢复旧口径（`Overflow => ActionLimit`），六位标志只做诊断，两条 proof 转绿。门控和诊断分开；动门控前先看哪些调用方在读它。（分歧的确切通路没有追到底；实证结论是门控回到被 pin 的行为，两条 proof 就绿。）
-- **macOS 没有 GNU timeout**：`container.sh` 的 `timeout 1500 docker …` 在这台机器上以 127 退出、日志全空（127 = command not found；`bash -x` 一眼定位，普通重跑只会再 127 一次）。脚本现在开头识别机器：有 `timeout` 用现成的，macOS 无 coreutils 时退到 `gtimeout`，再退到本 shell 里定义的 perl alarm 等价函数（alarm 在 exec 之后仍生效）。Windows Git Bash 与 Linux 自带 timeout，不受影响。
+- **macOS 没有 GNU timeout**：`container.sh` 的 `timeout 1500 docker …` 在这台机器上以 127 退出、日志全空（127 = command not found；`bash -x` 一眼定位，普通重跑只会再 127 一次）。脚本现在开头识别机器：有 `timeout` 用现成的，macOS 无 coreutils 时退到 `gtimeout`，再退到本 shell 里定义的 perl alarm 等价函数（alarm 在 exec 之后仍生效）。Windows Git Bash 与 Linux 自带 timeout，不受影响。**更正（2026-12-17，step 0 实测）**：perl 兜底对 docker 调用不设防——`timeout 5 docker run --rm solostone-dev sleep 30` 在这台 Mac 上跑满 30 秒、exit 0（docker CLI 吞掉 SIGALRM；「alarm 在 exec 之后仍生效」只对 sleep 一类普通命令成立），于是 mount 模式的容器调用实际没有 25 分钟上限：fit（100 局样本、12 轮）实跑 38.5 分钟才回来。长调用放后台、盯输出和文件落盘；exit 124 不是本机唯一的超时形态，卡住先看进程和产物时间戳。修复（进程组 kill 或装 coreutils 用 gtimeout）另立单元。
 
 ## Walking the whole store through (2026-12-16)
 
