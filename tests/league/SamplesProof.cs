@@ -4,15 +4,19 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-// 样本文件（sim/league/Samples.cs，格式 solostone-samples/2）：策略的每个决定写成一行（局面、合法动作、答案、阶段、胜率），一局写一次输赢。
-// 钉住：写出来的和读回来的一样，条数等于策略做决定的次数；答案普通决定是合法清单的下标、换牌是「留」的位、
-// 搜索自博弈的访问次数是 -2 加决定尾巴上的一串数；文件头带着原型词表，一局带着两个座位的原型序号；
-// 每一行的原型序号（候选行之外是 -1）读写一样；每局的结果对得上模拟器的结果；同样的种子重跑写出同样的字节；落到磁盘上再读也一样。
+// 样本文件（sim/league/Samples.cs，格式 solostone-samples/3）：策略的每个决定写成一段（状态行块、动作块、答案、阶段、胜率），一局写一次输赢。
+// 钉住：Magic 是 LSAMPLE3；原型词表每条带 52 个 short 的卡组画像，每局块在两个原型序号之后带这局的我的画像 52 个 short；
+// 一个决定 = 48 字节头（actions 字段是动作张量的行数）+ 状态行块（行数 int + 每行 44 字节，没有种类 11 的动作行）
+// + 动作块（动作数 int + 每行 44 字节，行数和逐格等于观察的动作张量）+ 答案照旧。
+// 答案普通决定是合法清单的下标、换牌是「留」的位、搜索自博弈的访问次数是 -2 加决定尾巴上的一串数；
+// 文件头带着原型词表，一局带着两个座位的原型序号；每一行的原型序号（候选行、我的卡组行之外是 -1）读写一样；
+// 每局的结果对得上模拟器的结果；同样的种子重跑写出同样的字节；落到磁盘上再读也一样。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class SamplesProof
 {
     private const string MetaFile = "data/league/wild-meta-2026-12.json";
     private const int MulliganPhase = 1, PlainPhase = 3;
+    private const int KindAction = 11;   // 动作行的种类：格式 3 的状态行里不再有它，动作单独成块
 
     private static void Check(bool value, string message) => Proof.Check(value, message);
 
@@ -20,6 +24,8 @@ internal static class SamplesProof
     {
         public byte[][] Bytes;
         public int[][] Choices;
+        /// <summary>每个座位在每个决定当时编出的观察：文件读回来的行、动作张量和画像都要和它逐格对上。</summary>
+        public List<Observation>[] Seen;
         public int[] Skipped;
         public List<GameResult> Results = new();
     }
@@ -37,6 +43,8 @@ internal static class SamplesProof
         {
             Check(first.Bytes[seat].SequenceEqual(second.Bytes[seat]), $"seat {seat + 1}: the same seeds write the same bytes");
             Check(first.Skipped[seat] == 0, $"seat {seat + 1} recorded every decision ({first.Skipped[seat]} skipped)");
+            Check(System.Text.Encoding.ASCII.GetString(first.Bytes[seat], 0, SampleWriter.Magic.Length) == "LSAMPLE3",
+                "the file starts with the LSAMPLE3 magic");
             SampleSet set;
             using (var stream = new MemoryStream(first.Bytes[seat])) set = SampleSet.Read(stream);
             Check(set.Vocab.Length == CardIndex.Count && set.Vocab.SequenceEqual(CardIndex.Ids), "the file carries the whole card vocabulary in order");
@@ -45,7 +53,13 @@ internal static class SamplesProof
                 && set.ArchetypeClasses.SequenceEqual(Archetypes.Table.Select(entry => entry.Class))
                 && set.ArchetypeShares.SequenceEqual(Archetypes.Table.Select(entry => entry.Share)),
                 "the file carries the whole archetype vocabulary in the meta file's order");
+            bool profiles = set.ArchetypeProfiles.Length == Archetypes.Table.Count;
+            for (int i = 0; profiles && i < set.ArchetypeProfiles.Length; i++)
+                profiles = set.ArchetypeProfiles[i].Length == Observation.ProfileLen
+                    && set.ArchetypeProfiles[i].SequenceEqual(Archetypes.Table[i].Profile);
+            Check(profiles, "each archetype entry carries its deck profile of " + Observation.ProfileLen + " shorts, the registry's numbers");
             Check(set.Games.Count == first.Results.Count, $"seat {seat + 1}: one game block per game");
+            int at = 0;
             for (int g = 0; g < set.Games.Count; g++)
             {
                 SampleGame game = set.Games[g];
@@ -54,31 +68,56 @@ internal static class SamplesProof
                     $"seat {seat + 1}, game {g}: the block's result is the simulator's (winner {result.Winner}, finished {result.Finished}, turn {result.Turns})");
                 Check(game.MineArch == Archetypes.IndexOf("Boarlock") && game.TheirArch == Archetypes.IndexOf("Boarlock"),
                     $"seat {seat + 1}, game {g}: the block names both seats' archetype (a Boarlock mirror)");
-                Check(game.Decisions.Count == first.Choices[seat][g] && game.Steps == game.Decisions.Count && game.Stats[0] == game.Decisions.Count,
+                Check(game.Decisions.Count > 0 && game.Decisions.Count == first.Choices[seat][g] && game.Steps == game.Decisions.Count
+                        && game.Stats[0] == game.Decisions.Count,
                     $"seat {seat + 1}, game {g}: {game.Decisions.Count} decisions written, {first.Choices[seat][g]} made");
+                List<Observation> seen = first.Seen[seat].GetRange(at, game.Decisions.Count);
+                at += game.Decisions.Count;
+                Check(game.MineProfile.Length == Observation.ProfileLen && game.MineProfile.SequenceEqual(seen[0].MineProfile),
+                    $"seat {seat + 1}, game {g}: the block carries my deck profile ({Observation.ProfileLen} shorts,"
+                    + $" the first decision's observation)");
                 int mulligans = 0;
                 for (int d = 0; d < game.Decisions.Count; d++)
                 {
                     SampleDecision decision = game.Decisions[d];
-                    Check(decision.Step == d && decision.Seat == seat + 1 && decision.Turn >= 0, $"seat {seat + 1}, game {g}, decision {d}: step, seat and turn");
+                    Observation observation = seen[d];
+                    Check(decision.Step == d && decision.Seat == seat + 1 && decision.Turn >= 0 && decision.Kind == (observation.Mulligan ? 0 : 1),
+                        $"seat {seat + 1}, game {g}, decision {d}: step, seat, turn and kind");
                     int rows = Observation.FixedRows + decision.Hand + decision.Mine + decision.Theirs
-                        + Observation.ActivationRows + decision.Counts + decision.Actions;
-                    Check(decision.Rows == rows && decision.Num.Length == rows * set.Width, $"seat {seat + 1}, game {g}, decision {d}: the row blocks add up");
-                    Check(decision.Deck.Length == rows && decision.Deck.Where((_, row) => row >= Observation.HeadRows && row < Observation.FixedRows)
-                        .All(deck => warlockNames.Contains(set.ArchetypeNames[deck]))
-                        && decision.Deck.Where((_, row) => row < Observation.HeadRows || row >= Observation.FixedRows).All(deck => deck == -1),
-                        $"seat {seat + 1}, game {g}, decision {d}: the deck column names the opponent class's candidates and nothing else");
+                        + Observation.ActivationRows + decision.Counts;
+                    Check(decision.Rows == rows && decision.Num.Length == rows * set.Width,
+                        $"seat {seat + 1}, game {g}, decision {d}: the state row blocks add up ({rows} rows, no action rows among them)");
+                    Check(decision.Card.SequenceEqual(observation.Card) && decision.Card2.SequenceEqual(observation.Card2)
+                            && decision.Deck.SequenceEqual(observation.Deck) && decision.Num.SequenceEqual(observation.Num),
+                        $"seat {seat + 1}, game {g}, decision {d}: the state rows read back equal to the decision-time observation, cell for cell");
+                    bool noActionKind = true;
+                    for (int row = 0; noActionKind && row < observation.Rows; row++) noActionKind = observation.Kind(row) != KindAction;
+                    Check(noActionKind, $"seat {seat + 1}, game {g}, decision {d}: no state row is of the action kind (11)");
+                    Check(decision.Actions == observation.ActionCount
+                            && decision.ActionCard.SequenceEqual(observation.ActionCard)
+                            && decision.ActionCard2.SequenceEqual(observation.ActionCard2)
+                            && decision.ActionNum.SequenceEqual(observation.ActionNum),
+                        $"seat {seat + 1}, game {g}, decision {d}: the action block is the observation's action tensor"
+                        + $" ({observation.ActionCount} rows), count and every cell");
+                    int candidates = Observation.FixedRows - Observation.MaxCandidates, ownDeck = candidates - 1;
+                    Check(decision.Deck.Length == rows && decision.Deck.Select((deck, row) => (deck, row)).All(pair =>
+                            pair.row == ownDeck ? pair.deck == game.MineArch
+                                : pair.row >= candidates && pair.row < Observation.FixedRows
+                                    ? pair.deck == -1 || warlockNames.Contains(set.ArchetypeNames[pair.deck])
+                                    : pair.deck == -1),
+                        $"seat {seat + 1}, game {g}, decision {d}: the deck column names my own deck row and the opponent"
+                        + $" class's candidate rows (empty ones -1), nothing else");
                     if (decision.Mulligan)
                     {
                         mulligans++;
                         Check(decision.Actions == 0 && decision.Hand >= 3 && decision.Label == (1 << decision.Hand) - 1 && decision.Phase == MulliganPhase,
-                            $"seat {seat + 1}, game {g}, decision {d}: the mulligan is a keep mask over {decision.Hand} hand rows");
+                            $"seat {seat + 1}, game {g}, decision {d}: the mulligan is a keep mask over {decision.Hand} hand rows and no actions");
                     }
                     else
                     {
                         Check(decision.Actions >= 1 && decision.Label == 0 && decision.Phase == PlainPhase,
                             $"seat {seat + 1}, game {g}, decision {d}: the label is the index of the first legal action");
-                        int type = decision.Num[(rows - decision.Actions) * set.Width];
+                        int type = decision.ActionNum[0];
                         Check(type >= 1 && type <= (int)PlayerTaskType.LAUNCH_STARSHIP + 1,
                             $"seat {seat + 1}, game {g}, decision {d}: the first action row carries a task type ({type})");
                     }
@@ -88,7 +127,7 @@ internal static class SamplesProof
             }
 
             // 落到磁盘上再读：和从内存里读的一样。
-            string path = Path.Combine(Path.GetTempPath(), "league-samples-" + Guid.NewGuid().ToString("N") + ".ls2");
+            string path = Path.Combine(Path.GetTempPath(), "league-samples-" + Guid.NewGuid().ToString("N") + ".ls3");
             File.WriteAllBytes(path, first.Bytes[seat]);
             SampleSet fromDisk;
             using (var file = File.OpenRead(path)) fromDisk = SampleSet.Read(file);
@@ -101,8 +140,9 @@ internal static class SamplesProof
         OldMagicIsRefused();
         ArchetypePairTracksItsOwnGame();
         Console.WriteLine($"PASS league samples: every decision of two Boarlock mirror games is written once with its result, the labels are"
-            + $" legal indices, keep masks or visit counts, the archetype vocabulary and both seats' archetypes ride along,"
-            + $" the same seeds write the same bytes and the file reads the same from disk;"
+            + $" legal indices, keep masks or visit counts, the archetype vocabulary rides with each archetype's deck profile and each game"
+            + $" block with my deck profile, every decision's state rows and action block read back equal to the decision-time observation"
+            + $" cell for cell, the same seeds write the same bytes and the file reads the same from disk;"
             + $" {decisions} decisions, {first.Bytes[0].Length + first.Bytes[1].Length} bytes, vocabulary {CardIndex.Count} cards"
             + $", archetype vocabulary {Archetypes.Table.Count}");
     }
@@ -114,12 +154,13 @@ internal static class SamplesProof
         DeckList boarlock = decks.First(deck => deck.Id == CommandLine.Boarlock);
         var streams = new[] { new MemoryStream(), new MemoryStream() };
         var choices = new[] { new List<int>(), new List<int>() };
+        var countings = new Counting[2];
         var recorders = new RecordingPolicy[2];
-        var tapes = new Tapes { Choices = new int[2][], Skipped = new int[2] };
+        var tapes = new Tapes { Choices = new int[2][], Skipped = new int[2], Seen = new List<Observation>[2] };
         for (int seat = 0; seat < 2; seat++)
         {
-            var counting = new Counting(new GreedyPolicy(seat + 1), choices[seat]);
-            recorders[seat] = new RecordingPolicy(seat + 1, counting, new SampleWriter(streams[seat], "proof"),
+            countings[seat] = new Counting(new GreedyPolicy(seat + 1), choices[seat]);
+            recorders[seat] = new RecordingPolicy(seat + 1, countings[seat], new SampleWriter(streams[seat], "proof"),
                 (game, player, legal) => player.Choice?.ChoiceType == ChoiceType.MULLIGAN ? (legal[^1], MulliganPhase) : (legal[0], PlainPhase),
                 (game, player, task, stats) =>
                 {
@@ -140,6 +181,7 @@ internal static class SamplesProof
             recorders[seat].Dispose();
             tapes.Skipped[seat] = recorders[seat].Skipped;
             tapes.Choices[seat] = choices[seat].ToArray();
+            tapes.Seen[seat] = countings[seat].Observations;
         }
         tapes.Bytes = streams.Select(stream => stream.ToArray()).ToArray();
         return tapes;
@@ -175,22 +217,25 @@ internal static class SamplesProof
     }
 
     // 数一个策略做决定的次数，按局分开；每开一局先在 perGame 末尾放一个 0。
+    // 顺手把每个决定当时编出的观察存住：样本读回的状态行、动作块和我的画像都要和它逐格对上。
     private sealed class Counting : IPolicy
     {
         private readonly IPolicy _inner;
         private readonly List<int> _perGame;
+        public readonly List<Observation> Observations = new();
         public Counting(IPolicy inner, List<int> perGame) { _inner = inner; _perGame = perGame; }
         public string Name => "counting " + _inner.Name;
 
         public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
         {
+            Observations.Add(Observation.Build(game, player, legal));
             _perGame[_perGame.Count - 1]++;
             return _inner.Choose(game, player, legal);
         }
     }
 
-    // 搜索自博弈的答案写法：访问次数（答案 -2 + 决定尾巴上的一串数）写出来读回来一样，局面三列跟着走；
-    // 一局的原型对（我的、对方的）也在这里顺带钉上不对称的一对。visits 为 null 的重载直接拒绝。
+    // 搜索自博弈的答案写法：访问次数（答案 -2 + 决定尾巴上的一串数）写出来读回来一样，状态行、动作张量和这局的
+    // 我的画像三样跟着走；一局的原型对（我的、对方的）也在这里顺带钉上不对称的一对。visits 为 null 的重载直接拒绝。
     private static void VisitsAnswerRoundtrip()
     {
         Game game = LeagueCardsProof.NewGame(true, "GVG_076");
@@ -205,25 +250,34 @@ internal static class SamplesProof
         SampleSet set = SampleSet.Read(stream);
         Check(set.Games.Count == 1 && set.Games[0].MineArch == Archetypes.IndexOf("Boarlock")
             && set.Games[0].TheirArch == Archetypes.IndexOf("XL Seedlock"), "the visit-count file carries the game's archetype pair");
+        Check(set.Games[0].MineProfile.SequenceEqual(observation.MineProfile),
+            "the visit-count file's game block carries the observation's deck profile");
         SampleDecision decision = set.Games[0].Decisions.Single();
         Check(decision.Label == -2 && decision.Visits.SequenceEqual(new[] { 3, 0, 7 }) && decision.Phase == PlainPhase && Math.Abs(decision.Value - 0.5f) < 1e-6,
             "the visit-count answer reads back as -2 plus the counts, in order, with phase and value");
         Check(decision.Card.SequenceEqual(observation.Card) && decision.Card2.SequenceEqual(observation.Card2)
             && decision.Deck.SequenceEqual(observation.Deck) && decision.Num.SequenceEqual(observation.Num),
-            "the observation rows read back unchanged through the visit-count path");
+            "the observation's state rows read back unchanged through the visit-count path");
+        Check(decision.Actions == observation.ActionCount && decision.ActionCard.SequenceEqual(observation.ActionCard)
+            && decision.ActionCard2.SequenceEqual(observation.ActionCard2) && decision.ActionNum.SequenceEqual(observation.ActionNum),
+            "the observation's action tensor reads back unchanged through the visit-count path");
         using (var writer = new SampleWriter(new MemoryStream(), "visits"))
             Check(Throws<ArgumentNullException>(() => writer.Decision(0, 1, 1, observation, (int[])null, 0, 0f)),
                 "a visit-count answer is never null");
     }
 
-    // 旧格式不再读：LSAMPLE1 开头的流在词表之前就被拒。
+    // 旧格式不再读：LSAMPLE1、LSAMPLE2 开头的流在词表之前就被拒。
     private static void OldMagicIsRefused()
     {
-        var stream = new MemoryStream();
-        stream.Write(System.Text.Encoding.ASCII.GetBytes("LSAMPLE1"));
-        stream.Write(new byte[16], 0, 16);
-        stream.Position = 0;
-        Check(Throws<InvalidDataException>(() => SampleSet.Read(stream)), "a format-1 file is refused before anything is read from it");
+        foreach (string old in new[] { "LSAMPLE1", "LSAMPLE2" })
+        {
+            var stream = new MemoryStream();
+            stream.Write(System.Text.Encoding.ASCII.GetBytes(old));
+            stream.Write(new byte[16], 0, 16);
+            stream.Position = 0;
+            Check(Throws<InvalidDataException>(() => SampleSet.Read(stream)),
+                $"an old-format file ({old}) is refused before anything is read from it");
+        }
     }
 
     private static bool Throws<T>(Action action) where T : Exception

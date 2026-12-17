@@ -48,6 +48,20 @@ if (options.List)
     return 0;
 }
 
+// --dump-vocab <前缀>：把模型的词表导成两个每行一个的文件（卡牌 ID 按字符序、原型名按统计文件次序），
+// 给 tools/league/train/fixture.py 的 --card-vocab/--arch-vocab 重生成 tiny-policy.onnx 用——
+// 词表必须和引擎 CardIndex.Ids / Archetypes.Table 逐字一致，从引擎导是唯一不会错位的来源。
+if (options.DumpVocab != null)
+{
+    Archetypes.Load(meta);
+    string vocabDir = Path.GetDirectoryName(Path.GetFullPath(options.DumpVocab));
+    Directory.CreateDirectory(vocabDir!);
+    File.WriteAllLines(options.DumpVocab + "-cards.txt", CardIndex.Ids);
+    File.WriteAllLines(options.DumpVocab + "-archs.txt", Archetypes.Table.Select(entry => entry.Name));
+    Console.WriteLine($"vocab: {CardIndex.Count} cards, {Archetypes.Table.Count} archetypes -> {options.DumpVocab}-cards.txt, {options.DumpVocab}-archs.txt");
+    return 0;
+}
+
 if (options.DumpModel != null)
     return DumpModel(options, meta);
 
@@ -104,8 +118,11 @@ for (int game = 1; game <= options.Games; game++)
             Console.WriteLine($"game {game} seed {seed} first {spec.FirstPlayer}: {(result.Finished ? "finished" : "STALLED")}"
                 + $" turns {result.Turns} actions {result.Actions} winner {result.Winner} health {result.Hero1Health}/{result.Hero2Health}"
                 + (result.Error == null ? "" : "  (" + result.Error + ")"));
-        log.Result(result);
-        log.Save();
+        if (log != null)
+        {
+            log.Result(result);
+            log.Save();
+        }
     }
     results.Add(result);
 }
@@ -168,6 +185,7 @@ static int DumpModel(CommandLine options, string meta)
             observation.Card, observation.Card2, observation.Deck, observation.Num, observation.Hand, observation.Mine, observation.Theirs,
             observation.Counts,
             action_card = observation.ActionCard, action_card2 = observation.ActionCard2, action_num = observation.ActionNum,
+            DeckProfiles = neural.LastDeckNum, DeckValid = neural.LastDeckValid,
             logits = scores[at..(at + observation.ActionCount)], value, keep,
         }));
     };

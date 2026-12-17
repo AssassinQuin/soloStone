@@ -1,14 +1,24 @@
-"""读样本文件（格式 solostone-samples/2，写它的是 sim/league/Samples.cs），整理成数组。
+"""读样本文件（格式 solostone-samples/3，写它的是 sim/league/Samples.cs），整理成数组。
 
-文件是小端的。开头：8 个字节 "LSAMPLE2"，每行几个数（int），卡表词表（int 张数，每张一个 .NET BinaryWriter 的串：
-7 位编码的长度加 UTF-8），原型词表（int 个数；每个是名字串、职业串、占比万分比 int），这一个文件的说明（串）。
-然后一局接一局：序号、打完了没有、赢家、回合数、记下的决定数、我的原型序号、对方的原型序号、
-8 个每局统计、决定数，再是一个决定接一个决定：48 个字节的头（一局里第几个决定、谁的、第几回合、种类（0 换牌，1 普通）、
-答案、阶段、策略当时报的胜率（单精度）、手牌、我的随从、对方的随从、计数、动作各几行），然后是这个决定全部行的
-卡牌序号（int）、全部行的第二张卡（int）、全部行的原型序号（int）、全部的数（每行 16 个 short）；答案是访问次数
-（-2）的决定尾巴上还有 int 的个数加那几个 int。头和行是一个决定一个决定挨着的，不是先写完所有的头。
+文件是小端的。开头：8 个字节 "LSAMPLE3"，每行几个数（int），卡表词表（int 张数，每张一个 .NET BinaryWriter 的串：
+7 位编码的长度加 UTF-8），原型词表（int 个数；每个是名字串、职业串、占比万分比 int、卡组画像 52 个 short），
+这一个文件的说明（串）。
+然后一局接一局：序号、打完了没有、赢家、回合数、记下的决定数、我的原型序号、对方的原型序号、我的牌表的画像
+（52 个 short）、8 个每局统计、决定数，再是一个决定接一个决定：48 个字节的头（一局里第几个决定、谁的、第几回合、
+种类（0 换牌，1 普通）、答案、阶段、策略当时报的胜率（单精度）、手牌、我的随从、对方的随从、计数、动作各几行），
+然后是这个决定的状态行块：行数 int，行是 44 个字节（卡牌序号 int、第二张卡 int、原型序号 int、16 个 short），
+一行的四段在这个决定里按列排——先全部行的卡、全部行的第二卡、全部行的原型、全部的数，和格式 2 的排法一样；
+再是动作块：动作数 int，行是 40 个字节（卡牌序号 int、第二张卡 int、16 个 short——动作行没有原型列），
+排法和状态行一样按列排（换牌的决定动作数是 0）；答案是访问次数（-2）的决定尾巴上还有 int 的个数加
+那几个 int。头和块是一个决定一个决定挨着的，不是先写完所有的头。状态行里没有动作行：动作单独成张量
+（种类 11 只在网络那边当动作行的行种类用）。
 
-答案：普通决定是合法清单里的下标，没有答案是 -1；换牌是手牌各行的「留」压成的位；访问次数是 -2 加那串数。
+状态行的固定 18 行（Observation.FixedRows）：第 0 行全局（种类 0），第 1、2 行我的资源、对方的资源（种类 14、15），
+第 3 到 8 行两边的英雄、技能、武器（种类 1 到 6），第 9 行我的卡组（种类 16），第 10 到 17 行候选卡组
+（种类 12，8 行）；后面是手牌（7）、我的随从（8）、对方的随从（9）、激活计数（13）、计数（10）。KINDS 17（0 到 16）。
+
+答案：普通决定是合法清单里的下标（动作块里的第几个动作），没有答案是 -1；换牌是手牌各行的「留」压成的位；
+访问次数是 -2 加那串数。
 """
 from __future__ import annotations
 
@@ -18,39 +28,56 @@ from pathlib import Path
 
 import numpy as np
 
-MAGIC = b"LSAMPLE2"
-FIXED_ROWS = 10
+MAGIC = b"LSAMPLE3"
+FIXED_ROWS = 18            # Observation.FixedRows：全局 1 + 两边英雄技能武器 6 + 资源 2 + 候选 8 + 我的卡组 1
 WIDTH = 16
 STATS = 8
-KINDS = 14
+KINDS = 17                 # 行种类 0 到 16
+PROFILE_LEN = 52           # Observation.ProfileLen：画像 49 个数，尾部留 3 个 0
+MAX_ROWS = 171             # Observation.MaxRows：状态行上限（FixedRows + 手 10 + 场面 14 + 激活 1 + 计数 128）
+MAX_ACTIONS = 512          # Observation.MaxActions：动作张量上限（只截断并计数，是诊断不是门）
 ACTIVATION_ROWS = 1        # Observation.ActivationRows
+CANDIDATE_START = 10       # 固定块里候选 8 行从第几行起（第 0 行全局、1–2 资源、3–8 英雄技能武器、9 我的卡组之后）
+OWN_DECK_ROW = 9           # 我的卡组行（种类 16）：固定块的第 9 行
 CANDIDATE_KIND = 12        # Observation.KindCandidate
 ACTIVATION_KIND = 13       # Observation.KindActivation
+MY_RESOURCE_KIND = 14      # Observation.KindMyResource
+THEIR_RESOURCE_KIND = 15   # Observation.KindTheirResource
+OWN_DECK_KIND = 16         # Observation.KindOwnDeck
 
-# 每个决定开头的 12 个数（行数不在里面）
+# 每个决定开头的 12 个数（行数不在里面；actions 是动作块的行数）
 HEAD = np.dtype([("step", "<i4"), ("seat", "<i4"), ("turn", "<i4"), ("kind", "<i4"), ("label", "<i4"), ("phase", "<i4"),
                  ("value", "<f4"), ("hand", "<i4"), ("mine", "<i4"), ("theirs", "<i4"), ("counts", "<i4"), ("actions", "<i4")])
 DECISIONS = ("label", "phase", "kind", "seat", "turn", "value", "hand", "mine", "theirs", "counts", "actions")
 HEAD_BYTES = HEAD.itemsize                  # 48
-ROW_BYTES = 12 + 2 * WIDTH                  # 一行在文件里占的字节：卡牌序号、第二张卡、原型序号各 4 个，数 16 个各 2 个
+STATE_ROW_BYTES = 12 + 2 * WIDTH            # 一行状态行在文件里占的字节：卡牌序号、第二张卡、原型序号各 4 个，数 16 个各 2 个
+ACTION_ROW_BYTES = 8 + 2 * WIDTH            # 一行动作行：卡牌序号、第二张卡各 4 个（没有原型列），数 16 个各 2 个
+# 固定 18 行各自的种类，照 Observation.Kind：0 全局，1、2 资源，3 到 8 英雄技能武器，9 我的卡组，10 到 17 候选
+FIXED_KINDS = (0, MY_RESOURCE_KIND, THEIR_RESOURCE_KIND, 1, 2, 3, 4, 5, 6, OWN_DECK_KIND,
+               CANDIDATE_KIND, CANDIDATE_KIND, CANDIDATE_KIND, CANDIDATE_KIND,
+               CANDIDATE_KIND, CANDIDATE_KIND, CANDIDATE_KIND, CANDIDATE_KIND)
 
 
 @dataclass
 class Samples:
-    """几份样本文件合在一起的数组。下标 D 是决定，R 是行，G 是局。"""
+    """几份样本文件合在一起的数组。下标 D 是决定，R 是状态行，RA 是动作行，G 是局。"""
 
     vocab: list
     tag: str
     card: np.ndarray     # int16 [R]：这一行的卡在词表里的序号，没有卡是 -1
-    card2: np.ndarray    # int16 [R]：动作行的第二张卡
-    deck: np.ndarray     # int16 [R]：这一行的原型在原型词表里的序号，不是候选行是 -1
+    card2: np.ndarray    # int16 [R]：状态行的第二张卡
+    deck: np.ndarray     # int16 [R]：这一行的原型在原型词表里的序号，候选行之外是 -1
     num: np.ndarray      # int16 [R, 16]
-    start: np.ndarray    # int64 [D + 1]：每个决定从第几行开始
+    start: np.ndarray    # int64 [D + 1]：每个决定的状态行从第几行开始
+    acard: np.ndarray    # int16 [RA]：动作行做出动作的那张卡（词表序号，没有是 -1）
+    acard2: np.ndarray   # int16 [RA]：动作行的第二张卡（目标、选项、泰坦的技能）
+    anum: np.ndarray     # int16 [RA, 16]：动作行的 16 个数（第 0 格是动作种类，引擎编号加一）
+    astart: np.ndarray   # int64 [D + 1]：每个决定的动作行从第几行开始；答案从这里数起
     hand: np.ndarray     # int16 [D]
     mine: np.ndarray
     theirs: np.ndarray
     counts: np.ndarray
-    actions: np.ndarray
+    actions: np.ndarray  # int16 [D]：动作块的行数（和 astart 的差一致，读的时候核对过）
     label: np.ndarray    # int32 [D]：合法清单里的下标（-2 是访问次数），没有答案是 -1
     phase: np.ndarray    # int8 [D]
     kind: np.ndarray     # int8 [D]：0 换牌，1 普通
@@ -65,10 +92,12 @@ class Samples:
     turns: np.ndarray    # int16 [G]
     mine_arch: np.ndarray  # int16 [G]：这个座位看的原型（我的）
     their_arch: np.ndarray  # int16 [G]：对方的
+    mine_profile: np.ndarray  # int16 [G, 52]：这一局我的牌表的画像
     stats: np.ndarray    # int32 [G, 8]
     arch_names: list
     arch_classes: list
     arch_shares: list
+    arch_profiles: np.ndarray  # int16 [A, 52]：原型词表每条的卡组画像
 
     @property
     def decisions(self) -> int:
@@ -79,19 +108,19 @@ class Samples:
         return len(self.card)
 
     def lengths(self) -> np.ndarray:
-        """每个决定有几行。"""
+        """每个决定有几行状态行。"""
         return np.diff(self.start)
 
+    def action_lengths(self) -> np.ndarray:
+        """每个决定有几个动作。"""
+        return np.diff(self.astart)
+
     def row_kinds(self) -> np.ndarray:
-        """每一行的种类（int8 [R]），由各段的行数推出来，和 Observation.Kind 一样。"""
+        """每一状态行的种类（int8 [R]），由各段的行数推出来，和 Observation.Kind 一样。"""
         lengths = self.lengths()
         position = np.arange(self.rows, dtype=np.int64) - np.repeat(self.start[:-1], lengths)
         hand, mine, theirs, counts = (np.repeat(block, lengths) for block in (self.hand, self.mine, self.theirs, self.counts))
         return row_kinds(position, hand, mine, theirs, counts)
-
-    def action_start(self) -> np.ndarray:
-        """每个决定的动作段在它自己的行里从第几行开始（模型那边的行号，不是整个数组的）。答案从这里数起。"""
-        return FIXED_ROWS + self.hand + self.mine + self.theirs + ACTIVATION_ROWS + self.counts
 
     def outcome(self) -> np.ndarray:
         """每个决定的主角最后赢了没有：1 赢，0 输，没打完或平局是 nan。"""
@@ -105,20 +134,20 @@ class Samples:
 
 
 def row_kinds(position, hand, mine, theirs, counts) -> np.ndarray:
-    """每一行的种类：position 是这一行在它的决定里排第几，其余是这个决定各段有几行。
-    前 7 行依次是 0 到 6，接着是候选三行（12）、手牌（7）、我的随从（8）、对方的随从（9）、激活计数（13）、计数（10）、动作（11）。"""
+    """每一状态行的种类：position 是这一行在它的决定里排第几，其余是这个决定各段有几行。
+    固定 18 行是 0 到 6（头部各行）、14、15（两行资源）、8 个 12（候选）、16（我的卡组），
+    接着是手牌（7）、我的随从（8）、对方的随从（9）、激活计数（13）、计数（10）；状态行里没有动作行。"""
     after_hand = FIXED_ROWS + hand
     after_mine = after_hand + mine
     after_theirs = after_mine + theirs
     after_activation = after_theirs + ACTIVATION_ROWS
     after_counts = after_activation + counts
-    return np.where(position < 7, position,
-                    np.where(position < FIXED_ROWS, CANDIDATE_KIND,
-                             np.where(position < after_hand, 7,
-                                      np.where(position < after_mine, 8,
-                                               np.where(position < after_theirs, 9,
-                                                        np.where(position < after_activation, ACTIVATION_KIND,
-                                                                 np.where(position < after_counts, 10, 11))))))).astype(np.int8)
+    return np.where(position < FIXED_ROWS, np.array(FIXED_KINDS, dtype=np.int8)[np.clip(position, 0, FIXED_ROWS - 1)],
+                    np.where(position < after_hand, 7,
+                             np.where(position < after_mine, 8,
+                                      np.where(position < after_theirs, 9,
+                                               np.where(position < after_activation, ACTIVATION_KIND,
+                                                        np.where(position < after_counts, 10, 11)))))).astype(np.int8)
 
 
 def _string(data, at: int) -> tuple[bytes, int]:
@@ -141,48 +170,83 @@ def _int32(data, at: int) -> tuple[int, int]:
 
 def _empty():
     return (np.zeros(0, dtype=HEAD), np.zeros(0, dtype=np.int16), np.zeros(0, dtype=np.int16),
-            np.zeros(0, dtype=np.int16), np.zeros((0, WIDTH), dtype=np.int16))
+            np.zeros(0, dtype=np.int16), np.zeros((0, WIDTH), dtype=np.int16),
+            np.zeros(0, dtype=np.int16), np.zeros(0, dtype=np.int16), np.zeros((0, WIDTH), dtype=np.int16))
+
+
+def _rows_block(data, at: int, rows: int, what: str):
+    """一个状态行块的四列（全部卡的序号、全部第二卡、全部原型、全部的数），和读完以后的位置。
+    文件里一块是先全部行的卡、再全部行的第二卡、全部行的原型、全部的数（每行 16 个）。"""
+    try:
+        block = np.frombuffer(data, dtype=np.uint8, count=rows * STATE_ROW_BYTES, offset=at)
+    except ValueError as error:
+        raise ValueError(f"the file ends inside a {what} that claims {rows} rows ({error})") from None
+    return (block[:4 * rows].view("<i4").astype(np.int16), block[4 * rows:8 * rows].view("<i4").astype(np.int16),
+            block[8 * rows:12 * rows].view("<i4").astype(np.int16), block[12 * rows:].view("<i2").reshape(rows, WIDTH),
+            at + rows * STATE_ROW_BYTES)
+
+
+def _action_block(data, at: int, rows: int):
+    """一个动作块的三列（全部卡的序号、全部第二卡、全部的数）：动作行没有原型列。"""
+    try:
+        block = np.frombuffer(data, dtype=np.uint8, count=rows * ACTION_ROW_BYTES, offset=at)
+    except ValueError as error:
+        raise ValueError(f"the file ends inside an action block that claims {rows} rows ({error})") from None
+    return (block[:4 * rows].view("<i4").astype(np.int16), block[4 * rows:8 * rows].view("<i4").astype(np.int16),
+            block[8 * rows:].view("<i2").reshape(rows, WIDTH), at + rows * ACTION_ROW_BYTES)
 
 
 def _decisions(data, at: int, count: int):
-    """一局的决定：头（HEAD 的拷贝）、拼好的四个数组（卡、第二张卡、原型、数）、各决定的访问次数、读完以后的位置。
-    每个决定是头、这个决定全部行的卡、全部行的第二张卡、全部行的原型、全部的数；答案是 -2 的决定尾巴上还有
-    int 的个数加那几个 int。"""
+    """一局的决定：头（HEAD 的拷贝）、状态行四列、动作行三列、各决定的访问次数、读完以后的位置。
+    每个决定是头、状态行块（行数 int 加四列）、动作块（行数 int 加三列：动作行没有原型列）；
+    答案是 -2 的决定尾巴上还有 int 的个数加那几个 int。"""
     if count == 0:
         return (*_empty(), [], at)
-    heads, cards, seconds, decks, numbers, visits = [], [], [], [], [], []
+    heads, cards, seconds, decks, numbers = [], [], [], [], []
+    acards, aseconds, anumbers, visits = [], [], [], []
     for _ in range(count):
         head = np.frombuffer(data, dtype=HEAD, count=1, offset=at)[0]
-        n = int(head["hand"]) + int(head["mine"]) + int(head["theirs"]) + int(head["counts"]) + int(head["actions"]) + FIXED_ROWS + ACTIVATION_ROWS
-        try:
-            block = np.frombuffer(data, dtype=np.uint8, count=n * ROW_BYTES, offset=at + HEAD_BYTES)
-        except ValueError as error:
-            raise ValueError(f"the file ends inside a decision that claims {n} rows ({error})") from None
-        cards.append(block[:4 * n].view("<i4"))
-        seconds.append(block[4 * n:8 * n].view("<i4"))
-        decks.append(block[8 * n:12 * n].view("<i4"))
-        numbers.append(block[12 * n:].view("<i2").reshape(n, WIDTH))
+        at += HEAD_BYTES
+        hand, mine, theirs, counts = (int(head[key]) for key in ("hand", "mine", "theirs", "counts"))
+        expected = FIXED_ROWS + ACTIVATION_ROWS + hand + mine + theirs + counts
+        written, at = _int32(data, at)
+        if written != expected:
+            raise ValueError(f"a decision's state block holds {written} rows, its head says {expected}")
+        card, card2, deck, num, at = _rows_block(data, at, written, "state block")
+        written, at = _int32(data, at)
+        if written != int(head["actions"]):
+            raise ValueError(f"a decision's action block holds {written} rows, its head says {int(head['actions'])}")
+        acard, acard2, anum, at = _action_block(data, at, written)
         heads.append(head)
-        at += HEAD_BYTES + n * ROW_BYTES
+        cards.append(card)
+        seconds.append(card2)
+        decks.append(deck)
+        numbers.append(num)
+        acards.append(acard)
+        aseconds.append(acard2)
+        anumbers.append(anum)
         if int(head["label"]) == -2:
             size, at = _int32(data, at)
             visits.append(np.frombuffer(data, dtype="<i4", count=size, offset=at).copy())
             at += size * 4
         else:
             visits.append(None)
-    return (np.array(heads, dtype=HEAD), np.concatenate(cards).astype(np.int16), np.concatenate(seconds).astype(np.int16),
-            np.concatenate(decks).astype(np.int16), np.concatenate(numbers), visits, at)
+    return (np.array(heads, dtype=HEAD), np.concatenate(cards), np.concatenate(seconds), np.concatenate(decks),
+            np.concatenate(numbers), np.concatenate(acards), np.concatenate(aseconds), np.concatenate(anumbers),
+            visits, at)
 
 
 def read(path: str | Path, vocab_out: list | None = None, arch_out: dict | None = None, source: int = 0) -> tuple[list, str, dict]:
-    """读一份文件：卡表词表、说明、各列。arch_out 拿到原型词表（names/classes/shares 三个清单）。
-    source 是这一份的序号，记在它的每一局上。整个文件先读进内存（一份一两百兆）。"""
+    """读一份文件：卡表词表、说明、各列。arch_out 拿到原型词表（names/classes/shares/profiles 四个清单，
+    profiles 是每条原型的 52 个画像数）。source 是这一份的序号，记在它的每一局上。
+    整个文件先读进内存（一份一两百兆）。"""
     path = Path(path)
     data = path.read_bytes()
-    columns = dict(card=[], card2=[], deck=[], num=[], game=[], source=[], winner=[], finished=[], turns=[],
-                   mine_arch=[], their_arch=[], stats=[], visits=[], **{key: [] for key in DECISIONS})
+    columns = dict(card=[], card2=[], deck=[], num=[], acard=[], acard2=[], anum=[], mine_profile=[],
+                   game=[], source=[], winner=[], finished=[], turns=[], mine_arch=[], their_arch=[], stats=[], visits=[],
+                   **{key: [] for key in DECISIONS})
     if data[:8] != MAGIC:
-        raise ValueError(f"{path}: not a solostone-samples/2 file")
+        raise ValueError(f"{path}: not a solostone-samples/3 file")
     width, at = _int32(data, 8)
     if width != WIDTH:
         raise ValueError(f"{path}: {width} numbers per row, this reader knows {WIDTH}")
@@ -192,7 +256,7 @@ def read(path: str | Path, vocab_out: list | None = None, arch_out: dict | None 
         text, at = _string(data, at)
         vocab.append(text.decode("utf-8"))
     count, at = _int32(data, at)
-    names, classes, shares = [], [], []
+    names, classes, shares, profiles = [], [], [], []
     for _ in range(count):
         text, at = _string(data, at)
         names.append(text.decode("utf-8"))
@@ -200,6 +264,8 @@ def read(path: str | Path, vocab_out: list | None = None, arch_out: dict | None 
         classes.append(text.decode("utf-8"))
         share, at = _int32(data, at)
         shares.append(share)
+        profiles.append(np.frombuffer(data, dtype="<i2", count=PROFILE_LEN, offset=at).copy().tolist())
+        at += PROFILE_LEN * 2
     tag, at = _string(data, at)
     game = 0
     try:
@@ -211,14 +277,19 @@ def read(path: str | Path, vocab_out: list | None = None, arch_out: dict | None 
             at += 4                                  # 记下的决定数
             mine_arch, at = _int32(data, at)
             their_arch, at = _int32(data, at)
+            mine_profile = np.frombuffer(data, dtype="<i2", count=PROFILE_LEN, offset=at).copy()
+            at += PROFILE_LEN * 2
             stats = np.frombuffer(data, dtype="<i4", count=STATS, offset=at).copy()
             at += STATS * 4
             count, at = _int32(data, at)
-            head, cards, seconds, decks, numbers, visits, at = _decisions(data, at, count)
+            head, cards, seconds, decks, numbers, acards, aseconds, anumbers, visits, at = _decisions(data, at, count)
             columns["card"].append(cards)
             columns["card2"].append(seconds)
             columns["deck"].append(decks)
             columns["num"].append(numbers)
+            columns["acard"].append(acards)
+            columns["acard2"].append(aseconds)
+            columns["anum"].append(anumbers)
             columns["visits"].append(np.array(visits, dtype=object))
             for key in DECISIONS:
                 columns[key].append(head[key])
@@ -229,6 +300,7 @@ def read(path: str | Path, vocab_out: list | None = None, arch_out: dict | None 
             columns["turns"].append(np.array([turns], dtype=np.int16))
             columns["mine_arch"].append(np.array([mine_arch], dtype=np.int16))
             columns["their_arch"].append(np.array([their_arch], dtype=np.int16))
+            columns["mine_profile"].append(mine_profile[None, :])
             columns["stats"].append(stats[None, :])
             game += 1
     except (ValueError, struct.error) as error:
@@ -239,8 +311,23 @@ def read(path: str | Path, vocab_out: list | None = None, arch_out: dict | None 
     if vocab_out is not None and not vocab_out:
         vocab_out.extend(vocab)
     if arch_out is not None and not arch_out:
-        arch_out.update(names=names, classes=classes, shares=shares)
+        arch_out.update(names=names, classes=classes, shares=shares, profiles=profiles)
     return vocab, tag.decode("utf-8"), columns
+
+
+def files_in(directory) -> list[Path]:
+    """目录里的格式 3 样本文件：.ls3 和 .ls2 两种名字都找，按开头的 8 个字节认。
+    真格式 2 的文件（LSAMPLE2）在这里就报错：格式 2 不再读。"""
+    directory = Path(directory)
+    found = sorted({*directory.glob("*.ls3"), *directory.glob("*.ls2")})
+    good, stale = [], []
+    for path in found:
+        with path.open("rb") as handle:
+            magic = handle.read(8)
+        (good if magic == MAGIC else stale).append(path)
+    if stale:
+        raise ValueError(f"{directory}: {', '.join(path.name for path in stale)} hold solostone-samples/2, which is no longer read")
+    return good
 
 
 def load(paths, seats=None) -> Samples:
@@ -258,7 +345,8 @@ def load(paths, seats=None) -> Samples:
             raise ValueError(f"{path}: its vocabulary differs from the first file's")
         tags.append(f"{Path(path).name}:{tag}")
         pieces.append(columns)
-    # 每个决定的列接成一串；局号在各份文件之间接下去。行是按局拼好的，每个决定从第几行开始由各段的行数算。
+    # 每个决定的列接成一串；局号在各份文件之间接下去。状态行和动作行各自按局拼好，
+    # 每个决定从第几行开始由各段的行数算。
     per = {key: np.concatenate([np.concatenate(piece[key]) for piece in pieces]) for key in DECISIONS}
     visits = np.concatenate([np.concatenate(piece["visits"]) for piece in pieces]) if pieces else np.zeros(0, dtype=object)
     games, offset = [], 0
@@ -267,20 +355,26 @@ def load(paths, seats=None) -> Samples:
         offset += len(piece["winner"])
     game = np.concatenate(games)
     card, card2, deck, num = (flatten([item for piece in pieces for item in piece[key]]) for key in ("card", "card2", "deck", "num"))
-    segments = ("hand", "mine", "theirs", "counts", "actions")
-    lengths = sum(per[key].astype(np.int64) for key in segments) + FIXED_ROWS + ACTIVATION_ROWS
-    start = np.concatenate([[0], np.cumsum(lengths)]).astype(np.int64)
+    acard, acard2, anum = (flatten([item for piece in pieces for item in piece[key]]) for key in ("acard", "acard2", "anum"))
+    state_lengths = sum(per[key].astype(np.int64) for key in ("hand", "mine", "theirs", "counts")) + FIXED_ROWS + ACTIVATION_ROWS
+    action_lengths = per["actions"].astype(np.int64)
+    start = np.concatenate([[0], np.cumsum(state_lengths)]).astype(np.int64)
+    astart = np.concatenate([[0], np.cumsum(action_lengths)]).astype(np.int64)
     if seats:
         keep = np.isin(per["seat"], list(seats))
         if not keep.all():
-            rows = np.repeat(keep, lengths)
+            rows = np.repeat(keep, state_lengths)
+            action_rows = np.repeat(keep, action_lengths)
             card, card2, deck, num = card[rows], card2[rows], deck[rows], num[rows]
+            acard, acard2, anum = acard[action_rows], acard2[action_rows], anum[action_rows]
             per = {key: value[keep] for key, value in per.items()}
             visits = visits[keep]
             game = game[keep]
-            start = np.concatenate([[0], np.cumsum(lengths[keep])]).astype(np.int64)
+            start = np.concatenate([[0], np.cumsum(state_lengths[keep])]).astype(np.int64)
+            astart = np.concatenate([[0], np.cumsum(action_lengths[keep])]).astype(np.int64)
     return Samples(
         vocab=vocab, tag="; ".join(tags), card=card, card2=card2, deck=deck, num=num, start=start,
+        acard=acard, acard2=acard2, anum=anum, astart=astart,
         hand=per["hand"].astype(np.int16), mine=per["mine"].astype(np.int16), theirs=per["theirs"].astype(np.int16),
         counts=per["counts"].astype(np.int16), actions=per["actions"].astype(np.int16),
         label=per["label"].astype(np.int32), phase=per["phase"].astype(np.int8), kind=per["kind"].astype(np.int8),
@@ -292,8 +386,10 @@ def load(paths, seats=None) -> Samples:
         turns=np.concatenate([item for piece in pieces for item in piece["turns"]]).astype(np.int16),
         mine_arch=np.concatenate([item for piece in pieces for item in piece["mine_arch"]]).astype(np.int16),
         their_arch=np.concatenate([item for piece in pieces for item in piece["their_arch"]]).astype(np.int16),
+        mine_profile=np.concatenate([item for piece in pieces for item in piece["mine_profile"]]).astype(np.int16),
         stats=np.concatenate([item for piece in pieces for item in piece["stats"]]).astype(np.int32),
         arch_names=list(arch.get("names", [])), arch_classes=list(arch.get("classes", [])), arch_shares=list(arch.get("shares", [])),
+        arch_profiles=np.array(arch.get("profiles", []), dtype=np.int16).reshape(-1, PROFILE_LEN),
     )
 
 

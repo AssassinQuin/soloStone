@@ -42,6 +42,7 @@ public sealed class CommandLine
     public double Temperature { get; private set; }
     public string DumpModel { get; private set; }
     public int DumpDecisions { get; private set; } = 200;
+    public string DumpVocab { get; private set; }
     public int MctsSimulations { get; private set; }
 
     // 重放记录 → 样本：--samples-from-replay 收一份记录（.json）或一个目录，--samples-out 给输出目录。
@@ -97,6 +98,7 @@ public sealed class CommandLine
                 case "--mcts-simulations": options.MctsSimulations = int.Parse(Next()); break;
                 case "--dump-model": options.DumpModel = Next(); break;
                 case "--dump-decisions": options.DumpDecisions = int.Parse(Next()); break;
+                case "--dump-vocab": options.DumpVocab = Next(); break;
                 default: throw new ArgumentException("unknown option " + args[i]);
             }
         }

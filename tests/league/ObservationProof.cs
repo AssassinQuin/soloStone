@@ -3,28 +3,52 @@ using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
+using SabberStoneCore.Model.Decisions;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Model.Zones;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-// 局面编码（sim/league/Observation.cs）：一个做决定的玩家看得见的一切编成整数行，给网络当输入、写进样本文件。
-// 钉住：对手的暗牌（手牌、牌库、奥秘是哪一张）到不了输入里，连次序也到不了；每一行对得上局面；
-// 候选卡组行（V2 修订第 1 节）装对方职业的原型身份和占比，匹配/排除/未见只数对方打过的牌和墓地；
-// 本回合答过的场上选择计数（路线 A 0.2(a)）单独一行；组合技那几步（激活恩佐斯、选技能、选目标）在动作行里认得出是哪张卡、
-// 引自哪张卡。另外在真实的对局里每个决定都编一遍。
+// 局面编码（sim/league/Observation.cs，格式 3）：一个做决定的玩家看得见的一切编成整数行，给网络当输入、写进样本文件。
+// 钉住：对手的暗牌（手牌、牌库、奥秘是哪一张）到不了输入里，连次序也到不了（格式 3 的两行资源、我的卡组行、
+// 卡组画像都在这一个检查里）；每一行对得上局面；候选卡组行放到 8 行（不足补空，一个职业多于 8 个装载即报错）；
+// 两行资源带护甲、疲劳、过载和尸体（对方的两格也编：wiki 的 Corpse 页核实过计数是公开的）；我的卡组行带原型序号、
+// 牌数和单卡最多几张；卡组画像的 49 个数逐格钉死；计数行带卡牌内容（亡语牌 鬼灵爬行者 FP1_002 逐格对上卡表）、
+// 上限 128 只是诊断；动作单独成张量（换牌是 0，上限 512 只是截断）。另外在真实的对局里每个决定都编一遍。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 // 牌：BE_017 恩佐斯，梦境之末（技能 BE_017t4 触发两次亡语）、GVG_076 自爆绵羊、SW_075 艾尔文野猪、UNG_830 残暴的恐龙统领，
-// CS2_200 石拳食人魔、CS2_186 作战傀儡、CS2_231 小精灵、EX1_295 寒冰屏障、EX1_594 蒸发，
-// CATA_484 冬泉雏龙、ULD_003 了不起的杰弗里斯（都在「XL HL Exodia Mage」的主牌表里）。
+// CS2_200 石拳食人魔、CS2_186 作战傀儡、CS2_231 小精灵、EX1_295 寒冰屏障、EX1_594 蒸发、FP1_002 鬼灵爬行者、OG_024 投火无面者
+// （过载 2 的随从），CATA_484 冬泉雏龙、ULD_003 了不起的杰弗里斯（都在「XL HL Exodia Mage」的主牌表里）。
 internal static class ObservationProof
 {
     private const string MetaFile = "data/league/wild-meta-2026-12.json";
     private const string Nzoth = "BE_017", Mastery = "BE_017t4", Sheep = "GVG_076", Boar = "SW_075", Dinomancer = "UNG_830";
     private const string Ogre = "CS2_200", Golem = "CS2_186", Wisp = "CS2_231", IceBlock = "EX1_295", Vaporize = "EX1_594";
+    private const string Creeper = "FP1_002", Faceless = "OG_024";
     private const string Whelp = "CATA_484", Jeff = "ULD_003";
     private const string ExodiaMage = "XL HL Exodia Mage", Seedlock = "XL Seedlock";
 
     private static void Check(bool value, string message) => Proof.Check(value, message);
+
+    // 打一张牌并像玩家一样答完挂起的决定（每个都选 MechanicProof.Answer 挑的那一项）：
+    // 战吼开出选择或发现续接的牌，打完不是直接落定，要等答案。
+    private static void PlayAndAnswer(Game game, Controller player, string id)
+    {
+        IPlayable held = player.HandZone.First(card => card.Card.Id == id);
+        Check(game.Process(PlayCardTask.Any(player, held)), "playing " + id + " is accepted");
+        while (game.GetPendingDecisions().Any(d => d.ControllerId == player.Id && d.Kind != DecisionKind.Options))
+            MechanicProof.Answer(game, player);
+    }
+
+    // 动作抛了异常算真（Archetypes.Load 对超候选的原型数）。
+    private static bool Throws(Action action)
+    {
+        try { action(); return false; }
+        catch (Exception) { return true; }
+    }
+
+    // 固定块里各段的行号：全局 0、两行资源 1–2、六行英雄 3–8、我的卡组 9、候选卡组 10–17（spec 第 1 节的行次序）。
+    private static int CandidateRow(int index) => Observation.FixedRows - Observation.MaxCandidates + index;
+    private static int OwnDeckRow => Observation.FixedRows - Observation.MaxCandidates - 1;
 
     [GroupProof("league-observation")]
     internal static void Run()
@@ -32,19 +56,27 @@ internal static class ObservationProof
         Archetypes.Load(DeckList.FindFile(MetaFile));
         HiddenCardsStayOut();
         RowsMatchTheState();
+        ResourceRowsCarryPublicResources();
         CountsReflectThePublicCards();
         VersionDecksShowTheirExtras();
         MulliganCarriesCandidates();
-        TheMetaRefusesMoreThanThree();
+        TheMetaRefusesMoreThanEight();
+        OwnDeckRowNamesMyDeck();
+        ProfileMatchesTheHandCount();
+        CountRowsCarryCardContent();
+        CountCapIsDiagnostic();
+        ActionTensorMatchesTheOldRows();
         ChoiceRowsNameTheOptionAndItsSource();
         TooManyActionsAreCut();
         (int decisions, int games, int unfinished) = RealGames();
         Check(decisions > 200, $"real games encoded enough decisions to mean something ({decisions})");
         Console.WriteLine($"PASS league observation: the opponent's hand, deck and secrets change nothing in the input, in content"
-            + $" or in order, and neither does the order of my own deck; every row matches the state; the candidate deck rows name the"
-            + $" opponent's class archetypes and count the public cards; the activation row carries this turn's answered board choices;"
-            + $" an Old God's ability choice and its target choice name the option and the card that asked; {decisions} decisions of"
-            + $" {games} league games encoded ({unfinished} of those games did not finish)");
+            + $" or in order, and neither does the order of my own deck; every row matches the state; the two resource rows carry"
+            + $" armor, fatigue, overload and corpses on both sides; the candidate deck rows hold up to eight of the opponent's class"
+            + $" archetypes and count the public cards; my own deck row names its archetype, size and max copies; the deck profile's"
+            + $" 49 numbers are pinned cell by cell; count rows carry the card's content and cap at 128 as a diagnostic; actions are"
+            + $" their own tensor matching the old action rows; an Old God's ability choice and its target choice name the option and"
+            + $" the card that asked; {decisions} decisions of {games} league games encoded ({unfinished} of those games did not finish)");
     }
 
     // 我这边两局一模一样：手牌、场面、牌库。对面（their 参数）是别的牌。
@@ -91,6 +123,7 @@ internal static class ObservationProof
 
     // 对面的手牌从石拳食人魔换成小精灵、牌库换成作战傀儡、奥秘从寒冰屏障换成蒸发：我的输入一个字节都不变。
     // 再把对面的手牌、牌库、奥秘和我的牌库倒过来排：还是不变。我自己的手牌倒过来排：变（手牌的位置是看得见的）。
+    // 格式 3 新加的两行资源、我的卡组行和卡组画像全在 Bytes() 里——暗牌照旧进不来。
     private static void HiddenCardsStayOut()
     {
         Game a = Setup(Wisp, Ogre, IceBlock), b = Setup(Golem, Ogre, Vaporize);
@@ -124,6 +157,8 @@ internal static class ObservationProof
         Check(observation.Num1(0, 6) == me.DeckZone.Count && observation.Num1(0, 11) == them.DeckZone.Count, "the global row counts both decks");
         Check(observation.Num1(0, 7) == 0 && observation.Num1(0, 12) == 1, "the global row counts both secret zones");
         Check(observation.Num1(0, 1) == 1 && observation.Num1(0, 0) == game.Turn, "the global row holds the turn and that I am first");
+        Check(observation.Kind(1) == Observation.KindMyResource && observation.Kind(2) == Observation.KindTheirResource
+            && observation.Kind(OwnDeckRow) == Observation.KindOwnDeck, "the resource rows and the own-deck row have their kinds");
         var hand = me.HandZone.ToList();
         hand.Sort((x, y) => x.ZonePosition.CompareTo(y.ZonePosition));
         for (int row = 0; row < hand.Count; row++)
@@ -146,47 +181,44 @@ internal static class ObservationProof
         Check(counts.All(row => observation.Kind(row) == Observation.KindCount)
                 && counts.Select(row => (observation.Card[row], observation.Num1(row, 0))).Distinct().Count() == counts.Count,
             "count rows are one per card and zone");
-        Check(observation.Actions == legal.Count && observation.Rows == observation.ActionStart + legal.Count, "one action row per legal action");
-        for (int i = 0; i < legal.Count; i++)
-        {
-            int row = observation.ActionStart + i;
-            PlayerTask task = legal[i];
-            Check(observation.Kind(row) == Observation.KindAction && observation.Num1(row, 0) == (int)task.PlayerTaskType + 1,
-                $"action row {i} is a {task.PlayerTaskType} row");
-            if (task.PlayerTaskType == PlayerTaskType.PLAY_CARD)
-            {
-                Check(observation.Card[row] == CardIndex.Of(task.Source.Card.Id) && observation.Num1(row, 1) == 1,
-                    $"the play of {task.Source.Card.Id} names that hand card");
-                Check(observation.Num1(row, 3) == task.Source.Cost, "the play row holds the card's current cost");
-            }
-        }
-        Check(observation.Kind(0) == Observation.KindGlobal && observation.Kind(1) == Observation.KindMyHero && observation.Kind(6) == Observation.KindTheirWeapon,
+        Check(observation.ActionCount == legal.Count, "one action per legal action in the tensor");
+        Check(observation.Rows == observation.CountStart + observation.Counts, "the state rows end after the count block (actions are a tensor)");
+        Check(observation.Kind(0) == Observation.KindGlobal && observation.Kind(3) == Observation.KindMyHero && observation.Kind(8) == Observation.KindTheirWeapon,
             "the fixed rows have their kinds");
-        Check(observation.Card[1] == CardIndex.Of(me.Hero.Card.Id) && observation.Card[4] == CardIndex.Of(them.Hero.Card.Id), "the hero rows name both heroes");
-        Check(observation.Num1(1, 3) == me.Hero.AttackDamage && observation.Num1(1, 4) == me.Hero.Health, "my hero row holds its attack and health");
-        Check(observation.Num1(6, 0) == 0 && observation.Card[6] == Observation.None, "no weapon leaves an empty weapon row");
+        Check(observation.Card[3] == CardIndex.Of(me.Hero.Card.Id) && observation.Card[6] == CardIndex.Of(them.Hero.Card.Id), "the hero rows name both heroes");
+        Check(observation.Num1(3, 3) == me.Hero.AttackDamage && observation.Num1(3, 4) == me.Hero.Health, "my hero row holds its attack and health");
+        Check(observation.Num1(8, 0) == 0 && observation.Card[8] == Observation.None, "no weapon leaves an empty weapon row");
 
-        // 候选卡组行：对方（法师）的原型占满三行，行次序同统计文件；身份在 Deck 里，占比在第一格。
+        // 候选卡组行：对方（法师）的原型占前三行，行次序同统计文件；身份在 Deck 里，占比在第一格。
         // 这一步还没人公开过牌：匹配和排除是 0，「未见」是整张牌表，后验就是归一化的先验
-        // （换牌时连「未见」也是 0，见 MulliganCarriesCandidates）。
+        // （换牌时连「未见」也是 0，见 MulliganCarriesCandidates）。多于 3 个原型时不足的行补空（Deck 为 -1、数全 0）。
         IReadOnlyList<Archetypes.Entry> candidates = Archetypes.ForClass(them.Hero.Card.Class);
         Check(candidates.Count == 3, "the meta file has three Mage archetypes");
         double priorSum = candidates.Sum(entry => entry.Share);
         for (int i = 0; i < Observation.MaxCandidates; i++)
         {
-            int row = 7 + i;
+            int row = CandidateRow(i);
             Check(observation.Kind(row) == Observation.KindCandidate, $"candidate row {row} has the candidate kind");
             Check(observation.Card[row] == Observation.None && observation.Card2[row] == Observation.None, "a candidate row names no card");
-            Check(observation.Deck[row] == Archetypes.IndexOf(candidates[i].Name),
-                $"candidate row {i} names {candidates[i].Name} by its index in the file's order");
-            Check(observation.Num1(row, 0) == candidates[i].Share, $"candidate row {i} holds the share in ten-thousandths");
-            Check(observation.Num1(row, 1) == 0 && observation.Num1(row, 2) == 0, "no public card matches or excludes before any card was played");
-            Check(observation.Num1(row, 3) == candidates[i].CardIds.Count,
-                $"candidate row {i} has not seen any card of its list, so the unseen count is the whole list");
-            Check(observation.Num1(row, 4) == (int)Math.Round(candidates[i].Share / priorSum * 10000),
-                $"candidate row {i}'s posterior is its normalized prior while nothing is public");
-            Check(Enumerable.Range(5, Observation.Width - 5).All(slot => observation.Num1(row, slot) == 0),
-                $"candidate row {i} keeps its remaining slots at zero");
+            if (i < candidates.Count)
+            {
+                Check(observation.Deck[row] == Archetypes.IndexOf(candidates[i].Name),
+                    $"candidate row {i} names {candidates[i].Name} by its index in the file's order");
+                Check(observation.Num1(row, 0) == candidates[i].Share, $"candidate row {i} holds the share in ten-thousandths");
+                Check(observation.Num1(row, 1) == 0 && observation.Num1(row, 2) == 0, "no public card matches or excludes before any card was played");
+                Check(observation.Num1(row, 3) == candidates[i].CardIds.Count,
+                    $"candidate row {i} has not seen any card of its list, so the unseen count is the whole list");
+                Check(observation.Num1(row, 4) == (int)Math.Round(candidates[i].Share / priorSum * 10000),
+                    $"candidate row {i}'s posterior is its normalized prior while nothing is public");
+                Check(Enumerable.Range(5, Observation.Width - 5).All(slot => observation.Num1(row, slot) == 0),
+                    $"candidate row {i} keeps its remaining slots at zero");
+            }
+            else
+            {
+                Check(observation.Deck[row] == Observation.None, $"candidate row {i} is padding with no archetype beyond the file's three");
+                Check(Enumerable.Range(0, Observation.Width).All(slot => observation.Num1(row, slot) == 0),
+                    $"candidate row {i} pads with an all-zero row");
+            }
         }
         Check(Archetypes.IndexOf(candidates[0].Name) < Archetypes.IndexOf(candidates[1].Name)
             && Archetypes.IndexOf(candidates[1].Name) < Archetypes.IndexOf(candidates[2].Name), "the candidate rows follow the file's order");
@@ -196,6 +228,79 @@ internal static class ObservationProof
         Check(observation.Kind(activation) == Observation.KindActivation && observation.Card[activation] == Observation.None
             && observation.Deck[activation] == Observation.None && observation.Num1(activation, 0) == me[AnsweredChoicesRules.AnsweredBoardChoices]
             && observation.Num1(activation, 0) == 0, "the activation row sits after their board and holds this turn's count");
+    }
+
+    // 两行资源（种类 14、15）各 16 格：0 护甲，1 疲劳计数（已经疲劳过的次数，下一次疲劳是它加一——Actions/Draw.cs），
+    // 2 欠的过载，3 已锁的过载，4 尸体，5 水晶数，6 剩余法力，7 临时法力，8 本局用掉的尸体，9 本局锁过的法力合计，
+    // 10–15 为 0。对面那行只读公开的数（护甲、疲劳、过载、尸体都在对面头像下摆着，暗牌检查盯着这一段）。
+    // 尸体的可见性按 wiki 的 Corpse 页核实过（2026-12-17 下载）：死骑的计数随时可见，别的职业出了死骑牌才显示；
+    // 总数等于对面公开的随从死亡数，两格都是公开信息，两边都编真值。尸体只在 GameConfig.EnableCorpses 上记
+    // （默认是关的），这里自建对局打开。
+    private static void ResourceRowsCarryPublicResources()
+    {
+        var game = new Game(new GameConfig {
+            RandomSeed = 1, StartPlayer = 1, Shuffle = false, SkipMulligan = true, Logging = false,
+            // 尸体默认不记账（GameConfig.EnableCorpses 默认 false）；资源行的尸体两格只在这一开关开着时有值。
+            EnableCorpses = true,
+            FormatType = FormatType.FT_WILD, WildLeague = false,
+            Player1HeroCard = Cards.FromId("HERO_11"), Player1HeroClass = CardClass.DEATHKNIGHT, Player2HeroClass = CardClass.MAGE,
+            Player1Deck = Enumerable.Repeat(Cards.FromId(Wisp), 30).ToList(),
+            Player2Deck = Enumerable.Repeat(Cards.FromId(Wisp), 30).ToList() });
+        game.StartGame();
+        Controller me = game.Player1, them = game.Player2;
+        Check(me.Hero.Card.Class == CardClass.DEATHKNIGHT, "the resource scenario runs on a death knight");
+        int mineRow = 1, theirsRow = 2;
+        Observation empty = Observation.Build(game, me, Array.Empty<PlayerTask>());
+        Check(empty.Num1(mineRow, 4) == 0 && empty.Num1(mineRow, 1) == 0, "a fresh game has no corpses and no fatigue");
+
+        // 先疲劳后加甲：护甲先吃伤害，倒过来就看不见那 1 点疲劳伤害了。
+        foreach (var held in me.DeckZone.ToList()) me.DeckZone.Remove(held);
+        Generic.Draw(me);
+        Check(me.Hero.Fatigue == 1 && me.Hero.Health == me.Hero.BaseHealth - 1, "the first fatigue marks Fatigue 1 and hit the hero for 1 (Draw.cs)");
+        MechanicProof.Armor(me, 10);
+        MechanicProof.Mana(me, 10);
+        MechanicProof.SetHand(me, Faceless);
+        MechanicProof.Play(me, MechanicProof.InHand(me, Faceless));
+        Check(me.OverloadOwed == 2, "the Flamewreathed Faceless (OG_024) owes two overload crystals");
+        Minion victim = LeagueCardsProof.Summon(me, Sheep);
+        MechanicProof.Damage(game, victim, 99);
+        Check(me[GameTag.CORPSES] == 1 && me[GameTag.CORPSES_SPENT_THIS_GAME] == 0, "one friendly death grants one corpse (CorpseRules.RecordDeath)");
+
+        Observation observation = Observation.Build(game, me, Runner.Legal(game));
+        Check(observation.Num1(mineRow, 0) == 10, "my armor 10 sits in slot 0");
+        Check(observation.Num1(mineRow, 1) == 1, "my fatigue counter 1 sits in slot 1");
+        Check(observation.Num1(mineRow, 2) == 2, "the owed overload 2 sits in slot 2");
+        Check(observation.Num1(mineRow, 3) == 0, "nothing locked yet, slot 3 is 0");
+        Check(observation.Num1(mineRow, 4) == 1, "my one corpse sits in slot 4");
+        Check(observation.Num1(mineRow, 5) == 10, "my ten crystals sit in slot 5");
+        Check(observation.Num1(mineRow, 6) == 6, "six remaining mana after the 4-cost play sit in slot 6");
+        Check(observation.Num1(mineRow, 7) == 0, "no temporary mana, slot 7 is 0");
+        Check(observation.Num1(mineRow, 8) == 0, "no corpse spent this game, slot 8 is 0");
+        // 过载合计在打出时就记（Generic.cs 的 ChangeOverload：OverloadOwed 和 OverloadThisGame 同一处加），
+        // 不是回合末转换才记——打出投火无面者之后这里就是 2。
+        Check(observation.Num1(mineRow, 9) == 2, "OverloadThisGame counts the two crystals at play time, not at the turn-end conversion, slot 9 is 2");
+        Check(Enumerable.Range(10, 6).All(slot => observation.Num1(mineRow, slot) == 0), "my resource row keeps slots 10-15 at zero");
+        Check(observation.Num1(theirsRow, 0) == 0 && observation.Num1(theirsRow, 1) == 0 && observation.Num1(theirsRow, 2) == 0
+            && observation.Num1(theirsRow, 3) == 0 && observation.Num1(theirsRow, 4) == 0 && observation.Num1(theirsRow, 8) == 0
+            && observation.Num1(theirsRow, 9) == 0, "their armor, fatigue, overload and corpses read zero");
+        Check(observation.Num1(theirsRow, 5) == them.BaseMana && observation.Num1(theirsRow, 6) == them.RemainingMana
+            && observation.Num1(theirsRow, 7) == them.TemporaryMana, "their crystals, remaining and temporary mana are theirs");
+
+        // 过锁在回合末结算（Game.MainEnd：欠的过载转成已锁、记进本局合计）：我的下一回合已锁 2、合计 2、欠 0，
+        // 剩余法力被锁的 2 点压到 0；SetHand 把发到的牌放回了牌库，再抽干一次，回合开始的抽牌就再疲劳一次
+        // （计数接着上一次往上加）。
+        foreach (var held in me.DeckZone.ToList()) me.DeckZone.Remove(held);
+        MechanicProof.EndTurn(me);
+        MechanicProof.EndTurn(them);
+        Observation next = Observation.Build(game, me, Runner.Legal(game));
+        Check(next.Num1(mineRow, 2) == 0, "nothing is owed after it locked");
+        Check(next.Num1(mineRow, 3) == 2, "the two owed crystals are locked on my next turn");
+        Check(next.Num1(mineRow, 9) == 2, "OverloadThisGame recorded the two locked crystals");
+        // 剩余法力 = 水晶数 − 已锁（场景里 Mana(me, 10) 把水晶顶到 10 且不回落，所以不写死绝对数，钉相对关系）。
+        Check(next.Num1(mineRow, 6) == next.Num1(mineRow, 5) - next.Num1(mineRow, 3),
+            "remaining mana is the crystals minus the locked ones");
+        Check(next.Num1(mineRow, 1) == 2, "the empty deck fatigued again at the turn start: the counter is how many fatigues have happened");
+        Check(next.Num1(theirsRow, 1) == 0, "their fatigue is still zero");
     }
 
     // 候选行的数只认对方公开的牌（打过的牌和墓地）。对方的回合里打两张在「XL HL Exodia Mage」主牌表里的随从
@@ -222,7 +327,8 @@ internal static class ObservationProof
         var played = new[] { Whelp, Jeff, Ogre, "CS2_026" };
         var union = new HashSet<string>(candidates.SelectMany(entry => entry.CardIds));
         Check(!union.Contains(Ogre), "the Boulderfist Ogre (CS2_200) is in no Mage candidate list");
-        int RowOf(string archetype) => Enumerable.Range(7, Observation.MaxCandidates).First(row => observation.Deck[row] == Archetypes.IndexOf(archetype));
+        int RowOf(string archetype) => Enumerable.Range(CandidateRow(0), Observation.MaxCandidates)
+            .First(row => observation.Deck[row] == Archetypes.IndexOf(archetype));
         for (int i = 0; i < candidates.Count; i++)
         {
             Archetypes.Entry entry = candidates[i];
@@ -240,7 +346,7 @@ internal static class ObservationProof
         Check(observation.Num1(lpg, 1) >= 1, "XL HL Lpg Mage also runs Zephrys (ULD_003): the played cards discriminate among the candidates");
         // 贝叶斯后验：三行的后验加起来是 10000；没吃排除的原型不掉到先验之下，吃了排除的掉下去。
         double priorSum = candidates.Sum(entry => entry.Share);
-        int total = Enumerable.Range(7, Observation.MaxCandidates).Sum(row => observation.Num1(row, 4));
+        int total = Enumerable.Range(CandidateRow(0), Observation.MaxCandidates).Sum(row => observation.Num1(row, 4));
         Check(total >= 9999 && total <= 10001, "the three candidates' posteriors sum to one within a rounding step (in ten-thousandths): " + total);
         for (int i = 0; i < candidates.Count; i++)
         {
@@ -255,7 +361,7 @@ internal static class ObservationProof
 
     // 同一原型的版本牌表：这份统计文件里每个版本都是主牌表的子集（「别的版本和主牌表差几张」在这份数据里没有，
     // 「排除」对真原型不归零要等真实对局的牌表，设计也把「随机改对手几张牌」排在后面）。这里钉子集的情形：
-    // 对方跑野猪术的一个真版本，打两张主牌表里、别的术士候选没有的牌——三行的数从同一份数据推出来逐行对上，
+    // 对方跑野猪术的一个真版本，打两张主牌表里、别的术士候选没有的随从——三行的数从同一份数据推出来逐行对上，
     // 野猪术行的排除是 0，别的候选把这几张全排除。
     private static void VersionDecksShowTheirExtras()
     {
@@ -290,7 +396,8 @@ internal static class ObservationProof
         MechanicProof.EndTurn(them);
         var legal = Runner.Legal(game);
         Observation observation = Observation.Build(game, me, legal);
-        int RowOf(string archetype) => Enumerable.Range(7, Observation.MaxCandidates).First(row => observation.Deck[row] == Archetypes.IndexOf(archetype));
+        int RowOf(string archetype) => Enumerable.Range(CandidateRow(0), Observation.MaxCandidates)
+            .First(row => observation.Deck[row] == Archetypes.IndexOf(archetype));
         double priorSum = candidates.Sum(entry => entry.Share);
         for (int i = 0; i < candidates.Count; i++)
         {
@@ -314,7 +421,7 @@ internal static class ObservationProof
             "the unseen count of the main list drops by exactly the played cards");
     }
 
-    // 换牌的时候三行候选也在：身份和占比都在，公开的数都是 0（什么都还没打过），激活计数是 0。
+    // 换牌的时候三行候选也在：身份和占比都在，公开的数都是 0（什么都还没打过），激活计数是 0，动作张量是 0 行。
     private static void MulliganCarriesCandidates()
     {
         var decks = DeckList.AllFromMetaFile(DeckList.FindFile(MetaFile));
@@ -327,49 +434,211 @@ internal static class ObservationProof
         Check(me.Choice?.ChoiceType == ChoiceType.MULLIGAN, "the first player's mulligan is pending");
         var legal = Runner.Legal(game);
         Observation observation = Observation.Build(game, me, legal);
-        Check(observation.Mulligan && observation.Actions == 0, "the mulligan decision has no action rows");
+        Check(observation.Mulligan && observation.ActionCount == 0, "the mulligan decision has an empty action tensor");
         IReadOnlyList<Archetypes.Entry> candidates = Archetypes.ForClass(them.Hero.Card.Class);
         double priorSum = candidates.Sum(entry => entry.Share);
         for (int i = 0; i < Observation.MaxCandidates; i++)
         {
-            int row = 7 + i;
-            Check(observation.Kind(row) == Observation.KindCandidate && observation.Deck[row] == Archetypes.IndexOf(candidates[i].Name)
-                && observation.Num1(row, 0) == candidates[i].Share
-                && observation.Num1(row, 4) == (int)Math.Round(candidates[i].Share / priorSum * 10000)
-                && Enumerable.Range(1, 3).Concat(Enumerable.Range(5, Observation.Width - 5)).All(slot => observation.Num1(row, slot) == 0),
-                $"the mulligan's candidate row {i} carries the identity, the share and the prior-as-posterior only");
+            int row = CandidateRow(i);
+            if (i < candidates.Count)
+                Check(observation.Kind(row) == Observation.KindCandidate && observation.Deck[row] == Archetypes.IndexOf(candidates[i].Name)
+                    && observation.Num1(row, 0) == candidates[i].Share
+                    && observation.Num1(row, 4) == (int)Math.Round(candidates[i].Share / priorSum * 10000)
+                    && Enumerable.Range(1, 3).Concat(Enumerable.Range(5, Observation.Width - 5)).All(slot => observation.Num1(row, slot) == 0),
+                    $"the mulligan's candidate row {i} carries the identity, the share and the prior-as-posterior only");
+            else
+                Check(observation.Deck[row] == Observation.None
+                    && Enumerable.Range(0, Observation.Width).All(slot => observation.Num1(row, slot) == 0),
+                    $"the mulligan's candidate row {i} is padding beyond the file's {candidates.Count}");
         }
         int activation = observation.CountStart - Observation.ActivationRows;
         Check(observation.Num1(activation, 0) == 0, "the mulligan's activation row is zero");
     }
 
-    // 一个职业的原型多于 3 个：装载即报错，不截断。装载失败不留半张表。
-    private static void TheMetaRefusesMoreThanThree()
+    // 一个职业的原型多于 8 个：装载即报错，不截断；8 个正好装下。装载失败不留半张表，装过之后把真表装回来。
+    private static void TheMetaRefusesMoreThanEight()
     {
         string path = Path.Combine(Path.GetTempPath(), "solostone-archetypes-overfull.json");
-        File.WriteAllText(path, "{\"archetypes\":[" + string.Join(",", Enumerable.Range(1, 4).Select(i =>
+        File.WriteAllText(path, "{\"archetypes\":[" + string.Join(",", Enumerable.Range(1, 9).Select(i =>
             $"{{\"name\":\"Extra {i}\",\"card_class\":\"Warlock\",\"share_class\":0.1,\"card_ids\":[],\"versions\":[]}}")) + "]}");
+        int before = Archetypes.Table.Count;
         try
         {
-            int before = Archetypes.Table.Count;
-            Check(Throws(() => Archetypes.Load(path)), "loading a class with more than three archetypes fails at load");
+            Check(Throws(() => Archetypes.Load(path)), "loading a class with more than eight archetypes fails at load");
             Check(Archetypes.Table.Count == before, "a failed load leaves the previous table in place");
+            File.WriteAllText(path, "{\"archetypes\":[" + string.Join(",", Enumerable.Range(1, 8).Select(i =>
+                $"{{\"name\":\"Fits {i}\",\"card_class\":\"Warlock\",\"share_class\":0.1,\"card_ids\":[],\"versions\":[]}}")) + "]}");
+            Check(!Throws(() => Archetypes.Load(path)), "a class with exactly eight archetypes loads");
+            Check(Archetypes.Table.Count == 8, "the eight-archetype table took over");
         }
         finally { File.Delete(path); }
+        Archetypes.Load(DeckList.FindFile(MetaFile));
+        Check(Archetypes.Table.Count == before, "the real meta table is back in place");
     }
 
-    private static bool Throws(Action action)
+    // 我的卡组行（种类 16，在候选行之前的那一行）：Deck 是自己的原型序号（版本牌表的多重集匹配，换牌时整副牌
+    // 都看得见，恰好配上自己的那副）、num[0] 是牌数、num[1] 是单卡最多几张（1 即高地）。没登记的牌表三样都退回
+    // 看得见的重建：−1、牌库加手牌的张数、最多的那一叠。
+    private static void OwnDeckRowNamesMyDeck()
     {
-        try { action(); return false; }
-        catch (InvalidOperationException) { return true; }
+        var decks = DeckList.AllFromMetaFile(DeckList.FindFile(MetaFile));
+        DeckList boarlock = decks.First(deck => deck.Id == CommandLine.Boarlock);
+        DeckList mage = decks.First(deck => deck.Archetype == ExodiaMage);
+        Game game = Runner.NewGame(new GameSpec(boarlock, mage, Seed: 1, FirstPlayer: 1));
+        Controller me = game.Player1, them = game.Player2;
+        Check(me.Choice?.ChoiceType == ChoiceType.MULLIGAN, "the mulligan is pending");
+        int own = OwnDeckRow;
+        Observation mine = Observation.Build(game, me, Runner.Legal(game));
+        Check(mine.Kind(own) == Observation.KindOwnDeck, "the own-deck row sits between the hero rows and the candidate rows");
+        Check(mine.Deck[own] == Archetypes.IndexOf("Boarlock"), "my registered list matches its own archetype through its version's multiset");
+        Check(mine.Num1(own, 0) == boarlock.Cards.Count, "my deck size is the version list's own " + boarlock.Cards.Count);
+        Check(mine.Num1(own, 1) == boarlock.Cards.GroupBy(card => card.Id, StringComparer.Ordinal).Max(group => group.Count()),
+            "my max copies come from the version list itself");
+        Check(Enumerable.Range(2, Observation.Width - 2).All(slot => mine.Num1(own, slot) == 0), "my own-deck row keeps slots 2-15 at zero");
+        Observation theirs = Observation.Build(game, them, Array.Empty<PlayerTask>());
+        Check(theirs.Deck[own] == Archetypes.IndexOf(ExodiaMage), "the second seat's row names its own archetype too");
+        Check(theirs.Num1(own, 0) == mage.Cards.Count, "their deck size is their version's list (" + mage.Cards.Count + ")");
+
+        Game plain = Setup(Wisp, Ogre, IceBlock);
+        Observation filler = Observation.Build(plain, plain.Player1, Runner.Legal(plain));
+        Check(filler.Deck[own] == Observation.None, "an unregistered list reads -1");
+        Check(filler.Num1(own, 0) == 33, "the reconstruction counts the deck and the hand (SetHand put the dealt cards back: 30 Ogres + 3 dealt)");
+        Check(filler.Num1(own, 1) == 30, "the max copies are the deck's 30 Boulderfist Ogres (CS2_200)");
     }
 
-    // 打出一张手牌，把它带出的选择答完：冬泉雏龙、了不起的杰弗里斯这类决策战吼挂着选择，真实对局里出牌的人自己会答。
-    private static void PlayAndAnswer(Game game, Controller player, string id)
+    // 卡组画像（Archetypes.Profile）：一副手搭的牌表，49 个数逐格和手算的一致（49 之后留 3 个 0）。
+    // 牌表：小精灵×2（CS2_231，0 费随从）、自爆绵羊×2（GVG_076，2 费 1/2 野兽，亡语）、石拳食人魔（CS2_200，3 费随从）、
+    // 作战傀儡（CS2_186，7 费随从）——全是中立白板加一张亡语野兽。
+    private static void ProfileMatchesTheHandCount()
     {
-        PlayerTask play = MechanicProof.Find(player, PlayerTaskType.PLAY_CARD, MechanicProof.InHand(player, id));
-        Check(play != null && game.Process(play), "the opponent plays " + id);
-        while (player.Choice != null) MechanicProof.Answer(game, player);
+        var list = new[] { Wisp, Wisp, Sheep, Sheep, Ogre, Golem };
+        short[] profile = Archetypes.Profile(list);
+        Check(profile.Length == Observation.ProfileLen, "the profile is ProfileLen long (49 numbers + 3 zeros)");
+        var expected = new short[Observation.ProfileLen];
+        expected[0] = 6;   // 牌数
+        expected[1] = 2;   // 单卡最多几张（小精灵、自爆绵羊各两张）
+        expected[2] = 6;   // 随从 6；法术、武器、场所、英雄牌、其他全 0
+        expected[8] = 2;   // 随从费用 0–1 档：小精灵×2
+        expected[9] = 2;   // 2 档：自爆绵羊×2
+        expected[13] = 1;  // 6 档：石拳食人魔（CS2_200，卡表 COST 6；4/5 档全 0）
+        expected[14] = 1;  // 7+ 档：作战傀儡（CS2_186，卡表 COST 7；3 档全 0，法术七档全 0）
+        expected[23] = 2;  // 亡语 2（自爆绵羊）；战吼、发现、奥秘、嘲讽、圣盾、吸血、突袭、冲锋、风怒、剧毒、复生、冻结全 0
+        // 自爆绵羊是双族：主族机械（CARDRACE 17）加附加族野兽（标签 2542，37.0.0.254477 的导出这么给；
+        // Card.DecodeRaces 两个都认），所以野兽档和机械档各记 2。
+        expected[36] = 2;  // 野兽 2（自爆绵羊的附加族）；恶魔、龙、海盗、鱼人、元素全 0
+        expected[42] = 2;  // 机械 2（自爆绵羊的主族）；亡灵、纳迦、图腾、野猪人全 0
+        expected[48] = 6;  // 中立 6（非中立 0）
+        for (int slot = 0; slot < Observation.ProfileLen; slot++)
+            Check(profile[slot] == expected[slot], $"profile slot {slot} reads {profile[slot]}, hand-counted {expected[slot]}");
+
+        // ProfileOf 从一个真实局面现算：Setup 的局里我看得见的自己的牌 = 牌库 27 张石拳食人魔 + 手里
+        // 艾尔文野猪（SW_075，1 费野兽）、自爆绵羊、残暴的恐龙统领（UNG_830，5 费随从），对方墓地还空着。
+        Game game = Setup(Wisp, Ogre, IceBlock);
+        short[] ofGame = Archetypes.ProfileOf(game.Player1);
+        var expectedOfGame = new int[49];
+        expectedOfGame[0] = 33;  // 牌数：牌库 30 张石拳食人魔（SetHand 把发到的牌放回了牌库）+ 手里 3 张
+        expectedOfGame[1] = 30;  // 单卡最多几张：石拳食人魔 30 张
+        expectedOfGame[2] = 33;  // 全是随从
+        expectedOfGame[8] = 1;   // 0–1 档：艾尔文野猪（1 费）
+        expectedOfGame[9] = 1;   // 2 档：自爆绵羊
+        expectedOfGame[13] = 30; // 6 档：石拳食人魔×30（CS2_200，卡表 COST 6）
+        expectedOfGame[12] = 1;  // 5 档：残暴的恐龙统领
+        expectedOfGame[23] = 3;  // 亡语 3（自爆绵羊、艾尔文野猪、残暴的恐龙统领都带亡语）
+        expectedOfGame[36] = 2;  // 野兽 2（艾尔文野猪，加自爆绵羊的附加族；恐龙统领无种族）
+        expectedOfGame[42] = 1;  // 机械 1（自爆绵羊的主族）
+        expectedOfGame[47] = 1;  // 非中立 1：残暴的恐龙统领（UNG_830 的 CLASS 是 9，术士——野猪术本来带它）
+        expectedOfGame[48] = 32; // 中立 32（食人魔×30、野猪、绵羊）
+        for (int slot = 0; slot < 49; slot++)
+            Check(ofGame[slot] == expectedOfGame[slot], $"ProfileOf slot {slot} reads {ofGame[slot]}, hand-counted {expectedOfGame[slot]}");
+        Check(ofGame.Length == Observation.ProfileLen, "ProfileOf is ProfileLen long too");
+    }
+
+    // 计数行带内容：墓地里放一张 鬼灵爬行者（FP1_002，2 费 1/2 野兽，亡语：召唤两只 1/1 的鬼灵蜘蛛），
+    // 它那一行的 16 格逐格对上卡表。0 区域、1 张数照旧；2 类型、3 职业、4 费用、5 攻击、6 生命（武器是耐久）、
+    // 7 关键字位（和实体行第 6 格同一套，抽成共享的 KeywordBits）、8 种族、9 传说、10 可收集、11 引擎有行为、12–15 为 0。
+    private static void CountRowsCarryCardContent()
+    {
+        var game = Setup(Wisp, Ogre, IceBlock);
+        Controller me = game.Player1;
+        game.Player1.GraveyardZone.Add((Minion)Entity.FromCard(me, Cards.FromId(Creeper)));
+        Observation observation = Observation.Build(game, me, Runner.Legal(game));
+        int row = Enumerable.Range(observation.CountStart, observation.Counts).First(at =>
+            observation.Card[at] == CardIndex.Of(Creeper) && observation.Num1(at, 0) == Observation.ZoneMyGraveyard);
+        Card card = Cards.FromId(Creeper);
+        Check(observation.Num1(row, 0) == Observation.ZoneMyGraveyard && observation.Num1(row, 1) == 1, "one Haunted Creeper in my graveyard");
+        Check(observation.Num1(row, 2) == (int)CardType.MINION, "slot 2 holds the card's type (MINION)");
+        Check(observation.Num1(row, 3) == (int)card.Class, "slot 3 holds the card's class");
+        Check(observation.Num1(row, 4) == 2, "the Haunted Creeper (FP1_002) costs 2 in slot 4");
+        Check(observation.Num1(row, 5) == 1 && observation.Num1(row, 6) == 2, "slots 5/6 hold its table stats 1/2");
+        Check((observation.Num1(row, 7) & 32) != 0 && (observation.Num1(row, 7) & ~32) == 0,
+            "slot 7 carries exactly its Deathrattle bit (the shared KeywordBits, same source as the entity rows)");
+        Check(observation.Num1(row, 8) == (int)Race.BEAST, "slot 8 holds its race (BEAST)");
+        Check(observation.Num1(row, 9) == 0, "it is no legendary, slot 9 is 0");
+        Check(observation.Num1(row, 10) == 1, "it is collectible, slot 10 is 1");
+        Check(observation.Num1(row, 11) == (card.Implemented ? 1 : 0), "slot 11 mirrors the engine's own Implemented flag");
+        Check(Enumerable.Range(12, 4).All(slot => observation.Num1(row, slot) == 0), "slots 12-15 stay zero");
+        // 我的牌库那一行也带内容（石拳食人魔 CS2_200：3 费 3/5，无关键字，无种族）。
+        int deckRow = Enumerable.Range(observation.CountStart, observation.Counts).First(at =>
+            observation.Card[at] == CardIndex.Of(Ogre) && observation.Num1(at, 0) == Observation.ZoneMyDeck);
+        Check(observation.Num1(deckRow, 1) == 30 && observation.Num1(deckRow, 4) == 6
+            && observation.Num1(deckRow, 5) == 6 && observation.Num1(deckRow, 6) == 7 && observation.Num1(deckRow, 7) == 0
+            && observation.Num1(deckRow, 8) == 0, "the deck row of the Boulderfist Ogre (CS2_200) carries count 30, cost 6, 6/7, no keywords, no race");
+    }
+
+    // 计数上限 128：129 组不同的卡只写前 128 组，上限位置起诊断标志；它不是动作那道门（Overflow 仍只看动作截断）。
+    private static void CountCapIsDiagnostic()
+    {
+        var game = Setup(Wisp, Ogre, IceBlock);
+        Controller me = game.Player1;
+        var ids = Cards.All.Where(card => card.Collectible && card.Type == CardType.MINION)
+            .Select(card => card.Id).OrderBy(id => id, StringComparer.Ordinal).Take(Observation.MaxCounts + 1).ToList();
+        Check(ids.Count == Observation.MaxCounts + 1, "the card table has enough collectible minions for 129 groups");
+        foreach (string id in ids) game.Player1.GraveyardZone.Add((Minion)Entity.FromCard(me, Cards.FromId(id)));
+        Observation observation = Observation.Build(game, me, Array.Empty<PlayerTask>());
+        Check(observation.Counts == Observation.MaxCounts, "the count block stops at 128 groups");
+        Check((observation.OverflowReasons & ObservationOverflow.CountLimit) != 0, "the count cap sets its own diagnostic reason");
+        Check(!observation.Overflow, "the count cap is not the action gate (Overflow stays the action truncation)");
+    }
+
+    // 动作张量：一个有 5 个合法动作的决定（打艾尔文野猪、打自爆绵羊、打残暴的恐龙统领、英雄技能、结束回合），
+    // ActionCount 是 5，ActionCard/ActionCard2/ActionNum 每个动作一行 16 格，排法和旧的动作行逐格一致；
+    // 状态行到计数段为止，不再有动作行。
+    private static void ActionTensorMatchesTheOldRows()
+    {
+        var game = Setup(Wisp, Ogre, IceBlock);
+        Controller me = game.Player1;
+        MechanicProof.Mana(me, 10);
+        var legal = Runner.Legal(game);
+        // 引擎给随从的打出按站位出任务（Controller.Options：0..场上随从数每个位置一条；场上有一只羊，
+        // 每张牌两条）——所以不钉总数，钉构成：三张手牌都有打出任务、技能和回合结束各一条。
+        Check(legal.Where(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD)
+                .Select(task => task.Source.Id).Distinct().Count() == 3
+            && legal.Count(task => task.PlayerTaskType == PlayerTaskType.HERO_POWER) == 1
+            && legal.Count(task => task.PlayerTaskType == PlayerTaskType.END_TURN) == 1,
+            "the hand-built turn offers the three plays (once per board position each), the hero power and end turn (got "
+            + legal.Count + " legal actions)");
+        Observation observation = Observation.Build(game, me, legal);
+        Check(observation.ActionCount == legal.Count, "the action tensor holds every legal action");
+        Check(observation.ActionCard.Length == observation.ActionCount && observation.ActionCard2.Length == observation.ActionCount
+            && observation.ActionNum.Length == observation.ActionCount * Observation.Width, "the tensor arrays are exactly ActionCount long");
+        Check(observation.Card.Length == 25, "the state rows end after the count block: 18 fixed + 3 hand + 2 boards + 1 activation + 1 count");
+        for (int i = 0; i < legal.Count; i++)
+            Check(observation.ActionNum[i * Observation.Width] == (int)legal[i].PlayerTaskType + 1,
+                $"action {i}'s first slot holds the task type ({legal[i].PlayerTaskType})");
+        foreach (string id in new[] { Boar, Sheep, Dinomancer })
+        {
+            int at = legal.Select((task, index) => (task, index)).First(pair => pair.task.PlayerTaskType == PlayerTaskType.PLAY_CARD
+                && pair.task.Source.Card.Id == id).index;
+            Check(observation.ActionCard[at] == CardIndex.Of(id), $"the play of {id} names its card in ActionCard[{at}]");
+            Check(observation.ActionNum[at * Observation.Width + 1] == 1, "its source is my hand (relation 1)");
+            Check(observation.ActionNum[at * Observation.Width + 3] == Cards.FromId(id).Cost, "its cost slot holds the card's printed cost");
+            Check(observation.ActionCard2[at] == Observation.None, "a plain play names no second card");
+        }
+        int power = Index(legal, legal.First(task => task.PlayerTaskType == PlayerTaskType.HERO_POWER));
+        Check(observation.ActionCard[power] == CardIndex.Of(me.Hero.HeroPower.Card.Id), "the hero power row names the power in the slot");
+        int end = Index(legal, legal.First(task => task.PlayerTaskType == PlayerTaskType.END_TURN));
+        Check(observation.ActionCard[end] == Observation.None, "end turn names no card");
+        Check(observation.ActionCard2.All(card => card >= Observation.None), "second cards are all in range");
     }
 
     // 恩佐斯（BE_017）的激活引出一串选项：每个动作行的卡是那个技能，第二张卡是恩佐斯；选了操纵（BE_017t4）以后要目标：
@@ -383,29 +652,29 @@ internal static class ObservationProof
         Observation before = Observation.Build(game, me, Runner.Legal(game));
         int body = Enumerable.Range(0, before.Rows).First(row => before.Card[row] == CardIndex.Of(Nzoth) && before.Kind(row) == Observation.KindMyMinion);
         Check(before.Num1(body, 10) == 0 && before.Num1(body, 11) == 1, "BE_017's board row shows no ability used and an activation available");
-        Check(before.Actions > 0 && Enumerable.Range(before.ActionStart, before.Actions).Any(row => before.Card[row] == CardIndex.Of(Nzoth)
-                && before.Num1(row, 0) == (int)PlayerTaskType.ACTIVATE_OLD_GOD + 1),
+        Check(before.ActionCount > 0 && Enumerable.Range(0, before.ActionCount).Any(i => before.ActionCard[i] == CardIndex.Of(Nzoth)
+                && before.ActionNum[i * Observation.Width] == (int)PlayerTaskType.ACTIVATE_OLD_GOD + 1),
             "activating BE_017 is one of the action rows before the activation");
         PlayerTask activate = MechanicProof.Find(me, PlayerTaskType.ACTIVATE_OLD_GOD, nzoth);
         Check(activate != null && game.Process(activate), "activating BE_017 is accepted");
         var legal = Runner.Legal(game);
         Observation abilities = Observation.Build(game, me, legal);
-        Check(abilities.Actions == 4 && legal.All(task => task is ChooseTask), "four abilities are offered");
-        var offered = Enumerable.Range(abilities.ActionStart, abilities.Actions).Select(row => CardIndex.Ids[abilities.Card[row]]).ToList();
+        Check(abilities.ActionCount == 4 && legal.All(task => task is ChooseTask), "four abilities are offered");
+        var offered = Enumerable.Range(0, abilities.ActionCount).Select(i => CardIndex.Ids[abilities.ActionCard[i]]).ToList();
         Check(offered.ToHashSet().SetEquals(new[] { "BE_017t3", "BE_017t4", "BE_017t5", "BE_017t6" }), "the action rows are the four abilities: " + string.Join(",", offered));
-        Check(Enumerable.Range(abilities.ActionStart, abilities.Actions).All(row => abilities.Card2[row] == CardIndex.Of(Nzoth)
-                && abilities.Num1(row, 1) == 2 && abilities.Num1(row, 2) == 7),
+        Check(Enumerable.Range(0, abilities.ActionCount).All(i => abilities.ActionCard2[i] == CardIndex.Of(Nzoth)
+                && abilities.ActionNum[i * Observation.Width + 1] == 2 && abilities.ActionNum[i * Observation.Width + 2] == 7),
             "each ability row names BE_017 as the card that asked");
 
         IPlayable mastery = MechanicProof.Answer(game, me, option => option.Card.Id == Mastery);
         Check(mastery != null, "Mastery of N'Zoth (BE_017t4) is among the abilities offered");
         var targets = Runner.Legal(game);
         Observation aimed = Observation.Build(game, me, legal: targets);
-        var aimedAt = Enumerable.Range(aimed.ActionStart, aimed.Actions)
-            .Select(row => (Card: CardIndex.Ids[aimed.Card[row]], From: aimed.Card2[row] < 0 ? "-" : CardIndex.Ids[aimed.Card2[row]])).ToList();
+        var aimedAt = Enumerable.Range(0, aimed.ActionCount)
+            .Select(i => (Card: CardIndex.Ids[aimed.ActionCard[i]], From: aimed.ActionCard2[i] < 0 ? "-" : CardIndex.Ids[aimed.ActionCard2[i]])).ToList();
         Check(aimedAt.Any(option => option.Card == Sheep), "the Explosive Sheep (GVG_076) is a target row: " + string.Join(" ", aimedAt));
         Check(aimedAt.All(option => option.From == Nzoth || option.From == Mastery), "each target row names BE_017 or its ability as the card that asked");
-        Check(aimed.Num1(aimed.ActionStart + aimed.Actions - 1, 0) == (int)PlayerTaskType.CHOOSE + 1, "a target row is a CHOOSE row");
+        Check(aimed.ActionNum[(aimed.ActionCount - 1) * Observation.Width] == (int)PlayerTaskType.CHOOSE + 1, "a target row is a CHOOSE row");
     }
 
     private static void TooManyActionsAreCut()
@@ -413,7 +682,9 @@ internal static class ObservationProof
         Game game = Setup(Wisp, Ogre, IceBlock);
         var many = Enumerable.Range(0, Observation.MaxActions + 30).Select(_ => (PlayerTask)EndTurnTask.Any(game.Player1)).ToList();
         Observation observation = Observation.Build(game, game.Player1, many);
-        Check(observation.Overflow && observation.Actions == Observation.MaxActions, "more legal actions than the cap are cut at the cap and said so");
+        Check(observation.Overflow && observation.ActionCount == Observation.MaxActions, "more legal actions than the cap are cut at the cap and said so");
+        Check(observation.ActionCard.Length == Observation.MaxActions && observation.ActionNum.Length == Observation.MaxActions * Observation.Width,
+            "the cut tensor arrays stay exactly ActionCount long");
         Check((observation.OverflowReasons & ObservationOverflow.ActionLimit) != 0, "action truncation has a specific diagnostic reason");
         Check(!Observation.Build(game, game.Player1, Runner.Legal(game)).Overflow, "an ordinary legal list is not cut");
     }
@@ -463,15 +734,19 @@ internal static class ObservationProof
             PlayerTask task = _inner.Choose(game, player, legal);
             int index = Index(legal, task);
             Check(index >= 0, "the greedy policy names a legal action");
+            Check(observation.MineProfile != null && observation.MineProfile.Length == Observation.ProfileLen,
+                "every decision carries my deck list's profile");
+            Check(observation.MineProfile[0] >= 0, "the profile's card count is a real number");
             if (observation.Mulligan)
-                Check(observation.Actions == 0 && observation.Hand == Math.Min(Observation.MaxHand, legal.SelectMany(pick => ((ChooseTask)pick).Choices).Distinct().Count()),
-                    "a mulligan decision has one hand row per card dealt and no action rows");
+                Check(observation.ActionCount == 0 && observation.Hand == Math.Min(Observation.MaxHand, legal.SelectMany(pick => ((ChooseTask)pick).Choices).Distinct().Count()),
+                    "a mulligan decision has one hand row per card dealt and an empty action tensor");
             else if (!observation.Overflow)
-                Check(observation.Num1(observation.ActionStart + index, 0) == (int)task.PlayerTaskType + 1, "the chosen action has its own row");
+                Check(observation.ActionNum[index * Observation.Width] == (int)task.PlayerTaskType + 1, "the chosen action has its own tensor row");
             Check(observation.Rows == Observation.FixedRows + observation.Hand + observation.Mine + observation.Theirs
-                + Observation.ActivationRows + observation.Counts + observation.Actions,
-                "the row blocks add up");
+                + Observation.ActivationRows + observation.Counts,
+                "the state row blocks add up");
             Check(observation.Card.All(card => card >= Observation.None && card < CardIndex.Count), "every card index is in the vocabulary");
+            Check(observation.ActionCard.All(card => card >= Observation.None && card < CardIndex.Count), "every action card index is in the vocabulary");
             Decisions++;
             return task;
         }

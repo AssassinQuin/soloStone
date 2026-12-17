@@ -30,25 +30,30 @@ public static class CardIndex
 /// <summary>
 /// 一个做决定的玩家看得见的一切，编成整数行。给网络当输入，也写进样本文件。
 /// 只放这个玩家看得见的：自己的手牌（内容和位置）、自己牌库里还剩哪些牌（不看顺序）、双方的墓地、自己弃掉的牌、
-/// 双方打过的牌、自己的奥秘是哪几张、双方的场面、英雄、技能、武器、法力、奥秘的张数、回合和先后手、
-/// 对方职业的候选卡组（身份、占比，和对方公开的牌对上每套的几张）、我自己这回合答过的场上选择数。
+/// 双方打过的牌、自己的奥秘是哪几张、双方的场面、英雄、技能、武器、两边的资源（护甲、疲劳、过载、尸体、法力）、
+/// 我的卡组行（原型序号、牌数、单卡最多几张）、对方的奥秘张数、回合和先后手、
+/// 对方职业的候选卡组（身份、占比，和对方公开的牌对上每套的几张）、我自己这回合答过的场上选择数、我的牌表画像。
 /// 对手的手牌、对手牌库的内容和次序、对手的奥秘是哪一张都不读（候选卡组行只读对方打过的牌和墓地，它们是公开的）。
 /// 训练那边的测试靠这一点：把这些暗牌任意打乱，输出必须一字不差。
-/// <para>行的次序（各段的行数记在属性里，种类由此推出，不另存）：</para>
+/// <para>行的次序（各段的行数记在属性里，种类由此推出，不另存；合法动作不再占行，单独成张量）：</para>
 /// <list type="number">
 /// <item>第 0 行：全局。</item>
-/// <item>第 1 到 6 行：我的英雄、技能、武器，对方的英雄、技能、武器（没有的那一行留空）。</item>
+/// <item>第 1、2 行：我的资源、对方的资源（新，种类 14、15）。</item>
+/// <item>第 3 到 8 行：我的英雄、技能、武器，对方的英雄、技能、武器（没有的那一行留空）。</item>
+/// <item>第 9 行：我的卡组（新，种类 16）：原型序号在 <see cref="Deck"/>（牌表不在统计文件里是 -1），
+/// 牌数和单卡最多几张在 <see cref="Num"/>。</item>
 /// <item>候选卡组，固定 <see cref="MaxCandidates"/> 行：对方职业在环境统计文件里的全部原型，次序同文件的 archetypes
 /// （见 <see cref="Archetypes"/>）。身份在 <see cref="Deck"/>，第一格是占比，第 2 到 4 格是对方公开的牌对这套牌表的
-/// 匹配、排除、未见，第五格是对这套的原型后验（<see cref="Archetypes.Belief"/>，万分比）。</item>
+/// 匹配、排除、未见，第五格是对这套的原型后验（<see cref="Archetypes.Belief"/>，万分比）。不足的行补空。</item>
 /// <item>手牌，从左到右，<see cref="Hand"/> 行。</item>
 /// <item>我的随从、对方的随从，从左到右，<see cref="Mine"/>、<see cref="Theirs"/> 行。</item>
 /// <item>激活计数，固定 <see cref="ActivationRows"/> 行：我这回合答过的、由场上实体引出的选择数（路线 A 0.2(a)）。</item>
-/// <item>计数，<see cref="Counts"/> 行：一张卡在一个区域里有几张，一行一个，按卡牌序号升序。</item>
-/// <item>合法动作，<see cref="Actions"/> 行，和合法清单的次序相同。换牌的决定不带这一段。</item>
+/// <item>计数，<see cref="Counts"/> 行：一张卡在一个区域里有几张，一行一个，按卡牌序号升序；后 14 格带这张卡的内容。</item>
 /// </list>
+/// <para>合法动作单独成张量：<see cref="ActionCount"/> 行，每行 <see cref="Width"/> 个数（排法同旧的动作行），
+/// 卡在 <see cref="ActionCard"/>/<see cref="ActionCard2"/>。换牌的决定是 0 行。</para>
 /// <para>每一行：<see cref="Card"/> 是这张卡在词表里的序号（没有卡是 -1），<see cref="Card2"/> 是动作行的第二张卡
-/// （目标、选项、泰坦的技能），<see cref="Deck"/> 是这一行的原型序号（候选行之外是 -1），<see cref="Num"/> 是
+/// （目标、选项、泰坦的技能），<see cref="Deck"/> 是这一行的原型序号（候选行、我的卡组行之外是 -1），<see cref="Num"/> 是
 /// <see cref="Width"/> 个数，各段有自己的排法，写在各个编行的方法上。所有的数都放得进 16 位整数。</para>
 /// </summary>
 [Flags]
@@ -69,18 +74,27 @@ public sealed class Observation
     /// <summary>全局一行加两边的英雄、技能、武器。</summary>
     public const int HeadRows = 7;
     /// <summary>候选卡组的行数：一个职业的原型多于这个数时 <see cref="Archetypes.Load"/> 直接报错，不截断。</summary>
-    public const int MaxCandidates = 3;
-    /// <summary>头部加三行候选卡组。</summary>
-    public const int FixedRows = HeadRows + MaxCandidates;
+    public const int MaxCandidates = 8;
+    /// <summary>两行资源（新）：我的、对方的。</summary>
+    public const int ResourceRows = 2;
+    /// <summary>我的卡组（新）：一行。</summary>
+    public const int OwnDeckRows = 1;
+    /// <summary>头部（全局、资源、英雄、我的卡组）加三行候选卡组。</summary>
+    public const int FixedRows = HeadRows + ResourceRows + OwnDeckRows + MaxCandidates;
     /// <summary>激活计数行的行数（恒为 1）。</summary>
     public const int ActivationRows = 1;
-    public const int MaxHand = 10, MaxBoard = 7, MaxCounts = 64, MaxActions = 96, MaxRows = 196;
+    public const int MaxHand = 10, MaxBoard = 7, MaxCounts = 128, MaxActions = 512;
+    /// <summary>状态行的上限（动作不占行）：18 固定行 + 手牌 + 两边场面 + 激活 + 计数。</summary>
+    public const int MaxRows = FixedRows + MaxHand + MaxBoard * 2 + ActivationRows + MaxCounts;
+    /// <summary>卡组画像的长度：49 个数 + 尾部 3 个 0（见 <see cref="Archetypes.Profile"/>）。</summary>
+    public const int ProfileLen = 52;
     public const int None = -1;
 
-    // 行的种类：0 到 6 是头部各行（种类=行号）；候选行和激活计数行是 12、13，接在旧种类后面，旧种类的值不动。
+    // 行的种类：全局和英雄各行是 0 到 6（种类=种类号，不是行号）；候选行和激活计数行是 12、13，接在旧种类后面，
+    // 旧种类的值不动；资源两行、我的卡组行是 14、15、16。旧的种类 11（动作行）随动作成张量而消失。
     public const int KindGlobal = 0, KindMyHero = 1, KindMyPower = 2, KindMyWeapon = 3, KindTheirHero = 4, KindTheirPower = 5,
-        KindTheirWeapon = 6, KindHand = 7, KindMyMinion = 8, KindTheirMinion = 9, KindCount = 10, KindAction = 11,
-        KindCandidate = 12, KindActivation = 13;
+        KindTheirWeapon = 6, KindHand = 7, KindMyMinion = 8, KindTheirMinion = 9, KindCount = 10,
+        KindCandidate = 12, KindActivation = 13, KindMyResource = 14, KindTheirResource = 15, KindOwnDeck = 16;
 
     // 计数行的区域
     public const int ZoneMyDeck = 1, ZoneMyGraveyard = 2, ZoneTheirGraveyard = 3, ZoneMyDiscarded = 4, ZoneMyPlayed = 5,
@@ -91,7 +105,7 @@ public sealed class Observation
 
     public int[] Card { get; private set; }
     public int[] Card2 { get; private set; }
-    /// <summary>每一行的原型序号（候选行之外是 -1）。网络按它取原型的向量，训练器从样本文件重建这个张量。</summary>
+    /// <summary>每一行的原型序号（候选行、我的卡组行之外是 -1）。网络按它取原型的向量，训练器从样本文件重建这个张量。</summary>
     public int[] Deck { get; private set; }
     public short[] Num { get; private set; }      // 行优先，每行 Width 个
     public int[] HandIds { get; private set; }    // 手牌各行的实体号，和手牌的行一一对应
@@ -99,9 +113,18 @@ public sealed class Observation
     public int Mine { get; private set; }
     public int Theirs { get; private set; }
     public int Counts { get; private set; }
-    public int Actions { get; private set; }
-    /// <summary>这是一次换牌决定：手牌段是发到的牌，没有动作段。</summary>
+    /// <summary>这是一次换牌决定：手牌段是发到的牌，动作张量是 0 行。</summary>
     public bool Mulligan { get; private set; }
+    /// <summary>合法动作单独成张量：动作的行数（换牌是 0），卡在 <see cref="ActionCard"/>/<see cref="ActionCard2"/>，
+    /// 每行 <see cref="Width"/> 个数在 <see cref="ActionNum"/>（排法同旧的动作行）。超过 <see cref="MaxActions"/> 的决定
+    /// 只留前 <see cref="MaxActions"/> 个并计数（诊断，不是门：价值不读动作，策略只给留下的打分）。</summary>
+    public int ActionCount { get; private set; }
+    public int[] ActionCard { get; private set; }
+    public int[] ActionCard2 { get; private set; }
+    public short[] ActionNum { get; private set; }
+    /// <summary>我的牌表的画像（<see cref="ProfileLen"/> 个数，Build 算好存住，给样本的 writer 用）：
+    /// 调用方传了就用传的（重演转样本从记录的内嵌牌表算），没传就 <see cref="Archetypes.ProfileOf"/> 现算。</summary>
+    public short[] MineProfile { get; private set; }
     /// <summary>输入中有信息因固定容量而被截断；每种各占一位，给诊断用。各调用方按自己的需要挑原因。</summary>
     public ObservationOverflow OverflowReasons { get; private set; }
     /// <summary>与旧语义一致：只有动作段被截断才算——NeuralPolicy、Samples、dump-model 都以它为门，
@@ -110,15 +133,17 @@ public sealed class Observation
 
     public int Rows => Card.Length;
     public int CountStart => FixedRows + Hand + Mine + Theirs + ActivationRows;
-    public int ActionStart => CountStart + Counts;
 
     /// <summary>某一行的第 slot 个数（从 0 数）。</summary>
     public int Num1(int row, int slot) => Num[row * Width + slot];
 
     public int Kind(int row)
     {
-        if (row < HeadRows) return row;
-        if (row < FixedRows) return KindCandidate;
+        if (row == 0) return KindGlobal;
+        if (row <= ResourceRows) return KindMyResource + row - 1;              // 第 1、2 行：我的资源、对方的资源
+        if (row < HeadRows + ResourceRows) return row - ResourceRows;          // 第 3 到 8 行：英雄、技能、武器
+        if (row < FixedRows - MaxCandidates) return KindOwnDeck;               // 第 9 行：我的卡组
+        if (row < FixedRows) return KindCandidate;                             // 第 10 到 17 行：候选卡组
         row -= FixedRows;
         if (row < Hand) return KindHand;
         row -= Hand;
@@ -128,7 +153,7 @@ public sealed class Observation
         row -= Theirs;
         if (row < ActivationRows) return KindActivation;
         row -= ActivationRows;
-        return row < Counts ? KindCount : KindAction;
+        return KindCount;
     }
 
     /// <summary>全部内容接成一串字节，用来比对两个局面是不是编成了同一个样子。</summary>
@@ -161,13 +186,17 @@ public sealed class Observation
 
     private static int Flag(bool value) => value ? 1 : 0;
 
-    public static Observation Build(Game game, Controller me, IReadOnlyList<PlayerTask> legal)
+    /// <summary>
+    /// 编一个决定。legal 是这个玩家此刻的合法清单（只进动作张量，不占状态行）；mineProfile 传了就用传的
+    /// （重演转样本从记录的内嵌牌表算画像），没传就 <see cref="Archetypes.ProfileOf"/> 从这个玩家看得见的牌现算。
+    /// </summary>
+    public static Observation Build(Game game, Controller me, IReadOnlyList<PlayerTask> legal, short[] mineProfile = null)
     {
         Controller them = me.Opponent;
-        var cards = new List<int>(96);
-        var cards2 = new List<int>(96);
-        var decks = new List<int>(96);
-        var nums = new List<short>(96 * Width);
+        var cards = new List<int>(128);
+        var cards2 = new List<int>(128);
+        var decks = new List<int>(128);
+        var nums = new List<short>(128 * Width);
         var handIds = new List<int>(MaxHand);
         var n = new short[Width];
 
@@ -181,7 +210,7 @@ public sealed class Observation
         }
 
         bool mulligan = me.Choice?.ChoiceType == ChoiceType.MULLIGAN;
-        var observation = new Observation { Mulligan = mulligan };
+        var observation = new Observation { Mulligan = mulligan, MineProfile = mineProfile ?? Archetypes.ProfileOf(me) };
 
         // 第 0 行：回合、先后手；两边依次是剩下的法力、水晶数、手牌数、牌库数、奥秘数，我自己的临时法力排在自己的水晶数后面；
         // 最后是我过载锁住的、两边的随从数。
@@ -203,6 +232,10 @@ public sealed class Observation
         n[15] = Clip(them.BoardZone.Count);
         Add(None, None);
 
+        // 第 1、2 行：我的资源、对方的资源（护甲、疲劳、过载、尸体、法力——都是客户端摆在对方面前的公开数）。
+        ResourceRow(me, n); Add(None, None);
+        ResourceRow(them, n); Add(None, None);
+
         HeroRow(me.Hero, n); Add(CardIndex.Of(me.Hero.Card.Id), None);
         PowerRow(me.Hero.HeroPower, n); Add(CardIndex.Of(me.Hero.HeroPower?.Card.Id), None);
         BladeRow(me.Hero.Weapon, n); Add(CardIndex.Of(me.Hero.Weapon?.Card.Id), None);
@@ -210,7 +243,13 @@ public sealed class Observation
         PowerRow(them.Hero.HeroPower, n); Add(CardIndex.Of(them.Hero.HeroPower?.Card.Id), None);
         BladeRow(them.Hero.Weapon, n); Add(CardIndex.Of(them.Hero.Weapon?.Card.Id), None);
 
-        // 候选卡组行：对方职业在统计文件里的全部原型，次序同文件（多的原型装载时已报错，这里不会超过三行）。
+        // 我的卡组行：原型序号（Archetypes.OwnDeck 按版本牌表的多重集匹配——近似，见那里）、牌数、单卡最多几张（1 即高地）。
+        (int ownArch, int ownSize, int ownCopies) = Archetypes.OwnDeck(me);
+        n[0] = Clip(ownSize);
+        n[1] = Clip(ownCopies);
+        Add(None, None, ownArch);
+
+        // 候选卡组行：对方职业在统计文件里的全部原型，次序同文件（多的原型装载时已报错，这里不会超过八行）。
         // 匹配/排除/未见三个数只来自对方公开的牌（打过的牌和墓地），且只数候选牌表并集里有的卡——衍生牌、偷来的牌不数；
         // 第五格是贝叶斯后验（Archetypes.Belief：先验是占比，公开的牌打分，softmax 归一化，万分比）。
         // 换牌时什么都不公开，三个数都是 0，后验就是归一化的先验——模型据此学按职业的先验。
@@ -270,43 +309,58 @@ public sealed class Observation
         n[0] = Clip(me[AnsweredChoicesRules.AnsweredBoardChoices]);
         Add(None, None);
 
-        // 计数：只数看得到内容的区域。对手只给墓地和打过的牌。
-        int counted = 0;
-        void Tally(IEnumerable<string> ids, int zone)
+        // 计数：只数看得到内容的区域（对手只给墓地和打过的牌），后 14 格带这张卡的内容（见 CountRow）。
+        // 段的来源和卡组画像、我的卡组行同一个（Archetypes.ObservableIds），两边不会漂。
+        var grouped = new List<((int Zone, string Id) Key, int Count)>(64);
+        var at = new Dictionary<(int, string), int>();
+        foreach (var (zone, id, _) in Archetypes.ObservableIds(me))
         {
-            foreach (var group in ids.Where(id => id != null).GroupBy(id => id).OrderBy(group => CardIndex.Of(group.Key)))
-            {
-                if (counted >= MaxCounts)
-                {
-                    observation.OverflowReasons |= ObservationOverflow.CountLimit;
-                    return;
-                }
-                n[0] = (short)zone;
-                n[1] = Clip(group.Count());
-                Add(CardIndex.Of(group.Key), None);
-                counted++;
-            }
+            if (id == null) continue;
+            var key = (zone, id);
+            if (at.TryGetValue(key, out int index)) grouped[index] = (key, grouped[index].Count + 1);
+            else { at[key] = grouped.Count; grouped.Add((key, 1)); }
         }
-        Tally(me.DeckZone.Select(held => held.Card.Id), ZoneMyDeck);
-        Tally(me.GraveyardZone.Select(dead => dead.Card.Id), ZoneMyGraveyard);
-        Tally(them.GraveyardZone.Select(dead => dead.Card.Id), ZoneTheirGraveyard);
-        Tally(me.DiscardedEntities.Select(id => game.IdEntityDic.TryGetValue(id, out IPlayable discarded) ? discarded.Card.Id : null), ZoneMyDiscarded);
-        Tally(me.PlayHistory.Select(entry => entry.SourceCard?.Id), ZoneMyPlayed);
-        Tally(them.PlayHistory.Select(entry => entry.SourceCard?.Id), ZoneTheirPlayed);
-        Tally(me.SecretZone.Select(secret => secret.Card.Id), ZoneMySecrets);
+        int counted = 0;
+        foreach (var ((zone, id), count) in grouped.OrderBy(pair => pair.Key.Zone).ThenBy(pair => CardIndex.Of(pair.Key.Id)))
+        {
+            if (counted >= MaxCounts)
+            {
+                observation.OverflowReasons |= ObservationOverflow.CountLimit;
+                break;
+            }
+            CountRow(Cards.FromId(id), zone, count, n);
+            Add(CardIndex.Of(id), None);
+            counted++;
+        }
         observation.Counts = counted;
 
-        // 合法动作。换牌的决定不带这一段：它的答案记成手牌各行的「留 / 不留」。
-        if (!mulligan)
+        // 合法动作单独成张量，不再占状态行。换牌的决定不带动作：它的答案记成手牌各行的「留 / 不留」。
+        if (mulligan)
+        {
+            observation.ActionCard = Array.Empty<int>();
+            observation.ActionCard2 = Array.Empty<int>();
+            observation.ActionNum = Array.Empty<short>();
+        }
+        else
         {
             int opened = Runner.Pending(game)?.SourceId ?? me.Choice?.SourceId ?? 0;
             IPlayable opener = opened != 0 && game.IdEntityDic.TryGetValue(opened, out IPlayable asking) ? asking : null;
-            for (int i = 0; i < Math.Min(legal.Count, MaxActions); i++)
+            int count = Math.Min(legal.Count, MaxActions);
+            var actionCard = new int[count];
+            var actionCard2 = new int[count];
+            var actionNum = new short[count * Width];
+            for (int i = 0; i < count; i++)
             {
                 (int card, int card2) = ActionRow(game, me, legal[i], opener, n);
-                Add(card, card2);
-                observation.Actions++;
+                actionCard[i] = card;
+                actionCard2[i] = card2;
+                n.CopyTo(actionNum, i * Width);
+                Array.Clear(n);
             }
+            observation.ActionCard = actionCard;
+            observation.ActionCard2 = actionCard2;
+            observation.ActionNum = actionNum;
+            observation.ActionCount = count;
             if (legal.Count > MaxActions) observation.OverflowReasons |= ObservationOverflow.ActionLimit;
         }
 
@@ -320,10 +374,47 @@ public sealed class Observation
     }
 
     /// <summary>
+    /// 一行资源（我的、对方的）：0 护甲（Character.Armor），1 疲劳计数（Hero.Fatigue：已经疲劳过的次数，
+    /// 上一次疲劳打了这么多点，下一次是它加一——Actions/Draw.cs），2 欠的过载（下一回合才锁上的那部分，
+    /// Controller.OverloadOwed），3 已锁的过载（Controller.OverloadLocked），4 尸体（控制者身上的 CORPSES，
+    /// 见 Actions/CorpseRules.cs），5 水晶数（BaseMana），6 剩余法力（RemainingMana），7 临时法力（TemporaryMana），
+    /// 8 本局用掉的尸体（CORPSES_SPENT_THIS_GAME），9 本局锁过的法力合计（OverloadThisGame），10–15 为 0。
+    /// 两边都编：护甲、疲劳、过载、尸体都是客户端摆在对方面前的公开数；尸体的可见性按 wiki 的 Corpse 页核实过
+    /// （2026-12-17 下载）：死骑的计数随时可见，别的职业出了死骑牌才显示，总数等于对面公开的随从死亡数——两格都是
+    /// 公开信息，对方的两格编真值，不写 0。
+    /// </summary>
+    private static void ResourceRow(Controller player, short[] n)
+    {
+        Hero hero = player.Hero;
+        n[0] = Clip(hero.Armor);
+        n[1] = Clip(hero.Fatigue);
+        n[2] = Clip(player.OverloadOwed);
+        n[3] = Clip(player.OverloadLocked);
+        n[4] = Clip(player[GameTag.CORPSES]);
+        n[5] = Clip(player.BaseMana);
+        n[6] = Clip(player.RemainingMana);
+        n[7] = Clip(player.TemporaryMana);
+        n[8] = Clip(player[GameTag.CORPSES_SPENT_THIS_GAME]);
+        n[9] = Clip(player.OverloadThisGame);
+    }
+
+    /// <summary>
+    /// 一张卡的定义的关键字位（实体行第 6 格和计数行第 7 格同一套，共享这一个源头）：嘲讽 1、圣盾 2、潜行 8、
+    /// 亡语 32、战吼 64、奥秘 128、突袭 256、冲锋 512、风怒 1024、剧毒 2048、吸血 4096、复生 8192、传说 16384。
+    /// 冻结 4 和被沉默 16 是场上随从的状态，卡的定义里没有（实体行自己另加）；计数行按定义读，这两位恒 0。
+    /// </summary>
+    internal static int KeywordBits(Card card) =>
+        Flag(card.Taunt) * 1 | Flag(card.DivineShield) * 2 | Flag(card.Stealth) * 8
+        | Flag(card.Deathrattle) * 32 | Flag(card[GameTag.BATTLECRY] == 1) * 64 | Flag(card.IsSecret) * 128
+        | Flag(card.Rush) * 256 | Flag(card.Charge) * 512 | Flag(card.Windfury) * 1024 | Flag(card.Poisonous) * 2048
+        | Flag(card.LifeSteal) * 4096 | Flag(card[GameTag.REBORN] == 1) * 8192 | Flag(card[GameTag.ELITE] == 1) * 16384;
+
+    /// <summary>
     /// 一个实体的一行（手牌、场上的随从、英雄、技能）：
     /// 0 卡的类型，1 职业，2 费用（手里和技能是现在的费用），3 攻击，4 生命，5 生命上限，
     /// 6 关键字（嘲讽 1、圣盾 2、冻结 4、潜行 8、被沉默 16、亡语 32、战吼 64、奥秘 128、突袭 256、冲锋 512、风怒 1024、
-    /// 剧毒 2048、吸血 4096、复生 8192、传说 16384），
+    /// 剧毒 2048、吸血 4096、复生 8192、传说 16384；不在场上的实体从 <see cref="KeywordBits"/> 的定义位起，
+    /// 场上的随从读现在的值，加上的、被沉默的都对），
     /// 7 状态（免疫 1、沉睡 2、用过了 4、现在能行动 8、待销毁 16、在手里并且出得起 32、现在能打出 64、带着武器 128、法术 256、
     /// 武器 512、地标 1024、带着附魔 2048、可收集 4096、引擎有行为 8192、多职业 16384），
     /// 8 位置（手牌和场面从左数，从 1 起），9 这回合行动过几次（随从的攻击、技能的使用），10 古神用过的技能（四位），
@@ -348,15 +439,17 @@ public sealed class Observation
             n[5] = Clip(character.BaseHealth);
             n[13] = Clip(character.Damage);
         }
-        // 场上的随从读现在的值（加上的、被沉默的都对）；不在场上的读卡牌本来的关键字。
-        n[6] = Clip(Flag(minion?.HasTaunt ?? card.Taunt) * 1 | Flag(minion?.HasDivineShield ?? card.DivineShield) * 2
-            | Flag(character?.IsFrozen == true) * 4 | Flag(minion?.HasStealth ?? card.Stealth) * 8 | Flag(minion?.IsSilenced == true) * 16
-            | Flag(minion != null ? minion.HasDeathrattle : entity.HasDeathrattle || card.Deathrattle) * 32
-            | Flag(minion?.HasBattleCry ?? card[GameTag.BATTLECRY] == 1) * 64 | Flag(card.IsSecret) * 128
-            | Flag(minion?.IsRush ?? card.Rush) * 256 | Flag(minion?.HasCharge ?? card.Charge) * 512
-            | Flag(character?.HasWindfury ?? card.Windfury) * 1024 | Flag(minion?.Poisonous ?? card.Poisonous) * 2048
-            | Flag(minion?.HasLifeSteal ?? entity.HasLifeSteal || card.LifeSteal) * 4096 | Flag(entity[GameTag.REBORN] == 1) * 8192
-            | Flag(card[GameTag.ELITE] == 1) * 16384);
+        // 场上的随从读现在的值（加上的、被沉默的都对）；不在场上的从卡的定义起（KeywordBits），实体上另有的一起并上。
+        n[6] = Clip(minion != null
+            ? Flag(minion.HasTaunt) * 1 | Flag(minion.HasDivineShield) * 2 | Flag(character.IsFrozen) * 4 | Flag(minion.HasStealth) * 8
+                | Flag(minion.IsSilenced) * 16 | Flag(minion.HasDeathrattle) * 32 | Flag(minion.HasBattleCry) * 64 | Flag(card.IsSecret) * 128
+                | Flag(minion.IsRush) * 256 | Flag(minion.HasCharge) * 512 | Flag(character.HasWindfury) * 1024
+                | Flag(minion.Poisonous) * 2048 | Flag(minion.HasLifeSteal) * 4096 | Flag(entity[GameTag.REBORN] == 1) * 8192
+                | Flag(card[GameTag.ELITE] == 1) * 16384
+            : KeywordBits(card)
+                | Flag(character?.IsFrozen == true) * 4 | Flag(entity.HasDeathrattle) * 32
+                | Flag(character?.HasWindfury == true) * 1024 | Flag(entity.HasLifeSteal) * 4096
+                | Flag(entity[GameTag.REBORN] == 1) * 8192);
         bool acts = onBoard && minion.CanAttack || hero != null && hero.CanAttack
             || power != null && !power.IsExhausted && power.Cost <= entity.Controller.RemainingMana;
         n[7] = Clip(Flag(character?.IsImmune == true) * 1 | Flag(minion?.IsDormant == true) * 2 | Flag(entity.IsExhausted) * 4 | Flag(acts) * 8
@@ -371,6 +464,29 @@ public sealed class Observation
         n[12] = Clip(card[GameTag.CARDRACE]);
         n[14] = Clip(card.Cost);
         n[15] = Clip(hero != null ? hero.HeroPowerDamage : onBoard ? minion.SpellPower : 0);
+    }
+
+    /// <summary>
+    /// 计数行的一行（一张卡在一个区域里的合计）：0 区域、1 张数照旧；后 14 格带这张卡的内容（读卡的定义）：
+    /// 2 卡的类型（CARDTYPE），3 职业，4 费用，5 攻击，6 生命（武器是耐久），7 关键字位（和实体行第 6 格同一套，
+    /// <see cref="KeywordBits"/>），8 种族，9 传说（RARITY == LEGENDARY），10 可收集，11 引擎有行为（Implemented），
+    /// 12–15 为 0。
+    /// </summary>
+    private static void CountRow(Card card, int zone, int count, short[] n)
+    {
+        n[0] = (short)zone;
+        n[1] = Clip(count);
+        if (card == null) return;
+        n[2] = (short)card.Type;
+        n[3] = (short)card.Class;
+        n[4] = Clip(card.Cost);
+        n[5] = Clip(card[GameTag.ATK]);
+        n[6] = Clip(card[GameTag.HEALTH]);
+        n[7] = Clip(KeywordBits(card));
+        n[8] = Clip(card[GameTag.CARDRACE]);
+        n[9] = (short)Flag(card.Rarity == Rarity.LEGENDARY);
+        n[10] = (short)Flag(card.Collectible);
+        n[11] = (short)Flag(card.Implemented);
     }
 
     private static void HeroRow(Hero hero, short[] n) => EntityRow(hero, n);
@@ -420,22 +536,23 @@ public sealed class Observation
     private static int Side(Controller me, IPlayable entity) => entity == null ? 0 : entity.Controller == me ? 1 : 2;
 
     /// <summary>
-    /// 动作行：<see cref="Card"/> 是做出动作的那张卡（一个选择是选中的那张，发射星舰是那艘船），<see cref="Card2"/> 是第二张卡
-    /// （打谁、泰坦的哪个技能；一个选择是引出这个选择的那张牌，比如恩佐斯的技能、要目标的法术）。
+    /// 动作的一行 16 个数（现在进 <see cref="ActionNum"/>，不再占状态行）：<see cref="ActionCard"/> 是做出动作的那张卡
+    /// （一个选择是选中的那张，发射星舰是那艘船），<see cref="ActionCard2"/> 是第二张卡（打谁、泰坦的哪个技能；一个选择是
+    /// 引出这个选择的那张牌，比如恩佐斯的技能、要目标的法术）。
     /// 0 动作的种类（引擎的编号加一），1 来源和我是什么关系（见 <see cref="Relation"/>），2 目标和我是什么关系，
     /// 3 来源的费用，4 来源的攻击，5 来源的生命，6 来源的关键字（见 <see cref="Marks"/>），7 目标的攻击，8 目标的生命，
     /// 9 目标的生命上限，10 目标的关键字，11 这一击能不能打死目标，12 攻击的一方能不能活着，13 二选一的下标或泰坦技能的下标，
     /// 14 目标是谁的，15 来源是谁的。
     /// </summary>
-    private static (int Card, int Card2) ActionRow(Game game, Controller me, PlayerTask task, IPlayable opened, short[] n)
+    private static (int Card, int Card2) ActionRow(Game game, Controller me, PlayerTask task, IPlayable opener, short[] n)
     {
         IPlayable source = task.Source, picked = task.ActionTarget;
         Card sourceCard = source?.Card, pickedCard = picked?.Card;
         switch (task)
         {
             case ChooseTask choose:
-                source = opened;
-                sourceCard = opened?.Card;
+                source = opener;
+                sourceCard = opener?.Card;
                 picked = choose.Choices.Count != 0 && game.IdEntityDic.TryGetValue(choose.Choices[0], out IPlayable option) ? option : null;
                 pickedCard = picked?.Card;
                 break;

@@ -1,19 +1,21 @@
 using System.Text.Json;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
 
 namespace LeagueSim;
 
 /// <summary>
 /// 环境统计文件（data/league/wild-meta-2026-12.json）里的原型表：名字、职业、该职业里的占比（万分比的整数）、
-/// 主牌表（去重的卡牌 ID）。次序 = 文件里 archetypes 的次序：它同时是候选卡组三行的排法、deck 张量的取值、
-/// 样本文件头原型词表的次序（价值网络 V2 修订第 1、3 节）。
+/// 主牌表（去重的卡牌 ID）、卡组画像。次序 = 文件里 archetypes 的次序：它同时是候选卡组八行的排法、deck 张量的取值、
+/// 样本文件头原型词表的次序（价值网络评估器设计第 1、2 节）。
 /// <para>模拟器启动时装载（Program.Main）；没装载（比如 proof 里编一局没有原型的局）时 ForClass 给空，
-/// 候选三行全空、deck 全是 -1。一个职业的原型多于 <see cref="MaxCandidates"/> 时装载即报错，不截断。
+/// 候选行全空、deck 全是 -1。一个职业的原型多于 <see cref="MaxCandidates"/> 时装载即报错，不截断。
 /// 装载要么整体成功要么不动旧表：装载失败后旧表照常用（proof 钉住这一点）。</para>
 /// </summary>
 public static class Archetypes
 {
-    public const int MaxCandidates = 3;
+    public const int MaxCandidates = 8;
 
     public sealed class Entry
     {
@@ -24,6 +26,9 @@ public static class Archetypes
         public int Share { get; }
         /// <summary>主牌表（统计文件的 card_ids），去重，文件里的次序。</summary>
         public IReadOnlyList<string> CardIds { get; }
+        /// <summary>这套主牌表的卡组画像（52 个数，<see cref="Profile"/> 的排法）。主牌表去重没有张数：
+        /// 槽 1（单卡最多几张）由装载时版本牌表里见到的最多张数补上（见 <see cref="Load"/>），没有版本牌表的原型是 1。</summary>
+        public short[] Profile { get; }
 
         private readonly HashSet<string> _cardIdSet;
 
@@ -33,6 +38,7 @@ public static class Archetypes
             Class = cardClass;
             Share = share;
             CardIds = cardIds;
+            Profile = Archetypes.Profile(cardIds);
             _cardIdSet = new HashSet<string>(cardIds, StringComparer.Ordinal);
         }
 
@@ -40,8 +46,26 @@ public static class Archetypes
         public bool Contains(string cardId) => _cardIdSet.Contains(cardId);
     }
 
+    /// <summary>一副版本牌表的多重集（牌表里的 30/40 张按卡牌 ID 数出来），给我的卡组行做原型匹配。</summary>
+    private sealed class VersionList
+    {
+        public readonly int ArchIndex;
+        public readonly int Size;
+        public readonly int MaxCopies;
+        public readonly IReadOnlyDictionary<string, int> Counts;
+
+        public VersionList(int archIndex, int size, int maxCopies, IReadOnlyDictionary<string, int> counts)
+        {
+            ArchIndex = archIndex;
+            Size = size;
+            MaxCopies = maxCopies;
+            Counts = counts;
+        }
+    }
+
     private static IReadOnlyList<Entry> _table = Array.Empty<Entry>();
     private static Dictionary<string, IReadOnlyList<Entry>> _byClass = new(StringComparer.Ordinal);
+    private static IReadOnlyList<VersionList> _versions = Array.Empty<VersionList>();
 
     /// <summary>全部原型，统计文件的次序。</summary>
     public static IReadOnlyList<Entry> Table => _table;
@@ -69,7 +93,11 @@ public static class Archetypes
         return builder.ToString();
     }
 
-    /// <summary>从环境统计文件装载原型表。一个职业的原型多于 MaxCandidates 时抛出，不装载。</summary>
+    /// <summary>
+    /// 从环境统计文件装载原型表。一个职业的原型多于 MaxCandidates 时抛出，不装载；版本牌表解不开也抛出，
+    /// 同样不装载。装成功的同时把文件里带 code 的版本牌表算成多重集（<see cref="OwnDeck"/> 的原型匹配用），
+    /// 并把每套主牌表画像的「单卡最多几张」补成版本牌表里见到的最多张数。
+    /// </summary>
     public static void Load(string metaPath)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(metaPath));
@@ -95,8 +123,154 @@ public static class Archetypes
             if (pair.Value.Count > MaxCandidates)
                 throw new InvalidOperationException(
                     $"the meta file has {pair.Value.Count} archetypes of {pair.Value[0].Class}, more than the {MaxCandidates} candidate rows");
+        var nameToIndex = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (int i = 0; i < entries.Count; i++) nameToIndex[entries[i].Name] = i;
+        var versions = new List<VersionList>();
+        var copiesByArchetype = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (DeckList deck in DeckList.AllFromMetaFile(metaPath))
+        {
+            if (!nameToIndex.TryGetValue(deck.Archetype, out int arch)) continue;
+            var counts = deck.Cards.GroupBy(card => card.Id, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.Count());
+            int maxCopies = counts.Count == 0 ? 1 : counts.Values.Max();
+            versions.Add(new VersionList(arch, deck.Cards.Count, maxCopies, counts));
+            if (!copiesByArchetype.TryGetValue(deck.Archetype, out int seen) || maxCopies > seen)
+                copiesByArchetype[deck.Archetype] = maxCopies;
+        }
+        foreach (Entry entry in entries)
+            if (copiesByArchetype.TryGetValue(entry.Name, out int copies)) entry.Profile[1] = (short)copies;
         _table = entries.ToArray();
         _byClass = byClass.ToDictionary(pair => pair.Key, pair => pair.Value as IReadOnlyList<Entry>);
+        _versions = versions;
+    }
+
+    /// <summary>
+    /// 一个玩家看得见的全部卡牌 ID，按计数行的段（区域）给：牌库、自己的墓地、对方的墓地、自己弃掉的牌
+    /// （DiscardedEntities 的实体号查回卡牌 ID）、两边打过的牌（打牌历史的来源卡）、自己的奥秘。
+    /// Mine 标记这张是不是自己牌表的卡：计数行数每一段，卡组画像（<see cref="ProfileOf"/>）和我的卡组行
+    /// （<see cref="OwnDeck"/>）只数 Mine 的段再加上自己的手牌。计数行、画像、卡组行走这同一个源头，不会漂。
+    /// 被移出对局的牌（Generic.LeaveTheGame）不在这些段里，画像和合计会比牌表少几张——近似，league-facts 的口径管它。
+    /// </summary>
+    public static List<(int Zone, string Id, bool Mine)> ObservableIds(Controller player)
+    {
+        var observable = new List<(int Zone, string Id, bool Mine)>(128);
+        Game game = player.Game;
+        foreach (IPlayable held in player.DeckZone) observable.Add((Observation.ZoneMyDeck, held.Card.Id, true));
+        foreach (IPlayable dead in player.GraveyardZone) observable.Add((Observation.ZoneMyGraveyard, dead.Card.Id, dead.Controller == player));
+        foreach (IPlayable dead in player.Opponent.GraveyardZone) observable.Add((Observation.ZoneTheirGraveyard, dead.Card.Id, dead.Controller == player));
+        foreach (int id in player.DiscardedEntities)
+            observable.Add((Observation.ZoneMyDiscarded, game.IdEntityDic.TryGetValue(id, out IPlayable discarded) ? discarded.Card.Id : null, true));
+        foreach (var entry in player.PlayHistory) observable.Add((Observation.ZoneMyPlayed, entry.SourceCard?.Id, true));
+        foreach (var entry in player.Opponent.PlayHistory) observable.Add((Observation.ZoneTheirPlayed, entry.SourceCard?.Id, false));
+        foreach (var secret in player.SecretZone) observable.Add((Observation.ZoneMySecrets, secret.Card.Id, true));
+        return observable;
+    }
+
+    /// <summary>
+    /// 我的牌表的画像（52 个数，排法见 <see cref="Profile"/>）：从这个玩家看得见的、属于自己的牌现算
+    /// （牌库、手牌、双方可见墓地里的自己的牌、弃掉的、打过的、奥秘——引擎的 Controller 不带牌表）。
+    /// 近似：打完又死过的牌在打牌历史和墓地里各算一次，会多读；被移出对局的牌会少读；
+    /// 换牌后手的硬币和生成的牌也算进来。卡组身份的内容那一半，序号是 -1 时网络靠它认牌表。
+    /// </summary>
+    public static short[] ProfileOf(Controller player)
+    {
+        var ids = new List<string>(64);
+        foreach (var (_, id, mine) in ObservableIds(player))
+            if (mine && id != null) ids.Add(id);
+        ids.AddRange(player.HandZone.Select(held => held.Card.Id));
+        return Profile(ids);
+    }
+
+    /// <summary>
+    /// 我的卡组行要的三个数：原型序号、牌数、单卡最多几张（1 即高地）。原型序号按版本牌表的多重集匹配：
+    /// 我看得见的自己的牌（<see cref="ObservableIds"/> 的 Mine 段加手牌）凑出的多重集装得下哪一副版本牌表
+    /// （牌表的每一张、连张数都在里面），就是哪个原型；装得下的不止一副时取牌数最多的一副（真身是最大的那个），
+    /// 同样大取文件里的前一副。
+    /// 换牌时整副牌都在（牌库加发到的手牌），配上的是自己那一副，序号、牌数、张数都是准的。
+    /// 近似：自己的牌被变形、被夺走或移出对局之后多重集凑不齐了，读 -1，牌数和张数退回看得见的重建值
+    /// （打完又死过的牌在历史和墓地里各一次，会多读）。
+    /// </summary>
+    public static (int Index, int Size, int MaxCopies) OwnDeck(Controller player)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (_, id, mine) in ObservableIds(player))
+            if (mine && id != null) counts[id] = counts.GetValueOrDefault(id) + 1;
+        foreach (IPlayable held in player.HandZone) counts[held.Card.Id] = counts.GetValueOrDefault(held.Card.Id) + 1;
+        VersionList best = null;
+        foreach (VersionList version in _versions)
+        {
+            bool covered = true;
+            foreach (var pair in version.Counts)
+                if (counts.GetValueOrDefault(pair.Key) < pair.Value) { covered = false; break; }
+            if (covered && (best == null || version.Size > best.Size)) best = version;
+        }
+        if (best != null) return (best.ArchIndex, best.Size, best.MaxCopies);
+        return (-1, counts.Values.Sum(), counts.Count == 0 ? 0 : counts.Values.Max());
+    }
+
+    /// <summary>随从和法术的费用档（画像的七档）：0–1、2、3、4、5、6、7 以上。</summary>
+    private static int CostTier(int cost) => cost <= 1 ? 0 : Math.Min(cost - 1, 6);
+
+    /// <summary>
+    /// 一副牌表的卡组画像：52 个数（49 个数 + 尾部 3 个 0，全部数值取自引擎的卡表）。次序钉死：
+    /// 0 牌数，1 单卡最多几张；2–7 随从、法术、武器、场所、英雄牌、其他各几张；8–14 随从按费用 0–1/2/3/4/5/6/7+
+    /// 各几张；15–21 法术同样七档；22 传说几张；23–35 带亡语、战吼、发现、奥秘、嘲讽、圣盾、吸血、突袭、冲锋、
+    /// 风怒、剧毒、复生、冻结的牌各几张；36–46 野兽、恶魔、龙、海盗、鱼人、元素、机械、亡灵、纳迦、图腾、野猪人
+    /// 各几张；47 非中立，48 中立。卡表里没有的 ID 跳过。
+    /// </summary>
+    public static short[] Profile(IEnumerable<string> cardIds)
+    {
+        var numbers = new int[Observation.ProfileLen];
+        int maxCopies = 0;
+        foreach (var group in cardIds.Where(id => id != null).GroupBy(id => id, StringComparer.Ordinal))
+        {
+            Card card = Cards.FromId(group.Key);
+            if (card == null) continue;
+            int copies = group.Count();
+            if (copies > maxCopies) maxCopies = copies;
+            numbers[0] += copies;
+            numbers[card.Type switch
+            {
+                CardType.MINION => 2,
+                CardType.SPELL => 3,
+                CardType.WEAPON => 4,
+                CardType.LOCATION => 5,
+                CardType.HERO => 6,
+                _ => 7,
+            }] += copies;
+            if (card.Type == CardType.MINION) numbers[8 + CostTier(card.Cost)] += copies;
+            if (card.Type == CardType.SPELL) numbers[15 + CostTier(card.Cost)] += copies;
+            if (card.Rarity == Rarity.LEGENDARY) numbers[22] += copies;
+            if (card.Deathrattle) numbers[23] += copies;                       // 亡语
+            if (card[GameTag.BATTLECRY] == 1) numbers[24] += copies;           // 战吼
+            if (card[GameTag.DISCOVER] == 1) numbers[25] += copies;            // 发现
+            if (card.IsSecret) numbers[26] += copies;                          // 奥秘
+            if (card.Taunt) numbers[27] += copies;                             // 嘲讽
+            if (card.DivineShield) numbers[28] += copies;                      // 圣盾
+            if (card.LifeSteal) numbers[29] += copies;                         // 吸血
+            if (card.Rush) numbers[30] += copies;                              // 突袭
+            if (card.Charge) numbers[31] += copies;                            // 冲锋
+            if (card.Windfury) numbers[32] += copies;                          // 风怒
+            if (card.Poisonous) numbers[33] += copies;                         // 剧毒
+            if (card[GameTag.REBORN] == 1) numbers[34] += copies;              // 复生
+            if (card[GameTag.FREEZE] == 1) numbers[35] += copies;              // 冻结
+            if (card.IsRace(Race.BEAST)) numbers[36] += copies;                // 野兽
+            if (card.IsRace(Race.DEMON)) numbers[37] += copies;                // 恶魔
+            if (card.IsRace(Race.DRAGON)) numbers[38] += copies;               // 龙
+            if (card.IsRace(Race.PIRATE)) numbers[39] += copies;               // 海盗
+            if (card.IsRace(Race.MURLOC)) numbers[40] += copies;               // 鱼人
+            if (card.IsRace(Race.ELEMENTAL)) numbers[41] += copies;            // 元素
+            if (card.IsRace(Race.MECHANICAL)) numbers[42] += copies;           // 机械
+            if (card.IsRace(Race.UNDEAD)) numbers[43] += copies;               // 亡灵
+            if (card.IsRace(Race.NAGA)) numbers[44] += copies;                 // 纳迦
+            if (card.IsRace(Race.TOTEM)) numbers[45] += copies;                // 图腾
+            if (card.IsRace(Race.QUILBOAR)) numbers[46] += copies;             // 野猪人
+            numbers[card.Class == CardClass.NEUTRAL ? 48 : 47] += copies;      // 中立 / 非中立（多职业算非中立）
+        }
+        numbers[1] = maxCopies;
+        var profile = new short[Observation.ProfileLen];
+        for (int i = 0; i < Observation.ProfileLen; i++) profile[i] = (short)Math.Clamp(numbers[i], 0, short.MaxValue);
+        return profile;
     }
 
     /// <summary>表外牌的似然（ε）：真卡组和主牌表差几张，发现、随机、借来的牌也会进对方的墓地，见到一张并集里有、

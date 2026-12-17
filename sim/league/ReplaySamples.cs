@@ -5,12 +5,17 @@ using SabberStoneCore.Tasks.PlayerTasks;
 
 namespace LeagueSim;
 
-// 重放记录 → 样本文件（solostone-samples/2）。负责人真实对局的记录（solostone-replay/1，replay_from_log.py
+// 重放记录 → 样本文件（solostone-samples/3）。负责人真实对局的记录（solostone-replay/1，replay_from_log.py
 // 从 Power.log 转出来的，或引擎自己录的）走 ReplayPlayer 的重放——局面逐步照记录校齐，每个决定（换牌、
-// 打出、攻击、英雄技能、回合结束、选择）在动作执行前取观察和答案，写成两个座位的 .ls2。
+// 打出、攻击、英雄技能、回合结束、选择）在动作执行前取观察和答案，写成两个座位的 .ls3。
 // 文件的 tag 带 owner-replay：evaluate 读到这个 tag 就把它的吻合率作为「负责人吻合率」一行报出来。
 // 重放走「接着比」模式：做不了的决定不写样本，按数和原因报出来（不静默）。
 // 答案的写法和 RecordingPolicy 一致：普通决定是合法清单的下标，换牌是「留」的位掩码；阶段 1（换牌）、3（普通）。
+// 卡组画像（设计第 2 节）：每个座位的画像优先从记录的内嵌牌表算（ReplayRecord.DeckInfo → Archetypes.Profile），
+// 显式传给 Build——每局一份，这个座位的全部决定共用，writer 存这局第一个决定的那份写进每局块；记录没带牌表
+// （日志写的记录就没有）传 null，观察自己从可见段现算（Archetypes.ProfileOf），Notes 里按方说明。
+// 动作不再是状态行：动作块由 writer 从观察的动作张量（ActionCount/ActionCard/ActionCard2/ActionNum）写，
+// 这里只把观察递过去；跳过的口径也和 RecordingPolicy 一致（答案指到被截掉的动作行才跳，截断本身是诊断）。
 public static class ReplaySamples
 {
     public sealed class Result
@@ -31,6 +36,9 @@ public static class ReplaySamples
         var deckLists = DeckList.AllFromMetaFile(DeckList.FindFile("data/league/wild-meta-2026-12.json"));
         int arch1 = ArchetypeOf(record, 1, deckLists, result.Notes);
         int arch2 = ArchetypeOf(record, 2, deckLists, result.Notes);
+        // 卡组画像：记录内嵌牌表算好的那份，每局一份（设计第 2 节）；没有牌表的一方是 null，观察自己现算。
+        short[] profile1 = ProfileOfRecord(record, 1, result.Notes);
+        short[] profile2 = ProfileOfRecord(record, 2, result.Notes);
 
         string baseName = $"{record.Source?.Session ?? "record"}-{record.Source?.Game.ToString() ?? "0"}";
         var streams = new[] { new MemoryStream(), new MemoryStream() };
@@ -49,12 +57,15 @@ public static class ReplaySamples
             if (!seen.Add((point.Actor, point.Mulligan ? -1 : point.StepIndex))) return;
             // 座位号就是 Controller.PlayerId（1、2）；别拿 Controller.Id（实体号）当座位。
             Controller actor = point.Game.Player1.PlayerId == point.Actor ? point.Game.Player1 : point.Game.Player2;
-            Observation observation = Observation.Build(point.Game, actor, point.Legal);
+            // 画像从记录的内嵌牌表来（没有牌表的一方是 null，观察自己从可见段算）。
+            Observation observation = Observation.Build(point.Game, actor, point.Legal, seat == 0 ? profile1 : profile2);
             int label = observation.Mulligan
                 ? RecordingPolicy.KeepOrIndex(observation, point.Chosen, point.Legal)
                 : IndexOf(point.Legal, point.Chosen);
             if (label < 0) throw new InvalidOperationException($"the record's action at turn {point.Game.Turn} is not among the engine's legal list");
-            if (observation.Overflow || (label >= observation.Actions && !observation.Mulligan))
+            // 换牌的答案是手牌的「留」位，不指动作；普通决定的答案是动作张量里的下标，
+            // 动作被上限截掉之后的答案没法落盘（和 RecordingPolicy 的口径一致，两边跳的才是同一批）。
+            if (!observation.Mulligan && label >= observation.ActionCount)
             {
                 result.Skipped++;
                 return;
@@ -92,11 +103,24 @@ public static class ReplaySamples
         {
             writers[seat].End(finished, winner, turns, steps[seat], new int[SampleWriter.Stats],
                 seat == 0 ? arch1 : arch2, seat == 0 ? arch2 : arch1);
-            files[seat] = Path.Combine(outDir, $"{baseName}-seat{seat + 1}.ls2");
+            files[seat] = Path.Combine(outDir, $"{baseName}-seat{seat + 1}.ls3");
             File.WriteAllBytes(files[seat], streams[seat].ToArray());
         }
         result.Files = files;
         return result;
+    }
+
+    // 记录一方内嵌的牌表 → 卡组画像（Archetypes.Profile，设计第 2 节）。记录没带牌表（日志写的记录就没有）
+    // 传 null：观察自己从可见段现算（Archetypes.ProfileOf），Notes 里说明，不静默。
+    private static short[] ProfileOfRecord(ReplayRecord record, int player, List<string> notes)
+    {
+        DeckInfo deck = record.DeckOf(player);
+        if (deck?.Cards == null)
+        {
+            notes.Add($"p{player}'s record has no deck list; its profile is computed by the observation from the visible segments");
+            return null;
+        }
+        return Archetypes.Profile(deck.Cards);
     }
 
     // 记录一家的牌表 → 原型序号：同一批卡牌 ID（顺序无关，多重集相等）就算同一副牌表；平手取第一个，对不上是 -1。
