@@ -14,7 +14,8 @@ and yardstick, and round 0 trains on the Boarlock mirror before the pool opens.
 The current round (owner, 2026-12-17) is value-network V2 on the way to that loop: steps 0–2 are done (opponent belief
 in the encoding, sample format 2), step 3 — the search tree in `sim/league/MctsPolicy.cs`, no rollouts, per-decision
 timing — is next; the step table is in
-`docs/superpowers/specs/2026-12-17-value-network-v2-revision-design.md`. `sim/league` is a small simulator that plays
+`docs/superpowers/specs/2026-12-17-value-network-v2-revision-design.md`. The encoding, the network and the evaluator's interface are designed in
+`docs/superpowers/specs/2026-12-17-value-network-evaluator-design.md` (sample format 3; it lands before any sample is collected). `sim/league` is a small simulator that plays
 deck lists against each other under a greedy, a random, the Boarlock line (`line-boarlock`, a scripted teacher), a
 neural policy or the search policy, and `tools/league/replay_from_log.py` turns the
 owner's local `Power.log` files into anonymous replay records for checking the engine step by step (the replayer
@@ -211,6 +212,9 @@ fresh sub-agent with a finished design (E11) cost 57 requests and 4.7M. Rules:
   40.1M measured over three cards in one session); the 154M session is that curve run to the end.
 - Sequential beats parallel wherever agents write. One agent at a time per file set; parallel lanes only for
   independent reads or disjoint files, each with a stated token budget.
+- The main agent builds the tasks and the briefs and owns every build, test and fix at the end; a sub-agent only produces files inside
+  its own disjoint file set — no container, no commits, no shared documents (owner, 2026-12-15 and 2026-12-17: it is what avoids lock
+  contention and conflicting edits).
 - One agent per group of cards, never one per card. The brief carries: scope (files, card IDs), pointers
   (tracker 2.1/2.2, the PITFALLS section), the ctx and codebase-search rules, the budget, and "end your own
   background waits before you report".
