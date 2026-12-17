@@ -178,6 +178,16 @@ class SampleFiles(LeagueCase):
         self.assertEqual(list(s.source), [0, 0, 1])
         self.assertEqual(list(s.winner), [1, 0, 1])
 
+    def test_owner_files_are_named_by_their_tag(self):
+        """tag 带 owner-replay 的文件（负责人真实对局转出来的样本）按 load 顺序认出序号，决定按它的局选出来。"""
+        write_samples(self.tmp_path / "a.ls2", VOCAB, "owner-replay-s1-2", [two_games()[0]])
+        write_samples(self.tmp_path / "b.ls2", VOCAB, "shard0", [two_games()[1]])
+        s = S.load([self.tmp_path / "a.ls2", self.tmp_path / "b.ls2"])
+        self.assertEqual(T.owner_sources(s.tag), [0])
+        owner = np.isin(s.source[s.game], T.owner_sources(s.tag))
+        self.assertEqual(int(owner.sum()), 3)          # a.ls2 一个文件，它的三个决定
+        self.assertEqual(list(owner), [True, True, True, False])
+
     def test_who_won_is_judged_per_seat(self):
         write_samples(self.tmp_path / "a.ls2", VOCAB, "shard0", two_games())
         s = S.load([self.tmp_path / "a.ls2"])

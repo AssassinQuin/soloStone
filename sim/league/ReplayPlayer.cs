@@ -50,6 +50,10 @@ public sealed class ReplayReport
 
 /// <summary>
 /// 读一份回放记录，在引擎里把这一局重演一遍，每一步之前比可见状态（E4），按记录执行动作（E3）。
+/// 重放路上的一次决定：局面已照记录校齐、动作已找到、还没执行。记录→样本转换在这上面取观察和答案
+/// （ReplaySamples）；换牌的 Step 是 null、StepIndex 是 -1（换牌不单成步），Legal 是这一家自己的换牌选项。
+public sealed record ReplayDecision(Game Game, int Actor, PlayerTask Chosen, IReadOnlyList<PlayerTask> Legal, bool Mulligan, StepInfo Step, int StepIndex);
+
 /// 只经 Runner.Legal / Runner.Act 行动；牌库按记录摆（DeckScripting）。
 /// 记录有两种来路，走的是同一条路：
 ///   引擎自己写的（RecordedGame）：两边都不洗牌、同一个 RandomSeed，随机数和写记录的那一局同流，不用重试；
@@ -63,7 +67,7 @@ public static class ReplayPlayer
     // 手牌清单里没揭晓的牌（null）计数时用的名字
     private const string Unknown = "(unknown)";
 
-    public static ReplayReport Replay(ReplayRecord record, bool verbose, bool continueOnMismatch = false)
+    public static ReplayReport Replay(ReplayRecord record, bool verbose, bool continueOnMismatch = false, Action<ReplayDecision> onDecision = null)
     {
         // 装载边界的一次性翻译：画/装饰变体 ID 折回引擎的权威 ID（ReplayCapture.Cosmetic），之后牌表、手牌、
         // 打出、状态的比较全部只见权威 ID，下游不再各自折。
@@ -77,7 +81,7 @@ public static class ReplayPlayer
             report.Details.Add(setupError);
             return report;
         }
-        string mulliganError = ReplayMulligan(game, record, report, out game);
+        string mulliganError = ReplayMulligan(game, record, report, out game, onDecision);
         if (mulliganError != null)
         {
             report.Stage = "mulligan";
@@ -85,7 +89,7 @@ public static class ReplayPlayer
             report.Details.Add(mulliganError);
             return report;
         }
-        ReplaySteps(game, record, report, verbose, continueOnMismatch);
+        ReplaySteps(game, record, report, verbose, continueOnMismatch, onDecision);
         return report;
     }
 
@@ -237,7 +241,7 @@ public static class ReplayPlayer
     // 随机位置。真实对局里洗回到哪儿日志不记；顶上摆好要抽的牌以后，洗回的牌要是落在还没抽的牌上面，
     // 抽出来的就不是记录里的那张。所以整段换牌连着重来：先按写记录那一局的随机流（k = 0，引擎自己写的
     // 记录这样才分毫不差），不对再取走 k 个随机数重来，取第一条“换完之后的状态和记录第一步之前一样”的流。
-    private static string ReplayMulligan(Game game, ReplayRecord record, ReplayReport report, out Game adopted)
+    private static string ReplayMulligan(Game game, ReplayRecord record, ReplayReport report, out Game adopted, Action<ReplayDecision> onDecision = null)
     {
         adopted = game;
         string planError = PlanMulligans(game, record, out var plans);
@@ -248,7 +252,7 @@ public static class ReplayPlayer
         {
             Game clone = game.CloneExact();
             BurnRandom(clone, k);
-            string error = AnswerMulligans(clone, plans);
+            string error = AnswerMulligans(clone, plans, onDecision);
             if (error == null && after != null)
             {
                 // 日志生成的记录里，牌库张数、英雄的血量和护甲取决于整副牌表，这一刻的差随后照记录定下来
@@ -354,7 +358,7 @@ public static class ReplayPlayer
 
     private static int Returned(List<string> opening, List<string> keep) => ReturnedPositions(opening, keep).Count();
 
-    private static string AnswerMulligans(Game game, IReadOnlyList<MulliganPlan> plans)
+    private static string AnswerMulligans(Game game, IReadOnlyList<MulliganPlan> plans, Action<ReplayDecision> onDecision = null)
     {
         foreach (var plan in plans)
         {
@@ -370,6 +374,8 @@ public static class ReplayPlayer
                 : MatchKeepTask(game, offers, plan.Keep);
             if (chosen == null)
                 return $"cannot replay mulligan of p{plan.Player}: keep [{string.Join(", ", plan.Keep)}] is not among the engine's keep choices";
+            // 采样钩子：只取记录里真有的换牌决定（NoRecord 是默认全留，不是负责人做过的决定）。
+            if (!plan.NoRecord) onDecision?.Invoke(new ReplayDecision(game, plan.Player, chosen, offers, true, null, -1));
             if (!Runner.Act(game, chosen)) return "the engine rejected the mulligan answer";
         }
         return null;
@@ -381,7 +387,10 @@ public static class ReplayPlayer
             .Where(id => !ReplayCapture.IsCoin(id))
             .OrderBy(id => id, StringComparer.Ordinal));
         string wanted = Sort(keep);
-        return offers.FirstOrDefault(task => Sort(task.Choices.Select(id => game.IdEntityDic[id].Card.Id).ToList()) == wanted);
+        // 硬币不进记录的留牌清单（记录方剥掉它）：同一批非硬币留牌对上「带硬币」和「不带」两个选项，
+        // 两个走出来的局面一样，采样的留牌掩码不一样——取带硬币的那个大的（和上面 NoRecord 全留一个倾向）。
+        return offers.Where(task => Sort(task.Choices.Select(id => game.IdEntityDic[id].Card.Id).ToList()) == wanted)
+            .OrderByDescending(task => task.Choices.Count).FirstOrDefault();
     }
 
     // 开局的隐藏信息照日志生成的记录第一步之前的状态定。记录里没有牌表：对手的牌库全是填充卡，本地玩家没揭晓过的
@@ -427,7 +436,7 @@ public static class ReplayPlayer
         internal Game Game;
     }
 
-    private static void ReplaySteps(Game game, ReplayRecord record, ReplayReport report, bool verbose, bool continueOnMismatch)
+    private static void ReplaySteps(Game game, ReplayRecord record, ReplayReport report, bool verbose, bool continueOnMismatch, Action<ReplayDecision> onDecision)
     {
         var snapshots = new List<Snapshot>();
         int local = record.LocalPlayer;
@@ -452,12 +461,12 @@ public static class ReplayPlayer
             {
                 // 这一步之前的状态是上一步执行出来的：上一步里有记录罩不住的随机（随机目标、随机弃牌、抽样本）。
                 // 回到上一步之前，换一条随机数流把这一步重做一遍。
-                if ((retry = TryRetry(record, report, snapshots, s - 1, s, null)) != null) { report.RedoneSteps++; game = retry; continue; }
+                if ((retry = TryRetry(record, report, snapshots, s - 1, s, null, onDecision)) != null) { report.RedoneSteps++; game = retry; continue; }
                 // 随机救不了：上一步之后要是有牌自己从牌库里出来了（记录里没有牌表），补种进牌库再重做。
-                if ((retry = TryDeckOuts(game, record, report, snapshots, s)) != null) { report.RedoneSteps++; game = retry; continue; }
+                if ((retry = TryDeckOuts(game, record, report, snapshots, s, onDecision)) != null) { report.RedoneSteps++; game = retry; continue; }
                 // 烧随机数也撞不中（池大了以后一个候选的命中率太低）：随机召唤抽中了别的候选，把新到的
                 // 随从按记录强制成记录里那张（TryForcedSummon），此后照常比。
-                if ((retry = TryForcedSummon(record, report, snapshots, s)) != null) { report.RedoneSteps++; game = retry; continue; }
+                if ((retry = TryForcedSummon(record, report, snapshots, s, onDecision)) != null) { report.RedoneSteps++; game = retry; continue; }
                 if (!continueOnMismatch)
                 {
                     Fail(report, s, step.Turn, diffs);
@@ -501,7 +510,7 @@ public static class ReplayPlayer
             string error;
             try
             {
-                error = ExecuteStep(game, record, s, report);
+                error = ExecuteStep(game, record, s, report, onDecision);
             }
             catch (Exception caught) when (continueOnMismatch)
             {
@@ -515,7 +524,7 @@ public static class ReplayPlayer
                 int baseStep = HasPendingChoice(game) ? (step.Kind == "choice" ? s - 1 : s) : -1;
                 var pick = DeckPick(record, s);
                 (int Player, List<string> Cards)? plant = pick.HasValue ? (pick.Value.Player, new List<string> { pick.Value.Card }) : null;
-                if (baseStep >= 0 && (retry = TryRetry(record, report, snapshots, baseStep, s, plant)) != null)
+                if (baseStep >= 0 && (retry = TryRetry(record, report, snapshots, baseStep, s, plant, onDecision)) != null)
                 {
                     game = retry;
                     continue;
@@ -1004,7 +1013,7 @@ public static class ReplayPlayer
     // 重做这一段时每一步之前都重新拍快照：后面各步再要对不上，回到的是这条流上的快照。
     // 返回重做出来的那一局；没有一条流比得过返回 null，调用方手里的那一局不动。
     private static Game TryRetry(ReplayRecord record, ReplayReport report, List<Snapshot> snapshots,
-        int baseStep, int failedStep, (int Player, List<string> Cards)? plant)
+        int baseStep, int failedStep, (int Player, List<string> Cards)? plant, Action<ReplayDecision> onDecision = null)
     {
         if (baseStep < 0) return null;
         var snapshot = snapshots.FirstOrDefault(snap => snap.StepIndex == baseStep);
@@ -1034,17 +1043,21 @@ public static class ReplayPlayer
                 how = $"reseeded ({k - 63})";
             }
             var taken = new List<Snapshot>();
+            // 这一遍试走的决定先收着：只有真被采用的那一遍（换流成功、局面已对上）才发给采样钩子，
+            // 试错路上那些没被采纳的克隆局面不该进样本。
+            var walked = new List<ReplayDecision>();
             bool ok = true;
             for (int i = baseStep; ok && i <= failedStep; i++)
             {
                 taken.Add(new Snapshot { StepIndex = i, Game = clone.CloneExact() });
-                ok = ReplayOneOnClone(clone, record, i);
+                ok = ReplayOneOnClone(clone, record, i, walked);
             }
             if (!ok) continue;
             snapshots.RemoveAll(snap => snap.StepIndex >= baseStep);   // 换了流，后面的快照都是旧局的了
             snapshots.AddRange(taken);
             report.StepsCompared = report.StepsMatched = failedStep + 1;
             report.Retries.Add($"step {failedStep + 1}: matched on retry ({how})");
+            if (onDecision != null) foreach (var decision in walked) onDecision(decision);
             return clone;
         }
         return null;
@@ -1056,7 +1069,8 @@ public static class ReplayPlayer
     // 这一步才出现」的位置，把随从按记录换成记录里那张（ChangeEntity，新到的随从没有附着 enchantment），
     // 再照常比这一步。只有「全部差异都落在这样的新位置上」才收——每个出的位置先要有 card 一行，同位置
     // 其余属性行当它跟着卡走；换完这一步仍对不上（记录里还有附着加成之类）就放弃，照常报差异。
-    private static Game TryForcedSummon(ReplayRecord record, ReplayReport report, List<Snapshot> snapshots, int s)
+    private static Game TryForcedSummon(ReplayRecord record, ReplayReport report, List<Snapshot> snapshots, int s,
+        Action<ReplayDecision> onDecision = null)
     {
         if (s <= 0) return null;
         var snapshot = snapshots.FirstOrDefault(snap => snap.StepIndex == s - 1);
@@ -1078,8 +1092,11 @@ public static class ReplayPlayer
             {
                 clone = snapshot.Game.CloneForSimulation(k - 64);
             }
+            // 试走的决定先收着（上一步是这一条流里真执行的，它也是被采用的谱系）：只有这条流真被采纳才发，
+            // 收下时把局面当场克隆住（这一遍试走还会接着走，发钩子时原局不在决定点上）。
+            var walked = new List<ReplayDecision>();
             string error;
-            try { error = ExecuteStep(clone, record, s - 1, null); } catch { continue; }
+            try { error = ExecuteStep(clone, record, s - 1, null, point => walked.Add(point with { Game = clone.CloneExact() })); } catch { continue; }
             if (error != null) continue;
             var diffs = CompareState(clone, record.Steps[s].State, record.LocalPlayer, null, !IsEngineRecord(record));
             var fields = new Dictionary<(int Player, int Slot), List<string>>();
@@ -1128,13 +1145,14 @@ public static class ReplayPlayer
             }
             if (!shaped) continue;
             var after = new Snapshot { StepIndex = s, Game = clone.CloneExact() };
-            if (!ReplayOneOnClone(clone, record, s)) continue;
+            if (!ReplayOneOnClone(clone, record, s, walked)) continue;
             snapshots.RemoveAll(snap => snap.StepIndex >= s - 1);
             snapshots.Add(new Snapshot { StepIndex = s - 1, Game = snapshot.Game.CloneExact() });
             snapshots.Add(after);
             report.StepsCompared = report.StepsMatched = s + 1;
             report.Retries.Add($"step {s + 1}: random summon(s) forced to the record's candidate(s)"
                 + $" ({string.Join(", ", recorded.Values.Distinct())})");
+            if (onDecision != null) foreach (var decision in walked) onDecision(decision);
             return clone;
         }
         return null;
@@ -1152,10 +1170,14 @@ public static class ReplayPlayer
     }
 
     // 在克隆上把一步完整走一遍（比状态、摆牌库、执行）。克隆上不写报告，行不行只看结果。
-    private static bool ReplayOneOnClone(Game clone, ReplayRecord record, int s)
+    // sample 非空时这一步的决定收进它（TryRetry 的试走：采纳与否定了才知道，先收后发）。
+    private static bool ReplayOneOnClone(Game clone, ReplayRecord record, int s, List<ReplayDecision> sample = null)
     {
         clone = CompareBefore(clone, record, s, null, out var diffs) ?? clone;
-        return diffs.Count == 0 && ExecuteStep(clone, record, s, null) == null;
+        // 试走收下的决定把局面当场克隆住：这一遍试走还会在同一局上接着走后面的步，钩子（整遍走成功才发）
+        // 发的时候原局早已不在决定点上了，观察必须取收下那一刻的局面。
+        Action<ReplayDecision> collect = sample == null ? null : point => sample.Add(point with { Game = clone.CloneExact() });
+        return diffs.Count == 0 && ExecuteStep(clone, record, s, null, collect) == null;
     }
 
     private static bool HasPendingChoice(Game game) =>
@@ -1187,11 +1209,12 @@ public static class ReplayPlayer
     // 1 费机械）、低费法术（奥术飞弹，1 费）。都在引擎里有行为。
     private static readonly string[] HiddenDrawCandidates = { "CS2_063", "GVG_075", "CS2_013" };
 
-    private static Game TryDeckOuts(Game game, ReplayRecord record, ReplayReport report, List<Snapshot> snapshots, int s)
+    private static Game TryDeckOuts(Game game, ReplayRecord record, ReplayReport report, List<Snapshot> snapshots, int s,
+        Action<ReplayDecision> onDecision = null)
     {
         foreach (var plant in DeckOuts(game, record, s))
         {
-            Game retry = TryRetry(record, report, snapshots, s - 1, s, plant);
+            Game retry = TryRetry(record, report, snapshots, s - 1, s, plant, onDecision);
             if (retry == null) continue;
             report.Notes.Add($"step {s}: p{plant.Player}'s deck gained [{string.Join(", ", plant.Cards)}]"
                 + " (it came out of the deck by itself; the record has no deck list)");
@@ -1356,7 +1379,7 @@ public static class ReplayPlayer
 
     // 执行一步（状态已经比过、快照已经拍过）：摆牌库、补手牌、找到合法的决定、执行、答这一步里带着的选择。
     // 返回 null 表示走通了；report 为 null 时不记发现。
-    private static string ExecuteStep(Game game, ReplayRecord record, int s, ReplayReport report)
+    private static string ExecuteStep(Game game, ReplayRecord record, int s, ReplayReport report, Action<ReplayDecision> onDecision)
     {
         var step = record.Steps[s];
         int number = s + 1;
@@ -1387,6 +1410,8 @@ public static class ReplayPlayer
             var legal = Runner.Legal(game);
             string error = FindTask(game, legal, record, s, out var task);
             if (error != null) return error;
+            // 采样钩子：这一步的决定已经对上（局面已校齐、动作已找到），观察和答案都从这一刻取。
+            onDecision?.Invoke(new ReplayDecision(game, step.Actor, task, legal, false, step, s));
             if (!Runner.Act(game, task))
                 return $"cannot replay step {number} (turn {step.Turn}): the engine rejected the action"
                     + $" ({ReplayCapture.DescribeTask(task, game)}); legal were: {DescribeLegal(game, legal)}";
@@ -1857,7 +1882,7 @@ public static class ReplayPlayer
             case "choice":
             {
                 // 挂着的选择有两种：GENERAL（发现、样本）和 TARGET（效果接着问目标），都按同一份记录答。
-                string error = FindPick(game, record, s, out found);
+                string error = FindPick(game, legal, record, s, out found);
                 return error == null ? null : $"cannot replay step {number} (turn {step.Turn}): {error}";
             }
             default:
@@ -1866,11 +1891,13 @@ public static class ReplayPlayer
     }
 
     // 在挂着的选择里找记录选中的那一张：pick 是选中的牌的卡牌 ID，没揭晓（null）时随便哪一张都行。
-    private static string FindPick(Game game, ReplayRecord record, int s, out PlayerTask found)
+    // 在 ExecuteStep 传进来的同一份 legal 里找：选项任务每次 Runner.Legal 都新造，再生成一遍就换成
+    // 另一批实例了，答案要和摆观察用的那份合法清单是同一批（采样按引用在里面找位次）。
+    private static string FindPick(Game game, IReadOnlyList<PlayerTask> legal, ReplayRecord record, int s, out PlayerTask found)
     {
         found = null;
         var step = record.Steps[s];
-        var offers = Runner.Legal(game).OfType<ChooseTask>()
+        var offers = legal.OfType<ChooseTask>()
             .Where(t => t.Controller.Choice?.ChoiceType is ChoiceType.GENERAL or ChoiceType.TARGET)
             .Where(t => NumberOf(game, t.Controller) == step.Actor).ToList();
         if (offers.Count == 0)

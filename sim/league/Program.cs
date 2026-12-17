@@ -53,6 +53,9 @@ if (options.Matrix.Count != 0)
 if (options.RecordDir == null && (options.Replays.Count != 0 || options.ReplayDir != null))
     return Replay(options);
 
+if (options.SamplesFromReplay != null)
+    return SamplesFromReplay(options);
+
 var deck1 = DeckList.FromMetaFile(meta, options.Deck);
 var deck2 = options.Opponent == options.Deck ? deck1 : DeckList.FromMetaFile(meta, options.Opponent);
 if (options.Describe)
@@ -336,6 +339,40 @@ static void WriteLog(string directory, int number, GameSpec spec, GameResult res
 // 状态整个校正过来，下一步从记录里的状态出发：后面再对不上就是那一步自己的事，所以一份记录报得出每一步自己的差异，
 // 按卡归并就是引擎做错的卡的清单。已知缺口（2026-12-13）：校正之后武器没保住、重排的手牌丢了费用附魔，这两类行是
 // 重放器自己的。退出码：全部记录全部步骤都对上才是 0。合法动作清单（E5）的出入单独报告，不算对不上。
+// 重放记录 → 样本文件（ReplaySamples）：一份记录或一个目录。记录在 private/ 下，这条要挂载模式跑。
+static int SamplesFromReplay(CommandLine options)
+{
+    var files = new List<string>();
+    if (File.Exists(options.SamplesFromReplay)) files.Add(options.SamplesFromReplay);
+    else if (Directory.Exists(options.SamplesFromReplay))
+        files.AddRange(Directory.EnumerateFiles(options.SamplesFromReplay, "*.json").OrderBy(path => path, StringComparer.Ordinal));
+    if (files.Count == 0)
+    {
+        Console.WriteLine("no record file or directory: " + options.SamplesFromReplay);
+        return 1;
+    }
+    string outDir = options.SamplesOut ?? "private/samples-owner";
+    int failures = 0;
+    foreach (string file in files)
+    {
+        try
+        {
+            ReplayRecord record = ReplayJson.Read(File.ReadAllText(file));
+            ReplaySamples.Result result = ReplaySamples.Convert(record, outDir);
+            Console.WriteLine($"{Path.GetFileName(file)}: {result.Decisions[0]} + {result.Decisions[1]} decisions"
+                + (result.Skipped != 0 ? $", {result.Skipped} not sampled" : "")
+                + string.Join("", result.Notes.Select(note => "; " + note))
+                + $" -> {Path.GetFileName(result.Files[0])}, {Path.GetFileName(result.Files[1])}");
+        }
+        catch (Exception error) when (error is InvalidDataException or JsonException or IOException or InvalidOperationException)
+        {
+            Console.WriteLine($"{Path.GetFileName(file)}: cannot convert ({error.Message})");
+            failures++;
+        }
+    }
+    return failures == 0 ? 0 : 1;
+}
+
 static int Replay(CommandLine options)
 {
     var files = new List<string>(options.Replays);

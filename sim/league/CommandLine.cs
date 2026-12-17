@@ -43,6 +43,10 @@ public sealed class CommandLine
     public string DumpModel { get; private set; }
     public int DumpDecisions { get; private set; } = 200;
     public int MctsSimulations { get; private set; }
+
+    // 重放记录 → 样本：--samples-from-replay 收一份记录（.json）或一个目录，--samples-out 给输出目录。
+    public string SamplesFromReplay { get; private set; }
+    public string SamplesOut { get; private set; }
     public PolicySettings Settings => new() { Model = Model, Temperature = Temperature, MctsSimulations = MctsSimulations };
 
     public static CommandLine Parse(string[] args)
@@ -86,6 +90,8 @@ public sealed class CommandLine
                 case "--labeler": options.Labeler = Next(); break;
                 case "--samples-dir": options.SamplesDir = Next(); break;
                 case "--sample-seats": options.SampleSeats = Next(); break;
+                case "--samples-from-replay": options.SamplesFromReplay = Next(); break;
+                case "--samples-out": options.SamplesOut = Next(); break;
                 case "--model": options.Model = Next(); break;
                 case "--temperature": options.Temperature = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--mcts-simulations": options.MctsSimulations = int.Parse(Next()); break;

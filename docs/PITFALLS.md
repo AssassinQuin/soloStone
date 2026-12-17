@@ -1306,3 +1306,14 @@ Mac mini with the container. Three environment facts cost time; none is Windows-
   number from the venv's enum (`int(CardSet["<SET>"])` in the container) and pin it in `SET_FALLBACK` with the date
   and source — the enum branch still wins where the package knows the set, so the committed outputs do not move.
   Check: `test_gen_league_facts`, byte-identical `facts/league/wild.json` on the host after the pin.
+
+Check: `test_gen_league_facts`, byte-identical `facts/league/wild.json` on the host after the pin.
+
+## 重放记录 → 样本转换器（2026-12-17，unit B）
+
+- **重演器的重试路不接线就不采样**：`TryRetry`/`TryForcedSummon`/`TryDeckOuts` 被采纳的那一遍试走会在克隆上把步重执行一遍，主循环随即 `continue` 跳过去——采样钩子不接进重试路，被重试救回来的决定一个都采不到（proof 红在「重演明明走到了，样本里没有」）。现在每遍试走把决定收进自己的列表，只有真被采纳（换流成功、局面已对上）的那一遍才发钩子；试错路上那些没被采纳的克隆局面不进样本。Check: `league-replay-samples`。
+- **试走收下的决定要当场把局面克隆住**：试走还会在同一局上接着走后面的步，钩子又是整遍成功之后才发——发的时候原局早就不在决定点上了。收下那一刻 `point with { Game = clone.CloneExact() }`，观察取那一刻的局面。
+- **采样的答案必须在摆观察用的那份合法清单里**：选项任务是每次 `Runner.Legal` 新造的；`FindPick` 原来再生成一遍合法清单来找选中的选择，拿到的是另一批实例，采样按引用在观察的清单里找位次就落空（「not among the engine's legal list」）。答案和观察要同一批实例。
+- **记录的留牌清单没有硬币，留牌匹配取带硬币的那个大的**：记录方写 Keep 时把硬币剥掉（`RecordedGame.AnswerMulligan`），硬币盲排序让「留四张」和「留四张加硬币」对上同一个 wanted、两个选项走出来的局面一样但采样掩码不一样——`MatchKeepTask` 在对上的里面取 Choices 最多的（硬币从不换回去，和 NoRecord 全留一个倾向）。
+- **吻合率 parity 的两边要打它们标的**：`RecordingPolicy` 打的是内层策略的那一手、写的是 label 函数标的答案——贪心内层配「取第一项」的 label 函数，两个文件是两局不同的棋，标签从第一次分歧起就合法地不一样。对拍就把「标的」做成打的（label-as-policy，proof 的 `FirstPolicy`），一局同时出记录和直接样本。
+- **`numbers.py --gauge` 在 macOS 上要 `export COPYFILE_DISABLE=1`**：量具内部自己起 `container.sh`（前置在调用上的赋值传不进去），bsdtar 对带扩展属性的源文件写 `._` 条目，`--fast` 同步每遍都在卷里重造 `._X.cs`（编译 CS2015 二进制文件错）；宿主树上根本没有这些文件，卷里已有的要进容器 `find /cache -name "._*" -delete`。

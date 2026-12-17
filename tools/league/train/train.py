@@ -9,6 +9,7 @@
              只用来量、不学；--extra 是另一批样本（对手座位的），全拿来学。每一轮末在留出的局上量吻合率和 Brier，
              吻合率最高的那一轮存下来：.pt 给训练器，.onnx 给模拟器（NeuralPolicy），.json 是这些数字。
   evaluate   逐个决定比网络挑的和老师标的是不是同一个动作：总体、分阶段；Brier；每个座位的线统计（恩佐斯上场、出剑、激活几次）。
+             样本里有 tag 带 owner-replay 的文件（负责人真实对局转出来的）时，另出「负责人吻合率」一行，只算那些文件的决定。
   parity     同一批局面：模拟器里 ONNX Runtime 算出来的，和这里的 torch、onnxruntime 算出来的对拍。
   winloss    这一轮里野猪术的每一局是怎么赢、怎么输的，按对手的原型分开数（winloss.py）。
 
@@ -265,6 +266,11 @@ def fit(args) -> int:
     return 0
 
 
+def owner_sources(tag: str) -> list[int]:
+    """tag 带 owner-replay 的文件（负责人真实对局转出来的样本）在 load 顺序里的序号；没有就空表。"""
+    return [i for i, part in enumerate(tag.split("; ")) if "owner-replay" in part]
+
+
 def evaluate(args) -> int:
     device = torch.device(args.device)
     s = S.load(sorted(Path(args.samples).glob("*.ls2")), seats=[int(x) for x in args.seats] if args.seats else None)
@@ -273,6 +279,14 @@ def evaluate(args) -> int:
     result = score(model, s, s.row_kinds(), idx, device)
     result["decisions that fit the network"] = len(idx) / s.decisions
     result["line"] = {f"seat {seat}": line_stats(s, seat_games(s, int(seat)), int(seat)) for seat in np.unique(s.seat)}
+    # 负责人真实对局的文件（tag 带 owner-replay，ReplaySamples 转出来的）单独一行吻合率：模型的镜子是负责人，
+    # 不是模拟器里的老师。没有这样的文件就不出这一行。
+    owners = owner_sources(s.tag)
+    if owners:
+        owner_idx = idx[np.isin(s.source[s.game], owners)[idx]]
+        owner = score(model, s, s.row_kinds(), owner_idx, device)
+        result["owner agreement"] = {"agreement": owner["agreement"], "decisions": len(owner_idx)}
+        print(f"负责人吻合率 {owner['agreement']:.3f}（{len(owner_idx)} 个决定）")
     print("RESULT " + json.dumps(result, ensure_ascii=False, indent=1))
     return 0
 
