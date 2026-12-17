@@ -23,12 +23,30 @@
 set -euo pipefail
 
 # 机器识别：GNU timeout 不是每台机器都带（macOS 默认没有 coreutils）。有 timeout 或 gtimeout 就用现成的，
-# 都没有就在本 shell 里定义等价的 timeout（perl 的 alarm 在 exec 之后仍生效）。Git Bash 和 Linux 自带 timeout，不受影响。
+# 都没有就在本 shell 里定义等价的 timeout。Git Bash 和 Linux 自带 timeout，不受影响。
+# 每次容器调用的上限秒数，默认 1500（25 分钟）；CONTAINER_TIMEOUT 环境变量盖它（测试用短值）。
+# 兜底不能用 alarm+exec：alarm 跨过 exec 进了 docker CLI，Go runtime 把 SIGALRM 接住不退（2026-12-17 在
+# 这台 Mac 上实测：上限 3 秒、内里睡 6 秒，实跑 7 秒 exit 0）。改进程组 kill：perl 自成一组（setpgrp），
+# docker 是它的子进程同组；alarm 在 perl 里响，处理函数 SIGKILL 打整组再退 124。
+# 代价：SIGKILL 的是 CLI——`docker run --rm` 的容器本体由 dockerd 收尾，内里卡住的命令会继续跑到自然结束。
+CAP=${CONTAINER_TIMEOUT:-1500}
 if ! command -v timeout >/dev/null 2>&1; then
   if command -v gtimeout >/dev/null 2>&1; then
     timeout() { gtimeout "$@"; }
   else
-    timeout() { local n="$1"; shift; perl -e 'alarm shift @ARGV; exec @ARGV' "$n" "$@"; }
+    timeout() { local n="$1"; shift; perl -e '
+      my $limit = shift @ARGV;
+      my $pid = fork();
+      die "fork: $!" unless defined $pid;
+      if ($pid == 0) { setpgrp(0, 0) or die "setpgrp: $!"; exec(@ARGV) or die "exec: $!"; }
+      # 子进程自成一组再 exec（exec 保留组），docker 连同它的子进程都在那一组里；alarm 在 perl 里响，
+      # KILL 打子进程的组，perl 自己不在其中，活着退 124。
+      $SIG{ALRM} = sub { kill "KILL", -$pid; exit 124 };
+      alarm $limit;
+      waitpid($pid, 0);
+      my $st = $?;
+      exit(($st & 127) ? 128 + ($st & 127) : $st >> 8);
+    ' "$n" "$@"; }
   fi
 fi
 
@@ -154,7 +172,7 @@ EOF
 
 case $MODE in
   tree)
-    timeout 1500 docker run --rm -v "$ROOT_WIN:/src" -v "$CACHE:/cache" -w /src \
+    timeout "$CAP" docker run --rm -v "$ROOT_WIN:/src" -v "$CACHE:/cache" -w /src \
       -e NUGET_PACKAGES=/cache/.nuget/packages "$IMAGE" bash -c "$*"
     ;;
   fast)
@@ -179,7 +197,7 @@ case $MODE in
     ;;
 esac
 if [[ $MODE != tree ]]; then
-  timeout 1500 docker run --rm -i -v "$CACHE:/cache" \
+  timeout "$CAP" docker run --rm -i -v "$CACHE:/cache" \
     -e NUGET_PACKAGES=/cache/.nuget/packages -e SOLOSTONE_DIR="$DIR" -e SOLOSTONE_HEAD="$(git rev-parse HEAD)" \
     "$IMAGE" bash -c "$SYNC"$'\n'"$*" < "$TMP/tree.tar"
 fi
