@@ -219,8 +219,11 @@ public sealed class Observation
         HashSet<string> union = null;
         if (!mulligan && candidates.Count != 0)
         {
+            // 公开的牌按实体去重：打完就进墓地的牌（法术、耗尽的武器、死掉的随从）在打牌历史和墓地里是
+            // 同一个实例，只算一次证据；墓地里没打过的牌（弃牌、烧牌、从牌库销毁）照样公开。
+            HashSet<int> playedEntities = new HashSet<int>(them.PlayHistory.Select(entry => entry.SourceId));
             publicIds = them.PlayHistory.Select(entry => entry.SourceCard?.Id)
-                .Concat(them.GraveyardZone.Select(dead => dead.Card.Id))
+                .Concat(them.GraveyardZone.Where(dead => !playedEntities.Contains(dead.Id)).Select(dead => dead.Card.Id))
                 .Where(id => id != null).ToList();
             union = new HashSet<string>(candidates.SelectMany(entry => entry.CardIds));
         }

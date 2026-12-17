@@ -191,7 +191,7 @@ def line_stats(s: S.Samples, games: np.ndarray, seat: int) -> dict:
 def load_model(path: Path, device) -> Net:
     saved = torch.load(path, map_location=device, weights_only=False)
     model = Net(saved["vocab"], dim=saved["dim"], heads=saved["heads"], layers=saved["layers"],
-                decks=saved.get("decks", 32)).to(device)
+                decks=saved["decks"]).to(device)
     model.load_state_dict(saved["state"])
     return model.eval()
 

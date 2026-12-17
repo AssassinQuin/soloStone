@@ -245,6 +245,7 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
     private readonly int[] _stats = new int[SampleWriter.Stats];
     private Game _game;
     private int _steps;
+    private int _mineArch = -1, _theirArch = -1;   // 这局开始时读定的原型对，Close 时写进块头
 
     public RecordingPolicy(int seat, IPolicy inner, SampleWriter writer,
         Func<Game, Controller, IReadOnlyList<PlayerTask>, (PlayerTask Task, int Phase)> label = null,
@@ -270,6 +271,9 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
         {
             Close();
             _game = game;
+            // 原型对在这局开始时读定、存住：Close 要等下一局的第一个决定才跑，到那时真实接线里
+            // SeatPolicies 的牌表已被下一局覆写，再读就是下一局的一对（2026-12-17 终审发现 2）。
+            (_mineArch, _theirArch) = _archetypes != null ? _archetypes(game, player) : (-1, -1);
             _steps = 0;
             Array.Clear(_stats);
         }
@@ -311,11 +315,9 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
     private void Close()
     {
         if (_game == null || _writer == null) return;
-        Controller seatPlayer = _seat == 1 ? _game.Player1 : _game.Player2;
-        (int mine, int theirs) = _archetypes?.Invoke(_game, seatPlayer) ?? (-1, -1);
         _writer.End(_game.State == State.COMPLETE,
             _game.Player1.PlayState == PlayState.WON ? 1 : _game.Player2.PlayState == PlayState.WON ? 2 : 0, _game.Turn, _steps, _stats,
-            mine, theirs);
+            _mineArch, _theirArch);
         _game = null;
     }
 

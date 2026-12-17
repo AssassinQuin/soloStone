@@ -1294,8 +1294,10 @@ Mac mini with the container. Three environment facts cost time; none is Windows-
   a mount-mode run on a just-edited file, re-read it from the container once (`cat <file> > /dev/null` or a checksum
   comparison); treat a container-side syntax error at a line the host file does not have as a stale read first.
 - **`Controller.Id` is an entity id (2 and 3), not a seat (1 and 2).** The constructor numbers Player1's controller 2
-  and Player2's 3, so indexing an array by `controller.Id - 1` throws `IndexOutOfRangeException` for the whole game.
-  *Rule:* compare against the game's players (`player == game.Player1 ? 1 : 2`) whenever a seat number is needed.
+  and Player2's 3 (`Game.cs`, `new Controller(this, name, playerId, id, tags)`), so indexing an array by
+  `controller.Id - 1` throws `IndexOutOfRangeException` for the whole game. A stale comment in `Runner.Act` claimed 3
+  and 4 until 2026-12-17. *Rule:* the seat is `Controller.PlayerId` (1 and 2) — use it directly, never `Controller.Id`,
+  never an identity comparison against `game.Player1`.
   Check: `league-samples` (the recording seats' archetype pair).
 - **The host's pip `hearthstone` can be older than the container venv's.** This Mac's miniconda has 9.20.2, whose
   `CardSet` lacks `CORE_HIDDEN` and `ESCAPEFROM_VIOLET_HOLD`; `gen_league_facts.py`'s `SET_FALLBACK` covered only `BE`,

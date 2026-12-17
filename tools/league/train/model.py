@@ -53,7 +53,8 @@ class Block(nn.Module):
 
 
 class Net(nn.Module):
-    def __init__(self, vocab: int, width: int = 16, dim: int = 64, heads: int = 4, layers: int = 2, kinds: int = 14, decks: int = 32):
+    def __init__(self, vocab: int, width: int = 16, dim: int = 64, heads: int = 4, layers: int = 2, kinds: int = 14, decks: int = 1):
+        # decks：原型词表大小（候选行的 deck 嵌入）。必须显式给定：它随统计文件变，不吃默值。
         super().__init__()
         self.vocab, self.width, self.dim = vocab, width, dim
         self.card = nn.Embedding(vocab + 1, dim, padding_idx=vocab)   # 序号 vocab 是「没有卡」

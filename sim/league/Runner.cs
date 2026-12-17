@@ -160,7 +160,7 @@ public static class Runner
                 Controller actor = legal[0].Controller;
                 PlayerTask task = (actor == game.Player1 ? policy1 : policy2).Choose(game, actor, legal);
                 if (task == null || !legal.Contains(task)) { stalled = $"the policy named an action that is not legal at step {step}"; break; }
-                // 玩家是几号看 PlayerId：Controller.Id 是实体的号（两个玩家是 3 和 4），2026-12-13 之前的报错里写的都是它。
+                // 玩家是几号看 PlayerId：Controller.Id 是实体的号（Game.cs 构造时定成 2 和 3），2026-12-13 之前的报错里写的都是它。
                 string done = Describe(actor.PlayerId, task, game);     // 做完之后实体的位置就不可靠了，动作要在做之前记
                 doing = done;
                 if (!Act(game, task)) { stalled = $"the engine rejected the chosen action at step {step}: {done}; waiting: {Waiting(game)}"; break; }

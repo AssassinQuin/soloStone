@@ -99,6 +99,7 @@ internal static class SamplesProof
         Check(decisions > 100, $"enough decisions were written to mean something ({decisions})");
         VisitsAnswerRoundtrip();
         OldMagicIsRefused();
+        ArchetypePairTracksItsOwnGame();
         Console.WriteLine($"PASS league samples: every decision of two Boarlock mirror games is written once with its result, the labels are"
             + $" legal indices, keep masks or visit counts, the archetype vocabulary and both seats' archetypes ride along,"
             + $" the same seeds write the same bytes and the file reads the same from disk;"
@@ -142,6 +143,35 @@ internal static class SamplesProof
         }
         tapes.Bytes = streams.Select(stream => stream.ToArray()).ToArray();
         return tapes;
+    }
+
+    // 一局的原型对要在这一局开始时读定：Close 要等下一局的第一个决定才跑，到那时真实接线里 SeatPolicies
+    // 的牌表已经被下一局覆写（终审发现 2 的红测试）。这里用一块局间会换的表仿造那条接线。
+    private static void ArchetypePairTracksItsOwnGame()
+    {
+        var decks = DeckList.AllFromMetaFile(DeckList.FindFile(MetaFile));
+        DeckList boarlockDeck = decks.First(deck => deck.Id == CommandLine.Boarlock);
+        int boarlock = Archetypes.IndexOf("Boarlock"), seedlock = Archetypes.IndexOf("XL Seedlock");
+        var table = new[] { (boarlock, seedlock), (seedlock, boarlock) };
+        int current = 0;
+        var stream = new MemoryStream();
+        var recorder = new RecordingPolicy(1, new GreedyPolicy(1), new SampleWriter(stream, "proof"),
+            null, null, (_, _) => table[current]);
+        for (int seed = 1; seed <= 2; seed++)
+        {
+            GameResult result = Runner.Play(new GameSpec(boarlockDeck, boarlockDeck, seed, seed), recorder, new GreedyPolicy(2), check: true);
+            Check(result.Finished, $"game {seed} finished (turns {result.Turns}, winner {result.Winner})");
+            current = 1;   // 下一局开始前，真实接线已经把牌表换成下一局的
+        }
+        recorder.Dispose();   // 先收尾再取字节：Close 是懒的，最后一局的块在 Dispose 里才落地（Record() 同款次序）
+        byte[] bytes = stream.ToArray();
+        SampleSet set;
+        using (var read = new MemoryStream(bytes)) set = SampleSet.Read(read);
+        Check(set.Games.Count == 2, $"two games were recorded ({set.Games.Count})");
+        Check(set.Games[0].MineArch == table[0].Item1 && set.Games[0].TheirArch == table[0].Item2,
+            $"the first game's block names the pair read when it started ({table[0].Item1}, {table[0].Item2})");
+        Check(set.Games[1].MineArch == table[1].Item1 && set.Games[1].TheirArch == table[1].Item2,
+            $"the second game's block names the pair read when it started ({table[1].Item1}, {table[1].Item2})");
     }
 
     // 数一个策略做决定的次数，按局分开；每开一局先在 perGame 末尾放一个 0。

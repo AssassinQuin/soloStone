@@ -207,14 +207,19 @@ internal static class ObservationProof
         Controller me = game.Player1, them = game.Player2;
         MechanicProof.EndTurn(me);
         MechanicProof.Mana(them, 10);
-        MechanicProof.SetHand(them, Whelp, Jeff, Ogre);
+        MechanicProof.SetHand(them, Whelp, Jeff, Ogre, "CS2_026");
         foreach (string id in new[] { Whelp, Jeff, Ogre }) PlayAndAnswer(game, them, id);
         Check(them.BoardZone.Count == 4, "the three played minions join the setup ogre on their board");
+        // 一张打完就进墓地的法术：打牌历史和墓地里是同一实例，只能算一次证据（终审发现 1）。
+        // 冰霜新星（CS2_026）：三份法师候选都带的经典无目标法术，冻结不影响任何断言。
+        MechanicProof.Mana(them, 10);
+        PlayAndAnswer(game, them, "CS2_026");
+        Check(them.GraveyardZone.Any(dead => dead.Card.Id == "CS2_026"), "the resolved spell went to their graveyard");
         MechanicProof.EndTurn(them);
         var legal = Runner.Legal(game);
         Observation observation = Observation.Build(game, me, legal);
         IReadOnlyList<Archetypes.Entry> candidates = Archetypes.ForClass(them.Hero.Card.Class);
-        var played = new[] { Whelp, Jeff, Ogre };
+        var played = new[] { Whelp, Jeff, Ogre, "CS2_026" };
         var union = new HashSet<string>(candidates.SelectMany(entry => entry.CardIds));
         Check(!union.Contains(Ogre), "the Boulderfist Ogre (CS2_200) is in no Mage candidate list");
         int RowOf(string archetype) => Enumerable.Range(7, Observation.MaxCandidates).First(row => observation.Deck[row] == Archetypes.IndexOf(archetype));
@@ -229,14 +234,14 @@ internal static class ObservationProof
                 $"{entry.Name}: match {observation.Num1(row, 1)}=={match}, exclude {observation.Num1(row, 2)}=={exclude}, unseen {observation.Num1(row, 3)}=={unseen}");
         }
         int exodia = RowOf(ExodiaMage);
-        Check(observation.Num1(exodia, 1) == 2 && observation.Num1(exodia, 2) == 0 && observation.Num1(exodia, 3) == candidates[0].CardIds.Count - 2,
-            "the Exodia row matches its two played cards; the ogre is in no list and counts toward neither match nor exclusion");
+        Check(observation.Num1(exodia, 1) == 3 && observation.Num1(exodia, 2) == 0 && observation.Num1(exodia, 3) == candidates[0].CardIds.Count - 3,
+            "the Exodia row matches its three public cards (two minions plus the resolved spell); the ogre is in no list and counts toward neither match nor exclusion");
         int lpg = RowOf("XL HL Lpg Mage");
         Check(observation.Num1(lpg, 1) >= 1, "XL HL Lpg Mage also runs Zephrys (ULD_003): the played cards discriminate among the candidates");
         // 贝叶斯后验：三行的后验加起来是 10000；没吃排除的原型不掉到先验之下，吃了排除的掉下去。
         double priorSum = candidates.Sum(entry => entry.Share);
         int total = Enumerable.Range(7, Observation.MaxCandidates).Sum(row => observation.Num1(row, 4));
-        Check(total == 10000, "the three candidates' posteriors sum to one (in ten-thousandths): " + total);
+        Check(total >= 9999 && total <= 10001, "the three candidates' posteriors sum to one within a rounding step (in ten-thousandths): " + total);
         for (int i = 0; i < candidates.Count; i++)
         {
             int prior = (int)Math.Round(candidates[i].Share / priorSum * 10000);
@@ -346,8 +351,9 @@ internal static class ObservationProof
             $"{{\"name\":\"Extra {i}\",\"card_class\":\"Warlock\",\"share_class\":0.1,\"card_ids\":[],\"versions\":[]}}")) + "]}");
         try
         {
+            int before = Archetypes.Table.Count;
             Check(Throws(() => Archetypes.Load(path)), "loading a class with more than three archetypes fails at load");
-            Check(Archetypes.Table.Count == 32, "a failed load leaves the previous table in place");
+            Check(Archetypes.Table.Count == before, "a failed load leaves the previous table in place");
         }
         finally { File.Delete(path); }
     }

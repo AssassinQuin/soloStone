@@ -306,7 +306,7 @@ class Learning(LeagueCase):
     def test_the_three_heads_learn_a_made_up_rule(self):
         torch.manual_seed(1)
         s = synthetic(160)
-        model = Net(len(VOCAB), dim=32, heads=2, layers=2)
+        model = Net(len(VOCAB), dim=32, heads=2, layers=2, decks=len(ARCH))   # 合成数据的原型词表和 ARCH 一样大
         optimiser = torch.optim.AdamW(model.parameters(), lr=2e-3)
         weights = torch.ones(8)
         kinds = s.row_kinds()
@@ -329,7 +329,7 @@ class Learning(LeagueCase):
         s.label[:] = 0
         s.actions[:] = 3
         batch = T.Batch(s, s.row_kinds(), np.array([0]), torch.device("cpu"))
-        model = Net(len(VOCAB), dim=16, heads=2, layers=1)
+        model = Net(len(VOCAB), dim=16, heads=2, layers=1, decks=len(ARCH))
         with torch.no_grad():
             for parameter in model.parameters():
                 parameter.zero_()
@@ -420,9 +420,9 @@ class Export(LeagueCase):
 
     def test_parity_passes_on_its_own_dump_and_refuses_a_changed_one(self):
         torch.manual_seed(3)
-        model = Net(len(VOCAB), dim=16, heads=2, layers=2).eval()
+        model = Net(len(VOCAB), dim=16, heads=2, layers=2, decks=1).eval()   # 这个局面没有原型行，词表给 1
         weights = self.tmp_path / "tiny.pt"
-        torch.save({"state": model.state_dict(), "vocab": len(VOCAB), "dim": 16, "heads": 2, "layers": 2}, weights)
+        torch.save({"state": model.state_dict(), "vocab": len(VOCAB), "dim": 16, "heads": 2, "layers": 2, "decks": 1}, weights)
         export(model, self.tmp_path / "tiny.onnx", T.ROWS)
         rng = np.random.default_rng(4)
         lines = []

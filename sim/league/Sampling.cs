@@ -63,9 +63,9 @@ public sealed class SeatPolicies : IDisposable
             seats._recorders[number - 1] = new RecordingPolicy(number, seats._acting[number - 1], new SampleWriter(stream, tag),
                 (game, player, legal) => seats.Label(number, game, player, legal),
                 (game, player, task, stats) => seats.Watch(number, game, player, task, stats),
-                // Controller.Id 是实体号（2、3），不是座位的 1、2：按 Player1 比对出座位。
-                (game, player) => (Archetypes.IndexOf(seats.DeckArchetype(player == game.Player1 ? 1 : 2)),
-                    Archetypes.IndexOf(seats.DeckArchetype(player == game.Player1 ? 2 : 1))));
+                // 座位号就是 Controller.PlayerId（1、2）；Controller.Id 是实体的号（2、3），别拿它当座位。
+                (game, player) => (Archetypes.IndexOf(seats.DeckArchetype(player.PlayerId)),
+                    Archetypes.IndexOf(seats.DeckArchetype(3 - player.PlayerId))));
         }
         return seats;
     }
