@@ -10,7 +10,7 @@ using SabberStoneCore.Model;
 //       [--record-dir DIR] [--replay FILE ...] [--replay-dir DIR] [--replay-report FILE] [--replay-continue] [--cards FILE]
 //       [--first 1|2] [--matrix ID,ID,... --vs ID --shard I/N --out FILE --trace-dir DIR --trace-games N]
 //       [--as-deck ID --as-policy NAME] [--labeler NAME] [--samples-dir DIR [--sample-seats 1|2|deck|both]] [--model FILE] [--temperature T]
-// 策略的名字：greedy、random、line-boarlock（野猪术的线策略，当老师）、neural（要 --model）、mcts（可选 --mcts-simulations）。
+// 策略的名字：greedy、random、line-boarlock（野猪术的线策略，当老师）、neural（要 --model）、mcts（要 --model，可选 --mcts-simulations）。
 // --as-deck 配 --as-policy：拿着这副牌表的座位用这种策略，另一个座位照 --policy / --opponent-policy（矩阵里一副牌表两个座位都会坐到）。
 // --samples-dir：把要记的座位（--sample-seats，默认两个都记）的每个决定写成样本文件，格式见 sim/league/Samples.cs；
 // --log-dir / --trace-dir：一局一个全日志（头带牌表、种子、先手、策略和复跑命令；mcts 座位每个决定一块——各候选的
@@ -153,12 +153,20 @@ if (seats.MctsSeats.Count != 0)
 {
     long dec = seats.MctsSeats.Sum(m => m.Decisions), fb = seats.MctsSeats.Sum(m => m.Fallbacks),
          built = seats.MctsSeats.Sum(m => m.SearchBuilt), visits = seats.MctsSeats.Sum(m => m.SumRootVisits),
-         ms = seats.MctsSeats.Sum(m => m.TotalMs);
+         ms = seats.MctsSeats.Sum(m => m.TotalMs),
+         cloneMs = seats.MctsSeats.Sum(m => m.CloneMs), treeMs = seats.MctsSeats.Sum(m => m.TreeMs),
+         evalMs = seats.MctsSeats.Sum(m => m.EvalMs), voided = seats.MctsSeats.Sum(m => m.VoidSimulations),
+         refused = seats.MctsSeats.Sum(m => m.RefusedLeaves);
     double Rate(long part) => dec == 0 ? 0 : 100.0 * part / dec;
-    Console.WriteLine($"mcts: {dec} searchable decisions, {fb} fell back to the rollout ({Rate(fb):F1}%),"
+    Console.WriteLine($"mcts: {dec} searchable decisions, {fb} fell back to the first legal action ({Rate(fb):F1}%),"
         + $" the tree picked in {built} ({Rate(built):F1}%), root visits {visits} overall"
         + $" ({(dec == 0 ? 0 : (double)visits / dec):F1} of {seats.MctsSeats[0].Simulations} per decision),"
-        + $" {ms} ms total ({(dec == 0 ? 0 : (double)ms / dec):F1} ms per decision)");
+        + $" {ms} ms total ({(dec == 0 ? 0 : (double)ms / dec):F1} ms per decision)"
+        + $"; segments clone {cloneMs} / tree {treeMs} / eval {evalMs} ms; void simulations {voided}; refused leaves {refused}");
+    // 每 1,000 局的墙钟预估：整轮的每局耗时 × 1,000（不是 mcts 自己的耗时）；一局没打就不预估。
+    if (results.Count != 0)
+        Console.WriteLine($"at this rate 1,000 games ≈ {clock.Elapsed.TotalMilliseconds / results.Count * 1000 / 60000:F1} min"
+            + $" (based on {results.Count} games, {results.Count - finished.Count} unfinished)");
 }
 if (seats.Agreement.Judged != 0)
     Console.WriteLine($"teacher agreement: {options.Labeler} picked the same action in {seats.Agreement.Agree} of {seats.Agreement.Judged}"
@@ -168,8 +176,8 @@ foreach (var stalled in results.Where(r => !r.Finished).Take(5))
 return finished.Count == results.Count ? 0 : 1;
 
 // --dump-model：网络策略（--model）打 --games 局，把一号位前 --dump-decisions 个决定的输入（编好的行）和模型的输出
-// （动作行的分数、胜率、换牌的分）一行一个 JSON 写进这个文件，给 tools/league/train/train.py parity 对拍：
-// 同一批局面，C# 这边的 ONNX Runtime 算的要和 torch 算的一样。
+// （动作行的分数、胜率、win_now、lose_soon、换牌的分、belief、route）一行一个 JSON 写进这个文件，
+// 给 tools/league/train/train.py parity 对拍：同一批局面，C# 这边的 ONNX Runtime 算的要和 torch 算的一样。
 static int DumpModel(CommandLine options, string meta)
 {
     var deck1 = DeckList.FromMetaFile(meta, options.Deck);
@@ -177,16 +185,20 @@ static int DumpModel(CommandLine options, string meta)
     var neural = new NeuralPolicy(options.Model, options.Seed * 7919 + 1);
     var lines = new List<string>();
     int taken = 0;
-    neural.OnOutput = (observation, scores, value, keep) =>
+    neural.OnOutput = (observation, result) =>
     {
         if (taken++ >= options.DumpDecisions) return;
-        int at = NeuralPolicy.Rows;   // 模型的 logits 是状态行段加动作段：动作分从状态行数（171）之后取。
+        // logits 与动作一一对应（评估器只给 ActionCount 个）：对拍只取动作段，不再有状态行（171）的偏移。
+        int count = observation.ActionCount;
+        var logits = new float[count];
+        Array.Copy(result.Logits, logits, Math.Min(count, result.Logits.Length));
         lines.Add(JsonSerializer.Serialize(new {
             observation.Card, observation.Card2, observation.Deck, observation.Num, observation.Hand, observation.Mine, observation.Theirs,
             observation.Counts,
-            action_card = observation.ActionCard, action_card2 = observation.ActionCard2, action_num = observation.ActionNum,
+            ActionCard = observation.ActionCard, ActionCard2 = observation.ActionCard2, ActionNum = observation.ActionNum,
             DeckProfiles = neural.LastDeckNum, DeckValid = neural.LastDeckValid,
-            logits = scores[at..(at + observation.ActionCount)], value, keep,
+            logits, value = result.Value, win_now = result.WinNow, lose_soon = result.LoseSoon, keep = result.Keep,
+            belief = result.Belief, route = result.Route,
         }));
     };
     for (int game = 1; game <= options.Games; game++)
@@ -196,7 +208,7 @@ static int DumpModel(CommandLine options, string meta)
             Policies.Create(options.OpponentPolicy ?? options.Policy, seed * 7919 + 2, options.Settings), check: options.Check);
     }
     File.WriteAllLines(options.DumpModel, lines);
-    Console.WriteLine($"dumped {lines.Count} decisions of {neural.Decisions} ({neural.Fallbacks} fell back to greedy) to {options.DumpModel}");
+    Console.WriteLine($"dumped {lines.Count} decisions of {neural.Decisions} ({neural.Fallbacks} fell back to the first legal action) to {options.DumpModel}");
     return 0;
 }
 

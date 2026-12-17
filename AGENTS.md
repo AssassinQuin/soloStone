@@ -11,10 +11,13 @@ learns root visits, the value head learns real outcomes), and the tree search st
 amplifier — the recorded shape is model + search. 野猪术 (Boarlock) is the first deck: its line policy stays as teacher
 and yardstick, and round 0 trains on the Boarlock mirror before the pool opens.
 
-The current round (owner, 2026-12-17) is value-network V2 on the way to that loop: steps 0–2 are done (opponent belief
-in the encoding, sample format 2), step 3 — the search tree in `sim/league/MctsPolicy.cs`, no rollouts, per-decision
-timing — is next; the step table is in
-`docs/superpowers/specs/2026-12-17-value-network-v2-revision-design.md`. The encoding, the network and the evaluator's interface are designed in
+The current round (owner, 2026-12-17) is value-network V2 on the way to that loop: steps 0–3 are done (opponent belief
+in the encoding, sample format 3, then the evaluator interface + the objectified search in `sim/league/Search.cs` —
+no rollouts, policy prior + value truncation — with the pointer-style policy head and the S/M/L sizes). Next are
+steps 4–5 (the sampled-world design, owner's to approve, then its implementation) and step 6 (round-0 sampling);
+the step table is in
+`docs/superpowers/specs/2026-12-17-value-network-v2-revision-design.md` (amended by
+`docs/superpowers/specs/2026-12-17-value-network-evaluator-design.md`). The encoding, the network and the evaluator's interface are designed in
 `docs/superpowers/specs/2026-12-17-value-network-evaluator-design.md` (sample format 3; it lands before any sample is collected). `sim/league` is a small simulator that plays
 deck lists against each other under a greedy, a random, the Boarlock line (`line-boarlock`, a scripted teacher), a
 neural policy or the search policy, and `tools/league/replay_from_log.py` turns the

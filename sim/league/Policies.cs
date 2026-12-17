@@ -15,7 +15,7 @@ public interface IPolicy
     PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal);
 }
 
-/// <summary>建策略时要的额外几样：网络策略要的模型文件和采样温度；MCTS 的模拟次数。别的策略不看。</summary>
+/// <summary>建策略时要的额外几样：网络策略和 mcts 都要的模型文件、网络策略的采样温度；MCTS 的模拟次数。别的策略不看。</summary>
 public sealed class PolicySettings
 {
     public string Model { get; init; }
@@ -27,7 +27,7 @@ public sealed class PolicySettings
 /// <summary>
 /// 按名字建一个策略。命令行和 proof 都从这里建；种子只决定它的随机部分。
 /// greedy、random 是不懂牌的；line-boarlock 是野猪术的线策略（老师）；neural 读一个 ONNX 模型文件，要 <see cref="PolicySettings.Model"/>；
-/// mcts 是第一版蒙特卡洛树搜索（默认 64 次模拟，rollout 用贪心）。
+/// mcts 是「网络先验 + 价值截断」的蒙卡树搜索（默认 64 次模拟，叶子的先验和价值问这个模型），也要 <see cref="PolicySettings.Model"/>。
 /// </summary>
 public static class Policies
 {
@@ -36,10 +36,20 @@ public static class Policies
         "random" => new RandomPolicy(seed),
         "greedy" => new GreedyPolicy(seed),
         "line-boarlock" => new BoarlockLinePolicy(new GreedyPolicy(seed)),
-        "neural" => new NeuralPolicy(settings?.Model, seed, settings?.Temperature ?? 0),
-        "mcts" => new MctsPolicy(seed, simulations: settings?.MctsSimulations > 0 ? settings.MctsSimulations : 64),
+        "neural" => new NeuralPolicy(Model(kind, settings), seed, settings?.Temperature ?? 0),
+        "mcts" => new MctsPolicy(new OnnxEvaluator(Model(kind, settings)), seed,
+            settings?.MctsSimulations > 0 ? settings.MctsSimulations : 64),
         _ => throw new ArgumentException("unknown policy '" + kind + "'; use greedy, random, line-boarlock, neural or mcts", nameof(kind))
     };
+
+    /// <summary>neural 和 mcts 都吃模型文件：没给（--model）就在建策略的地方抛，别等到评估器装载才报。</summary>
+    private static string Model(string kind, PolicySettings settings)
+    {
+        string model = settings?.Model;
+        if (string.IsNullOrEmpty(model))
+            throw new ArgumentException($"the {kind} policy needs a model file (--model)", nameof(settings));
+        return model;
+    }
 }
 
 /// <summary>每次在合法决定里随机挑一个。换牌全留。</summary>

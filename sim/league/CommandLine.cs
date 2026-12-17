@@ -31,7 +31,7 @@ public sealed class CommandLine
     public int TraceGames { get; private set; } = 3;
 
     // 训练那一线：--as-deck 配 --as-policy（拿着这副牌表的座位用这种策略），--labeler（在旁边标答案的老师），
-    // --samples-dir 配 --sample-seats（1、2、deck、both），--policy neural 要的 --model 和 --temperature；
+    // --samples-dir 配 --sample-seats（1、2、deck、both），--policy neural 和 mcts 都要的 --model 和 --temperature；
     // --mcts-simulations 给 mcts 策略用。
     public string AsDeck { get; private set; }
     public string AsPolicy { get; private set; } = "greedy";

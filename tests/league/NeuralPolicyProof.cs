@@ -4,13 +4,16 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-// 网络策略在模拟器这一边的接线（sim/league/NeuralPolicy.cs）：编码怎么摆进格式 3 的输入张量（状态 171 行、动作 512 行、
-// 九份卡组画像 deck_num/deck_valid）、输出怎么读（动作的分数在 171 个状态行之后的那段）、只在动作行里挑、换牌怎么合成一个决定、
-// 不硬答的时候退回贪心并且计数、模型自带的词表和引擎这边的一张一张对（对不上报出第一处不同的位置）、
-// 「没见过的卡」的拒答开关（默认开，关掉照常评估）、同一个模型同一个种子打出来同一局。
-// 用的是 tests/league-tools/data/tiny-policy.onnx（tools/league/train/fixture.py 生成的、没有网络的小模型；格式 3 的 fixture
-// 由主代理重生成，带 card_vocab/arch_vocab 元数据之后这些场景才过）：每个动作行的分数就是动作的种类编号，胜率恒为 0.5，
-// 换牌全留，「没见过的卡」数的是 card 等于 -2 的行（恒为 0，所以拒答分支在 fixture 上只会走到通过的那一边；
+// 网络策略在模拟器这一边的接线（sim/league/NeuralPolicy.cs 走 sim/league/Evaluator.cs 的 OnnxEvaluator）：
+// 13 个输入怎么按格式 3 打包（状态 171 行、动作 512 行、九份卡组画像 deck_num/deck_valid）、8 个输出怎么读
+// （logits 与动作张量对齐、只读前 ActionCount 个，value/win_now/lose_soon/keep/belief/route/unseen 各归各）、
+// 只在动作行里挑、换牌怎么合成一个决定（合不出先退「全留」）、不硬答的时候退回合法清单的第一项并且计数、
+// 模型自带的词表和引擎这边的一张一张对（对不上报出第一处不同的位置）、「没见过的卡」的拒答开关（默认开，
+// 关掉照常评估）、同一个模型同一个种子打出来同一局、一批一次推理和逐条推理是同一个数。
+// 用的是 tests/league-tools/data/tiny-policy.onnx（tools/league/train/fixture.py 生成的、没有网络的小模型；
+// 8 输出的 fixture 由主代理重生成，重生成之前这里跑不绿——预期）：每个动作行的分数就是动作的种类编号，
+// value/win_now/lose_soon 随状态在 0.5 附近微变，换牌全留（keep = 手牌行的 valid 加一），belief 是 deck_valid
+// 的归一化，「没见过的卡」数的是 card 等于 -2 的行（恒为 0，所以拒答分支在 fixture 上只会走到通过的那一边；
 // unseen>0 的退回由对拍轮的真模型验证）。真模型和训练器那边的对拍是另一件事（tools/league/train/parity.py）。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class NeuralPolicyProof
@@ -49,13 +52,15 @@ internal static class NeuralPolicyProof
         TooManyActionsAreTruncated(model);
         RepeatGuard(model);
         UnseenSwitch(model, boarlock, other);
+        BatchEqualsSingle(model, boarlock, other);
         Check(decisions > 60, $"the neural policy decided often enough to mean something ({decisions})");
         Console.WriteLine($"PASS league neural policy: the inputs are packed in the format 3 tensors (171 state rows, 512 action rows,"
-            + $" nine deck profiles) and the outputs are read so that only action rows are picked, a mulligan becomes one keep decision,"
+            + $" nine deck profiles) through the evaluator and the eight outputs are read so that only action rows are picked, a mulligan becomes one keep decision,"
             + $" a missing model is refused, the model's vocabulary is checked against the engine's and a mismatch names the first differing position,"
             + $" more legal actions than the cap are truncated and counted, not refused,"
             + $" an action the model keeps picking is taken away after {NeuralPolicy.RepeatLimit} times in a turn,"
-            + $" and the same model with the same seeds plays the same games whether or not unseen cards are refused;"
+            + $" the same model with the same seeds plays the same games whether or not unseen cards are refused,"
+            + $" and one batched evaluation equals the decisions evaluated one at a time;"
             + $" {decisions} decisions, {fallbacks} fallbacks, {unfinished} of 3 games not finished");
     }
 
@@ -71,7 +76,7 @@ internal static class NeuralPolicyProof
         Check(refused, "a model file that is not there is refused when it is created");
     }
 
-    // 词表核对（NeuralPolicy.CheckVocabulary，Session 装载时拿模型的元数据调的就是它）：两边全对不抛；
+    // 词表核对（OnnxEvaluator.CheckVocabulary，Session 装载时拿模型的元数据调的就是它）：两边全对不抛；
     // 差一张抛 InvalidOperationException，消息含 card vocab differs at / arch vocab differs at、位置和两边各是什么；
     // 一方到头了在共同长度那里报；空词表（旧模型没有元数据）在 0 处报。
     private static void VocabularyCheck()
@@ -80,31 +85,31 @@ internal static class NeuralPolicyProof
         string[] archs = Archetypes.Table.Select(entry => entry.Name).ToArray();
         Check(cards.Length > 0 && archs.Length > 0, "both vocabularies are there to compare against");
         string passed = null;
-        try { NeuralPolicy.CheckVocabulary(cards, archs); }
+        try { OnnxEvaluator.CheckVocabulary(cards, archs); }
         catch (Exception error) { passed = error.Message; }
         Check(passed == null, "the engine's own vocabularies pass the check" + (passed == null ? "" : " (" + passed + ")"));
         int at = cards.Length / 2;
         string[] wrong = (string[])cards.Clone();
         wrong[at] = "PROOF_NOT_A_CARD";
-        string cardError = ThrowsMessage(() => NeuralPolicy.CheckVocabulary(wrong, archs));
+        string cardError = ThrowsMessage(() => OnnxEvaluator.CheckVocabulary(wrong, archs));
         Check(cardError != null && cardError.Contains($"card vocab differs at {at}") && cardError.Contains("PROOF_NOT_A_CARD") && cardError.Contains(cards[at]),
             $"a differing card is reported at its position {at} with both sides named ({cardError})");
         string[] shorter = cards.Take(cards.Length - 1).ToArray();
-        string lengthError = ThrowsMessage(() => NeuralPolicy.CheckVocabulary(shorter, archs));
+        string lengthError = ThrowsMessage(() => OnnxEvaluator.CheckVocabulary(shorter, archs));
         Check(lengthError != null && lengthError.Contains($"card vocab differs at {cards.Length - 1}") && lengthError.Contains(cards.Length.ToString()),
             $"a shorter card vocabulary is reported where the model's list ends ({lengthError})");
         string[] wrongArch = (string[])archs.Clone();
         wrongArch[0] = "Not An Archetype";
-        string archError = ThrowsMessage(() => NeuralPolicy.CheckVocabulary(cards, wrongArch));
+        string archError = ThrowsMessage(() => OnnxEvaluator.CheckVocabulary(cards, wrongArch));
         Check(archError != null && archError.Contains("arch vocab differs at 0") && archError.Contains("Not An Archetype") && archError.Contains(archs[0]),
             $"a differing archetype is reported at its position with both sides named ({archError})");
-        string emptyError = ThrowsMessage(() => NeuralPolicy.CheckVocabulary(Array.Empty<string>(), Array.Empty<string>()));
+        string emptyError = ThrowsMessage(() => OnnxEvaluator.CheckVocabulary(Array.Empty<string>(), Array.Empty<string>()));
         Check(emptyError != null && emptyError.Contains("card vocab differs at 0"),
             $"a model without vocabulary metadata (an old file) is refused at the first card ({emptyError})");
     }
 
     // 同一个小模型、同样的种子，两个策略实例各打一遍三局：每局的结果一样。顺便检查接线：挑的总是种类编号最大的动作，
-    // 换牌全留，胜率读得到，没有退回贪心。Session 装载时核对元数据的词表，这里用的是重生成后带元数据的 fixture。
+    // 换牌全留，胜率读得到，没有退回。Session 装载时核对元数据的词表，这里用的是重生成后带元数据的 fixture。
     private static (int Decisions, int Fallbacks, int Unfinished) SameModelPlaysTheSameGame(DeckList boarlock, DeckList other, string model)
     {
         int decisions = 0, fallbacks = 0, unfinished = 0;
@@ -136,11 +141,11 @@ internal static class NeuralPolicyProof
         Check(task is EndTurnTask && many.Contains(task), "more legal actions than the cap are answered with one of the packed actions");
         Check(!policy.LastWasFallback && policy.Fallbacks == 0, "a truncated action list is not a fallback");
         Check((policy.LastOverflowReasons & ObservationOverflow.ActionLimit) != 0, "the truncation is counted as a diagnostic");
-        Check(policy.LastValue == 0.5f, "a truncated decision still reports the model's value");
+        Check(policy.LastValue > 0f && policy.LastValue < 1f, "a truncated decision still reports the model's value (" + policy.LastValue + ")");
     }
 
     // 护栏：同一个回合里，一种动作挑够了 RepeatLimit 次就不再给它挑，换另一种；只剩这一种（挂着的选择）时照原样给；换一局重新数。
-    // 两个动作都只是拿来挑，不做。
+    // 两个动作都只是拿来挑，不做。拿和记走 RepeatGuard（NeuralPolicy 只把 RepeatLimit 这个数字递给它）。
     private static void RepeatGuard(string model)
     {
         var game = LeagueCardsProof.NewGame(true, "CS2_200");
@@ -165,7 +170,7 @@ internal static class NeuralPolicyProof
 
     // 「没见过的卡」的拒答开关：默认开着；关掉照常评估。fixture 的 unseen 数的是 card 等于 -2 的行、恒为 0，
     // 所以开关在两个位置上打的都是同一局：这里钉住的是开关存在、默认开、关掉不改变评估；
-    // unseen>0 退回贪心并计数的那条分支由对拍轮的真模型走（fixture 不造它）。
+    // unseen>0 退回第一项并计数的那条分支由对拍轮的真模型走（fixture 不造它）。
     private static void UnseenSwitch(string model, DeckList boarlock, DeckList other)
     {
         Check(NeuralPolicy.RefuseUnseenCards, "refusing unseen cards is the default");
@@ -186,6 +191,69 @@ internal static class NeuralPolicyProof
             "the switch does not change the same-seed game while the model never reports an unseen card");
     }
 
+    // 一批一次推理和逐条推理是同一个数：一局里收 8 个不同的局面（OnOutput 把观察和它当时的结果一起存下来），
+    // 两个途径各评一遍——一条一个 Evaluate、8 个一次 Evaluate——每个输出（logits 前 count 个、value、win_now、
+    // lose_soon、keep、belief、route、unseen）和策略当时拿到的比，最大差不超过 1e-5。
+    private static void BatchEqualsSingle(string model, DeckList boarlock, DeckList other)
+    {
+        var saved = new List<(Observation Observation, EvaluatorResult Result)>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int seed = 5; seed <= 9 && saved.Count < 8; seed++)
+        {
+            var policy = new NeuralPolicy(model, seed);
+            policy.OnOutput = (observation, result) =>
+            {
+                if (seen.Add(Convert.ToBase64String(observation.Bytes()))) saved.Add((observation, result));
+            };
+            Runner.Play(new GameSpec(boarlock, other, seed, seed % 2 + 1), policy, new GreedyPolicy(seed * 3 + 1), check: true);
+        }
+        Check(saved.Count >= 8, $"the games produced enough distinct decisions to compare ({saved.Count})");
+        var taken = saved.Take(8).ToArray();
+        using var evaluator = new OnnxEvaluator(model);
+        for (int i = 0; i < taken.Length; i++)
+        {
+            EvaluatorResult single = evaluator.Evaluate(new[] { taken[i].Observation })[0];
+            SameOutputs(taken[i].Result, single, $"decision {i} re-evaluated one at a time");
+        }
+        EvaluatorResult[] batched = evaluator.Evaluate(taken.Select(entry => entry.Observation).ToArray());
+        Check(batched.Length == taken.Length, "the batch returns one result per observation");
+        for (int i = 0; i < taken.Length; i++)
+            SameOutputs(taken[i].Result, batched[i], $"decision {i} of the batch");
+    }
+
+    // 两份结果的每个输出都一样：logits 前面那截、三个状态值、三个向量的每一格、unseen。
+    private static void SameOutputs(EvaluatorResult expected, EvaluatorResult actual, string what)
+    {
+        Check(expected.Logits.Length == actual.Logits.Length,
+            what + ": the logits have the same length (" + expected.Logits.Length + " against " + actual.Logits.Length + ")");
+        Check(Worst(expected.Logits, actual.Logits) <= 1e-5f,
+            what + ": the logits agree within 1e-5 (worst " + Worst(expected.Logits, actual.Logits) + ")");
+        Check(Math.Abs(expected.Value - actual.Value) <= 1e-5f,
+            what + ": the value agrees within 1e-5 (" + expected.Value + " against " + actual.Value + ")");
+        Check(Math.Abs(expected.WinNow - actual.WinNow) <= 1e-5f,
+            what + ": win_now agrees within 1e-5 (" + expected.WinNow + " against " + actual.WinNow + ")");
+        Check(Math.Abs(expected.LoseSoon - actual.LoseSoon) <= 1e-5f,
+            what + ": lose_soon agrees within 1e-5 (" + expected.LoseSoon + " against " + actual.LoseSoon + ")");
+        Check(expected.Keep.Length == Observation.MaxHand && actual.Keep.Length == Observation.MaxHand,
+            what + ": keep has ten entries (" + expected.Keep.Length + " against " + actual.Keep.Length + ")");
+        Check(Worst(expected.Keep, actual.Keep) <= 1e-5f, what + ": keep agrees within 1e-5 (worst " + Worst(expected.Keep, actual.Keep) + ")");
+        Check(expected.Belief.Length == Observation.MaxCandidates && actual.Belief.Length == Observation.MaxCandidates,
+            what + ": belief has eight entries (" + expected.Belief.Length + " against " + actual.Belief.Length + ")");
+        Check(Worst(expected.Belief, actual.Belief) <= 1e-5f, what + ": belief agrees within 1e-5 (worst " + Worst(expected.Belief, actual.Belief) + ")");
+        Check(expected.Route.Length == Observation.MaxCandidates && actual.Route.Length == Observation.MaxCandidates,
+            what + ": route has eight entries (" + expected.Route.Length + " against " + actual.Route.Length + ")");
+        Check(Worst(expected.Route, actual.Route) <= 1e-5f, what + ": route agrees within 1e-5 (worst " + Worst(expected.Route, actual.Route) + ")");
+        Check(expected.Unseen == actual.Unseen,
+            what + ": the unseen count agrees (" + expected.Unseen + " against " + actual.Unseen + ")");
+    }
+
+    private static float Worst(float[] expected, float[] actual)
+    {
+        float worst = 0;
+        for (int i = 0; i < expected.Length; i++) worst = Math.Max(worst, Math.Abs(expected[i] - actual[i]));
+        return worst;
+    }
+
     private sealed class Checking : IPolicy
     {
         private readonly NeuralPolicy _inner;
@@ -196,7 +264,7 @@ internal static class NeuralPolicyProof
         {
             PlayerTask task = _inner.Choose(game, player, legal);
             Check(task != null && legal.Contains(task), "the neural policy names a legal action");
-            Check(_inner.LastValue == 0.5f, "the model's value reaches the policy (" + _inner.LastValue + ")");
+            Check(_inner.LastValue > 0f && _inner.LastValue < 1f, "the model's value reaches the policy (" + _inner.LastValue + ")");
             if (player.Choice?.ChoiceType == ChoiceType.MULLIGAN)
             {
                 Observation observation = Observation.Build(game, player, legal);

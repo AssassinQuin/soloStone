@@ -920,6 +920,11 @@ these kinds.
 - One build at a time. `dev-sync: waiting for another dev.sh call to finish` is normal: the lock is host-wide. Three
   concurrent builds once wedged Docker on this 16 GB machine. Run a long command in the background and wait for its
   notification; do not poll and do not start a second one.
+- **A container call dies at 25 minutes (2026-12-18).** `container.sh` wraps every command in a wall-clock cap,
+  default 1,500 s (exit 124, often with the output lost because the `| tail` never flushes). The L/64 timing run
+  (about 61 minutes) hit it twice before the cause was found. *Rule:* a call expected to run past 25 minutes gets
+  `CONTAINER_TIMEOUT=<seconds>` on the call, and its output streams to a file without a `tail` pipe so partial
+  output survives.
 - The full league proof suite takes about 23 seconds when the lock is free. While iterating, name one proof:
   `dotnet run -c Release --project tests/league/LeagueProof.csproj -- --<name>-only`.
 - Python runs as `python -I -B`. Printing Chinese in this console raises `UnicodeEncodeError` unless the script calls

@@ -4,19 +4,25 @@
   python -I -B tools/train_league.py evaluate --model <模型.pt> --samples <目录>
   python -I -B tools/train_league.py parity --model <模型.pt> --dump <模拟器 --dump-model 写的文件>
   python -I -B tools/train_league.py winloss --run <一轮的目录> --seed <起始种子>
+  python -I -B tools/train_league.py bench --sizes S,M,L --card-vocab <文件> --arch-vocab <文件> --out <目录> [--device cpu] [--batch 32,64] [--runs 200]
 
   fit        策略头学老师的答案，价值头学这一局的输赢，换牌头学老师留哪几张。--samples 里每第 n 局留出（--holdout），
              只用来量、不学；--extra 是另一批样本（对手座位的），全拿来学。每一轮末在留出的局上量吻合率和 Brier，
-             吻合率最高的那一轮存下来：.pt 给训练器（卡牌身份嵌按卡牌 ID 存，原型嵌按原型名存），.onnx 给模拟器
-             （NeuralPolicy，词表写在它的元数据里），.json 是这些数字。
+             吻合率最高的那一轮存下来：.pt 给训练器（卡牌身份嵌按卡牌 ID 存，原型嵌按原型名存），.onnx 给模拟器的
+             评估器（词表写在它的元数据里），.json 是这些数字。
   evaluate   逐个决定比网络挑的和老师标的是不是同一个动作：总体、分阶段；Brier；每个座位的线统计（恩佐斯上场、出剑、激活几次）。
              样本里有 tag 带 owner-replay 的文件（负责人真实对局转出来的）时，另出「负责人吻合率」一行，只算那些文件的决定。
   parity     同一批局面：模拟器里 ONNX Runtime 算出来的，和这里的 torch、onnxruntime 算出来的对拍。
   winloss    这一轮里野猪术的每一局是怎么赢、怎么输的，按对手的原型分开数（winloss.py）。
+  bench      每档规模（SIZES 的 (宽, 层数, 头数)）一个未训练的模型（torch.manual_seed(0)），export 出 ONNX，onnxruntime
+             单线程（IntraOpNumThreads=1）量一次推理的耗时：单条（批 1）和批 32 / 64 的平均每条，预热 10 次、量 --runs 次
+             取中位和均值；量的是 171 行的满形状。不读样本文件。
 
-答案里的下标是合法清单里的下标，也就是动作块里的第几个动作：打分和交叉熵都按动作块算；模型把动作行拼在 171 行
-状态之后（动作从第 171 个位置起）。检查点按 ID 对齐：装载时给了现在的卡牌词表（样本文件或 ONNX 元数据里的），
-两边都有的行照搬，新卡是小初值行、seen 是 0，检查点有而新词表没有的卡行留在 model.carried 里。
+答案里的下标是合法清单里的下标，也就是动作块里的第几个动作：logits 与动作张量一一对齐，打分和交叉熵都直接按这个
+下标 gather（动作行拼在 171 行状态之后、答案加 171 的旧写法随指针网络删掉了）。第 3 步只学 policy、keep、value
+三头；win_now、lose_soon、belief、route 的标签第 7 步才接，损失里不出现。检查点按 ID 对齐：装载时给了现在的卡牌
+词表（样本文件或 ONNX 元数据里的），两边都有的行照搬，新卡是小初值行、seen 是 0，检查点有而新词表没有的卡行留在
+model.carried 里。指针网络之前的检查点（没有 route_classes）装载时就报错，不会错着读。
 torch 和 onnxruntime 不在系统 Python 里，用训练用的虚拟环境。
 """
 from __future__ import annotations
@@ -38,7 +44,7 @@ import torch.nn.functional as F
 from . import samples as S
 from . import winloss
 from . import model as M
-from .model import INPUTS, OUTPUTS, HAND_ROWS, HAND_OFFSET, Net, export
+from .model import INPUTS, OUTPUTS, HAND_ROWS, Net, export
 
 STATE_ROWS = S.MAX_ROWS          # Observation.MaxRows：状态行补空到这个数
 ACTION_ROWS = S.MAX_ACTIONS      # Observation.MaxActions：动作行补空到这个数
@@ -47,7 +53,7 @@ if (M.STATE_ROWS, M.ACTION_ROWS, M.HAND_OFFSET, M.DECK_SLOTS, M.CANDIDATE_START)
     raise RuntimeError("model.py and samples.py disagree on the row layout")
 PHASES = {2: "ordinary", 3: "discard", 4: "feed", 5: "setup", 6: "loop"}
 DEFAULT_WEIGHTS = {1: 1.0, 2: 1.0, 3: 2.0, 4: 2.0, 5: 2.0, 6: 2.0}
-HEADS = ("label", "phase", "mulligan", "hand", "outcome", "has_outcome", "start")
+HEADS = ("label", "phase", "mulligan", "hand", "outcome", "has_outcome")
 
 
 def deck_profiles(mine: np.ndarray, candidate_decks, arch_profiles: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -65,9 +71,9 @@ def deck_profiles(mine: np.ndarray, candidate_decks, arch_profiles: np.ndarray) 
 
 class Batch:
     """一批决定：状态行补到 STATE_ROWS、动作行补到 ACTION_ROWS、卡组画像 9 份，已经送到设备上。
-    start 是每个决定的动作段在整个序列里的起点：状态行总是补满 STATE_ROWS 行，所以恒为 STATE_ROWS，
-    答案（合法清单里的下标）从这里数起。valid 照模拟器的摆法：候选行没有原型（deck 是 -1）时也是 0，
-    网络不读那一行。"""
+    logits 与动作张量一一对齐，答案（合法清单里的下标）就是动作块里的下标，不再有状态 171 行的偏移；
+    action_mask 就是动作段的 is_action，策略的损失在它上面对不上就掩掉。valid 照模拟器的摆法：
+    候选行没有原型（deck 是 -1）时也是 0，网络不读那一行。"""
 
     def __init__(self, s: S.Samples, kinds: np.ndarray, idx: np.ndarray, device):
         size = len(idx)
@@ -118,12 +124,9 @@ class Batch:
         self.hand = torch.from_numpy(s.hand[idx].astype(np.int64))
         self.outcome = torch.from_numpy(np.nan_to_num(outcome, nan=0.0))
         self.has_outcome = torch.from_numpy(np.isfinite(outcome))
-        self.start = torch.full((size,), STATE_ROWS, dtype=torch.int64)
-        # is_action 的整序列版（状态 171 行是 0，动作 512 行照摆）：策略的损失在它上面对不上就掩掉。
-        padded = np.zeros((size, STATE_ROWS), dtype=np.float32)
-        self.action_mask = torch.from_numpy(np.concatenate([padded, action], axis=1))
         self.tensors = {key: value.to(device) for key, value in self.tensors.items()}
-        self.action_mask = self.action_mask.to(device)
+        # 策略的掩码就是动作段的 is_action：logits 与动作行一一对齐，不再拼状态 171 行。
+        self.action_mask = self.tensors["is_action"]
         for name in HEADS:
             setattr(self, name, getattr(self, name).to(device))
 
@@ -151,11 +154,12 @@ def training_cards(s: S.Samples, idx: np.ndarray) -> torch.Tensor:
 
 
 def loss_of(model: Net, batch: Batch, weights: torch.Tensor) -> tuple[torch.Tensor, dict]:
-    logits, value, keep, _ = model(**batch.tensors)
+    # 第 3 步只学 policy、keep、value 三头：win_now、lose_soon、belief、route 的标签第 7 步才接，损失里不出现。
+    logits, value, _, _, keep, _, _, _ = model(**batch.tensors)
     labelled = batch.label >= 0
     plain = labelled & (batch.mulligan == 0)
     scores = F.log_softmax(logits.masked_fill(batch.action_mask == 0, -1.0e9), dim=1)
-    chosen = scores.gather(1, (batch.start + batch.label.clamp(min=0)).unsqueeze(1)).squeeze(1)
+    chosen = scores.gather(1, batch.label.clamp(min=0).long().unsqueeze(1)).squeeze(1)   # 答案就是动作块里的下标（label 列是 int32，gather 要 int64）
     w = weights[batch.phase] * plain
     policy = (-chosen * w).sum() / w.sum().clamp(min=1)
     rows = torch.arange(HAND_ROWS, device=keep.device)
@@ -176,8 +180,8 @@ def score(model: Net, s: S.Samples, kinds: np.ndarray, idx: np.ndarray, device, 
     keep_hit = keep_total = keep_cards = keep_cards_total = 0
     brier = count = 0.0
     for part in iterate(s, kinds, idx, batch, device):
-        logits, value, keep, _ = model(**part.tensors)
-        picked = logits.argmax(1) - part.start
+        logits, value, _, _, keep, _, _, _ = model(**part.tensors)
+        picked = logits.argmax(1)                    # logits 与动作行一一对齐：argmax 就是动作块里的下标
         same = (picked == part.label) & (part.label >= 0)
         plain = (part.mulligan == 0) & (part.label >= 0)
         for phase in PHASES:
@@ -238,14 +242,17 @@ def line_stats(s: S.Samples, games: np.ndarray, seat: int) -> dict:
 def load_model(path: Path, device, card_ids=None, arch_names=None) -> Net:
     """读检查点。card_ids / arch_names 给了就按卡牌 ID、按原型名对齐：两边都有的行照搬，新卡和原型是网络自己的
     小初值行（seen 是 0），检查点有而新词表没有的卡行留在 model.carried、原型行留在 model.carried_arch 里。
-    不给就按存盘时的词表原样读。"""
+    不给就按存盘时的词表原样读。指针网络之前的检查点（没有 route_classes）在这里就报错，不会错着读。"""
     saved = torch.load(path, map_location=device, weights_only=False)
     saved_ids = saved.get("card_ids")
     if saved_ids is None:
         raise ValueError(f"{path}: the checkpoint carries no card IDs (it was saved before format 3); it cannot be loaded by ID")
+    if "route_classes" not in saved:
+        raise ValueError(f"{path}: the checkpoint has no route_classes (it predates the pointer network and cannot be loaded)")
     saved_arch = saved.get("arch_names")
+    # kinds 不再存进检查点：种类嵌入的行数是模型自己的常数（18），fit 和装载都吃 Net 的默认值。
     sizes = dict(dim=saved["dim"], heads=saved["heads"], layers=saved["layers"],
-                 kinds=saved.get("kinds", S.KINDS), profiles=saved.get("profiles", S.PROFILE_LEN))
+                 profiles=saved.get("profiles", S.PROFILE_LEN), route_classes=saved["route_classes"])
     if card_ids is None:
         if arch_names is not None and saved_arch is not None and list(arch_names) != list(saved_arch):
             raise ValueError(f"{path}: the archetype names differ from the checkpoint's and no card vocabulary was given to align by")
@@ -350,7 +357,8 @@ def fit(args) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     # 检查点按 ID 存：card_ids 是卡牌身份嵌入和 seen 的行次序，arch_names 是原型嵌入的行次序（存成 ID→行、名字→行）。
     torch.save({"state": model.state_dict(), "card_ids": list(s.vocab), "arch_names": list(s.arch_names),
-                "vocab": len(s.vocab), "decks": max(1, len(s.arch_names)), "kinds": S.KINDS, "profiles": S.PROFILE_LEN,
+                "vocab": len(s.vocab), "decks": max(1, len(s.arch_names)), "profiles": S.PROFILE_LEN,
+                "route_classes": M.ROUTE_CLASSES,
                 "dim": args.dim, "heads": args.heads, "layers": args.layers}, out.with_suffix(".pt"))
     export(model, out, card_vocab=s.vocab, arch_vocab=s.arch_names)
     summary = {"model": str(out), "samples": str(args.samples), "extra": args.extra, "best epoch": best_epoch, "epochs": args.epochs,
@@ -388,11 +396,12 @@ def evaluate(args) -> int:
 
 
 def parity(args) -> int:
-    """模拟器的输出对 torch 和 onnxruntime：逐个决定比动作段的分、胜率、换牌的分。
-    模拟器那边一行一个 JSON，键是 C# 的写法：Card、Card2、Deck、Num、Hand、Mine、Theirs、Counts 是状态行，
-    action_card、action_card2、action_num 是动作张量（动作数 = action_card 的长度；两个 num 都是每行 16 个数挨着），
-    logits 是动作段的分（长度 = 动作数，不是全长 683）、value、keep。卡组画像不在 dump 里：torch 这一侧按全 0 补
-    deck_num / deck_valid（C# 那一侧喂给模型的也得是全 0 的这两张，两边才吃的是同一个输入）。"""
+    """模拟器的输出对 torch 和 onnxruntime：逐个决定比每一个输出。
+    模拟器那边一行一个 JSON（--dump-model 写的），键是 C# 的写法：Card、Card2、Deck、Num、Hand、Mine、Theirs、
+    Counts 是状态行，ActionCard、ActionCard2、ActionNum 是动作张量（动作数 = ActionCard 的长度；两个 num 都是
+    每行 16 个数挨着），DeckProfiles、DeckValid 是卡组画像；模型输出 logits 是动作段的分（长度 = 动作数，
+    与动作行一一对齐，不再有 171 偏移）、value、win_now、lose_soon、keep、belief、route。unseen 不在 dump 里：
+    它只在 onnxruntime 对 torch 这一步比。"""
     import onnxruntime
 
     device = torch.device(args.device)
@@ -409,7 +418,7 @@ def parity(args) -> int:
             continue
         record = json.loads(line)
         hand, mine, theirs, counts = (record[key] for key in ("Hand", "Mine", "Theirs", "Counts"))
-        actions = len(record["action_card"])
+        actions = len(record["ActionCard"])
         n = S.FIXED_ROWS + S.ACTIVATION_ROWS + hand + mine + theirs + counts
         if len(record["Card"]) != n:
             raise ValueError(f"the record holds {len(record['Card'])} state rows, its head says {n}")
@@ -430,12 +439,12 @@ def parity(args) -> int:
         valid[0, :n] = 1
         valid[0, :n][(kind[0, :n] == S.CANDIDATE_KIND) & (deck[0, :n] < 0)] = 0
         if actions:
-            a_card[0, :actions] = record["action_card"]
-            a_card2[0, :actions] = record["action_card2"]
-            a_num[0, :actions] = np.array(record["action_num"], dtype=np.float32).reshape(actions, S.WIDTH)
+            a_card[0, :actions] = record["ActionCard"]
+            a_card2[0, :actions] = record["ActionCard2"]
+            a_num[0, :actions] = np.array(record["ActionNum"], dtype=np.float32).reshape(actions, S.WIDTH)
             a_valid[0, :actions] = 1
             action[0, :actions] = 1
-        # 卡组画像不在 dump 里：torch 这一侧按全 0 补（和 C# 那一侧的空摆法一致）。dump 里给了就用给的。
+        # 卡组画像 dump 里带着；万一缺了按全 0 补（C# 那一侧喂的也得是同一份，两边才吃的是同一个输入）。
         deck_num = np.array(record.get("DeckProfiles", np.zeros((9, S.PROFILE_LEN))), dtype=np.float32).reshape(1, 9, S.PROFILE_LEN)
         deck_valid = np.array(record.get("DeckValid", np.zeros(9)), dtype=np.float32).reshape(1, 9)
         arrays = dict(card=card, card2=card2, deck=deck, num=num, kind=kind, valid=valid,
@@ -443,24 +452,125 @@ def parity(args) -> int:
                       deck_num=deck_num, deck_valid=deck_valid)
         tensors = {key: torch.from_numpy(value) for key, value in arrays.items()}
         with torch.no_grad():
-            logits, value, keep, unseen = model(**tensors)
+            logits, value, win_now, lose_soon, keep, belief, route, unseen = model(**tensors)
         ort = session.run(list(OUTPUTS), dict(zip(INPUTS, (card, card2, deck, num, kind, valid, a_card, a_card2,
                                                            a_num, a_valid, action, deck_num, deck_valid))))
         torch_logits, torch_keep = logits.numpy()[0], keep.numpy()[0]
         held = min(hand, HAND_ROWS)                 # 换牌的分只有手牌那几行有意义
         if actions:
             worst["logits torch against the simulator"] = max(worst["logits torch against the simulator"],
-                                                              float(np.abs(torch_logits[STATE_ROWS:STATE_ROWS + actions] - record["logits"]).max()))
+                                                              float(np.abs(torch_logits[:actions] - record["logits"]).max()))
         worst["value torch against the simulator"] = max(worst["value torch against the simulator"], abs(float(value) - record["value"]))
+        worst["win now torch against the simulator"] = max(worst["win now torch against the simulator"], abs(float(win_now) - record["win_now"]))
+        worst["lose soon torch against the simulator"] = max(worst["lose soon torch against the simulator"], abs(float(lose_soon) - record["lose_soon"]))
         worst["keep torch against the simulator"] = max(worst["keep torch against the simulator"], float(np.abs(torch_keep[:held] - record["keep"][:held]).max()) if held else 0.0)
+        worst["belief torch against the simulator"] = max(worst["belief torch against the simulator"],
+                                                          float(np.abs(belief.numpy()[0] - np.asarray(record["belief"], dtype=np.float32)).max()))
+        worst["route torch against the simulator"] = max(worst["route torch against the simulator"],
+                                                         float(np.abs(route.numpy()[0] - np.asarray(record["route"], dtype=np.float32)).max()))
         worst["logits onnx against torch"] = max(worst["logits onnx against torch"], float(np.abs(ort[0][0] - torch_logits).max()))
         worst["value onnx against torch"] = max(worst["value onnx against torch"], abs(float(ort[1][0]) - float(value)))
-        worst["keep onnx against torch"] = max(worst["keep onnx against torch"], float(np.abs(ort[2][0] - torch_keep).max()))
-        worst["unseen onnx against torch"] += int(int(ort[3][0]) != int(unseen))
+        worst["win now onnx against torch"] = max(worst["win now onnx against torch"], abs(float(ort[2][0]) - float(win_now)))
+        worst["lose soon onnx against torch"] = max(worst["lose soon onnx against torch"], abs(float(ort[3][0]) - float(lose_soon)))
+        worst["keep onnx against torch"] = max(worst["keep onnx against torch"], float(np.abs(ort[4][0] - torch_keep).max()))
+        worst["belief onnx against torch"] = max(worst["belief onnx against torch"], float(np.abs(ort[5][0] - belief.numpy()[0]).max()))
+        worst["route onnx against torch"] = max(worst["route onnx against torch"], float(np.abs(ort[6][0] - route.numpy()[0]).max()))
+        worst["unseen onnx against torch"] += int(int(ort[7][0]) != int(unseen))
         records += 1
     ok = records > 0 and max(value for key, value in worst.items() if "unseen" not in key) < 1e-4 and worst["unseen onnx against torch"] == 0
     print("RESULT " + json.dumps({"decisions": records, "worst differences": dict(worst), "ok": ok}))
     return 0 if ok else 1
+
+
+def read_vocab(path: str) -> list[str]:
+    """词表文件：一行一个 ID（fixture.py 的 --card-vocab / --arch-vocab 同一款：去空白，跳过空行）。"""
+    return [line.strip() for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def sizes_arg(text: str) -> list[str]:
+    """--sizes：逗号隔开的规模名，必须是 SIZES 的键。"""
+    names = [x.strip().upper() for x in text.split(",") if x.strip()]
+    unknown = [x for x in names if x not in M.SIZES]
+    if unknown:
+        raise argparse.ArgumentTypeError(f"unknown size {', '.join(unknown)}: SIZES holds {', '.join(sorted(M.SIZES))}")
+    return names
+
+
+def int_list(text: str) -> list[int]:
+    """--batch：逗号隔开的整数。"""
+    out = [int(x) for x in text.split(",") if x.strip()]
+    if not out:
+        raise argparse.ArgumentTypeError("no batch size given")
+    return out
+
+
+def bench_feeds(rng: np.random.Generator, batch: int, vocab: int, decks: int) -> dict:
+    """满形状的随机输入（状态 171 行、动作 512 行全部有效）：量的是最坏形状的一次推理，不是真实局面的行数。"""
+    card = rng.integers(-1, vocab, (batch, STATE_ROWS))
+    card2 = rng.integers(-1, vocab, (batch, STATE_ROWS))
+    deck = rng.integers(-1, max(1, decks), (batch, STATE_ROWS))
+    num = rng.standard_normal((batch, STATE_ROWS, S.WIDTH)).astype(np.float32)
+    kind = rng.integers(0, S.KINDS, (batch, STATE_ROWS))
+    a_card = rng.integers(-1, vocab, (batch, ACTION_ROWS))
+    a_card2 = rng.integers(-1, vocab, (batch, ACTION_ROWS))
+    a_num = rng.standard_normal((batch, ACTION_ROWS, S.WIDTH)).astype(np.float32)
+    deck_num = rng.standard_normal((batch, 9, S.PROFILE_LEN)).astype(np.float32)
+    valid = np.ones((batch, STATE_ROWS), dtype=np.float32)
+    a_valid = np.ones((batch, ACTION_ROWS), dtype=np.float32)
+    is_action = np.ones((batch, ACTION_ROWS), dtype=np.float32)
+    deck_valid = np.ones((batch, 9), dtype=np.float32)
+    return dict(zip(INPUTS, (card.astype(np.int64), card2.astype(np.int64), deck.astype(np.int64), num,
+                             kind.astype(np.int64), valid, a_card.astype(np.int64), a_card2.astype(np.int64),
+                             a_num, a_valid, is_action, deck_num, deck_valid)))
+
+
+def time_session(session, feeds: dict, runs: int) -> tuple[float, float]:
+    """预热 10 次后量 runs 次 session.run（8 个输出一次全拿）：返回（中位、均值），秒。"""
+    for _ in range(10):
+        session.run(None, feeds)
+    times = []
+    for _ in range(runs):
+        at = time.perf_counter()
+        session.run(None, feeds)
+        times.append(time.perf_counter() - at)
+    return float(np.median(times)), float(np.mean(times))
+
+
+def bench(args) -> int:
+    """三个规模的时延基准（不读样本文件）：每档一个未训练的模型（torch.manual_seed(0)），export 出带词表元数据的
+    ONNX，onnxruntime 单线程（IntraOpNumThreads=1，和调研口径一致）量一次推理：单条（批 1）和批 32 / 64 的平均
+    每条，预热 10 次、量 --runs 次取中位和均值。每档一行表，最后 RESULT 一行 JSON。"""
+    import onnxruntime
+
+    card_ids = read_vocab(args.card_vocab)
+    arch_names = read_vocab(args.arch_vocab)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    device = torch.device(args.device)
+    rng = np.random.default_rng(0)
+    results = {}
+    for size in args.sizes:
+        dim, layers, heads = M.SIZES[size]
+        torch.manual_seed(0)
+        model = Net(len(card_ids), dim=dim, heads=heads, layers=layers, decks=max(1, len(arch_names))).to(device)
+        path = out / f"{size}.onnx"
+        export(model, path, card_vocab=card_ids, arch_vocab=arch_names)
+        options = onnxruntime.SessionOptions()
+        options.intra_op_num_threads = 1
+        session = onnxruntime.InferenceSession(str(path), sess_options=options, providers=["CPUExecutionProvider"])
+        single = time_session(session, bench_feeds(rng, 1, len(card_ids), len(arch_names)), args.runs)
+        leaves = {b: time_session(session, bench_feeds(rng, b, len(card_ids), len(arch_names)), args.runs) for b in args.batch}
+        parameters = sum(p.numel() for p in model.parameters())
+        results[size] = {"parameters": parameters,
+                         "single ms": round(single[0] * 1e3, 3), "single mean ms": round(single[1] * 1e3, 3),
+                         **{f"batch {b} ms/leaf": round(leaves[b][0] * 1e3 / b, 4) for b in args.batch},
+                         **{f"batch {b} mean ms/leaf": round(leaves[b][1] * 1e3 / b, 4) for b in args.batch}}
+        line = f"{size}: {parameters:,} parameters; single {single[0] * 1e3:.2f} ms (mean {single[1] * 1e3:.2f} ms)"
+        for b in args.batch:
+            line += f"; batch {b}: {leaves[b][0] * 1e3 / b:.3f} ms/leaf (mean {leaves[b][1] * 1e3 / b:.3f} ms)"
+        print(line, flush=True)
+    print("RESULT " + json.dumps({"sizes": results, "batches": args.batch, "runs": args.runs}))
+    return 0
 
 
 def weights(text: str) -> dict:
@@ -506,6 +616,15 @@ def main(argv=None) -> int:
     how.add_argument("--run", required=True, help="the run's directory: t-<i>.tsv and shard<i>of6-<seed>-seat<n>.ls2")
     how.add_argument("--seed", type=int, required=True)
     how.set_defaults(work=lambda args: winloss.show(args.run, args.seed))
+    mark = commands.add_parser("bench", help="ONNX latency per size on untrained nets (seed 0), onnxruntime single-thread")
+    mark.add_argument("--sizes", type=sizes_arg, default="S,M,L", help="comma-separated SIZES keys (default S,M,L)")
+    mark.add_argument("--card-vocab", required=True, help="one card id per line (fixture.py's --card-vocab format)")
+    mark.add_argument("--arch-vocab", required=True, help="one archetype name per line (fixture.py's --arch-vocab format)")
+    mark.add_argument("--out", required=True, help="directory the per-size .onnx files are written to")
+    mark.add_argument("--device", default="cpu")
+    mark.add_argument("--batch", type=int_list, default=[32, 64], help="comma-separated batch sizes (default 32,64)")
+    mark.add_argument("--runs", type=int, default=200, help="timed runs per measurement, after 10 warmups")
+    mark.set_defaults(work=bench)
     args = parser.parse_args(argv)
     return args.work(args)
 

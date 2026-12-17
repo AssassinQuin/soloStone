@@ -188,7 +188,7 @@ public sealed class SeatPolicies : IDisposable
             }
             if (_mcts.LastFallback != null)
             {
-                log.Raw($"# decision {number}, turn {turn}, seat {_seat}: search fell back ({_mcts.LastFallback}), rollout chose {Desc(task)}");
+                log.Raw($"# decision {number}, turn {turn}, seat {_seat}: search fell back ({_mcts.LastFallback}), first legal action chosen {Desc(task)}");
                 return task;
             }
             // 耗时不进日志：它是墙钟数据，会把逐字节复现打破（proof game-log）；每个决定的耗时在策略身上（LastMs），

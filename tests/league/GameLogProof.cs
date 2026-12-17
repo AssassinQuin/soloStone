@@ -16,10 +16,18 @@ internal static class GameLogProof
 {
     private const string MetaFile = "data/league/wild-meta-2026-12.json";
 
+    // mcts 的先验和值从这里来：fixture 模型（tools/league/train/fixture.py 生成的 tiny-policy.onnx）。
+    private static string Model()
+    {
+        string root = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(DeckList.FindFile(MetaFile))));
+        return Path.Combine(root, "tests", "league-tools", "data", "tiny-policy.onnx");
+    }
+
     [GroupProof("game-log")]
     internal static void Run()
     {
         string meta = DeckList.FindFile(MetaFile);
+        Archetypes.Load(meta);   // 模型的词表核对（OnnxEvaluator 装载时）要原型表；Program 启动时装，proof 自己装。
         var deck = DeckList.FromMetaFile(meta, CommandLine.Boarlock);
         string dirA = Path.Combine(Path.GetTempPath(), "game-log-proof-a");
         string dirB = Path.Combine(Path.GetTempPath(), "game-log-proof-b");
@@ -50,7 +58,7 @@ internal static class GameLogProof
             Check(heads.Any(line => line.Contains("seat 1")) && heads.Any(line => line.Contains("seat 2")),
                 "both seats have decision lines");
             Check(lines.Count(line => line.Contains("fell back")) == 0 && mctsSeats.All(policy => policy.Fallbacks == 0),
-                "no search fell back to the rollout");
+                "no search fell back to the first legal action");
 
             // 每个搜索块：候选行从 0 起连续编号；访问数总和 = 根访问数；选中 = 访问最多的第一个；价值都在 0..1。
             foreach (var block in SearchBlocks(lines))
@@ -113,7 +121,7 @@ internal static class GameLogProof
     // 返回对局结果、日志文件的位置和两个座位的 mcts 策略（聚合计数在它们身上）。
     private static (GameResult Result, string Path, List<MctsPolicy> Seats) LogOne(string dir, DeckList deck, int seed)
     {
-        var options = CommandLine.Parse(new[] { "--policy", "mcts", "--opponent-policy", "mcts", "--mcts-simulations", "12",
+        var options = CommandLine.Parse(new[] { "--policy", "mcts", "--opponent-policy", "mcts", "--model", Model(), "--mcts-simulations", "12",
             "--log-dir", dir, "--check" });
         using var seats = SeatPolicies.Open(options, "game-log-proof");
         var spec = new GameSpec(deck, deck, Seed: seed, FirstPlayer: seed % 2 == 1 ? 1 : 2);
