@@ -224,8 +224,9 @@ public static class Runner
     }
 
     /// <summary>一个动作的身份：谁的、哪一种、哪张牌或哪个随从、打谁；是一个选择（CHOOSE）时，最后多写选中的是哪几张牌
-    /// （发现选了哪张、恩佐斯用了哪个技能、技能打谁），实体号要在动作做之前查。不用 PlayerTask.ToString()：动作做完之后它可能抛异常。</summary>
-    private static string Describe(int actor, PlayerTask task, Game game)
+    /// （发现选了哪张、恩佐斯用了哪个技能、技能打谁），实体号要在动作做之前查。不用 PlayerTask.ToString()：动作做完之后它可能抛异常。
+    /// 对局日志的决定块也用它写每个候选（SeatPolicies.LoggedPolicy）。</summary>
+    public static string Describe(int actor, PlayerTask task, Game game)
     {
         string choice = task is ChooseTask pick
             ? string.Join("/", pick.Choices.Select(id => game.IdEntityDic.TryGetValue(id, out var entity) ? entity.Card.Id : id.ToString()))

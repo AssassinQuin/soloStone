@@ -45,6 +45,18 @@ public sealed class MctsPolicy : IValuePolicy
     /// <summary>上一次估计的己方胜率（从当前行动方视角）。</summary>
     public float LastValue { get; private set; } = float.NaN;
 
+    /// <summary>上一次搜索里各根候选的平均价值（与传入 legal 同序；0 次访问的位置是 NaN）。对局日志的决定块用它。</summary>
+    public float[] LastMeanValues { get; private set; } = Array.Empty<float>();
+
+    /// <summary>上一次选择选中的动作在 legal 里的下标；退回时是 -1。换牌和唯一合法动作也记（它们没有搜索）。</summary>
+    public int LastChosen { get; private set; } = -1;
+
+    /// <summary>上一次选择退回 rollout 的原因；没退回是 null。</summary>
+    public string LastFallback { get; private set; }
+
+    /// <summary>上一次选择的耗时（毫秒，退回的那次也算）。</summary>
+    public double LastMs { get; private set; }
+
     // 0.6 探针的聚合计数（SeatPolicies 收集实例、Program 汇总打印）：回答「搜索是否真的在跑」。
     /// <summary>真正跑过搜索的决定数（换牌和唯一合法动作不计）。</summary>
     public int Decisions { get; private set; }
@@ -77,21 +89,32 @@ public sealed class MctsPolicy : IValuePolicy
         // 换牌：第一版不做搜索，全留（与贪心一致），避免在 mulligan 分支上浪费预算。
         if (player.Choice?.ChoiceType == ChoiceType.MULLIGAN)
         {
+            PlayerTask keep = legal.OfType<ChooseTask>().OrderByDescending(t => t.Choices.Count).First();
             LastVisitCounts = new int[legal.Count];
+            LastMeanValues = new float[legal.Count];
+            Array.Fill(LastMeanValues, float.NaN);
             LastRootVisits = 0;
             LastValue = float.NaN;
-            return legal.OfType<ChooseTask>().OrderByDescending(t => t.Choices.Count).First();
+            LastChosen = IndexOf(legal, keep);
+            LastFallback = null;
+            LastMs = 0;
+            return keep;
         }
 
         if (legal.Count == 1)
         {
             LastVisitCounts = new[] { 1 };
+            LastMeanValues = new float[] { float.NaN };
             LastRootVisits = 1;
             LastValue = float.NaN;
+            LastChosen = 0;
+            LastFallback = null;
+            LastMs = 0;
             return legal[0];
         }
 
         Decisions++;
+        LastFallback = null;
         long started = Stopwatch.GetTimestamp();
         double ElapsedMs() => (Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency;
 
@@ -114,7 +137,8 @@ public sealed class MctsPolicy : IValuePolicy
             {
                 // 克隆失败时退回贪心，并记一次（不让整局崩）。
                 TotalMs += (long)ElapsedMs();
-                return Fallback(game, player, legal);
+                LastMs = ElapsedMs();
+                return Fallback(game, player, legal, "game clone failed");
             }
 
             // 在副本里找到对应座位的 Controller。
@@ -183,13 +207,20 @@ public sealed class MctsPolicy : IValuePolicy
         LastRootVisits = root.Visits;
         LastValue = root.Visits > 0 ? (float)(root.TotalValue / root.Visits) : float.NaN;
         SumRootVisits += root.Visits;
+        var means = new float[legal.Count];
+        Array.Fill(means, float.NaN);
+        foreach (var child in root.Children)
+            if (child.ActionIndex >= 0 && child.ActionIndex < legal.Count && child.Visits > 0)
+                means[child.ActionIndex] = (float)(child.TotalValue / child.Visits);
+        LastMeanValues = means;
 
         if (best == null || bestVisits <= 0)
         {
             // 搜索没有产出（没有任何根子被访问——多半是克隆里根动作一个都没匹配上）：
             // 显性退回并计数，不让「合法动作表第一个」冒充搜索结果。
             TotalMs += (long)ElapsedMs();
-            return Fallback(game, player, legal);
+            LastMs = ElapsedMs();
+            return Fallback(game, player, legal, "the tree visited no root action");
         }
         SearchBuilt++;
 
@@ -198,16 +229,29 @@ public sealed class MctsPolicy : IValuePolicy
         if (idx < 0 || idx >= legal.Count)
         {
             TotalMs += (long)ElapsedMs();
-            return Fallback(game, player, legal);
+            LastMs = ElapsedMs();
+            return Fallback(game, player, legal, "the tree's pick is outside the legal list");
         }
+        LastChosen = idx;
         TotalMs += (long)ElapsedMs();
+        LastMs = ElapsedMs();
         return legal[idx];
     }
 
-    private PlayerTask Fallback(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
+    private PlayerTask Fallback(Game game, Controller player, IReadOnlyList<PlayerTask> legal, string reason)
     {
         Fallbacks++;
+        LastFallback = reason;
+        LastChosen = -1;
         return _rollout.Choose(game, player, legal);
+    }
+
+    /// <summary>动作在合法清单里的下标（IReadOnlyList 没有 IndexOf；树返回动作时靠它对回 legal）。</summary>
+    private static int IndexOf(IReadOnlyList<PlayerTask> legal, PlayerTask task)
+    {
+        for (int i = 0; i < legal.Count; i++)
+            if (ReferenceEquals(legal[i], task)) return i;
+        return -1;
     }
 
     private SearchNode SelectChild(SearchNode node, int rootPlayerId, Game state)

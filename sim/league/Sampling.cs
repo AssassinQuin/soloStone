@@ -1,3 +1,4 @@
+using System.Globalization;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -22,6 +23,8 @@ public sealed class Switchable : IValuePolicy
 /// 矩阵里野猪术两个座位都会坐到，这样它用哪一种策略和座位无关。</para>
 /// <para><c>--samples-dir</c>：每个要记的座位一个样本文件（文件名是这一轮的说明加座位）。答案的来源有两种：
 /// 点了 <c>--labeler</c>（网络自己打、老师在旁边判），或者是自己会判的策略（线策略），那它刚才那一步就是答案。</para>
+/// <para>对局日志（<see cref="GameLog"/>，--log-dir / --trace-dir）：每局由 Program 把 <see cref="Log"/> 指到这一局的日志上，
+/// <see cref="Seat"/> 建策略时包一层 <see cref="LoggedPolicy"/>，每个决定就都进了那一局的文件。</para>
 /// </summary>
 public sealed class SeatPolicies : IDisposable
 {
@@ -33,6 +36,10 @@ public sealed class SeatPolicies : IDisposable
     private readonly DeckList[] _decks = new DeckList[2];
     private readonly List<MctsPolicy> _mctsSeats = new();
     private long _judged, _agree;
+
+    /// <summary>这一局的日志（--log-dir / --trace-dir 给了才有）。每局由 Program 在建策略之前换一次；
+    /// <see cref="Seat"/> 包出来的 <see cref="LoggedPolicy"/> 把每个决定写进去。</summary>
+    public GameLog Log { get; set; }
 
     /// <summary>这一轮里各局建过的 mcts 策略：聚合计数（Decisions/Fallbacks/…）在策略实例上，Program 汇总打印。</summary>
     public IReadOnlyList<MctsPolicy> MctsSeats => _mctsSeats;
@@ -59,7 +66,7 @@ public sealed class SeatPolicies : IDisposable
         for (int seat = 1; seat <= 2; seat++)
         {
             int number = seat;
-            var stream = new FileStream(Path.Combine(options.SamplesDir, $"{tag}-seat{number}.ls2"), FileMode.Create, FileAccess.Write);
+            var stream = new FileStream(Path.Combine(options.SamplesDir, $"{tag}-seat{number}.ls3"), FileMode.Create, FileAccess.Write);
             seats._recorders[number - 1] = new RecordingPolicy(number, seats._acting[number - 1], new SampleWriter(stream, tag),
                 (game, player, legal) => seats.Label(number, game, player, legal),
                 (game, player, task, stats) => seats.Watch(number, game, player, task, stats),
@@ -70,20 +77,29 @@ public sealed class SeatPolicies : IDisposable
         return seats;
     }
 
-    /// <summary>这一局这个座位用的策略：要记样本的话，是包着录音的那一个。</summary>
+    /// <summary>这一局这个座位用的策略：要记样本的话，是包着录音的那一个；给了日志的话，最里层再包一个记决定的。</summary>
     public IPolicy Seat(int seat, DeckList deck, int seed)
     {
         _decks[seat - 1] = deck;
+        // 我的牌表画像从牌表算，不从看得见的段现算：硬币一类不在牌表里的牌不进画像，直记样本和重演转换的画像才同源。
+        if (_recorders[seat - 1] is RecordingPolicy recording)
+        {
+            var ids = new string[deck.Cards.Count];
+            for (int i = 0; i < ids.Length; i++) ids[i] = deck.Cards[i].Id;
+            recording.ProfileProvider = _ => Archetypes.Profile(ids);
+        }
         bool mine = _options.AsDeck != null && (deck.Id == _options.AsDeck || deck.Key == _options.AsDeck);
         string kind = mine ? _options.AsPolicy : seat == 1 ? _options.Policy : _options.OpponentPolicy ?? _options.Policy;
         IPolicy policy = Policies.Create(kind, seed * 7919 + (seat == 1 ? 1 : 2), _options.Settings);
-        if (policy is MctsPolicy mcts)
+        MctsPolicy mcts = policy as MctsPolicy;
+        if (mcts != null)
         {
             _mctsSeats.Add(mcts);
             // 0.6 探针：不记样本而配了 --labeler 的 mcts 座位，老师在旁边对每个可搜索的决定判一次同票（老师只判、不出手）。
             if (_recorders[seat - 1] == null && _options.Labeler != null)
-                return new LabelAgreement(mcts, Policies.Create(_options.Labeler, seed * 7919 + 10 + seat, _options.Settings), this);
+                policy = new LabelAgreement(mcts, Policies.Create(_options.Labeler, seed * 7919 + 10 + seat, _options.Settings), this);
         }
+        if (Log != null) policy = new LoggedPolicy(policy, mcts, seat, this);
         if (_recorders[seat - 1] == null || !Records(seat, mine)) return policy;
         _acting[seat - 1].Inner = policy;
         _hasTeacher[seat - 1] = _options.Labeler != null && policy is not IJudging;
@@ -124,6 +140,74 @@ public sealed class SeatPolicies : IDisposable
         foreach (RecordingPolicy recorder in _recorders) recorder?.Dispose();
     }
 
+    /// <summary>包着这一局真正做决定的策略，把每个决定写进这一局的日志。mcts 座位写决定块——每个候选一行（访问数、
+    /// 平均价值），树选中的下标、根访问数、根价值、耗时，退回带原因，配了老师时把判票也写上；换牌和唯一合法动作
+    /// 记一行「未搜索」；别的策略只写选了什么（报得出价值的带上价值）。决定块是给「蒙特卡洛树搜索有没有生效」看的。</summary>
+    private sealed class LoggedPolicy : IPolicy
+    {
+        private readonly IPolicy _inner;
+        private readonly MctsPolicy _mcts;   // 里层不是 mcts（或 mcts 被包在 LabelAgreement 里）时是 null，统计从它身上读。
+        private readonly int _seat;
+        private readonly SeatPolicies _owner;
+        private int _count;
+
+        public LoggedPolicy(IPolicy inner, MctsPolicy mcts, int seat, SeatPolicies owner)
+        {
+            _inner = inner; _mcts = mcts; _seat = seat; _owner = owner;
+        }
+
+        public string Name => _inner.Name;
+
+        public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
+        {
+            int number = ++_count;
+            int turn = game.Turn;
+            PlayerTask task = _inner.Choose(game, player, legal);
+            GameLog log = _owner.Log;
+            if (log == null) return task;
+            string Desc(PlayerTask chosen) => chosen == null ? "(nothing)" : Runner.Describe(player.PlayerId, chosen, game);
+
+            if (_mcts == null)
+            {
+                string line = $"# decision, turn {turn}, seat {_seat} ({_inner.Name}): {Desc(task)}";
+                if (_inner is IValuePolicy valued && !float.IsNaN(valued.LastValue))
+                    line += $", value {GameLog.Value(valued.LastValue)}";
+                log.Raw(line);
+                return task;
+            }
+            if (player.Choice?.ChoiceType == ChoiceType.MULLIGAN)
+            {
+                int kept = task is ChooseTask choice ? choice.Choices.Count : 0;
+                log.Raw($"# decision (mulligan, not searched), turn {turn}, seat {_seat}: kept {kept} of {player.HandZone.Count}");
+                return task;
+            }
+            if (legal.Count == 1)
+            {
+                log.Raw($"# decision (single legal action, not searched), turn {turn}, seat {_seat}: {Desc(task)}");
+                return task;
+            }
+            if (_mcts.LastFallback != null)
+            {
+                log.Raw($"# decision {number}, turn {turn}, seat {_seat}: search fell back ({_mcts.LastFallback}), rollout chose {Desc(task)}");
+                return task;
+            }
+            // 耗时不进日志：它是墙钟数据，会把逐字节复现打破（proof game-log）；每个决定的耗时在策略身上（LastMs），
+            // 跑完的汇总行照旧报，第 3 步的分相计时也走那里，不走日志。
+            log.Raw($"# decision {number}, turn {turn}, seat {_seat}, {_mcts.Simulations} simulations, root visits {_mcts.LastRootVisits},"
+                + $" root value {GameLog.Value(_mcts.LastValue)}, chose #{_mcts.LastChosen}");
+            for (int i = 0; i < legal.Count; i++)
+            {
+                float value = i < _mcts.LastMeanValues.Length ? _mcts.LastMeanValues[i] : float.NaN;
+                int visits = i < _mcts.LastVisitCounts.Length ? _mcts.LastVisitCounts[i] : 0;
+                log.Raw($"#   #{i} {Desc(legal[i])}  visits {visits}"
+                    + (visits > 0 && !float.IsNaN(value) ? $", value {GameLog.Value(value)}" : ""));
+            }
+            if (_inner is LabelAgreement agreement && agreement.LastAgreed != null)
+                log.Raw($"#   teacher {(_inner.Name.Split('+')[0])} {(agreement.LastAgreed.Value ? "agreed" : "disagreed")}");
+            return task;
+        }
+    }
+
     /// <summary>包着 mcts：它先选，老师对同一局面再判一次。换牌和唯一合法动作不算（那不是搜索的决定）。</summary>
     private sealed class LabelAgreement : IPolicy
     {
@@ -140,6 +224,9 @@ public sealed class SeatPolicies : IDisposable
 
         public string Name => _mcts.Name + "+agreement";
 
+        /// <summary>上一个可搜索决定老师判票的结果（没判是 null）；对局日志的决定块把它写上。</summary>
+        internal bool? LastAgreed { get; private set; }
+
         public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
         {
             PlayerTask task = _mcts.Choose(game, player, legal);
@@ -149,11 +236,13 @@ public sealed class SeatPolicies : IDisposable
                 _owner._judged++;
                 PlayerTask pick = _teacher.Choose(game, player, legal);
                 // 同票：引用相等（两个策略都从同一张 legal 表里挑），退一步按类型+来源+目标。
-                if (pick != null && (ReferenceEquals(pick, task)
+                bool same = pick != null && (ReferenceEquals(pick, task)
                     || (task != null && pick.PlayerTaskType == task.PlayerTaskType
-                        && pick.Source?.Id == task.Source?.Id && pick.Target?.Id == task.Target?.Id)))
-                    _owner._agree++;
+                        && pick.Source?.Id == task.Source?.Id && pick.Target?.Id == task.Target?.Id));
+                if (same) _owner._agree++;
+                LastAgreed = same;
             }
+            else LastAgreed = null;
             return task;
         }
     }

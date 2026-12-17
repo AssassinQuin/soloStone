@@ -13,6 +13,10 @@ using SabberStoneCore.Model;
 // 策略的名字：greedy、random、line-boarlock（野猪术的线策略，当老师）、neural（要 --model）、mcts（可选 --mcts-simulations）。
 // --as-deck 配 --as-policy：拿着这副牌表的座位用这种策略，另一个座位照 --policy / --opponent-policy（矩阵里一副牌表两个座位都会坐到）。
 // --samples-dir：把要记的座位（--sample-seats，默认两个都记）的每个决定写成样本文件，格式见 sim/league/Samples.cs；
+// --log-dir / --trace-dir：一局一个全日志（头带牌表、种子、先手、策略和复跑命令；mcts 座位每个决定一块——各候选的
+// 访问数、平均价值、树选的下标、根价值、耗时；一行一个动作和做完后的可见状态；结果尾行），见 sim/league/GameLog.cs。
+// --log-dir 是普通对局每局都写（game-<种子>-first<先手>.log）；--trace-dir 是矩阵的（键1-键2-种子-先手.log，
+// 前几局和没打完的照 --trace-games 的门）。同一份种子重打，日志逐字节相同（proof game-log）。
 // --labeler：网络自己打的时候请一个策略在旁边标答案（老师只判、不出手）；配 mcts 且不记样本时，量老师判票的一致率。
 // --first 第一局谁先手（之后逐局轮流）；单独重打某一局时用。--matrix 见下面 Matrix 上的说明。
 // --record-dir 一边打一边把每局写成回放记录（不洗牌开局，随机数才跟重演的一局同流）；
@@ -75,6 +79,12 @@ for (int game = 1; game <= options.Games; game++)
     // 先手轮流来，内战才公平。
     var spec = new GameSpec(deck1, deck2, seed, game % 2 == 1 ? options.First : 3 - options.First);
     if (options.RecordDir != null) spec = spec with { Shuffled = false };
+    // 对局日志：建策略之前把这一局的日志指给座位（Seat 把每个决定包进去），打完落盘（记录模式的记录就是机器日志，不重复写）。
+    GameLog log = options.RecordDir == null && options.LogDir != null
+        ? GameLog.Open(options.LogDir, $"game-{seed}-first{spec.FirstPlayer}.log", spec, seats.Description, options.Check,
+            Rerun(options, deck1, deck2, seed, spec.FirstPlayer))
+        : null;
+    seats.Log = log;
     IPolicy policy1 = seats.Seat(1, deck1, seed), policy2 = seats.Seat(2, deck2, seed);
     GameResult result;
     if (options.RecordDir != null)
@@ -88,14 +98,16 @@ for (int game = 1; game <= options.Games; game++)
     }
     else
     {
-        result = Runner.Play(spec, policy1, policy2, check: options.Check);
+        result = Runner.Play(spec, policy1, policy2, check: options.Check,
+            traced: log == null ? null : (g, task, step, done) => log.Action(step, g.Turn, done, g));
         if (options.Verbose)
             Console.WriteLine($"game {game} seed {seed} first {spec.FirstPlayer}: {(result.Finished ? "finished" : "STALLED")}"
                 + $" turns {result.Turns} actions {result.Actions} winner {result.Winner} health {result.Hero1Health}/{result.Hero2Health}"
                 + (result.Error == null ? "" : "  (" + result.Error + ")"));
+        log.Result(result);
+        log.Save();
     }
     results.Add(result);
-    if (options.RecordDir == null && options.LogDir != null) WriteLog(options.LogDir, game, spec, result);
 }
 clock.Stop();
 
@@ -150,11 +162,13 @@ static int DumpModel(CommandLine options, string meta)
     int taken = 0;
     neural.OnOutput = (observation, scores, value, keep) =>
     {
-        if (taken++ >= options.DumpDecisions || observation.Overflow) return;
+        if (taken++ >= options.DumpDecisions) return;
+        int at = NeuralPolicy.Rows;   // 模型的 logits 是状态行段加动作段：动作分从状态行数（171）之后取。
         lines.Add(JsonSerializer.Serialize(new {
             observation.Card, observation.Card2, observation.Deck, observation.Num, observation.Hand, observation.Mine, observation.Theirs,
-            observation.Counts, observation.Actions,
-            logits = scores[observation.ActionStart..(observation.ActionStart + observation.Actions)], value, keep,
+            observation.Counts,
+            action_card = observation.ActionCard, action_card2 = observation.ActionCard2, action_num = observation.ActionNum,
+            logits = scores[at..(at + observation.ActionCount)], value, keep,
         }));
     };
     for (int game = 1; game <= options.Games; game++)
@@ -213,7 +227,6 @@ static int Matrix(CommandLine options, string meta)
     var rows = toStdout ? Console.Out : new StreamWriter(options.Out);
     TextWriter summary = toStdout ? Console.Error : Console.Out;
     rows.WriteLine("key1\tkey2\tdeck1\tdeck2\tarchetype1\tarchetype2\tseed\tfirst\twinner\ttied\tfinished\tturns\tactions\thealth1\thealth2\terror\ttrace");
-    if (options.TraceDir != null) Directory.CreateDirectory(options.TraceDir);
     var perPair = new Dictionary<string, int[]>();
     var unfinished = new Dictionary<string, int>();
     int played = 0, finishedGames = 0, mine = 0;
@@ -227,24 +240,21 @@ static int Matrix(CommandLine options, string meta)
         {
             int seed = options.Seed + game - 1;
             int first = game % 2 == 1 ? 1 : 2;
-            var lines = new List<string>();
-            GameResult result = Runner.Play(new GameSpec(a, b, seed, first),
-                seats.Seat(1, a, seed), seats.Seat(2, b, seed), check: options.Check,
-                traced: options.TraceDir == null ? null : (g, task, step, done) => lines.Add($"{step}\t{g.Turn}\t{done}\t{Seen(g)}"));
+            // 对局日志（含 mcts 座位的决定块）沿用 trace 的门：每对的前 --trace-games 局和没打完的写文件，
+            // 其余的局照打、不落盘。要哪一局的日志，照头里的复跑命令单重打那一局就行。
+            var spec = new GameSpec(a, b, seed, first);
+            GameLog log = options.TraceDir == null ? null
+                : GameLog.Open(options.TraceDir, $"{a.Key}-{b.Key}-{seed}-{first}.log", spec, seats.Description, options.Check,
+                    Rerun(options, a, b, seed, first));
+            seats.Log = log;
+            GameResult result = Runner.Play(spec, seats.Seat(1, a, seed), seats.Seat(2, b, seed), check: options.Check,
+                traced: log == null ? null : (g, task, step, done) => log.Action(step, g.Turn, done, g));
             string trace = "";
-            if (options.TraceDir != null && (game <= options.TraceGames || !result.Finished))
+            if (log != null && (game <= options.TraceGames || !result.Finished))
             {
-                trace = $"{a.Key}-{b.Key}-{seed}-{first}.log";
-                File.WriteAllLines(Path.Combine(options.TraceDir, trace), new[] {
-                    $"# key1 {a.Key} {a.Id} {a.Archetype} / {a.Name}",
-                    $"# key2 {b.Key} {b.Id} {b.Archetype} / {b.Name}",
-                    $"# seed {seed}, first player {first}, {seats.Description}{(options.Check ? ", invariants checked" : "")}",
-                    "# step, turn, action (player, kind, source card, target card, and for a choice the cards chosen), then each side as seen after it:"
-                        + " health/armor/attack, mana left/crystals, hand, deck, secrets, weapon, board (card attack/health; t taunt, f frozen, z exhausted)",
-                }.Concat(lines).Concat(new[] {
-                    $"# result: {(result.Finished ? "finished" : "NOT FINISHED")}, winner {result.Winner}, tied {result.Tied}, turns {result.Turns},"
-                        + $" actions {result.Actions}{(result.Error == null ? "" : "; " + result.Error)}",
-                }));
+                log.Result(result);
+                log.Save();
+                trace = Path.GetFileName(log.FilePath);
             }
             played++;
             string key = a.Key + " vs " + b.Key;
@@ -290,24 +300,6 @@ static int Matrix(CommandLine options, string meta)
     return played != 0 && finishedGames == played ? 0 : 1;
 }
 
-/// <summary>对局日志里一行写完的双方可见状态：血量/护甲/攻击、剩的法力/水晶、手牌和牌库的张数、奥秘数、武器，然后是战场。</summary>
-static string Seen(Game game)
-{
-    var text = new StringBuilder();
-    foreach (var side in new[] { game.Player1, game.Player2 })
-    {
-        text.Append('P').Append(side.PlayerId).Append(' ').Append(side.Hero.Health).Append('/').Append(side.Hero.Armor).Append('/').Append(side.Hero.AttackDamage)
-            .Append(" m").Append(side.RemainingMana).Append('/').Append(side.BaseMana)
-            .Append(" h").Append(side.HandZone.Count).Append(" d").Append(side.DeckZone.Count)
-            .Append(" s").Append(side.SecretZone.Count).Append(" w").Append(side.Hero.Weapon?.Card.Id ?? "-").Append(" [");
-        foreach (var minion in side.BoardZone)
-            text.Append(minion.Card.Id).Append(' ').Append(minion.AttackDamage).Append('/').Append(minion.Health)
-                .Append(minion.HasTaunt ? "t" : "").Append(minion.IsFrozen ? "f" : "").Append(minion.IsExhausted ? "z" : "").Append("; ");
-        text.Append("]  ");
-    }
-    return text.ToString();
-}
-
 // 没打完的原因归成一类：取第一行、去掉括号里的回合和动作，数字换成 #，同一类的问题数在一起。
 static string Kind(string error)
 {
@@ -326,12 +318,22 @@ static string Describe(DeckList deck)
     return builder.ToString();
 }
 
-static void WriteLog(string directory, int number, GameSpec spec, GameResult result)
+// 复跑命令：日志头里带着它，照着跑一遍得到逐字节相同的日志（确定性由 proof game-log 钉住）。两个座位的策略写全，
+// 配了 --as-deck 时再补上 as 两个旗子；模型、温度、mcts 的模拟数也带上——重跑要的是同一局，不是差不多的一局。
+static string Rerun(CommandLine options, DeckList deck1, DeckList deck2, int seed, int first)
 {
-    Directory.CreateDirectory(directory);
-    File.WriteAllText(Path.Combine(directory, $"game-{number}.txt"),
-        $"seed {spec.Seed}, first {spec.FirstPlayer}, {spec.Deck1.Id} vs {spec.Deck2.Id}{Environment.NewLine}"
-        + $"finished {result.Finished}, turns {result.Turns}, actions {result.Actions}, winner {result.Winner}, error {result.Error}{Environment.NewLine}");
+    bool Mine(DeckList deck) => options.AsDeck != null && (deck.Id == options.AsDeck || deck.Key == options.AsDeck);
+    var bits = new List<string> {
+        "--deck " + deck1.Id, "--opponent " + deck2.Id, "--seed " + seed, "--games 1", "--first " + first,
+        "--policy " + (Mine(deck1) ? options.AsPolicy : options.Policy),
+        "--opponent-policy " + (Mine(deck2) ? options.AsPolicy : options.OpponentPolicy ?? options.Policy),
+    };
+    if (options.AsDeck != null) bits.Add($"--as-deck {options.AsDeck} --as-policy {options.AsPolicy}");
+    if (options.MctsSimulations > 0) bits.Add("--mcts-simulations " + options.MctsSimulations);
+    if (options.Model != null) bits.Add("--model " + options.Model);
+    if (options.Temperature != 0) bits.Add("--temperature " + options.Temperature.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    if (options.Check) bits.Add("--check");
+    return "dotnet run -c Release --project sim/league/LeagueSim.csproj -- " + string.Join(" ", bits);
 }
 
 // 重演：一份份记录进引擎，每步之前比状态；一步对不上就停那份记录（后面的步没有意义了）。

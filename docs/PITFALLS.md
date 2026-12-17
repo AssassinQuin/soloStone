@@ -650,6 +650,12 @@ these kinds.
 
 ## Simulation
 
+- **Wall-clock data in the per-game log breaks its byte-reproducibility.** The `game-log` proof pins that a rerun
+  with the same seed writes a byte-identical log — that equality is the executable check for "the simulation is
+  correct". The first version put the search's per-decision milliseconds into the decision block and the proof went
+  red on exactly that line (2026-12-17). *Rule:* a log that is compared across reruns carries no wall-clock data;
+  timing lives on the policy (`MctsPolicy.LastMs`, the end-of-run summary) and in the evaluator's phase timing
+  (V2 step 3), never in the log lines. *Check:* `game-log`.
 - **A policy with no idle guard replays a card that changes nothing.** The greedy policy scored every playable card
   above ending the turn. AV_285 ("Repeatable this turn") at 0 cost next to two WW_091, with the enemy board empty,
   could be replayed forever: the turn passed the 300-action cap and the game was reported as stuck (the sweep above,
