@@ -40,8 +40,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static readonly ISimpleTask OpenChoice = new CustomTask((g, c, s, t, k) =>
         {
             if (t != null) s[EnemyTarget] = t.Id;
+            int spellId = s.Id;   // 闭包只带实体号：快照/重试换了图，回答时在选中实体自己的图里解析
             LeagueChoices.PickExisting(new EffectContext(g, c.Id, s.Id, t?.Id, k),
-                c.BoardZone.Interactable, chosen => Resolve((IPlayable)s, chosen));
+                c.BoardZone.Interactable, chosen => Resolve(
+                    (IPlayable)chosen.Controller.Game.IdEntityDic[spellId], chosen));
         });
 
         // 回答后的续段（AnswerBySpell 给回：祭品、开选择的法术）。先毁友方的祭品，再毁打出时指定的敌方随从。

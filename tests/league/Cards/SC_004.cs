@@ -272,7 +272,8 @@ internal static class KerriganQueenOfBladesProof
         Check(again.Id == shifted.Id && InPool(again.Card) && again.AppliedEnchantments.Count(e => e.Card.Id == Shifting) == 1,
             $"it transforms again at the next start of the owner's turn, with one fresh enchantment: {again.Card.Id}");
 
-        MechanicProof.Mana(player, 1);
+        // 法力给足（池子里今天有 2 费的脊针爬虫 SC_023）：断言的是「变身出的异虫打得出」，不是花多少钱。
+        MechanicProof.Mana(player, 10);
         MechanicProof.Play(player, again);
         // 按实体号认打出去的那只（池子里的牌有的自带进场效果，比如跳虫的战吼）。
         var played = player.BoardZone.Single(m => m.Id == again.Id);

@@ -367,6 +367,8 @@ static int Replay(CommandLine options)
         catch (Exception error)
         {
             Console.WriteLine($"{Path.GetFileName(file)}: replay threw {error.GetType().Name}: {error.Message}");
+            if (Environment.GetEnvironmentVariable("REPLAY_STACK") != null)
+                Console.WriteLine(error.StackTrace);
             failures++;
             results.Add((Path.GetFileName(file), null, "replay threw " + error.GetType().Name + ": " + error.Message));
             continue;

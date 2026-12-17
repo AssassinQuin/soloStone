@@ -48,7 +48,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             if (source[CastedWhileHeld] == 0) return;
             var ctx = new EffectContext(game, controller.Id, source.Id, target?.Id, stack);
             IPlayable[] offers = ctx.SampleDistinct(controller.DeckZone.ToArray(), 3);
-            LeagueChoices.PickExisting(ctx, offers, chosen => Generic.Copy(controller, source, chosen, Zone.HAND));
+            int heldId = source.Id;   // 闭包只带实体号：快照/重试换了图，回答时在选中实体自己的图里解析
+            LeagueChoices.PickExisting(ctx, offers, chosen =>
+                Generic.Copy(chosen.Controller, chosen.Controller.Game.IdEntityDic[heldId], chosen, Zone.HAND));
         }
     }
 }

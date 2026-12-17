@@ -1191,8 +1191,88 @@ Four root causes were fixed; the state of every game is in the store's replay re
 - **proof 在打出/召唤之后，场上实体从卡牌 ID 重读**：`MechanicProof.Play` 把随从落在最左边，场景开头的
   `BoardZone[0]` 引用打出后就悬空了（打死一只不相干的，后面断言全歪；index 重读两块的两种结果都已踩过）。
   Check: `card-GDB_131`, `card-RLK_653`。
+- **`MechanicProof.Registered` 只收联赛注册的卡**：经典卡填料传进去会报 `is registered exactly once`——
+  `CS2_120`（河流鳄鱼）、`CS2_029`（火球术）这类在上游基文件里有行为、不在联赛注册表里；填料只进场景，
+  不进 `Registered`。同批踩的还有两处：随从的 `ZonePosition` 是 0 基（亡语召唤位置的断言写 1 错了）；
+  实体的费用读 `entity.Cost`，`entity.Card.Cost` 是卡牌定义的费用——光环改过的费用在定义上看不到
+  （自然研习的 -1 在 `Card.Cost` 上读不到，差一轮才找到）。Check: `card-GDB_321`、`card-SCH_147`、`card-SCH_333`。
+
+## The six-group parallel card round (2026-12-15 evening)
+
+- **`ComplexTask.Create(ConditionTask, …)` 是无条件串联**：条件任务在里面只是顺序执行的一步，门不起作用；条件门要用
+  `ComplexTask.Conditional(SelfCondition, task)`（条件不满足整段跳过）。战吼条件（护甲≥4、法力渴求）都踩过。
+  Check: `card-MAW_028`、`card-NX2_010`。
+- **武器的「+N 耐久」要写基值标签 `weapon[GameTag.DURABILITY] += N`**：`weapon.Durability` 的 setter 按「当前耐久」
+  覆写基值，把跨攻击累计的磨损（DAMAGE，攻击结算 +1、从不清零）丢掉——第二次加成就白加。`weapon.Damage++` 只对
+  「失去耐久」成立。Check: `card-MIS_101`。
+- **永久费用附魔必须用 typed 效果 `Cost.Effect(ADD, n)`**：裸 `new Effect(GameTag.COST, …)` 在永久 Enchant 里只写
+  标签、费用不动（一次性路径才走 `CostRules.AddModifier`）；`AddModifier` 对 CAP 直接抛异常——「费用最高不超过 N」
+  要在施放时刻判，附魔带不了。Check: `card-DRG_315`。
+- **「发现」的任务要摆在 Power 图里**：藏在 CustomTask 的 lambda 里现 `new DiscoverTask(...).Process(...)` 对
+  `league-discover-event` 的反射是隐形的，被判「没有标记路径」。条件 + 发现用 `ComplexTask.Conditional` 摆进任务树。
+  Check: `card-WON_066`。
+- **proof 的冒烟/直接场景会被新卡进池改变**（坑的又一例）：变身池今天多了一张 2 费的 `SC_023`，昨天给 1 费法力的
+  场景就打不出去了——这类场景的法力给足（`Mana(player, 10)`），断言的是可打性不是花费。Check: `card-SC_004`。
+- **proof 里英雄攻击的回血断言要算防守方反击**：反击在死亡结算之前照发（被打死的那只也反击一次）。
+  Check: `card-DED_522`。
+- **基文件里 `CS2_231` 是小精灵（0 费）不是死亡之翼**——「经典填料先查 ID」又一例；已验证的 10 费随从填料是
+  AT_072 瓦里安。Check: `card-DRG_315`。
+- **`SetHand(player, Id, Id)` 摆两张同名牌后 `MechanicProof.InHand`（Single）抛 "more than one match"**——多份同名
+  用 `HandZone.First(p => p.Card.Id == id)`。Check: `card-LEG_CS3_033`、`card-ETC_540`。
 
 ## The search-frontend probe's first round (2026-12-16)
 
 - **把诊断标志升格成门控语义，会破 proofs pin 的行为**：`Observation.Overflow` 从「只有动作截断」放宽成「任何截断」（六位的 `ObservationOverflow`：手牌、场面、计数、动作、行数）是诊断上的改进，但 `NeuralPolicy` 的退回、`Samples.cs` 的跳过、dump-model 的跳过都以它为门——计数段（坟场一类的累计）在普通局里就会到 64 组，门一宽，`league-samples` 的「每条决定都落盘」红（43 条被跳过），`league-neural-policy` 的同种子确定性检查也红。修法：门控恢复旧口径（`Overflow => ActionLimit`），六位标志只做诊断，两条 proof 转绿。门控和诊断分开；动门控前先看哪些调用方在读它。（分歧的确切通路没有追到底；实证结论是门控回到被 pin 的行为，两条 proof 就绿。）
 - **macOS 没有 GNU timeout**：`container.sh` 的 `timeout 1500 docker …` 在这台机器上以 127 退出、日志全空（127 = command not found；`bash -x` 一眼定位，普通重跑只会再 127 一次）。脚本现在开头识别机器：有 `timeout` 用现成的，macOS 无 coreutils 时退到 `gtimeout`，再退到本 shell 里定义的 perl alarm 等价函数（alarm 在 exec 之后仍生效）。Windows Git Bash 与 Linux 自带 timeout，不受影响。
+
+## Walking the whole store through (2026-12-16)
+
+The owner's ask: every local game walks to its last step, then the local work is pushed. Four blockers fell in one round;
+the state of every game is in the store's replay report (private/, local only).
+
+- **A zone array keeps phantom entries beyond its live range.** Every removal (`LimitedZone.Remove(T)`, `Remove(int)`,
+  `PositioningZone.Remove`, `UnlimitedZone.Remove`) left the vacated tail slot holding the removed reference: enumeration
+  respects `_count`, but readers of the raw array do not — `BoardZone.Slots` (the replayer's CaptureState), `UnlimitedZone.ChangeEntity`'s
+  `Array.FindIndex`, `Hash`/`FullPrint`. This was the 2026-12-15 "seed 103 phantom fourth JAIL_851" and the three real records
+  throwing `ZoneException: Can't add an opponent's entity to own Zones` (a phantom a later summon landed on, or a phantom the
+  choice callback picked up). *Rule:* clear the vacated slot (`entities[_count] = default`) in every removal path. Check:
+  `zone-compaction`.
+- **A LeagueChoices answer callback must not capture in-graph objects.** The answer registry is static (`Answers`), and the
+  retry machinery answers inherited choices on a *cloned* graph: a closure holding the old graph's controller/entity moves the
+  new graph's entity into the old graph's zone (`GoneFishin`'s `PutOnTop` threw; three real records dead). *Rule:* capture only
+  entity **ids** and resolve them in the chosen entity's own graph (`chosen.Controller.Game.IdEntityDic`) at answer time; derive
+  the controller from `chosen.Controller` like `Fracking` already did. Check: `game-2026_12_08_18_56_32-14`, `game-2026_12_12_10_50_39-08/-09`.
+- **A record board index is a physical slot; BoardZone's indexer counts minions.** With a location on the board the two disagree
+  (`board[4]` = slot 4 including the location at slot 1, but `this[3]` is the 3rd *minion*). `TryForcedSummon` compared the parsed
+  slot against `board.Count` and every stream was silently rejected (locations on the board → index ≥ Count). *Rule:* record-side
+  board positions go through `Slots`/`GetSlot`/`SlotCount`, never the zone indexer. Check: league-replay seed 103 step 81.
+- **`Generic.ChangeEntity` writes summoning exhaustion (transform semantics); a forced candidate swap is not a transform.** The
+  newly swapped minion carried `exhausted=True` where the record's opponent-turn deathrattle summon carried none (the engine's own
+  fresh summon is also clean). `TryForcedSummon` now restores the pre-change exhaustion/attack count onto the new entity. Check:
+  seed 103 replay 105/105.
+- **Filler exhaustion and range misses are LOUD failures, not degradations (the owner's call, 2026-12-16).** An earlier round
+  made `DeckScripting.PlaceCard` degrade silently ("no filler left", an out-of-range index → place nothing); the owner reverted
+  it: 「不要什么都退化！有时候报错才是对的！数据都是错的，这个模拟器还有什么意义！」— a silent wrong placement poisons every
+  number downstream; a loud failure costs one debugging round. *Rule:* when the script cannot honour the record, fail the step.
+  The cases that motivated the degrade are fixed structurally instead (below). Check: `league-replay` green.
+- **An engine-written record now embeds its decks (solostone-replay/1 optional `decks` field).** The replayer used to rebuild
+  both decks from the opening hands plus filler cards — throwing away the one thing the recorder knew exactly. With `decks`
+  (ordered card ids + sideboards) the replay builds the real deck, same seed, same order: deterministic, no fillers, no plants.
+  Seed 104's "no filler left for END_016" class of failures is gone for engine records. Log-derived records (no deck list in
+  the client log) keep the filler path. Check: league-replay replays five records of 88–108 steps with zero retries.
+- **The engine record now captures "casts when drawn" as draws (deck-diff capture in `RecordedGame.RecordStep`).** Corrupted
+  Blood (TRL_541t) enters the hand and casts within the same step, so the hand's net delta never shows it; the copies shuffled
+  into decks never showed either. The replay then placed the wrong card at the draw depth and diverged (seed 104 step 85:
+  p2 hp 27 vs 21). The mechanic per the engine's implementation (`TrollCardsGen.cs`): TopdeckTask = damage 3 → **DrawTask (a
+  replacement draw)** → CopyTask (+2 copies) — a cast CHAIN: draw CB#1 (−3) → replacement draw = CB#2 (−3) → replacement draw
+  = the real card (hand) → +4 copies; deck 5−3+4=6, hp −6, hand +1. *Rule:* transient draws occupy EARLIER draw depths — insert
+  them before the hand-entering draws, and skip entities already recorded by the board-summon path (double entries else).
+  Check: seed 104 replays 88/88 steps matched.
+- **A record has no deck list, so a main-deck sideboard source has no selections.** `DeckbuildingRules.Validate(complete: true)`
+  threw at game build for `game-2026_12_10_09_03_57-07` (E.T.C.'s band). The replayer attaches a `DefaultSideboards` that passes
+  Validate (Zilliax's first two modules; the band filled from the card table with cards the main deck does not hold); the real
+  selection stays unknown and band picks still report as mismatches. Check: that record walks all 161 steps.
+- **A silent debug print means a stale binary first, a wrong theory second.** Three instrumented runs printed nothing because the
+  container tree-mode incremental build had not compiled the just-edited file (dll/obj same-second timestamps — the known stamp
+  trap, this time without `--fast`). *Check:* grep the built dll for the marker string (as **UTF-16LE** — .NET literals do not
+  appear as ASCII) before trusting a silent run.

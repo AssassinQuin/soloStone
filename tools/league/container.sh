@@ -129,7 +129,8 @@ if [[ -f solostone-hostnow ]]; then
   mv solostone-hostnow .sync/hostnow.new
   if [[ -f .sync/hostnow ]]; then
     # 起点要写在 find 的表达式前面，xargs 只会往后接参数，所以经 sh -c "$@" 传；清单里有、卷上没有的文件（刚删的）跳过，不算错。
-    xargs -0 -r -a .sync/list.new sh -c 'find "$@" -type f -newer .sync/hostnow -print0 2>/dev/null || true' sh | xargs -0 -r touch
+    # 改动过的文件 touch 到未来 1 秒：obj/ 里上一次构建（包括失败的那次）留下的同秒时间戳再也压不住源文件，MSBuild 必须重编。
+    xargs -0 -r -a .sync/list.new sh -c 'find "$@" -type f -newer .sync/hostnow -print0 2>/dev/null || true' sh | xargs -0 -r touch -d "@$(($(date +%s) + 1))"
   fi
 elif [[ -f .sync/head && "$(cat .sync/head)" == "$SOLOSTONE_HEAD" ]]; then
   # --head，HEAD 没变：只有 --with 叠上来的文件是新的。

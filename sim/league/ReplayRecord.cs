@@ -25,6 +25,13 @@ public sealed class ReplayRecord
     [JsonPropertyName("skipped_lines")] public int SkippedLines { get; set; }
     /// <summary>这一局每种动作块各出现过多少次（嵌套的也算）；只有日志写的记录带。</summary>
     [JsonPropertyName("block_types")] public Dictionary<string, int> BlockTypes { get; set; }
+    /// <summary>两副牌的牌表（按发牌顺序的卡牌 ID 和构筑类卡的边栏选件）；只有引擎自己写的记录带。
+    /// 重演方照单建牌：同种子同顺序，重演是确定性的，不需要占位卡和补种。日志写的记录结构上没有牌表，没有这一项。</summary>
+    [JsonPropertyName("decks")] public Dictionary<string, DeckInfo> Decks { get; set; }
+
+    /// <summary>这一方的牌表；记录没带就是 null（重演方按开局手牌加占位卡重建）。</summary>
+    public DeckInfo DeckOf(int player) =>
+        Decks != null && Decks.TryGetValue(player.ToString(), out var info) ? info : null;
 
     /// <summary>按玩家号（1、2）取 mulligan 记录；没有这一方就是 null（等于全留）。</summary>
     public MulliganInfo MulliganOf(int player) =>
@@ -55,6 +62,13 @@ public sealed class PlayerInfo
     [JsonPropertyName("hero")] public string Hero { get; set; }
     [JsonPropertyName("power")] public string Power { get; set; }
     [JsonPropertyName("local")] public bool Local { get; set; }
+}
+
+/// <summary>引擎记录带的一方牌表：按发牌顺序的卡牌 ID，和构筑类卡的边栏选件（meta 里记了才有）。</summary>
+public sealed class DeckInfo
+{
+    [JsonPropertyName("cards")] public List<string> Cards { get; set; }
+    [JsonPropertyName("sideboards")] public Dictionary<string, string[]> Sideboards { get; set; }
 }
 
 public sealed class MulliganInfo

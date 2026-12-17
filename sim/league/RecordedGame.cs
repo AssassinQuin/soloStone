@@ -54,6 +54,12 @@ public static class RecordedGame
                 Source = new SourceInfo { Session = "solostone", Game = spec == null ? 0 : (int)spec.Seed, Start = "1" },
                 FirstPlayer = spec?.FirstPlayer ?? 1,
                 LocalPlayer = 1,
+                // 牌表进记录（spec null 是 proof 单步的局，没有牌表可带）：重演方照单建牌，同种子同顺序重演是确定性的。
+                Decks = spec == null ? null : new Dictionary<string, DeckInfo>
+                {
+                    ["1"] = new() { Cards = spec.Deck1.Cards.Select(card => card.Id).ToList(), Sideboards = spec.Deck1.Sideboards.Count == 0 ? null : spec.Deck1.Sideboards.ToDictionary(pair => pair.Key, pair => pair.Value) },
+                    ["2"] = new() { Cards = spec.Deck2.Cards.Select(card => card.Id).ToList(), Sideboards = spec.Deck2.Sideboards.Count == 0 ? null : spec.Deck2.Sideboards.ToDictionary(pair => pair.Key, pair => pair.Value) }
+                },
                 Players = new Dictionary<string, PlayerInfo>
                 {
                     ["1"] = new() { Hero = game.Player1.Hero.Card.Id, Power = game.Player1.Hero.HeroPower?.Card.Id, Local = true },
@@ -280,6 +286,7 @@ public static class RecordedGame
                     .SelectMany(zone => zone.Slots).ToList();
                 var boardDraws = new List<DrawEntry>();
                 var stillInDeck = new HashSet<int>(deckAfter.Select(card => card.Id));
+                var boardRecorded = new HashSet<string>();
                 foreach (var pair in departed.Where(pair => pair.Value > 0))
                 {
                     int recorded = Math.Min(pair.Value, onBoard.Count(card => card.Card.Id == pair.Key));
@@ -289,8 +296,40 @@ public static class RecordedGame
                         && _game.IdEntityDic.TryGetValue(id, out var gone) && gone.Card.Id == pair.Key));
                     for (int i = recorded - fromBottom; i > 0; i--) boardDraws.Add(new DrawEntry(player, pair.Key));
                     for (int i = fromBottom; i > 0; i--) boardDraws.Add(new DrawEntry(player, pair.Key, DrawEntry.Bottom));
+                    if (recorded > 0) boardRecorded.Add(pair.Key);
                 }
+                // 牌库差分补录（2026-12-16，league-replay 种子 104）：「抽到即施放」的牌（堕落之血 TRL_541t）当步
+                // 进手又当步施放（TopdeckTask：受 3 点伤害、补抽一张、洗两张副本），手牌的净差看不见它——引擎
+                // 记录的重演在第一次抽到它时 diverge。离开的实体里：进手牌的（deckSourced）、压裂销毁的
+                // （frackingOfferEntities）、按卡牌 ID 记过抽到即召唤的（boardRecorded）都跳过；带「抽到即施放」
+                // 的记成普通抽牌——它们占更早的抽牌深度（堕落之血的补抽链：抽到 CB、CB 的补抽又抽到下一张、
+                // 最后才轮到进手的那张），插在进手牌的抽牌之前；重演方摆上牌库顶后，引擎抽到时同样走 topdeck
+                // 链。其余记 deck_out（重演方 TryDeckOuts 现成的补种路径）。
+                var deckIdsAfter = new HashSet<int>(deckAfter.Select(card => card.Id));
+                var transients = new List<DrawEntry>();
+                var outs = new List<string>();
+                foreach (int goneId in decksBefore[player])
+                {
+                    if (deckIdsAfter.Contains(goneId)) continue;
+                    if (deckSourced.Any(card => card.Id == goneId)) continue;
+                    if (frackingOfferEntities != null && frackingOfferEntities.Contains(goneId)) continue;
+                    if (!_game.IdEntityDic.TryGetValue(goneId, out var gone)) continue;
+                    if (gone.Power?.TopdeckTask != null || gone.Card[GameTag.CASTSWHENDRAWN] != 0)
+                    {
+                        if (!boardRecorded.Contains(gone.Card.Id)) transients.Add(new DrawEntry(player, gone.Card.Id));
+                    }
+                    else
+                        outs.Add(gone.Card.Id);
+                }
+                step.Draws.InsertRange(0, transients);
                 step.Draws.InsertRange(0, boardDraws);
+                if (outs.Count != 0)
+                {
+                    step.DeckOut ??= new Dictionary<string, List<string>>();
+                    step.DeckOut[player.ToString()] = outs;
+                }
+                // 洗进牌库底的牌（哈卡的堕落之血、严重判决的衍生物）不记：重演执行同一个动作，效果自己把它们
+                // 加回来，摆段反而会抢在动作之前把牌库里根本还没有的位次摆出来（2026-12-16，seed 101 越界）。
             }
             Record.Steps.Add(step);
         }

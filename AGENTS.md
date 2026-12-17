@@ -381,8 +381,10 @@ that covers your task before you start. Step on something new: add it there in t
   `UNG_830`; deck 22 against 21). The choice step reserves the bottom segment first. Check: `league-replay`, "BottomOffersStayPut".
 - Skin heroes and skin Hero Powers answer `missing` / `no-behaviour` under `--cards`; the replayer swaps them for the base hero, so
   they are not gaps. Count collectible cards only.
-- A record with a sideboard card (`ETC_080`, Zilliax) makes the replay throw `Missing sideboard selections`: the record has no
-  sideboard and the replayer builds none. Not fixed (2026-12-13); it is reported as a throw, not a mismatch.
+- A record with a sideboard card (`ETC_080`, Zilliax) used to make the replay throw `Missing sideboard selections`; fixed
+  2026-12-16: the replayer attaches a default sideboard that passes `Validate` (`DefaultSideboards`, Zilliax's first two
+  modules, the band filled from the card table with cards the main deck does not hold); the record's real selection stays
+  unknown, so a pick from the band still reports as its own mismatch. Check: `game-2026_12_10_09_03_57-07` walks all 161 steps.
 - One player has two names in a `Power.log` (the `PlayerName=` display name and the battletag): mask every name hslog
   registers for the player (`replay_from_log.PlayerNames`), and prove a trimmed log by rebuilding the record from it.
 - `--replay-continue` resets the visible state to the record after each divergence, so each line of its report is that
@@ -470,6 +472,8 @@ that covers your task before you start. Step on something new: add it there in t
   the action away instead. What a stop rule reads goes into the observation, or the guard stays. Check:
   `league-neural-policy` (`RepeatGuard`).
 - A seed is one shuffle of each deck: 25 seeds against 205 opponents are 5,125 games and 25 opening orders of the
+  Boarlock deck. Every n-th game held out is a handful of shuffles (5 of 25 reached the Sword in 5% of the games, the rest
+  in 17%): read line statistics over all the games and say which seeds a number comes from.
 - A plain battlecry that opens a choice holds the play's tail until the answer (`Actions/PlayTailRules.cs`): a decision
   battlecry and a spell already had that gate, `LeagueChoices.PickExisting` from a plain one did not, and the after-play
   triggers ran a recipe over the open choice ("Cannot start a suspendable effect over an existing choice", which now
@@ -489,7 +493,6 @@ that covers your task before you start. Step on something new: add it there in t
   against one recorded game and held only until a policy change gave the game another path. Every step compared is now
   clean, reported or redone (`ReplayReport.RedoneSteps`); the unknown-card check skips a step that draws, because
   continue mode cannot rebuild the hand after it (open, the owner's call).
-- When every docker call hangs after a reboot, Docker Desktop is up without its socket: end `Docker Desktop.exe` and
 - The local replay store archives every client session's raw Power.log under `raw-logs/` (`replay_store.py update`
   does it automatically; the owner's rule: all local game logs are kept as training material). Names are allowed only
   inside raw-logs/; the store tests enforce that.
@@ -497,12 +500,11 @@ that covers your task before you start. Step on something new: add it there in t
   the deck's bottom, the local hand is aligned to the record before every compare (`AlignLocalHand`,
   `AlignHandCosts`). The remaining per-game divergence lines are the report's, not a card's, when they name cards the
   engine does not have or machinery still unmapped (Old God activations from real logs).
+- When every docker call hangs after a reboot, Docker Desktop is up without its socket: end `Docker Desktop.exe` and
   `com.docker.backend.exe`, `wsl --shutdown`, start it again, and remove the lock directory the stopped run left.
 - While another session has half-written cards in the shared tree the suite does not build there and `numbers.py`
   reports `league proofs MISSING`: run the suite and the gauge by hand on `container.sh --head --with <your own files>`
   and commit only your own files.
-  Boarlock deck. Every n-th game held out is a handful of shuffles (5 of 25 reached the Sword in 5% of the games, the rest
-  in 17%): read line statistics over all the games and say which seeds a number comes from.
 - 衍生物的 dbfId 只从卡表读（`cards.en.json` 的 dbfId、生成后 wild.json 行的 `dbf`）：号猜错了整张卡表加载不了
   （`Effect module identity mismatch`，全红）。Check: `card-YOP_004`。
 - 「每当本随从攻击时」的被打目标走 `AfterAttackRules.Register`（见 Cards 一节）；离线池的清单只收可收集且已实现的卡，
@@ -563,3 +565,16 @@ fresh sub-agent with a finished design (E11) cost 57 requests and 4.7M. Rules:
 `engine/` rules engine · `sim/league/` league simulator · `facts/` card data · `data/league/` opponent pool ·
 `tools/league/` Python tools · `tests/league/` engine proofs · `tests/league-tools/` tool tests ·
 `docs/WILD_LEAGUE_TRACKER.md` the progress record.
+- A proof's `MechanicProof.Registered` takes league-registered cards only: a classic filler passed to it fails
+  `is registered exactly once` (upstream-implemented, not in the league registry); the dummy (`CS2_120`,
+  `CS2_029`) is only for scenarios. A minion's `ZonePosition` is 0-based. An entity's cost is `entity.Cost`;
+  `entity.Card.Cost` is the definition's and cannot see a cost aura. Check: `card-GDB_321`, `card-SCH_147`.
+- `ComplexTask.Create(ConditionTask, …)` chains unconditionally; the gate is `ComplexTask.Conditional(SelfCondition, task)`.
+  A weapon's "+N Durability" writes the base tag (`weapon[GameTag.DURABILITY] += N`); the `Durability` setter drops
+  accumulated DAMAGE. Permanent cost enchants need typed `Cost.Effect(ADD, n)`; `CostRules.AddModifier` rejects CAP.
+  A Discover task hidden inside a CustomTask lambda is invisible to `league-discover-event`'s Power-graph reflection —
+  put condition and discover into the task tree. Check: `card-MAW_028`, `card-MIS_101`, `card-DRG_315`, `card-WON_066`.
+- Proof gotchas from the six-group round: a hero-attack lifesteal assertion counts the defender's riposte (it swings
+  before death processing); `CS2_231` in the base file is a Wisp (0 cost), not Deathwing; `SetHand` with two copies of
+  an id makes `MechanicProof.InHand` (Single) throw — use `HandZone.First`; scenario mana should cover the pool
+  (`Mana(player, 10)`), the assert is playability not the cost. Check: `card-DED_522`, `card-DRG_315`, `card-LEG_CS3_033`, `card-SC_004`.

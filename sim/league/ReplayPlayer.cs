@@ -5,6 +5,7 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Model.Zones;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using SabberStoneCore.Tasks.PlayerTasks;
 
 namespace LeagueSim;
@@ -64,6 +65,9 @@ public static class ReplayPlayer
 
     public static ReplayReport Replay(ReplayRecord record, bool verbose, bool continueOnMismatch = false)
     {
+        // 装载边界的一次性翻译：画/装饰变体 ID 折回引擎的权威 ID（ReplayCapture.Cosmetic），之后牌表、手牌、
+        // 打出、状态的比较全部只见权威 ID，下游不再各自折。
+        TranslateCosmetics(record);
         var report = new ReplayReport();
         string setupError = Setup(record, report, out Game game);
         if (setupError != null)
@@ -98,12 +102,22 @@ public static class ReplayPlayer
         string hero2 = StartingHero(record, 2);
         if (hero1 == null || hero2 == null) return "the record names a hero the engine does not have";
         long seed = IsEngineRecord(record) ? record.Source.Game : 1;
+        // 记录带着牌表（引擎自己写的记录）：照单建牌，同种子同顺序，重演是确定性的——没有占位卡、没有补种。
+        // 日志写的记录没有牌表，还是开局手牌加占位卡重建。
+        List<Card> deck1 = record.DeckOf(1)?.Cards.Select(Cards.FromId).ToList()
+            ?? DeckScripting.OpeningDeck(record.MulliganOf(1).Opening, filler);
+        List<Card> deck2 = record.DeckOf(2)?.Cards.Select(Cards.FromId).ToList()
+            ?? DeckScripting.OpeningDeck(record.MulliganOf(2).Opening, filler);
+        var sideboards1 = record.DeckOf(1)?.Sideboards ?? DefaultSideboards(deck1, Cards.FromId(hero1).Class, 1, report);
+        var sideboards2 = record.DeckOf(2)?.Sideboards ?? DefaultSideboards(deck2, Cards.FromId(hero2).Class, 2, report);
         var config = new GameConfig {
             Player1Name = "Player 1", Player2Name = "Player 2",
             Player1HeroCard = Cards.FromId(hero1), Player1HeroClass = Cards.FromId(hero1).Class,
-            Player1Deck = DeckScripting.OpeningDeck(record.MulliganOf(1).Opening, filler),
+            Player1Deck = deck1,
             Player2HeroCard = Cards.FromId(hero2), Player2HeroClass = Cards.FromId(hero2).Class,
-            Player2Deck = DeckScripting.OpeningDeck(record.MulliganOf(2).Opening, filler),
+            Player2Deck = deck2,
+            Player1Sideboards = sideboards1,
+            Player2Sideboards = sideboards2,
             FormatType = FormatType.FT_WILD, WildLeague = true,
             StartPlayer = record.FirstPlayer, Shuffle = false, RandomSeed = seed,
             SkipMulligan = false, History = false, Logging = false
@@ -134,6 +148,42 @@ public static class ReplayPlayer
             }
         }
         return null;
+    }
+
+    // 记录不带牌表，重演的牌表由开局手牌加填充卡拼出来：构筑类卡（乐队经理 ETC_080 这类）在牌里而没有选件时，
+    // 引擎建局就抛「Missing sideboard selections」（12_10_09_03_57-07 那局卡在这上面）。给它配一份能过
+    // DeckbuildingRules.Validate 的默认选件——记录里的真选件看不见，之后走到从选件里拿牌的步按分歧报。
+    // 齐利亚斯取前两个模块（正好两个不同的模块，StartingCard 会把它们合成出场的那张）；其余按卡表顺序取
+    // 头几张合规的卡，避开主牌里已有的（张数上限把选件和主牌合起来算）。
+    private static IReadOnlyDictionary<string, string[]> DefaultSideboards(List<Card> deck, CardClass heroClass, int player, ReplayReport report)
+    {
+        var boards = new Dictionary<string, string[]>();
+        HashSet<string> main = deck.Select(card => card.Id).ToHashSet();
+        foreach (string source in main.Where(DeckbuildingRules.HasSideboard))
+        {
+            string[] picks;
+            if (source == DeckbuildingRules.Zilliax)
+                picks = DeckbuildingRules.ZilliaxModules.Take(2).ToArray();
+            else
+            {
+                int slots = DeckbuildingRules.SlotCount(source);
+                var found = new List<string>(slots);
+                foreach (Card card in Cards.All)
+                {
+                    if (found.Count == slots) break;
+                    if (main.Contains(card.Id) || !DeckbuildingRules.Eligible(source, card, FormatType.FT_WILD)) continue;
+                    if (source == DeckbuildingRules.BandManager && heroClass != CardClass.INVALID
+                        && !CardClassRules.IsAllowedInDeck(card, heroClass)) continue;
+                    found.Add(card.Id);
+                }
+                if (found.Count != slots) continue;   // 凑不齐就不配，让 Validate 原样报缺选件
+                picks = found.ToArray();
+            }
+            boards[source] = picks;
+            report.Notes.Add($"p{player}'s {source} carries a default sideboard [{string.Join(", ", picks)}]"
+                + " (the record has no deck list; the real selection is unknown)");
+        }
+        return boards;
     }
 
     // 开局手牌的次序换成记录里的次序：逐个位置看，记录在这一位点名的那张牌引擎手里有、却不在这一位，就换过来。
@@ -405,6 +455,9 @@ public static class ReplayPlayer
                 if ((retry = TryRetry(record, report, snapshots, s - 1, s, null)) != null) { report.RedoneSteps++; game = retry; continue; }
                 // 随机救不了：上一步之后要是有牌自己从牌库里出来了（记录里没有牌表），补种进牌库再重做。
                 if ((retry = TryDeckOuts(game, record, report, snapshots, s)) != null) { report.RedoneSteps++; game = retry; continue; }
+                // 烧随机数也撞不中（池大了以后一个候选的命中率太低）：随机召唤抽中了别的候选，把新到的
+                // 随从按记录强制成记录里那张（TryForcedSummon），此后照常比。
+                if ((retry = TryForcedSummon(record, report, snapshots, s)) != null) { report.RedoneSteps++; game = retry; continue; }
                 if (!continueOnMismatch)
                 {
                     Fail(report, s, step.Turn, diffs);
@@ -598,6 +651,57 @@ public static class ReplayPlayer
     // 记录里玩家现在的英雄技能引擎里认得（有行为），引擎里现在的却是另一张：照记录换过来。皮肤技能引擎里没有行为
     // （记录里的 CS2_056_H1 和引擎里的 HERO_07bp 是同一个技能），这样的不比。真实对局里技能被换过（对手牌库里的
     // SW_448 对战开始时换成心灵尖刺）：记录里没有牌表，引擎那边这张牌不在牌库里，换技能是在引擎外面补的，记一笔。
+    // 画/装饰变体 ID 的装载翻译：记录里所有点名的卡（换牌/抽牌/打出/拾取/牌库底/牌库离开、手牌/场上/
+    // 英雄技能/武器）都过一遍 ReplayCapture.Cosmetic。记录对象是本次重演私有的，就地改写。
+    private static void TranslateCosmetics(ReplayRecord record)
+    {
+        if (record == null) return;
+        foreach (var mull in record.Mulligan?.Values ?? Enumerable.Empty<MulliganInfo>())
+        {
+            if (mull.Opening != null) mull.Opening = mull.Opening.Select(Cosm).ToList();
+            if (mull.Keep != null) mull.Keep = mull.Keep.Select(Cosm).ToList();
+            if (mull.Draws != null) mull.Draws = mull.Draws.Select(d => d.Card == null ? d : new DrawEntry(d.Player, Cosm(d.Card), d.Tag)).ToList();
+        }
+        foreach (var step in record.Steps ?? new List<StepInfo>())
+        {
+            if (step.Source?.Card != null) step.Source.Card = Cosm(step.Source.Card);
+            if (step.Target?.Card != null) step.Target.Card = Cosm(step.Target.Card);
+            if (step.Pick != null) step.Pick = step.Pick.Select(Cosm).ToList();
+            if (step.Draws != null) step.Draws = step.Draws.Select(d => d.Card == null ? d : new DrawEntry(d.Player, Cosm(d.Card), d.Tag)).ToList();
+            if (step.DeckBottom != null) step.DeckBottom = step.DeckBottom.ToDictionary(kv => kv.Key, kv => kv.Value.Select(Cosm).ToList());
+            if (step.DeckOut != null) step.DeckOut = step.DeckOut.ToDictionary(kv => kv.Key, kv => kv.Value.Select(Cosm).ToList());
+            TranslateState(step.State);
+        }
+        TranslateState(record.Final);
+    }
+
+    private static void TranslateState(StateInfo state)
+    {
+        if (state == null) return;
+        foreach (int p in new[] { 1, 2 })
+        {
+            var pl = state.Player(p);
+            if (pl == null) continue;
+            if (pl.Hand != null) pl.Hand = pl.Hand.Select(Cosm).ToList();
+            if (pl.Board != null) foreach (var m in pl.Board) m.Card = Cosm(m.Card);
+            if (pl.Power?.Card != null) pl.Power.Card = Cosm(pl.Power.Card);
+            if (pl.Weapon?.Card != null) pl.Weapon.Card = Cosm(pl.Weapon.Card);
+        }
+    }
+
+    private static string Cosm(string id) => ReplayCapture.Cosmetic(id);
+
+    // 记录里这只随从的出场状态：从这一步之后的状态起找打出去的那只（卡名 = 记录点名的 ID），最后落到 final。
+    private static MinionState RecordedMinion(ReplayRecord record, int s, int actor, string id)
+    {
+        for (int i = s + 1; i < record.Steps.Count; i++)
+        {
+            var hit = record.Steps[i].State?.Player(actor)?.Board?.FirstOrDefault(m => m.Card == id);
+            if (hit != null) return hit;
+        }
+        return record.Final?.Player(actor)?.Board?.FirstOrDefault(m => m.Card == id);
+    }
+
     private static void AdoptHeroPowers(Game game, StateInfo expected, ReplayRecord record, ReplayReport report)
     {
         if (IsEngineRecord(record) || expected == null) return;
@@ -941,6 +1045,96 @@ public static class ReplayPlayer
             snapshots.AddRange(taken);
             report.StepsCompared = report.StepsMatched = failedStep + 1;
             report.Retries.Add($"step {failedStep + 1}: matched on retry ({how})");
+            return clone;
+        }
+        return null;
+    }
+
+    // 随机召唤的烧随机数搜索撞不中大池：记录与重演同一副卡表，记录里被召出的那张必然在池里，只是
+    // 64 次烧加 65 次重播种的样本量在几百张的池里碰不到它（2026-12-15，恩佐斯批次 25 张可收集卡进池后
+    // league-replay 的 seed 103 第 81 步就是这一类）。走强制：把上一步执行出来，对「上一步之前不在场上、
+    // 这一步才出现」的位置，把随从按记录换成记录里那张（ChangeEntity，新到的随从没有附着 enchantment），
+    // 再照常比这一步。只有「全部差异都落在这样的新位置上」才收——每个出的位置先要有 card 一行，同位置
+    // 其余属性行当它跟着卡走；换完这一步仍对不上（记录里还有附着加成之类）就放弃，照常报差异。
+    private static Game TryForcedSummon(ReplayRecord record, ReplayReport report, List<Snapshot> snapshots, int s)
+    {
+        if (s <= 0) return null;
+        var snapshot = snapshots.FirstOrDefault(snap => snap.StepIndex == s - 1);
+        if (snapshot == null) return null;
+        // 上一步是随机召唤（池大了以后烧随机数撞不中记录那张）：同 TryRetry 的搜索，只是判定放宽到
+        // 「这一步执行完，与记录的差异全部落在「这一步新到的位置」上」——每个出的位置先要有 card 一行
+        // （diff 文本里棋盘下标是 1 基），同位置其余属性行当它跟着卡走；新到 = 上一步之前的位置上没有随从。
+        // 找到一条这样的流就把新到的随从按记录换卡（ChangeEntity，新到的随从没有附着 enchantment），再照常
+        // 比这一步；换完仍对不上（记录里还有附着加成之类）就试下一条流，全部不行就照常报差异。
+        for (int k = 0; k < 128; k++)
+        {
+            Game clone;
+            if (k <= 64)
+            {
+                clone = snapshot.Game.CloneExact();
+                BurnRandom(clone, k);
+            }
+            else
+            {
+                clone = snapshot.Game.CloneForSimulation(k - 64);
+            }
+            string error;
+            try { error = ExecuteStep(clone, record, s - 1, null); } catch { continue; }
+            if (error != null) continue;
+            var diffs = CompareState(clone, record.Steps[s].State, record.LocalPlayer, null, !IsEngineRecord(record));
+            var fields = new Dictionary<(int Player, int Slot), List<string>>();
+            var recorded = new Dictionary<(int Player, int Slot), string>();
+            bool shaped = true;
+            foreach (string diff in diffs)
+            {
+                var m = Regex.Match(diff, @"^p([12])\.board\[(\d+)\]\.([a-z_]+) engine (.*) vs record (.*)$");
+                if (!m.Success) { shaped = false; break; }
+                var key = (int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value) - 1);   // diff 文本是 1 基
+                if (!fields.TryGetValue(key, out var list)) fields[key] = list = new List<string>();
+                list.Add(m.Groups[3].Value);
+                if (m.Groups[3].Value == "card") recorded[key] = m.Groups[5].Value;
+            }
+            if (!shaped || fields.Count == 0 || fields.Count > 4) continue;
+            // 这一位置「换过人」才算召唤落位：上一步之前该位置为空，或原占位者在这张记录状态里已经不在了
+            // （亡语召唤填的是死掉那只腾出的位置，AGENTS.md 的坑），两条都允许；位置上还是原来那只就不是。
+            bool replaced = fields.Keys.All(key =>
+                recorded.ContainsKey(key)
+                && (record.Steps[s - 1].State.Player(key.Item1)?.Board is not List<MinionState> before
+                    || key.Item2 >= before.Count
+                    || record.Steps[s].State.Player(key.Item1)?.Board is not List<MinionState> afterBoard
+                    || key.Item2 >= afterBoard.Count
+                    || !ReplayCapture.SameCard(before[key.Item2].Card, afterBoard[key.Item2].Card)));
+            if (!replaced) continue;
+            foreach (var (key, card) in recorded)
+            {
+                var definition = ReplayCapture.CardOf(card) ?? ReplayCapture.CardOf(card.Replace("CORE_", ""));
+                var board = Player(clone, key.Item1).BoardZone;
+                // 差异文本里的棋盘下标是物理位（含地标）：地标模式下区域下标器数的是随从、会错位/越界，
+                // 必须走 GetSlot（2026-12-16，seed 103 第 81 步：地标在场，强制换卡全部被静默拒绝）。
+                if (definition == null || key.Item2 >= board.SlotCount) { shaped = false; break; }
+                var victim = board.GetSlot(key.Item2);
+                // 强制换卡是「同一召唤事件换候选」，不是真变身：ChangeEntity 的变形语义（本回合变过身不能攻击）
+                // 会写上召唤失调，而新到随从的失调只由那次召唤决定（对手回合召唤没有失调）。把换卡前的
+                // exhaustion/攻击数还原给新实体（2026-12-16，seed 103 第 81 步：换完剩一条 exhausted 差异）。
+                bool wasExhausted = victim is Minion ex && ex.IsExhausted;
+                int hadAttacks = victim is Minion at ? at.NumAttacksThisTurn : 0;
+                Generic.ChangeEntityBlock(Player(clone, key.Item1), victim, definition, true);
+                if (board.GetSlot(key.Item2) is Minion fresh
+                    && (fresh.IsExhausted != wasExhausted || fresh.NumAttacksThisTurn != hadAttacks))
+                {
+                    fresh.IsExhausted = wasExhausted;
+                    fresh.NumAttacksThisTurn = hadAttacks;
+                }
+            }
+            if (!shaped) continue;
+            var after = new Snapshot { StepIndex = s, Game = clone.CloneExact() };
+            if (!ReplayOneOnClone(clone, record, s)) continue;
+            snapshots.RemoveAll(snap => snap.StepIndex >= s - 1);
+            snapshots.Add(new Snapshot { StepIndex = s - 1, Game = snapshot.Game.CloneExact() });
+            snapshots.Add(after);
+            report.StepsCompared = report.StepsMatched = s + 1;
+            report.Retries.Add($"step {s + 1}: random summon(s) forced to the record's candidate(s)"
+                + $" ({string.Join(", ", recorded.Values.Distinct())})");
             return clone;
         }
         return null;
@@ -1589,6 +1783,20 @@ public static class ReplayPlayer
         actor.HandZone.Remove(victim);
         actor.SetasideZone.Add(victim);
         var created = Entity.FromCard(actor, card);
+        // 折回的奇利亚斯画框：模块数值不在 ID 里（卡表的组装框架是 0/0 占位），记录的出场状态才有——把记录里
+        // 这只的攻血（和嘲讽）在进手时就写上（AV_130 同一条路：手牌标签随进场带入），0/0 框架才不会当场死。
+        if (DeckbuildingRules.IsZilliaxArt(want))
+        {
+            var played = RecordedMinion(record, s, step.Actor, want);
+            if (played != null)
+            {
+                created[GameTag.ATK] = played.Attack;
+                created[GameTag.HEALTH] = played.Health;
+                if (played.Taunt) created[GameTag.TAUNT] = 1;
+                report?.Notes.Add($"step {s + 1}: {want} is a Zilliax art frame; its module stats come from the record's board"
+                    + $" ({played.Attack}/{played.Health}{(played.Taunt ? ", taunt" : "")}), adopted onto the stand-in");
+            }
+        }
         actor.HandZone.Add(created, index);
         report?.Notes.Add($"step {s + 1}: p{step.Actor} plays {want}: the replay's hand did not hold it (it was generated at random), put in place of an unrevealed card");
         // 换进来的牌带着引擎默认的费用；这一下出不起时（记录里出得起，费用被重演看不见的效果降过——

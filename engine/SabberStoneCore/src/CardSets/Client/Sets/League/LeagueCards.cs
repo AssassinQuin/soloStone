@@ -591,6 +591,18 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(54258, "ULD_183e", AnubisathWarbringer.ConfigureEnchant);
             register(BlatantDecoy.DbfId, "ULD_706", BlatantDecoy.Configure);
             register(ChromaticEgg.DbfId, "DRG_086", ChromaticEgg.Configure);
+            // 四张「引擎有定义、没有行为」的卡（2026-12-15，重演对账清单）：定义在自带的卡牌文件里、和卡表一致，
+            // 联赛没有带指纹的行，挂不了 [LeagueCard]，照 ULD_208 的做法在这里登记。
+            // 森然巨化（DRG_315）：牌库随从 +2/+2 且费用 +1（≤10 封顶），附魔 DRG_315e / DRG_315e2；
+            // 沉睡者伊瑟拉（LEG_CS3_033）：战吼把五种梦境牌各一张置入手牌（梦境牌已在 Shaladrassil.cs 里配置）；
+            // 启迪者伊莉斯（ULD_139）：无重复牌库战吼把复制手牌（从左到右）；集市恶痞（ULD_327）：突袭，
+            // 战吼随机把一张另一职业的随从牌置入手牌。
+            register(Embiggen.DbfId, "DRG_315", Embiggen.Configure);
+            register(Embiggen.StatsEnchantDbfId, Embiggen.StatsEnchantId, Embiggen.ConfigureStatsEnchant);
+            register(Embiggen.CostEnchantDbfId, Embiggen.CostEnchantId, Embiggen.ConfigureCostEnchant);
+            register(YseraTheDreamer.DbfId, "LEG_CS3_033", YseraTheDreamer.Configure);
+            register(EliseTheEnlightened.DbfId, "ULD_139", EliseTheEnlightened.Configure);
+            register(BazaarMugger.DbfId, "ULD_327", BazaarMugger.Configure);
         }
     }
 }

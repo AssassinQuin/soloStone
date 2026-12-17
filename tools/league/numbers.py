@@ -49,11 +49,18 @@ def count_definitions(text):
 
 
 def parse_proofs(text):
-    """整套 proof 的最后一行 (PASS 96 league proofs)。没有这一行, 就把输出的最后几行原样抛出去。"""
-    hits = re.findall(r"PASS (\d+) league proofs", text)
+    """整套 proof 的最后一行 (PASS 96 league proofs / FAIL 1 of 224 league proofs: 名单)。
+    没有这一行, 就把输出的最后几行原样抛出去。红了返回可读的「总数（红：名单）」。"""
+    hits = re.findall(r"(PASS|FAIL) (\d+)(?: of (\d+))? league proofs", text)
     if not hits:
-        raise ValueError(_tail(text) or "no PASS line")
-    return int(hits[-1])
+        raise ValueError(_tail(text) or "no PASS/FAIL line")
+    kind, failed, total = hits[-1]
+    if kind == "PASS":
+        return int(failed)
+    names = re.findall(r"league proofs: (.+)", text)
+    reds = ", ".join(sorted({name.strip().split(":")[0].strip() for line in names
+                             for name in line.split(";") if name.strip()}))
+    return f"{total or failed} 条里有红{('：' + reds) if reds else ''}"
 
 
 def parse_unittest(text):

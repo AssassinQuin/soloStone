@@ -45,6 +45,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             new OfflinePoolDeclaration("CORE_ONY_022", 128336, new PoolRequirement("holy-spell", HolySpell(), new[] { "PALADIN" })),
             new OfflinePoolDeclaration("CORE_WON_350", 120468, new PoolRequirement("taunt-minion", TauntMinion(), new[] { "WARRIOR" })),
             new OfflinePoolDeclaration("CORE_YOP_001", 97377, new PoolRequirement("outcast", Outcast(), new[] { "DEMONHUNTER" })),
+            new OfflinePoolDeclaration("SCH_333", 59163, new PoolRequirement("spell", Spell(), new[] { "DRUID" })),
             new OfflinePoolDeclaration("CORE_WON_096", 120467, new PoolRequirement("one-cost-card", OneCostCard(), new[] { "WARLOCK" })),
             new OfflinePoolDeclaration("CORE_TID_931", 127470, new PoolRequirement("other-class-expensive-spell", OtherClassExpensiveSpell(), new[] { "ROGUE" })),
             new OfflinePoolDeclaration("CORE_REV_308", 118076, new PoolRequirement("two-cost-minion", TwoCostMinion(), new[] { "NEUTRAL" }, destination: PoolDestination.Summon)),

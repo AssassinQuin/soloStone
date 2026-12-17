@@ -1,3 +1,4 @@
+using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -61,6 +62,19 @@ public static class ReplayCapture
     }
 
     public static bool SameCard(string a, string b) => a == b || EngineId(a) == EngineId(b);
+
+    /// <summary>画/装饰变体折回引擎的权威 ID：真实对局里同卡的不同画版本以自己的 ID 出现（日志的牌表、
+    /// 手牌、打出都点名它们）——白银之手新兵 CS2_101t2..t8 → CS2_101t，奇利亚斯豪华版的组装画框（引擎的
+    /// IsZilliaxArt）→ TOY_330t5。已在引擎注册的 ID 是它自己的身份（如联赛白板 CS2_101t2），不折——和
+    /// EngineId 里 Renamed 的 !InRegistry 守卫同一条规矩。模块带来的数值不在 ID 里（卡表三行同为占位），
+    /// 折回后打出的随从由重演的状态对齐（Resync）按记录校正。</summary>
+    public static string Cosmetic(string id)
+    {
+        if (string.IsNullOrEmpty(id) || InRegistry(id)) return id;
+        if (id.StartsWith("CS2_101t", StringComparison.Ordinal) && id.Length > 8) return "CS2_101t";
+        if (DeckbuildingRules.IsZilliaxArt(id)) return "TOY_330t5";
+        return id;
+    }
 
     /// <summary>记录里的卡牌 ID → 引擎的卡；引擎注册表里没有的返回 null（Cards.FromId 对没有的 ID 抛异常）。</summary>
     public static Card CardOf(string id)

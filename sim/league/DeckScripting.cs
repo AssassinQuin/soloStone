@@ -203,6 +203,16 @@ public static class DeckScripting
         {
             Card card = ReplayCapture.CardOf(id);
             if (card == null) return false;
+            // 牌库里已经有一张没被占用的同名副本就复用它（挪到牌库底），不补种第二张：Plant() 有同样的卫生检查，
+            // 这里漏了——回牌库再挑走的牌每补种一次吃一张占位卡，还把牌库搞出记录里没有的多余同名牌
+            // （2026-12-16，seed 104：TTN_463 两次「从牌库中间挑走」，占位卡耗尽，真正藏在底下的 END_016 没得摆）。
+            var existing = deck.FirstOrDefault(entry => ReplayCapture.SameCard(entry.Card.Id, id));
+            if (existing != null)
+            {
+                deck.Remove(existing);
+                Generic.InsertIntoDeck(player, existing, 0);
+                continue;
+            }
             var filler = TakeFiller(deck, new HashSet<int>());
             if (filler == null) return false;
             deck.Remove(filler);
