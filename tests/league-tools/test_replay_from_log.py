@@ -1102,7 +1102,7 @@ class ReplayFromLogTests(LeagueCase):
         session = replay.session_name(plain)
         self.assertRegex(session, r"^log-[0-9a-f]{12}$")
         summary = self._main(plain, "--out", self.tmp_path / "plain")   # 不给 --game: 两局都写
-        self.assertEqual([p.name for p in (self.tmp_path / "plain").iterdir()],
+        self.assertEqual(sorted(p.name for p in (self.tmp_path / "plain").iterdir()),
                          [f"game-{session}-01.json", f"game-{session}-02.json"])
         self.assertIn(f"{session}: 2 record(s), 0 game(s) skipped", summary)
         self.assertIn("2026_12_09_10_00_00: 2 record(s) (not written), 0 game(s) skipped", self._main(path))

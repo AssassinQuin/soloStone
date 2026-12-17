@@ -40,7 +40,8 @@ you touch the league work, and update the table in 2.1 before you finish; 2.3 is
 - No SDK on the host: build and run in the container. The root `Dockerfile` builds `solostone-dev`; the run lines are in
   the tracker's 常用命令 table. `bash tools/league/container.sh '<command>'` runs a command in `solostone-dev` with the
   whole repository mounted read-write, so builds, proofs and generated files land on this tree; `--fast` syncs the tree into the container's Linux volume first (3 s) and runs there, which builds, proofs, the simulator and the gauge use (a rebuild with one card's proof is one call of about 20 s); `--head` runs the committed HEAD instead, `--with <file>` adding files of the tree; it takes a lock, one at a
-  time.
+  time. On the macOS host prefix the call with `COPYFILE_DISABLE=1` (the host tar otherwise carries `._*` AppleDouble
+  entries into the tree; a stale one once shadowed a real file with truncated content).
 - Run what covers your change before you commit: a league proof for an engine change, the league tools' tests for a tool
   change. Do not change a proof's expected value to make it pass; find out why it changed.
 

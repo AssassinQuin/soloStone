@@ -23,6 +23,8 @@ using SabberStoneCore.Model;
 //     卡牌 ID、制表符、implemented / no-behaviour / missing、职业、费用、类型。
 var options = CommandLine.Parse(args);
 string meta = DeckList.FindFile("data/league/wild-meta-2026-12.json");
+// 原型表：候选卡组行（Observation）和样本文件的原型词表都要用。一个职业的原型多于 3 个在这里就报错，不进对局。
+Archetypes.Load(meta);
 
 if (options.Cards != null)
 {
@@ -147,8 +149,9 @@ static int DumpModel(CommandLine options, string meta)
     {
         if (taken++ >= options.DumpDecisions || observation.Overflow) return;
         lines.Add(JsonSerializer.Serialize(new {
-            observation.Card, observation.Card2, observation.Num, observation.Hand, observation.Mine, observation.Theirs, observation.Counts,
-            observation.Actions, logits = scores[observation.ActionStart..(observation.ActionStart + observation.Actions)], value, keep,
+            observation.Card, observation.Card2, observation.Deck, observation.Num, observation.Hand, observation.Mine, observation.Theirs,
+            observation.Counts, observation.Actions,
+            logits = scores[observation.ActionStart..(observation.ActionStart + observation.Actions)], value, keep,
         }));
     };
     for (int game = 1; game <= options.Games; game++)

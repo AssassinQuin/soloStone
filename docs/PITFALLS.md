@@ -1276,3 +1276,31 @@ the state of every game is in the store's replay report (private/, local only).
   container tree-mode incremental build had not compiled the just-edited file (dll/obj same-second timestamps — the known stamp
   trap, this time without `--fast`). *Check:* grep the built dll for the marker string (as **UTF-16LE** — .NET literals do not
   appear as ASCII) before trusting a silent run.
+
+## Encoding step 2 on this Mac (2026-12-17)
+
+The V2 path's step 2 (candidate-deck rows, deck tensor, activation counts, sample format 2) was executed on the owner's
+Mac mini with the container. Three environment facts cost time; none is Windows-specific.
+
+- **A host tar into the container carries macOS metadata files.** The first `--fast` sync copied `._*` AppleDouble
+  entries (tar's `LIBARCHIVE.xattr` warnings in its output are the sign), and a stale one (`._fixture.py` from an
+  earlier run) shadowed the real file with truncated content — a SyntaxError in the container whose host file was
+  intact. *Rule:* prefix host-driven container calls with `COPYFILE_DISABLE=1`, and when a container-side file looks
+  corrupted while the host copy is correct, `find . -name "._*" -delete` in the tree and re-sync. Check: the
+  `--fast` sync block of `tools/league/container.sh`.
+- **A just-edited file can read stale in the container's mount mode.** A file edited on the host seconds earlier
+  appeared truncated (`'(' was never closed` at a line the host file did not have) inside a mount-mode container call,
+  and was correct on the next read. Virtiofs serves an old cached page; nothing on the host is wrong. *Rule:* before
+  a mount-mode run on a just-edited file, re-read it from the container once (`cat <file> > /dev/null` or a checksum
+  comparison); treat a container-side syntax error at a line the host file does not have as a stale read first.
+- **`Controller.Id` is an entity id (2 and 3), not a seat (1 and 2).** The constructor numbers Player1's controller 2
+  and Player2's 3, so indexing an array by `controller.Id - 1` throws `IndexOutOfRangeException` for the whole game.
+  *Rule:* compare against the game's players (`player == game.Player1 ? 1 : 2`) whenever a seat number is needed.
+  Check: `league-samples` (the recording seats' archetype pair).
+- **The host's pip `hearthstone` can be older than the container venv's.** This Mac's miniconda has 9.20.2, whose
+  `CardSet` lacks `CORE_HIDDEN` and `ESCAPEFROM_VIOLET_HOLD`; `gen_league_facts.py`'s `SET_FALLBACK` covered only `BE`,
+  so the generator (and with it `numbers.py --gauge`'s tool-test count and the facts round-trip test) errored on this
+  host while the container venv (9.20.12) passed. *Rule:* when a new set string pops up in the KeyError, read its
+  number from the venv's enum (`int(CardSet["<SET>"])` in the container) and pin it in `SET_FALLBACK` with the date
+  and source — the enum branch still wins where the package knows the set, so the committed outputs do not move.
+  Check: `test_gen_league_facts`, byte-identical `facts/league/wild.json` on the host after the pin.

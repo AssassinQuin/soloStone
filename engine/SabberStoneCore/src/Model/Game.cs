@@ -654,6 +654,15 @@ namespace SabberStoneCore.Model
                 return true;
             }
             bool result;
+            // 0.2(a)：这次作答要是「由场上实体引出的选择」，在作答执行之前问来源（作答会关掉选择、执行任务，来源的区在执行里会变）：
+            // ChooseTask 读还开着的 choice 的 SourceId（换牌不算），三个激活任务读任务的 Source。判定在 Actions/AnsweredChoicesRules.cs。
+            IPlayable askedBy = null;
+            if (gameTask is ChooseTask && gameTask.Controller?.Choice is { ChoiceType: not ChoiceType.MULLIGAN } open
+                && IdEntityDic.TryGetValue(open.SourceId, out IPlayable asker))
+                askedBy = asker;
+            else if (gameTask is ActivateOldGodTask || gameTask is ActivateLocationTask || gameTask is Tasks.PlayerTasks.TitanTask)
+                askedBy = gameTask.Source;
+            bool answeredBoardChoice = Actions.AnsweredChoicesRules.RaisedByBoardEntity(askedBy);
 			_snapshotOperationDepth++;
 			try
 			{
@@ -662,6 +671,7 @@ namespace SabberStoneCore.Model
                 {
                     if (TaskQueue.IsQuiescent) _interruptedAction = false;
                     RefreshHistoryDisplays();
+                    if (answeredBoardChoice) Actions.AnsweredChoicesRules.Answered(gameTask.Controller);
                 }
                 else if (beganRewind) Rewind = null;
 			}
@@ -1379,6 +1389,10 @@ namespace SabberStoneCore.Model
 			// next turn (2026-12-13). Pinned by a league card proof: damage taken on the opponent's turn is not restored.
 			Player1.Hero.DamageTakenThisTurn = 0;
 			Player2.Hero.DamageTakenThisTurn = 0;
+
+			// 0.2(a)：「本回合作答过的、由场上实体引出的选择」也是本回合的数，两边一起清零（Actions/AnsweredChoicesRules.cs）。
+			Player1[Actions.AnsweredChoicesRules.AnsweredBoardChoices] = 0;
+			Player2[Actions.AnsweredChoicesRules.AnsweredBoardChoices] = 0;
 
 			if (RushMinions.Count > 0)
 			{

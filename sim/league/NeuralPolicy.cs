@@ -10,8 +10,9 @@ namespace LeagueSim;
 /// <summary>
 /// 网络策略：把局面编成行（<see cref="Observation"/>），交给训练器导出的 ONNX 模型，给每个合法动作打分，取最高的那个
 /// （带温度时按分数加权抽）。换牌看模型给手牌每一行的「留」。
-/// <para>模型的输入（一批一行行）：card、card2、kind 是整数 [批, <see cref="Rows"/>]，num、valid、is_action 是单精度
-/// [批, <see cref="Rows"/>] 和 [批, <see cref="Rows"/>, 16]。行不够的地方补空行（valid 为 0）。
+/// <para>模型的输入（一批一行行）：card、card2、deck、kind 是整数 [批, <see cref="Rows"/>]，num、valid、is_action 是单精度
+/// [批, <see cref="Rows"/>] 和 [批, <see cref="Rows"/>, 16]。行不够的地方补空行（valid 为 0）；候选行没有原型时（对方职业
+/// 在统计文件里没有）valid 也是 0。
 /// 输出：logits [批, <see cref="Rows"/>]，只有动作行有意义；value [批] 是报的胜率；keep [批, 10] 是换牌时手牌每一行留不留；
 /// unseen [批] 是输入里训练时没见过的卡有几张。</para>
 /// <para>三种情况不硬答，退回贪心并记一次（<see cref="Fallbacks"/>）：输入里有训练时没见过的卡，合法动作多到编不下，模型指的那一项不在合法清单里。</para>
@@ -20,7 +21,7 @@ namespace LeagueSim;
 public sealed class NeuralPolicy : IValuePolicy
 {
     public const int Rows = Observation.MaxRows;
-    public const string InputCard = "card", InputCard2 = "card2", InputNum = "num", InputKind = "kind", InputValid = "valid", InputAction = "is_action";
+    public const string InputCard = "card", InputCard2 = "card2", InputDeck = "deck", InputNum = "num", InputKind = "kind", InputValid = "valid", InputAction = "is_action";
     public const string OutputLogits = "logits", OutputValue = "value", OutputKeep = "keep", OutputUnseen = "unseen";
 
     private static readonly Dictionary<string, InferenceSession> Sessions = new(StringComparer.Ordinal);
@@ -28,7 +29,7 @@ public sealed class NeuralPolicy : IValuePolicy
     private readonly GreedyPolicy _fallback = new(1);
     private readonly Random _random;
     private readonly double _temperature;
-    private readonly long[] _card = new long[Rows], _card2 = new long[Rows], _kind = new long[Rows];
+    private readonly long[] _card = new long[Rows], _card2 = new long[Rows], _deck = new long[Rows], _kind = new long[Rows];
     private readonly float[] _num = new float[Rows * Observation.Width], _valid = new float[Rows], _action = new float[Rows];
 
     public string Name => "neural";
@@ -185,17 +186,20 @@ public sealed class NeuralPolicy : IValuePolicy
     {
         NamedOnnxValue.CreateFromTensor(InputCard, new DenseTensor<long>(_card, new[] { 1, Rows }, false)),
         NamedOnnxValue.CreateFromTensor(InputCard2, new DenseTensor<long>(_card2, new[] { 1, Rows }, false)),
+        NamedOnnxValue.CreateFromTensor(InputDeck, new DenseTensor<long>(_deck, new[] { 1, Rows }, false)),
         NamedOnnxValue.CreateFromTensor(InputNum, new DenseTensor<float>(_num, new[] { 1, Rows, Observation.Width }, false)),
         NamedOnnxValue.CreateFromTensor(InputKind, new DenseTensor<long>(_kind, new[] { 1, Rows }, false)),
         NamedOnnxValue.CreateFromTensor(InputValid, new DenseTensor<float>(_valid, new[] { 1, Rows }, false)),
         NamedOnnxValue.CreateFromTensor(InputAction, new DenseTensor<float>(_action, new[] { 1, Rows }, false)),
     };
 
-    /// <summary>把编码好的行放进输入缓冲：真行在前，后面补空行。</summary>
+    /// <summary>把编码好的行放进输入缓冲：真行在前，后面补空行。候选行没有原型时（对方职业在统计文件里没有）valid 为 0，
+    /// 网络不读那一行；候选行之外都是 1。</summary>
     private void Pack(Observation observation)
     {
         Array.Fill(_card, -1L);
         Array.Fill(_card2, -1L);
+        Array.Fill(_deck, -1L);
         Array.Clear(_kind);
         Array.Clear(_num);
         Array.Clear(_valid);
@@ -204,8 +208,9 @@ public sealed class NeuralPolicy : IValuePolicy
         {
             _card[row] = observation.Card[row];
             _card2[row] = observation.Card2[row];
+            _deck[row] = observation.Deck[row];
             _kind[row] = observation.Kind(row);
-            _valid[row] = 1;
+            _valid[row] = observation.Kind(row) == Observation.KindCandidate && observation.Deck[row] < 0 ? 0 : 1;
             if (row >= observation.ActionStart) _action[row] = 1;
             for (int slot = 0; slot < Observation.Width; slot++) _num[row * Observation.Width + slot] = observation.Num[row * Observation.Width + slot];
         }

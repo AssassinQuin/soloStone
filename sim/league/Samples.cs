@@ -13,18 +13,22 @@ public interface IValuePolicy : IPolicy
 }
 
 /// <summary>
-/// 样本文件，格式 solostone-samples/1，小端。一个文件是一串对局，一局是一串决定。
-/// <para>开头：8 个字节 "LSAMPLE1"，每行的数的个数（int），词表（int 张数，每张一个 .NET 的长度前缀串，就是
-/// <see cref="CardIndex"/> 的次序），这一个文件的说明（串）。</para>
-/// <para>一局：序号、打完了没有、赢家（1、2，没有是 0）、回合数、记下的决定数、8 个每局统计、决定数，然后是各个决定。</para>
+/// 样本文件，格式 solostone-samples/2，小端。一个文件是一串对局，一局是一串决定。
+/// <para>开头：8 个字节 "LSAMPLE2"，每行的数的个数（int），卡表词表（int 张数，每张一个 .NET 的长度前缀串，就是
+/// <see cref="CardIndex"/> 的次序），原型词表（int 个数；每个是名字串、职业串、在该职业里的占比万分比 int，
+/// 次序同统计文件的 archetypes，<see cref="Archetypes"/> 没装载时是 0 个），这一个文件的说明（串）。</para>
+/// <para>一局：序号、打完了没有、赢家（1、2，没有是 0）、回合数、记下的决定数、我的原型序号、对方的原型序号
+/// （原型词表里的序号，对不上时是 -1）、8 个每局统计、决定数，然后是各个决定。</para>
 /// <para>一个决定：在一局里是第几个决定、谁的（1、2）、第几回合、种类（0 换牌，1 普通）、答案、阶段、策略当时报的胜率
-/// （单精度，没有是 NaN），手牌、我的随从、对方的随从、计数、动作各几行，然后是每行的卡牌序号、第二张卡、数。</para>
-/// <para>答案：普通决定是合法清单里的下标，没有答案是 -1；换牌是手牌各行的「留」压成的位。阶段是标答案的那一方给的
-/// （线策略用到哪条规则），没有是 0。模拟器只写，Python 只读；两边的数对不对得上，由 league-neural-parity 那一组 proof 对拍。</para>
+/// （单精度，没有是 NaN），手牌、我的随从、对方的随从、计数、动作各几行，然后是每行的卡牌序号、第二张卡、原型序号、数。</para>
+/// <para>答案：普通决定是合法清单里的下标，没有答案是 -1；换牌是手牌各行的「留」压成的位；第三种是各动作的访问次数
+/// ——答案写 -2，决定的尾巴上跟着 int 的个数和那几个 int（和合法清单同序），搜索自博弈各轮用它（设计第 3 节）。
+/// 阶段是标答案的那一方给的（线策略用到哪条规则），没有是 0。模拟器只写，Python 只读；
+/// 两边的数对不对得上，由 league-neural-parity 那一组 proof 对拍。</para>
 /// </summary>
 public sealed class SampleWriter : IDisposable
 {
-    public const string Magic = "LSAMPLE1";
+    public const string Magic = "LSAMPLE2";
     public const int Stats = 8;
 
     private readonly BinaryWriter _out;
@@ -41,6 +45,13 @@ public sealed class SampleWriter : IDisposable
         _out.Write(Observation.Width);
         _out.Write(CardIndex.Count);
         foreach (string id in CardIndex.Ids) _out.Write(id);
+        _out.Write(Archetypes.Table.Count);
+        foreach (Archetypes.Entry archetype in Archetypes.Table)
+        {
+            _out.Write(archetype.Name);
+            _out.Write(archetype.Class);
+            _out.Write(archetype.Share);
+        }
         _out.Write(tag ?? "");
     }
 
@@ -49,6 +60,18 @@ public sealed class SampleWriter : IDisposable
 
     /// <summary>记一个决定。答案和阶段见类上的说明。</summary>
     public void Decision(int step, int seat, int turn, Observation observation, int label, int phase, float value)
+    {
+        Write(step, seat, turn, observation, label, null, phase, value);
+    }
+
+    /// <summary>搜索自博弈各轮的决定：答案是各动作的访问次数（和合法清单同序），样本里写成 -2 加决定尾巴上的一串数。</summary>
+    public void Decision(int step, int seat, int turn, Observation observation, int[] visits, int phase, float value)
+    {
+        if (visits == null) throw new ArgumentNullException(nameof(visits), "the visit counts of an answered decision are never null");
+        Write(step, seat, turn, observation, -2, visits, phase, value);
+    }
+
+    private void Write(int step, int seat, int turn, Observation observation, int label, int[] visits, int phase, float value)
     {
         int rows = observation.Rows;
         _pending.Write(step);
@@ -65,18 +88,26 @@ public sealed class SampleWriter : IDisposable
         _pending.Write(observation.Actions);
         foreach (int card in observation.Card) _pending.Write(card);
         foreach (int card in observation.Card2) _pending.Write(card);
+        foreach (int deck in observation.Deck) _pending.Write(deck);
         foreach (short number in observation.Num) _pending.Write(number);
+        if (visits != null)
+        {
+            _pending.Write(visits.Length);
+            foreach (int visit in visits) _pending.Write(visit);
+        }
         _decisions++;
     }
 
-    /// <summary>一局打完了：把它写出去。</summary>
-    public void End(bool finished, int winner, int turns, int steps, int[] stats)
+    /// <summary>一局打完了：把它写出去。两个原型序号是这个座位看的（我的、对方的）。</summary>
+    public void End(bool finished, int winner, int turns, int steps, int[] stats, int mineArch = -1, int theirArch = -1)
     {
         _out.Write(_index++);
         _out.Write(finished ? 1 : 0);
         _out.Write(winner);
         _out.Write(turns);
         _out.Write(steps);
+        _out.Write(mineArch);
+        _out.Write(theirArch);
         for (int i = 0; i < Stats; i++) _out.Write(i < stats.Length ? stats[i] : 0);
         _out.Write(_decisions);
         _buffer.Position = 0;
@@ -101,6 +132,10 @@ public sealed class SampleDecision
     public int Step, Seat, Turn, Kind, Label, Phase, Hand, Mine, Theirs, Counts, Actions;
     public float Value;
     public int[] Card, Card2;
+    /// <summary>每一行的原型序号（候选行之外是 -1）。</summary>
+    public int[] Deck;
+    /// <summary>答案是访问次数（Label == -2）时的那一串数，和合法清单同序；其他答案是 null。</summary>
+    public int[] Visits;
     public short[] Num;
     public bool Mulligan => Kind == 0;
     public int Rows => Card.Length;
@@ -109,6 +144,8 @@ public sealed class SampleDecision
 public sealed class SampleGame
 {
     public int Index, Winner, Turns, Steps, Finished;
+    /// <summary>这个座位看的原型：我的、对方的（原型词表里的序号，对不上是 -1）。</summary>
+    public int MineArch, TheirArch;
     public int[] Stats = new int[SampleWriter.Stats];
     public List<SampleDecision> Decisions = new();
 }
@@ -117,6 +154,9 @@ public sealed class SampleSet
 {
     public int Width;
     public string[] Vocab;
+    /// <summary>文件头的原型词表：名字、职业、在该职业里的占比（万分比），次序同统计文件。</summary>
+    public string[] ArchetypeNames, ArchetypeClasses;
+    public int[] ArchetypeShares;
     public string Tag;
     public List<SampleGame> Games = new();
 
@@ -130,6 +170,16 @@ public sealed class SampleSet
         Check(set.Width == Observation.Width, "sample file width " + set.Width + " is not " + Observation.Width);
         set.Vocab = new string[reader.ReadInt32()];
         for (int i = 0; i < set.Vocab.Length; i++) set.Vocab[i] = reader.ReadString();
+        int archetypes = reader.ReadInt32();
+        set.ArchetypeNames = new string[archetypes];
+        set.ArchetypeClasses = new string[archetypes];
+        set.ArchetypeShares = new int[archetypes];
+        for (int i = 0; i < archetypes; i++)
+        {
+            set.ArchetypeNames[i] = reader.ReadString();
+            set.ArchetypeClasses[i] = reader.ReadString();
+            set.ArchetypeShares[i] = reader.ReadInt32();
+        }
         set.Tag = reader.ReadString();
         while (stream.Position < stream.Length)
         {
@@ -138,6 +188,8 @@ public sealed class SampleSet
             game.Winner = reader.ReadInt32();
             game.Turns = reader.ReadInt32();
             game.Steps = reader.ReadInt32();
+            game.MineArch = reader.ReadInt32();
+            game.TheirArch = reader.ReadInt32();
             for (int i = 0; i < game.Stats.Length; i++) game.Stats[i] = reader.ReadInt32();
             int decisions = reader.ReadInt32();
             for (int d = 0; d < decisions; d++)
@@ -147,13 +199,21 @@ public sealed class SampleSet
                     Label = reader.ReadInt32(), Phase = reader.ReadInt32(), Value = reader.ReadSingle(),
                     Hand = reader.ReadInt32(), Mine = reader.ReadInt32(), Theirs = reader.ReadInt32(), Counts = reader.ReadInt32(), Actions = reader.ReadInt32(),
                 };
-                int rows = Observation.FixedRows + decision.Hand + decision.Mine + decision.Theirs + decision.Counts + decision.Actions;
+                int rows = Observation.FixedRows + decision.Hand + decision.Mine + decision.Theirs
+                    + Observation.ActivationRows + decision.Counts + decision.Actions;
                 decision.Card = new int[rows];
                 decision.Card2 = new int[rows];
+                decision.Deck = new int[rows];
                 decision.Num = new short[rows * set.Width];
                 for (int r = 0; r < rows; r++) decision.Card[r] = reader.ReadInt32();
                 for (int r = 0; r < rows; r++) decision.Card2[r] = reader.ReadInt32();
+                for (int r = 0; r < rows; r++) decision.Deck[r] = reader.ReadInt32();
                 for (int i = 0; i < decision.Num.Length; i++) decision.Num[i] = reader.ReadInt16();
+                if (decision.Label == -2)
+                {
+                    decision.Visits = new int[reader.ReadInt32()];
+                    for (int i = 0; i < decision.Visits.Length; i++) decision.Visits[i] = reader.ReadInt32();
+                }
                 game.Decisions.Add(decision);
             }
             set.Games.Add(game);
@@ -180,19 +240,23 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
     private readonly SampleWriter _writer;
     private readonly Func<Game, Controller, IReadOnlyList<PlayerTask>, (PlayerTask Task, int Phase)> _label;
     private readonly Action<Game, Controller, PlayerTask, int[]> _watch;
+    /// <summary>这一局的原型对（我的、对方的，从记录的座位看）：局完了写出去的时候问一次。</summary>
+    private readonly Func<Game, Controller, (int Mine, int Theirs)> _archetypes;
     private readonly int[] _stats = new int[SampleWriter.Stats];
     private Game _game;
     private int _steps;
 
     public RecordingPolicy(int seat, IPolicy inner, SampleWriter writer,
         Func<Game, Controller, IReadOnlyList<PlayerTask>, (PlayerTask Task, int Phase)> label = null,
-        Action<Game, Controller, PlayerTask, int[]> watch = null)
+        Action<Game, Controller, PlayerTask, int[]> watch = null,
+        Func<Game, Controller, (int Mine, int Theirs)> archetypes = null)
     {
         _seat = seat;
         _inner = inner;
         _writer = writer;
         _label = label;
         _watch = watch;
+        _archetypes = archetypes;
     }
 
     public string Name => "recorded " + _inner.Name;
@@ -247,8 +311,11 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
     private void Close()
     {
         if (_game == null || _writer == null) return;
+        Controller seatPlayer = _seat == 1 ? _game.Player1 : _game.Player2;
+        (int mine, int theirs) = _archetypes?.Invoke(_game, seatPlayer) ?? (-1, -1);
         _writer.End(_game.State == State.COMPLETE,
-            _game.Player1.PlayState == PlayState.WON ? 1 : _game.Player2.PlayState == PlayState.WON ? 2 : 0, _game.Turn, _steps, _stats);
+            _game.Player1.PlayState == PlayState.WON ? 1 : _game.Player2.PlayState == PlayState.WON ? 2 : 0, _game.Turn, _steps, _stats,
+            mine, theirs);
         _game = null;
     }
 

@@ -16,7 +16,7 @@ import numpy as np
 import onnx
 from onnx import TensorProto, helper, numpy_helper
 
-ROWS = 192   # NeuralPolicy.Rows
+ROWS = 196   # NeuralPolicy.Rows = Observation.MaxRows（头部 10 行 + 激活计数 1 行后的段齐了）
 WIDTH = 16   # Observation.Width
 
 
@@ -25,6 +25,7 @@ def build() -> onnx.ModelProto:
     inputs = [
         helper.make_tensor_value_info("card", TensorProto.INT64, [batch, rows]),
         helper.make_tensor_value_info("card2", TensorProto.INT64, [batch, rows]),
+        helper.make_tensor_value_info("deck", TensorProto.INT64, [batch, rows]),
         helper.make_tensor_value_info("num", TensorProto.FLOAT, [batch, rows, WIDTH]),
         helper.make_tensor_value_info("kind", TensorProto.INT64, [batch, rows]),
         helper.make_tensor_value_info("valid", TensorProto.FLOAT, [batch, rows]),
@@ -43,7 +44,7 @@ def build() -> onnx.ModelProto:
     initialisers = [
         constant("slot0", np.int64, 0), constant("row0", np.int64, 0), constant("zero", np.float32, 0.0),
         constant("half", np.float32, 0.5), constant("one", np.float32, 1.0), constant("never", np.int64, -2),
-        constant("starts", np.int64, [0]), constant("ends", np.int64, [10]), constant("axes", np.int64, [1]),
+        constant("starts", np.int64, [10]), constant("ends", np.int64, [20]), constant("axes", np.int64, [1]),
         constant("axis1", np.int64, [1]),
     ]
     nodes = [
@@ -52,7 +53,7 @@ def build() -> onnx.ModelProto:
         helper.make_node("Gather", ["logits", "row0"], ["row_value"], axis=1),         # [批]
         helper.make_node("Mul", ["row_value", "zero"], ["zeroed"]),
         helper.make_node("Add", ["zeroed", "half"], ["value"]),
-        helper.make_node("Slice", ["valid", "starts", "ends", "axes"], ["valid_head"]),  # [批, 10]
+        helper.make_node("Slice", ["valid", "starts", "ends", "axes"], ["valid_head"]),  # [批, 10]：手牌 10 行
         helper.make_node("Add", ["valid_head", "one"], ["keep"]),
         helper.make_node("Equal", ["card", "never"], ["never_flags"]),
         helper.make_node("Cast", ["never_flags"], ["never_ints"], to=TensorProto.INT64),

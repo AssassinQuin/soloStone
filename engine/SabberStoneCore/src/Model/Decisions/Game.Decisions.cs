@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Model.Decisions;
 using SabberStoneCore.Tasks.PlayerTasks;
 
@@ -121,6 +122,10 @@ namespace SabberStoneCore.Model
                     _optionsDecisionId = NextDecisionId;
                     if (!autonomous) PowerHistory?.Last.Clear();
                     owner.NumOptionsPlayedThisTurn++;
+                    // 0.2(a)：挂起效果的作答也记一笔——来源要在答之前判（答完选择就关了，区会变）。见 Actions/AnsweredChoicesRules.cs。
+                    IPlayable asked = IdEntityDic.TryGetValue(choice.SourceId, out IPlayable found) ? found : null;
+                    if (Actions.AnsweredChoicesRules.RaisedByBoardEntity(asked))
+                        Actions.AnsweredChoicesRules.Answered(owner);
                     if (SpellCompletion != null)
                         Actions.Generic.ResumeDecisionSpell(ControllerById(SpellCompletion.ControllerId), answer.SelectedOptionIds[0]);
                     else

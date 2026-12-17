@@ -1,11 +1,12 @@
 """网络：小的实体 Transformer。策略头给每个合法动作打分，价值头报胜率，换牌头给手牌每一行「留 / 不留」。
 
-输入（一批决定，每个决定 Rows 行）：每一行是「哪张卡 + 第二张卡 + 哪一种行 + 16 个数」。行不够的地方补空行（valid 为 0）。
+输入（一批决定，每个决定 Rows 行）：每一行是「哪张卡 + 第二张卡 + 哪个原型 + 哪一种行 + 16 个数」。行不够的地方
+补空行（valid 为 0）；候选行没有原型（deck 是 -1）时 valid 也是 0，网络不读那一行。
 数先做 sign(x)·log(1+|x|)：关键字的位能到 16384，压缩到 10 上下，小数几乎不变；这一步在模型里面，ONNX 那边也带着，
 所以 C# 送进去的是原始的数。
 
 导出的 ONNX（C# 的 NeuralPolicy 按这些名字取）：
-  输入  card、card2、kind  int64 [批, Rows]；num  float [批, Rows, 16]；valid、is_action  float [批, Rows]
+  输入  card、card2、deck、kind  int64 [批, Rows]；num  float [批, Rows, 16]；valid、is_action  float [批, Rows]
   输出  logits  float [批, Rows]（不是动作行是 -1e9）；value  float [批]（胜率，0 到 1）；
         keep    float [批, 10]（换牌时手牌每一行留不留的分）；unseen  int64 [批]（输入里训练时没见过的卡有几张）
 """
@@ -17,9 +18,9 @@ import math
 import torch
 from torch import nn
 
-INPUTS = ("card", "card2", "num", "kind", "valid", "is_action")
+INPUTS = ("card", "card2", "deck", "num", "kind", "valid", "is_action")
 OUTPUTS = ("logits", "value", "keep", "unseen")
-HAND_OFFSET = 7      # Observation.FixedRows：手牌行从第 7 行起
+HAND_OFFSET = 10     # Observation.FixedRows（头部 7 行 + 候选三行）：手牌行从第 10 行起
 HAND_ROWS = 10       # Observation.MaxHand
 
 
@@ -52,10 +53,11 @@ class Block(nn.Module):
 
 
 class Net(nn.Module):
-    def __init__(self, vocab: int, width: int = 16, dim: int = 64, heads: int = 4, layers: int = 2, kinds: int = 12):
+    def __init__(self, vocab: int, width: int = 16, dim: int = 64, heads: int = 4, layers: int = 2, kinds: int = 14, decks: int = 32):
         super().__init__()
         self.vocab, self.width, self.dim = vocab, width, dim
         self.card = nn.Embedding(vocab + 1, dim, padding_idx=vocab)   # 序号 vocab 是「没有卡」
+        self.deck = nn.Embedding(decks + 1, dim, padding_idx=decks)   # 序号 decks 是「不是候选行」（deck 是 -1 的行）
         self.kind = nn.Embedding(kinds, dim)
         self.num = nn.Linear(width, dim)
         self.blocks = nn.ModuleList(Block(dim, heads) for _ in range(layers))
@@ -65,11 +67,12 @@ class Net(nn.Module):
         self.keep = nn.Linear(dim, 1)
         self.register_buffer("seen", torch.zeros(vocab, dtype=torch.float32))   # 训练时见过的是 1
 
-    def forward(self, card: torch.Tensor, card2: torch.Tensor, num: torch.Tensor, kind: torch.Tensor,
+    def forward(self, card: torch.Tensor, card2: torch.Tensor, deck: torch.Tensor, num: torch.Tensor, kind: torch.Tensor,
                 valid: torch.Tensor, is_action: torch.Tensor):
         none = torch.full_like(card, self.vocab)
         x = self.card(torch.where(card < 0, none, card)) + self.card(torch.where(card2 < 0, none, card2))
-        x = x + self.kind(kind) + self.num(squashed(num))
+        no_deck = torch.full_like(deck, self.deck.num_embeddings - 1)
+        x = x + self.deck(torch.where(deck < 0, no_deck, deck)) + self.kind(kind) + self.num(squashed(num))
         for block in self.blocks:
             x = block(x, valid)
         x = self.norm(x)
@@ -95,8 +98,8 @@ def export(model: Net, path, rows: int, batch: str = "batch") -> None:
     model = model.cpu().eval()
     sample = dict(
         card=torch.zeros(1, rows, dtype=torch.int64), card2=torch.zeros(1, rows, dtype=torch.int64),
-        num=torch.zeros(1, rows, model.width), kind=torch.zeros(1, rows, dtype=torch.int64),
-        valid=torch.ones(1, rows), is_action=torch.ones(1, rows),
+        deck=torch.zeros(1, rows, dtype=torch.int64), num=torch.zeros(1, rows, model.width),
+        kind=torch.zeros(1, rows, dtype=torch.int64), valid=torch.ones(1, rows), is_action=torch.ones(1, rows),
     )
     dynamic = {name: {0: batch} for name in INPUTS}
     dynamic.update({name: {0: batch} for name in ("logits", "value", "keep", "unseen")})

@@ -30,6 +30,7 @@ public sealed class SeatPolicies : IDisposable
     private readonly Switchable[] _acting = { new Switchable(), new Switchable() };
     private readonly Switchable[] _teacher = { new Switchable(), new Switchable() };
     private readonly bool[] _hasTeacher = new bool[2];
+    private readonly DeckList[] _decks = new DeckList[2];
     private readonly List<MctsPolicy> _mctsSeats = new();
     private long _judged, _agree;
 
@@ -58,10 +59,13 @@ public sealed class SeatPolicies : IDisposable
         for (int seat = 1; seat <= 2; seat++)
         {
             int number = seat;
-            var stream = new FileStream(Path.Combine(options.SamplesDir, $"{tag}-seat{number}.ls1"), FileMode.Create, FileAccess.Write);
+            var stream = new FileStream(Path.Combine(options.SamplesDir, $"{tag}-seat{number}.ls2"), FileMode.Create, FileAccess.Write);
             seats._recorders[number - 1] = new RecordingPolicy(number, seats._acting[number - 1], new SampleWriter(stream, tag),
                 (game, player, legal) => seats.Label(number, game, player, legal),
-                (game, player, task, stats) => seats.Watch(number, game, player, task, stats));
+                (game, player, task, stats) => seats.Watch(number, game, player, task, stats),
+                // Controller.Id 是实体号（2、3），不是座位的 1、2：按 Player1 比对出座位。
+                (game, player) => (Archetypes.IndexOf(seats.DeckArchetype(player == game.Player1 ? 1 : 2)),
+                    Archetypes.IndexOf(seats.DeckArchetype(player == game.Player1 ? 2 : 1))));
         }
         return seats;
     }
@@ -69,6 +73,7 @@ public sealed class SeatPolicies : IDisposable
     /// <summary>这一局这个座位用的策略：要记样本的话，是包着录音的那一个。</summary>
     public IPolicy Seat(int seat, DeckList deck, int seed)
     {
+        _decks[seat - 1] = deck;
         bool mine = _options.AsDeck != null && (deck.Id == _options.AsDeck || deck.Key == _options.AsDeck);
         string kind = mine ? _options.AsPolicy : seat == 1 ? _options.Policy : _options.OpponentPolicy ?? _options.Policy;
         IPolicy policy = Policies.Create(kind, seed * 7919 + (seat == 1 ? 1 : 2), _options.Settings);
@@ -93,6 +98,9 @@ public sealed class SeatPolicies : IDisposable
         "deck" => mine,
         _ => true,
     };
+
+    /// <summary>一个座位这一局的牌表的原型名（写样本时换原型词表里的序号；座位还没建过局时是 null）。</summary>
+    internal string DeckArchetype(int seat) => _decks[seat - 1]?.Archetype;
 
     private (PlayerTask Task, int Phase) Label(int seat, Game game, Controller player, IReadOnlyList<PlayerTask> legal)
     {

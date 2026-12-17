@@ -35,19 +35,21 @@ from . import samples as S
 from . import winloss
 from .model import INPUTS, OUTPUTS, HAND_ROWS, HAND_OFFSET, Net, export
 
-ROWS = 192          # NeuralPolicy.Rows
+ROWS = 196          # NeuralPolicy.Rows
 PHASES = {2: "ordinary", 3: "discard", 4: "feed", 5: "setup", 6: "loop"}
 DEFAULT_WEIGHTS = {1: 1.0, 2: 1.0, 3: 2.0, 4: 2.0, 5: 2.0, 6: 2.0}
 HEADS = ("label", "phase", "mulligan", "hand", "outcome", "has_outcome", "start")
 
 
 class Batch:
-    """一批决定，补到 ROWS 行，已经送到设备上。start 是每个决定的动作段从第几行开始。"""
+    """一批决定，补到 ROWS 行，已经送到设备上。start 是每个决定的动作段从第几行开始。
+    valid 照模拟器的摆法：候选行没有原型（deck 是 -1）时也是 0，网络不读那一行。"""
 
     def __init__(self, s: S.Samples, kinds: np.ndarray, idx: np.ndarray, device):
         size = len(idx)
         card = np.full((size, ROWS), -1, dtype=np.int64)
         card2 = np.full((size, ROWS), -1, dtype=np.int64)
+        deck = np.full((size, ROWS), -1, dtype=np.int64)
         num = np.zeros((size, ROWS, S.WIDTH), dtype=np.float32)
         kind = np.zeros((size, ROWS), dtype=np.int64)
         valid = np.zeros((size, ROWS), dtype=np.float32)
@@ -58,14 +60,18 @@ class Batch:
             a = s.start[d]
             card[i, :n] = s.card[a:a + n]
             card2[i, :n] = s.card2[a:a + n]
+            deck[i, :n] = s.deck[a:a + n]
             num[i, :n] = s.num[a:a + n]
             kind[i, :n] = kinds[a:a + n]
             valid[i, :n] = 1
             act = min(int(s.actions[d]), n)
             if act:
                 action[i, n - act:n] = 1
-        self.tensors = dict(card=torch.from_numpy(card), card2=torch.from_numpy(card2), num=torch.from_numpy(num),
-                            kind=torch.from_numpy(kind), valid=torch.from_numpy(valid), is_action=torch.from_numpy(action))
+        empty_candidates = (kind == S.CANDIDATE_KIND) & (deck < 0)
+        valid[empty_candidates] = 0
+        self.tensors = dict(card=torch.from_numpy(card), card2=torch.from_numpy(card2), deck=torch.from_numpy(deck),
+                            num=torch.from_numpy(num), kind=torch.from_numpy(kind), valid=torch.from_numpy(valid),
+                            is_action=torch.from_numpy(action))
         outcome = s.outcome()[idx]
         self.label = torch.from_numpy(s.label[idx])
         self.phase = torch.from_numpy(s.phase[idx].astype(np.int64))
@@ -184,7 +190,8 @@ def line_stats(s: S.Samples, games: np.ndarray, seat: int) -> dict:
 
 def load_model(path: Path, device) -> Net:
     saved = torch.load(path, map_location=device, weights_only=False)
-    model = Net(saved["vocab"], dim=saved["dim"], heads=saved["heads"], layers=saved["layers"]).to(device)
+    model = Net(saved["vocab"], dim=saved["dim"], heads=saved["heads"], layers=saved["layers"],
+                decks=saved.get("decks", 32)).to(device)
     model.load_state_dict(saved["state"])
     return model.eval()
 
@@ -192,8 +199,8 @@ def load_model(path: Path, device) -> Net:
 def fit(args) -> int:
     device = torch.device(args.device)
     started = time.time()
-    base = sorted(Path(args.samples).glob("*.ls1"))
-    extra = sorted(Path(args.extra).glob("*.ls1")) if args.extra else []
+    base = sorted(Path(args.samples).glob("*.ls2"))
+    extra = sorted(Path(args.extra).glob("*.ls2")) if args.extra else []
     s = S.load(base + extra, seats=[int(x) for x in args.seats] if args.seats else None)
     kinds = s.row_kinds()
     # 留出的局只从 --samples 里取，均匀撒开；--extra 的局全都学。
@@ -203,8 +210,9 @@ def fit(args) -> int:
     in_hold = np.isin(s.game[all_idx], hold)
     train_idx, hold_idx = all_idx[~in_hold], all_idx[in_hold]
     print(f"samples: {s.decisions} decisions in {len(s.winner)} games ({len(train_idx)} to train on, {len(hold_idx)} held out of {len(hold)} games,"
-          f" {len(all_idx)} of {s.decisions} fit the network), vocabulary {len(s.vocab)} cards; loaded in {time.time() - started:.1f} s", flush=True)
-    model = Net(len(s.vocab), dim=args.dim, heads=args.heads, layers=args.layers).to(device)
+          f" {len(all_idx)} of {s.decisions} fit the network), vocabulary {len(s.vocab)} cards, {len(s.arch_names)} archetypes;"
+          f" loaded in {time.time() - started:.1f} s", flush=True)
+    model = Net(len(s.vocab), dim=args.dim, heads=args.heads, layers=args.layers, decks=max(1, len(s.arch_names))).to(device)
     model.mark_seen(training_cards(s, train_idx))
     weights = torch.ones(8, device=device)
     for phase, weight in args.weights.items():
@@ -246,7 +254,8 @@ def fit(args) -> int:
     model.load_state_dict(best_state)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"state": model.state_dict(), "vocab": len(s.vocab), "dim": args.dim, "heads": args.heads, "layers": args.layers}, out.with_suffix(".pt"))
+    torch.save({"state": model.state_dict(), "vocab": len(s.vocab), "decks": max(1, len(s.arch_names)), "dim": args.dim,
+                "heads": args.heads, "layers": args.layers}, out.with_suffix(".pt"))
     export(model, out, ROWS)
     summary = {"model": str(out), "samples": str(args.samples), "extra": args.extra, "best epoch": best_epoch, "epochs": args.epochs,
                "trained on": len(train_idx), "held out": len(hold_idx), "games": len(s.winner), "held-out result": best,
@@ -258,7 +267,7 @@ def fit(args) -> int:
 
 def evaluate(args) -> int:
     device = torch.device(args.device)
-    s = S.load(sorted(Path(args.samples).glob("*.ls1")), seats=[int(x) for x in args.seats] if args.seats else None)
+    s = S.load(sorted(Path(args.samples).glob("*.ls2")), seats=[int(x) for x in args.seats] if args.seats else None)
     model = load_model(Path(args.model), device)
     idx = usable(s)
     result = score(model, s, s.row_kinds(), idx, device)
@@ -270,7 +279,7 @@ def evaluate(args) -> int:
 
 def parity(args) -> int:
     """模拟器的输出对 torch 和 onnxruntime：逐个决定比动作行的分、胜率、换牌的分。
-    模拟器那边一行一个 JSON，键是 C# 的写法（Card、Card2、Num、Hand、Mine、Theirs、Counts、Actions、logits、value、keep）。"""
+    模拟器那边一行一个 JSON，键是 C# 的写法（Card、Card2、Deck、Num、Hand、Mine、Theirs、Counts、Actions、logits、value、keep）。"""
     import onnxruntime
 
     device = torch.device(args.device)
@@ -282,23 +291,27 @@ def parity(args) -> int:
         if not line.startswith("{"):
             continue
         record = json.loads(line)
-        n = S.FIXED_ROWS + record["Hand"] + record["Mine"] + record["Theirs"] + record["Counts"] + record["Actions"]
+        n = S.FIXED_ROWS + S.ACTIVATION_ROWS + record["Hand"] + record["Mine"] + record["Theirs"] + record["Counts"] + record["Actions"]
         card, card2 = np.full((1, ROWS), -1, dtype=np.int64), np.full((1, ROWS), -1, dtype=np.int64)
+        deck = np.full((1, ROWS), -1, dtype=np.int64)
         num = np.zeros((1, ROWS, S.WIDTH), dtype=np.float32)
         kind = np.zeros((1, ROWS), dtype=np.int64)
         valid, action = np.zeros((1, ROWS), dtype=np.float32), np.zeros((1, ROWS), dtype=np.float32)
         card[0, :n] = record["Card"]
         card2[0, :n] = record["Card2"]
+        deck[0, :n] = record["Deck"]
         num[0, :n] = np.array(record["Num"], dtype=np.float32).reshape(n, S.WIDTH)
-        # 补的空行照模拟器的摆法：没有卡是 -1，种类 0。
+        # 补的空行照模拟器的摆法：没有卡是 -1，种类 0；候选行没有原型（deck 是 -1）时 valid 也是 0。
         kind[0, :n] = S.row_kinds(np.arange(n), record["Hand"], record["Mine"], record["Theirs"], record["Counts"])
         valid[0, :n] = 1
+        head = valid[0, :n]
+        head[(kind[0, :n] == S.CANDIDATE_KIND) & (deck[0, :n] < 0)] = 0
         action[0, n - record["Actions"]:n] = 1
-        arrays = dict(card=card, card2=card2, num=num, kind=kind, valid=valid, is_action=action)
+        arrays = dict(card=card, card2=card2, deck=deck, num=num, kind=kind, valid=valid, is_action=action)
         tensors = {key: torch.from_numpy(value) for key, value in arrays.items()}
         with torch.no_grad():
             logits, value, keep, unseen = model(**tensors)
-        ort = session.run(list(OUTPUTS), dict(zip(INPUTS, (card, card2, num, kind, valid, action))))
+        ort = session.run(list(OUTPUTS), dict(zip(INPUTS, (card, card2, deck, num, kind, valid, action))))
         torch_logits, torch_keep = logits.numpy()[0], keep.numpy()[0]
         held = min(record["Hand"], HAND_ROWS)                 # 换牌的分只有手牌那几行有意义
         if record["Actions"]:
@@ -356,7 +369,7 @@ def main(argv=None) -> int:
     check.add_argument("--device", default="cpu")
     check.set_defaults(work=parity)
     how = commands.add_parser("winloss", help="how the Boarlock games of a simulator run were won and lost, by archetype")
-    how.add_argument("--run", required=True, help="the run's directory: t-<i>.tsv and shard<i>of6-<seed>-seat<n>.ls1")
+    how.add_argument("--run", required=True, help="the run's directory: t-<i>.tsv and shard<i>of6-<seed>-seat<n>.ls2")
     how.add_argument("--seed", type=int, required=True)
     how.set_defaults(work=lambda args: winloss.show(args.run, args.seed))
     args = parser.parse_args(argv)

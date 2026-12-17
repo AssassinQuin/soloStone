@@ -30,20 +30,26 @@ public static class CardIndex
 /// <summary>
 /// 一个做决定的玩家看得见的一切，编成整数行。给网络当输入，也写进样本文件。
 /// 只放这个玩家看得见的：自己的手牌（内容和位置）、自己牌库里还剩哪些牌（不看顺序）、双方的墓地、自己弃掉的牌、
-/// 双方打过的牌、自己的奥秘是哪几张、双方的场面、英雄、技能、武器、法力、奥秘的张数、回合和先后手。
-/// 对手的手牌、对手牌库的内容和次序、对手的奥秘是哪一张都不读。训练那边的测试靠这一点：把这些暗牌任意打乱，输出必须一字不差。
+/// 双方打过的牌、自己的奥秘是哪几张、双方的场面、英雄、技能、武器、法力、奥秘的张数、回合和先后手、
+/// 对方职业的候选卡组（身份、占比，和对方公开的牌对上每套的几张）、我自己这回合答过的场上选择数。
+/// 对手的手牌、对手牌库的内容和次序、对手的奥秘是哪一张都不读（候选卡组行只读对方打过的牌和墓地，它们是公开的）。
+/// 训练那边的测试靠这一点：把这些暗牌任意打乱，输出必须一字不差。
 /// <para>行的次序（各段的行数记在属性里，种类由此推出，不另存）：</para>
 /// <list type="number">
 /// <item>第 0 行：全局。</item>
 /// <item>第 1 到 6 行：我的英雄、技能、武器，对方的英雄、技能、武器（没有的那一行留空）。</item>
+/// <item>候选卡组，固定 <see cref="MaxCandidates"/> 行：对方职业在环境统计文件里的全部原型，次序同文件的 archetypes
+/// （见 <see cref="Archetypes"/>）。身份在 <see cref="Deck"/>，第一格是占比，第 2 到 4 格是对方公开的牌对这套牌表的
+/// 匹配、排除、未见，第五格是对这套的原型后验（<see cref="Archetypes.Belief"/>，万分比）。</item>
 /// <item>手牌，从左到右，<see cref="Hand"/> 行。</item>
 /// <item>我的随从、对方的随从，从左到右，<see cref="Mine"/>、<see cref="Theirs"/> 行。</item>
+/// <item>激活计数，固定 <see cref="ActivationRows"/> 行：我这回合答过的、由场上实体引出的选择数（路线 A 0.2(a)）。</item>
 /// <item>计数，<see cref="Counts"/> 行：一张卡在一个区域里有几张，一行一个，按卡牌序号升序。</item>
 /// <item>合法动作，<see cref="Actions"/> 行，和合法清单的次序相同。换牌的决定不带这一段。</item>
 /// </list>
 /// <para>每一行：<see cref="Card"/> 是这张卡在词表里的序号（没有卡是 -1），<see cref="Card2"/> 是动作行的第二张卡
-/// （目标、选项、泰坦的技能），<see cref="Num"/> 是 <see cref="Width"/> 个数，各段有自己的排法，写在各个编行的方法上。
-/// 所有的数都放得进 16 位整数。</para>
+/// （目标、选项、泰坦的技能），<see cref="Deck"/> 是这一行的原型序号（候选行之外是 -1），<see cref="Num"/> 是
+/// <see cref="Width"/> 个数，各段有自己的排法，写在各个编行的方法上。所有的数都放得进 16 位整数。</para>
 /// </summary>
 [Flags]
 public enum ObservationOverflow
@@ -60,20 +66,33 @@ public enum ObservationOverflow
 public sealed class Observation
 {
     public const int Width = 16;
-    public const int FixedRows = 7;
-    public const int MaxHand = 10, MaxBoard = 7, MaxCounts = 64, MaxActions = 96, MaxRows = 192;
+    /// <summary>全局一行加两边的英雄、技能、武器。</summary>
+    public const int HeadRows = 7;
+    /// <summary>候选卡组的行数：一个职业的原型多于这个数时 <see cref="Archetypes.Load"/> 直接报错，不截断。</summary>
+    public const int MaxCandidates = 3;
+    /// <summary>头部加三行候选卡组。</summary>
+    public const int FixedRows = HeadRows + MaxCandidates;
+    /// <summary>激活计数行的行数（恒为 1）。</summary>
+    public const int ActivationRows = 1;
+    public const int MaxHand = 10, MaxBoard = 7, MaxCounts = 64, MaxActions = 96, MaxRows = 196;
     public const int None = -1;
 
-    // 行的种类
+    // 行的种类：0 到 6 是头部各行（种类=行号）；候选行和激活计数行是 12、13，接在旧种类后面，旧种类的值不动。
     public const int KindGlobal = 0, KindMyHero = 1, KindMyPower = 2, KindMyWeapon = 3, KindTheirHero = 4, KindTheirPower = 5,
-        KindTheirWeapon = 6, KindHand = 7, KindMyMinion = 8, KindTheirMinion = 9, KindCount = 10, KindAction = 11;
+        KindTheirWeapon = 6, KindHand = 7, KindMyMinion = 8, KindTheirMinion = 9, KindCount = 10, KindAction = 11,
+        KindCandidate = 12, KindActivation = 13;
 
     // 计数行的区域
     public const int ZoneMyDeck = 1, ZoneMyGraveyard = 2, ZoneTheirGraveyard = 3, ZoneMyDiscarded = 4, ZoneMyPlayed = 5,
         ZoneTheirPlayed = 6, ZoneMySecrets = 7;
 
+    /// <summary>Bytes() 里一行占的字节：卡牌序号和第二张卡各 4 个，deck 4 个，数 16 个各 2 个。</summary>
+    public static readonly int RowStride = 8 + Width * 2 + 4;
+
     public int[] Card { get; private set; }
     public int[] Card2 { get; private set; }
+    /// <summary>每一行的原型序号（候选行之外是 -1）。网络按它取原型的向量，训练器从样本文件重建这个张量。</summary>
+    public int[] Deck { get; private set; }
     public short[] Num { get; private set; }      // 行优先，每行 Width 个
     public int[] HandIds { get; private set; }    // 手牌各行的实体号，和手牌的行一一对应
     public int Hand { get; private set; }
@@ -90,7 +109,7 @@ public sealed class Observation
     public bool Overflow => (OverflowReasons & ObservationOverflow.ActionLimit) != 0;
 
     public int Rows => Card.Length;
-    public int CountStart => FixedRows + Hand + Mine + Theirs;
+    public int CountStart => FixedRows + Hand + Mine + Theirs + ActivationRows;
     public int ActionStart => CountStart + Counts;
 
     /// <summary>某一行的第 slot 个数（从 0 数）。</summary>
@@ -98,7 +117,8 @@ public sealed class Observation
 
     public int Kind(int row)
     {
-        if (row < FixedRows) return row;
+        if (row < HeadRows) return row;
+        if (row < FixedRows) return KindCandidate;
         row -= FixedRows;
         if (row < Hand) return KindHand;
         row -= Hand;
@@ -106,20 +126,22 @@ public sealed class Observation
         row -= Mine;
         if (row < Theirs) return KindTheirMinion;
         row -= Theirs;
+        if (row < ActivationRows) return KindActivation;
+        row -= ActivationRows;
         return row < Counts ? KindCount : KindAction;
     }
 
     /// <summary>全部内容接成一串字节，用来比对两个局面是不是编成了同一个样子。</summary>
     public byte[] Bytes()
     {
-        int stride = 8 + Width * 2;
-        var bytes = new byte[Card.Length * stride];
+        var bytes = new byte[Card.Length * RowStride];
         for (int row = 0; row < Card.Length; row++)
         {
-            BitConverter.GetBytes(Card[row]).CopyTo(bytes, row * stride);
-            BitConverter.GetBytes(Card2[row]).CopyTo(bytes, row * stride + 4);
+            BitConverter.GetBytes(Card[row]).CopyTo(bytes, row * RowStride);
+            BitConverter.GetBytes(Card2[row]).CopyTo(bytes, row * RowStride + 4);
+            BitConverter.GetBytes(Deck[row]).CopyTo(bytes, row * RowStride + 8);
             for (int slot = 0; slot < Width; slot++)
-                BitConverter.GetBytes(Num[row * Width + slot]).CopyTo(bytes, row * stride + 8 + slot * 2);
+                BitConverter.GetBytes(Num[row * Width + slot]).CopyTo(bytes, row * RowStride + 12 + slot * 2);
         }
         return bytes;
     }
@@ -129,9 +151,10 @@ public sealed class Observation
     {
         string card = Card[row] < 0 ? "-" : CardIndex.Ids[Card[row]];
         string card2 = Card2[row] < 0 ? "" : "/" + CardIndex.Ids[Card2[row]];
+        string deck = Deck[row] < 0 ? "" : "/" + Archetypes.Table[Deck[row]].Name;
         var numbers = new int[Width];
         for (int slot = 0; slot < Width; slot++) numbers[slot] = Num[row * Width + slot];
-        return $"row {row} kind {Kind(row)} {card}{card2} [{string.Join(",", numbers)}]";
+        return $"row {row} kind {Kind(row)} {card}{card2}{deck} [{string.Join(",", numbers)}]";
     }
 
     private static short Clip(int value) => (short)Math.Clamp(value, short.MinValue, short.MaxValue);
@@ -143,14 +166,16 @@ public sealed class Observation
         Controller them = me.Opponent;
         var cards = new List<int>(96);
         var cards2 = new List<int>(96);
+        var decks = new List<int>(96);
         var nums = new List<short>(96 * Width);
         var handIds = new List<int>(MaxHand);
         var n = new short[Width];
 
-        void Add(int card, int card2)
+        void Add(int card, int card2, int deck = None)
         {
             cards.Add(card);
             cards2.Add(card2);
+            decks.Add(deck);
             nums.AddRange(n);
             Array.Clear(n);
         }
@@ -185,6 +210,40 @@ public sealed class Observation
         PowerRow(them.Hero.HeroPower, n); Add(CardIndex.Of(them.Hero.HeroPower?.Card.Id), None);
         BladeRow(them.Hero.Weapon, n); Add(CardIndex.Of(them.Hero.Weapon?.Card.Id), None);
 
+        // 候选卡组行：对方职业在统计文件里的全部原型，次序同文件（多的原型装载时已报错，这里不会超过三行）。
+        // 匹配/排除/未见三个数只来自对方公开的牌（打过的牌和墓地），且只数候选牌表并集里有的卡——衍生牌、偷来的牌不数；
+        // 第五格是贝叶斯后验（Archetypes.Belief：先验是占比，公开的牌打分，softmax 归一化，万分比）。
+        // 换牌时什么都不公开，三个数都是 0，后验就是归一化的先验——模型据此学按职业的先验。
+        IReadOnlyList<Archetypes.Entry> candidates = Archetypes.ForClass(them.Hero.Card.Class);
+        List<string> publicIds = null;
+        HashSet<string> union = null;
+        if (!mulligan && candidates.Count != 0)
+        {
+            publicIds = them.PlayHistory.Select(entry => entry.SourceCard?.Id)
+                .Concat(them.GraveyardZone.Select(dead => dead.Card.Id))
+                .Where(id => id != null).ToList();
+            union = new HashSet<string>(candidates.SelectMany(entry => entry.CardIds));
+        }
+        double[] belief = Archetypes.Belief(candidates, publicIds);
+        for (int i = 0; i < MaxCandidates; i++)
+        {
+            Archetypes.Entry entry = i < candidates.Count ? candidates[i] : null;
+            if (entry != null)
+            {
+                n[0] = (short)entry.Share;
+                if (publicIds != null)
+                {
+                    int match = 0;
+                    foreach (string id in publicIds) if (entry.Contains(id)) match++;
+                    n[1] = Clip(match);
+                    n[2] = Clip(publicIds.Count(id => union.Contains(id)) - match);
+                    n[3] = Clip(entry.CardIds.Count(id => !publicIds.Contains(id)));
+                }
+                n[4] = Clip((int)Math.Round(belief[i] * 10000));
+            }
+            Add(None, None, entry != null ? Archetypes.IndexOf(entry.Name) : None);
+        }
+
         // 手牌，从左到右。换牌时发到的牌列在换牌的选项里。
         List<IPlayable> hand = mulligan
             ? me.Choice.Choices.Select(id => game.IdEntityDic.TryGetValue(id, out IPlayable dealt) ? dealt : null).Where(e => e != null).ToList()
@@ -203,6 +262,10 @@ public sealed class Observation
         if (them.BoardZone.Count > MaxBoard) observation.OverflowReasons |= ObservationOverflow.TheirBoardLimit;
         foreach (Minion minion in me.BoardZone.Take(MaxBoard)) { EntityRow(minion, n); Add(CardIndex.Of(minion.Card.Id), None); observation.Mine++; }
         foreach (Minion minion in them.BoardZone.Take(MaxBoard)) { EntityRow(minion, n); Add(CardIndex.Of(minion.Card.Id), None); observation.Theirs++; }
+
+        // 激活计数：我这回合答过的、由场上实体引出的选择数（路线 A 0.2(a)），单独一行放在对方随从之后、计数段之前。
+        n[0] = Clip(me[AnsweredChoicesRules.AnsweredBoardChoices]);
+        Add(None, None);
 
         // 计数：只数看得到内容的区域。对手只给墓地和打过的牌。
         int counted = 0;
@@ -247,6 +310,7 @@ public sealed class Observation
         if (cards.Count > MaxRows) observation.OverflowReasons |= ObservationOverflow.RowLimit;
         observation.Card = cards.ToArray();
         observation.Card2 = cards2.ToArray();
+        observation.Deck = decks.ToArray();
         observation.Num = nums.ToArray();
         observation.HandIds = handIds.ToArray();
         return observation;

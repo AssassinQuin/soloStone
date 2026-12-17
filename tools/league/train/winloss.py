@@ -2,7 +2,7 @@
 
     python -I -B tools/train_league.py winloss --run <一轮的目录> --seed <那一轮的起始种子>
 
-一轮模拟里，拿着野猪术的那个座位每个份一个样本文件（shard<i>of6-<种子>-seat<n>.ls1），每局的 8 个统计按打的次序写；
+一轮模拟里，拿着野猪术的那个座位每个份一个样本文件（shard<i>of6-<种子>-seat<n>.ls2），每局的 8 个统计按打的次序写；
 同一份的每局一行（t-<i>.tsv）里有对手的原型。两样按次序对上，一局归成下面的一种：
   赢：靠剑（出过剑）· 靠恩佐斯站场（恩佐斯上过场、没出剑）· 恩佐斯没出来就赢了
   输：恩佐斯还没弃掉就死了 · 弃了、恩佐斯没上场 · 恩佐斯在场、没出剑 · 出了剑还输
@@ -50,7 +50,7 @@ def table(run, seed: int) -> list:
         with path.open(encoding="utf-8", errors="replace", newline="") as handle:
             rows = list(csv.DictReader(handle, delimiter="\t"))
         for seat in (1, 2):
-            samples = run / f"shard{shard}of6-{seed}-seat{seat}.ls1"
+            samples = run / f"shard{shard}of6-{seed}-seat{seat}.ls2"
             mine = [row for row in rows if row[f"deck{seat}"] == BOARLOCK]
             if not samples.exists() or not mine:
                 continue

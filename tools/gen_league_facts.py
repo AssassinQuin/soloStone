@@ -48,7 +48,9 @@ EXTRA_RACE_TAG = {"PIRATE": 2522, "DRAGON": 2523, "DRAENEI": 2525, "UNDEAD": 253
 
 # hearthstone 包的 CardSet 还没收的扩展包(包比游戏版本旧): 编号取自引擎自带定义里该扩展包的标签
 # (2026-12-08 核对: BE 的行标签 183 = 1994)。再冒出别的就报错, 不猜。
-SET_FALLBACK = {"BE": 1994}
+# (2026-12-17 核对: ESCAPEFROM_VIOLET_HOLD = 1988、CORE_HIDDEN = 1810, 取自 hearthstone 9.20.12 的枚举——
+#  宿主机 9.20.2 不认这三个集合, 量具的工具测试在旧包环境全红; 新枚举环境走 CardSet 分支, 不受此行影响。)
+SET_FALLBACK = {"BE": 1994, "CORE_HIDDEN": 1810, "ESCAPEFROM_VIOLET_HOLD": 1988}
 
 # 任务线的各段任务(2026-12-10, 恶魔之种 SW_091/SW_091t/SW_091t3)。卡表给它们的 mechanics 只有
 # LIFESTEAL, 不带 QUEST(HSJSON 对任务线走单独的 questline 字段, 这份导出没带, 文本里的"Questline:"
