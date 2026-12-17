@@ -82,7 +82,7 @@
 
 ## 2. 现状（2026-12-10）
 
-### 2.1 现在的状态（做完一个单元就改这张表；最后一次：2026-12-17 深夜，重放记录→样本转换器落地（`sim/league/ReplaySamples.cs`，`--samples-from-replay`，proof `league-replay-samples` 第 227 条）+ `evaluate` 的「负责人吻合率」行（`owner-replay` 标签；工具测试 127 个）；container.sh 的 25 分钟上限同日晚修好（进程组 kill，commit 8348ca7）；2026-12-17 晚，V2 路径第 1、2 步做完（引擎激活计数 `AnsweredChoicesRules`，proof `answered-choices`；候选卡组行 + deck 张量 + 贝叶斯后验 + 激活计数进编码，样本格式 2，训练器跟上；见下面「训练流水线和第一代」行）；2026-12-17 下午，路径第 0 步做完（这台 Mac，`docs/superpowers/plans/2026-12-17-step0-container-training-flow.md`，环境不改代码）：容器里建了 CPU 版 torch 虚拟环境 `private/train-venv`（容器 Python 3.12.3 aarch64；torch 2.16.0+cpu、onnx 1.23.2、onnxruntime 1.32.0 和 C# 同版、hearthstone/hslog 按 requirements.txt），训练器单测全绿；现有流程小规模走通——采样 `line-boarlock` 内战 100 局（两座位 200 局、13,254 个决定）`fit` 12 轮留出吻合 85.6%（线外 78.7%、弃牌/送墓 100%、起手 94.9%、循环 92.0%）Brier 0.281、2,311 秒；网络在模拟器里打 20 局 1,630 个决定 0 次退贪心；`parity` 200 个决定全对上（动作分数最大差 5.6×10⁻⁶、胜率 8.7×10⁻⁷、换牌 2.8×10⁻⁶，ok:true，第一代量级）；`evaluate` 全体吻合 87.5%（线外 80.9%、循环 95.2%）Brier 0.173。发现并记下的坑：这台 Mac 上 container.sh 的 25 分钟上限不生效（docker CLI 吞掉 perl 兜底的 SIGALRM，fit 实跑 38.5 分钟；Windows 的 GNU timeout 按 container.sh 的注释不受影响，本机未测），已记进 PITFALLS 并更正 1226 那条的旧说法，修复另立小单元；同日负责人两条决定（记入本文档 M4 和设计文档的"已定"9、10 条，前者映射到路径第 3/7/8/10/11 步的表）：训练效果用蒙卡树+UCT 对局验证且每轮要有对上一轮的提升指标、训练轮次用常驻容器（`docker run -d`+`exec`，锁纪律照搬）。league-tools 全套在本环境 124 例里 1 例失败是本来就有的 `iterdir` 顺序断言，与本环境无关；2026-12-17，价值网络 V2 修订的设计定稿（docs/superpowers/specs/2026-12-17-value-network-v2-revision-design.md：输入加候选卡组行、搜索不留 rollout 并且抽世界、训练的主线是搜索自博弈；路径 0 到 11 步都还没开工），只改文档，引擎、模拟器和卡牌没动；2026-12-16：重演线四条根因修完、league-replay 转绿（225 条 proof 全绿），全库 31 局重跑 0 抛异常全部走完，检查文件 replay-2026-12-16T21-46-58.json 并进 index；同日稍早：价值网络 V2 的设计定稿（docs/superpowers/specs/2026-12-16-value-network-v2-design.md），只改文档，引擎和卡牌没动）
+### 2.1 现在的状态（做完一个单元就改这张表；最后一次：2026-12-17 深夜，重放记录→样本转换器 + evaluate 的「负责人吻合率」行落地（proof `league-replay-samples` 第 227 条、工具测试 127 个），container.sh 的 25 分钟上限同日修好；细节都在下面「训练流水线和第一代」行和第 9 节，头注从此只留最新一条，再往前的一次一事在 2.3 历史节）
 
 | 项 | 现状 |
 |---|---|
@@ -572,6 +572,9 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 
 **2026-12-14：恩佐斯的召唤发现池的第一类 14 张做完，术士加中立的池从 69 张到 83 张（共 111 张）**：① **怎么量的**：卡表里可收集、5 费及以上、带亡语的随从，重印版并成一张，在引擎进程里用 `sim --cards` 逐张问。术士加中立缺 42 张（37 张连定义行都没有，5 张有行没行为），全职业缺 91 张。② **停放着的生成器**：照它的规则表（补丁里的 `CompiledRules.cs`）逐句比对这些卡面，没有跑生成器本身：今天读得懂 1 张，只差衍生牌行的 6 张，被它自己的断行规则挡住的 3 张，其余是规则表不收的句型。负责人看了定「先仅做第一类，做完提交」，没有用它。③ **做的**：召唤固定衍生牌的 8 张（火刃侍僧 `BAR_072`、龙喉巡天者 `BT_726`、沼泽兽 `REV_012`、火圈鬼母 `DMF_533`、邪鬼皇后 `TOY_914`、石裔干将 `REV_375`、改进型恐惧魔王 `BT_304`、淤泥喷射者 `WON_128`）和 8 张衍生牌；伤害 4 张（强音雷象 `ETC_086`、裂肤石像鬼 `RLK_029`、巨型猫头鹰 `AV_704`、罪奔者 `REV_251`）；回血加复生的卡塔图防御者 `ULD_208`、抽牌的八爪巨怪 `ULD_177`。④ **规则**：14 张卡页都没有备注，卡面就是全部；补丁记录读到最后一行，改过的只有种族标签。亡语在随从移出战场之后结算（Hearthstone Wiki 的 Deathrattle 页，原页读过），引擎的 `Game.GraveYard` 也是先离场再触发，所以满场时它腾出的位置正好给召唤物；召唤物用 `SummonSide.DEATHRATTLE` 落在它死掉的位置（上游 Core2026 的写法），外面包一层「场满就不召唤」的条件，本体活着、场满时被触发不漏 STOP。引文 53 处都对过原页和卡表。⑤ **登记**：12 张带指纹的单卡文件；`ULD_208`、`ULD_177` 的定义在自带文件里、和卡表一致，没有联赛行，登记在 `LeagueCards.cs`。20 个卡牌 ID 进 `tokens.txt`，`wild.json` 696 → 716 行。⑥ **数字**：157 个联赛 proof 全过，是在 `--head --with` 自己的 32 个文件上跑的（共享树里有别的会话的 `sim/league` 半成品）；`engine-ids` 1452 不变；量具三样没变。第一轮 14 个 proof 只有一个期望值算错（八爪巨怪满手牌：手里 8 张时进手 2 张、烧 6 张，不是 1 和 7），改了场景。
 
+### 2026-12-17 深夜（2026-12-16→12-17 的 2.1 头注流水，整段从 2.1 头注挪来；最新一条在 2.1 头注和「训练流水线和第一代」行）
+
+2026-12-17 晚，V2 路径第 1、2 步做完（引擎激活计数 `AnsweredChoicesRules`，proof `answered-choices`；候选卡组行 + deck 张量 + 贝叶斯后验 + 激活计数进编码，样本格式 2，训练器跟上；见下面「训练流水线和第一代」行）；2026-12-17 下午，路径第 0 步做完（这台 Mac，`docs/superpowers/plans/2026-12-17-step0-container-training-flow.md`，环境不改代码）：容器里建了 CPU 版 torch 虚拟环境 `private/train-venv`（容器 Python 3.12.3 aarch64；torch 2.16.0+cpu、onnx 1.23.2、onnxruntime 1.32.0 和 C# 同版、hearthstone/hslog 按 requirements.txt），训练器单测全绿；现有流程小规模走通——采样 `line-boarlock` 内战 100 局（两座位 200 局、13,254 个决定）`fit` 12 轮留出吻合 85.6%（线外 78.7%、弃牌/送墓 100%、起手 94.9%、循环 92.0%）Brier 0.281、2,311 秒；网络在模拟器里打 20 局 1,630 个决定 0 次退贪心；`parity` 200 个决定全对上（动作分数最大差 5.6×10⁻⁶、胜率 8.7×10⁻⁷、换牌 2.8×10⁻⁶，ok:true，第一代量级）；`evaluate` 全体吻合 87.5%（线外 80.9%、循环 95.2%）Brier 0.173。发现并记下的坑：这台 Mac 上 container.sh 的 25 分钟上限不生效（docker CLI 吞掉 perl 兜底的 SIGALRM，fit 实跑 38.5 分钟；Windows 的 GNU timeout 按 container.sh 的注释不受影响，本机未测），已记进 PITFALLS 并更正 1226 那条的旧说法，修复另立小单元；同日负责人两条决定（记入本文档 M4 和设计文档的"已定"9、10 条，前者映射到路径第 3/7/8/10/11 步的表）：训练效果用蒙卡树+UCT 对局验证且每轮要有对上一轮的提升指标、训练轮次用常驻容器（`docker run -d`+`exec`，锁纪律照搬）。league-tools 全套在本环境 124 例里 1 例失败是本来就有的 `iterdir` 顺序断言，与本环境无关；2026-12-17，价值网络 V2 修订的设计定稿（docs/superpowers/specs/2026-12-17-value-network-v2-revision-design.md：输入加候选卡组行、搜索不留 rollout 并且抽世界、训练的主线是搜索自博弈；路径 0 到 11 步都还没开工），只改文档，引擎、模拟器和卡牌没动；2026-12-16：重演线四条根因修完、league-replay 转绿（225 条 proof 全绿），全库 31 局重跑 0 抛异常全部走完，检查文件 replay-2026-12-16T21-46-58.json 并进 index；同日稍早：价值网络 V2 的设计定稿（docs/superpowers/specs/2026-12-16-value-network-v2-design.md），只改文档，引擎和卡牌没动）
 ## 3. 实测数据（2026-12-08，用引擎的卡牌注册表实测）
 
 - **对手池**：HSMonk 狂野，钻石到传说，近 7 天，原型总表更新于 2026-12-08，共 314,892 局。32 个原型占全场 74.6%（猎人只有 2 个原型）。205 套带卡组代码的牌表。4 个原型没有成型牌表，用详情页的卡牌清单近似：Cta Paladin、XL HL Leoroxx Hunter、Ohn'ahra Big Shaman、Big Shaman。
@@ -884,25 +887,14 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - **加卡会动两个数**：`ReprintIdentitySourceCheck` 不许核心代码里直接比较卡的 ID 或 dbfId，确有需要的要登记进它的 `Allow` 并写原因；`CoreCouplingSourceCheck` 数核心代码里的卡牌 ID 字面量，上限写死在 `CardIdLimit`（T1 后是 1394），卡表变大后原本查无此卡的字符串会突然算成卡牌 ID。
 - **中文输出**：Windows 上有些终端会把工具的中文输出显示成乱码，需要时把输出写进文件再看。
 
-- **副牌组和合成随从的坑**（2026-12-12，E10）：
-  - 合成随从的模板在引擎里有四处硬编码（`MultiAura` 两处、`Playable.ResetCost`、`GeneratedDefinitionRules.CompositeMinion`），漏掉一处，带手里费用光环的合成随从一打出就崩在 `AdaptiveCostEffect.Update`。现在三处都读 `GeneratedDefinitionRules.SplitsAuras`，新的合成牌加在那里。
-  - 改属性的附魔要用引擎带类型的效果（`ATK.Effect(EffectOperator.MUL, 2)`、`Effects.Attack_N(n)`）；`new Effect(GameTag.ATK, …)` 挂得上、写得进标签，随从的攻击力不读它。
-  - 牌表字符串不带副牌组：`DeckList.FromCode` 出来的牌表没有乐队和模块，带乐队经理、齐利亚斯的会被引擎拒掉；冒烟要从环境统计文件取牌表（`MechanicProof.SmokeList`）。
-  - 「有没有行为」要在引擎进程里问：乐队的经典牌在引擎自带的卡表里、有上游行为，拿联赛定义去数会以为 85 副乐队都缺牌（引擎里只缺 4 张）。
-  - `EX1_295` 是寒冰屏障，布莱恩·铜须是 `LOE_077`。
+- **副牌组和合成随从的坑**（2026-12-12，E10）：合成随从模板的四处硬编码（现读 `GeneratedDefinitionRules.SplitsAuras`）、改属性附魔用带类型的效果、牌表字符串不带副牌组、「有没有行为」在引擎进程里问、`EX1_295` 是寒冰屏障——见 docs/PITFALLS.md § Writing a card's behaviour、§ Proofs。
 
-- **读真实对局日志的规矩**（`Power.log` 带玩家名和账号；2026-12-10）：
-  - 日志只在负责人本机读，不入库；生成的重放记录也不入库。
-  - 脚本里要关掉 hslog 自己的日志输出：它解析不了一行的时候，会用告警打出那一行的原文。做法是在根记录器上挂一个什么都不放行的过滤器，只挂读日志的那一下，不动全局的日志开关（`tools/league/replay_from_log.py` 的 `_Quiet`、`_read_line`）。不要打印数据包对象，玩家引用里有名字。
-  - 扫描日志的脚本要把 `Entity=` 后面的裸名字、`Player=`、`entityName=`、`GameAccountId=` 都遮掉。日志的文件名、目录名也可能是人随手起的，不原样带进记录、输出文件名和标准输出（工具里目录名不是 `Hearthstone_年_月_日_时_分_秒` 的，会话名换成 `log-` 加文件路径的摘要）。
-  - 子代理不读日志。
+- **读真实对局日志的规矩**（`Power.log` 带玩家名和账号；2026-12-10）：只在负责人本机读、不入库、遮掉所有注册名字、不打印数据包对象、子代理不读日志——见 docs/PITFALLS.md § Match logs。
 
 - **卡牌事件和触发的坑**（2026-12-12，batch-19-hunter）：
   - 触发器任务的参数是「source=持有者、target=事件源」（`Trigger.ProcessInternal` 里的入队注释）。事件源不要从 `Game.CurrentEventData` 读：SUMMON 这类事件不发它，读出来是空或上一次事件的残留（神话观察者 TTN_078、尸蜂大军 NX2_013 踩到）。触发器的 `Condition` 拿到的参数也是事件源，不是持有者；持有者自己的判断（在不在场上、休眠没休眠）要放 `OwnerCondition`（它拿持有者），两边的比较放任务里做。
   - 附魔里带光环（Power.Aura）不能挂在地标上：`Generic.AddEnchantmentBlock` 对 BoardObject 目标带 Aura 时直接跳过（引擎注释明说 location 光环不支持，触发和亡语可以）。鹦鹉圣地 VAC_409 的解法是挂英雄、地标经 `Enchantment.Creator` 带着走。
-  - `Zone.Add` 不把实体从手牌挪走，从手牌召唤要先 `HandZone.Remove` 再 `SummonBlock`（野兽之王莱洛克斯 BT_214 踩到：召唤后实体同时在手牌和场上）。
-  - 引擎开局总会发 3/4 张随机牌（`Game.BeginDraw`），`GameConfig` 的 `Player1StartingHand` 是在这一批之外**追加**的手牌，不是替换。proof 要精确的手牌就开局后 `SetHand`（把手牌扫回牌库再摆）。
-  - 引擎的 `Add` 不会把牌从原来的区域摘掉，从牌库召唤也一样（Madam Goya 的旧换牌：随从同时在场上和牌库的清单里，之后抽到的是同一个实体，2026-12-13）：`SummonTask` 现在先 `RemoveFromZone`，模拟器把「清单里列着不在这里的牌」报成不变量。同一天晚上的另外两条：回合开始和结束的触发是一个批次，留了决定的触发让后面的等（E22）；刻在树人身上的法术没有合法的目标就不施放。经过都写在 `docs/PITFALLS.md`。
+  - 「引擎的 `Add` 不把牌从原来的区域摘掉」（手牌召唤 BT_214、Madam Goya 的牌库换牌）、「开局总会发 3/4 张，`Player1StartingHand` 是追加」、「回合开始和结束的触发是一个批次，留了决定的让后面的等」（E22）、「刻在树人身上的法术没有合法目标就不施放」——见 docs/PITFALLS.md § Writing a card's behaviour、§ Proofs、§ Simulation。
 
 ## 8. 任务清单
 
@@ -1069,6 +1061,8 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - [ ] 命令行版本验证之后再接悬浮窗。
 
 ## 9. 等负责人决定
+
+- 等负责人定（2026-12-17 深夜提出）：`private/replay-store` 要不要进 git。已核对：origin 是公开仓（github.com/AssassinQuin/soloStone，PUBLIC），raw-logs/ 里有负责人和每局对手的真名、战网号、GameAccountId，push 后收不回（GitHub events API、fork、clone 都留底）；现行硬规则「private/ 不入库」「日志与重放记录不进 commit」与之冲突。负责人听完两次确认后选了「先不提交，再想想」。候选：独立私有仓库（建议）/ 只进匿名 records / 全部进公开仓（不建议）。
 
 - 2026-12-09 已定：仓库在 `main` 上删减到引擎加联赛数据和工具；和上游切割，只借引擎。
 - 2026-12-09 已定：训练和模型重新设计，不用上游的搜索 AI。

@@ -5,6 +5,20 @@ except for `AGENTS.md` and its ask, so this file is where what went wrong stays.
 before you start. When you step on something new, add an entry in the same turn (what happened, and the check that would
 have caught it) and say so in your report. Keep entries short and keep the evidence: a card ID, a command, a number.
 
+One section per task type; find yours here:
+
+- Writing a card's behaviour → § Writing a card's behaviour
+- Proofs → § Proofs
+- Simulation → § Simulation
+- Facts and merging a batch → § Facts and merging a batch
+- Building and proving on this machine → § Building and proving on this machine
+- Match logs → § Match logs
+- Sub-agents and tokens → § Sub-agents and tokens
+- Workflow scripts on this host → § Workflow scripts on this host
+- Training, samples and the evaluator → § Training, samples and the evaluator
+- Replay records and the store → § Replay records and the store
+- Tool usage, not a pitfall → § The MCP tools that save tokens here (kept last)
+
 ## Writing a card's behaviour
 
 From the independent reviews of the first card batches on 2026-12-10: five of the first seven came back with findings of
@@ -43,6 +57,9 @@ these kinds.
 - **"This turn" applied to what was on the board at resolution.** Tar Slick (batch 11) enchanted the minions present when
   it resolved; ones that arrive later in the turn are left out. It was declared as an approximation in the code and in
   the proof, which is the right fallback when the full rule cannot be written.
+
+- "This turn", "next turn", "next spell" cover every source: casts from outside the hand, minions that arrive later, an
+  opponent's extra turns. A turn number is not a duration.
 - **The armour boundary.** Voidtouched Attendant (batch 10) adds its +1 damage only when some damage gets through. When
   armour absorbs the whole hit the real game still takes one extra armour. The proof covered damage above armour only.
   *Check:* prove the branch where armour absorbs everything, or declare it.
@@ -75,7 +92,7 @@ these kinds.
   where the draw had left it. With a full hand every card after the first is burnt (it is in the graveyard), and the
   engine threw `ZoneException: Couldn't remove entity from zone` (the sweep below, mage seed 402; the card is generated
   in the mage mirror). A card that is cast when drawn has left the hand too. *Rule:* after `Generic.Draw` check
-  `drawn.Zone == controller.HandZone` before moving the card on; a burnt card is given to nobody. *Check:* fill the
+  `drawn.Zone == controller.HandZone` before moving the card on (Magatha, JAM_036); a burnt card is given to nobody. *Check:* fill the
   hand before the draw.
 - **"After you cast a spell" sees spells played from hand only (Spellburst, 2026-12-12).** The engine raises `AFTER_CAST`
   in one place, `Actions/PlayCard.cs` (`PlaySpell`); a spell cast by an effect (`Actions/CastSpell.cs`) has no such event.
@@ -268,6 +285,72 @@ these kinds.
   `ComplexTask.Conditional(new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull), new SummonTask("<token>", SummonSide.DEATHRATTLE))`,
   and prove the position, six and seven minions up, and the trigger on a living minion. Check: `card-BAR_072`, `card-DMF_533`,
   `card-REV_251`.
+
+- **A plain battlecry that opens a choice holds the play's tail until the answer.** Big Questline Priest, 6 games:
+  the priest played Chillin' Vol'jin (`VAC_957`), whose battlecry opens a GENERAL choice through `LeagueChoices.PickExisting`,
+  and the game threw "Cannot start a suspendable effect over an existing choice" from `FinishMinionPlay`. A decision
+  battlecry (`DecisionBattlecryTask`) and spells (`BeginDecisionSpell`) already return before the tail and resume after
+  the answer; a plain battlecry went straight on, and among the after-play triggers Seek Guidance's progress recipe
+  (a `SuspendableTask` that opens a Discover) ran over the open choice. *Rule:* `Actions/PlayTailRules.cs` holds the
+  tail (after-play triggers, `FinishCardPlay`) on the controller's tags when the battlecry phase ends with a decision
+  pending and finishes it from the two answer paths; a card file is not touched. The exception now names the recipe and
+  both pending choices, and the `Runner`'s error report adds `Waiting(game)`. Check: `play-tail-choice`.
+
+- **Destroying Mana Crystals takes the spent part down with them, and `UsedMana` has a floor of 0.** Miracle Druid,
+  seed 1016: Living Mana (`UNG_111`) at 6 crystals with 5 spent removed 6 and the old `UsedMana += amount` recorded -1,
+  so a player with no crystal had one phantom Mana, and the next turn start was reported at -1. The wiki's Living Mana
+  page (downloaded and read on 2026-12-14): the spell touches permanent crystals only and only as many as the board has
+  room for; nothing says the Treants die at the end of a turn, so they stay. Check: `living-mana`.
+
+- **GIL_203 (Rebuke) applied its tax one phase early.** The upstream aura taxed immediately and wore off at the caster's
+  turn end; the real game (three of the owner's logs) taxes only during the victim's next turn. Fixed in
+  `Sets/League/Rebuke.cs` (registered in LeagueCards.cs without the attribute - the card has no corrected row), with
+  `Aura.RenewAll` learning `AuraType.OP_HAND` (restless auras re-evaluate on every update; the switch threw before).
+  Check: `card-GIL_203`.
+
+- **衍生物的 dbfId 不能猜。** 姆希凡 Prime 的选项牌我猜了 57994/57995，卡表里是 57783/57784（守卫和冲锋手同理）；
+  号对不上时整张卡表加载不了（`Effect module identity mismatch: BT_136ta`，191 个 proof 全红）。dbfId 只从卡表
+  （`cards.en.json` 的 dbfId、生成后 wild.json 行的 `dbf`）读。Check: `card-YOP_004`。
+
+- **AFTER_ATTACK 的事件里只有攻击者，被打目标不在里面**（`AfterAttackEvent(sender)`）。要读被打目标的攻击后效果走
+  `AfterAttackRules.Register(dbfId, 步骤)`：触发里挂它返回的任务（存下 `EventTarget`），步骤在攻击结算完之后跑，
+  `stack.Number1` 就是被打目标的实体号（TheLeviathan 同一条路）。误用事件的 `target` 参数会把攻击者自己当成被打目标。
+  Check: `card-TTN_330`、`card-TOY_100`。
+
+- **离线池的清单只收「可收集且已实现」的卡**（`LeaguePools.Extras`），衍生牌不在里面：拉斯维克斯的九张 Prime 是
+  固定衍生池，`PickRandomCard` 永远拿不到（静默返回 null）。固定的小池直接随机取（`game.Random` + `OnRandomHappened`），
+  不登记 OfflinePool。`OfflinePoolFilter.Random` 也没有 `cardIds` 参数——固定卡池走构造器 `new OfflinePoolFilter(cardIds: …)`
+  只在配 Discover 这类确实要池的场景。Check: `card-YOP_004`。
+
+- **校正行里可以有附魔**（蛋里有什么 `DRG_086e`，2026-12-14 第一张）：`league-facts` 的校正比对原来给每张校正卡
+  开局摆进牌库，附魔进不了牌库（`unknown cardType ENCHANTMENT`）——牌库摆白板、在对局里 `Resolve`；校正版的
+  `Implemented` 可以和自带版不同（行为只配在校正版上）。校正卡要赋新的 Power（`UseBehaviourFrom` 会共用，就地改连
+  普通对局一起改）。
+
+- **手牌里的随从读攻血用标签**（`p[GameTag.ATK]`）：`IPlayable` 上没有 `AttackDamage`/`Health`，那是 `ICharacter`
+  的；手牌加成落在标签上，进场时带进去。Check: `card-AV_130`。
+
+- **磁力的合并附魔是 `<id>e`，卡表里有的命名成 `<id>e1`**（羁押装置 `TTN_700e1`）：`MagneticTask` 的解析加了
+  e → e1 的回落。离线池的清单只收可收集的卡，磁力合并的附魔卡要有联赛行（带行为）才能挂上。
+  Check: `card-TTN_700`。
+
+- **`ComplexTask.Create(ConditionTask, …)` 是无条件串联**：条件任务在里面只是顺序执行的一步，门不起作用；条件门要用
+  `ComplexTask.Conditional(SelfCondition, task)`（条件不满足整段跳过）。战吼条件（护甲≥4、法力渴求）都踩过。
+  Check: `card-MAW_028`、`card-NX2_010`。
+
+- **武器的「+N 耐久」要写基值标签 `weapon[GameTag.DURABILITY] += N`**：`weapon.Durability` 的 setter 按「当前耐久」
+  覆写基值，把跨攻击累计的磨损（DAMAGE，攻击结算 +1、从不清零）丢掉——第二次加成就白加。`weapon.Damage++` 只对
+  「失去耐久」成立。Check: `card-MIS_101`。
+
+- **永久费用附魔必须用 typed 效果 `Cost.Effect(ADD, n)`**：裸 `new Effect(GameTag.COST, …)` 在永久 Enchant 里只写
+  标签、费用不动（一次性路径才走 `CostRules.AddModifier`）；`AddModifier` 对 CAP 直接抛异常——「费用最高不超过 N」
+  要在施放时刻判，附魔带不了。Check: `card-DRG_315`。
+
+- **「发现」的任务要摆在 Power 图里**：藏在 CustomTask 的 lambda 里现 `new DiscoverTask(...).Process(...)` 对
+  `league-discover-event` 的反射是隐形的，被判「没有标记路径」。条件 + 发现用 `ComplexTask.Conditional` 摆进任务树。
+  Check: `card-WON_066`。
+
+- A card you cannot finish is reported by count with the reason and the missing IDs. An approximation is a `// 近似：`
 
 ## Proofs
 
@@ -522,6 +605,49 @@ these kinds.
   proof dealt the same ingredients every time). *Rule:* a proof that needs a different random result builds its own
   `GameConfig` with a seed (`potion-craft` does), and asserts a property over what came in rather than one deal.
 
+- The runner prints `error.Message` and nothing else, so a start-up failure reads "The type initializer for
+  'SabberStoneCore.Model.Cards' threw an exception" and the cause stays hidden. *Check:* a throwaway .NET 10 file-based
+  program, `dotnet run probe.cs`, with `#:project ../engine/SabberStoneCore/SabberStoneCore.csproj`, that calls
+  `RuntimeHelpers.RunClassConstructor` on the type and prints the whole exception chain. Two agents needed it on the same
+  day; delete the probe afterwards.
+
+- **A crashed proof now shows where (2026-12-12).** `Proof.Check` throws `Proof.Failure`; any other exception is a proof that ran off,
+  and `GroupProofs` prints the first 14 lines of its stack after the FAIL line. Before that a `NullReferenceException` in `CombatRules.Outgoing`
+  was one line and cost a build to find.
+
+- **proof 的冒烟/直接场景会被新卡进池改变**（坑的又一例）：变身池今天多了一张 2 费的 `SC_023`，昨天给 1 费法力的
+  场景就打不出去了——这类场景的法力给足（`Mana(player, 10)`），断言的是可打性不是花费。Check: `card-SC_004`。
+
+- **proof 里英雄攻击的回血断言要算防守方反击**：反击在死亡结算之前照发（被打死的那只也反击一次）。
+  Check: `card-DED_522`。
+
+- **基文件里 `CS2_231` 是小精灵（0 费）不是死亡之翼**——「经典填料先查 ID」又一例；已验证的 10 费随从填料是
+  AT_072 瓦里安。Check: `card-DRG_315`。
+
+- **`SetHand(player, Id, Id)` 摆两张同名牌后 `MechanicProof.InHand`（Single）抛 "more than one match"**——多份同名
+  用 `HandZone.First(p => p.Card.Id == id)`。Check: `card-LEG_CS3_033`、`card-ETC_540`。
+
+- **复生是 1 点血回来，不是满状态**（无敌的复生体 5/1）。Choose One 随从的打出在每个选项下各给一条打法
+  （`Finds(player, PLAY_CARD, source)` 两条），不是打出后再 Answer。proof 的 `Mana(player, n)` 封顶 10
+  （`BaseMana` 直接设，两张 5+6 费的牌一回合放不下，分两回合）。Check: `card-RLK_592`、`card-YOP_004`、`card-TOY_524`。
+
+- **攻击后效果注册一次只跑一次，场景里别摆嘲讽**（有嘲讽在场攻击目标被锁死，攻击直接被拒）；proof 在打出/召唤之后
+  从场上按卡牌 ID 重读实体——场景开头的引用在牌面变动后就是悬空的（打错一只不死，后面的断言全歪）。Check:
+  `card-TOY_100`、`card-RLK_653`。
+
+- **快照的 `Materialize()` 只有数值没有 Power**：维伦重触发德莱尼的战吼时，行为要查活卡——按 dbf 回注册表
+  （`Cards.FromAssetId(f.DbfId)`），`?.` 会把空的 Power 静默跳过，重触发无声无息。Check: `card-GDB_131`。
+
+- **proof 在打出/召唤之后，场上实体从卡牌 ID 重读**：`MechanicProof.Play` 把随从落在最左边，场景开头的
+  `BoardZone[0]` 引用打出后就悬空了（打死一只不相干的，后面断言全歪；index 重读两块的两种结果都已踩过）。
+  Check: `card-GDB_131`, `card-RLK_653`。
+
+- **`MechanicProof.Registered` 只收联赛注册的卡**：经典卡填料传进去会报 `is registered exactly once`——
+  `CS2_120`（河流鳄鱼）、`CS2_029`（火球术）这类在上游基文件里有行为、不在联赛注册表里；填料只进场景，
+  不进 `Registered`。同批踩的还有两处：随从的 `ZonePosition` 是 0 基（亡语召唤位置的断言写 1 错了）；
+  实体的费用读 `entity.Cost`，`entity.Card.Cost` 是卡牌定义的费用——光环改过的费用在定义上看不到
+  （自然研习的 -1 在 `Card.Cost` 上读不到，差一轮才找到）。Check: `card-GDB_321`、`card-SCH_147`、`card-SCH_333`。
+
 ## Simulation
 
 - **A policy with no idle guard replays a card that changes nothing.** The greedy policy scored every playable card
@@ -698,6 +824,19 @@ these kinds.
   file is the first place to look for the form a fix should take. Check: `league-base-cards`
   (`ShuffledHandsKeepWhatTheCardsGained`).
 
+- **A stall where both minions keep coming back is the policy's, not the card's.** N'Zoth Rogue, seeds 14 and 17:
+  "the same action 30 times in a row: 2 MINION_ATTACK REV_015 UNG_830". The stall report now prints the named minions:
+  the Dinotamer was a healthy 3/5 and the Revelers were healthy, so no minion at zero health; the attacker's and the
+  defender's entity ids changed at every step. Printed pools: the Reveler's Deathrattle saw `[REV_015, REV_015]`, the
+  only minions left in a deck of 13 cards, and the Warlock's discard pool held one minion, the Dinotamer. Every attack
+  killed both and each side grew a new one, so the cycle of three attacks left the board as it was. The card page's
+  patch list (26.4.0.175913, read on the page): the Deathrattle excludes "this minion", not every Masked Reveler, so the
+  engine was right. *Rule:* read the page before a card is changed for a stall, and give the policy the stop rule:
+  `GreedyPolicy` keeps the shapes of a turn (cards and numbers, not entity ids) and drops the last action when a shape
+  comes back. Check: `league-selfplay` (`RegeneratingStandoffEndsTheAttacks`; without the guard the scenario gives 29
+  hits and the stall, with it 3 and a finished game). The card table's Masked Reveler is 6 mana 4/4: the loop in a real
+  game runs on the 2/2 copies, so the scenario gives its first Reveler the copy enchantment `REV_015t`.
+
 ## Facts and merging a batch
 
 - Every batch commit touches the same files, so each merge conflicts by design. `LeagueCards.cs` and
@@ -709,7 +848,8 @@ these kinds.
 - Two of the first six batches edited shared engine code (`Actions/SwapRules.cs`, `Actions/FollowRules.cs`,
   `Loader/ChooseOneOptions.cs`). Those edits conflict with each other and with other sessions. Card work stays in
   `Sets/League/` and the batch's proof; a card that needs a new engine-level mechanic is reported as blocked, with what
-  is missing.
+  is missing: a mechanic goes through the tracker's E list (design first for the owner, then the engine in one
+  `Actions/<Mechanic>Rules.cs` with the rule's source in its comment, then the cards, each with a proof).
 - Nine cards of the batch lists were already done on 2026-12-10 by another session (`DRG_024`, `DRG_056`, `DRG_071`,
   `DRG_082`, `DRG_204`, `ULD_156`, `ULD_286`, `ULD_717`, `ULD_726`). Fetch and look at `origin/main` before starting a
   batch; where both exist, keep main's version.
@@ -727,11 +867,46 @@ these kinds.
   single-pirate-play proof but failed the neutral-1 batch's committed scenario (play a non-Pirate, then a Pirate in the
   same turn — after a first play of the turn its trigger no longer summons), while the `Sets/League` version passed all
   25 proofs.
-  *Check:* before registering, grep `Sets/` for the card ID; a proof scenario that plays one card does not cover a
+  *Check:* before registering, grep `Sets/` for the card ID and on `origin/main` (`git grep -n -F '"<ID>"' origin/main -- engine/SabberStoneCore/src/CardSets/Client/Sets`), a taken card skipped and reported; a proof scenario that plays one card does not cover a
   scenario that plays two — both exist in the suite; when a FAIL names a type initializer, do not guess — print the
   inner exception with a probe.
 - Disclose an approximation where the next person can find it: a `// 近似：` comment at the code and a line in the
   report, so that a fidelity list can be assembled with one grep.
+
+- **The script repeated a step it had asked an agent to do.** The merger was told to finish the cherry-pick itself; the
+  script then ran `cherry-pick --continue` again, read "no cherry-pick or revert in progress" as a failure and skipped the
+  gate and the push. Five finished batches were reported as dropped. *Rule:* one side finishes a cherry-pick, and "no
+  cherry-pick in progress" after the agent returned means it succeeded.
+
+- **A staged file blocks every later pick.** The regenerated `wild.json` stayed staged, each next pick was refused with
+  "your local changes would be overwritten by cherry-pick", and the script counted that as a conflict. *Rule:* commit a
+  generated file in the step that generates it, and tell a conflict (exit 1) from a refused pick (exit 128).
+
+- **Recurring conflicts belong to a script.** `LeagueCards.cs`, `tokens.txt`, `wild.json`, `LeagueFactsProof.cs` and the
+  tracker conflict on every batch. The git-ignored `resolve_union.py` next to `dev.sh` now unions the first two, regenerates
+  the facts, writes the card count, keeps both tracker sides and turns a duplicate registration into a comment, so no agent
+  is asked.
+
+- **A union keeps both sides of a line one side changed.** For a registration that is the same card registered twice.
+
+- **The same failure came back through a file the script did not cover (2026-12-11).** `docs/PITFALLS.md` was added on
+  main after the lanes were cut, so each lane's copy conflicted with it (add/add). `resolve_union.py` left it alone, the
+  merger was asked, it ran `cherry-pick --continue` itself, and the warrior-2 batch was reported "cherry-pick 没能完成，
+  已撤销" while its commit sat on main with the gate and the push skipped. Its hand merge also rewrote one paragraph of
+  main's with the lane's wording. *Rule:* a document both sides changed is resolved by the script too. `union_doc`
+  keeps main's text and puts back only the paragraphs that appear in no version on main (compared by text with the line
+  breaks collapsed, so a re-wrapped old paragraph stays old; one that starts like a paragraph of main is another version of
+  it and is dropped). A report of a failed pick is checked against `git log` before anything is done again.
+
+- **The host's pip `hearthstone` can be older than the container venv's.** This Mac's miniconda has 9.20.2, whose
+  `CardSet` lacks `CORE_HIDDEN` and `ESCAPEFROM_VIOLET_HOLD`; `gen_league_facts.py`'s `SET_FALLBACK` covered only `BE`,
+  so the generator (and with it `numbers.py --gauge`'s tool-test count and the facts round-trip test) errored on this
+  host while the container venv (9.20.12) passed. *Rule:* when a new set string pops up in the KeyError, read its
+  number from the venv's enum (`int(CardSet["<SET>"])` in the container) and pin it in `SET_FALLBACK` with the date
+  and source — the enum branch still wins where the package knows the set, so the committed outputs do not move.
+  Check: `test_gen_league_facts`, byte-identical `facts/league/wild.json` on the host after the pin.
+
+- Batch commits all touch `LeagueCards.cs`, `tokens.txt`, `wild.json`, `LeagueFactsProof.cs` and the tracker: union the
 
 ## Building and proving on this machine
 
@@ -853,6 +1028,55 @@ these kinds.
   other session's file once); `numbers.py` runs `--fast`, so on such a tree run its proof and gauge commands by hand on the same
   snapshot and say so where the numbers are recorded.
 
+- **`container.sh --head --with <a tracked file>` listed the file twice, and the next run deleted it from the volume.**
+  A HEAD snapshot then failed with "The name 'LeagueCards.cs' does not exist in the current context" (and later
+  `MaskedReveler.cs`). The cleanup of "files the last list had and this one has not" ran `comm -23` over sorted lists,
+  and a line twice in the first list and once in the second is reported as gone (`printf 'a\0b\0b\0c\0' | sort -z |
+  comm -z -23 - new` prints `b`). *Rule:* both lists are deduplicated (`sort -z -u`) before `comm`. A snapshot damaged
+  this way is rebuilt by removing `/cache/head-<id>` on the volume.
+
+- **Docker Desktop after a reboot can be up without its socket.** `dockerd` ran in the VM and `/var/run/docker.sock`
+  did not exist; every `docker` call hung, also the ones the container script and the lock wait make. Waiting did not
+  bring it back. *Rule:* end `Docker Desktop.exe` and `com.docker.backend.exe`, `wsl --shutdown`, start Docker Desktop
+  again and wait for `docker info` (minutes); remove the lock directory the stopped run left.
+
+- **The full suite does not build in the shared tree while another session has half-written cards in it** (here:
+  `TTN_700.cs`, `TSC_645.cs`, new that evening and not this session's). `numbers.py` runs `--fast` and reports
+  `league proofs MISSING` with the build error. *Rule:* the suite and the gauge were run by hand on
+  `container.sh --head --with <this session's own 16 files>`, and the commit names only those files.
+
+- **A silent debug print means a stale binary first, a wrong theory second.** Three instrumented runs printed nothing because the
+  container tree-mode incremental build had not compiled the just-edited file (dll/obj same-second timestamps — the known stamp
+  trap, this time without `--fast`). *Check:* grep the built dll for the marker string (as **UTF-16LE** — .NET literals do not
+  appear as ASCII) before trusting a silent run.
+
+- **A host tar into the container carries macOS metadata files.** The first `--fast` sync copied `._*` AppleDouble
+  entries (tar's `LIBARCHIVE.xattr` warnings in its output are the sign), and a stale one (`._fixture.py` from an
+  earlier run) shadowed the real file with truncated content — a SyntaxError in the container whose host file was
+  intact. *Rule:* prefix host-driven container calls with `COPYFILE_DISABLE=1`, and when a container-side file looks
+  corrupted while the host copy is correct, `find . -name "._*" -delete` in the tree and re-sync. Check: the
+  `--fast` sync block of `tools/league/container.sh`.
+
+- **A just-edited file can read stale in the container's mount mode.** A file edited on the host seconds earlier
+  appeared truncated (`'(' was never closed` at a line the host file did not have) inside a mount-mode container call,
+  and was correct on the next read. Virtiofs serves an old cached page; nothing on the host is wrong. *Rule:* before
+  a mount-mode run on a just-edited file, re-read it from the container once (`cat <file> > /dev/null` or a checksum
+  comparison); treat a container-side syntax error at a line the host file does not have as a stale read first.
+
+- **`numbers.py --gauge` 在 macOS 上要 `export COPYFILE_DISABLE=1`**：量具内部自己起 `container.sh`（前置在调用上的赋值传不进去），bsdtar 对带扩展属性的源文件写 `._` 条目，`--fast` 同步每遍都在卷里重造 `._X.cs`（编译 CS2015 二进制文件错）；宿主树上根本没有这些文件，卷里已有的要进容器 `find /cache -name "._*" -delete`。
+
+- **macOS has no GNU `timeout`; the container script bounds every docker call with a process-group kill.** The script
+  identifies the machine at its start: a real `timeout` is used where one exists, `gtimeout` next, and otherwise a perl
+  equivalent forks a child that `setpgrp`s itself before exec — the alarm fires in perl and SIGKILLs only the child's
+  process group, perl stays alive and exits 124; `CONTAINER_TIMEOUT` overrides the cap (default 1500 s). Pinned by three
+  live runs: a 3 s cap on a 6 s sleep exits 124 at 3 s with no output, the happy path exits 0, an exit 7 from inside the
+  container reaches the host unchanged (the first process-group draft killed its own group and exited 137; the first
+  fallback, alarm + exec, was swallowed by the docker CLI's Go runtime — `timeout 5 docker run --rm solostone-dev sleep 30`
+  ran the full 30 s and exited 0; fixed in commit 8348ca7, 2026-12-17). Windows Git Bash and Linux carry a real `timeout`
+  and are unaffected.
+
+- A scratch file never goes under `tests/league/` while another session may build the same tree (the project compiles every
+
 ## Match logs
 
 A `Power.log` holds player names and account ids. The hard rules in `AGENTS.md` apply. These are the two ways they were
@@ -949,54 +1173,7 @@ For whoever writes the next dynamic workflow here.
   text did not change continues where it was.
 - GitHub reachability changes by day: try a direct fetch or push first, then the local proxy.
 
-## Why a proof fails with one line only
-
-- The runner prints `error.Message` and nothing else, so a start-up failure reads "The type initializer for
-  'SabberStoneCore.Model.Cards' threw an exception" and the cause stays hidden. *Check:* a throwaway .NET 10 file-based
-  program, `dotnet run probe.cs`, with `#:project ../engine/SabberStoneCore/SabberStoneCore.csproj`, that calls
-  `RuntimeHelpers.RunClassConstructor` on the type and prints the whole exception chain. Two agents needed it on the same
-  day; delete the probe afterwards.
-
-- **A crashed proof now shows where (2026-12-12).** `Proof.Check` throws `Proof.Failure`; any other exception is a proof that ran off,
-  and `GroupProofs` prints the first 14 lines of its stack after the FAIL line. Before that a `NullReferenceException` in `CombatRules.Outgoing`
-  was one line and cost a build to find.
-
-## What the merge step got wrong (2026-12-10)
-
-- **The script repeated a step it had asked an agent to do.** The merger was told to finish the cherry-pick itself; the
-  script then ran `cherry-pick --continue` again, read "no cherry-pick or revert in progress" as a failure and skipped the
-  gate and the push. Five finished batches were reported as dropped. *Rule:* one side finishes a cherry-pick, and "no
-  cherry-pick in progress" after the agent returned means it succeeded.
-- **A staged file blocks every later pick.** The regenerated `wild.json` stayed staged, each next pick was refused with
-  "your local changes would be overwritten by cherry-pick", and the script counted that as a conflict. *Rule:* commit a
-  generated file in the step that generates it, and tell a conflict (exit 1) from a refused pick (exit 128).
-- **Recurring conflicts belong to a script.** `LeagueCards.cs`, `tokens.txt`, `wild.json`, `LeagueFactsProof.cs` and the
-  tracker conflict on every batch. The git-ignored `resolve_union.py` next to `dev.sh` now unions the first two, regenerates
-  the facts, writes the card count, keeps both tracker sides and turns a duplicate registration into a comment, so no agent
-  is asked.
-- **A union keeps both sides of a line one side changed.** For a registration that is the same card registered twice.
-- **The same failure came back through a file the script did not cover (2026-12-11).** `docs/PITFALLS.md` was added on
-  main after the lanes were cut, so each lane's copy conflicted with it (add/add). `resolve_union.py` left it alone, the
-  merger was asked, it ran `cherry-pick --continue` itself, and the warrior-2 batch was reported "cherry-pick 没能完成，
-  已撤销" while its commit sat on main with the gate and the push skipped. Its hand merge also rewrote one paragraph of
-  main's with the lane's wording. *Rule:* a document both sides changed is resolved by the script too. `union_doc`
-  keeps main's text and puts back only the paragraphs that appear in no version on main (compared by text with the line
-  breaks collapsed, so a re-wrapped old paragraph stays old; one that starts like a paragraph of main is another version of
-  it and is dropped). A report of a failed pick is checked against `git log` before anything is done again.
-
-## The MCP tools that save tokens here
-
-- The ctx MCP first, in JavaScript only: `mcp__context-compress__execute` with `cwd` set, `intent` for long output, then
-  `search`. On this host its shell and python languages, `batch_execute`, `execute_file` and `index` fail.
-- Code is found with `codebase-search`: `search_codebases` returns the file and line range; read that range with the ctx MCP.
-  Indexes on 2026-12-11 cover `sim/`, `tests/league` (906 chunks) and `engine/SabberStoneCore/src` (14,657 chunks; an engine
-  path is relative to it). Always pass `language: "csharp"` and no `codebaseName`. `get_chunk_content`, `get_codebase_stats`
-  and the name filter read a registry loaded when the MCP server started, which predates the two newer indexes, so they
-  answer "not found" until the server is restarted. The `plugin` index is of code this fork deleted
-  and the `hs_game_bot` index holds real match logs: search neither. A first scan can report every file dropped
-  with zero chunks; run `update_codebase_scan` again.
-
-## Training the advisor (2026-12-14)
+## Training, samples and the evaluator
 
 The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samples.cs` (every decision to a file),
 `tools/league/train` (the trainer) and `NeuralPolicy` (plays the exported ONNX). The engine was not touched for it.
@@ -1063,47 +1240,55 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
 - **`cat t-*.tsv | wc -l` counts the six header lines too.** Every matrix of this round was reported as 4,106 games; it has
   4,100 (205 lists times 20) and six per-game tables with a header each. Count rows whose first column is not `key1`.
 
-## Fixing the first generation's problem list (2026-12-14, evening)
+- **把诊断标志升格成门控语义，会破 proofs pin 的行为**：`Observation.Overflow` 从「只有动作截断」放宽成「任何截断」（六位的 `ObservationOverflow`：手牌、场面、计数、动作、行数）是诊断上的改进，但 `NeuralPolicy` 的退回、`Samples.cs` 的跳过、dump-model 的跳过都以它为门——计数段（坟场一类的累计）在普通局里就会到 64 组，门一宽，`league-samples` 的「每条决定都落盘」红（43 条被跳过），`league-neural-policy` 的同种子确定性检查也红。修法：门控恢复旧口径（`Overflow => ActionLimit`），六位标志只做诊断，两条 proof 转绿。门控和诊断分开；动门控前先看哪些调用方在读它。（分歧的确切通路没有追到底；实证结论是门控回到被 pin 的行为，两条 proof 就绿。）
 
-Four problems were listed in the tracker (section 3) and fixed; three more were found on the way. No card's behaviour
-was changed: two fixes are in the engine's rules, one in the simulator's greedy policy, one in a tool.
+- **`Controller.Id` is an entity id (2 and 3), not a seat (1 and 2).** The constructor numbers Player1's controller 2
+  and Player2's 3 (`Game.cs`, `new Controller(this, name, playerId, id, tags)`), so indexing an array by
+  `controller.Id - 1` throws `IndexOutOfRangeException` for the whole game. A stale comment in `Runner.Act` claimed 3
+  and 4 until 2026-12-17. *Rule:* the seat is `Controller.PlayerId` (1 and 2) — use it directly, never `Controller.Id`,
+  never an identity comparison against `game.Player1`.
+  Check: `league-samples` (the recording seats' archetype pair).
 
-- **A plain battlecry that opens a choice holds the play's tail until the answer.** Big Questline Priest, 6 games:
-  the priest played Chillin' Vol'jin (`VAC_957`), whose battlecry opens a GENERAL choice through `LeagueChoices.PickExisting`,
-  and the game threw "Cannot start a suspendable effect over an existing choice" from `FinishMinionPlay`. A decision
-  battlecry (`DecisionBattlecryTask`) and spells (`BeginDecisionSpell`) already return before the tail and resume after
-  the answer; a plain battlecry went straight on, and among the after-play triggers Seek Guidance's progress recipe
-  (a `SuspendableTask` that opens a Discover) ran over the open choice. *Rule:* `Actions/PlayTailRules.cs` holds the
-  tail (after-play triggers, `FinishCardPlay`) on the controller's tags when the battlecry phase ends with a decision
-  pending and finishes it from the two answer paths; a card file is not touched. The exception now names the recipe and
-  both pending choices, and the `Runner`'s error report adds `Waiting(game)`. Check: `play-tail-choice`.
-- **Destroying Mana Crystals takes the spent part down with them, and `UsedMana` has a floor of 0.** Miracle Druid,
-  seed 1016: Living Mana (`UNG_111`) at 6 crystals with 5 spent removed 6 and the old `UsedMana += amount` recorded -1,
-  so a player with no crystal had one phantom Mana, and the next turn start was reported at -1. The wiki's Living Mana
-  page (downloaded and read on 2026-12-14): the spell touches permanent crystals only and only as many as the board has
-  room for; nothing says the Treants die at the end of a turn, so they stay. Check: `living-mana`.
-- **A stall where both minions keep coming back is the policy's, not the card's.** N'Zoth Rogue, seeds 14 and 17:
-  "the same action 30 times in a row: 2 MINION_ATTACK REV_015 UNG_830". The stall report now prints the named minions:
-  the Dinotamer was a healthy 3/5 and the Revelers were healthy, so no minion at zero health; the attacker's and the
-  defender's entity ids changed at every step. Printed pools: the Reveler's Deathrattle saw `[REV_015, REV_015]`, the
-  only minions left in a deck of 13 cards, and the Warlock's discard pool held one minion, the Dinotamer. Every attack
-  killed both and each side grew a new one, so the cycle of three attacks left the board as it was. The card page's
-  patch list (26.4.0.175913, read on the page): the Deathrattle excludes "this minion", not every Masked Reveler, so the
-  engine was right. *Rule:* read the page before a card is changed for a stall, and give the policy the stop rule:
-  `GreedyPolicy` keeps the shapes of a turn (cards and numbers, not entity ids) and drops the last action when a shape
-  comes back. Check: `league-selfplay` (`RegeneratingStandoffEndsTheAttacks`; without the guard the scenario gives 29
-  hits and the stall, with it 3 and a finished game). The card table's Masked Reveler is 6 mana 4/4: the loop in a real
-  game runs on the 2/2 copies, so the scenario gives its first Reveler the copy enchantment `REV_015t`.
-- **`container.sh --head --with <a tracked file>` listed the file twice, and the next run deleted it from the volume.**
-  A HEAD snapshot then failed with "The name 'LeagueCards.cs' does not exist in the current context" (and later
-  `MaskedReveler.cs`). The cleanup of "files the last list had and this one has not" ran `comm -23` over sorted lists,
-  and a line twice in the first list and once in the second is reported as gone (`printf 'a\0b\0b\0c\0' | sort -z |
-  comm -z -23 - new` prints `b`). *Rule:* both lists are deduplicated (`sort -z -u`) before `comm`. A snapshot damaged
-  this way is rebuilt by removing `/cache/head-<id>` on the volume.
-- **Docker Desktop after a reboot can be up without its socket.** `dockerd` ran in the VM and `/var/run/docker.sock`
-  did not exist; every `docker` call hung, also the ones the container script and the lock wait make. Waiting did not
-  bring it back. *Rule:* end `Docker Desktop.exe` and `com.docker.backend.exe`, `wsl --shutdown`, start Docker Desktop
-  again and wait for `docker info` (minutes); remove the lock directory the stopped run left.
+## Replay records and the store
+
+Records come from the owner's logs (`tools/league/replay_from_log.py`) and from the engine (`--record-dir`); the store
+under `private/replay-store` is local and never committed.
+
+- **The opponent's hidden draws need a plant, not a report.** After Chillin' Vol'jin-style effects draw a card the log
+  never reveals (the draw entry is `[player, null]`), the replayer's deck of fillers has nothing that matches the
+  drawing effect's filter (SW_444's "draw a Shadow spell"), the engine draws nothing and the hand counts drift. *Rule:*
+  `DeckOuts` offers hidden-draw candidate plants (a Shadow spell, a Mech, a cheap spell - each verified by redoing the
+  step on a clone; a wrong candidate fails the redo). Games 2026_12_14_19_14_53-01/-02 (the owner's two losses to the
+  priest) now replay with zero mismatched steps.
+
+- **Casts and destructions inside the deck are recorded as `deck_out`.** TLC_438 casts a random cheap spell from the
+  deck; the record now carries `deck_out: {player: [ids]}` (replay_from_log records the DECK-to-not-HAND zone
+  transitions), and the replayer plants those cards at the deck's bottom together with the step's known draws (the
+  bottom matters: TSC_079 scans the deck's bottom five). Old records without the field replay as before.
+
+- **The local player's hand is aligned to the record before every compare.** Random generations differ between the
+  real game and the replay, and the recorder's own draw entries can name the wrong entity (game 2026_12_14_19_14_53-03:
+  the entry said Backstab, the hand state held Fatal Shadow). `AlignLocalHand` swaps position by position; known hand
+  costs are aligned too (`AlignHandCosts`, also before the final compare - the opponent's costs are known where the log
+  carries them).
+
+- **Never `rm -rf` a private path without absolute paths.** With the shell's cwd silently back at the main tree, one
+  `rm -rf private/replay-store` meant for the isolated worktree deleted the whole store: records, trimmed logs,
+  raw-logs, sessions, index. Recovered: the records from `private/train-run/records-backup`, 18 games' records and
+  trimmed logs rebuilt from the client logs that still existed, raw-logs re-archived from the client. Lost for good:
+  the trimmed logs of the sessions whose client logs had already rotated (2026_12_08 and 2026_12_11_08_46; the records
+  of those games survive). *Rule:* the store is written by `replay_store.py` only; destructive commands name absolute
+  paths and verify the cwd first.
+
+- **Raw Power.logs are training material now (the owner's rule).** `replay_store.py update` archives every session's
+  Power.log under `raw-logs/` before converting; the name-scan test exempts that directory (names are allowed only
+  there) and asserts the archive exists.
+
+- Replay completeness lives in the replayer: hidden draws get candidate plants, `deck_out` cards are planted back at
+  the deck's bottom, the local hand is aligned to the record before every compare (`AlignLocalHand`,
+  `AlignHandCosts`). The remaining per-game divergence lines are the report's, not a card's, when they name cards the
+  engine does not have or machinery still unmapped (Old God activations from real logs).
+
 - **The recorder's rule "a summon-when-drawn card that left the deck is a draw" caught one that Fracking destroyed.**
   `league-replay`, seed 102: p2's deck held Fracking and an Imp (`CAP_400t2t`); the Imp was an offer, was not picked and
   was destroyed, an Imp of the same name stood on the board, and the recorder wrote a draw with no tag, so the replayer
@@ -1111,6 +1296,7 @@ was changed: two fixes are in the engine's rules, one in the simulator's greedy 
   CAP_400t2t"). *Rule:* an offer that leaves the deck leaves it from the bottom segment and is tagged `bottom`
   (`RecordedGame.RecordStep`, by entity). `RecordedGame.RecordStep(game, task)` records one step of a prepared game for
   a proof. Check: `league-replay` (`DestroyedOfferIsNotATopDraw`).
+
 - **A proof that fails at one check may never reach its later ones.** `league-replay` stopped after the seed-102 replay
   had failed, so its continue-mode checks had not been running; they failed as soon as seed 102 passed. Two of them were
   written against one recorded game's path. "The rest of the steps are clean" was `steps - 1`, which holds only when no
@@ -1120,115 +1306,6 @@ was changed: two fixes are in the engine's rules, one in the simulator's greedy 
   a skipped step drew back into the opponent's hand with their costs (its report says so in a note), and 33 lines
   followed; the check now skips a step that draws. Still open, the owner's call: rebuilding the hand after a skipped
   draw. *Rule:* when a policy or the engine changes, the games a proof records change with them.
-- **The full suite does not build in the shared tree while another session has half-written cards in it** (here:
-  `TTN_700.cs`, `TSC_645.cs`, new that evening and not this session's). `numbers.py` runs `--fast` and reports
-  `league proofs MISSING` with the build error. *Rule:* the suite and the gauge were run by hand on
-  `container.sh --head --with <this session's own 16 files>`, and the commit names only those files.
-
-## Making the local replays complete (2026-12-14, late)
-
-The owner's ask: today's five real games were to replay fully, and every local log is to be kept as training material.
-Four root causes were fixed; the state of every game is in the store's replay report (private/replay-store, local only).
-
-- **The opponent's hidden draws need a plant, not a report.** After Chillin' Vol'jin-style effects draw a card the log
-  never reveals (the draw entry is `[player, null]`), the replayer's deck of fillers has nothing that matches the
-  drawing effect's filter (SW_444's "draw a Shadow spell"), the engine draws nothing and the hand counts drift. *Rule:*
-  `DeckOuts` offers hidden-draw candidate plants (a Shadow spell, a Mech, a cheap spell - each verified by redoing the
-  step on a clone; a wrong candidate fails the redo). Games 2026_12_14_19_14_53-01/-02 (the owner's two losses to the
-  priest) now replay with zero mismatched steps.
-- **Casts and destructions inside the deck are recorded as `deck_out`.** TLC_438 casts a random cheap spell from the
-  deck; the record now carries `deck_out: {player: [ids]}` (replay_from_log records the DECK-to-not-HAND zone
-  transitions), and the replayer plants those cards at the deck's bottom together with the step's known draws (the
-  bottom matters: TSC_079 scans the deck's bottom five). Old records without the field replay as before.
-- **The local player's hand is aligned to the record before every compare.** Random generations differ between the
-  real game and the replay, and the recorder's own draw entries can name the wrong entity (game 2026_12_14_19_14_53-03:
-  the entry said Backstab, the hand state held Fatal Shadow). `AlignLocalHand` swaps position by position; known hand
-  costs are aligned too (`AlignHandCosts`, also before the final compare - the opponent's costs are known where the log
-  carries them).
-- **GIL_203 (Rebuke) applied its tax one phase early.** The upstream aura taxed immediately and wore off at the caster's
-  turn end; the real game (three of the owner's logs) taxes only during the victim's next turn. Fixed in
-  `Sets/League/Rebuke.cs` (registered in LeagueCards.cs without the attribute - the card has no corrected row), with
-  `Aura.RenewAll` learning `AuraType.OP_HAND` (restless auras re-evaluate on every update; the switch threw before).
-  Check: `card-GIL_203`.
-- **Never `rm -rf` a private path without absolute paths.** With the shell's cwd silently back at the main tree, one
-  `rm -rf private/replay-store` meant for the isolated worktree deleted the whole store: records, trimmed logs,
-  raw-logs, sessions, index. Recovered: the records from `private/train-run/records-backup`, 18 games' records and
-  trimmed logs rebuilt from the client logs that still existed, raw-logs re-archived from the client. Lost for good:
-  the trimmed logs of the sessions whose client logs had already rotated (2026_12_08 and 2026_12_11_08_46; the records
-  of those games survive). *Rule:* the store is written by `replay_store.py` only; destructive commands name absolute
-  paths and verify the cwd first.
-- **Raw Power.logs are training material now (the owner's rule).** `replay_store.py update` archives every session's
-  Power.log under `raw-logs/` before converting; the name-scan test exempts that directory (names are allowed only
-  there) and asserts the archive exists.
-- **衍生物的 dbfId 不能猜。** 姆希凡 Prime 的选项牌我猜了 57994/57995，卡表里是 57783/57784（守卫和冲锋手同理）；
-  号对不上时整张卡表加载不了（`Effect module identity mismatch: BT_136ta`，191 个 proof 全红）。dbfId 只从卡表
-  （`cards.en.json` 的 dbfId、生成后 wild.json 行的 `dbf`）读。Check: `card-YOP_004`。
-- **AFTER_ATTACK 的事件里只有攻击者，被打目标不在里面**（`AfterAttackEvent(sender)`）。要读被打目标的攻击后效果走
-  `AfterAttackRules.Register(dbfId, 步骤)`：触发里挂它返回的任务（存下 `EventTarget`），步骤在攻击结算完之后跑，
-  `stack.Number1` 就是被打目标的实体号（TheLeviathan 同一条路）。误用事件的 `target` 参数会把攻击者自己当成被打目标。
-  Check: `card-TTN_330`、`card-TOY_100`。
-- **离线池的清单只收「可收集且已实现」的卡**（`LeaguePools.Extras`），衍生牌不在里面：拉斯维克斯的九张 Prime 是
-  固定衍生池，`PickRandomCard` 永远拿不到（静默返回 null）。固定的小池直接随机取（`game.Random` + `OnRandomHappened`），
-  不登记 OfflinePool。`OfflinePoolFilter.Random` 也没有 `cardIds` 参数——固定卡池走构造器 `new OfflinePoolFilter(cardIds: …)`
-  只在配 Discover 这类确实要池的场景。Check: `card-YOP_004`。
-- **校正行里可以有附魔**（蛋里有什么 `DRG_086e`，2026-12-14 第一张）：`league-facts` 的校正比对原来给每张校正卡
-  开局摆进牌库，附魔进不了牌库（`unknown cardType ENCHANTMENT`）——牌库摆白板、在对局里 `Resolve`；校正版的
-  `Implemented` 可以和自带版不同（行为只配在校正版上）。校正卡要赋新的 Power（`UseBehaviourFrom` 会共用，就地改连
-  普通对局一起改）。
-- **手牌里的随从读攻血用标签**（`p[GameTag.ATK]`）：`IPlayable` 上没有 `AttackDamage`/`Health`，那是 `ICharacter`
-  的；手牌加成落在标签上，进场时带进去。Check: `card-AV_130`。
-- **复生是 1 点血回来，不是满状态**（无敌的复生体 5/1）。Choose One 随从的打出在每个选项下各给一条打法
-  （`Finds(player, PLAY_CARD, source)` 两条），不是打出后再 Answer。proof 的 `Mana(player, n)` 封顶 10
-  （`BaseMana` 直接设，两张 5+6 费的牌一回合放不下，分两回合）。Check: `card-RLK_592`、`card-YOP_004`、`card-TOY_524`。
-- **攻击后效果注册一次只跑一次，场景里别摆嘲讽**（有嘲讽在场攻击目标被锁死，攻击直接被拒）；proof 在打出/召唤之后
-  从场上按卡牌 ID 重读实体——场景开头的引用在牌面变动后就是悬空的（打错一只不死，后面的断言全歪）。Check:
-  `card-TOY_100`、`card-RLK_653`。
-- **快照的 `Materialize()` 只有数值没有 Power**：维伦重触发德莱尼的战吼时，行为要查活卡——按 dbf 回注册表
-  （`Cards.FromAssetId(f.DbfId)`），`?.` 会把空的 Power 静默跳过，重触发无声无息。Check: `card-GDB_131`。
-- **磁力的合并附魔是 `<id>e`，卡表里有的命名成 `<id>e1`**（羁押装置 `TTN_700e1`）：`MagneticTask` 的解析加了
-  e → e1 的回落。离线池的清单只收可收集的卡，磁力合并的附魔卡要有联赛行（带行为）才能挂上。
-  Check: `card-TTN_700`。
-- **proof 在打出/召唤之后，场上实体从卡牌 ID 重读**：`MechanicProof.Play` 把随从落在最左边，场景开头的
-  `BoardZone[0]` 引用打出后就悬空了（打死一只不相干的，后面断言全歪；index 重读两块的两种结果都已踩过）。
-  Check: `card-GDB_131`, `card-RLK_653`。
-- **`MechanicProof.Registered` 只收联赛注册的卡**：经典卡填料传进去会报 `is registered exactly once`——
-  `CS2_120`（河流鳄鱼）、`CS2_029`（火球术）这类在上游基文件里有行为、不在联赛注册表里；填料只进场景，
-  不进 `Registered`。同批踩的还有两处：随从的 `ZonePosition` 是 0 基（亡语召唤位置的断言写 1 错了）；
-  实体的费用读 `entity.Cost`，`entity.Card.Cost` 是卡牌定义的费用——光环改过的费用在定义上看不到
-  （自然研习的 -1 在 `Card.Cost` 上读不到，差一轮才找到）。Check: `card-GDB_321`、`card-SCH_147`、`card-SCH_333`。
-
-## The six-group parallel card round (2026-12-15 evening)
-
-- **`ComplexTask.Create(ConditionTask, …)` 是无条件串联**：条件任务在里面只是顺序执行的一步，门不起作用；条件门要用
-  `ComplexTask.Conditional(SelfCondition, task)`（条件不满足整段跳过）。战吼条件（护甲≥4、法力渴求）都踩过。
-  Check: `card-MAW_028`、`card-NX2_010`。
-- **武器的「+N 耐久」要写基值标签 `weapon[GameTag.DURABILITY] += N`**：`weapon.Durability` 的 setter 按「当前耐久」
-  覆写基值，把跨攻击累计的磨损（DAMAGE，攻击结算 +1、从不清零）丢掉——第二次加成就白加。`weapon.Damage++` 只对
-  「失去耐久」成立。Check: `card-MIS_101`。
-- **永久费用附魔必须用 typed 效果 `Cost.Effect(ADD, n)`**：裸 `new Effect(GameTag.COST, …)` 在永久 Enchant 里只写
-  标签、费用不动（一次性路径才走 `CostRules.AddModifier`）；`AddModifier` 对 CAP 直接抛异常——「费用最高不超过 N」
-  要在施放时刻判，附魔带不了。Check: `card-DRG_315`。
-- **「发现」的任务要摆在 Power 图里**：藏在 CustomTask 的 lambda 里现 `new DiscoverTask(...).Process(...)` 对
-  `league-discover-event` 的反射是隐形的，被判「没有标记路径」。条件 + 发现用 `ComplexTask.Conditional` 摆进任务树。
-  Check: `card-WON_066`。
-- **proof 的冒烟/直接场景会被新卡进池改变**（坑的又一例）：变身池今天多了一张 2 费的 `SC_023`，昨天给 1 费法力的
-  场景就打不出去了——这类场景的法力给足（`Mana(player, 10)`），断言的是可打性不是花费。Check: `card-SC_004`。
-- **proof 里英雄攻击的回血断言要算防守方反击**：反击在死亡结算之前照发（被打死的那只也反击一次）。
-  Check: `card-DED_522`。
-- **基文件里 `CS2_231` 是小精灵（0 费）不是死亡之翼**——「经典填料先查 ID」又一例；已验证的 10 费随从填料是
-  AT_072 瓦里安。Check: `card-DRG_315`。
-- **`SetHand(player, Id, Id)` 摆两张同名牌后 `MechanicProof.InHand`（Single）抛 "more than one match"**——多份同名
-  用 `HandZone.First(p => p.Card.Id == id)`。Check: `card-LEG_CS3_033`、`card-ETC_540`。
-
-## The search-frontend probe's first round (2026-12-16)
-
-- **把诊断标志升格成门控语义，会破 proofs pin 的行为**：`Observation.Overflow` 从「只有动作截断」放宽成「任何截断」（六位的 `ObservationOverflow`：手牌、场面、计数、动作、行数）是诊断上的改进，但 `NeuralPolicy` 的退回、`Samples.cs` 的跳过、dump-model 的跳过都以它为门——计数段（坟场一类的累计）在普通局里就会到 64 组，门一宽，`league-samples` 的「每条决定都落盘」红（43 条被跳过），`league-neural-policy` 的同种子确定性检查也红。修法：门控恢复旧口径（`Overflow => ActionLimit`），六位标志只做诊断，两条 proof 转绿。门控和诊断分开；动门控前先看哪些调用方在读它。（分歧的确切通路没有追到底；实证结论是门控回到被 pin 的行为，两条 proof 就绿。）
-- **macOS 没有 GNU timeout**：`container.sh` 的 `timeout 1500 docker …` 在这台机器上以 127 退出、日志全空（127 = command not found；`bash -x` 一眼定位，普通重跑只会再 127 一次）。脚本现在开头识别机器：有 `timeout` 用现成的，macOS 无 coreutils 时退到 `gtimeout`，再退到本 shell 里定义的 perl 等价函数。Windows Git Bash 与 Linux 自带 timeout，不受影响。**更正（2026-12-17，step 0 实测）**：第一版 perl 兜底（alarm+exec）对 docker 调用不设防——alarm 跨过 exec 进了 docker CLI，Go runtime 把 SIGALRM 接住不退：`timeout 5 docker run --rm solostone-dev sleep 30` 在这台 Mac 上跑满 30 秒、exit 0，mount 模式的容器调用实际没有 25 分钟上限（fit 实跑 38.5 分钟才回来）。**已修（2026-12-17，排队的独立单元）**：兜底改进程组 kill——perl fork 出子进程，子进程 `setpgrp` 自成一组再 exec docker，alarm 在 perl 里响、SIGKILL 打子进程那组、perl 自己活着退 124（第一版把 perl 和 docker 放同组，组杀连自己一起杀，退出码变 137）；上限秒数可用 `CONTAINER_TIMEOUT` 环境变量盖（默认 1500）。三件实测钉住：上限 3 秒对睡 6 秒 → exit 124、3 秒、无输出；happy path exit 0；容器里 exit 7 原样回宿主。代价：SIGKILL 的是 CLI，`docker run --rm` 的容器本体由 dockerd 收尾，内里卡住的命令会继续跑到自然结束（孤儿容器坑同 2026-12-12 那条）。exit 124 不是本机唯一的超时形态，卡住先看进程和产物时间戳。
-
-## Walking the whole store through (2026-12-16)
-
-The owner's ask: every local game walks to its last step, then the local work is pushed. Four blockers fell in one round;
-the state of every game is in the store's replay report (private/, local only).
 
 - **A zone array keeps phantom entries beyond its live range.** Every removal (`LimitedZone.Remove(T)`, `Remove(int)`,
   `PositioningZone.Remove`, `UnlimitedZone.Remove`) left the vacated tail slot holding the removed reference: enumeration
@@ -1237,29 +1314,35 @@ the state of every game is in the store's replay report (private/, local only).
   throwing `ZoneException: Can't add an opponent's entity to own Zones` (a phantom a later summon landed on, or a phantom the
   choice callback picked up). *Rule:* clear the vacated slot (`entities[_count] = default`) in every removal path. Check:
   `zone-compaction`.
+
 - **A LeagueChoices answer callback must not capture in-graph objects.** The answer registry is static (`Answers`), and the
   retry machinery answers inherited choices on a *cloned* graph: a closure holding the old graph's controller/entity moves the
   new graph's entity into the old graph's zone (`GoneFishin`'s `PutOnTop` threw; three real records dead). *Rule:* capture only
   entity **ids** and resolve them in the chosen entity's own graph (`chosen.Controller.Game.IdEntityDic`) at answer time; derive
   the controller from `chosen.Controller` like `Fracking` already did. Check: `game-2026_12_08_18_56_32-14`, `game-2026_12_12_10_50_39-08/-09`.
+
 - **A record board index is a physical slot; BoardZone's indexer counts minions.** With a location on the board the two disagree
   (`board[4]` = slot 4 including the location at slot 1, but `this[3]` is the 3rd *minion*). `TryForcedSummon` compared the parsed
   slot against `board.Count` and every stream was silently rejected (locations on the board → index ≥ Count). *Rule:* record-side
   board positions go through `Slots`/`GetSlot`/`SlotCount`, never the zone indexer. Check: league-replay seed 103 step 81.
+
 - **`Generic.ChangeEntity` writes summoning exhaustion (transform semantics); a forced candidate swap is not a transform.** The
   newly swapped minion carried `exhausted=True` where the record's opponent-turn deathrattle summon carried none (the engine's own
   fresh summon is also clean). `TryForcedSummon` now restores the pre-change exhaustion/attack count onto the new entity. Check:
   seed 103 replay 105/105.
+
 - **Filler exhaustion and range misses are LOUD failures, not degradations (the owner's call, 2026-12-16).** An earlier round
   made `DeckScripting.PlaceCard` degrade silently ("no filler left", an out-of-range index → place nothing); the owner reverted
   it: 「不要什么都退化！有时候报错才是对的！数据都是错的，这个模拟器还有什么意义！」— a silent wrong placement poisons every
   number downstream; a loud failure costs one debugging round. *Rule:* when the script cannot honour the record, fail the step.
   The cases that motivated the degrade are fixed structurally instead (below). Check: `league-replay` green.
+
 - **An engine-written record now embeds its decks (solostone-replay/1 optional `decks` field).** The replayer used to rebuild
   both decks from the opening hands plus filler cards — throwing away the one thing the recorder knew exactly. With `decks`
   (ordered card ids + sideboards) the replay builds the real deck, same seed, same order: deterministic, no fillers, no plants.
   Seed 104's "no filler left for END_016" class of failures is gone for engine records. Log-derived records (no deck list in
   the client log) keep the filler path. Check: league-replay replays five records of 88–108 steps with zero retries.
+
 - **The engine record now captures "casts when drawn" as draws (deck-diff capture in `RecordedGame.RecordStep`).** Corrupted
   Blood (TRL_541t) enters the hand and casts within the same step, so the hand's net delta never shows it; the copies shuffled
   into decks never showed either. The replay then placed the wrong card at the draw depth and diverged (seed 104 step 85:
@@ -1268,52 +1351,33 @@ the state of every game is in the store's replay report (private/, local only).
   = the real card (hand) → +4 copies; deck 5−3+4=6, hp −6, hand +1. *Rule:* transient draws occupy EARLIER draw depths — insert
   them before the hand-entering draws, and skip entities already recorded by the board-summon path (double entries else).
   Check: seed 104 replays 88/88 steps matched.
+
 - **A record has no deck list, so a main-deck sideboard source has no selections.** `DeckbuildingRules.Validate(complete: true)`
   threw at game build for `game-2026_12_10_09_03_57-07` (E.T.C.'s band). The replayer attaches a `DefaultSideboards` that passes
   Validate (Zilliax's first two modules; the band filled from the card table with cards the main deck does not hold); the real
   selection stays unknown and band picks still report as mismatches. Check: that record walks all 161 steps.
-- **A silent debug print means a stale binary first, a wrong theory second.** Three instrumented runs printed nothing because the
-  container tree-mode incremental build had not compiled the just-edited file (dll/obj same-second timestamps — the known stamp
-  trap, this time without `--fast`). *Check:* grep the built dll for the marker string (as **UTF-16LE** — .NET literals do not
-  appear as ASCII) before trusting a silent run.
-
-## Encoding step 2 on this Mac (2026-12-17)
-
-The V2 path's step 2 (candidate-deck rows, deck tensor, activation counts, sample format 2) was executed on the owner's
-Mac mini with the container. Three environment facts cost time; none is Windows-specific.
-
-- **A host tar into the container carries macOS metadata files.** The first `--fast` sync copied `._*` AppleDouble
-  entries (tar's `LIBARCHIVE.xattr` warnings in its output are the sign), and a stale one (`._fixture.py` from an
-  earlier run) shadowed the real file with truncated content — a SyntaxError in the container whose host file was
-  intact. *Rule:* prefix host-driven container calls with `COPYFILE_DISABLE=1`, and when a container-side file looks
-  corrupted while the host copy is correct, `find . -name "._*" -delete` in the tree and re-sync. Check: the
-  `--fast` sync block of `tools/league/container.sh`.
-- **A just-edited file can read stale in the container's mount mode.** A file edited on the host seconds earlier
-  appeared truncated (`'(' was never closed` at a line the host file did not have) inside a mount-mode container call,
-  and was correct on the next read. Virtiofs serves an old cached page; nothing on the host is wrong. *Rule:* before
-  a mount-mode run on a just-edited file, re-read it from the container once (`cat <file> > /dev/null` or a checksum
-  comparison); treat a container-side syntax error at a line the host file does not have as a stale read first.
-- **`Controller.Id` is an entity id (2 and 3), not a seat (1 and 2).** The constructor numbers Player1's controller 2
-  and Player2's 3 (`Game.cs`, `new Controller(this, name, playerId, id, tags)`), so indexing an array by
-  `controller.Id - 1` throws `IndexOutOfRangeException` for the whole game. A stale comment in `Runner.Act` claimed 3
-  and 4 until 2026-12-17. *Rule:* the seat is `Controller.PlayerId` (1 and 2) — use it directly, never `Controller.Id`,
-  never an identity comparison against `game.Player1`.
-  Check: `league-samples` (the recording seats' archetype pair).
-- **The host's pip `hearthstone` can be older than the container venv's.** This Mac's miniconda has 9.20.2, whose
-  `CardSet` lacks `CORE_HIDDEN` and `ESCAPEFROM_VIOLET_HOLD`; `gen_league_facts.py`'s `SET_FALLBACK` covered only `BE`,
-  so the generator (and with it `numbers.py --gauge`'s tool-test count and the facts round-trip test) errored on this
-  host while the container venv (9.20.12) passed. *Rule:* when a new set string pops up in the KeyError, read its
-  number from the venv's enum (`int(CardSet["<SET>"])` in the container) and pin it in `SET_FALLBACK` with the date
-  and source — the enum branch still wins where the package knows the set, so the committed outputs do not move.
-  Check: `test_gen_league_facts`, byte-identical `facts/league/wild.json` on the host after the pin.
-
-Check: `test_gen_league_facts`, byte-identical `facts/league/wild.json` on the host after the pin.
-
-## 重放记录 → 样本转换器（2026-12-17，unit B）
 
 - **重演器的重试路不接线就不采样**：`TryRetry`/`TryForcedSummon`/`TryDeckOuts` 被采纳的那一遍试走会在克隆上把步重执行一遍，主循环随即 `continue` 跳过去——采样钩子不接进重试路，被重试救回来的决定一个都采不到（proof 红在「重演明明走到了，样本里没有」）。现在每遍试走把决定收进自己的列表，只有真被采纳（换流成功、局面已对上）的那一遍才发钩子；试错路上那些没被采纳的克隆局面不进样本。Check: `league-replay-samples`。
+
 - **试走收下的决定要当场把局面克隆住**：试走还会在同一局上接着走后面的步，钩子又是整遍成功之后才发——发的时候原局早就不在决定点上了。收下那一刻 `point with { Game = clone.CloneExact() }`，观察取那一刻的局面。
+
 - **采样的答案必须在摆观察用的那份合法清单里**：选项任务是每次 `Runner.Legal` 新造的；`FindPick` 原来再生成一遍合法清单来找选中的选择，拿到的是另一批实例，采样按引用在观察的清单里找位次就落空（「not among the engine's legal list」）。答案和观察要同一批实例。
+
 - **记录的留牌清单没有硬币，留牌匹配取带硬币的那个大的**：记录方写 Keep 时把硬币剥掉（`RecordedGame.AnswerMulligan`），硬币盲排序让「留四张」和「留四张加硬币」对上同一个 wanted、两个选项走出来的局面一样但采样掩码不一样——`MatchKeepTask` 在对上的里面取 Choices 最多的（硬币从不换回去，和 NoRecord 全留一个倾向）。
+
 - **吻合率 parity 的两边要打它们标的**：`RecordingPolicy` 打的是内层策略的那一手、写的是 label 函数标的答案——贪心内层配「取第一项」的 label 函数，两个文件是两局不同的棋，标签从第一次分歧起就合法地不一样。对拍就把「标的」做成打的（label-as-policy，proof 的 `FirstPolicy`），一局同时出记录和直接样本。
-- **`numbers.py --gauge` 在 macOS 上要 `export COPYFILE_DISABLE=1`**：量具内部自己起 `container.sh`（前置在调用上的赋值传不进去），bsdtar 对带扩展属性的源文件写 `._` 条目，`--fast` 同步每遍都在卷里重造 `._X.cs`（编译 CS2015 二进制文件错）；宿主树上根本没有这些文件，卷里已有的要进容器 `find /cache -name "._*" -delete`。
+
+## The MCP tools that save tokens here
+
+- The ctx MCP first, in JavaScript only: `mcp__context-compress__execute` with `cwd` set, `intent` for long output, then
+  `search`. On this host its shell and python languages, `batch_execute`, `execute_file` and `index` fail. Before Bash or
+  Read, print only what is needed: `fs` to read a file, `child_process.execFileSync("git", …)` for git, Git's `bash.exe`
+  and the `dev.sh` wrapper (with `cwd` inside the repository) for a build or a proof; `intent` returns section titles,
+  then `search` for `FAIL`, `error` or `PASS`.
+- Code is found with `codebase-search`: `search_codebases` returns the file and line range; read that range with the ctx MCP.
+  Indexes on 2026-12-11 cover `sim/`, `tests/league` (906 chunks) and `engine/SabberStoneCore/src` (14,657 chunks; an engine
+  path is relative to it). Always pass `language: "csharp"` and no `codebaseName`. `get_chunk_content`, `get_codebase_stats`
+  and the name filter read a registry loaded when the MCP server started, which predates the two newer indexes, so they
+  answer "not found" until the server is restarted. The `plugin` index is of code this fork deleted
+  and the `hs_game_bot` index holds real match logs: search neither. A first scan can report every file dropped
+  with zero chunks; run `update_codebase_scan` again. A miss means "not indexed": fall back to the ctx MCP and say so once.
