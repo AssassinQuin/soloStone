@@ -154,6 +154,9 @@ namespace SabberStoneCore.Actions
 				if (!AddHandPhase.Invoke(c, minion))
 					return false;
 
+				// 抽世界的持久标记（设计 2026-12-18 R1 规则 ①）：从公开的场上回手的牌，两边都知道是哪张。
+				if (fromZone == Zone.PLAY) HiddenZoneRules.SetKnownToOpponent(minion);
+
 				return true;
 			};
 
@@ -715,6 +718,9 @@ namespace SabberStoneCore.Actions
 					entity.RebaseTransformedCost(newCard.Cost);
 					p = entity;
 				}
+                // 世界抽样：定义换掉后来路跟着换（OnTransformed——Install 自己的换装除外，它先置 _installing）。
+                HiddenZoneRules.OnTransformed(p);
+
                 if (rebasePrepare)
                 {
                     p[GameTag.PREPARE] = newCard[GameTag.PREPARE];

@@ -26,6 +26,9 @@ public sealed class GameResult
     public int Hero1Health { get; init; }
     public int Hero2Health { get; init; }
     public string Error { get; init; }
+    /// <summary>这一局打出的白板（引擎有这张卡、没写行为）的卡牌 ID，去重排序；<see cref="BlankPlays"/> 是打出次数。</summary>
+    public IReadOnlyCollection<string> BlankCards { get; init; } = Array.Empty<string>();
+    public int BlankPlays { get; init; }
 }
 
 /// <summary>
@@ -146,6 +149,8 @@ public static class Runner
         int step = 0, turnStart = 0, turn = game.Turn;
         string stalled = null, lastAction = null, doing = null;
         int repeats = 0;
+        var blanks = new SortedSet<string>(StringComparer.Ordinal);
+        int blankPlays = 0;
         try
         {
             while (game.State != State.COMPLETE)
@@ -165,6 +170,9 @@ public static class Runner
                 doing = done;
                 if (!Act(game, task)) { stalled = $"the engine rejected the chosen action at step {step}: {done}; waiting: {Waiting(game)}"; break; }
                 step++;
+                // 白板照常结算（数值进场、文字不发生），这里只记一笔，run 汇总点名（和 ReplayPlayer.ExecuteStep 同一条判定）。
+                string blank = BlankId(task);
+                if (blank != null) { blanks.Add(blank); blankPlays++; }
                 // 同一个玩家连着做三十次一模一样的动作就是在空转：不等单回合的上限，现在就报，并说出是哪一个动作
                 // （2026-12-12 恶魔猎手、中立三两批的冒烟局各自卡了三百多个动作才报，还得二分牌表才知道是哪个动作）。
                 repeats = done == lastAction ? repeats + 1 : 1;
@@ -190,6 +198,7 @@ public static class Runner
             catch { waiting = "（崩得太深，挂起状态读不出来）"; }
             return new GameResult {
                 Turns = game.Turn, Actions = step,
+                BlankCards = blanks, BlankPlays = blankPlays,
                 Error = $"{error.GetType().Name}: {error.Message} (turn {game.Turn}, action {step + 1}: {doing ?? "before the first action"})"
                     + "\n    " + waiting
                     + (frames.Count == 0 ? "" : "\n    " + string.Join("\n    ", frames))
@@ -198,6 +207,7 @@ public static class Runner
         bool finished = game.State == State.COMPLETE;
         return new GameResult {
             Finished = finished, Turns = game.Turn, Actions = step,
+            BlankCards = blanks, BlankPlays = blankPlays,
             Winner = game.Player1.PlayState == PlayState.WON ? 1 : game.Player2.PlayState == PlayState.WON ? 2 : 0,
             Tied = finished && game.Player1.PlayState == PlayState.TIED,
             Hero1Health = game.Player1.Hero.Health, Hero2Health = game.Player2.Hero.Health,
@@ -236,6 +246,15 @@ public static class Runner
 
     /// <summary>一个动作的身份，给策略数「同一种动作这一回合做过几次」用（<see cref="NeuralPolicy.RepeatLimit"/>）。动作做之前查。</summary>
     public static string Key(PlayerTask task, Game game) => Describe(0, task, game);
+
+    /// <summary>
+    /// 这个动作打出了一张白板（引擎有这张卡、没写行为）就给出卡牌 ID，否则 null。
+    /// 判定和 ReplayPlayer.ExecuteStep 记 BlankCards 那一段同一条规则；英雄和英雄技能按玩家认，不在这里。
+    /// 白板照常结算，模拟器不改引擎：只负责把它记下来，run 汇总点名，好让「环境里混进了没实现的卡」自己浮出来。
+    /// </summary>
+    public static string BlankId(PlayerTask task) =>
+        task.PlayerTaskType == PlayerTaskType.PLAY_CARD && task.Source?.Card is Card played && !played.Implemented
+            ? played.Id : null;
 }
 
 /// <summary>每一步之后都应该成立的事。查出来一条就是引擎错了。</summary>

@@ -42,7 +42,13 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					var minions = pool.WithoutSource(bucket, source);
 					if (minions.Count == 0) continue;
 					//Generic.TransformBlock.Invoke(p.Controller, minions.RandomElement(game.Random), p as Minion);
-					Generic.ChangeEntityBlock(controller, p, minions.RandomElement(game.Random), true);
+					int bucketCost = p.Card.Cost + CostChange;   // 变形前的费用桶；变形后 p.Card 已是新牌
+					Card pick = minions.RandomElement(game.Random);
+					Generic.ChangeEntityBlock(controller, p, pick, true);
+					// 世界抽样的来路（设计 R2）：按费用桶的变形池（P1 = 桶，P2 = 来源卡），OnTransformed 记的
+					// Fixed 在这里换成它自己的池。
+					HiddenZoneRules.SetProvenance(p, new Provenance(ProvenanceKind.Transform,
+						bucketCost, source?.Card?.AssetId ?? 0, 0));
 				}
 
 			game.OnRandomHappened(true);

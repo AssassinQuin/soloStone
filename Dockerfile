@@ -23,6 +23,20 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 python3-venv mono-runtime \
  && rm -rf /var/lib/apt/lists/*
 
+# GPU 路线(负责人 2026-12-18): onnxruntime-gpu 的 CUDA 提供者要这几样运行库, NVIDIA 的 Ubuntu 仓库装。
+# noble 的仓库只带 CUDA >= 12.6 的包(12-4 那套不存在); ORT 按 soname 主版本加载(.12/.9), 小版本无关。
+# 只装运行库不装 toolkit; 哪个 .so 缺了, ORT 挂提供者时会在回退信息里点名(Evaluator.cs 的 SOLOSTONE_ORT_DEVICE)。
+# docker run 侧的 --gpus all 由 container.sh 的 SOLOSTONE_GPU=1 打开。
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates wget \
+ && wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb \
+ && dpkg -i cuda-keyring_1.1-1_all.deb && rm -f cuda-keyring_1.1-1_all.deb \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends \
+      cuda-cudart-12-6 cuda-nvrtc-12-6 libcublas-12-6 libcufft-12-6 libcurand-12-6 \
+      libcusolver-12-6 libcusparse-12-6 libcudnn9-cuda-12 \
+ && rm -rf /var/lib/apt/lists/*
+
 # 不用 root: 挂载进来的目录里生成的文件不会属于 root。仓库只读挂载到 /src, 复制到 /work 再编译。
 # 基础镜像已经带了非 root 用户 app(.NET 镜像的惯例, uid 1654), 还有一个 uid 1000 的 ubuntu;
 # 再建 uid 1000 的用户会失败(“UID 1000 is not unique”), 所以直接用 app。

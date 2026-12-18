@@ -173,6 +173,8 @@ EOF
 case $MODE in
   tree)
     timeout "$CAP" docker run --rm -v "$ROOT_WIN:/src" -v "$CACHE:/cache" -w /src \
+      ${SOLOSTONE_GPU:+--gpus all} \
+      ${SOLOSTONE_ORT_DEVICE:+-e SOLOSTONE_ORT_DEVICE="$SOLOSTONE_ORT_DEVICE"} \
       -e NUGET_PACKAGES=/cache/.nuget/packages "$IMAGE" bash -c "$*"
     ;;
   fast)
@@ -198,6 +200,8 @@ case $MODE in
 esac
 if [[ $MODE != tree ]]; then
   timeout "$CAP" docker run --rm -i -v "$CACHE:/cache" \
+    ${SOLOSTONE_GPU:+--gpus all} \
+    ${SOLOSTONE_ORT_DEVICE:+-e SOLOSTONE_ORT_DEVICE="$SOLOSTONE_ORT_DEVICE"} \
     -e NUGET_PACKAGES=/cache/.nuget/packages -e SOLOSTONE_DIR="$DIR" -e SOLOSTONE_HEAD="$(git rev-parse HEAD)" \
     "$IMAGE" bash -c "$SYNC"$'\n'"$*" < "$TMP/tree.tar"
 fi

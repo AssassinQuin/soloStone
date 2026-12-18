@@ -57,7 +57,11 @@ namespace SabberStoneCore.Model.Snapshots
             .Concat(new[] { typeof(Kettle.PowerHistoryRetainedOverdraw) })
             // The match pool policy enum rides in GameConfig; appended so published definition type IDs stay put.
             .Concat(new[] { typeof(Config.GenerationFormat), typeof(Auras.ExtraHeroPowerUseAura) })
-            .Concat(new[] { typeof(Tasks.SimpleTasks.ImpLosionDamageTask), typeof(Kettle.PowerHistoryCardUpgrade) }).ToArray();
+            .Concat(new[] { typeof(Tasks.SimpleTasks.ImpLosionDamageTask), typeof(Kettle.PowerHistoryCardUpgrade) })
+            // The hidden-zone state on Game (identity and position marks, provenance per entity): the store is a Model
+            // type, the provenance it holds lives in the Actions namespace, outside the discovered schema; appended
+            // so published definition type IDs stay put.
+            .Concat(new[] { typeof(Actions.Provenance), typeof(Actions.ProvenanceKind) }).ToArray();
         private static readonly string[] Namespaces = {
             "SabberStoneCore.Model", "SabberStoneCore.Model.Entities", "SabberStoneCore.Model.Zones",
             "SabberStoneCore.Config", "SabberStoneCore.Enums", "SabberStoneCore.Enchants",

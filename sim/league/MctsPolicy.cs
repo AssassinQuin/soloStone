@@ -7,18 +7,22 @@ using SabberStoneCore.Tasks.PlayerTasks;
 namespace LeagueSim;
 
 /// <summary>
-/// mcts 策略：蒙特卡洛树搜索的驱动器和读数壳（value-network V2 第 3 步）。搜索本体在 <see cref="Search"/>——
-/// 策略头给叶子的先验、价值头在叶子上截断、终局用真实结果，没有 rollout，也不引用贪心或随机策略
-/// （设计表 docs/superpowers/specs/2026-12-17-value-network-v2-revision-design.md 的 §8）。
+/// mcts 策略：蒙特卡洛树搜索的驱动器和读数壳（value-network V2 第 3 步；抽世界见 V2 第 5 步）。搜索本体在
+/// <see cref="Search"/>——策略头给叶子的先验、价值头在叶子上截断、终局用真实结果，没有 rollout，也不引用贪心或
+/// 随机策略（设计表 docs/superpowers/specs/2026-12-17-value-network-v2-revision-design.md 的 §8）。
 /// <para>每个可搜索的决定建一个 <see cref="Search"/>：评估器从构造进来（<c>--model</c> 的 ONNX 模型），
-/// 模拟数 <see cref="Simulations"/>、探索常数 <see cref="Exploration"/> 照旧可调。换牌走评估器的换牌头
-/// （合不成「留下哪几张」就全留，照 NeuralPolicy 的换牌路子），不搜索、不退回；唯一合法动作直答；
-/// 其余决定先过回合内的重复护栏（<see cref="RepeatGuard"/>，自己的计数表，换了局或回合先清——和 NeuralPolicy
+/// 模拟数 <see cref="Simulations"/>、探索常数 <see cref="Exploration"/> 照旧可调。对手的真实主牌表
+/// （<see cref="TheirTrueList"/>，构造器收或由 SeatPolicies 按座位给）非空时搜索每次模拟抽一个对手的世界装进副本
+/// （spec docs/superpowers/specs/2026-12-18-search-world-sampling-design.md）；null ＝不抽世界（第 3 步行为）。
+/// 换牌走评估器的换牌头（合不成「留下哪几张」就全留，照 NeuralPolicy 的换牌路子），不搜索、不退回；唯一合法动作
+/// 直答；其余决定先过回合内的重复护栏（<see cref="RepeatGuard"/>，自己的计数表，换了局或回合先清——和 NeuralPolicy
 /// 同一条规则），过滤后的清单进搜索。</para>
-/// <para>兜底（§8）：全部模拟作废（克隆失败、评估失败）记 <c>"game clone failed"</c>；搜索没有产出记
-/// <c>"the search produced nothing"</c>；都取合法清单第一项并计一次回退（<see cref="Fallbacks"/>）。
-/// 读数（LastVisitCounts 等）全部保留，对局日志（SeatPolicies.LoggedPolicy）和汇总行照旧读；
-/// 访问数和价值摆在传入的合法清单上——护栏拿走过的动作是 0（按任务对回原清单的下标）。</para>
+/// <para>兜底（§8）：全部模拟作废（克隆失败、装世界失败、评估失败、构造时的根评估失败）记 <c>"game clone failed"</c>；
+/// 搜索没有产出记 <c>"the search produced nothing"</c>；都取合法清单第一项并计一次回退（<see cref="Fallbacks"/>）。
+/// 读数（LastVisitCounts 等）全部保留，对局日志（SeatPolicies.LoggedPolicy）和汇总行照旧读；访问数和价值摆在
+/// 传入的合法清单上——护栏拿走过的动作是 0（按任务对回原清单的下标）。抽世界的读数：每个决定一份
+/// LastWorld*（抽到的原型/版本取世界记录的最后一条，重抽/残差/发不满是这次搜索的累计），跨决定累计
+/// WorldMs/WorldsSampled/ProvenanceRedrawn/ResidualKept/KeepShort/InstallFailures，Program 汇总打印。</para>
 /// </summary>
 public sealed class MctsPolicy : IValuePolicy
 {
@@ -29,6 +33,10 @@ public sealed class MctsPolicy : IValuePolicy
 
     /// <summary>PUCT 探索常数（进 Search）。</summary>
     public double Exploration { get; set; } = 1.4;
+
+    /// <summary>对手的真实主牌表（按座位；null ＝搜索不抽世界，第 3 步行为）。构造器给，或 SeatPolicies 按座位给
+    /// （Policies.Create 不知道牌表，Program 把每个座位的对手牌表经 Seat 递进来）。</summary>
+    public IReadOnlyList<string> TheirTrueList { get; set; }
 
     /// <summary>上一次选择时，根节点对各合法动作的访问次数（与传入 legal 同序；树外/被护栏拿走的为 0）。</summary>
     public int[] LastVisitCounts { get; private set; } = Array.Empty<int>();
@@ -51,6 +59,18 @@ public sealed class MctsPolicy : IValuePolicy
     /// <summary>上一次选择的耗时（毫秒，退回的那次也算）。</summary>
     public double LastMs { get; private set; }
 
+    // 抽世界的读数（每个可搜索决定一份；换牌和唯一合法动作没有世界，是 -1/0）：
+    /// <summary>上一次搜索最后一条世界记录抽到的原型（Archetypes 表的下标；没有世界是 -1）。</summary>
+    public int LastWorldArch { get; private set; } = -1;
+    /// <summary>上一次搜索最后一条世界记录抽到的版本牌表下标（没有世界是 -1）。</summary>
+    public int LastWorldVersion { get; private set; } = -1;
+    /// <summary>上一次搜索里按来路重抽的实体数（这次搜索的累计）。</summary>
+    public int LastWorldRedraw { get; private set; }
+    /// <summary>上一次搜索里残差留真牌的槽数（这次搜索的累计）。</summary>
+    public int LastWorldResidual { get; private set; }
+    /// <summary>上一次搜索里池发不满留下的槽数（这次搜索的累计）。</summary>
+    public int LastWorldShort { get; private set; }
+
     // 聚合计数（SeatPolicies 收集实例、Program 汇总打印）：回答「搜索是否真的在跑」。
     /// <summary>真正跑过搜索的决定数（换牌和唯一合法动作不计）。</summary>
     public int Decisions { get; private set; }
@@ -72,20 +92,59 @@ public sealed class MctsPolicy : IValuePolicy
     public int VoidSimulations { get; private set; }
     /// <summary>拒答的叶子数累计（评估器报了「没见过的卡」，值按 0.5 回传的叶子）。</summary>
     public int RefusedLeaves { get; private set; }
+    // 抽世界的累计（Program 汇总打印；抽＋列池＋装的分相、装好的世界数、重抽/残差/发不满、装失败）。
+    /// <summary>抽世界的分相耗时累计（毫秒）。</summary>
+    public long WorldMs { get; private set; }
+    /// <summary>成功装进副本的世界数累计。</summary>
+    public int WorldsSampled { get; private set; }
+    /// <summary>按来路重抽的实体数累计。</summary>
+    public int ProvenanceRedrawn { get; private set; }
+    /// <summary>残差留真牌的槽数累计。</summary>
+    public int ResidualKept { get; private set; }
+    /// <summary>池发不满留下的槽数累计。</summary>
+    public int KeepShort { get; private set; }
+    /// <summary>Install 抛了的次数累计（作废的原因之一）。</summary>
+    public int InstallFailures { get; private set; }
+
+    /// <summary>一波攒多少个叶子交一次评估（进 Search；GPU 批 32 起划算，1 = 逐叶）。</summary>
+    public int WaveSize { get; set; } = 32;
+
+    // 作废原因的分类计数（日志/汇总行用，训练跑起来一眼看出有没有正常产出）。
+    /// <summary>克隆抛了的次数累计。</summary>
+    public int CloneFailures { get; private set; }
+    /// <summary>评估器抛了的次数累计。</summary>
+    public int EvalFailures { get; private set; }
+    /// <summary>引擎拒绝树里选中动作的次数累计。</summary>
+    public int ActRejects { get; private set; }
+    /// <summary>构造时根评估抛了之后逐模拟作废的槽累计。</summary>
+    public int RootEvalFailedSlots { get; private set; }
+    /// <summary>搜索内部抛了异常的槽数累计（下行或编码）——不是搜索语义的作废，是要查的故障。</summary>
+    public int InternalFaults { get; private set; }
+
+    private readonly Dictionary<string, int> _faultKinds = new(StringComparer.Ordinal);
+
+    /// <summary>这个座位的搜索里内部故障按种类的次数（键见 <see cref="Search.Faults"/>）。</summary>
+    public IReadOnlyDictionary<string, int> FaultKinds => _faultKinds;
+
+    /// <summary>第一次见到一种故障时调一次，参数是「种类 — 第一次的整行」；SeatPolicies 接它在容器输出里打一行。</summary>
+    public Action<string> OnNewFaultKind { get; set; }
 
     private readonly IEvaluator _evaluator;
     private readonly int _seedBase;
+    private readonly IReadOnlyList<string> _theirTrueList;
 
     /// <summary>回合内的重复护栏计数（这一回合同一种动作做过几次；换了局或回合先清）。</summary>
     private readonly Dictionary<string, int> _repeats = new(StringComparer.Ordinal);
     private Game _game;
     private int _turn = -1;
 
-    public MctsPolicy(IEvaluator evaluator, int seed, int simulations = 64)
+    public MctsPolicy(IEvaluator evaluator, int seed, int simulations = 64, IReadOnlyList<string> theirTrueList = null)
     {
         _evaluator = evaluator ?? throw new ArgumentNullException(nameof(evaluator), "the mcts policy needs an evaluator (a model file, --model)");
         _seedBase = seed;
         Simulations = Math.Max(1, simulations);
+        _theirTrueList = theirTrueList;
+        TheirTrueList = theirTrueList;
     }
 
     public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
@@ -106,6 +165,7 @@ public sealed class MctsPolicy : IValuePolicy
             LastChosen = 0;
             LastFallback = null;
             LastMs = 0;
+            ResetWorldReadouts();
             PlayerTask single = legal[0];
             if (game.Turn == _turn) RepeatGuard.Count(game, single, _repeats);
             return single;
@@ -118,15 +178,38 @@ public sealed class MctsPolicy : IValuePolicy
 
         // 回合内护栏：这一回合做得太多的那几种动作先拿走，过滤后的清单进搜索（和 NeuralPolicy 同一条规则）。
         IReadOnlyList<PlayerTask> allowed = Allowed(game, legal);
-        var search = new Search(game, player, allowed, _evaluator, _seedBase, Simulations) { Exploration = Exploration };
-        for (int attempt = 0; attempt < Simulations && !search.Done; attempt++)
-            search.Step();
+        var search = new Search(game, player, allowed, _evaluator, _seedBase, Simulations, _theirTrueList ?? TheirTrueList)
+        {
+            Exploration = Exploration,
+            WaveSize = WaveSize,
+        };
+        search.RunBatch(WaveSize);   // 波次批评估：k 个模拟一批叶子一次评估调用（GPU 批 32 起划算）
 
         CloneMs += search.CloneMs;
         TreeMs += search.TreeMs;
         EvalMs += search.EvalMs;
         VoidSimulations += search.Voided;
         RefusedLeaves += search.RefusedLeaves;
+        WorldMs += search.WorldMs;
+        WorldsSampled += search.WorldsSampled;
+        ProvenanceRedrawn += search.ProvenanceRedrawn;
+        ResidualKept += search.ResidualKept;
+        KeepShort += search.KeepShort;
+        InstallFailures += search.InstallFailures;
+        CloneFailures += search.CloneFailures;
+        EvalFailures += search.EvalFailures;
+        ActRejects += search.ActRejects;
+        RootEvalFailedSlots += search.RootEvalFailedSlots;
+        InternalFaults += search.InternalFaults;
+        foreach (KeyValuePair<string, (int Count, string First)> fault in search.Faults)
+        {
+            if (_faultKinds.TryGetValue(fault.Key, out int seen)) _faultKinds[fault.Key] = seen + fault.Value.Count;
+            else
+            {
+                _faultKinds[fault.Key] = fault.Value.Count;
+                OnNewFaultKind?.Invoke($"{fault.Key} — {fault.Value.First}");
+            }
+        }
 
         // 读数摆在传入的合法清单上：护栏拿走的动作是 0（按任务对回原清单的下标），树外动作也是 0。
         var visits = new int[legal.Count];
@@ -145,6 +228,16 @@ public sealed class MctsPolicy : IValuePolicy
         SumRootVisits += search.Completed;
         LastValue = search.RootValue;
 
+        // 每个决定一份的世界读数：原型/版本取这次搜索最后一条世界记录（没有世界是 -1），
+        // 重抽/残差/发不满是这次搜索自己的累计（一次决定建一个 Search，累计就是这个决定的）。
+        IReadOnlyList<WorldRecord> worldLog = search.WorldLog;
+        WorldRecord last = worldLog.Count > 0 ? worldLog[^1] : null;
+        LastWorldArch = last?.ArchetypeIndex ?? -1;
+        LastWorldVersion = last?.VersionIndex ?? -1;
+        LastWorldRedraw = search.ProvenanceRedrawn;
+        LastWorldResidual = search.ResidualKept;
+        LastWorldShort = search.KeepShort;
+
         int chosen = search.ChosenIndex >= 0 && search.ChosenIndex < allowed.Count ? IndexOf(legal, allowed[search.ChosenIndex]) : -1;
 
         TotalMs += (long)ElapsedMs();
@@ -152,7 +245,7 @@ public sealed class MctsPolicy : IValuePolicy
 
         PlayerTask task;
         if (search.Completed == 0)
-            task = Fallback(legal, "game clone failed");   // 模拟一个都没做成（克隆或评估失败）
+            task = Fallback(legal, "game clone failed");   // 模拟一个都没做成（克隆、装世界或评估失败）
         else if (chosen < 0)
             task = Fallback(legal, "the search produced nothing");   // 树没有选出任何合法动作
         else
@@ -163,6 +256,16 @@ public sealed class MctsPolicy : IValuePolicy
         }
         if (game.Turn == _turn) RepeatGuard.Count(game, task, _repeats);
         return task;
+    }
+
+    /// <summary>换牌和唯一合法动作没有世界：读数归零（决定块的 world 行不写，策略读数也不误导）。</summary>
+    private void ResetWorldReadouts()
+    {
+        LastWorldArch = -1;
+        LastWorldVersion = -1;
+        LastWorldRedraw = 0;
+        LastWorldResidual = 0;
+        LastWorldShort = 0;
     }
 
     // 回合内护栏：这一回合做得太多的那几种动作先拿走（RepeatGuard.Filter）；留下的一个不剩时 Filter 照原样给。
@@ -198,6 +301,7 @@ public sealed class MctsPolicy : IValuePolicy
         LastChosen = -1;
         LastFallback = null;
         LastMs = 0;
+        ResetWorldReadouts();
 
         PlayerTask keep = legal.OfType<ChooseTask>().OrderByDescending(t => t.Choices.Count).First();
         try

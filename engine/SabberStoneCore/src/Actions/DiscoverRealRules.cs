@@ -50,6 +50,8 @@ namespace SabberStoneCore.Actions
 
         public static void PrepareDiscover(IEntity source, IPlayable offer)
         {
+            // 世界抽样：Func 配方发现的候选也带来路（Discover，P1 = 发现的来源卡）——选中的那张走进手牌时身份跟着实体走。
+            HiddenZoneRules.SetProvenance(offer, new Provenance(ProvenanceKind.Discover, source?.Card?.AssetId ?? 0));
             offer[Generic.PrivateDecisionOfferTag] = source.Controller.PlayerId;
             if (source.Controller.Choice.HistoryDiscoverId == 0) source.Game.Facts.MarkDiscover(source.Controller.Choice);
         }
@@ -258,6 +260,8 @@ namespace SabberStoneCore.Actions
                 [CorrectAnswer] = correct ? 1 : 0,
                 [GameTag.CREATOR] = source.Id, [GameTag.DISPLAYED_CREATOR] = source.Id
             }, chooser.SetasideZone);
+            // 世界抽样：代理实体按它包装的发现算来路（Discover，P1 = 发现的来源卡）。
+            HiddenZoneRules.SetProvenance(proxy, new Provenance(ProvenanceKind.Discover, source?.Card?.AssetId ?? 0));
             CopyDisplay(proxy,display);
             return proxy;
         }

@@ -11,11 +11,13 @@ learns root visits, the value head learns real outcomes), and the tree search st
 amplifier — the recorded shape is model + search. 野猪术 (Boarlock) is the first deck: its line policy stays as teacher
 and yardstick, and round 0 trains on the Boarlock mirror before the pool opens.
 
-The current round (owner, 2026-12-17) is value-network V2 on the way to that loop: steps 0–3 are done (opponent belief
-in the encoding, sample format 3, then the evaluator interface + the objectified search in `sim/league/Search.cs` —
-no rollouts, policy prior + value truncation — with the pointer-style policy head and the S/M/L sizes). Next are
-steps 4–5 (the sampled-world design, owner's to approve, then its implementation) and step 6 (round-0 sampling);
-the step table is in
+The current round (owner, 2026-12-17) is value-network V2 on the way to that loop: steps 0–5 are done (opponent belief
+in the encoding, sample format 3, the evaluator interface + the objectified search in `sim/league/Search.cs` —
+no rollouts, policy prior + value truncation — with the pointer-style policy head and the S/M/L sizes; then the sampled-world
+design, owner-approved 2026-12-18, and its build: every simulation draws an opponent world (`sim/league/WorldSampler.cs`) and
+installs it into its clone through `HiddenZoneRules.Install`, and the search runs its leaves in waves (`WaveSize`, default 32)
+through one evaluator call, on the GPU when `SOLOSTONE_ORT_DEVICE=cuda`). Next are step 6 (round-0 sampling) and the self-play
+loop's design (step 10); the step table is in
 `docs/superpowers/specs/2026-12-17-value-network-v2-revision-design.md` (amended by
 `docs/superpowers/specs/2026-12-17-value-network-evaluator-design.md`). The encoding, the network and the evaluator's interface are designed in
 `docs/superpowers/specs/2026-12-17-value-network-evaluator-design.md` (sample format 3; it lands before any sample is collected). `sim/league` is a small simulator that plays
@@ -44,7 +46,12 @@ you finish; 2.3 is history and is read only where a question points into it.
 - League tools: `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`.
 - The numbers a commit records (proofs, definitions, tool tests, the gauge's three): `python -I -B tools/league/numbers.py --gauge` prints them; none is copied by hand. On macOS run it with `COPYFILE_DISABLE=1` exported: numbers.py starts its own container.sh calls (a prefix on your call does not reach them), and bsdtar without it writes `._` companions for files with extended attributes into the sync — the volume build then fails on `._X.cs` (CS2015); delete them inside the container (`find /cache/tree-* -name "._*" -delete`) and rerun.
 - Simulator: `dotnet run -c Release --project sim/league/LeagueSim.csproj` plays 20 Boarlock mirror games; the options are
-    listed at the top of `sim/league/Program.cs`, the interface is in the tracker's section 6.
+    listed at the top of `sim/league/Program.cs`, the interface is in the tracker's section 6. With `--policy mcts` the summary
+    line carries the search's diagnostics (ms per decision, the clone / tree / eval / world segments, voided simulations by
+    cause, fault kinds) and a `progress:` line comes every 10 games; `--mcts-wave N` sets the leaves per evaluator call.
+    On the GPU: `SOLOSTONE_GPU=1 SOLOSTONE_ORT_DEVICE=cuda bash tools/league/container.sh …` and the run prints
+    `ort: CUDA execution provider enabled`. Proofs do not need the GPU; `--fast` cannot see `private/`, so a model kept there
+    is run in tree mode.
 - Trainer: `python -I -B tools/train_league.py fit|evaluate|parity|winloss …` (`tools/league/train`) reads sample files only and
     never touches the engine. It needs torch, onnx and onnxruntime, which are in a virtual environment under `private/`
     (never committed) and not in the system Python; its tests are part of the league tools' tests and skip what the Python
@@ -121,6 +128,12 @@ you finish; 2.3 is history and is read only where a question points into it.
   declaration (`card.Counters`), and `PlayCard` judges each play: a minion before it enters play, a spell after the play's own triggers.
   Of several, the holder that entered play first goes off; a Secret that must know beforehand whether it is that one asks
   `CounterRules.First`. A card that leaves the game goes through `Generic.LeaveTheGame`. Check: `counter`, `card-AV_113`.
+- What the opponent may know about a hidden card is a mark in `Actions/HiddenZoneRules.cs`, kept on `Game.HiddenInfo` by entity
+    id and carried by clones and snapshots: `SetKnownToOpponent` (a minion returned from the board to the hand, a card a public
+    effect fixes into the enemy deck), `SetPositionKnownToOpponent` (its slot is known too; `Install` never redraws or moves such
+    a slot), and `SetProvenance` on every generated entity (opening, fixed, discover, random card, from hand, from deck, summon,
+    transform) so the simulator's world sampler redraws it from the real pool (`Actions/ProvenancePools.cs`). A reveal that fixes
+    the card declares `ChangeEntityTask.RevealsTarget`. Check: `league-hidden-zones`, `league-provenance`.
 - Honorable Kill is `card.HonorableKillTask = <task>` on the source card (`Actions/HonorableKillRules.cs`); it is judged where
   damage settles (`Character.TakeDamage`): the source's controller's turn, a target that was alive and lands exactly on 0.
   Check: `honorable-kill`, `card-AV_200`.

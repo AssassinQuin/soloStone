@@ -22,6 +22,8 @@ public sealed class PolicySettings
     public double Temperature { get; init; }
     /// <summary>MCTS 每次决策的模拟次数；0 或未设时用默认 64。</summary>
     public int MctsSimulations { get; init; }
+    /// <summary>MCTS 一波攒多少个叶子交一次评估；0 或未设时用默认 32（GPU 批 32 起划算；1 = 逐叶）。</summary>
+    public int MctsWave { get; init; }
 }
 
 /// <summary>
@@ -38,7 +40,10 @@ public static class Policies
         "line-boarlock" => new BoarlockLinePolicy(new GreedyPolicy(seed)),
         "neural" => new NeuralPolicy(Model(kind, settings), seed, settings?.Temperature ?? 0),
         "mcts" => new MctsPolicy(new OnnxEvaluator(Model(kind, settings)), seed,
-            settings?.MctsSimulations > 0 ? settings.MctsSimulations : 64),
+            settings?.MctsSimulations > 0 ? settings.MctsSimulations : 64)
+        {
+            WaveSize = settings?.MctsWave > 0 ? settings.MctsWave : 32,
+        },
         _ => throw new ArgumentException("unknown policy '" + kind + "'; use greedy, random, line-boarlock, neural or mcts", nameof(kind))
     };
 

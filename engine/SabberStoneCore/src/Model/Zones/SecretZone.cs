@@ -199,6 +199,30 @@ namespace SabberStoneCore.Model.Zones
 		internal List<Spell> ModernQuestList => _modernQuests;
 		internal List<Spell> AuraList => _auras;
 
+		/// <summary>抽世界的静默重排（Actions/HiddenZoneRules.Install 专用，只排普通奥秘数组）：
+		/// entityOrder[i] 是装完之后坐在第 i 位的那张现在所在的下标。不发 ZONE/POSITION 事件、
+		/// 不重开触发器、不改 OrderOfPlay；只跟着写引擎自己的 ZonePosition（Remove 靠它压实）。</summary>
+		internal void ReorderSilently(IReadOnlyList<int> entityOrder)
+		{
+			int n = _count;
+			if (entityOrder == null) return;
+			if (entityOrder.Count != n)
+				throw new InvalidOperationException($"ReorderSilently: {entityOrder.Count} entries against {n} secrets.");
+			Spell[] current = new Spell[n];
+			Array.Copy(_entities, current, n);
+			var seen = new bool[n];
+			for (int i = 0; i < n; i++)
+			{
+				int index = entityOrder[i];
+				if (index < 0 || index >= n || seen[index])
+					throw new InvalidOperationException($"ReorderSilently: not a permutation (entry {i} points at {index}).");
+				seen[index] = true;
+				Spell spell = current[index];
+				_entities[i] = spell;
+				spell.ZonePosition = i;
+			}
+		}
+
 		public SecretZone Clone(Controller c)
 		{
 			return new SecretZone(c, this);

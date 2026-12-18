@@ -12,6 +12,6 @@
   <ItemGroup>
     <ProjectReference Include="../../engine/SabberStoneCore/SabberStoneCore.csproj" />
     <!-- 网络策略在模拟器的进程里算：训练器导出的 ONNX 模型由它来跑。版本和训练器那边的 onnxruntime 相同，对拍才对得准。 -->
-    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Gpu" Version="1.26.0" />
   </ItemGroup>
 </Project>

@@ -69,6 +69,8 @@ namespace SabberStoneCore.Actions
                 }
 
 				copiedEntity = Entity.FromCard(in controller, source.Card, tags);
+				// 世界抽样：复制的牌带来路（按被复制实体当时的区域：手牌/牌库/其余），复制自公开区的再设身份标记。
+				ProvenancePools.MarkCopy(copiedEntity, source, targetZone);
                 if (source[HandProgressRules.PrivateAttachmentTarget] != 0)
                     copiedEntity[HandProgressRules.PrivateAttachmentTarget] = copiedEntity.Id;
 
@@ -177,6 +179,8 @@ namespace SabberStoneCore.Actions
 			else
 			{
 				copiedEntity = Entity.FromCard(in controller, source.Card);
+				// 世界抽样：同上（不带附魔的那条复制路径）。
+				ProvenancePools.MarkCopy(copiedEntity, source, targetZone);
                 if (source[HandProgressRules.PrivateAttachmentTarget] != 0)
                     copiedEntity[HandProgressRules.PrivateAttachmentTarget] = copiedEntity.Id;
 				copiedEntity.NativeTags.Add(GameTag.DISPLAYED_CREATOR, creator.Id);

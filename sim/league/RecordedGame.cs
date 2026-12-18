@@ -79,6 +79,8 @@ public static class RecordedGame
         {
             int step = 0, turnStart = 0, turn = _game.Turn;
             string stalled = null;
+            var blanks = new SortedSet<string>(StringComparer.Ordinal);
+            int blankPlays = 0;
             try
             {
                 while (_game.State != State.COMPLETE)
@@ -106,17 +108,22 @@ public static class RecordedGame
                     }
                     step++;
                     RecordStep(task, legal);
+                    // 白板记一笔，run 汇总点名（和 Runner.Play 同一条判定）。
+                    string blank = Runner.BlankId(task);
+                    if (blank != null) { blanks.Add(blank); blankPlays++; }
                 }
             }
             catch (Exception error)
             {
                 Finish(stalled);
-                return new GameResult { Turns = _game.Turn, Actions = step, Error = $"{error.GetType().Name}: {error.Message}" };
+                return new GameResult { Turns = _game.Turn, Actions = step, BlankCards = blanks, BlankPlays = blankPlays,
+                    Error = $"{error.GetType().Name}: {error.Message}" };
             }
             Finish(stalled);
             bool finished = _game.State == State.COMPLETE;
             return new GameResult {
                 Finished = finished, Turns = _game.Turn, Actions = step,
+                BlankCards = blanks, BlankPlays = blankPlays,
                 Winner = _game.Player1.PlayState == PlayState.WON ? 1 : _game.Player2.PlayState == PlayState.WON ? 2 : 0,
                 Tied = finished && _game.Player1.PlayState == PlayState.TIED,
                 Hero1Health = _game.Player1.Hero.Health, Hero2Health = _game.Player2.Hero.Health,

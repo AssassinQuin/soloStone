@@ -96,6 +96,9 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					case EntityType.OP_HERO_POWER:
 						toBeCopied = Entity.FromCard(c,
 							Cards.FromId(controller.Opponent.Hero.HeroPower.Card.Id));
+						// 世界抽样：写死复制的一张 → Fixed（P1 = 它的 AssetId）；英雄技能在公开区，双方看得见。
+						HiddenZoneRules.SetProvenance(toBeCopied,
+							new Provenance(ProvenanceKind.Fixed, toBeCopied.Card.AssetId));
                         PayloadRules.MarkCopy(controller.Opponent.Hero.HeroPower, toBeCopied);
 						if (addToStack)
 						{
@@ -110,6 +113,8 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 						for (int i = 0; i < _amount; i++)
                         {
                             var copy = Entity.FromCard(c, Cards.FromId(weapon.Card.Id));
+							// 世界抽样：装备的复制 → Fixed（P1 = 它的 AssetId）；装备在公开区，双方看得见。
+							HiddenZoneRules.SetProvenance(copy, new Provenance(ProvenanceKind.Fixed, weapon.Card.AssetId));
                             PayloadRules.MarkCopy(weapon, copy);
                             result.Add(copy);
                         }

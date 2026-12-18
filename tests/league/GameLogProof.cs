@@ -68,11 +68,15 @@ internal static class GameLogProof
                 int chose = int.Parse(Regex.Match(head, @"chose #(\d+)").Groups[1].Value);
                 double rootValue = double.Parse(Regex.Match(head, @"root value ([-\d.]+)").Groups[1].Value, CultureInfo.InvariantCulture);
                 Check(rootValue >= 0 && rootValue <= 1, $"root value outside 0..1: {head}");
-                int sum = 0, bestVisits = -1, bestIndex = -1, expectedIndex = 0;
+                int sum = 0, bestVisits = -1, bestIndex = -1, expectedIndex = 0, worldLines = 0;
                 foreach (string line in block.Skip(1))
                 {
+                    // 第 5 步的读数行（这次搜索最后一条世界记录：arch/ver/redraw/resid/short；不抽世界时 -1 和 0），
+                    // 紧跟在块头后面、候选行前面，每个搜索过的决定块恰好一行。
+                    if (line.StartsWith("#   world: ", StringComparison.Ordinal)) { worldLines++; continue; }
                     Match candidate = Regex.Match(line, @"^#   #(\d+) (.+)  visits (\d+)");
                     Check(candidate.Success, "a candidate line is not in the pinned format: " + line);
+                    if (!candidate.Success) continue;
                     int index = int.Parse(candidate.Groups[1].Value);
                     Check(index == expectedIndex++, "candidate lines are not numbered in legal order: " + line);
                     int visits = int.Parse(candidate.Groups[3].Value);
@@ -87,6 +91,7 @@ internal static class GameLogProof
                     else Check(visits == 0, "a visited candidate has no value: " + line);
                 }
                 Check(sum == rootVisits, $"candidate visits {sum} do not add up to the root's {rootVisits}: {head}");
+                Check(worldLines == 1, $"the block carries exactly one world readout line ({worldLines}): {head}");
                 Check(bestIndex == chose, $"the tree chose #{chose} but the most visited candidate is #{bestIndex}: {head}");
             }
 
@@ -107,13 +112,15 @@ internal static class GameLogProof
         }
         finally
         {
-            Directory.Delete(dirA, recursive: true);
-            Directory.Delete(dirB, recursive: true);
+            // 第二遍没写出目录时（对局中途抛了），删一个不存在的目录会盖住真正的异常；存在才删。
+            if (Directory.Exists(dirA)) Directory.Delete(dirA, recursive: true);
+            if (Directory.Exists(dirB)) Directory.Delete(dirB, recursive: true);
         }
         Check(result.Finished, "the logged game finished: " + result.Error);
         Console.WriteLine($"PASS game log: an mcts mirror game wrote one log per game ({result.Actions} action lines, "
             + $"{blocks} searched decisions across 2 seats, both mulligans marked not searched, no fallback);"
             + " candidate visits add up to the root's, the tree's pick is the most visited candidate, values stay in 0..1;"
+            + " every searched block carries one world readout line (step 5; -1/0 when no world is sampled);"
             + " a rerun with the same seed wrote a byte-identical file");
     }
 

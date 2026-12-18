@@ -10,7 +10,9 @@ using SabberStoneCore.Model;
 //       [--record-dir DIR] [--replay FILE ...] [--replay-dir DIR] [--replay-report FILE] [--replay-continue] [--cards FILE]
 //       [--first 1|2] [--matrix ID,ID,... --vs ID --shard I/N --out FILE --trace-dir DIR --trace-games N]
 //       [--as-deck ID --as-policy NAME] [--labeler NAME] [--samples-dir DIR [--sample-seats 1|2|deck|both]] [--model FILE] [--temperature T]
-// 策略的名字：greedy、random、line-boarlock（野猪术的线策略，当老师）、neural（要 --model）、mcts（要 --model，可选 --mcts-simulations）。
+// 策略的名字：greedy、random、line-boarlock（野猪术的线策略，当老师）、neural（要 --model）、mcts（要 --model，可选 --mcts-simulations、--mcts-wave N）。
+// --mcts-wave：mcts 一波攒多少个叶子交一次评估（默认 32；1 = 逐叶）。GPU 要两个环境变量：SOLOSTONE_GPU=1（容器拿得到显卡）、
+// SOLOSTONE_ORT_DEVICE=cuda（评估器挂 CUDA）；汇总行分段 clone / tree / eval / world 和「ms per decision」就是计时对照的读数。
 // --as-deck 配 --as-policy：拿着这副牌表的座位用这种策略，另一个座位照 --policy / --opponent-policy（矩阵里一副牌表两个座位都会坐到）。
 // --samples-dir：把要记的座位（--sample-seats，默认两个都记）的每个决定写成样本文件，格式见 sim/league/Samples.cs；
 // --log-dir / --trace-dir：一局一个全日志（头带牌表、种子、先手、策略和复跑命令；mcts 座位每个决定一块——各候选的
@@ -99,7 +101,8 @@ for (int game = 1; game <= options.Games; game++)
             Rerun(options, deck1, deck2, seed, spec.FirstPlayer))
         : null;
     seats.Log = log;
-    IPolicy policy1 = seats.Seat(1, deck1, seed), policy2 = seats.Seat(2, deck2, seed);
+    // 对手的真实主牌表按座位递进去：mcts 座位每次模拟抽一个对手的世界装进副本（换牌不抽，第 3 步的确定行为不变）。
+    IPolicy policy1 = seats.Seat(1, deck1, deck2, seed), policy2 = seats.Seat(2, deck2, deck1, seed);
     GameResult result;
     if (options.RecordDir != null)
     {
@@ -125,6 +128,16 @@ for (int game = 1; game <= options.Games; game++)
         }
     }
     results.Add(result);
+    // 进度行：每 10 局一条（长跑的时候不用等汇总就知道快慢、作废和故障；逐局的明细在 --verbose）。
+    if (game % 10 == 0 && game < options.Games)
+        Console.WriteLine($"progress: game {game}/{options.Games}, {clock.Elapsed.TotalMilliseconds / game:F0} ms per game so far,"
+            + $" finished {results.Count(r => r.Finished)}, mcts seats {seats.MctsSeats.Count}"
+            + (seats.MctsSeats.Count == 0 ? "" :
+                $", mcts void {seats.MctsSeats.Sum(m => m.VoidSimulations)} (install {seats.MctsSeats.Sum(m => m.InstallFailures)}"
+                + $" / clone {seats.MctsSeats.Sum(m => m.CloneFailures)} / eval {seats.MctsSeats.Sum(m => m.EvalFailures)}"
+                + $" / act {seats.MctsSeats.Sum(m => m.ActRejects)} / root {seats.MctsSeats.Sum(m => m.RootEvalFailedSlots)})"
+                + $", internal faults {seats.MctsSeats.Sum(m => m.InternalFaults)}, residual kept {seats.MctsSeats.Sum(m => m.ResidualKept)}"
+                + $", keep short {seats.MctsSeats.Sum(m => m.KeepShort)}"));
 }
 clock.Stop();
 
@@ -133,6 +146,7 @@ if (options.RecordDir != null)
     Console.WriteLine($"records: {results.Count} games written to {options.RecordDir}; finished {results.Count(r => r.Finished)},"
         + $" seeds {options.Seed}..{options.Seed + results.Count - 1}, first player alternates, decks unshuffled"
         + $" (time {clock.Elapsed.TotalSeconds:F1} s)");
+    Console.WriteLine(BlankSummary(results.Sum(r => r.BlankPlays), results.SelectMany(r => r.BlankCards)));
     return results.All(r => r.Finished) ? 0 : 1;
 }
 
@@ -149,20 +163,39 @@ if (finished.Count != 0)
 }
 Console.WriteLine($"time {clock.Elapsed.TotalSeconds:F1} s, {(results.Count == 0 ? 0 : clock.Elapsed.TotalMilliseconds / results.Count):F0} ms per game"
     + (options.Check ? ", invariants checked after every action" : ""));
+Console.WriteLine(BlankSummary(results.Sum(r => r.BlankPlays), results.SelectMany(r => r.BlankCards)));
 if (seats.MctsSeats.Count != 0)
 {
     long dec = seats.MctsSeats.Sum(m => m.Decisions), fb = seats.MctsSeats.Sum(m => m.Fallbacks),
          built = seats.MctsSeats.Sum(m => m.SearchBuilt), visits = seats.MctsSeats.Sum(m => m.SumRootVisits),
          ms = seats.MctsSeats.Sum(m => m.TotalMs),
          cloneMs = seats.MctsSeats.Sum(m => m.CloneMs), treeMs = seats.MctsSeats.Sum(m => m.TreeMs),
-         evalMs = seats.MctsSeats.Sum(m => m.EvalMs), voided = seats.MctsSeats.Sum(m => m.VoidSimulations),
+         evalMs = seats.MctsSeats.Sum(m => m.EvalMs), worldMs = seats.MctsSeats.Sum(m => m.WorldMs),
+         voided = seats.MctsSeats.Sum(m => m.VoidSimulations),
          refused = seats.MctsSeats.Sum(m => m.RefusedLeaves);
+    int worlds = seats.MctsSeats.Sum(m => m.WorldsSampled), redrawn = seats.MctsSeats.Sum(m => m.ProvenanceRedrawn),
+        residual = seats.MctsSeats.Sum(m => m.ResidualKept), shortSlots = seats.MctsSeats.Sum(m => m.KeepShort),
+        installFails = seats.MctsSeats.Sum(m => m.InstallFailures),
+        cloneFails = seats.MctsSeats.Sum(m => m.CloneFailures), evalFails = seats.MctsSeats.Sum(m => m.EvalFailures),
+        actRejects = seats.MctsSeats.Sum(m => m.ActRejects), rootFails = seats.MctsSeats.Sum(m => m.RootEvalFailedSlots);
+    // 搜索内部故障按种类汇总（键 = 哪一步 + 异常类型 + 最顶一帧）：系统性的故障在这里一眼看出是哪一步。
+    var faultKinds = new Dictionary<string, int>(StringComparer.Ordinal);
+    foreach (MctsPolicy m in seats.MctsSeats)
+        foreach (KeyValuePair<string, int> fault in m.FaultKinds)
+            faultKinds[fault.Key] = faultKinds.TryGetValue(fault.Key, out int seen) ? seen + fault.Value : fault.Value;
+    long internalFaults = faultKinds.Values.Sum();
     double Rate(long part) => dec == 0 ? 0 : 100.0 * part / dec;
     Console.WriteLine($"mcts: {dec} searchable decisions, {fb} fell back to the first legal action ({Rate(fb):F1}%),"
         + $" the tree picked in {built} ({Rate(built):F1}%), root visits {visits} overall"
         + $" ({(dec == 0 ? 0 : (double)visits / dec):F1} of {seats.MctsSeats[0].Simulations} per decision),"
         + $" {ms} ms total ({(dec == 0 ? 0 : (double)ms / dec):F1} ms per decision)"
-        + $"; segments clone {cloneMs} / tree {treeMs} / eval {evalMs} ms; void simulations {voided}; refused leaves {refused}");
+        + $"; segments clone {cloneMs} / tree {treeMs} / eval {evalMs} / world {worldMs} ms"
+        + $"; worlds {worlds} sampled, provenance redrawn {redrawn}, residual kept {residual},"
+        + $" keep short {shortSlots}, install failures {installFails}"
+        + $"; void simulations {voided} (clone {cloneFails} / eval {evalFails} / install {installFails} / act {actRejects} / root {rootFails})"
+        + $"; refused leaves {refused}; wave size {seats.MctsSeats[0].WaveSize}; internal faults {internalFaults} in {faultKinds.Count} kinds");
+    foreach (KeyValuePair<string, int> fault in faultKinds.OrderByDescending(pair => pair.Value).Take(8))
+        Console.WriteLine($"search fault kind: {fault.Value}x {fault.Key}");
     // 每 1,000 局的墙钟预估：整轮的每局耗时 × 1,000（不是 mcts 自己的耗时）；一局没打就不预估。
     if (results.Count != 0)
         Console.WriteLine($"at this rate 1,000 games ≈ {clock.Elapsed.TotalMilliseconds / results.Count * 1000 / 60000:F1} min"
@@ -259,6 +292,8 @@ static int Matrix(CommandLine options, string meta)
     rows.WriteLine("key1\tkey2\tdeck1\tdeck2\tarchetype1\tarchetype2\tseed\tfirst\twinner\ttied\tfinished\tturns\tactions\thealth1\thealth2\terror\ttrace");
     var perPair = new Dictionary<string, int[]>();
     var unfinished = new Dictionary<string, int>();
+    var blankCards = new SortedSet<string>(StringComparer.Ordinal);
+    int blankPlays = 0;
     int played = 0, finishedGames = 0, mine = 0;
     var clock = Stopwatch.StartNew();
     for (int p = 0; p < pairs.Count; p++)
@@ -277,7 +312,7 @@ static int Matrix(CommandLine options, string meta)
                 : GameLog.Open(options.TraceDir, $"{a.Key}-{b.Key}-{seed}-{first}.log", spec, seats.Description, options.Check,
                     Rerun(options, a, b, seed, first));
             seats.Log = log;
-            GameResult result = Runner.Play(spec, seats.Seat(1, a, seed), seats.Seat(2, b, seed), check: options.Check,
+            GameResult result = Runner.Play(spec, seats.Seat(1, a, b, seed), seats.Seat(2, b, a, seed), check: options.Check,
                 traced: log == null ? null : (g, task, step, done) => log.Action(step, g.Turn, done, g));
             string trace = "";
             if (log != null && (game <= options.TraceGames || !result.Finished))
@@ -297,6 +332,8 @@ static int Matrix(CommandLine options, string meta)
             if (result.Tied) counts[4]++;
             counts[5] += result.Turns;
             counts[6] += result.Actions;
+            blankCards.UnionWith(result.BlankCards);
+            blankPlays += result.BlankPlays;
             if (!result.Finished)
             {
                 string kind = Kind(result.Error);
@@ -327,6 +364,7 @@ static int Matrix(CommandLine options, string meta)
     }
     foreach (var group in unfinished.OrderByDescending(group => group.Value).Take(60))
         summary.WriteLine($"NOT FINISHED x{group.Value}: {group.Key}");
+    summary.WriteLine(BlankSummary(blankPlays, blankCards));
     return played != 0 && finishedGames == played ? 0 : 1;
 }
 
@@ -337,6 +375,15 @@ static string Kind(string error)
     int at = first.IndexOf(" (turn", StringComparison.Ordinal);
     if (at > 0) first = first[..at];
     return System.Text.RegularExpressions.Regex.Replace(first, @"\d+", "#");
+}
+
+// run 汇总里点名白板：白板照常结算（数值进场、文字不发生），这一行让「环境里混进了没实现的卡」在对局跑完后自己浮出来。
+// 一张白板都没有也要打印：零是 reassurance，说明这一轮的牌表全有行为。
+static string BlankSummary(int blankPlays, IEnumerable<string> blankIds)
+{
+    var cards = new SortedSet<string>(blankIds, StringComparer.Ordinal);
+    return $"blank plays {blankPlays} on {cards.Count} cards without behaviour"
+        + (cards.Count == 0 ? "" : ": " + string.Join(" ", cards));
 }
 
 static string Describe(DeckList deck)
@@ -360,6 +407,7 @@ static string Rerun(CommandLine options, DeckList deck1, DeckList deck2, int see
     };
     if (options.AsDeck != null) bits.Add($"--as-deck {options.AsDeck} --as-policy {options.AsPolicy}");
     if (options.MctsSimulations > 0) bits.Add("--mcts-simulations " + options.MctsSimulations);
+    if (options.MctsWave > 0) bits.Add("--mcts-wave " + options.MctsWave);
     if (options.Model != null) bits.Add("--model " + options.Model);
     if (options.Temperature != 0) bits.Add("--temperature " + options.Temperature.ToString(System.Globalization.CultureInfo.InvariantCulture));
     if (options.Check) bits.Add("--check");

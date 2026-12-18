@@ -44,11 +44,13 @@ public sealed class CommandLine
     public int DumpDecisions { get; private set; } = 200;
     public string DumpVocab { get; private set; }
     public int MctsSimulations { get; private set; }
+    /// <summary>mcts 一波攒多少个叶子交一次评估（--mcts-wave）；0 = 默认 32。1 = 逐叶（第 3 步的行为，量批次用）。</summary>
+    public int MctsWave { get; private set; }
 
     // 重放记录 → 样本：--samples-from-replay 收一份记录（.json）或一个目录，--samples-out 给输出目录。
     public string SamplesFromReplay { get; private set; }
     public string SamplesOut { get; private set; }
-    public PolicySettings Settings => new() { Model = Model, Temperature = Temperature, MctsSimulations = MctsSimulations };
+    public PolicySettings Settings => new() { Model = Model, Temperature = Temperature, MctsSimulations = MctsSimulations, MctsWave = MctsWave };
 
     public static CommandLine Parse(string[] args)
     {
@@ -96,6 +98,7 @@ public sealed class CommandLine
                 case "--model": options.Model = Next(); break;
                 case "--temperature": options.Temperature = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--mcts-simulations": options.MctsSimulations = int.Parse(Next()); break;
+                case "--mcts-wave": options.MctsWave = int.Parse(Next()); break;
                 case "--dump-model": options.DumpModel = Next(); break;
                 case "--dump-decisions": options.DumpDecisions = int.Parse(Next()); break;
                 case "--dump-vocab": options.DumpVocab = Next(); break;
@@ -103,6 +106,7 @@ public sealed class CommandLine
             }
         }
         if (options.First != 1 && options.First != 2) throw new ArgumentException("--first is 1 or 2");
+        if (options.MctsWave < 0) throw new ArgumentException("--mcts-wave is 0 (the default) or the number of leaves per batch");
         return options;
     }
 }

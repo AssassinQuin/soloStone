@@ -78,6 +78,20 @@ public sealed class OnnxEvaluator : IEvaluator
         {
             if (Sessions.TryGetValue(path, out InferenceSession session)) return session;
             var options = new SessionOptions { GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL, IntraOpNumThreads = 1, InterOpNumThreads = 1 };
+            // SOLOSTONE_ORT_DEVICE=cuda：先挂 CUDA 提供者再落回 CPU（负责人 2026-12-18 的 GPU 路线；批 32 起划算）。
+            // 环境里没有 CUDA 运行库时 AppendExecutionProvider_CUDA 抛异常——退回 CPU 并打一行，不炸训练。
+            if (string.Equals(Environment.GetEnvironmentVariable("SOLOSTONE_ORT_DEVICE"), "cuda", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    options.AppendExecutionProvider_CUDA(0);
+                    Console.WriteLine($"ort: CUDA execution provider enabled for {Path.GetFileName(path)}");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"ort: CUDA provider unavailable ({ex.GetType().Name}: {ex.Message}); falling back to CPU");
+                }
+            }
             session = new InferenceSession(path, options);
             try
             {

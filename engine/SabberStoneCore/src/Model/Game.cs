@@ -79,6 +79,12 @@ namespace SabberStoneCore.Model
         internal Model.Costs.CostRuleState CostState = new Model.Costs.CostRuleState();
 
 		/// <summary>
+		/// 暗区的持久标记与来路（实体号 → 项），Actions/HiddenZoneRules.cs 读写：不进 tag（REVEALED 是协议显示标记），
+		/// 拷贝构造整表带走，CloneForSimulation 之后都在。
+		/// </summary>
+		internal HiddenInfo HiddenInfo = new HiddenInfo();
+
+		/// <summary>
 		/// Temporal container to store Enchantment entities of One_Turn_effects.
 		/// </summary>
 		public readonly List<Enchantment> OneTurnEffectEnchantments;
@@ -444,6 +450,7 @@ namespace SabberStoneCore.Model
 			Triggers = new List<Trigger>(game.Triggers.Count);
 			OneTurnEffects = new List<(int entityId, IEffect effect)>(game.OneTurnEffects);
             CostState = game.CostState.Clone();
+			HiddenInfo = game.HiddenInfo.Clone();
 			OneTurnEffectEnchantments = new List<Enchantment>(game.OneTurnEffectEnchantments.Count);
 			RushMinions.AddRange(game.RushMinions);
 			GhostlyCards.AddRange(game.GhostlyCards);

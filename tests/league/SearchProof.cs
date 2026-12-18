@@ -1,4 +1,6 @@
 using LeagueSim;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -14,6 +16,13 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 评估器用 tests/league-tools/data/tiny-policy.onnx（tools/league/train/fixture.py 生成的、没有网络的小模型，
 // 主代理重生成后的格式 3 fixture）：logits = 动作行的种类码，value 随状态行微变（都在 0.5 附近），keep 全留，unseen 恒 0。
 // 拒答和作废的路径用本文件里的 IEvaluator 桩直接配 Search 测（fixture 造不出它们）。
+// 抽世界（V2 第 5 步，spec 2026-12-18-search-world-sampling-design.md，Search 构造器多收对手真实主牌表）：
+// 同一个种子搜两次 WorldLog 逐条相同；对手暗区里候选并集内的牌任意换位、换成并集里别的牌，世界照旧（隔离）；
+// 残差槽每个世界都是真牌（采样器不把牌放上去）；身份/位置标记的牌不重抽；belief 桩给 [0.1, 0.9] 两候选，
+// 1,000 次模拟原型下标 1 的次数钉住确切数（采样器是固定的 splitmix64 流，确切可复现）；牌表发不满计 KeepShort；
+// 只在第 2 套版本牌表里的牌被公开打出后第 1 套权重 0；世界 1 展开对手「打出 X」、世界 2 里 X 在别的槽，
+// 下行按卡牌 ID 认出来、执行后「攻击」经路径映射对上；theirTrueList = null 时不抽世界（第 3 步行为逐字节不变）。
+// 抽世界的场景都用 belief 桩（不起 ONNX，快）；老场景照旧用 tiny-policy fixture。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class SearchProof
 {
@@ -43,6 +52,16 @@ internal static class SearchProof
         Refusals(game, actor, legal, model);
         MulliganKeepsEverything(boarlock, model);
         RepeatGuard(model);
+        IReadOnlyList<string> list = boarlock.Cards.Select(card => card.Id).ToList();
+        WorldsAreReproducible(boarlock, list);
+        HiddenSwapsDoNotMoveTheWorlds(boarlock, list);
+        ResidualSlotsKeepTrueCards(list);
+        IdentityMarkedHandKeepsCardMovesSlot(list);
+        BeliefDistributionPinsTheArchetypes(boarlock, list);
+        KeepShortCountsShortVersions(boarlock, list);
+        PublicCardExcludesVersions(boarlock, list);
+        CrossWorldIdentityFollowsThePath(list);
+        NullListIsTheOldBehaviour(boarlock, list);
         Console.WriteLine("PASS league search: the mcts policy drives the pinned Search (policy-head priors, value-truncated leaves, no rollouts);"
             + " the same seed and simulation count rebuilt the same tree and the same mirror game twice;"
             + " candidate visits add up to the root's visits and the kind-code priors steered the pick to the highest kind code;"
@@ -50,7 +69,13 @@ internal static class SearchProof
             + " an evaluator that always throws voids every simulation and the policy falls back to the first legal action with \"game clone failed\";"
             + " leaves that report unseen cards are backed up as 0.5 and counted;"
             + " the mulligan keeps the whole hand through the evaluator's keep head;"
-            + $" and the repeat guard stops offering the same action after {NeuralPolicy.RepeatLimit} picks in one turn");
+            + $" and the repeat guard stops offering the same action after {NeuralPolicy.RepeatLimit} picks in one turn;"
+            + " with the opponent's true list the search samples a world into every simulation clone:"
+            + " the same seed samples the same worlds twice, hidden cards inside the candidate union can be permuted or exchanged without moving the worlds,"
+            + " residual slots keep their true cards, identity- and position-marked cards are not redrawn,"
+            + " the belief head is the archetype distribution (the pinned exact count holds), a short version list counts as keep-short,"
+            + " a public card excludes the version lists that lack it, and a played card is matched across worlds by card id and path map;"
+            + " without a true list nothing is sampled (the step-3 behaviour)");
     }
 
     // 同种子同决定：一局 mcts 内战（fixture 模型，两边都是 mcts，16 次模拟）打两遍（策略、种子全部一样，每遍新建），
@@ -95,9 +120,11 @@ internal static class SearchProof
     }
 
     // 先验生效 + 值域 + 树级确定性：Search 直接构造在真对局的决定点上（fixture 模型）。
+    // 顺序波（WaveSize = 1）钉这个场景：fixture 的值近乎常数，一波虚损失会把访问摊平、Q 也分不出高低
+    // ——「先验引导树」的语义用逐模拟推进钉；批评估的导向由真值模型从第二批波起靠 Q 兑现。
     private static void PriorsAndValueRange(Game game, Controller actor, List<PlayerTask> legal, string model)
     {
-        var search = new Search(game, actor, legal, new OnnxEvaluator(model), 11, Simulations);
+        var search = new Search(game, actor, legal, new OnnxEvaluator(model), 11, Simulations) { WaveSize = 1 };
         while (!search.Done) search.Step();
         int[] visits = search.VisitCounts;
         Check(visits.Length == legal.Count, "the visit counts are laid out in the legal order");
@@ -118,7 +145,7 @@ internal static class SearchProof
         Check(search.CloneMs >= 0 && search.TreeMs >= 0 && search.EvalMs >= 0, "the phase counters are readable");
 
         // 同一个种子和模拟数再来一次：同一棵树、同一个动作。
-        var again = new Search(game, actor, legal, new OnnxEvaluator(model), 11, Simulations);
+        var again = new Search(game, actor, legal, new OnnxEvaluator(model), 11, Simulations) { WaveSize = 1 };
         while (!again.Done) again.Step();
         Check(again.ChosenIndex == chosen && again.VisitCounts.SequenceEqual(visits) && again.RootValue == search.RootValue,
             "the same seed and simulation count rebuilt the same tree and picked the same action");
@@ -128,7 +155,9 @@ internal static class SearchProof
     // fixture 造不出这两条，桩直接配 Search（也包一层 MctsPolicy 钉退回）。
     private static void Refusals(Game game, Controller actor, List<PlayerTask> legal, string model)
     {
-        var voided = new Search(game, actor, legal, new ThrowingEvaluator(), 3, 4);
+        // 顺序波（WaveSize = 1）：这个场景钉「每次模拟都作废」的确切计数，一次调用一波的语义下
+        // 4 次 Step 会跑 4 波×每波 4 槽＝16 次尝试——这里要的是旧的逐模拟语义。
+        var voided = new Search(game, actor, legal, new ThrowingEvaluator(), 3, 4) { WaveSize = 1 };
         for (int i = 0; i < 4 && !voided.Done; i++) voided.Step();
         Check(voided.Completed == 0 && voided.Voided == 4,
             $"an evaluator that always throws voids every simulation ({voided.Completed} completed, {voided.Voided} voided)");
@@ -143,7 +172,7 @@ internal static class SearchProof
             && policy.LastVisitCounts.All(visits => visits == 0) && policy.LastMeanValues.All(value => float.IsNaN(value)),
             "a voided decision leaves every candidate at zero visits, no root visits and no value");
 
-        var refused = new Search(game, actor, legal, new UnseenEvaluator(), 3, 4);
+        var refused = new Search(game, actor, legal, new UnseenEvaluator(), 3, 4) { WaveSize = 1 };
         while (!refused.Done) refused.Step();
         Check(refused.Completed == 4 && refused.Voided == 0, "an unseen-reporting evaluator still completes every simulation");
         Check(refused.RefusedLeaves > 0, $"the refused leaves are counted ({refused.RefusedLeaves})");
@@ -194,6 +223,448 @@ internal static class SearchProof
         Check(again != null && again.PlayerTaskType == first.PlayerTaskType, "another game counts from zero");
     }
 
+    // —— 抽世界（V2 第 5 步）——
+
+    /// <summary>对手的真牌表：同一个种子搜两次，WorldLog 逐条相同（可复现），树的走向也相同；
+    /// MctsPolicy 的同名读数和 WorldMs/世界计数聚合照旧报。</summary>
+    private static void WorldsAreReproducible(DeckList boarlock, IReadOnlyList<string> list)
+    {
+        (Game game, Controller actor, List<PlayerTask> legal) = RealDecision(boarlock, 11);
+        float[] belief = UniformBelief(actor);
+        var one = new Search(game, actor, legal, new BeliefStub(belief), 5, 12, list);
+        var two = new Search(game, actor, legal, new BeliefStub(belief), 5, 12, list);
+        while (!one.Done) one.Step();
+        while (!two.Done) two.Step();
+        Check(one.Completed == 12 && one.Voided == 0 && one.WorldsSampled == 12,
+            $"every simulation sampled and installed a world ({one.Completed} completed, {one.WorldsSampled} worlds,"
+            + $" {one.Voided} voided: {one.VoidBreakdown}; faults: {string.Join(" | ", one.FaultLog)})");
+        SameWorlds(one, two, "the same seed samples the same worlds twice");
+        Check(one.VisitCounts.SequenceEqual(two.VisitCounts) && one.ChosenIndex == two.ChosenIndex,
+            "the same seed rebuilt the same tree over the sampled worlds");
+
+        // 策略壳：构造器收真牌表，读数从搜索身上聚合（一次决定一个 Search，它的累计就是这个决定的）。
+        var policy = new MctsPolicy(new BeliefStub(belief), 5, 4, list);
+        policy.Choose(game, actor, legal);
+        Check(policy.Decisions == 1 && policy.WorldsSampled == 4 && policy.InstallFailures == 0 && policy.LastWorldArch >= 0,
+            $"the policy exposes the world readouts of its last search (worlds {policy.WorldsSampled}, arch {policy.LastWorldArch})");
+        Check(policy.WorldMs >= 0 && policy.LastWorldRedraw >= 0 && policy.LastWorldResidual >= 0 && policy.LastWorldShort >= 0,
+            "the policy's world phase and per-decision counters are readable");
+    }
+
+    /// <summary>隔离：对手暗区里候选并集内的牌任意换位、换成并集里别的牌，抽到的世界照旧
+    /// （采样器读的是张数、位置、标记和来路，不是牌是哪张）。</summary>
+    private static void HiddenSwapsDoNotMoveTheWorlds(DeckList boarlock, IReadOnlyList<string> list)
+    {
+        (Game a, Controller actorA, List<PlayerTask> legalA) = RealDecision(boarlock, 11);
+        (Game b, Controller actorB, List<PlayerTask> legalB) = RealDecision(boarlock, 11);
+        Controller themB = actorB.PlayerId == 1 ? b.Player2 : b.Player1;
+        Controller themA = actorA.PlayerId == 1 ? a.Player2 : a.Player1;
+        Check(themB.HandZone.Count == themA.HandZone.Count && themB.DeckZone.Count == themA.DeckZone.Count,
+            "the two games start from the same position");
+        // 手牌里【并集内的牌】循环换位、牌库前两张互换、第三张换成一张并集牌——只在并集内的实体上动：
+        // 非并集的牌（后手的硬币这类残差槽）按实体留真牌，把它挪到别的实体上，世界就该变（残差实体是
+        // 世界的一部分）；这条场景的「换位不挪世界」只对并集内的牌成立。
+        IPlayable[] handEntities = themB.HandZone.ToArray();
+        var movable = handEntities.Where(entity => list.Contains(entity.Card.Id, StringComparer.Ordinal)).ToList();
+        Check(movable.Count >= 2, $"the scenario needs two union cards in hand ({movable.Count})");
+        Card[] defs = movable.Select(entity => entity.Card).ToArray();
+        var hand = new Card[handEntities.Length];
+        for (int i = 0; i < movable.Count; i++)
+            hand[handEntities.IndexOf(movable[i])] = defs[(i + 1) % movable.Count];   // 并集内循环移一位
+        IPlayable[] deck = themB.DeckZone.ToArray();
+        var deckSlots = new Card[deck.Length];
+        deckSlots[0] = deck[1].Card;
+        deckSlots[1] = deck[0].Card;
+        deckSlots[2] = defs[0];   // 并集内的手牌换进牌库（两处都在并集内）
+        InstallCards(b, themB, hand, deckSlots);
+        float[] belief = UniformBelief(actorA);
+        var one = new Search(a, actorA, legalA, new BeliefStub(belief), 5, 12, list);
+        var two = new Search(b, actorB, legalB, new BeliefStub(belief), 5, 12, list);
+        while (!one.Done) one.Step();
+        while (!two.Done) two.Step();
+        SameWorlds(one, two, "permuting and exchanging the opponent's hidden union cards does not move the worlds");
+        Check(one.ProvenanceRedrawn == two.ProvenanceRedrawn && one.ResidualKept == two.ResidualKept
+            && one.KeepShort == two.KeepShort && one.WorldsSampled == two.WorldsSampled,
+            $"the world counters match after the swap (redraw {one.ProvenanceRedrawn}/{two.ProvenanceRedrawn},"
+            + $" residual {one.ResidualKept}/{two.ResidualKept}, short {one.KeepShort}/{two.KeepShort})");
+        Check(one.VisitCounts.SequenceEqual(two.VisitCounts), "the tree walks the same way over the untouched slots");
+    }
+
+    /// <summary>残差：真牌不在候选并集里的暗牌，采样器把槽报成残差、不放牌（世界里就是真牌），
+    /// 每个世界的残差清单都带着那张牌的实体号。</summary>
+    private static void ResidualSlotsKeepTrueCards(IReadOnlyList<string> list)
+    {
+        DeckList boarlock = DeckList.AllFromMetaFile(DeckList.FindFile(MetaFile)).First(deck => deck.Id == CommandLine.Boarlock);
+        (Game game, Controller actor, List<PlayerTask> legal) = RealDecision(boarlock, 11);
+        Controller them = actor.PlayerId == 1 ? game.Player2 : game.Player1;
+        var union = new HashSet<string>();
+        foreach (Archetypes.Entry candidate in Archetypes.ForClass(them.HeroClass))
+            foreach (string id in candidate.CardIds) union.Add(id);
+        string foreign = ForeignCardId(union);
+        var hand = new Card[them.HandZone.Count];   // 其余槽 null = 不换
+        hand[0] = Cards.FromId(foreign);
+        InstallCards(game, them, hand);
+        Check(them.HandZone[0].Card.Id == foreign, "the scenario put a card from outside the candidate union into the opponent's hand");
+
+        WorldSample sample = WorldSampler.Sample(game, them, UniformBelief(actor), list, 7UL);
+        Check(sample.ResidualEntityIds.Contains(them.HandZone[0].Id),
+            $"the foreign card's slot is residual in the sampler's output ({foreign})");
+        Check(sample.HandSlots[0] == null, "the sampler puts no card into a residual slot (the true card stays)");
+
+        var search = new Search(game, actor, legal, new BeliefStub(UniformBelief(actor)), 7, 8, list);
+        while (!search.Done) search.Step();
+        Check(search.Completed == 8 && search.Voided == 0 && search.ResidualKept >= 8,
+            $"every simulation kept the residual slot's true card ({search.ResidualKept} kept over 8 worlds)");
+        foreach (WorldRecord record in search.WorldLog)
+            Check(record.ResidualEntityIds.Contains(them.HandZone[0].Id),
+                "the foreign card's entity is in every world's residual list");
+    }
+
+    /// <summary>身份/位置标记：标记在的暗牌不重抽（世界里就是那张）、也不是残差。手牌里的两种标记都留原槽
+    /// ——「偷来的手牌槽位随机」这一条 WorldSampler 现在表达不了（Install 不换身份标记实体的定义、手牌不重排，
+    /// 组 C 的注释记了），这条先按留原槽钉住，Install 能移的时候再放开。</summary>
+    private static void IdentityMarkedHandKeepsCardMovesSlot(IReadOnlyList<string> list)
+    {
+        DeckList boarlock = DeckList.AllFromMetaFile(DeckList.FindFile(MetaFile)).First(deck => deck.Id == CommandLine.Boarlock);
+        (Game game, Controller actor, List<PlayerTask> legal) = RealDecision(boarlock, 11);
+        Controller them = actor.PlayerId == 1 ? game.Player2 : game.Player1;
+        Check(them.HandZone.Count >= 3, $"the scenario needs at least three hand cards ({them.HandZone.Count})");
+        IPlayable marked = them.HandZone[1];
+        IPlayable positioned = them.HandZone[2];
+        HiddenZoneRules.SetKnownToOpponent(marked);
+        HiddenZoneRules.SetPositionKnownToOpponent(positioned);
+
+        WorldSample sample = WorldSampler.Sample(game, them, UniformBelief(actor), list, 9UL);
+        Check(sample.HandSlots[1] == null && sample.HandSlots[2] == null,
+            "the marked hand cards' slots are not re-dealt (their true cards stay)"
+            + $" — got slot 1 = {sample.HandSlots[1]?.Id ?? "(null)"} against true {marked.Card.Id}"
+            + $", slot 2 = {sample.HandSlots[2]?.Id ?? "(null)"} against true {positioned.Card.Id}"
+            + $", marked={HiddenZoneRules.KnownToOpponent(marked)}, positioned={HiddenZoneRules.PositionKnownToOpponent(positioned)}");
+        Check(!sample.ResidualEntityIds.Contains(marked.Id) && !sample.ResidualEntityIds.Contains(positioned.Id),
+            "marked cards are not residual");
+        // 只有身份标记的手牌：槽位随机（设计第 3 节，被偷方不知道它在第几张）——HandOrder 把它挪走，
+        // 位置标记在的原槽不动。直接对副本装一次，核对落位：身份标记的牌换到别的槽，位置标记的留在第 2 张。
+        Check(sample.HandOrder != null && sample.HandOrder[2] == 2 && sample.HandOrder[1] != 1,
+            "the hand order moves the identity-marked card and keeps the position-marked one");
+        Game installed = game.CloneForSimulation(7);
+        Controller themClone = installed.Player1.PlayerId == them.PlayerId ? installed.Player1 : installed.Player2;
+        HiddenZoneRules.Install(installed, themClone, sample);
+        int markedAt = -1;
+        for (int i = 0; i < themClone.HandZone.Count; i++)
+        {
+            if (themClone.HandZone[i].Card.Id == marked.Card.Id) markedAt = i;
+            if (i == 2) Check(themClone.HandZone[i].Card.Id == positioned.Card.Id,
+                "the position-marked hand card stays in its true slot after the install");
+        }
+        Check(markedAt >= 0 && markedAt != 1,
+            $"the identity-marked hand card lands at a random slot, not its true one (got {markedAt})");
+
+        var search = new Search(game, actor, legal, new BeliefStub(UniformBelief(actor)), 9, 8, list);
+        while (!search.Done) search.Step();
+        Check(search.Completed == 8 && search.Voided == 0, "every simulation completed with the marked cards in place");
+        foreach (WorldRecord record in search.WorldLog)
+            Check(!record.ResidualEntityIds.Contains(marked.Id) && !record.ResidualEntityIds.Contains(positioned.Id),
+                "the marked cards stay out of every world's residual list");
+    }
+
+    /// <summary>信念头就是抽原型的分布：belief 桩给 [0.1, 0.9]（野猪术是候选行 0，高低地战士是候选行 1——
+    /// 这里就按 warlock 候选行 0/1），1,000 次模拟里候选行 1 的次数钉住确切数。采样器是固定的 splitmix64 流，
+    /// 同一个种子和模拟数下这个数逐位可复现——先钉住 ±5σ 的带和主导性，确切数由 PinnedArchetype1Count 钉死。</summary>
+    private static void BeliefDistributionPinsTheArchetypes(DeckList boarlock, IReadOnlyList<string> list)
+    {
+        const int PinnedArchetype1Count = 901;   // 容器里第一次跑出来的确切数（波次 32，种子 13，1,000 次模拟）
+        (Game game, Controller actor, List<PlayerTask> legal) = RealDecision(boarlock, 11);
+        var belief = new float[Observation.MaxCandidates];
+        belief[0] = 0.1f;
+        belief[1] = 0.9f;
+        var search = new Search(game, actor, legal, new BeliefStub(belief), 13, 1000, list);
+        while (!search.Done) search.Step();
+        Check(search.Completed == 1000 && search.Voided == 0, $"all 1,000 simulations completed ({search.Completed}, {search.Voided} voided)");
+        Check(search.WorldLog.Count == 1000, $"every completed simulation left a world record ({search.WorldLog.Count})");
+        // 世界记录里的原型下标是全局原型表的序号，不是候选行的下标：两行候选各自换算成全局序号再数。
+        Controller them = actor.PlayerId == 1 ? game.Player2 : game.Player1;
+        IReadOnlyList<Archetypes.Entry> rows = Archetypes.ForClass(them.Hero.Card.Class);
+        Check(rows.Count >= 2, $"the opponent's class has the two weighted candidate rows ({rows.Count})");
+        int index0 = Archetypes.IndexOf(rows[0].Name);
+        int index1 = Archetypes.IndexOf(rows[1].Name);
+        int count0 = search.WorldLog.Count(record => record.ArchetypeIndex == index0);
+        int count1 = search.WorldLog.Count(record => record.ArchetypeIndex == index1);
+        Check(count0 + count1 == 1000, $"every draw landed on one of the two weighted rows ({count0} + {count1} of 1000)");
+        Check(count1 >= 852 && count1 <= 948, $"p=0.9 over 1,000 fixed-seed draws lands within five sigma of 900 ({count1})");
+        Check(count1 > count0, $"the heavier row draws more often ({count1} against {count0})");
+        if (PinnedArchetype1Count > 0)
+            Check(count1 == PinnedArchetype1Count,
+                $"the pinned exact count of archetype index 1 holds ({count1} against {PinnedArchetype1Count})");
+        else
+            Check(false,
+                $"pin PinnedArchetype1Count in this file to {count1} (the sampler is a fixed splitmix64 stream, so the count is exact);"
+                + " this scenario stays red until the constant is pinned");
+    }
+
+    /// <summary>发牌的边：手牌换成候选并集里的牌、牌库再塞一串并集里的牌，未知槽远超任何一套版本牌表
+    /// 发得出来的量——每个世界的池都发不满，KeepShort 按槽计数，第二次跑出同一个数。</summary>
+    private static void KeepShortCountsShortVersions(DeckList boarlock, IReadOnlyList<string> list)
+    {
+        (Game game, Controller actor, List<PlayerTask> legal) = RealDecision(boarlock, 11);
+        Controller them = actor.PlayerId == 1 ? game.Player2 : game.Player1;
+        int row = BeliefRow(them, boarlock.Archetype);
+        Check(row >= 0, "the boarlock archetype is a candidate of the opponent's class");
+        int archIndex = Archetypes.IndexOf(boarlock.Archetype);
+        Check(archIndex >= 0, "the meta file carries the boarlock archetype");
+        // 池的上限：原型画像的牌数和各套版本牌表的总张数里最大的那个。
+        Archetypes.Entry entry = Archetypes.ForClass(them.HeroClass)[row];
+        int cap = entry.CardIds.Count;
+        foreach (Archetypes.VersionListInfo version in Archetypes.VersionLists(archIndex))
+        {
+            int total = version.Cards.Sum(card => card.Count);
+            if (total > cap) cap = total;
+        }
+        // 手牌全部换成并集里的牌、牌库再塞 60 张：未知槽远超池（残差槽不占池，硬币这类表外牌另算）。
+        var hand = new Card[them.HandZone.Count];
+        for (int i = 0; i < hand.Length; i++) hand[i] = Cards.FromId(entry.CardIds[i % entry.CardIds.Count]);
+        InstallCards(game, them, hand);
+        for (int k = 0; k < 60; k++)
+            Entity.FromCard(them, Cards.FromId(entry.CardIds[(k + 7) % entry.CardIds.Count]),
+                new EntityData { [GameTag.ZONE] = (int)Zone.DECK }, them.DeckZone);
+        var warlockUnion = new HashSet<string>();
+        foreach (Archetypes.Entry candidate in Archetypes.ForClass(them.HeroClass))
+            foreach (string id in candidate.CardIds) warlockUnion.Add(id);
+        int unknown = them.HandZone.Count + them.DeckZone.Count + them.SecretZone.Count;
+        int outside = them.HandZone.Count(entity => !warlockUnion.Contains(entity.Card.Id))
+            + them.DeckZone.Count(entity => !warlockUnion.Contains(entity.Card.Id))
+            + them.SecretZone.Count(entity => !warlockUnion.Contains(entity.Card.Id));
+        int demand = unknown - outside;
+        int perSim = demand - cap;
+        Check(perSim > 0, $"the hidden zones outsize every version pool by {perSim} slots (demand {demand}, cap {cap})");
+        var search = new Search(game, actor, legal, new BeliefStub(OneHotBelief(them, row)), 21, 12, list);
+        while (!search.Done) search.Step();
+        Check(search.Completed == 12 && search.Voided == 0 && search.WorldsSampled == 12,
+            "every simulation completed with a world installed");
+        Check(search.KeepShort >= 12 * perSim,
+            $"a pool that cannot fill the zones keeps short every simulation ({search.KeepShort} kept short, at least {12 * perSim})");
+        var again = new Search(game, actor, legal, new BeliefStub(OneHotBelief(them, row)), 21, 12, list);
+        while (!again.Done) again.Step();
+        Check(again.KeepShort == search.KeepShort, $"keep-short is deterministic for the same seed ({search.KeepShort})");
+    }
+
+    /// <summary>版本牌表按公开的牌排除：挑一张只在一套版本牌表里的牌放进对手墓地（公开的牌），
+    /// 抽到的每个世界都是含它的那套版本牌表（其余的权重 0），belief one-hot 只抽这一个原型。</summary>
+    private static void PublicCardExcludesVersions(DeckList boarlock, IReadOnlyList<string> list)
+    {
+        (Game game, Controller actor, List<PlayerTask> legal) = RealDecision(boarlock, 11);
+        Controller them = actor.PlayerId == 1 ? game.Player2 : game.Player1;
+        int row = BeliefRow(them, boarlock.Archetype);
+        Check(row >= 0, "the boarlock archetype is a candidate of the opponent's class");
+        int archIndex = Archetypes.IndexOf(boarlock.Archetype);
+        IReadOnlyList<Archetypes.VersionListInfo> versions = Archetypes.VersionLists(archIndex);
+        Check(versions.Count >= 2, $"the boarlock archetype has more than one version list ({versions.Count})");
+        string unique = null;
+        for (int v = 0; v < versions.Count && unique == null; v++)
+            foreach ((string Id, int Count) card in versions[v].Cards)
+            {
+                int lists = versions.Count(other => other.Cards.Any(c => c.Id == card.Id));
+                if (lists == 1) { unique = card.Id; break; }
+            }
+        Check(unique != null, "the version lists carry a card that only one of them has");
+        Entity.FromCard(them, Cards.FromId(unique), new EntityData { [GameTag.ZONE] = (int)Zone.GRAVEYARD }, them.GraveyardZone);
+        var search = new Search(game, actor, legal, new BeliefStub(OneHotBelief(them, row)), 17, 16, list);
+        while (!search.Done) search.Step();
+        Check(search.Completed == 16 && search.Voided == 0 && search.WorldLog.Count == 16,
+            "every simulation completed and left a world record");
+        foreach (WorldRecord record in search.WorldLog)
+        {
+            Check(record.ArchetypeIndex == archIndex,
+                $"the one-hot belief draws only that archetype ({record.ArchetypeIndex} against {archIndex};"
+                + " WorldRecord.ArchetypeIndex is pinned to the Archetypes table index)");
+            Check(record.VersionIndex >= 0 && record.VersionIndex < versions.Count
+                && versions[record.VersionIndex].Cards.Any(card => card.Id == unique),
+                $"the public card {unique} excludes the version lists without it (drew version {record.VersionIndex})");
+        }
+    }
+
+    /// <summary>动作身份（spec §9）：一局只有「结束回合」可做的小局，对手手里五张暗牌（X，主版本牌表里张数最多的
+    /// 便宜能攻击的随从）。原地换牌下每个槽的实体号在所有世界里都一样，X 被发到哪个槽却每个世界不同：
+    /// 树展开对手的「打出 X」；别的世界里 X 在别的槽（实体号不同），按卡牌 ID 认出来、打得出来，
+    /// 它上场以后的「攻击」经路径映射（原型实体号 → 本世界实体号）对上。同一批模拟再跑一遍逐项相同。</summary>
+    private static void CrossWorldIdentityFollowsThePath(IReadOnlyList<string> list)
+    {
+        // 两个座位都是术士英雄：候选行第一行是野猪术（18 套版本牌表）。牌表是食人魔，两边都打不出。
+        var ogres = Enumerable.Repeat(Cards.FromId(MechanicProof.Ogre), 30).ToList();
+        var game = new Game(new GameConfig
+        {
+            RandomSeed = 1, StartPlayer = 1, Shuffle = false, SkipMulligan = true, Logging = false,
+            FormatType = FormatType.FT_WILD, WildLeague = true,
+            Player1HeroClass = CardClass.WARLOCK, Player2HeroClass = CardClass.WARLOCK,
+            Player1Deck = ogres, Player2Deck = ogres,
+        });
+        game.StartGame();
+        Controller first = game.Player1;
+        Controller them = game.Player2;
+        LeagueCardsProof.SetHand(game, first);   // 一号位空手：合法清单只剩结束回合
+        MechanicProof.Mana(first, 0);            // 技能也用不起
+        List<PlayerTask> legal = Runner.Legal(game);
+        Check(legal.Count == 1, $"the forced decision has only the turn end ({legal.Count})");
+        // 找一个有版本牌表、主版本牌表里有便宜能攻击的随从的候选行（belief one-hot 就压它）。X 取张数最多的
+        // 那张：张数多，X 落进对手手里的世界才多（一张的牌，五个暗槽抽到它不到一成半）。
+        Archetypes.Entry entry = null;
+        int archIndex = -1, row = -1;
+        IReadOnlyList<Archetypes.VersionListInfo> versions = Array.Empty<Archetypes.VersionListInfo>();
+        Archetypes.VersionListInfo star = null;
+        string x = null;
+        IReadOnlyList<Archetypes.Entry> candidates = Archetypes.ForClass(them.HeroClass);
+        for (int r = 0; r < candidates.Count && entry == null; r++)
+        {
+            int index = Archetypes.IndexOf(candidates[r].Name);
+            IReadOnlyList<Archetypes.VersionListInfo> lists = Archetypes.VersionLists(index);
+            if (lists.Count == 0) continue;
+            Archetypes.VersionListInfo best = lists.OrderByDescending(version => version.Games).First();
+            string found = best.Cards
+                .Where(card =>
+                {
+                    Card def = Cards.FromId(card.Id);
+                    return def != null && def.Type == CardType.MINION && def.Cost <= 1 && def[GameTag.ATK] >= 1;
+                })
+                .OrderByDescending(card => card.Count).Select(card => card.Id).FirstOrDefault();
+            if (found == null || best.Cards.Count < 6) continue;
+            entry = candidates[r];
+            archIndex = index;
+            row = r;
+            versions = lists;
+            star = best;
+            x = found;
+        }
+        Check(entry != null, "the scenario found a candidate archetype whose top version list carries a cheap attacking minion and other cards");
+        // 对手开局手里五张暗牌（都是 X）。原地换牌下每个槽的实体号在所有世界里都一样，X 被发到哪个槽
+        // 却每个世界不同——「同一个树节点、不同的实体号」只从这里来：一张暗牌时 X 永远在同一个实体上，
+        // 路径映射恒等，计不到命中。
+        LeagueCardsProof.SetHand(game, them, x, x, x, x, x);
+        // 主版本牌表里其余的牌都放进对手的墓地（公开的牌）：缺这些牌的版本牌表被排除，X 稳在池里。
+        int placed = 0;
+        foreach ((string Id, int Count) card in star.Cards)
+        {
+            if (card.Id == x) continue;
+            Entity.FromCard(them, Cards.FromId(card.Id), new EntityData { [GameTag.ZONE] = (int)Zone.GRAVEYARD }, them.GraveyardZone);
+            placed++;
+        }
+        Check(placed == star.Cards.Count - 1,
+            $"the scenario's graveyard holds the other public cards of that version list ({placed} of {star.Cards.Count - 1})");
+        var theirList = new List<string>();
+        foreach ((string Id, int Count) card in star.Cards)
+            for (int i = 0; i < card.Count; i++) theirList.Add(card.Id);
+        // 命中要在树走到「引用那张上了场的 X」的那一层才计得到（X 没冲锋，攻击是对手的下一个回合才有）：
+        // 根 → 对手打 X → 对手结束 → 一号位结束 → 对手的第二个决定。X 只在三成的世界里，所以 600 次。
+        var search = new Search(game, first, legal, new BeliefStub(OneHotBelief(them, row)), 23, 600, theirList);
+        while (!search.Done) search.Step();
+        Check(search.Completed == 600 && search.Voided == 0,
+            $"every simulation of the forced line completed ({search.Completed} of 600, {search.Voided} voided)");
+        Check(search.PathMapHits > 0,
+            $"the opponent's played card matched across worlds through the path map ({search.PathMapHits} remapped identity parts)");
+        var again = new Search(game, first, legal, new BeliefStub(OneHotBelief(them, row)), 23, 600, theirList);
+        while (!again.Done) again.Step();
+        SameWorlds(search, again, "the forced line samples the same worlds twice");
+        Check(search.VisitCounts.SequenceEqual(again.VisitCounts), "the same seed rebuilt the same tree over the forced line");
+    }
+
+    /// <summary>theirTrueList = null（默认参数）：不抽世界——WorldLog 空、世界计数全 0，树的行为和不抽世界的
+    /// 第 3 步一致（同种子两次相同）。</summary>
+    private static void NullListIsTheOldBehaviour(DeckList boarlock, IReadOnlyList<string> list)
+    {
+        (Game game, Controller actor, List<PlayerTask> legal) = RealDecision(boarlock, 11);
+        var belief = new BeliefStub(UniformBelief(actor));
+        var one = new Search(game, actor, legal, belief, 11, 12);
+        var two = new Search(game, actor, legal, belief, 11, 12);
+        while (!one.Done) one.Step();
+        while (!two.Done) two.Step();
+        Check(one.WorldLog.Count == 0 && one.WorldsSampled == 0 && one.WorldMs == 0
+            && one.ProvenanceRedrawn == 0 && one.ResidualKept == 0 && one.KeepShort == 0
+            && one.InstallFailures == 0 && one.PathMapHits == 0,
+            "without a true list nothing is sampled (no worlds, no world phase, no world counters)");
+        Check(one.Completed == 12 && one.Voided == 0, "the simulations complete as before");
+        Check(one.VisitCounts.SequenceEqual(two.VisitCounts) && one.ChosenIndex == two.ChosenIndex,
+            "the default-constructor search keeps the step-3 determinism");
+    }
+
+    // —— 抽世界场景的小帮手 ——
+
+    /// <summary>两次搜索的世界记录逐条相同（可复现的钉法）。</summary>
+    private static void SameWorlds(Search one, Search two, string what)
+    {
+        Check(one.WorldLog.Count == two.WorldLog.Count,
+            what + $": both runs logged the same number of worlds ({one.WorldLog.Count} against {two.WorldLog.Count})");
+        for (int i = 0; i < one.WorldLog.Count && i < two.WorldLog.Count; i++)
+        {
+            WorldRecord a = one.WorldLog[i];
+            WorldRecord b = two.WorldLog[i];
+            Check(a.SimIndex == b.SimIndex && a.ArchetypeIndex == b.ArchetypeIndex && a.VersionIndex == b.VersionIndex
+                && a.ResidualEntityIds.SequenceEqual(b.ResidualEntityIds),
+                what + $": world record {i} differs (A arch {a.ArchetypeIndex} ver {a.VersionIndex}"
+                + $" residual [{string.Join(",", a.ResidualEntityIds)}]"
+                + $" vs B arch {b.ArchetypeIndex} ver {b.VersionIndex}"
+                + $" residual [{string.Join(",", b.ResidualEntityIds)}])");
+        }
+    }
+
+    /// <summary>手工装一组牌进对手的暗区（proof 的场景布置；对局里只有采样器走 Install）。</summary>
+    private static void InstallCards(Game game, Controller them, Card[] hand = null, Card[] deck = null)
+    {
+        HiddenZoneRules.Install(game, them, new WorldSample
+        {
+            HandSlots = hand,
+            DeckSlots = deck,
+            SecretSlots = null,
+            DeckOrder = null,
+            SecretOrder = null,
+            ArchetypeIndex = 0,
+            VersionIndex = 0,
+            Redrawn = 0,
+            ProvenanceRedrawn = 0,
+            Residual = 0,
+            KeepShort = 0,
+            ResidualEntityIds = Array.Empty<int>(),
+        });
+    }
+
+    /// <summary>belief 的行序和候选行同序（评估器 belief 输出长 8，不是候选的行是 0）。</summary>
+    private static int BeliefRow(Controller them, string archetypeName)
+    {
+        IReadOnlyList<Archetypes.Entry> candidates = Archetypes.ForClass(them.HeroClass);
+        for (int i = 0; i < candidates.Count; i++)
+            if (candidates[i].Name == archetypeName) return i;
+        return -1;
+    }
+
+    /// <summary>候选行上的均匀分布（占位的 belief；采样器按这个抽原型）。</summary>
+    private static float[] UniformBelief(Controller them)
+    {
+        int count = Archetypes.ForClass(them.HeroClass).Count;
+        var belief = new float[Observation.MaxCandidates];
+        for (int i = 0; i < count && i < belief.Length; i++) belief[i] = 1f / count;
+        return belief;
+    }
+
+    /// <summary>全部质量压在一行候选上。</summary>
+    private static float[] OneHotBelief(Controller them, int row)
+    {
+        var belief = new float[Observation.MaxCandidates];
+        if (row >= 0 && row < belief.Length) belief[row] = 1f;
+        return belief;
+    }
+
+    /// <summary>一张装得了、不在候选并集里的基础牌（残差场景的「表外牌」；并集是全部候选的画像牌）。</summary>
+    private static string ForeignCardId(HashSet<string> union)
+    {
+        foreach (string id in new[] { "CS2_120", "CS2_029", "CS2_023", "CS2_024", "CS2_025", "CS2_031", "CS2_032", "CS2_042" })
+        {
+            if (union.Contains(id)) continue;
+            Card card;
+            try { card = Cards.FromId(id); }
+            catch { continue; }
+            if (card != null) return id;
+        }
+        Check(false, "the scenario needs a loadable card outside the candidate union");
+        return null;
+    }
+
     /// <summary>恒抛异常的评估器桩：每一次叶子评估都作废这一次模拟。</summary>
     private sealed class ThrowingEvaluator : IEvaluator
     {
@@ -206,14 +677,41 @@ internal static class SearchProof
     /// <summary>恒报「没见过的卡」的评估器桩：分数全 0（先验均匀），值恒 0.5，unseen 恒 1。</summary>
     private sealed class UnseenEvaluator : IEvaluator
     {
+        // 一批一条结果：波次批评估一次交一批叶子，桩按批逐条答（旧的单结果形状是单叶调用时代的）。
         public EvaluatorResult[] Evaluate(IReadOnlyList<Observation> batch)
         {
-            int count = Math.Max(1, batch[0].ActionCount);
-            return new[]
+            var results = new EvaluatorResult[batch.Count];
+            for (int i = 0; i < results.Length; i++)
             {
-                new EvaluatorResult { Logits = new float[count], Value = 0.5f, WinNow = 0f, LoseSoon = 0f,
-                    Keep = new float[10], Belief = new float[8], Route = new float[8], Unseen = 1 }
-            };
+                int count = Math.Max(1, batch[i].ActionCount);
+                results[i] = new EvaluatorResult { Logits = new float[count], Value = 0.5f, WinNow = 0f, LoseSoon = 0f,
+                    Keep = new float[10], Belief = new float[8], Route = new float[8], Unseen = 1 };
+            }
+            return results;
+        }
+
+        void IDisposable.Dispose() { }
+    }
+
+    /// <summary>belief 桩：logits 全 0（先验均匀）、值恒 0.5、不拒答，belief 构造时给（抽世界场景用，
+    /// 不起 ONNX）。Belief 给 null 时评估器不答 belief（采样器自己退占比）。</summary>
+    private sealed class BeliefStub : IEvaluator
+    {
+        private readonly float[] _belief;
+
+        public BeliefStub(float[] belief) => _belief = belief;
+
+        // 一批一条结果：波次批评估一次交一批叶子，桩按批逐条答。
+        public EvaluatorResult[] Evaluate(IReadOnlyList<Observation> batch)
+        {
+            var results = new EvaluatorResult[batch.Count];
+            for (int i = 0; i < results.Length; i++)
+            {
+                int count = Math.Max(1, batch[i].ActionCount);
+                results[i] = new EvaluatorResult { Logits = new float[count], Value = 0.5f, WinNow = 0f, LoseSoon = 0f,
+                    Keep = new float[10], Belief = _belief, Route = new float[8], Unseen = 0 };
+            }
+            return results;
         }
 
         void IDisposable.Dispose() { }

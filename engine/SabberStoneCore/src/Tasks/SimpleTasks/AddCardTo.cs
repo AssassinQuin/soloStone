@@ -56,6 +56,10 @@ namespace SabberStoneCore.Tasks.SimpleTasks
                     for (int i = 0; i < entities.Length; i++)
                     {
                         entities[i] = Entity.FromCard(destination, _card);
+                        // 世界抽样：写死的牌 → Fixed（P1 = 它的 AssetId）；塞进对方暗区、效果公开（卧底小鬼这类），
+                        // 两边都知道是哪张（R1 第 2 条）→ 顺手设身份标记。
+                        HiddenZoneRules.SetProvenance(entities[i], new Provenance(ProvenanceKind.Fixed, _card?.AssetId ?? 0));
+                        if (_type == EntityType.OP_DECK) HiddenZoneRules.SetKnownToOpponent(entities[i]);
                         entities[i][GameTag.DISPLAYED_CREATOR] = source.Id;
                     }
                     // PowerHistory.GeneratedShuffle joins consecutive insertions into one spawn scope.
@@ -67,6 +71,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					for (int i = 0; i < entities.Length; i++)
 					{
 						entities[i] = Entity.FromCard(controller, _card);
+						HiddenZoneRules.SetProvenance(entities[i], new Provenance(ProvenanceKind.Fixed, _card?.AssetId ?? 0));
 						entities[i][GameTag.DISPLAYED_CREATOR] = source.Id;
 					}
 
@@ -78,6 +83,8 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					for (int i = 0; i < entities.Length; i++)
 					{
 						entities[i] = Entity.FromCard(controller.Opponent, _card);
+						HiddenZoneRules.SetProvenance(entities[i], new Provenance(ProvenanceKind.Fixed, _card?.AssetId ?? 0));
+						HiddenZoneRules.SetKnownToOpponent(entities[i]);
 						entities[i][GameTag.DISPLAYED_CREATOR] = source.Id;
 					}
 

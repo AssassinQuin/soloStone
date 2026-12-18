@@ -2214,15 +2214,16 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("BOT_913", new CardDef(new Power
 			{
+				// wiki：选中的牌和变的恶魔都向双方亮出（设计 R1 的公开变形）——RevealsTarget 设持久标记。
 				PowerTask = ComplexTask.Create(
 					new IncludeTask(EntityType.HAND),
 					new FilterStackTask(SelfCondition.IsMinion),
 					new RandomTask(1, EntityType.STACK),
-					new ChangeEntityTask(EntityType.STACK, CardType.MINION, race: Race.DEMON),
+					new ChangeEntityTask(EntityType.STACK, CardType.MINION, race: Race.DEMON) { RevealsTarget = true },
 					new IncludeTask(EntityType.OP_HAND),
 					new FilterStackTask(SelfCondition.IsMinion),
 					new RandomTask(1, EntityType.STACK),
-					new ChangeEntityTask(EntityType.STACK, CardType.MINION, race: Race.DEMON))
+					new ChangeEntityTask(EntityType.STACK, CardType.MINION, race: Race.DEMON) { RevealsTarget = true })
 			}));
 
 		}

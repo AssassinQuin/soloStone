@@ -14,6 +14,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -118,6 +119,9 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 
 			IPlayable randomCard =
 				Entity.FromCard(_opposite ? controller.Opponent : controller, cardsList.Choose(game.Random));
+			// 世界抽样（V2 第 5 步）：随机生成的牌带来路（RandomCard，过滤器记进 P1–P3），搜索按它重抽。
+			HiddenZoneRules.SetProvenance(randomCard,
+				ProvenancePools.RandomCardProvenance(source, _cardType, cardClass, _cardSet, _race, _rarity));
 			stack.Playables = new []{randomCard};
 
 			game.OnRandomHappened(true);
@@ -125,47 +129,11 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			return TaskState.COMPLETE;
 		}
 
+		// 过滤链在 ProvenancePools.RandomCardPool（任务和世界抽样的池重建共用，DRY）。
 		public static IReadOnlyList<Card> GetCardList(IEntity source, CardType cardType = CardType.INVALID,
 			CardClass cardClass = CardClass.INVALID, CardSet cardSet = CardSet.INVALID, Race race = Race.INVALID,
 			Rarity rarity = Rarity.INVALID, GameTag[] gameTagFilter = null)
-		{
-			var pool = Cards.RandomPool(source.Game, PoolDestination.Hand, source);
-			if (!pool.Legacy)
-			{
-				// The match's pool: a multi-class card counts for every class it lists, a dual-type minion for both
-				// types, and the generated card is never its own source.
-				var matches = (cardClass == CardClass.INVALID ? pool.All : pool.ClassOnly(cardClass)).Where(p =>
-					(cardType == CardType.INVALID || p.Type == cardType) &&
-					(cardSet == CardSet.INVALID || p.Set == cardSet) &&
-					(race == Race.INVALID || p.IsRace(race)) &&
-					(rarity == Rarity.INVALID || p.Rarity == rarity) &&
-					(gameTagFilter == null || Array.TrueForAll(gameTagFilter, gameTag => p.Tags.ContainsKey(gameTag))) &&
-					!p.IsQuest && p[GameTag.QUEST] == 0).ToArray();
-				return pool.WithoutSource(matches, source);
-			}
-
-			IEnumerable<Card> cards = source.Game.FormatType == FormatType.FT_STANDARD
-				? Cards.AllStandard
-				: Cards.AllWild;
-
-			// DH/DK format pools is independent of the legacy global random pools and cache.
-			if (cardClass == CardClass.DEMONHUNTER || cardClass == CardClass.DEATHKNIGHT)
-				return Cards.FormatTypeClassCards(source.Game.FormatType)[cardClass].Where(p =>
-					(p.Class == cardClass || cardClass == CardClass.DEATHKNIGHT && p[GameTag.MULTIPLE_CLASSES] != 0) && (cardType == CardType.INVALID || p.Type == cardType) &&
-					(cardSet == CardSet.INVALID || p.Set == cardSet) &&
-					(race == Race.INVALID || p.IsRace(race)) && (rarity == Rarity.INVALID || p.Rarity == rarity) &&
-					(gameTagFilter == null || Array.TrueForAll(gameTagFilter, tag => p.Tags.ContainsKey(tag))) && !p.IsQuest).ToArray();
-
-			// Uncached: a source-keyed process cache leaked the first game's format and filters.
-			return cards.Where(p =>
-				(cardType == CardType.INVALID || p.Type == cardType) &&
-				(cardClass == CardClass.INVALID || p.Class == cardClass) &&
-				(cardSet == CardSet.INVALID || p.Set == cardSet) &&
-				(race == Race.INVALID || p.IsRaceForLegacyRandomPool(race)) &&
-				(rarity == Rarity.INVALID || p.Rarity == rarity) &&
-				(gameTagFilter == null ||
-				 Array.TrueForAll(gameTagFilter, gameTag => p.Tags.ContainsKey(gameTag))) &&
-				p[GameTag.QUEST] == 0).ToArray();
-		}
+			=> ProvenancePools.RandomCardPool(source.Game, source.Card, cardType, cardClass, cardSet, race, rarity,
+				gameTagFilter);
 	}
 }

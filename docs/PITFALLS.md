@@ -648,6 +648,24 @@ these kinds.
   实体的费用读 `entity.Cost`，`entity.Card.Cost` 是卡牌定义的费用——光环改过的费用在定义上看不到
   （自然研习的 -1 在 `Card.Cost` 上读不到，差一轮才找到）。Check: `card-GDB_321`、`card-SCH_147`、`card-SCH_333`。
 
+- **A world record's archetype index is the global table index**, not the candidate row the belief stub was set on
+  (`WorldSampler` logs `Archetypes.IndexOf(archetype.Name)`). A scenario that counts `record.ArchetypeIndex == 0 / 1` after
+  setting `belief[0] = 0.1, belief[1] = 0.9` counts nothing (2026-12-18: `0 + 99 of 1000`); convert the rows with
+  `Archetypes.IndexOf(rows[i].Name)` first. Check: `league-search`.
+- **A cross-world path-map scenario needs several hidden hand cards and a card with copies.** Install relabels in place, so a
+  hand slot is the same entity in every world; a tree node meets a different entity id only when the same card is dealt to a
+  different slot. With one hidden card the map is the identity and `PathMapHits` stays 0. Pick the card by the most copies in
+  the top version list (the hunter rows carry one copy of each cheap minion; warlock's top list carries `SW_075` twice) and
+  give the opponent five hidden cards. The map is registered on the child being entered — `RegisterPath(slot, child, …)`:
+  the parent's `Task` is the action that entered the parent and never pairs with the move being played. Check: `league-search`.
+- **A position mark counts on its own.** `Install` refuses to redraw or to move a position-marked slot whether or not the
+  identity mark is set (`league-hidden-zones`); a sampler that classifies "position known" only together with the identity
+  mark deals such a slot and every world with it is refused. The design sets both marks together (world-sampling spec §3),
+  so the case only shows in a hand-built scenario — which is why it was not caught earlier. Check: `league-search`.
+- **An evaluator stub answers per batch element.** A stub written for one-leaf evaluation returns one result; under wave
+  batching `FinishSlot` indexes `results[at]` for every leaf of the wave and the later ones throw `IndexOutOfRange`, which
+  the fault log shows as a finish fault with no engine cause. Return `batch.Count` results. Check: `league-search`.
+
 ## Simulation
 
 - **Wall-clock data in the per-game log breaks its byte-reproducibility.** The `game-log` proof pins that a rerun
@@ -842,6 +860,19 @@ these kinds.
   comes back. Check: `league-selfplay` (`RegeneratingStandoffEndsTheAttacks`; without the guard the scenario gives 29
   hits and the stall, with it 3 and a finished game). The card table's Masked Reveler is 6 mana 4/4: the loop in a real
   game runs on the 2/2 copies, so the scenario gives its first Reveler the copy enchantment `REV_015t`.
+
+- **A search whose every simulation is voided never ends on `Completed`.** `Done` must also count attempts (four times the
+  simulation count), and every slot must take its attempt number before it can fail — clone, install, root expansion — or
+  `while (!search.Done) Step()` spins at 100% CPU (2026-12-18: two full proof runs died at the container cap). Check:
+  `league-search` (`Refusals`).
+- **Wave batching changes what a scenario can pin.** `Step()` is one wave, not one simulation; a scenario that counts
+  "every simulation voided" or steers by prior sets `WaveSize = 1` for both searches it compares. A readout summed over a
+  wave (`KeepShort`, the world log) is compared for the whole search, never per step. Check: `league-search`.
+- **Faults are counted by kind and printed once per run.** `Search.Faults` keys a fault by step + exception type + top stack
+  frame (messages carry entity ids and differ every time); `SeatPolicies.NoteFault` prints the first eight kinds once and the
+  simulator's summary lists every kind with its count. A library object does not write the console — with a systematic fault,
+  eight lines per decision buried the run. Check: a simulator run prints `search fault:` lines and `search fault kind:` in
+  its summary.
 
 ## Facts and merging a batch
 
@@ -1088,6 +1119,19 @@ these kinds.
 
 - A scratch file never goes under `tests/league/` while another session may build the same tree (the project compiles every
 
+- **The GPU package must match the CUDA libs in the image.** `Microsoft.ML.OnnxRuntime.Gpu` 1.32.0 links CUDA 13 sonames
+  (`libcublas.so.13`); the NVIDIA repo for noble serves CUDA 12 packages only, and the CUDA 13 runtime image did not pull
+  through the mirror. 1.26.0 (cu12) loads with `cuda-cudart-12-6`, `cuda-nvrtc-12-6`, `libcublas-12-6`, `libcufft-12-6`,
+  `libcurand-12-6`, `libcusolver-12-6`, `libcusparse-12-6` and `libcudnn9-cuda-12` and prints
+  `ort: CUDA execution provider enabled for <model>`. The container gets the card only with `SOLOSTONE_GPU=1`
+  (`--gpus all`) and the provider only with `SOLOSTONE_ORT_DEVICE=cuda`; `container.sh` passes both only when they are set.
+- **Proofs do not need the GPU.** One proof run started with both variables (2026-12-18, 20:00) ended with the Docker engine
+  not answering `docker ps` for a quarter of an hour and the host crawling until the owner restarted Docker. The tree did not
+  build at the time, so nothing had run and the cause is not established. Until it is: run proofs without the GPU variables,
+  and bound a diagnostic run inside the container with `timeout -s KILL <seconds> dotnet
+  tests/league/bin/Release/net10.0/LeagueProof.dll --<name>-only` — the assembly lands in `tests/league/bin/`, not under
+  the project folder, and `dotnet run` behind `timeout` leaves its child alive.
+
 ## Match logs
 
 A `Power.log` holds player names and account ids. The hard rules in `AGENTS.md` apply. These are the two ways they were
@@ -1183,6 +1227,11 @@ For whoever writes the next dynamic workflow here.
   so leave the asks of finished agents byte-identical and keep tunable constants out of ask text. An unfinished ask whose
   text did not change continues where it was.
 - GitHub reachability changes by day: try a direct fetch or push first, then the local proxy.
+- **Never splice a source file by "the first line A to the first line B".** When A and B first occur in different methods
+  (B before A), `s[:a] + new + s[b:]` keeps the region between them twice and nests one method inside another. On 2026-12-18
+  that put a scenario into the middle of `RepeatGuard` in `tests/league/SearchProof.cs`, and nothing under `tests/league`
+  built from then on (`CS0111`, a method defined twice). Locate by the method's signature line, assert start < end before
+  writing, and count the definitions after.
 
 ## Training, samples and the evaluator
 

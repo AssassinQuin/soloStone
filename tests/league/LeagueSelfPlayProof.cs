@@ -29,6 +29,7 @@ internal static class LeagueSelfPlayProof
         RepeatedActionIsReported();
         RegeneratingStandoffEndsTheAttacks();
         DeckBuildingCardCarriesItsSideboard();
+        BlankPlaysAreReported();
         Console.WriteLine("PASS league selfplay: the Boarlock deck enters a league game whole, with a behaviour for all 30 cards;"
             + " mirror games finish with the invariants holding and every card played; a seed replays to the same game;"
             + " the greedy policy stops replaying a spell that changes nothing, and plays a card that comes back to the hand"
@@ -36,7 +37,8 @@ internal static class LeagueSelfPlayProof
             + " is reported while it is still on the board, and one that waits for the rest of an effect is not;"
             + " the same action thirty times in a row is reported as a stall; in a standoff where both minions keep"
             + " coming back the greedy policy stops after one turn of the cycle and the game finishes;"
-            + " a deck list with a deck-building card carries the sideboard the meta file records");
+            + " a deck list with a deck-building card carries the sideboard the meta file records;"
+            + " a card the engine has but has no behaviour for is played without breaking the game and named in the result");
     }
 
     // 构筑类卡的备牌：JAIL_397 构筑时选一张 2 费随从，十张复制进牌库。备牌记在环境统计文件里，模拟器要把它交给引擎；
@@ -64,6 +66,30 @@ internal static class LeagueSelfPlayProof
                 $"the engine bound the sideboard and the ten copies joined the deck: {DeckbuildingRules.Remaining(player, "JAIL_397").Length} bound,"
                 + $" {copies} copies of {picks[0]} in deck and hand");
         }
+    }
+
+    // 白板（引擎有这张卡、没写行为）照常打出去、只记数不炸局，GameResult 要把它点名：
+    // TOY_330t5 是奇利亚斯豪华版3000型的外观件（0 费 0/0，只做外观，本来就不进对局），是全 Wild 牌表里
+    // 唯一没有行为的卡（2026-12-18 模拟器 --cards 对全表核对过）。对照组在 SelfPlay：全有行为的野猪术逐局断言一张白板也没有。
+    private static void BlankPlaysAreReported()
+    {
+        var game = WarlockMirror("TOY_330t5");
+        var result = Runner.Play(game, new PlayThisFirst("TOY_330t5", new GreedyPolicy(5)), new GreedyPolicy(5));
+        Check(result.BlankPlays >= 1 && result.BlankCards.Contains("TOY_330t5"),
+            $"a card the engine has but has no behaviour for must be named in the result:"
+            + $" {result.BlankPlays} blank plays, [{string.Join(", ", result.BlankCards)}]");
+    }
+
+    /// <summary>先打点名的那张卡（合法就选它），打完之后交给回退策略：让上面的检查不依赖贪心的出牌顺序。</summary>
+    private sealed class PlayThisFirst : IPolicy
+    {
+        private readonly string _id;
+        private readonly IPolicy _fallback;
+        public PlayThisFirst(string id, IPolicy fallback) { _id = id; _fallback = fallback; }
+        public string Name => "play-" + _id + "-first";
+        public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal) =>
+            legal.FirstOrDefault(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD && task.Source?.Card.Id == _id)
+            ?? _fallback.Choose(game, player, legal);
     }
 
     // 术士对术士的一局，一号玩家起手多带 hand 里的牌，双方牌库都是 1 费的鱼人。
@@ -305,6 +331,9 @@ internal static class LeagueSelfPlayProof
                 Check(result.Finished, $"{first} vs {second}, seed {seed} did not finish: {result.Error}");
                 Check(result.Tied || result.Winner == 1 || result.Winner == 2,
                     $"{first} vs {second}, seed {seed} finished without a result: {result.Error}");
+                // 对照组：野猪术全 30 张都有行为（DeckLoads 已查），一局白板都不该有。
+                Check(result.BlankPlays == 0,
+                    $"{first} vs {second}, seed {seed} played a card without behaviour: {string.Join(", ", result.BlankCards)}");
                 outcome[result.Winner]++;
             }
             Console.WriteLine($"  {first} vs {second}, {Seeds} games: player 1 won {outcome[1]}, player 2 won {outcome[2]}, tied {outcome[0]}");

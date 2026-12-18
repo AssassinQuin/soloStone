@@ -32,6 +32,10 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 		private readonly bool _removeEnchantments;
 		private CardClass _cardClass;
 
+		/// <summary>变形向双方公开（抽世界的持久标记，设计 2026-12-18 R1；wiki：恶魔计划的选中牌和变的恶魔
+		/// 都向双方亮出）。卡牌在自己的文件里声明，引擎不点卡牌 ID。</summary>
+		public bool RevealsTarget { get; set; }
+
 		/// <summary>
 		/// Creates a task that transforms the given type of entities
 		/// into random cards satisfying the criteria.
@@ -92,6 +96,10 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 
 					Generic.ChangeEntityBlock.Invoke(controller, p, pick, _removeEnchantments);
 
+					// 世界抽样的来路（设计 R2）：随机变形的池按它自己的过滤器重建（和 GetCardList 同一口径）。
+					HiddenZoneRules.SetProvenance(p, ProvenancePools.RandomCardProvenance(source, _cardType, _cardClass,
+						CardSet.INVALID, _race, _rarity));
+					if (RevealsTarget) HiddenZoneRules.SetKnownToOpponent(p);
 					//TODO p[GameTag.DISPLAYED_CREATOR] = source.Id;
 				}
 
@@ -103,7 +111,11 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				: _card;
 
 			foreach (IPlayable p in IncludeTask.GetEntities(_type, in controller, source, target, stack?.Playables))
+			{
 				Generic.ChangeEntityBlock.Invoke(controller, p, card, _removeEnchantments);
+				// 固定卡的变形：来路就是那一张（OnTransformed 已经记了 Fixed，这里不重设）；公开变形设标记。
+				if (RevealsTarget) HiddenZoneRules.SetKnownToOpponent(p);
+			}
 
 			// TODO p[GameTag.DISPLAYED_CREATOR] = source.Id;
 

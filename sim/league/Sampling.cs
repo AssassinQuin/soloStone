@@ -35,7 +35,11 @@ public sealed class SeatPolicies : IDisposable
     private readonly bool[] _hasTeacher = new bool[2];
     private readonly DeckList[] _decks = new DeckList[2];
     private readonly List<MctsPolicy> _mctsSeats = new();
+    private readonly HashSet<string> _faultKindsSeen = new(StringComparer.Ordinal);
     private long _judged, _agree;
+
+    /// <summary>这一轮见过的搜索内部故障种类数（去重后；明细在各座位的 <see cref="MctsPolicy.Faults"/> 上）。</summary>
+    public int FaultKinds => _faultKindsSeen.Count;
 
     /// <summary>这一局的日志（--log-dir / --trace-dir 给了才有）。每局由 Program 在建策略之前换一次；
     /// <see cref="Seat"/> 包出来的 <see cref="LoggedPolicy"/> 把每个决定写进去。</summary>
@@ -77,8 +81,14 @@ public sealed class SeatPolicies : IDisposable
         return seats;
     }
 
-    /// <summary>这一局这个座位用的策略：要记样本的话，是包着录音的那一个；给了日志的话，最里层再包一个记决定的。</summary>
-    public IPolicy Seat(int seat, DeckList deck, int seed)
+    /// <summary>这一局这个座位用的策略（不带对手牌表的老签名：搜索不抽世界，第 3 步行为——game-log 这类
+    /// 按老路子打日志的 proof 不受抽世界影响）。</summary>
+    public IPolicy Seat(int seat, DeckList deck, int seed) => Seat(seat, deck, null, seed);
+
+    /// <summary>这一局这个座位用的策略：要记样本的话，是包着录音的那一个；给了日志的话，最里层再包一个记决定的。
+    /// theirDeck 是对手这一局的牌表：mcts 座位把它交给搜索，每次模拟抽一个对手的世界装进副本
+    /// （Program 每局把两个座位的对手牌表各递进来；null ＝不抽世界）。</summary>
+    public IPolicy Seat(int seat, DeckList deck, DeckList theirDeck, int seed)
     {
         _decks[seat - 1] = deck;
         // 我的牌表画像从牌表算，不从看得见的段现算：硬币一类不在牌表里的牌不进画像，直记样本和重演转换的画像才同源。
@@ -95,6 +105,14 @@ public sealed class SeatPolicies : IDisposable
         if (mcts != null)
         {
             _mctsSeats.Add(mcts);
+            mcts.OnNewFaultKind = NoteFault;   // 故障日志：每种整轮打一行，其余进汇总行
+            // 对手的真实主牌表给搜索抽世界（Policies.Create 不知道牌表，Program 按座位把对手的牌表递到这里）。
+            if (theirDeck != null)
+            {
+                var theirIds = new List<string>(theirDeck.Cards.Count);
+                foreach (var card in theirDeck.Cards) theirIds.Add(card.Id);
+                mcts.TheirTrueList = theirIds;
+            }
             // 0.6 探针：不记样本而配了 --labeler 的 mcts 座位，老师在旁边对每个可搜索的决定判一次同票（老师只判、不出手）。
             if (_recorders[seat - 1] == null && _options.Labeler != null)
                 policy = new LabelAgreement(mcts, Policies.Create(_options.Labeler, seed * 7919 + 10 + seat, _options.Settings), this);
@@ -105,6 +123,17 @@ public sealed class SeatPolicies : IDisposable
         _hasTeacher[seat - 1] = _options.Labeler != null && policy is not IJudging;
         if (_hasTeacher[seat - 1]) _teacher[seat - 1].Inner = Policies.Create(_options.Labeler, seed * 7919 + 10 + seat, _options.Settings);
         return _recorders[seat - 1];
+    }
+
+    /// <summary>搜索内部故障的日志（负责人 2026-12-18：容器里跑的时候要看得见）。一种故障（哪一步 + 异常类型 +
+    /// 最顶一帧）整轮只在第一次见到时打一行，前 8 种逐条打，后面的只计数——系统性的故障不会每个决定刷一遍，
+    /// 汇总行列每种的总次数。</summary>
+    private void NoteFault(string line)
+    {
+        int ordinal = _faultKindsSeen.Count;
+        if (!_faultKindsSeen.Add(line.Substring(0, line.IndexOf(" — ", StringComparison.Ordinal)))) return;
+        if (ordinal < 8) Console.WriteLine("search fault: " + line);
+        else if (ordinal == 8) Console.WriteLine("search fault: more kinds follow; the summary lists every kind with its count");
     }
 
     private bool Records(int seat, bool mine) => _options.SampleSeats switch
@@ -141,8 +170,9 @@ public sealed class SeatPolicies : IDisposable
     }
 
     /// <summary>包着这一局真正做决定的策略，把每个决定写进这一局的日志。mcts 座位写决定块——每个候选一行（访问数、
-    /// 平均价值），树选中的下标、根访问数、根价值、耗时，退回带原因，配了老师时把判票也写上；换牌和唯一合法动作
-    /// 记一行「未搜索」；别的策略只写选了什么（报得出价值的带上价值）。决定块是给「蒙特卡洛树搜索有没有生效」看的。</summary>
+    /// 平均价值），树选中的下标、根访问数、根价值、耗时，退回带原因，抽世界的读数一行，配了老师时把判票也写上；
+    /// 换牌和唯一合法动作记一行「未搜索」；别的策略只写选了什么（报得出价值的带上价值）。
+    /// 决定块是给「蒙特卡洛树搜索有没有生效」看的。</summary>
     private sealed class LoggedPolicy : IPolicy
     {
         private readonly IPolicy _inner;
@@ -192,9 +222,11 @@ public sealed class SeatPolicies : IDisposable
                 return task;
             }
             // 耗时不进日志：它是墙钟数据，会把逐字节复现打破（proof game-log）；每个决定的耗时在策略身上（LastMs），
-            // 跑完的汇总行照旧报，第 3 步的分相计时也走那里，不走日志。
+            // 跑完的汇总行照旧报，第 3 步的分相计时也走那里，不走日志。抽世界一行是纯计数，不影响逐字节复现。
             log.Raw($"# decision {number}, turn {turn}, seat {_seat}, {_mcts.Simulations} simulations, root visits {_mcts.LastRootVisits},"
                 + $" root value {GameLog.Value(_mcts.LastValue)}, chose #{_mcts.LastChosen}");
+            log.Raw($"#   world: arch={_mcts.LastWorldArch} ver={_mcts.LastWorldVersion} redraw={_mcts.LastWorldRedraw}"
+                + $" resid={_mcts.LastWorldResidual} short={_mcts.LastWorldShort}");
             for (int i = 0; i < legal.Count; i++)
             {
                 float value = i < _mcts.LastMeanValues.Length ? _mcts.LastMeanValues[i] : float.NaN;

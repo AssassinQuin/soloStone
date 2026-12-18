@@ -221,6 +221,27 @@ namespace SabberStoneCore.Model.Zones
 			CheckParity(newEntity.Cost);
 		}
 
+		/// <summary>抽世界的静默重排（Actions/HiddenZoneRules.Install 专用）：entityOrder[i] 是装完之后
+		/// 坐在第 i 位的那张现在所在的下标。不发 ZONE/POSITION 事件、不重开 DECK 触发器、不改 OrderOfPlay。</summary>
+		internal void ReorderSilently(IReadOnlyList<int> entityOrder)
+		{
+			int n = _count;
+			if (entityOrder == null) return;
+			if (entityOrder.Count != n)
+				throw new InvalidOperationException($"ReorderSilently: {entityOrder.Count} entries against {n} deck cards.");
+			IPlayable[] current = new IPlayable[n];
+			Array.Copy(_entities, current, n);
+			var seen = new bool[n];
+			for (int i = 0; i < n; i++)
+			{
+				int index = entityOrder[i];
+				if (index < 0 || index >= n || seen[index])
+					throw new InvalidOperationException($"ReorderSilently: not a permutation (entry {i} points at {index}).");
+				seen[index] = true;
+				_entities[i] = current[index];
+			}
+		}
+
 		private void CheckParity(int cost)
 		{
 			if (!NoEvenCostCards && !NoOddCostCards) return;

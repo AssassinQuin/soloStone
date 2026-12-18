@@ -225,6 +225,8 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				for (; i < result.Length && !controller.HandZone.IsFull; i++)
 				{
 					IPlayable entity = Entity.FromCard(in controller, result[i]);
+					// 世界抽样：发现的牌带来路（Discover，P1 = 发现的来源卡），搜索按引擎的真实发现池重抽。
+					HiddenZoneRules.SetProvenance(entity, new Provenance(ProvenanceKind.Discover, source?.Card?.AssetId ?? 0));
 					if (_discoverType == DiscoverType.OP_DECK || _discoverType == DiscoverType.OP_DECK_MINION)
 						PayloadRules.MarkCopy(controller.Opponent, entity);
 					entity[GameTag.DISPLAYED_CREATOR] = source.Id;
@@ -244,6 +246,10 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			while (semanticChoice.NextChoice != null) semanticChoice = semanticChoice.NextChoice;
 			if (_discoverType == DiscoverType.OP_DECK || _discoverType == DiscoverType.OP_DECK_MINION)
 				foreach (int offer in semanticChoice.Choices) PayloadRules.MarkCopy(controller.Opponent, game.IdEntityDic[offer]);
+			// 世界抽样：三张候选也带来路——选中的那张走进手牌时身份跟着实体走。
+			foreach (int offer in semanticChoice.Choices)
+				HiddenZoneRules.SetProvenance(game.IdEntityDic[offer],
+					new Provenance(ProvenanceKind.Discover, source?.Card?.AssetId ?? 0));
 			if (IsDiscover) game.Facts.MarkDiscover(semanticChoice);
 			semanticChoice.HistoryOptionResolution = _discoverType == DiscoverType.BRANCHING_PATHS
 				|| _discoverType == DiscoverType.ELEMENTAL_INVOCATION;

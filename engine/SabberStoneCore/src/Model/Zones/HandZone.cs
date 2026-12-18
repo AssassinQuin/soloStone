@@ -245,6 +245,30 @@ namespace SabberStoneCore.Model.Zones
             first.ZonePosition = secondPosition; second.ZonePosition = firstPosition;
         }
 
+		// 抽世界的静默重排（HiddenZoneRules.Install）：只换区里的次序和位置号，不发事件、不重开触发器、
+		// 不改 OrderOfPlay——和 DeckZone/SecretZone 的同名帮手一条路（spec 2026-12-18 §3：身份标记在的
+		// 手牌，被偷方不知道它在第几张，槽位随机）。
+		internal void ReorderSilently(IReadOnlyList<int> entityOrder)
+		{
+			int n = _count;
+			if (entityOrder == null) return;
+			if (entityOrder.Count != n)
+				throw new InvalidOperationException($"ReorderSilently: {entityOrder.Count} entries against {n} hand cards.");
+			IPlayable[] current = new IPlayable[n];
+			Array.Copy(_entities, current, n);
+			var seen = new bool[n];
+			for (int i = 0; i < n; i++)
+			{
+				int index = entityOrder[i];
+				if (index < 0 || index >= n || seen[index])
+					throw new InvalidOperationException($"ReorderSilently: not a permutation (entry {i} points at {index}).");
+				seen[index] = true;
+				IPlayable playable = current[index];
+				_entities[i] = playable;
+				playable.ZonePosition = i;
+			}
+		}
+
 		public HandZone Clone(Controller c)
 		{
 			return new HandZone(c, this);

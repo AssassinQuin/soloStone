@@ -53,14 +53,24 @@ public static class Archetypes
         public readonly int Size;
         public readonly int MaxCopies;
         public readonly IReadOnlyDictionary<string, int> Counts;
+        /// <summary>统计文件里这副牌表的局数（versions 里的 games）：世界抽样按局数占比抽一套（设计第 2 节）。</summary>
+        public readonly int Games;
 
-        public VersionList(int archIndex, int size, int maxCopies, IReadOnlyDictionary<string, int> counts)
+        public VersionList(int archIndex, int size, int maxCopies, IReadOnlyDictionary<string, int> counts, int games)
         {
             ArchIndex = archIndex;
             Size = size;
             MaxCopies = maxCopies;
             Counts = counts;
+            Games = games;
         }
+    }
+
+    /// <summary>一副版本牌表的公开视图：多重集（卡牌 ID、张数）和局数权重。世界抽样（WorldSampler）用。</summary>
+    public sealed class VersionListInfo
+    {
+        public IReadOnlyList<(string Id, int Count)> Cards;
+        public int Games;
     }
 
     private static IReadOnlyList<Entry> _table = Array.Empty<Entry>();
@@ -94,6 +104,26 @@ public static class Archetypes
     }
 
     /// <summary>
+    /// 一个原型的全部版本牌表（<see cref="Table"/> 的序号），装载的次序。空 = 该原型没有版本牌表（没装载、
+    /// 序号出界同样给空）。每副给多重集（卡牌 ID、张数）和局数（统计文件 versions 里的 games）：
+    /// 世界抽样（WorldSampler）按局数占比抽一套、按对方公开的牌排除（搜索抽世界的设计第 2 节）。
+    /// </summary>
+    public static IReadOnlyList<VersionListInfo> VersionLists(int archetypeIndex)
+    {
+        List<VersionListInfo> found = null;
+        if (archetypeIndex >= 0 && archetypeIndex < _table.Count)
+            foreach (VersionList version in _versions)
+                if (version.ArchIndex == archetypeIndex)
+                    (found ??= new List<VersionListInfo>()).Add(new VersionListInfo
+                    {
+                        Cards = version.Counts.Select(pair => (Id: pair.Key, Count: pair.Value)).ToList(),
+                        Games = version.Games,
+                    });
+        if (found == null) return Array.Empty<VersionListInfo>();
+        return found;
+    }
+
+    /// <summary>
     /// 从环境统计文件装载原型表。一个职业的原型多于 MaxCandidates 时抛出，不装载；版本牌表解不开也抛出，
     /// 同样不装载。装成功的同时把文件里带 code 的版本牌表算成多重集（<see cref="OwnDeck"/> 的原型匹配用），
     /// 并把每套主牌表画像的「单卡最多几张」补成版本牌表里见到的最多张数。
@@ -103,6 +133,9 @@ public static class Archetypes
         using var document = JsonDocument.Parse(File.ReadAllText(metaPath));
         var entries = new List<Entry>();
         var byClass = new Dictionary<string, List<Entry>>(StringComparer.Ordinal);
+        // 每副带 code 的版本牌表的局数（versions 里的 games，负数当 0），按文件里的次序收下来——
+        // 和下面 DeckList.AllFromMetaFile 的次序一一对上（都是原型按文件的次序、版本在原型里的次序）。
+        var gamesByDeck = new List<int>();
         foreach (var archetype in document.RootElement.GetProperty("archetypes").EnumerateArray())
         {
             string name = archetype.GetProperty("name").GetString() ?? "";
@@ -118,6 +151,11 @@ public static class Archetypes
             string key = Normalize(cardClass);
             if (!byClass.TryGetValue(key, out var list)) byClass[key] = list = new List<Entry>();
             list.Add(entry);
+            if (archetype.TryGetProperty("versions", out var versionRows))
+                foreach (var versionRow in versionRows.EnumerateArray())
+                    if (versionRow.TryGetProperty("code", out _))
+                        gamesByDeck.Add(versionRow.TryGetProperty("games", out var gamesRow)
+                            && gamesRow.ValueKind == JsonValueKind.Number ? Math.Max(0, gamesRow.GetInt32()) : 0);
         }
         foreach (var pair in byClass)
             if (pair.Value.Count > MaxCandidates)
@@ -127,13 +165,16 @@ public static class Archetypes
         for (int i = 0; i < entries.Count; i++) nameToIndex[entries[i].Name] = i;
         var versions = new List<VersionList>();
         var copiesByArchetype = new Dictionary<string, int>(StringComparer.Ordinal);
+        int deckIndex = 0;
         foreach (DeckList deck in DeckList.AllFromMetaFile(metaPath))
         {
+            int games = deckIndex < gamesByDeck.Count ? gamesByDeck[deckIndex] : 0;
+            deckIndex++;
             if (!nameToIndex.TryGetValue(deck.Archetype, out int arch)) continue;
             var counts = deck.Cards.GroupBy(card => card.Id, StringComparer.Ordinal)
                 .ToDictionary(group => group.Key, group => group.Count());
             int maxCopies = counts.Count == 0 ? 1 : counts.Values.Max();
-            versions.Add(new VersionList(arch, deck.Cards.Count, maxCopies, counts));
+            versions.Add(new VersionList(arch, deck.Cards.Count, maxCopies, counts, games));
             if (!copiesByArchetype.TryGetValue(deck.Archetype, out int seen) || maxCopies > seen)
                 copiesByArchetype[deck.Archetype] = maxCopies;
         }
