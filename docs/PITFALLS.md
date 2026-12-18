@@ -1344,7 +1344,8 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
   discard", Titan ability lists and target lists. The latter kinds list specific cards, so two copies of one card appear
   twice, by rule; only a pool Discover never repeats. A reader that printed every choice as 「发现」 had the owner reading
   two copies of 多米诺效应 in 液力压裂's bottom three as an engine fault. *Rule:* label a choice by the action that opened
-  it (the opener's card text says 发现, 检视 or 选择…弃掉), and judge duplicates on Discover offers only.
+  it (the opener's card text says 发现, 检视 or 选择…弃掉), and judge duplicates on Discover offers only. Owner ruling
+  2026-12-18: duplicates inside a Look-at (Fracking's bottom three) are legal — it shows the deck's actual cards.
 - **The numbers script kept its container output in memory**, against the owner's 2026-12-18 rule that everything run in
   docker leaves a log. Since 2026-12-18 `numbers.py` writes the proofs' and the gauge's whole output to
   `private/container-logs/numbers-<stamp>/` and prints the folder. Check: `test_numbers`.

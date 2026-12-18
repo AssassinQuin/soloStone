@@ -13,7 +13,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 卡表文本「战吼：将你的手牌和牌库底的牌交换。」n = 手牌和牌库张数较小的那个；换的实体不动复本：
     /// 牌库底 n 张进手牌（牌库最底那张落在手牌最右边），手牌左起 n 张落到牌库底
     /// （手牌最右那张落到牌库最底下），多出的手牌原位保留。牌库为空时一张也换不上来：手牌整手落到牌库底，
-    /// 什么也不换上来（负责人裁定，2026-12-18；此前是「什么都不做」，2026-12-18 改，卡同时转成
+    /// 什么也不换上来（负责人裁定，2026-12-18，与 Hearthstone Wiki 的 Sir Finley, Sea Guide 页一致——
+    /// 2026-12-18 读过原页，Notes：「If Sir Finley, Sea Guide is played with an empty deck, the hand will be placed
+    /// into the deck but no cards will be drawn, enabling a player to avoid Fatigue.」；同页补丁 27.0.0.181554：
+    /// 手牌进牌库按手牌里的位置顺序，不是进手顺序。此前引擎是「什么都不做」，2026-12-18 改，卡同时转成
     /// 一卡一文件的标准形式）。手牌为空时没有可换的牌，什么都不做。
     /// 走各区的 Remove/Add 正路：离开的区撤掉区专属触发，进来的区重新激活，
     /// 手牌费用光环（RefreshHandAuras）随进出重算，整次交换包在手牌的
