@@ -21,6 +21,8 @@ public sealed class GameResult
     public int Winner { get; init; }       // 1 或 2；平局或没打完是 0
     public bool Tied { get; init; }
     public bool Finished { get; init; }
+    /// <summary>抛了异常的局（Error 里是异常）；停摆的局 <see cref="Finished"/> 为假而它是假。</summary>
+    public bool Crashed { get; init; }
     public int Turns { get; init; }
     public int Actions { get; init; }
     public int Hero1Health { get; init; }
@@ -144,7 +146,7 @@ public static class Runner
 
     /// <summary>把一局已经开好的对局打完（proof 里先摆好场面再交给它）。</summary>
     public static GameResult Play(Game game, IPolicy policy1, IPolicy policy2, Action<Game, PlayerTask, int> afterStep = null, bool check = false,
-        Action<Game, PlayerTask, int, string> traced = null)
+        Action<Game, PlayerTask, int, string> traced = null, int maxActions = MaxActions)
     {
         int step = 0, turnStart = 0, turn = game.Turn;
         string stalled = null, lastAction = null, doing = null;
@@ -156,7 +158,7 @@ public static class Runner
             while (game.State != State.COMPLETE)
             {
                 if (game.Turn > MaxTurns) { stalled = $"turn {game.Turn} exceeds {MaxTurns}"; break; }
-                if (step >= MaxActions) { stalled = $"more than {MaxActions} actions; the last one was {lastAction}"; break; }
+                if (step >= maxActions) { stalled = $"more than {maxActions} actions; the last one was {lastAction}"; break; }
                 if (game.Turn != turn) { turn = game.Turn; turnStart = step; }
                 else if (step - turnStart > MaxActionsPerTurn) { stalled = $"turn {game.Turn} took more than {MaxActionsPerTurn} actions; the last one was {lastAction}"; break; }
 
@@ -197,6 +199,7 @@ public static class Runner
             try { waiting = Waiting(game); }
             catch { waiting = "（崩得太深，挂起状态读不出来）"; }
             return new GameResult {
+                Crashed = true,
                 Turns = game.Turn, Actions = step,
                 BlankCards = blanks, BlankPlays = blankPlays,
                 Error = $"{error.GetType().Name}: {error.Message} (turn {game.Turn}, action {step + 1}: {doing ?? "before the first action"})"

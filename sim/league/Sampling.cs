@@ -37,6 +37,12 @@ public sealed class SeatPolicies : IDisposable
     private readonly List<MctsPolicy> _mctsSeats = new();
     private readonly HashSet<string> _faultKindsSeen = new(StringComparer.Ordinal);
     private long _judged, _agree;
+    // 往后模拟的标签（--rollouts）：每个座位一个 labeler；_eligible/_labelGame 记一个座位这一局的合格决定序号（换一局清零）。
+    private readonly RolloutLabeler[] _labelers = new RolloutLabeler[2];
+    private readonly int[] _eligible = new int[2];
+    private readonly Game[] _labelGame = new Game[2];
+    private long _labelMs;
+    private bool _finished;
 
     /// <summary>这一轮见过的搜索内部故障种类数（去重后；明细在各座位的 <see cref="MctsPolicy.Faults"/> 上）。</summary>
     public int FaultKinds => _faultKindsSeen.Count;
@@ -51,7 +57,46 @@ public sealed class SeatPolicies : IDisposable
     /// <summary>0.6 探针：老师判票的（判过的，同票的）可搜索决定数；不记样本而配了 --labeler 的 mcts 座位才累计。</summary>
     public (long Judged, long Agree) Agreement => (_judged, _agree);
 
+    /// <summary>两个座位的录音策略合计：往后模拟标签花的毫秒。</summary>
+    public long LabelMs => _recorders.Sum(recorder => recorder?.LabelMs ?? 0L);
+
+    /// <summary>两个座位的录音策略合计：标过标签的决定数。</summary>
+    public int Labelled => _recorders.Sum(recorder => recorder?.Labelled ?? 0);
+
+    /// <summary>两个座位的录音策略合计：作废的标签数（决定没打完、局面没法往后模拟之类的）。</summary>
+    public int LabelsVoid => _recorders.Sum(recorder => recorder?.LabelsVoid ?? 0);
+
+    /// <summary>两个 labeler 合计的往后模拟读数：模拟局数、崩了的、没打完的，和第一条崩了的摘要（没有是 null）。</summary>
+    public (long Rollouts, long Crashed, long Unfinished, string FirstCrash) Summary()
+    {
+        long rollouts = 0, crashed = 0, unfinished = 0;
+        string firstCrash = null;
+        foreach (RolloutLabeler labeler in _labelers)
+        {
+            if (labeler == null) continue;
+            rollouts += labeler.Rollouts;
+            crashed += labeler.Crashed;
+            unfinished += labeler.Unfinished;
+            firstCrash ??= labeler.FirstCrash;
+        }
+        return (rollouts, crashed, unfinished, firstCrash);
+    }
+
+    /// <summary>收尾：把采集时抛了的局数和整轮墙钟毫秒交给两个 writer 写文件尾（往后模拟花的毫秒扣掉，进尾的是打对局本身的耗时）。
+    /// Program 在汇总打完之后调；Dispose 时没调过就按 0 调一次。</summary>
+    public void Finish(int gamesCrashed, long totalMs)
+    {
+        if (_finished) return;
+        _finished = true;
+        foreach (RecordingPolicy recorder in _recorders) recorder?.Finish(gamesCrashed, totalMs - _labelMs);
+    }
+
     public string Description { get; }
+
+    /// <summary>往后模拟标签这一段说明（进样本文件头，汇总行也用）；没配 --rollouts 是空串。</summary>
+    public string RolloutDescription => _options.Rollouts > 0
+        ? $"; roll-forward labels by {_options.RolloutPolicy}, K {_options.Rollouts}, one decision in {_options.RolloutEvery}, step cap {_options.RolloutSteps}"
+        : "";
 
     private SeatPolicies(CommandLine options)
     {
@@ -70,13 +115,19 @@ public sealed class SeatPolicies : IDisposable
         for (int seat = 1; seat <= 2; seat++)
         {
             int number = seat;
-            var stream = new FileStream(Path.Combine(options.SamplesDir, $"{tag}-seat{number}.ls3"), FileMode.Create, FileAccess.Write);
-            seats._recorders[number - 1] = new RecordingPolicy(number, seats._acting[number - 1], new SampleWriter(stream, tag),
+            if (options.Rollouts > 0)
+                seats._labelers[number - 1] = new RolloutLabeler(options.RolloutPolicy, options.Rollouts, options.RolloutSteps, options.Settings);
+            var stream = new FileStream(Path.Combine(options.SamplesDir, $"{tag}-seat{number}.ls4"), FileMode.Create, FileAccess.Write);
+            seats._recorders[number - 1] = new RecordingPolicy(number, seats._acting[number - 1], new SampleWriter(stream, tag + "; " + seats.Description + seats.RolloutDescription),
                 (game, player, legal) => seats.Label(number, game, player, legal),
                 (game, player, task, stats) => seats.Watch(number, game, player, task, stats),
                 // 座位号就是 Controller.PlayerId（1、2）；Controller.Id 是实体的号（2、3），别拿它当座位。
                 (game, player) => (Archetypes.IndexOf(seats.DeckArchetype(player.PlayerId)),
-                    Archetypes.IndexOf(seats.DeckArchetype(3 - player.PlayerId))));
+                    Archetypes.IndexOf(seats.DeckArchetype(3 - player.PlayerId))),
+                // 文件尾带两个座位的牌表号；抽中的合格决定往后模拟出标签（五格，sim/league/RolloutLabels.cs）。
+                // _decks 按座位存（下标 0、1）：对手座位是 2 - number，不是 3 - number（那是上面 PlayerId 的算法）。
+                decks: (game, player) => (DeckId(seats._decks[number - 1]), DeckId(seats._decks[2 - number])),
+                rollout: options.Rollouts > 0 ? (game, player, decision) => seats.Rollout(number, game, player, decision) : null);
         }
         return seats;
     }
@@ -147,6 +198,21 @@ public sealed class SeatPolicies : IDisposable
     /// <summary>一个座位这一局的牌表的原型名（写样本时换原型词表里的序号；座位还没建过局时是 null）。</summary>
     internal string DeckArchetype(int seat) => _decks[seat - 1]?.Archetype;
 
+    /// <summary>文件尾里的牌表号：deck_id，没有 deck_id 的用牌表代码的键；座位还没建过局时是空串。</summary>
+    private static string DeckId(DeckList deck) => deck == null ? "" : string.IsNullOrEmpty(deck.Id) ? deck.Key : deck.Id;
+
+    // 抽中哪一个：一个座位的合格决定（不是换牌、轮到它出牌）从 0 数起，第 ordinal 个在 (ordinal + 种子) mod every == 0 时标。
+    // 加种子是为了让抽中的位置在一局里散开：只按序号取模的话，每局都是最前面那几个决定被标（每局的合格决定不到 every 个时尤其如此）。
+    private RolloutLabel Rollout(int seat, Game game, Controller player, int decision)
+    {
+        if (!ReferenceEquals(game, _labelGame[seat - 1])) { _labelGame[seat - 1] = game; _eligible[seat - 1] = 0; }
+        int ordinal = _eligible[seat - 1]++;
+        if ((ordinal + ((int)game.Seed & int.MaxValue)) % _options.RolloutEvery != 0) return null;
+        RolloutLabel label = _labelers[seat - 1].Label(game, player, decision);
+        _labelMs += label.Ms;
+        return label;
+    }
+
     private (PlayerTask Task, int Phase) Label(int seat, Game game, Controller player, IReadOnlyList<PlayerTask> legal)
     {
         if (_hasTeacher[seat - 1])
@@ -166,6 +232,7 @@ public sealed class SeatPolicies : IDisposable
 
     public void Dispose()
     {
+        Finish(0, 0);
         foreach (RecordingPolicy recorder in _recorders) recorder?.Dispose();
     }
 
@@ -192,6 +259,12 @@ public sealed class SeatPolicies : IDisposable
         {
             int number = ++_count;
             int turn = game.Turn;
+            // 选择类决定（发现、恩佐斯的技能和目标……）把全部候选记一行（负责人 2026-12-18：发现哪些卡、关联操纵全部都要给出）；
+            // 在里面那个策略挑之前记，候选这时还挂在 Choice 上。换牌不算（它的「留」清单在决定行里）。
+            GameLog offerLog = _owner.Log;
+            if (offerLog != null && player.Choice != null && player.Choice.ChoiceType != ChoiceType.MULLIGAN)
+                offerLog.Raw("#   offer: " + string.Join("/", player.Choice.Choices
+                    .Select(id => game.IdEntityDic.TryGetValue(id, out var offered) ? offered.Card.Id : id.ToString())));
             PlayerTask task = _inner.Choose(game, player, legal);
             GameLog log = _owner.Log;
             if (log == null) return task;

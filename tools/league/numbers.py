@@ -6,17 +6,21 @@
 
 proof 和量具在容器里跑 (tools/league/container.sh --fast, Linux 卷)。每样一行, 五样都取到了再给一行照 tracker 的写法。
 哪一样取不到数字就不编: 报出那段输出的最后几行, 退出码 1。
+进容器的那两步把整份输出落到 private/container-logs/numbers-<时刻>/ (负责人 2026-12-18: docker 里跑的所有内容都要有日志)。
 """
 import argparse
 import os
 import re
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FACTS = ROOT / "facts" / "league" / "wild.json"
 META = "data/league/wild-meta-2026-12.json"
+# 进容器的步 (proof、量具) 的整份输出落在这里, 一次运行一个目录; private/ 不提交。
+RUN_LOGS = ROOT / "private" / "container-logs" / ("numbers-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
 PROOF_COMMAND = "dotnet run -c Release --project tests/league/LeagueProof.csproj 2>&1"
 GAUGE_COMMAND = ("dotnet run -c Release --project tools/league/coverage/cardcov.csproj -- "
                  + META + " /tmp/numbers-cards.tsv /tmp/numbers-decks.tsv 2>&1")
@@ -82,8 +86,12 @@ def parse_gauge(text):
             "arch": int(arch.group(1)), "arch_total": int(arch.group(2))}
 
 
-def _run(command):
-    return subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+def _run(command, label=None):
+    out = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if label and any("container.sh" in part for part in command):
+        RUN_LOGS.mkdir(parents=True, exist_ok=True)
+        (RUN_LOGS / (label.replace(" ", "-") + ".log")).write_text(out.stdout + out.stderr, encoding="utf-8")
+    return out
 
 
 def main(argv=None):
@@ -99,7 +107,7 @@ def main(argv=None):
 
     if not args.no_container:
         def step(label, command, parse):
-            out = _run(command)
+            out = _run(command, label)
             try:
                 got[label] = parse(out.stdout + out.stderr)
                 print(f"{label}\t{got[label]}")
@@ -121,6 +129,8 @@ def main(argv=None):
 
     for line in bad:
         print("---\n" + line)
+    if RUN_LOGS.is_dir():
+        print(f"container logs\t{RUN_LOGS.relative_to(ROOT).as_posix()}")
     if bad:
         return 1
     g = got.get("gauge")

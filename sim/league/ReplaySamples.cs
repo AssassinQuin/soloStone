@@ -5,9 +5,9 @@ using SabberStoneCore.Tasks.PlayerTasks;
 
 namespace LeagueSim;
 
-// 重放记录 → 样本文件（solostone-samples/3）。负责人真实对局的记录（solostone-replay/1，replay_from_log.py
+// 重放记录 → 样本文件（solostone-samples/4）。负责人真实对局的记录（solostone-replay/1，replay_from_log.py
 // 从 Power.log 转出来的，或引擎自己录的）走 ReplayPlayer 的重放——局面逐步照记录校齐，每个决定（换牌、
-// 打出、攻击、英雄技能、回合结束、选择）在动作执行前取观察和答案，写成两个座位的 .ls3。
+// 打出、攻击、英雄技能、回合结束、选择）在动作执行前取观察和答案，写成两个座位的 .ls4。
 // 文件的 tag 带 owner-replay：evaluate 读到这个 tag 就把它的吻合率作为「负责人吻合率」一行报出来。
 // 重放走「接着比」模式：做不了的决定不写样本，按数和原因报出来（不静默）。
 // 答案的写法和 RecordingPolicy 一致：普通决定是合法清单的下标，换牌是「留」的位掩码；阶段 1（换牌）、3（普通）。
@@ -16,6 +16,8 @@ namespace LeagueSim;
 // （日志写的记录就没有）传 null，观察自己从可见段现算（Archetypes.ProfileOf），Notes 里按方说明。
 // 动作不再是状态行：动作块由 writer 从观察的动作张量（ActionCount/ActionCard/ActionCard2/ActionNum）写，
 // 这里只把观察递过去；跳过的口径也和 RecordingPolicy 一致（答案指到被截掉的动作行才跳，截断本身是诊断）。
+// 第 6 步的往后模拟标签、终局痕迹不在这里采：重演不做往后模拟（rollouts 是 0）、痕迹不算（0 对）；记录里没有
+// 牌表号（空串）；种子和先手照记录写（Source.Game、FirstPlayer）。文件尾照写：全 0。
 public static class ReplaySamples
 {
     public sealed class Result
@@ -102,8 +104,11 @@ public static class ReplaySamples
         for (int seat = 0; seat < 2; seat++)
         {
             writers[seat].End(finished, winner, turns, steps[seat], new int[SampleWriter.Stats],
-                seat == 0 ? arch1 : arch2, seat == 0 ? arch2 : arch1);
-            files[seat] = Path.Combine(outDir, $"{baseName}-seat{seat + 1}.ls3");
+                seat == 0 ? arch1 : arch2, seat == 0 ? arch2 : arch1,
+                seed: record.Source?.Game ?? 0, first: record.FirstPlayer);
+            // 重演转换不做往后模拟：文件尾照写一份全 0 的（读得出，读数不可信）。
+            writers[seat].Finish(new SampleRunSummary());
+            files[seat] = Path.Combine(outDir, $"{baseName}-seat{seat + 1}.ls4");
             File.WriteAllBytes(files[seat], streams[seat].ToArray());
         }
         result.Files = files;

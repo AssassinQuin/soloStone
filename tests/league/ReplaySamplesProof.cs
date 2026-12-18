@@ -6,7 +6,7 @@ using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
 // 重放记录 → 样本（sim/league/ReplaySamples.cs）：负责人真实对局的记录走重放器，在每个决定上取观察和答案，
-// 写成 solostone-samples/3 的样本文件。钉住：同一种子的镜像局，重放转换出的样本和 RecordingPolicy 直接记的
+// 写成 solostone-samples/4 的样本文件。钉住：同一种子的镜像局，重放转换出的样本和 RecordingPolicy 直接记的
 // 样本逐决定一致（局面状态行、动作块、答案、阶段、换牌掩码、原型对、结果头；换牌的决定不带动作块）；每局块
 // 的我的画像是记录内嵌牌表的画像（Archetypes.Profile，设计第 2 节），原型对不上时画像仍按记录的牌表算；
 // 记录没带牌表时转换照走、画像传 null（观察自己从可见段算），并按方报出来；做不了的决定按数报，不静默。
@@ -36,11 +36,17 @@ internal static class ReplaySamplesProof
                 + $" skipped ({converted.Skipped} vs {directSkipped};" + string.Join(" | ", converted.Notes) + ")");
             for (int seat = 0; seat < 2; seat++)
             {
-                Check(converted.Files[seat].EndsWith(".ls3"),
-                    $"seed {seed}, seat {seat + 1}: the file is .ls3 ({Path.GetFileName(converted.Files[seat])})");
+                Check(converted.Files[seat].EndsWith(".ls4"),
+                    $"seed {seed}, seat {seat + 1}: the file is .ls4 ({Path.GetFileName(converted.Files[seat])})");
                 SampleSet mine = Read(direct[seat]);
                 SampleSet theirs = Read(File.ReadAllBytes(converted.Files[seat]));
                 Check(theirs.Games.Count == 1, $"seed {seed}, seat {seat + 1}: one game block ({theirs.Games.Count})");
+                Check(theirs.GamesCrashed == 0, $"seed {seed}, seat {seat + 1}: no game crashed while converting ({theirs.GamesCrashed})");
+                Check(theirs.Games[0].Seed == record.Source.Game && theirs.Games[0].First == record.FirstPlayer,
+                    $"seed {seed}, seat {seat + 1}: the block carries the record's game seed ({record.Source.Game}) and first player ({record.FirstPlayer})");
+                Check(theirs.Games[0].MineDeck == "" && theirs.Games[0].TheirDeck == "",
+                    $"seed {seed}, seat {seat + 1}: the record carries no deck ids, the block's are empty");
+                Check(theirs.Games[0].Trace.Length == 0, $"seed {seed}, seat {seat + 1}: the record carries no play trace");
                 Check(mine.Games.Count == 1 && mine.Games[0].Decisions.Count == theirs.Games[0].Decisions.Count,
                     $"seed {seed}, seat {seat + 1}: {mine.Games[0].Decisions.Count} decisions recorded both ways ({theirs.Games[0].Decisions.Count} converted)");
                 if (mine.Games.Count != 1 || theirs.Games.Count != 1
@@ -76,6 +82,8 @@ internal static class ReplaySamplesProof
                     Check(want.ActionCard.SequenceEqual(got.ActionCard) && want.ActionCard2.SequenceEqual(got.ActionCard2)
                         && want.ActionNum.SequenceEqual(got.ActionNum),
                         $"seed {seed}, seat {seat + 1}, decision {d}: the action block differs ({want.Actions} action rows)");
+                    Check(got.Rollouts == 0 && !got.Labelled,
+                        $"seed {seed}, seat {seat + 1}, decision {d}: a converted decision carries no roll-forward label (rollouts {got.Rollouts})");
                     if (got.Mulligan)
                         Check(got.Actions == 0 && got.ActionCard.Length == 0 && got.ActionCard2.Length == 0 && got.ActionNum.Length == 0,
                             $"seed {seed}, seat {seat + 1}, decision {d}: a mulligan decision carries no action rows");
@@ -98,6 +106,10 @@ internal static class ReplaySamplesProof
             SampleSet theirs = Read(File.ReadAllBytes(oddResult.Files[seat]));
             Check(theirs.Games.Count == 1 && theirs.Games[0].MineArch == -1 && theirs.Games[0].TheirArch == -1,
                 $"odd deck, seat {seat + 1}: the block's archetype pair is -1 (got {theirs.Games[0].MineArch}/{theirs.Games[0].TheirArch})");
+            Check(theirs.Games[0].Seed == oddRecord.Source.Game && theirs.Games[0].First == oddRecord.FirstPlayer
+                && theirs.Games[0].MineDeck == "" && theirs.Games[0].TheirDeck == "" && theirs.Games[0].Trace.Length == 0
+                && theirs.Games[0].Decisions.All(decision => decision.Rollouts == 0) && theirs.GamesCrashed == 0,
+                $"odd deck, seat {seat + 1}: the block carries the record's seed and first player and no deck ids, trace or rollouts");
             Check(theirs.Games[0].MineProfile != null
                 && theirs.Games[0].MineProfile.SequenceEqual(Archetypes.Profile(oddRecord.DeckOf(seat + 1).Cards)),
                 $"odd deck, seat {seat + 1}: the profile is still the record's embedded deck list's profile");
@@ -118,10 +130,14 @@ internal static class ReplaySamplesProof
             SampleSet theirs = Read(File.ReadAllBytes(bare.Files[seat]));
             Check(theirs.Games.Count == 1 && theirs.Games[0].MineArch == -1 && theirs.Games[0].TheirArch == -1,
                 $"bare record, seat {seat + 1}: the block's archetype pair is -1");
+            Check(theirs.Games[0].Seed == mirrorRecord.Source.Game && theirs.Games[0].First == mirrorRecord.FirstPlayer
+                && theirs.Games[0].MineDeck == "" && theirs.Games[0].TheirDeck == "" && theirs.Games[0].Trace.Length == 0
+                && theirs.Games[0].Decisions.All(decision => decision.Rollouts == 0) && theirs.GamesCrashed == 0,
+                $"bare record, seat {seat + 1}: the block still carries the record's seed and first player and no deck ids, trace or rollouts");
         }
 
         Check(Archetypes.Table.Count > 0, "the archetype table is loaded");
-        Console.WriteLine("PASS league replay samples: a replay record converts to format-3 samples that match the"
+        Console.WriteLine("PASS league replay samples: a replay record converts to format-4 samples that match the"
             + " RecordingPolicy's own files decision by decision (state rows, action blocks, labels, phases, the"
             + " mulligan mask, the archetype pair and the result header); the game block's profile is the record's"
             + " embedded deck list's profile, still that when no archetype matches, and a record without deck lists"

@@ -1,8 +1,10 @@
 """numbers(tools/league/numbers.py): 从各段输出里取数字; 取不到就报错, 不猜。"""
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
@@ -78,6 +80,20 @@ class Gauge(LeagueCase):
 class Commands(LeagueCase):
     def test_the_container_is_called_in_fast_mode(self):
         self.assertEqual(numbers.container()[1:], ["tools/league/container.sh", "--fast"])
+
+    def test_a_container_step_leaves_its_whole_output_in_a_log(self):
+        # 负责人 2026-12-18: docker 里跑的所有内容都要有日志; 不进容器的步不写。
+        class Done:
+            stdout, stderr, returncode = "PASS 234 league proofs\n", "", 0
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(numbers, "RUN_LOGS", Path(tmp) / "numbers-test"), \
+                mock.patch.object(numbers.subprocess, "run", return_value=Done()):
+            numbers._run(numbers.container() + [numbers.PROOF_COMMAND], "league proofs")
+            numbers._run([sys.executable, "-c", "pass"], "tool tests")
+            folder = Path(tmp) / "numbers-test"
+            self.assertEqual((folder / "league-proofs.log").read_text(encoding="utf-8"), "PASS 234 league proofs\n")
+            self.assertEqual([p.name for p in folder.iterdir()], ["league-proofs.log"])
 
     @unittest.skipUnless(os.name == "nt", "only Windows has a second bash in PATH")
     def test_on_windows_it_is_git_s_bash_not_the_wsl_one(self):

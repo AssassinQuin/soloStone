@@ -10,6 +10,11 @@ using SabberStoneCore.Model;
 //       [--record-dir DIR] [--replay FILE ...] [--replay-dir DIR] [--replay-report FILE] [--replay-continue] [--cards FILE]
 //       [--first 1|2] [--matrix ID,ID,... --vs ID --shard I/N --out FILE --trace-dir DIR --trace-games N]
 //       [--as-deck ID --as-policy NAME] [--labeler NAME] [--samples-dir DIR [--sample-seats 1|2|deck|both]] [--model FILE] [--temperature T]
+//       [--deck @原型名] [--opponent @原型名] [--rollouts K --rollout-policy NAME [--rollout-every N] [--rollout-steps CAP]]
+// --deck / --opponent 点了 "@原型名"（如 @Boarlock）：每局每个座位从这个原型的版本牌表里按局数占比各抽一副，种子定。
+// --rollouts：每个抽中的决定往后模拟 K 局（克隆当前局面，两边用 --rollout-policy 打到结束或 --rollout-steps），记终结 / 威胁 /
+//     都不是 / 崩了 / 没打完五格进样本（sim/league/RolloutLabels.cs）；只标轮到这个座位出牌的普通决定，每 --rollout-every 个抽 1 个。
+//     往后模拟的策略只能是线策略（贪心、随机、网络都不参与）；汇总行报标注耗时和打局耗时的比，并给出守住「不超过打局耗时」的 --rollout-every。
 // 策略的名字：greedy、random、line-boarlock（野猪术的线策略，当老师）、neural（要 --model）、mcts（要 --model，可选 --mcts-simulations、--mcts-wave N）。
 // --mcts-wave：mcts 一波攒多少个叶子交一次评估（默认 32；1 = 逐叶）。GPU 要两个环境变量：SOLOSTONE_GPU=1（容器拿得到显卡）、
 // SOLOSTONE_ORT_DEVICE=cuda（评估器挂 CUDA）；汇总行分段 clone / tree / eval / world 和「ms per decision」就是计时对照的读数。
@@ -76,8 +81,12 @@ if (options.RecordDir == null && (options.Replays.Count != 0 || options.ReplayDi
 if (options.SamplesFromReplay != null)
     return SamplesFromReplay(options);
 
-var deck1 = DeckList.FromMetaFile(meta, options.Deck);
-var deck2 = options.Opponent == options.Deck ? deck1 : DeckList.FromMetaFile(meta, options.Opponent);
+// 「@原型名」：每局每个座位从这个原型的版本牌表里按局数占比各抽一副（种子定，两个座位各抽各的）；--describe 用整轮的种子解一次。
+bool versions = options.Deck.StartsWith('@') || options.Opponent.StartsWith('@');
+var deck1 = versions ? DeckList.Resolve(meta, options.Deck, options.Seed, 1) : DeckList.FromMetaFile(meta, options.Deck);
+var deck2 = versions
+    ? DeckList.Resolve(meta, options.Opponent, options.Seed, 2)
+    : options.Opponent == options.Deck ? deck1 : DeckList.FromMetaFile(meta, options.Opponent);
 if (options.Describe)
 {
     Console.WriteLine(Describe(deck1));
@@ -92,6 +101,12 @@ var clock = Stopwatch.StartNew();
 for (int game = 1; game <= options.Games; game++)
 {
     int seed = options.Seed + game - 1;
+    if (versions)
+    {
+        // 按原型抽：这一局两个座位各抽各的版本牌表（同一种子抽到同一副）。
+        deck1 = DeckList.Resolve(meta, options.Deck, seed, 1);
+        deck2 = DeckList.Resolve(meta, options.Opponent, seed, 2);
+    }
     // 先手轮流来，内战才公平。
     var spec = new GameSpec(deck1, deck2, seed, game % 2 == 1 ? options.First : 3 - options.First);
     if (options.RecordDir != null) spec = spec with { Shuffled = false };
@@ -137,7 +152,8 @@ for (int game = 1; game <= options.Games; game++)
                 + $" / clone {seats.MctsSeats.Sum(m => m.CloneFailures)} / eval {seats.MctsSeats.Sum(m => m.EvalFailures)}"
                 + $" / act {seats.MctsSeats.Sum(m => m.ActRejects)} / root {seats.MctsSeats.Sum(m => m.RootEvalFailedSlots)})"
                 + $", internal faults {seats.MctsSeats.Sum(m => m.InternalFaults)}, residual kept {seats.MctsSeats.Sum(m => m.ResidualKept)}"
-                + $", keep short {seats.MctsSeats.Sum(m => m.KeepShort)}"));
+                + $", keep short {seats.MctsSeats.Sum(m => m.KeepShort)}")
+            + (options.Rollouts > 0 ? $", labelled {seats.Labelled}" : ""));
 }
 clock.Stop();
 
@@ -147,11 +163,16 @@ if (options.RecordDir != null)
         + $" seeds {options.Seed}..{options.Seed + results.Count - 1}, first player alternates, decks unshuffled"
         + $" (time {clock.Elapsed.TotalSeconds:F1} s)");
     Console.WriteLine(BlankSummary(results.Sum(r => r.BlankPlays), results.SelectMany(r => r.BlankCards)));
+    seats.Finish(results.Count(r => r.Crashed), clock.ElapsedMilliseconds);
     return results.All(r => r.Finished) ? 0 : 1;
 }
 
 var finished = results.Where(r => r.Finished).ToList();
-Console.WriteLine($"decks: {deck1.Name} ({deck1.Id}) vs {deck2.Name} ({deck2.Id})");
+// 按原型抽的一侧报原型名和抽法；单副照旧报名字和 deck_id（按原型抽时 deck1/deck2 是最后一局抽到的那副，不报它们）。
+static string DeckLabel(DeckList deck, string name) => name.StartsWith('@')
+    ? $"versions of {name[1..]} drawn by games ({name})"
+    : $"{deck.Name} ({deck.Id})";
+Console.WriteLine($"decks: {DeckLabel(deck1, options.Deck)} vs {DeckLabel(deck2, options.Opponent)}");
 Console.WriteLine($"policies: {seats.Description}; games {results.Count}, seeds {options.Seed}..{options.Seed + results.Count - 1}, first player alternates");
 Console.WriteLine($"finished {finished.Count} of {results.Count}; player 1 won {finished.Count(r => r.Winner == 1)}, player 2 won {finished.Count(r => r.Winner == 2)},"
     + $" tied {finished.Count(r => r.Tied)}");
@@ -201,11 +222,25 @@ if (seats.MctsSeats.Count != 0)
         Console.WriteLine($"at this rate 1,000 games ≈ {clock.Elapsed.TotalMilliseconds / results.Count * 1000 / 60000:F1} min"
             + $" (based on {results.Count} games, {results.Count - finished.Count} unfinished)");
 }
+if (options.Rollouts > 0)
+{
+    var labels = seats.Summary();
+    double labelMs = seats.LabelMs;   // 标注的毫秒在座位合计上（Summary 的四元组只带往后模拟的局数和两条故障读数）
+    double gameMs = Math.Max(1, clock.Elapsed.TotalMilliseconds - labelMs);
+    Console.WriteLine($"rollout labels: {options.RolloutPolicy}, K {options.Rollouts}, one decision in {options.RolloutEvery}, step cap {options.RolloutSteps};"
+        + $" {seats.Labelled} decisions labelled, {seats.LabelsVoid} void; rollouts {labels.Rollouts} (crashed {labels.Crashed}, unfinished {labels.Unfinished});"
+        + $" labels {labelMs / 1000.0:F1} s, games {gameMs / 1000.0:F1} s ({labelMs / gameMs:F2}x);"
+        + $" at this rate --rollout-every {Math.Max(1, (int)Math.Ceiling(options.RolloutEvery * labelMs / gameMs))} keeps labels at 1.0x the games");
+    if (labels.FirstCrash != null) Console.WriteLine("rollout crash (first): " + labels.FirstCrash);
+}
+Console.WriteLine($"sampling: {results.Count(r => r.Crashed)} game(s) threw, {results.Count(r => !r.Finished && !r.Crashed)} stalled");
 if (seats.Agreement.Judged != 0)
     Console.WriteLine($"teacher agreement: {options.Labeler} picked the same action in {seats.Agreement.Agree} of {seats.Agreement.Judged}"
         + $" searchable decisions ({100.0 * seats.Agreement.Agree / seats.Agreement.Judged:F1}%)");
 foreach (var stalled in results.Where(r => !r.Finished).Take(5))
     Console.WriteLine("NOT FINISHED: " + stalled.Error);
+// 文件尾（终局痕迹、往后模拟的读数）：汇总打完再落，任何一条 return 之前都过这里；Dispose 没见人调过就按 0 补一次。
+seats.Finish(results.Count(r => r.Crashed), clock.ElapsedMilliseconds);
 return finished.Count == results.Count ? 0 : 1;
 
 // --dump-model：网络策略（--model）打 --games 局，把一号位前 --dump-decisions 个决定的输入（编好的行）和模型的输出

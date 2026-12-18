@@ -1,4 +1,4 @@
-"""训练器(tools/league/train)：格式 3 的样本文件读回来是不是写出去的那样、一批决定怎么摆（状态行、动作块、卡组画像）、
+"""训练器(tools/league/train)：格式 4 的样本文件读回来是不是写出去的那样、一批决定怎么摆（状态行、动作块、卡组画像）、
 损失、检查点按卡牌 ID 和原型名对齐、导出的 ONNX（词表在元数据里）和对拍。
 torch 和 onnxruntime 只在训练用的虚拟环境里，系统 Python 没有它们：没有就整组跳过。"""
 import inspect
@@ -47,11 +47,13 @@ ARCH = dict(names=["Arch A", "Arch B", "Arch C"], classes=["Warlock", "Warlock",
 FIXED_KINDS_ROW = [0, 14, 15, 1, 2, 3, 4, 5, 6, 16] + [12] * 8        # 固定 18 行的种类，照 Observation.Kind 的摆法
 
 
-def write_samples(path, vocab, tag, games, arch=None):
-    """照 solostone-samples/3 写一份小文件。arch 是原型词表（names/classes/shares/profiles，不给了空表）。
-    每一局：winner、finished、turns、steps、mine_arch、their_arch、我的画像（52 个 short）、stats、decisions；
-    一个决定接一个决定：头（各段几行）、状态行块（行数 int，行的四列）、动作块（行数 int，行的四列）；
-    答案是 -2 的决定尾巴上还有访问次数。"""
+def write_samples(path, vocab, tag, games, arch=None, run=None):
+    """照 solostone-samples/4 写一份小文件。arch 是原型词表（names/classes/shares/profiles，不给了空表）；
+    run 是文件尾，缺的数里 games_unfinished 数 finished == 0 的局、decisions 数全部局的决定数，其余全 0。
+    每一局：winner、finished、turns、steps、mine_arch、their_arch、我的画像（52 个 short）、stats、seed、first、
+    两个牌表号、终局痕迹、decisions；一个决定接一个决定：头（各段几行加往后模拟的局数）、状态行块（行数 int，
+    行的四列）、动作块（行数 int，行的三列）；尾巴次序固定：答案是 -2 的决定先有访问次数，roll_k > 0 的决定
+    再有四个 int（终结、威胁、崩了、没打完）。最后是文件尾。"""
     out = bytearray(S.MAGIC)
     out += struct.pack("<ii", S.WIDTH, len(vocab))
     for name in vocab:
@@ -74,13 +76,22 @@ def write_samples(path, vocab, tag, games, arch=None):
         out += struct.pack("<ii", game.get("mine_arch", -1), game.get("their_arch", -1))
         out += struct.pack(f"<{S.PROFILE_LEN}h", *game.get("mine_profile", [0] * S.PROFILE_LEN))
         out += struct.pack("<8i", *game["stats"])
+        out += struct.pack("<ii", game.get("seed", 0), game.get("first", 0))
+        for deck_id in (game.get("mine_deck", ""), game.get("their_deck", "")):
+            raw = deck_id.encode("utf-8")
+            out += bytes([len(raw)]) + raw              # 牌表号不到 128 字节：一个字节的长度加 UTF-8
+        trace = game.get("trace", [])
+        out += struct.pack("<i", len(trace))
+        for card, copies in trace:
+            out += struct.pack("<ii", card, copies)
         out += struct.pack("<i", len(game["decisions"]))
         for index, d in enumerate(game["decisions"]):
             hand, mine, theirs, counts, actions = (d[key] for key in ("hand", "mine", "theirs", "counts", "actions"))
+            roll_k = d.get("roll_k", sum(d.get("roll", ())))
             assert len(d["rows"]) == S.FIXED_ROWS + S.ACTIVATION_ROWS + hand + mine + theirs + counts
             assert len(d["arows"]) == actions
-            out += struct.pack("<iiiiiifiiiii", index, d["seat"], d["turn"], d["kind"], d["label"], d["phase"], d["value"],
-                               hand, mine, theirs, counts, actions)
+            out += struct.pack("<iiiiiifiiiiii", index, d["seat"], d["turn"], d["kind"], d["label"], d["phase"], d["value"],
+                               hand, mine, theirs, counts, actions, roll_k)
             out += struct.pack("<i", len(d["rows"]))                 # 状态行块的行数
             for card, _ in d["rows"]:
                 out += struct.pack("<i", card)
@@ -100,12 +111,23 @@ def write_samples(path, vocab, tag, games, arch=None):
             if d["label"] == -2:
                 visits = d["visits"]
                 out += struct.pack("<i", len(visits)) + struct.pack(f"<{len(visits)}i", *visits)
+            if roll_k > 0:
+                out += struct.pack("<4i", *d["roll"])
+    run = run or {}
+    out += struct.pack("<8i", -1,
+                       run.get("games_unfinished", sum(1 for game in games if game["finished"] == 0)),
+                       run.get("games_crashed", 0),
+                       len(games),
+                       run.get("decisions", sum(len(game["decisions"]) for game in games)),
+                       run.get("rollouts", 0), run.get("rollout_crashed", 0), run.get("rollout_unfinished", 0))
+    out += struct.pack("<2q", run.get("game_ms", 0), run.get("label_ms", 0))
     path.write_bytes(out)
 
 
-def decision(seat, turn, kind, label, phase, seed, hand=3, mine=1, theirs=2, counts=4, actions=2, visits=None):
+def decision(seat, turn, kind, label, phase, seed, hand=3, mine=1, theirs=2, counts=4, actions=2, visits=None, roll=None):
     """一个决定：状态行 n = 18 固定 + 1 激活 + 手牌 + 我的随从 + 对方的随从 + 计数，动作单独 actions 行。
-    rows / arows 是 (卡, 第二张卡)；num / anum 是每行 16 个数；decks 每行一个原型序号（候选八行转着来，我的卡组行 0）。"""
+    rows / arows 是 (卡, 第二张卡)；num / anum 是每行 16 个数；decks 每行一个原型序号（候选八行转着来，我的卡组行 0）；
+    roll 是往后模拟的四个结果（终结、威胁、崩了、没打完），给了才进 dict。"""
     n = S.FIXED_ROWS + S.ACTIVATION_ROWS + hand + mine + theirs + counts
     rng = np.random.default_rng(seed)
     rows = rng.integers(-1, len(VOCAB), (n, 2))
@@ -114,11 +136,14 @@ def decision(seat, turn, kind, label, phase, seed, hand=3, mine=1, theirs=2, cou
     for j in range(8):
         decks[S.CANDIDATE_START + j] = j % len(ARCH["names"])
     decks[S.OWN_DECK_ROW] = 0
-    return dict(seat=seat, turn=turn, kind=kind, label=label, phase=phase, value=float("nan"), hand=hand, mine=mine,
+    made = dict(seat=seat, turn=turn, kind=kind, label=label, phase=phase, value=float("nan"), hand=hand, mine=mine,
                 theirs=theirs, counts=counts, actions=actions, visits=visits, decks=decks,
                 rows=[(int(a), int(b)) for a, b in rows], arows=[(int(a), int(b)) for a, b in arows],
                 num=rng.integers(-2, 16000, (n, S.WIDTH)).tolist(),
                 anum=rng.integers(-2, 16000, (actions, S.WIDTH)).tolist())
+    if roll is not None:
+        made["roll"] = roll
+    return made
 
 
 def two_games():
@@ -153,8 +178,11 @@ def hand_written_bytes(state_count=None, action_count=None):
     mine_profile_at = len(out)
     out += struct.pack(f"<{S.PROFILE_LEN}h", *range(S.PROFILE_LEN))          # 我的画像
     out += struct.pack("<8i", *range(8))                                     # 每局统计
+    out += struct.pack("<ii", 7, 1)                                          # 种子、先手
+    out += bytes([0]) + bytes([0])                                           # 两个牌表号：不知道，空串
+    out += struct.pack("<i", 0)                                              # 终局痕迹 0 对
     out += struct.pack("<i", 1)                                              # 一个决定
-    out += struct.pack("<iiiiiifiiiii", 0, 1, 4, 1, 1, 2, 0.5, hand, mine, theirs, counts, actions)
+    out += struct.pack("<iiiiiifiiiiii", 0, 1, 4, 1, 1, 2, 0.5, hand, mine, theirs, counts, actions, 0)
     state_count_at = len(out)
     out += struct.pack("<i", state_count if state_count is not None else rows)
     out += struct.pack(f"<{rows}i", *range(rows))                            # 状态行：卡
@@ -166,6 +194,8 @@ def hand_written_bytes(state_count=None, action_count=None):
     out += struct.pack(f"<{actions}i", *range(actions))                      # 动作行：卡、第二卡（没有原型列）、数
     out += struct.pack(f"<{actions}i", *range(actions, 2 * actions))
     out += struct.pack(f"<{actions * S.WIDTH}h", *range(actions * S.WIDTH))
+    out += struct.pack("<8i", -1, 0, 0, 1, 1, 0, 0, 0)                       # 文件尾：没打完、抛了、局数、决定数、
+    out += struct.pack("<2q", 0, 0)                                          # 往后模拟、其中崩了的、没打完、两个毫秒
     return bytes(out), state_count_at, action_count_at
 
 
@@ -187,6 +217,8 @@ def synthetic(decisions=300, seed=0):
     per_decision_actions = np.where(kind == 0, 0, 3).astype(np.int64)
     astart = np.concatenate([[0], np.cumsum(per_decision_actions)]).astype(np.int64)
     actions_total = int(astart[-1])
+    traces = np.empty(10, dtype=object)
+    traces[:] = [[] for _ in range(10)]
     return S.Samples(
         vocab=list(VOCAB), tag="made up", card=card.reshape(-1),
         card2=rng.integers(-1, len(VOCAB), (decisions, state)).astype(np.int16).reshape(-1),
@@ -199,14 +231,21 @@ def synthetic(decisions=300, seed=0):
         counts=np.zeros(decisions, dtype=np.int16), actions=per_decision_actions.astype(np.int16),
         label=label, phase=np.where(kind == 0, 1, 2).astype(np.int8), kind=kind, seat=np.ones(decisions, dtype=np.int8),
         turn=np.full(decisions, 5, dtype=np.int16), value=np.full(decisions, np.nan, dtype=np.float32),
-        visits=np.full(decisions, None, dtype=object), game=games.astype(np.int32),
+        visits=np.full(decisions, None, dtype=object),
+        roll_k=np.zeros(decisions, dtype=np.int32), roll_finish=np.zeros(decisions, dtype=np.int32),
+        roll_threat=np.zeros(decisions, dtype=np.int32), roll_crash=np.zeros(decisions, dtype=np.int32),
+        roll_unfinished=np.zeros(decisions, dtype=np.int32),
+        game=games.astype(np.int32),
         source=np.zeros(10, dtype=np.int16), winner=np.where(np.arange(10) % 2 == 0, 1, 2).astype(np.int8),
         finished=np.ones(10, dtype=np.int8),
         turns=np.full(10, 20, dtype=np.int16), mine_arch=(games % 3).astype(np.int16), their_arch=np.full(10, 2, dtype=np.int16),
         mine_profile=(np.arange(10)[:, None] + np.arange(S.PROFILE_LEN)[None, :]).astype(np.int16),
         stats=np.zeros((10, 8), dtype=np.int32),
+        seed=np.zeros(10, dtype=np.int32), first=np.ones(10, dtype=np.int8),
+        my_deck=np.full(10, "", dtype=object), their_deck=np.full(10, "", dtype=object), trace=traces,
         arch_names=list(ARCH["names"]), arch_classes=list(ARCH["classes"]), arch_shares=list(ARCH["shares"]),
         arch_profiles=np.array(ARCH["profiles"], dtype=np.int16),
+        run=[],                                             # 合成的：没有真文件尾
     )
 
 
@@ -226,7 +265,7 @@ def small_rows(state=40, actions=8):
 class SampleFiles(LeagueCase):
     def test_a_hand_written_file_reads_and_ends_at_the_last_byte(self):
         data, _, _ = hand_written_bytes()
-        path = self.tmp_path / "hand.ls3"
+        path = self.tmp_path / "hand.ls4"
         path.write_bytes(data)
         s = S.load([path])
         rows, actions = S.FIXED_ROWS + S.ACTIVATION_ROWS + 1 + 1 + 0 + 2, 3
@@ -260,12 +299,12 @@ class SampleFiles(LeagueCase):
         self.assertEqual(s.row_kinds()[:rows].tolist(),
                          FIXED_KINDS_ROW + [7, 8, 13, 10, 10])
         self.assertEqual(s.vocab, ["ABC_1"])
-        self.assertIn("hand.ls3:hand", s.tag)
+        self.assertIn("hand.ls4:hand", s.tag)
 
     def test_reads_back_what_the_layout_holds(self):
         games = two_games()
-        write_samples(self.tmp_path / "a.ls3", VOCAB, "shard0", games, ARCH)
-        s = S.load([self.tmp_path / "a.ls3"])
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", games, ARCH)
+        s = S.load([self.tmp_path / "a.ls4"])
         self.assertEqual(s.decisions, 4)
         self.assertEqual(list(s.lengths()), [22, 29, 29, 29])
         self.assertEqual(list(s.astart), [0, 0, 2, 4, 6])
@@ -286,7 +325,7 @@ class SampleFiles(LeagueCase):
         self.assertEqual(list(s.their_arch), [2, 2])
         self.assertEqual(s.mine_profile[0].tolist(), list(range(S.PROFILE_LEN)))     # 每局我的画像
         self.assertEqual(s.mine_profile[1].tolist(), [0] * S.PROFILE_LEN)            # 没给的是全 0
-        self.assertIn("a.ls3:shard0", s.tag)
+        self.assertIn("a.ls4:shard0", s.tag)
         rows = games[0]["decisions"][1]
         self.assertEqual(s.card[22:51].tolist(), [card for card, _ in rows["rows"]])
         self.assertEqual(s.card2[22:51].tolist(), [second for _, second in rows["rows"]])
@@ -304,9 +343,9 @@ class SampleFiles(LeagueCase):
 
     def test_games_are_numbered_on_across_files_and_say_which_file(self):
         games = two_games()
-        write_samples(self.tmp_path / "a.ls3", VOCAB, "shard0", games)
-        write_samples(self.tmp_path / "b.ls3", VOCAB, "shard1", [games[0]])
-        s = S.load([self.tmp_path / "a.ls3", self.tmp_path / "b.ls3"])
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", games)
+        write_samples(self.tmp_path / "b.ls4", VOCAB, "shard1", [games[0]])
+        s = S.load([self.tmp_path / "a.ls4", self.tmp_path / "b.ls4"])
         self.assertEqual(list(s.game), [0, 0, 0, 1, 2, 2, 2])
         self.assertEqual(list(s.source), [0, 0, 1])
         self.assertEqual(list(s.winner), [1, 0, 1])
@@ -315,38 +354,38 @@ class SampleFiles(LeagueCase):
 
     def test_owner_files_are_named_by_their_tag(self):
         """tag 带 owner-replay 的文件（负责人真实对局转出来的样本）按 load 顺序认出序号，决定按它的局选出来。"""
-        write_samples(self.tmp_path / "a.ls3", VOCAB, "owner-replay-s1-2", [two_games()[0]])
-        write_samples(self.tmp_path / "b.ls3", VOCAB, "shard0", [two_games()[1]])
-        s = S.load([self.tmp_path / "a.ls3", self.tmp_path / "b.ls3"])
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "owner-replay-s1-2", [two_games()[0]])
+        write_samples(self.tmp_path / "b.ls4", VOCAB, "shard0", [two_games()[1]])
+        s = S.load([self.tmp_path / "a.ls4", self.tmp_path / "b.ls4"])
         self.assertEqual(T.owner_sources(s.tag), [0])
         owner = np.isin(s.source[s.game], T.owner_sources(s.tag))
-        self.assertEqual(int(owner.sum()), 3)          # a.ls3 一个文件，它的三个决定
+        self.assertEqual(int(owner.sum()), 3)          # a.ls4 一个文件，它的三个决定
         self.assertEqual(list(owner), [True, True, True, False])
 
     def test_who_won_is_judged_per_seat(self):
-        write_samples(self.tmp_path / "a.ls3", VOCAB, "shard0", two_games())
-        s = S.load([self.tmp_path / "a.ls3"])
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", two_games())
+        s = S.load([self.tmp_path / "a.ls4"])
         outcome = s.outcome()
         self.assertEqual(outcome[:3].tolist(), [1.0, 1.0, 0.0])
         self.assertTrue(np.isnan(outcome[3]))
 
     def test_a_file_that_ends_elsewhere_is_refused(self):
-        write_samples(self.tmp_path / "a.ls3", VOCAB, "shard0", two_games())
-        path = self.tmp_path / "a.ls3"
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", two_games())
+        path = self.tmp_path / "a.ls4"
         path.write_bytes(path.read_bytes()[:-3])
         with self.assertRaisesRegex(ValueError, "layout"):
             S.load([path])
 
     def test_the_vocabulary_must_be_the_same_in_every_file(self):
-        write_samples(self.tmp_path / "a.ls3", VOCAB, "shard0", two_games())
-        write_samples(self.tmp_path / "b.ls3", VOCAB[:-1], "shard1", two_games())
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", two_games())
+        write_samples(self.tmp_path / "b.ls4", VOCAB[:-1], "shard1", two_games())
         with self.assertRaisesRegex(ValueError, "vocabulary"):
-            S.load([self.tmp_path / "a.ls3", self.tmp_path / "b.ls3"])
+            S.load([self.tmp_path / "a.ls4", self.tmp_path / "b.ls4"])
 
     def test_the_block_counts_are_cross_checked(self):
         """状态行块和动作块的行数 int 与 48 字节头里的段数对不上就报错，不静默。"""
         data, state_at, action_at = hand_written_bytes()
-        bad = self.tmp_path / "state.ls3"
+        bad = self.tmp_path / "state.ls4"
         raw = bytearray(data)
         struct.pack_into("<i", raw, state_at, 99)
         bad.write_bytes(raw)
@@ -354,7 +393,7 @@ class SampleFiles(LeagueCase):
             S.load([bad])
         raw = bytearray(data)
         struct.pack_into("<i", raw, action_at, 5)
-        bad = self.tmp_path / "action.ls3"
+        bad = self.tmp_path / "action.ls4"
         bad.write_bytes(raw)
         with self.assertRaisesRegex(ValueError, "action block"):
             S.load([bad])
@@ -362,17 +401,17 @@ class SampleFiles(LeagueCase):
     def test_a_format_2_file_is_refused(self):
         path = self.tmp_path / "old.ls2"
         path.write_bytes(b"LSAMPLE2" + struct.pack("<i", 16) + b"the rest does not matter")
-        with self.assertRaisesRegex(ValueError, "solostone-samples/3"):
+        with self.assertRaisesRegex(ValueError, "solostone-samples/4"):
             S.load([path])
 
-    def test_only_format_3_files_are_taken(self):
+    def test_only_format_4_files_are_taken(self):
         (self.tmp_path / "old.ls2").write_bytes(b"LSAMPLE2" + struct.pack("<i", 16))
         with self.assertRaisesRegex(ValueError, "no longer read"):
             S.files_in(self.tmp_path)                       # 只有格式 2 的文件：报错，不静默地空手而回
         fresh = self.tmp_path / "fresh"
         fresh.mkdir()
-        write_samples(fresh / "new.ls3", VOCAB, "shard0", two_games())
-        self.assertEqual([path.name for path in S.files_in(fresh)], ["new.ls3"])
+        write_samples(fresh / "new.ls4", VOCAB, "shard0", two_games())
+        self.assertEqual([path.name for path in S.files_in(fresh)], ["new.ls4"])
         self.assertEqual(S.files_in(self.tmp_path / "missing"), [])
 
     def test_the_two_answer_forms_carry_the_same_decision(self):
@@ -383,8 +422,8 @@ class SampleFiles(LeagueCase):
         assert plain["rows"] == counted["rows"] and plain["num"] == counted["num"] and plain["decks"] == counted["decks"]
         assert plain["arows"] == counted["arows"] and plain["anum"] == counted["anum"]
         games = [dict(winner=1, finished=1, turns=12, stats=[0] * 8, decisions=[plain, counted])]
-        write_samples(self.tmp_path / "a.ls3", VOCAB, "shard0", games)
-        s = S.load([self.tmp_path / "a.ls3"])
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", games)
+        s = S.load([self.tmp_path / "a.ls4"])
         self.assertEqual(list(s.label), [2, -2])
         self.assertIsNone(s.visits[0])
         self.assertEqual(s.visits[1].tolist(), [5, 12])
@@ -403,8 +442,8 @@ class SampleFiles(LeagueCase):
         self.assertEqual(kinds, FIXED_KINDS_ROW + [7, 7, 7, 8, 9, 9, 13, 10, 10, 10, 10])
 
     def test_only_the_seats_asked_for(self):
-        write_samples(self.tmp_path / "a.ls3", VOCAB, "shard0", two_games())
-        s = S.load([self.tmp_path / "a.ls3"], seats=[2])
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", two_games())
+        s = S.load([self.tmp_path / "a.ls4"], seats=[2])
         self.assertEqual(list(s.seat), [2, 2])
         self.assertEqual(list(s.lengths()), [29, 29])
         self.assertEqual(list(s.astart), [0, 2, 4])
@@ -412,6 +451,45 @@ class SampleFiles(LeagueCase):
         self.assertEqual(s.card[0:29].tolist(), [card for card, _ in rows["rows"]])
         self.assertEqual(s.acard[0:2].tolist(), [card for card, _ in rows["arows"]])
         self.assertEqual(s.game.tolist(), [0, 1])
+
+    def test_the_run_summary_comes_from_the_trailer_and_a_cut_file_is_refused(self):
+        games = two_games()
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", games,
+                      run=dict(games_crashed=2, game_ms=5000, label_ms=4000))
+        s = S.load([self.tmp_path / "a.ls4"])
+        # two_games 的第二局 finished=0：write_samples 的默认没打完数把它数出来（=1）。
+        self.assertEqual(s.run, [dict(games_unfinished=1, games_crashed=2, games=len(games),
+                                      decisions=sum(len(g["decisions"]) for g in games), rollouts=0, rollout_crashed=0,
+                                      rollout_unfinished=0, game_ms=5000, label_ms=4000)])
+        raw = bytearray((self.tmp_path / "a.ls4").read_bytes())
+        (self.tmp_path / "cut.ls4").write_bytes(raw[:-4])
+        with self.assertRaisesRegex(ValueError, "trailer"):
+            S.load([self.tmp_path / "cut.ls4"])
+
+    def test_a_game_carries_its_seed_first_player_decks_and_trace(self):
+        game = dict(two_games()[0], seed=4242, first=2, mine_deck="db69f7397791", their_deck="abc012345678", trace=[(3, 2), (17, 1)])
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", [game])
+        s = S.load([self.tmp_path / "a.ls4"])
+        self.assertEqual((int(s.seed[0]), int(s.first[0]), s.my_deck[0], s.their_deck[0]), (4242, 2, "db69f7397791", "abc012345678"))
+        self.assertEqual([tuple(pair) for pair in s.trace[0]], [(3, 2), (17, 1)])
+
+    def test_rollout_labels_read_back_and_void_ones_are_marked(self):
+        good = dict(decision(1, 5, 1, 0, 3, 1), roll=(11, 3, 1, 0), roll_k=16)   # 15 个分格 + 1 个「都不是」 = K 16
+        void = dict(decision(1, 6, 1, 1, 3, 2), roll=(0, 0, 3, 5))
+        plain = decision(2, 7, 1, 0, 3, 3)
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", [dict(two_games()[0], decisions=[good, void, plain])])
+        s = S.load([self.tmp_path / "a.ls4"])
+        self.assertEqual(s.roll_k.tolist(), [16, 8, 0])
+        self.assertEqual(s.roll_finish.tolist(), [11, 0, 0])
+        self.assertEqual(s.label_valid().tolist(), [True, False, False])
+        other = s.roll_k - s.roll_finish - s.roll_threat - s.roll_crash - s.roll_unfinished
+        self.assertEqual(other.tolist(), [1, 0, 0])          # 「都不是」是减出来的
+
+    def test_a_format_3_file_is_refused(self):
+        path = self.tmp_path / "old.ls4"
+        path.write_bytes(b"LSAMPLE3" + struct.pack("<i", 16) + b"the rest does not matter")
+        with self.assertRaisesRegex(ValueError, "solostone-samples/3"):
+            S.read(path)
 
 
 @unittest.skipIf(torch is None, MISSING)
@@ -482,8 +560,8 @@ class Batches(LeagueCase):
             self.assertEqual(T.usable(s).tolist(), [])
 
     def test_line_stats_are_one_seats_and_say_who_won(self):
-        write_samples(self.tmp_path / "a.ls3", VOCAB, "shard0", two_games())
-        s = S.load([self.tmp_path / "a.ls3"])
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", two_games())
+        s = S.load([self.tmp_path / "a.ls4"])
         self.assertEqual(T.seat_games(s, 1).tolist(), [0])                  # 第二局只有二号位做过决定
         self.assertEqual(T.seat_games(s, 2).tolist(), [0, 1])
         first = T.line_stats(s, np.array([0]), 1)
@@ -639,7 +717,7 @@ class Learning(LeagueCase):
 @unittest.skipIf(torch is None, MISSING)
 class WinAndLoss(LeagueCase):
     """怎么赢的、怎么输的（winloss.py）：出过剑、恩佐斯上过场、恩佐斯弃掉了，各是每局统计里的第 3、4、7 个。
-    这里的样本文件沿用 winloss.py 认的名字 shard<i>of6-<种子>-seat<n>.ls3（内容是格式 3；winloss 按这个扩展名找文件）。"""
+    这里的样本文件沿用 winloss.py 认的名字 shard<i>of6-<种子>-seat<n>.ls4（内容是格式 4；winloss 按这个扩展名找文件）。"""
 
     @staticmethod
     def stats(sword=0, board=0, discarded=1):
@@ -664,8 +742,8 @@ class WinAndLoss(LeagueCase):
         won_by_sword = dict(winner=1, finished=1, turns=12, stats=[6, 2, 1, 1, 8, 10, 1, 0], decisions=[decision(1, 0, 0, 3, 1, seed=1, **mulligan)])
         lost_early = dict(winner=2, finished=1, turns=9, stats=[0] * 8, decisions=[decision(1, 0, 0, 3, 1, seed=2, **mulligan)])
         unfinished = dict(winner=0, finished=0, turns=30, stats=[0] * 8, decisions=[decision(2, 0, 0, 3, 1, seed=3, **mulligan)])
-        write_samples(self.tmp_path / "shard0of6-7-seat1.ls3", VOCAB, "shard0of6-7", [won_by_sword, lost_early])
-        write_samples(self.tmp_path / "shard0of6-7-seat2.ls3", VOCAB, "shard0of6-7", [unfinished])
+        write_samples(self.tmp_path / "shard0of6-7-seat1.ls4", VOCAB, "shard0of6-7", [won_by_sword, lost_early])
+        write_samples(self.tmp_path / "shard0of6-7-seat2.ls4", VOCAB, "shard0of6-7", [unfinished])
         table = W.table(self.tmp_path, 7)
         self.assertEqual([line[0] for line in table], ["Shadow Priest", "Miracle Druid", "ALL"])
         priest = dict(zip(["games", "won", *W.KINDS], table[0][1:]))

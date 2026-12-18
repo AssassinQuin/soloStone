@@ -943,6 +943,13 @@ these kinds.
   and source — the enum branch still wins where the package knows the set, so the committed outputs do not move.
   Check: `test_gen_league_facts`, byte-identical `facts/league/wild.json` on the host after the pin.
 
+- **A facts row's raw tag number is not the engine's enum value** (2026-12-18): TSC_908's row carries `[202, 4]`; reading
+  it as the engine's `Rarity` (EPIC = 4) wrote a proof assertion that failed — the engine's `card.Rarity` is LEGENDARY, and
+  the card table (`facts/league/source/cards.en.json`: `rarity: LEGENDARY, elite: true`) agrees. The row holds the game's
+  own numbers; the engine maps them. *Rule:* take numbers through the engine (`card.Rarity`, `card.Class`,
+  `card[GameTag.ATK]`) or `python tools/league/carddb.py show <ID>`, and copy a card's Chinese text from `cards.zh.json`
+  instead of paraphrasing it. Check: `card-TSC_908`.
+
 - Batch commits all touch `LeagueCards.cs`, `tokens.txt`, `wild.json`, `LeagueFactsProof.cs` and the tracker: union the
 
 ## Building and proving on this machine
@@ -1308,6 +1315,39 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
   and 4 until 2026-12-17. *Rule:* the seat is `Controller.PlayerId` (1 and 2) — use it directly, never `Controller.Id`,
   never an identity comparison against `game.Player1`.
   Check: `league-samples` (the recording seats' archetype pair).
+- **A `BinaryWriter.Write(long)` against a `ReadInt32()` contract differs by exactly 4 bytes per field, and the file
+  still reads back correctly.** Step 6's trailer wrote the three rollout counters as `long` properties while the C# and
+  Python readers read ints: every value read back as 0, every content check passed, and only the reader's "the file has
+  12 bytes after the trailer" caught it (three proofs failed with the same constant). *Rule:* a writer's field width
+  comes from the reader's contract, not from the property's type; narrow explicitly at the write site
+  (`checked((int)…)`), and keep a proof that pins "the file ends at the last byte".
+  Check: `league-rollout-labels`, `league-samples`, `league-replay-samples` (all three read a whole file to the end).
+- **The "opponent" arithmetic has two index bases: `3 - PlayerId` for seats (1, 2) and `2 - number` for a seat-indexed
+  array (0, 1).** Copy-pasting the first into the second threw `IndexOutOfRangeException` — inside a delegate called
+  from `Close()`, where it surfaced as every game dying at action 2 ("NOT FINISHED"), not as a stack at the real line
+  (the real line was in the delegate's file, only visible when the exception escaped `Dispose`). *Rule:* the seat is
+  `PlayerId`, an array indexed by seat subtracts 1; the opponent of seat `n` is `2 - n` in an array, `3 - n` in
+  PlayerId space. Check: `league-rollout-labels` (recording with the labeler plays the same games as without).
+- **Piping a container build through `tail` masks its exit code** (`dotnet build … | tail -2 && dotnet build …` — the
+  `&&` sees `tail`'s 0). Bit on 2026-12-18: a compile error hid through two "successful" builds and surfaced only when
+  a later `dotnet run` rebuilt without the pipe. This is the host-pipe pitfall again, now inside `container.sh` calls:
+  *Rule:* when success matters, redirect the whole call to a log file and read the exit status (`echo "exit $?"`), or
+  filter with `grep` but never let `tail` be the last command of a build whose exit code you act on.
+- **A roll-forward label's cost varies about 10× with the position's depth** (a turn-2 position replays a whole game,
+  ~140 ms per rollout; a turn-15 position replays a few actions, ~15 ms), so one 60-game run's suggested
+  `--rollout-every` extrapolated 3.6× off the next run's (294 suggested, 1033 measured). *Rule:* measure, then confirm
+  the ratio on a second run before a long collection, and adopt a value with headroom under the budget (adopted 1040
+  at a measured 0.44×). Check: the simulator's `rollout labels:` summary line (it prints the measured ratio and its
+  own suggestion every run).
+- **A choice line is not a Discover** (2026-12-18): the game log's `#   offer: A/B/C` lists every non-mulligan choice —
+  pool Discovers, and also 检视 (Look at the bottom 3 of your deck / at 3 cards in hand), "choose a card in your hand to
+  discard", Titan ability lists and target lists. The latter kinds list specific cards, so two copies of one card appear
+  twice, by rule; only a pool Discover never repeats. A reader that printed every choice as 「发现」 had the owner reading
+  two copies of 多米诺效应 in 液力压裂's bottom three as an engine fault. *Rule:* label a choice by the action that opened
+  it (the opener's card text says 发现, 检视 or 选择…弃掉), and judge duplicates on Discover offers only.
+- **The numbers script kept its container output in memory**, against the owner's 2026-12-18 rule that everything run in
+  docker leaves a log. Since 2026-12-18 `numbers.py` writes the proofs' and the gauge's whole output to
+  `private/container-logs/numbers-<stamp>/` and prints the folder. Check: `test_numbers`.
 
 ## Replay records and the store
 

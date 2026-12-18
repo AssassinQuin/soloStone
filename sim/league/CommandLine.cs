@@ -1,6 +1,7 @@
 namespace LeagueSim;
 
-/// <summary>命令行参数。不带参数也能跑：野猪术内战 20 局，贪心策略。</summary>
+/// <summary>命令行参数。不带参数也能跑：野猪术内战 20 局，贪心策略。
+/// 往后模拟的标签（--rollouts 配 --rollout-policy）：抽中的合格决定克隆局面往后打到终局，五格结果进样本。</summary>
 public sealed class CommandLine
 {
     public const string Boarlock = "db69f7397791";
@@ -46,6 +47,12 @@ public sealed class CommandLine
     public int MctsSimulations { get; private set; }
     /// <summary>mcts 一波攒多少个叶子交一次评估（--mcts-wave）；0 = 默认 32。1 = 逐叶（第 3 步的行为，量批次用）。</summary>
     public int MctsWave { get; private set; }
+
+    // 往后模拟的标签：--rollouts 配 --rollout-policy（只能是线策略），--rollout-every / --rollout-steps 给抽样的节奏和步数上限。
+    public int Rollouts { get; private set; }            // --rollouts K：每个抽中的决定往后模拟几局；0 = 不做
+    public int RolloutEvery { get; private set; } = RolloutLabel.DefaultEvery;   // --rollout-every N：一个座位的合格决定里每 N 个抽 1 个
+    public int RolloutSteps { get; private set; } = RolloutLabel.DefaultSteps;   // --rollout-steps CAP：一局往后模拟的步数上限
+    public string RolloutPolicy { get; private set; }    // --rollout-policy NAME：往后模拟两边的策略，只能是线策略
 
     // 重放记录 → 样本：--samples-from-replay 收一份记录（.json）或一个目录，--samples-out 给输出目录。
     public string SamplesFromReplay { get; private set; }
@@ -99,6 +106,10 @@ public sealed class CommandLine
                 case "--temperature": options.Temperature = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--mcts-simulations": options.MctsSimulations = int.Parse(Next()); break;
                 case "--mcts-wave": options.MctsWave = int.Parse(Next()); break;
+                case "--rollouts": options.Rollouts = int.Parse(Next()); break;
+                case "--rollout-every": options.RolloutEvery = int.Parse(Next()); break;
+                case "--rollout-steps": options.RolloutSteps = int.Parse(Next()); break;
+                case "--rollout-policy": options.RolloutPolicy = Next(); break;
                 case "--dump-model": options.DumpModel = Next(); break;
                 case "--dump-decisions": options.DumpDecisions = int.Parse(Next()); break;
                 case "--dump-vocab": options.DumpVocab = Next(); break;
@@ -107,6 +118,13 @@ public sealed class CommandLine
         }
         if (options.First != 1 && options.First != 2) throw new ArgumentException("--first is 1 or 2");
         if (options.MctsWave < 0) throw new ArgumentException("--mcts-wave is 0 (the default) or the number of leaves per batch");
+        if (options.Rollouts < 0) throw new ArgumentException("--rollouts is 0 (off) or the number of roll-forward games per drawn decision");
+        if (options.RolloutEvery < 1) throw new ArgumentException("--rollout-every draws 1 decision in N, N is 1 or more");
+        if (options.RolloutSteps < 1) throw new ArgumentException("--rollout-steps caps the steps of a roll-forward game, 1 or more");
+        if (options.Rollouts > 0 && options.RolloutPolicy == null)
+            throw new ArgumentException("--rollouts needs --rollout-policy (a line policy such as line-boarlock)");
+        if (options.RolloutPolicy != null && !options.RolloutPolicy.StartsWith("line-"))
+            throw new ArgumentException("the roll-forward labels are played by a line policy (--rollout-policy line-…); greedy, random, neural and mcts never play them");
         return options;
     }
 }

@@ -21,6 +21,8 @@ public sealed class DeckList
     public string Key { get; }
     public string Archetype { get; }
     public string Name { get; }
+    /// <summary>统计文件里这副牌表的局数（versions 行的 games）；没记是 0。「@原型名」按它给各版本牌表配权重。</summary>
+    public int Games { get; }
     public string Code { get; }
     public Card Hero { get; }
     public IReadOnlyList<Card> Cards { get; }
@@ -32,6 +34,7 @@ public sealed class DeckList
     private DeckList(JsonElement entry, string archetype)
     {
         Id = entry.GetProperty("deck_id").GetString();
+        Games = entry.TryGetProperty("games", out var row) && row.ValueKind == JsonValueKind.Number ? Math.Max(0, row.GetInt32()) : 0;
         Archetype = archetype;
         Name = entry.GetProperty("name").GetString();
         Code = entry.GetProperty("code").GetString();
@@ -81,6 +84,39 @@ public sealed class DeckList
     /// <summary>环境统计文件里带牌表字符串的每一副牌表。</summary>
     public static IReadOnlyList<DeckList> AllFromMetaFile(string path) =>
         ReadMeta(path).Where(pair => pair.Entry.TryGetProperty("code", out _)).Select(pair => new DeckList(pair.Entry, pair.Archetype)).ToList();
+
+    /// <summary>环境统计文件里一个原型的全部版本牌表（带牌表字符串的，原型在文件里的次序）。</summary>
+    public static IReadOnlyList<DeckList> OfArchetype(string path, string archetype) =>
+        ReadMeta(path).Where(pair => pair.Archetype == archetype && pair.Entry.TryGetProperty("code", out _))
+            .Select(pair => new DeckList(pair.Entry, pair.Archetype)).ToList();
+
+    /// <summary>命令行点名的牌表：不以 @ 开头就是 deck_id 或牌表代码的键；「@原型名」是这个原型的版本牌表按局数占比抽一副（种子定，每个座位各抽各的）。</summary>
+    public static DeckList Resolve(string path, string name, int seed, int seat)
+    {
+        if (name == null || !name.StartsWith('@')) return FromMetaFile(path, name);
+        string archetype = name[1..];
+        var versions = OfArchetype(path, archetype);
+        if (versions.Count == 0)
+            throw new ArgumentException($"the meta file has no deck of archetype {archetype} (@{archetype}); its archetypes: "
+                + string.Join(", ", ReadMeta(path).Select(pair => pair.Archetype).Distinct()), nameof(name));
+        return DrawVersion(versions, seed, seat);
+    }
+
+    // 「@原型名」抽哪一副：权重是版本牌表统计里的局数（games），局数多的更常被抽到；全是 0（统计没记局数）就均匀抽。
+    // 权重 0 的加 0，落点进不去，自然跳过。随机数流由种子和座位一起定：同一局（同一种子）同一个座位抽到同一副，两个座位各抽各的。
+    private static DeckList DrawVersion(IReadOnlyList<DeckList> versions, int seed, int seat)
+    {
+        int[] weights = versions.Select(version => version.Games).ToArray();
+        if (weights.All(weight => weight == 0)) weights = weights.Select(_ => 1).ToArray();
+        var random = new System.Random(unchecked(seed * 7919 + seat));
+        int roll = random.Next(weights.Sum());
+        for (int i = 0; i < versions.Count; i++)
+        {
+            roll -= weights[i];
+            if (roll < 0) return versions[i];
+        }
+        return versions[^1];
+    }
 
     // 文件是 原型 → 版本 → 牌表 三层。Clone：文档释放之后，原来的 JsonElement 就不能用了。
     private static List<(JsonElement Entry, string Archetype)> ReadMeta(string path)

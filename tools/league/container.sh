@@ -10,8 +10,12 @@
 #   bash tools/league/container.sh --head [--with <文件>]... '<命令>'   Linux 卷，内容换成已提交的 HEAD，再叠加上面点名的文件
 #     bash tools/league/container.sh --head 'dotnet run -c Release --project tests/league/LeagueProof.csproj'
 #
+# 长跑（采样、训练轮次）用常驻容器：tools/league/resident.sh 起一个不退出的容器、占着同一把锁（持有人记成 container:<名字>），
+# 下面的等锁认这种持有人——看容器在不在，不看进程。
+#
 # 为什么有 --fast：挂载盘上文件访问慢，空编译 15 秒、改一个卡牌文件重编 24 秒；卷上是 4 秒和 14 秒，同步一次 3 秒，
-# 所以「改卡、重编、只跑这张卡的 proof」一轮 20 秒（连同同步和启动），一次调用就够（2026-12-13 量的）。整套 proof 28 秒，当后台命令跑。
+# 所以「改卡、重编、只跑这张卡的 proof」一轮 20 秒（连同同步和启动），一次调用就够（2026-12-13 量的）。整套 proof 从第 5 步起要几十分钟，
+# 当后台命令跑（CONTAINER_TIMEOUT 调大，输出进文件）。
 # --fast 带过去的是 git 列得出的文件：已跟踪的，加上未跟踪又没被忽略的，带着没提交的改动；被忽略的目录（private/、
 # references/、data/carddb）和命令在卷上写出来的文件都不在这棵树上。要读它们，或者要把生成的文件留在树上，用挂载盘那种。
 # --head 给「别的会话的半成品让共享树编不过」的时候用：量的是 HEAD，不是工作树。
@@ -95,7 +99,13 @@ acquire() {
   local lock=$1 waited=0 holder
   until mkdir "$lock" 2>/dev/null; do
     holder=$(cat "$lock/pid" 2>/dev/null || true)
-    if [[ -n "$holder" ]] && ! kill -0 "$holder" 2>/dev/null; then
+    if [[ $holder == container:* ]]; then
+      # 常驻容器（tools/league/resident.sh）占着锁：持有人记成 container:<名字>，它在不在看容器，不看进程（2026-12-18）。
+      if [[ -z $(docker ps -q -f "name=^${holder#container:}$") ]]; then
+        rm -f "$lock/pid"; rmdir "$lock" 2>/dev/null || true
+        continue
+      fi
+    elif [[ -n "$holder" ]] && ! kill -0 "$holder" 2>/dev/null; then
       rm -f "$lock/pid"; rmdir "$lock" 2>/dev/null || true
       continue
     fi

@@ -11,16 +11,20 @@ learns root visits, the value head learns real outcomes), and the tree search st
 amplifier — the recorded shape is model + search. 野猪术 (Boarlock) is the first deck: its line policy stays as teacher
 and yardstick, and round 0 trains on the Boarlock mirror before the pool opens.
 
-The current round (owner, 2026-12-17) is value-network V2 on the way to that loop: steps 0–5 are done (opponent belief
-in the encoding, sample format 3, the evaluator interface + the objectified search in `sim/league/Search.cs` —
+The current round (owner, 2026-12-17) is value-network V2 on the way to that loop: steps 0–6 are done (opponent belief
+in the encoding, sample format 3→4, the evaluator interface + the objectified search in `sim/league/Search.cs` —
 no rollouts, policy prior + value truncation — with the pointer-style policy head and the S/M/L sizes; then the sampled-world
 design, owner-approved 2026-12-18, and its build: every simulation draws an opponent world (`sim/league/WorldSampler.cs`) and
 installs it into its clone through `HiddenZoneRules.Install`, and the search runs its leaves in waves (`WaveSize`, default 32)
-through one evaluator call, on the GPU when `SOLOSTONE_ORT_DEVICE=cuda`). Next are step 6 (round-0 sampling) and the self-play
-loop's design (step 10); the step table is in
+through one evaluator call, on the GPU when `SOLOSTONE_ORT_DEVICE=cuda`; then round-0 sampling, 2026-12-18: sample
+format 4 (`solostone-samples/4`, `.ls4` — per-game seed, first player, deck ids, final trace; per-labelled-decision
+roll-forward outcome cells; a file trailer) and `RolloutLabeler` (`sim/league/RolloutLabels.cs`, clones the position and
+replays it with line policies only, budget "labels ≤ games" → `--rollout-every 1040` measured). Next is step 7
+(network, training, the evaluation table); the self-play loop's design (step 10) waits for the owner to settle the
+batch size / simulations / size tier it needs; the step table is in
 `docs/superpowers/specs/2026-12-17-value-network-v2-revision-design.md` (amended by
 `docs/superpowers/specs/2026-12-17-value-network-evaluator-design.md`). The encoding, the network and the evaluator's interface are designed in
-`docs/superpowers/specs/2026-12-17-value-network-evaluator-design.md` (sample format 3; it lands before any sample is collected). `sim/league` is a small simulator that plays
+`docs/superpowers/specs/2026-12-17-value-network-evaluator-design.md`. `sim/league` is a small simulator that plays
 deck lists against each other under a greedy, a random, the Boarlock line (`line-boarlock`, a scripted teacher), a
 neural policy or the search policy, and `tools/league/replay_from_log.py` turns the
 owner's local `Power.log` files into anonymous replay records for checking the engine step by step (the replayer
@@ -44,18 +48,30 @@ you finish; 2.3 is history and is read only where a question points into it.
 - League proofs: `dotnet run -c Release --project tests/league/LeagueProof.csproj` runs all of them in a few seconds and
     reports every failure; add `-- --<name>-only` for one (several names are allowed). A proof that crashes prints its stack.
 - League tools: `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`.
-- The numbers a commit records (proofs, definitions, tool tests, the gauge's three): `python -I -B tools/league/numbers.py --gauge` prints them; none is copied by hand. On macOS run it with `COPYFILE_DISABLE=1` exported: numbers.py starts its own container.sh calls (a prefix on your call does not reach them), and bsdtar without it writes `._` companions for files with extended attributes into the sync — the volume build then fails on `._X.cs` (CS2015); delete them inside the container (`find /cache/tree-* -name "._*" -delete`) and rerun.
+- The numbers a commit records (proofs, definitions, tool tests, the gauge's three): `python -I -B tools/league/numbers.py --gauge` prints them; none is copied by hand, and the output of its two container steps (proofs, gauge) lands in `private/container-logs/numbers-<stamp>/`. On macOS run it with `COPYFILE_DISABLE=1` exported: numbers.py starts its own container.sh calls (a prefix on your call does not reach them), and bsdtar without it writes `._` companions for files with extended attributes into the sync — the volume build then fails on `._X.cs` (CS2015); delete them inside the container (`find /cache/tree-* -name "._*" -delete`) and rerun.
 - Simulator: `dotnet run -c Release --project sim/league/LeagueSim.csproj` plays 20 Boarlock mirror games; the options are
     listed at the top of `sim/league/Program.cs`, the interface is in the tracker's section 6. With `--policy mcts` the summary
     line carries the search's diagnostics (ms per decision, the clone / tree / eval / world segments, voided simulations by
     cause, fault kinds) and a `progress:` line comes every 10 games; `--mcts-wave N` sets the leaves per evaluator call.
+    `--deck @Boarlock` draws each seat's deck list from that archetype's versions by games; `--rollouts K --rollout-policy
+    line-boarlock` adds roll-forward labels to sampled decisions (`--rollout-every`, `--rollout-steps`; the summary line
+    reports the measured label/game ratio and its suggested interval).
     On the GPU: `SOLOSTONE_GPU=1 SOLOSTONE_ORT_DEVICE=cuda bash tools/league/container.sh …` and the run prints
     `ort: CUDA execution provider enabled`. Proofs do not need the GPU; `--fast` cannot see `private/`, so a model kept there
     is run in tree mode.
+- Resident container (long runs — sampling, training rounds): `bash tools/league/resident.sh start|exec|detach|status|stop`
+    starts a non-exiting `solostone-dev` holding the same lock as `container.sh` (which then waits); the repository is at
+    `/src` (it sees `private/`), commands run with no per-call time cap, `detach` backgrounds them. Its own `docker logs`
+    stays empty by design (the main process is `sleep infinity`): every command's output goes to log files instead —
+    `exec` streams and tees to `private/container-logs/exec-<时刻>.log`, `detach` wraps the command so its output appends
+    to `detach-<时刻>.log` inside the container; long jobs redirect to their own files (the round-0 shards write
+    `private/train-run/round0/shard<i>.log`). Rule (owner, 2026-12-18): everything run inside docker leaves a log file —
+    never let a container command's output go nowhere. Stop the resident when done — it blocks every other container call.
 - Trainer: `python -I -B tools/train_league.py fit|evaluate|parity|winloss …` (`tools/league/train`) reads sample files only and
     never touches the engine. It needs torch, onnx and onnxruntime, which are in a virtual environment under `private/`
     (never committed) and not in the system Python; its tests are part of the league tools' tests and skip what the Python
-    they run in lacks. Sample files are written by a simulator run without `--fast`, so that they land under `private/`.
+    they run in lacks. Sample files are written by a simulator run without `--fast`, so that they land under `private/`
+    (they are format `solostone-samples/4`, `.ls4`; the round-0 collection lives under `private/train-run/round0/`).
 - No SDK on the host: build and run in the container. The root `Dockerfile` builds `solostone-dev`; the run lines are in
   the tracker's 常用命令 table. `bash tools/league/container.sh '<command>'` runs a command in `solostone-dev` with the
   whole repository mounted read-write, so builds, proofs and generated files land on this tree; `--fast` syncs the tree into the container's Linux volume first (3 s) and runs there, which builds, proofs, the simulator and the gauge use (a rebuild with one card's proof is one call of about 20 s); `--head` runs the committed HEAD instead, `--with <file>` adding files of the tree; it takes a lock, one at a

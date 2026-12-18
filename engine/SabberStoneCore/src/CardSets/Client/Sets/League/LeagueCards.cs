@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(HandOfGuldan.DbfId, "BT_300", HandOfGuldan.Configure);
             register(WingWelding.DbfId, "TTN_463", WingWelding.Configure);
             register(FurnaceFuel.DbfId, "WW_441", FurnaceFuel.Configure);
-            register(SirFinleySeaGuide.DbfId, "TSC_908", SirFinleySeaGuide.Configure);
+            // TSC_908 海中向导芬利爵士 2026-12-18 转成标准形式，在自己的文件 Sets/League/TSC_908.cs 里登记。
             register(DominoEffect.DbfId, "MIS_027", DominoEffect.Configure);
             register(ElwynnBoar.DbfId, "SW_075", ElwynnBoar.Configure);
             register(SwordOfAThousandTruths.DbfId, "SW_075t", SwordOfAThousandTruths.Configure);

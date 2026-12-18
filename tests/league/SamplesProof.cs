@@ -4,9 +4,9 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-// 样本文件（sim/league/Samples.cs，格式 solostone-samples/3）：策略的每个决定写成一段（状态行块、动作块、答案、阶段、胜率），一局写一次输赢。
-// 钉住：Magic 是 LSAMPLE3；原型词表每条带 52 个 short 的卡组画像，每局块在两个原型序号之后带这局的我的画像 52 个 short；
-// 一个决定 = 48 字节头（actions 字段是动作张量的行数）+ 状态行块（行数 int + 每行 44 字节，没有种类 11 的动作行）
+// 样本文件（sim/league/Samples.cs，格式 solostone-samples/4）：策略的每个决定写成一段（状态行块、动作块、答案、阶段、胜率），一局写一次输赢。
+// 钉住：Magic 是 LSAMPLE4；原型词表每条带 52 个 short 的卡组画像，每局块在两个原型序号之后带这局的我的画像 52 个 short；
+// 一个决定 = 52 字节头（末尾是 rollouts；actions 字段是动作张量的行数）+ 状态行块（行数 int + 每行 44 字节，没有种类 11 的动作行）
 // + 动作块（动作数 int + 每行 44 字节，行数和逐格等于观察的动作张量）+ 答案照旧。
 // 答案普通决定是合法清单的下标、换牌是「留」的位、搜索自博弈的访问次数是 -2 加决定尾巴上的一串数；
 // 文件头带着原型词表，一局带着两个座位的原型序号；每一行的原型序号（候选行、我的卡组行之外是 -1）读写一样；
@@ -28,6 +28,9 @@ internal static class SamplesProof
         public List<Observation>[] Seen;
         public int[] Skipped;
         public List<GameResult> Results = new();
+        /// <summary>每局的 GameSpec 记下来的种子和先手：读回来的每局块要和它对上。</summary>
+        public List<int> Seeds = new();
+        public List<int> Firsts = new();
     }
 
     [GroupProof("league-samples")]
@@ -43,10 +46,11 @@ internal static class SamplesProof
         {
             Check(first.Bytes[seat].SequenceEqual(second.Bytes[seat]), $"seat {seat + 1}: the same seeds write the same bytes");
             Check(first.Skipped[seat] == 0, $"seat {seat + 1} recorded every decision ({first.Skipped[seat]} skipped)");
-            Check(System.Text.Encoding.ASCII.GetString(first.Bytes[seat], 0, SampleWriter.Magic.Length) == "LSAMPLE3",
-                "the file starts with the LSAMPLE3 magic");
+            Check(System.Text.Encoding.ASCII.GetString(first.Bytes[seat], 0, SampleWriter.Magic.Length) == "LSAMPLE4",
+                "the file starts with the LSAMPLE4 magic");
             SampleSet set;
             using (var stream = new MemoryStream(first.Bytes[seat])) set = SampleSet.Read(stream);
+            Check(set.GamesCrashed == 0, $"seat {seat + 1}: no game crashed while recording ({set.GamesCrashed})");
             Check(set.Vocab.Length == CardIndex.Count && set.Vocab.SequenceEqual(CardIndex.Ids), "the file carries the whole card vocabulary in order");
             Check(set.Width == Observation.Width && set.Tag == "proof", "the file carries the width and its tag");
             Check(set.ArchetypeNames.SequenceEqual(Archetypes.Table.Select(entry => entry.Name))
@@ -68,6 +72,13 @@ internal static class SamplesProof
                     $"seat {seat + 1}, game {g}: the block's result is the simulator's (winner {result.Winner}, finished {result.Finished}, turn {result.Turns})");
                 Check(game.MineArch == Archetypes.IndexOf("Boarlock") && game.TheirArch == Archetypes.IndexOf("Boarlock"),
                     $"seat {seat + 1}, game {g}: the block names both seats' archetype (a Boarlock mirror)");
+                Check(game.Seed == first.Seeds[g] && game.First == first.Firsts[g],
+                    $"seat {seat + 1}, game {g}: the block carries the game's seed ({game.Seed}) and first player ({game.First})");
+                bool ascending = game.Trace.Length > 0;
+                for (int i = 0; ascending && i < game.Trace.Length; i++)
+                    ascending = game.Trace[i].Copies >= 1 && (i == 0 || game.Trace[i - 1].Card < game.Trace[i].Card);
+                Check(ascending,
+                    $"seat {seat + 1}, game {g}: the trace lists {game.Trace.Length} distinct played cards, copies >= 1, ascending");
                 Check(game.Decisions.Count > 0 && game.Decisions.Count == first.Choices[seat][g] && game.Steps == game.Decisions.Count
                         && game.Stats[0] == game.Decisions.Count,
                     $"seat {seat + 1}, game {g}: {game.Decisions.Count} decisions written, {first.Choices[seat][g]} made");
@@ -83,6 +94,8 @@ internal static class SamplesProof
                     Observation observation = seen[d];
                     Check(decision.Step == d && decision.Seat == seat + 1 && decision.Turn >= 0 && decision.Kind == (observation.Mulligan ? 0 : 1),
                         $"seat {seat + 1}, game {g}, decision {d}: step, seat, turn and kind");
+                    Check(decision.Rollouts == 0 && !decision.Labelled,
+                        $"seat {seat + 1}, game {g}, decision {d}: a directly recorded decision carries no roll-forward label (rollouts {decision.Rollouts})");
                     int rows = Observation.FixedRows + decision.Hand + decision.Mine + decision.Theirs
                         + Observation.ActivationRows + decision.Counts;
                     Check(decision.Rows == rows && decision.Num.Length == rows * set.Width,
@@ -127,7 +140,7 @@ internal static class SamplesProof
             }
 
             // 落到磁盘上再读：和从内存里读的一样。
-            string path = Path.Combine(Path.GetTempPath(), "league-samples-" + Guid.NewGuid().ToString("N") + ".ls3");
+            string path = Path.Combine(Path.GetTempPath(), "league-samples-" + Guid.NewGuid().ToString("N") + ".ls4");
             File.WriteAllBytes(path, first.Bytes[seat]);
             SampleSet fromDisk;
             using (var file = File.OpenRead(path)) fromDisk = SampleSet.Read(file);
@@ -174,7 +187,10 @@ internal static class SamplesProof
         {
             choices[0].Add(0);
             choices[1].Add(0);
-            tapes.Results.Add(Runner.Play(new GameSpec(boarlock, boarlock, seed, seed), recorders[0], recorders[1], check: true));
+            var spec = new GameSpec(boarlock, boarlock, seed, seed);
+            tapes.Seeds.Add(spec.Seed);
+            tapes.Firsts.Add(spec.FirstPlayer);
+            tapes.Results.Add(Runner.Play(spec, recorders[0], recorders[1], check: true));
         }
         for (int seat = 0; seat < 2; seat++)
         {
