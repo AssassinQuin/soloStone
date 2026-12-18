@@ -72,8 +72,11 @@ internal static class LeagueFactsProof
         // DMF_119+DMF_119e、魔鬼交易 RLK_211+RLK_211t、恶魔交易 WORK_014、石英碎击槌 DEEP_016；G4 费用计数 幽影猫头鹰 DMF_060、散布消息
         // ETC_384、阿肯尼特的启示 GDB_852、渊誓者法警 MAW_028、死亡甲虫 NX2_010+NX2_010e、脊针爬虫 SC_023；G5 随机杂项 烟火技师 ETC_540、
         // 玩具故障 MIS_107、并鳍奇兵 TSC_960、凯丽娅·邪魂 AV_267、白银之手新兵变体 CS2_101t2；G6 复杂机制 失火 WORK_026+WORK_026e、时光大盗
-        // 姆诺兹多 WON_066、海绵斧 MIS_101，所以是 808。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 808, "808 league cards in the file");
+        // 姆诺兹多 WON_066、海绵斧 MIS_101，所以是 808。2026-12-18 重演对账的四张缺卡又加 10 张（重演库里
+        // 真实对局打到了它们）：食物大战 VAC_533+主菜 VAC_533t、被诅咒的流浪者 BT_703+被诅咒的阴影 BT_703t、
+        // 隐秘咒术师 DMF_106、梦想策划师杰弗里斯 WORK_027+三条旅行路线 WORK_027t1/t2/t3，外加旅行路线池里的
+        // 娜塔莉·塞林 EX1_198（EX1_197 已有行），所以是 818。
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 818, "818 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、
