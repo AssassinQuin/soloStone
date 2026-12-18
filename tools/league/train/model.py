@@ -5,32 +5,43 @@
 动作行 [批, 512]，只有卡、第二卡和数（动作行没有行种类，种类嵌入里恒用 11；状态行里不再有种类 11），
 经同一套嵌入嵌成查询向量。行不够的地方补空行（valid / a_valid 为 0）；候选行没有原型（deck 是 -1）时 valid 也是 0，
 网络不读那一行。
-deck_num [批, 9, 52] 是卡组画像：第 0 份是我的牌表，1–8 份按候选行次序；经一层线性投影加到我的卡组行
+deck_num [批, 9, 52] 是卡组画像：第 0 份是我的牌表，1–8 份按候选行次序；计数先和 num 一样做 sign(x)·log(1+|x|)
+（裸计数能到 82，是别的项在初始时的约 5 倍，信念头因此学得慢；2026-12-19 压缩），再经一层线性投影加到我的卡组行
 （固定块的第 9 行）和候选行（第 10 到 17 行）的行向量上。
 数先做 sign(x)·log(1+|x|)：关键字的位能到 16384，压缩到 10 上下，小数几乎不变；这一步在模型里面，ONNX 那边也带着，
 所以 C# 送进去的是原始的数。
-卡牌身份嵌入和原型嵌入的初值都是小的 N(0, 0.02²)：没训练过的卡接近 0，行向量由内容那一半（类型、费用、身材、关键字）
-决定；检查点按 ID 对齐时新卡拿的正是这个初值。
+卡牌身份嵌入和原型嵌入的初值都是小的 N(0, 0.02²)，训练时对它们不加权重衰减（decay_parameters 把两张表单列；
+其余参数衰减 0.01）：没训练过的卡接近 0，行向量由内容那一半（类型、费用、身材、关键字）决定；检查点按 ID 对齐时
+新卡拿的正是这个初值。
 种类嵌入 18 行：状态行的 17 种 + 动作行的 11。
 
-七个头，全读主干算好的状态行（价值不读动作）：
-  value / win_now / lose_soon  读全局行（第 0 行），过 Sigmoid 报 0 到 1；
-  keep                         读手牌 10 行，每行一个「留不留」的分；
-  belief                       读候选 8 行：合法候选行上的 softmax，不是候选的行是 0；
-  route                        读全局行，分到 ROUTE_CLASSES（8）类；
-  unseen                       不学：数输入里训练时没见过的卡（seen 缓冲记着）。
-策略不打分表了——分数出自指针层（旧 的逐行 policy 线性层删掉）。
+七个头（HEAD_OUTPUTS 是头到输出名的对照），全读主干算好的状态行（价值不读动作）：
+  value   最终胜率     读全局行（第 0 行），过 Sigmoid 报 0 到 1；
+  policy  策略         指针层给每个动作一个分（logits），不是动作的位置是 -1e9；
+  keep    换牌         读手牌 10 行，每行一个「留不留」的分；
+  belief  信念         读候选 8 行：合法候选行上的 softmax，不是候选的行是 0；
+  win_now 终结、lose_soon 威胁   读全局行，过 Sigmoid；
+  route   路线         读全局行，分到 ROUTE_CLASSES 类；
+  unseen  不学：数输入里训练时没见过的卡（seen 缓冲记着）。
 
-规模三档（SIZES，(宽, 层数, 注意力头数)）：S=(96,3,4)、M=(128,4,4)、L=(192,6,8)；指针层恒 1 层 4 头。
+头集（HEAD_SETS，12-16 第 6 节三个并排训练的网络）：value = 只有价值（V）、v1 = 今天的三个头（价值、策略、换牌）、
+v2 = 七个头。Net(head_set=…) 的模型永远建着七个头的参数（检查点的张量齐全，换了头集也能接着训），forward 只算
+和导出当前头集里的头（set_heads）；一个头的损失权重是 0 时训练器把它从头集里拿掉，导出的 ONNX 就没有那个输出
+（路线头可以整体摘掉，靠的是这个）。
+
+规模三档（SIZES，(宽, 层数, 注意力头数)）：S=(96,3,4)、M=(128,4,4)、L=(192,6,8)；指针层恒 1 层 4 头。初值 M
+（约 235 万参数，其中卡牌身份嵌入 11,523 × 128 = 148 万）。
 
 导出的 ONNX（C# 的评估器按这些名字取；卡牌词表和原型名写在 metadata_props 里，键 card_vocab、arch_vocab、
 deck_profile_len，C# 建会话时核对）：
   输入  card、card2、deck、kind  int64 [批, 171]；num  float [批, 171, 16]；valid  float [批, 171]；
         a_card、a_card2  int64 [批, 512]；a_num  float [批, 512, 16]；a_valid、is_action  float [批, 512]；
-        deck_num  float [批, 9, 52]；deck_valid  float [批, 9]
-  输出  logits  float [批, 512]（动作段，与动作张量对齐；is_action 为 0 的位置是 -1e9；C# 只读前 ActionCount 个）；
-        value、win_now、lose_soon  float [批]；keep  float [批, 10]；belief  float [批, 8]；route  float [批, 8]；
-        unseen  int64 [批]（输入里训练时没见过的卡有几张）
+        deck_num  float [批, 9, 52]；deck_valid  float [批, 9]        （13 个输入照旧，头集不改输入）
+  输出  只导出头集里的头，次序照 OUTPUTS：logits  float [批, 512]（动作段，与动作张量对齐；is_action 为 0 的位置是 -1e9；
+        C# 只读前 ActionCount 个）；value、win_now、lose_soon  float [批]；keep  float [批, 10]；belief  float [批, 8]；
+        route  float [批, ROUTE_CLASSES]；unseen  int64 [批]（总是导出）
+  元数据  card_vocab、arch_vocab（换行连接，次序同词表）、deck_profile_len，加 route_classes（route 的宽度）、
+        route_centres（路线聚类，samples.Routes.to_json 的 JSON 串）、head_set、outputs（换行连接的输出名）。
 """
 from __future__ import annotations
 
@@ -43,18 +54,48 @@ from torch import nn
 INPUTS = ("card", "card2", "deck", "num", "kind", "valid", "a_card", "a_card2", "a_num", "a_valid", "is_action",
           "deck_num", "deck_valid")
 OUTPUTS = ("logits", "value", "win_now", "lose_soon", "keep", "belief", "route", "unseen")
+HEAD_OUTPUTS = {"policy": "logits", "value": "value", "win_now": "win_now", "lose_soon": "lose_soon", "keep": "keep",
+                "belief": "belief", "route": "route"}
+HEAD_SETS = {"value": ("value",), "v1": ("value", "policy", "keep"),
+             "v2": ("value", "policy", "keep", "win_now", "lose_soon", "route", "belief")}
 STATE_ROWS = 171     # Observation.MaxRows：FixedRows 18 + 手 10 + 场面 14 + 激活 1 + 计数 128
 ACTION_ROWS = 512    # Observation.MaxActions
 FIXED_ROWS = 18      # Observation.FixedRows：全局 0、资源 1–2、英雄技能武器 3–8、我的卡组 9、候选 10–17
 CANDIDATE_START = 10  # 固定块里候选 8 行（种类 12）的起点
 OWN_DECK_ROW = 9     # 我的卡组行（种类 16）：固定块的第 9 行
 DECK_SLOTS = 9       # deck_num 的份数：0 我的牌表，1–8 候选行次序
-HAND_OFFSET = FIXED_ROWS  # 手牌行从第 18 行起（格式 2 时是第 10 行）
+HAND_OFFSET = FIXED_ROWS  # 手牌行从第 18 行起
 HAND_ROWS = 10       # Observation.MaxHand
 MAX_CANDIDATES = 8   # Observation.MaxCandidates
 ACTION_KIND = 11     # 动作行在种类嵌入里的序号（状态行不再有种类 11）
-ROUTE_CLASSES = 8    # route 头的类数（builder 补定，step 7 聚类时可改）
+# 路线头的类数（模型常数）。第 7 步在第 0 轮采集的 9,002 份赢了的训练记录上量的组内离散曲线（18 张在至少 5% 的赢局里
+# 打出过的卡 + 回合数，标准化；类数 1 到 12 的组内平方和占总方差的比例）：
+#   1.000, 0.893, 0.858, 0.829, 0.806, 0.790, 0.776, 0.766, 0.757, 0.749, 0.741, 0.734
+# 离首尾连线最远的一点在 4 类（knee）；四类读得出来：短局靠剑、恩佐斯站场不长打、两种长局。8 是第 3 步的占位值。
+ROUTE_CLASSES = 4
 SIZES = {"S": (96, 3, 4), "M": (128, 4, 4), "L": (192, 6, 8)}   # (dim, layers, heads)
+
+
+def head_set_arg(text: str) -> tuple:
+    """--heads 的写法：头集的名字（value、v1、v2），或者加号隔开的头名（value+belief 这样的组合）。"""
+    if text in HEAD_SETS:
+        return HEAD_SETS[text]
+    names = tuple(part.strip() for part in text.split("+") if part.strip())
+    unknown = [name for name in names if name not in HEAD_OUTPUTS]
+    if not names or unknown:
+        raise ValueError(f"unknown heads {text!r}: a head set is one of {', '.join(HEAD_SETS)}, or head names joined by '+'"
+                         f" out of {', '.join(HEAD_OUTPUTS)}")
+    return names
+
+
+def head_set_name(heads) -> str:
+    """一套头的名字：HEAD_SETS 里的那一个（value、v1、v2）；不是其中任何一个（比如摘掉了路线头的 v2）就是头名加号相连。
+    检查点的 head_set、ONNX 元数据的 head_set 和评估表里的 head_set 都是它——五条验收线靠它认哪个模型是 v2。"""
+    wanted = frozenset(heads)
+    for name, members in HEAD_SETS.items():
+        if frozenset(members) == wanted:
+            return name
+    return "+".join(sorted(wanted))
 
 
 def squashed(num: torch.Tensor) -> torch.Tensor:
@@ -113,11 +154,12 @@ class Pointer(nn.Module):
 
 class Net(nn.Module):
     def __init__(self, vocab: int, width: int = 16, dim: int = 64, heads: int = 4, layers: int = 2, kinds: int = 18,
-                 decks: int = 1, profiles: int = 52, route_classes: int = ROUTE_CLASSES):
+                 decks: int = 1, profiles: int = 52, route_classes: int = ROUTE_CLASSES, head_set: str | tuple = "v2"):
         # decks：原型词表大小（候选行、我的卡组行的 deck 嵌入）。必须显式给定：它随统计文件变，不吃默值。
         # profiles：卡组画像的长度（deck_num 最后一维）。
         # kinds：种类嵌入的行数，18 = 状态行的 17 种 + 动作行的 11。
         # route_classes：route 头的类数。
+        # head_set：HEAD_SETS 的名字，或者一份头名（set_heads 的写法）：forward 和导出算哪些头。
         super().__init__()
         self.vocab, self.width, self.dim, self.profiles = vocab, width, dim, profiles
         self.card = nn.Embedding(vocab + 1, dim, padding_idx=vocab)   # 序号 vocab 是「没有卡」
@@ -140,6 +182,28 @@ class Net(nn.Module):
             for table in (self.card, self.deck):
                 table.weight.normal_(0.0, 0.02)
                 table.weight[table.padding_idx].zero_()
+        self.set_heads(HEAD_SETS[head_set] if isinstance(head_set, str) else head_set)
+
+    def set_heads(self, names) -> None:
+        """forward 和导出算哪些头（头名，见 HEAD_OUTPUTS）。unseen 不学，永远有。"""
+        names = tuple(names)                      # 生成器只走得一遍：先落成元组
+        unknown = [name for name in names if name not in HEAD_OUTPUTS]
+        if unknown:
+            raise ValueError(f"unknown heads {unknown}: the heads are {', '.join(HEAD_OUTPUTS)}")
+        self.heads = frozenset(names)
+
+    @property
+    def output_names(self) -> tuple:
+        """forward 回的输出，次序照 OUTPUTS：头集里的头的输出加 unseen。导出的 ONNX 也是这些。"""
+        return tuple(name for name in OUTPUTS if name == "unseen" or name in {HEAD_OUTPUTS[head] for head in self.heads})
+
+    def decay_parameters(self) -> tuple[list, list]:
+        """(衰减的参数, 不衰减的参数)：卡牌身份嵌入和原型嵌入两张表不衰减（它们的初值本来就小，衰减只会把没训过的行
+        一点点抹掉，没有好处），其余参数衰减。"""
+        free = {id(parameter) for parameter in (self.card.weight, self.deck.weight)}
+        parameters = list(self.parameters())
+        return [parameter for parameter in parameters if id(parameter) not in free], \
+            [parameter for parameter in parameters if id(parameter) in free]
 
     def forward(self, card: torch.Tensor, card2: torch.Tensor, deck: torch.Tensor, num: torch.Tensor, kind: torch.Tensor,
                 valid: torch.Tensor, a_card: torch.Tensor, a_card2: torch.Tensor, a_num: torch.Tensor, a_valid: torch.Tensor,
@@ -150,7 +214,7 @@ class Net(nn.Module):
         x = x + self.deck(torch.where(deck < 0, no_deck, deck)) + self.kind(kind) + self.num(squashed(num))
         # 卡组画像：我的卡组行（第 9 行）拿我的那份（deck_num 0），候选 8 行（第 10 到 17 行）拿各自的画像（deck_num 1–8）；
         # 无效的份（deck_valid 为 0，空出来的候选行）不添乱。
-        profiles = self.profile(deck_num)
+        profiles = self.profile(squashed(deck_num))
         delta = torch.cat([profiles.new_zeros(profiles.shape[0], OWN_DECK_ROW, self.dim),
                            profiles[:, :1], profiles[:, 1:]], dim=1)
         weight = torch.cat([deck_valid.new_zeros(deck_valid.shape[0], OWN_DECK_ROW),
@@ -160,23 +224,40 @@ class Net(nn.Module):
         for block in self.blocks:
             x = block(x, valid)
         h = self.norm(x)
-        # 动作行：同一套嵌入（种类恒为 ACTION_KIND，原型恒是「没有」，补的空行是 0 向量），当指针层的查询。
-        none_action = torch.full_like(a_card, self.vocab)
-        actions = self.card(torch.where(a_card < 0, none_action, a_card)) + self.card(torch.where(a_card2 < 0, none_action, a_card2))
-        actions = actions + self.kind(torch.full_like(a_card, ACTION_KIND)) + self.num(squashed(a_num))
-        logits = self.pointer(actions, h, valid).squeeze(-1)                    # [批, 512]
-        logits = logits * is_action + (is_action - 1) * 1e9                     # 不是动作的位置是 -1e9
-        value = torch.sigmoid(self.value(h[:, 0])).squeeze(-1)
-        win_now = torch.sigmoid(self.win_now(h[:, 0])).squeeze(-1)
-        lose_soon = torch.sigmoid(self.lose_soon(h[:, 0])).squeeze(-1)
-        keep = self.keep(h[:, HAND_OFFSET:HAND_OFFSET + HAND_ROWS]).squeeze(-1)
-        cand = self.belief(h[:, CANDIDATE_START:CANDIDATE_START + MAX_CANDIDATES]).squeeze(-1)   # [批, 8]
-        mask = deck_valid[:, 1:]                                                # 候选 8 行的有效位
-        belief = torch.softmax(cand.masked_fill(mask == 0, -1e9), dim=1) * mask  # 不是候选的是 0
-        route = self.route(h[:, 0])
-        unseen = (self.unseen_count(card, valid) + self.unseen_count(card2, valid)
-                  + self.unseen_count(a_card, a_valid) + self.unseen_count(a_card2, a_valid))
-        return logits, value, win_now, lose_soon, keep, belief, route, unseen
+        state = h[:, 0]
+        out = {}
+        if "policy" in self.heads:
+            # 动作行：同一套嵌入（种类恒为 ACTION_KIND，原型恒是「没有」，补的空行是 0 向量），当指针层的查询。
+            actions = self.card(torch.where(a_card < 0, none.new_full(a_card.shape, self.vocab), a_card)) \
+                + self.card(torch.where(a_card2 < 0, none.new_full(a_card2.shape, self.vocab), a_card2))
+            actions = actions + self.kind(torch.full_like(a_card, ACTION_KIND)) + self.num(squashed(a_num))
+            logits = self.pointer(actions, h, valid).squeeze(-1)                # [批, 512]
+            out["logits"] = logits * is_action + (is_action - 1) * 1e9             # 不是动作的位置是 -1e9
+        if "value" in self.heads:
+            out["value"] = torch.sigmoid(self.value(state)).squeeze(-1)
+        if "win_now" in self.heads:
+            out["win_now"] = torch.sigmoid(self.win_now(state)).squeeze(-1)
+        if "lose_soon" in self.heads:
+            out["lose_soon"] = torch.sigmoid(self.lose_soon(state)).squeeze(-1)
+        if "keep" in self.heads:
+            out["keep"] = self.keep(h[:, HAND_OFFSET:HAND_OFFSET + HAND_ROWS]).squeeze(-1)
+        if "belief" in self.heads:
+            cand = self.belief(h[:, CANDIDATE_START:CANDIDATE_START + MAX_CANDIDATES]).squeeze(-1)   # [批, 8]
+            mask = deck_valid[:, 1:]                                                # 候选 8 行的有效位
+            out["belief"] = torch.softmax(cand.masked_fill(mask == 0, -1e9), dim=1) * mask  # 不是候选的是 0
+        if "route" in self.heads:
+            out["route"] = self.route(state)
+        if "policy" not in self.heads:
+            # 没有策略头时动作张量 a_num 和 is_action 不参与计算，导出器会把它们从输入表里去掉；C# 的评估器按名字喂
+            # 13 个输入，所以让状态的输出形式上依赖它们：加一个恒为 0 的数（输入表照旧 13 个，数一个不变）。
+            tie = 0.0 * (a_num[:, :, :1].sum() + is_action[:, :1].sum())
+            for name in ("value", "win_now", "lose_soon"):
+                if name in out:
+                    out[name] = out[name] + tie
+        # unseen 数的是输入里的卡（动作张量的也数），不随头集变。
+        out["unseen"] = (self.unseen_count(card, valid) + self.unseen_count(card2, valid)
+                         + self.unseen_count(a_card, a_valid) + self.unseen_count(a_card2, a_valid))
+        return tuple(out[name] for name in self.output_names)
 
     def unseen_count(self, card: torch.Tensor, valid: torch.Tensor) -> torch.Tensor:
         """输入里有几张卡是训练时没见过的（真行里、序号是词表里的、seen 是 0）。"""
@@ -189,11 +270,12 @@ class Net(nn.Module):
                 self.seen[index] = 1.0
 
 
-def export(model: Net, path, card_vocab=None, arch_vocab=None, batch: str = "batch") -> None:
+def export(model: Net, path, card_vocab=None, arch_vocab=None, batch: str = "batch", metadata: dict | None = None) -> None:
     """导出 ONNX：批的大小不定，状态 171 行、动作 512 行、画像 9 份都是固定形状（C# 那边补空）。
-    8 个输出（logits 是动作段 [批, 512]，不是动作的位置是 -1e9）。card_vocab / arch_vocab 给了就写进
-    metadata_props（键 card_vocab、arch_vocab，换行连接，次序同词表），deck_profile_len 总是写；
-    C# 的评估器建会话时拿它们核对引擎的卡表和原型表。"""
+    13 个输入照旧；输出是模型当前头集的输出（model.output_names，次序照 OUTPUTS）。
+    card_vocab / arch_vocab 给了就写进 metadata_props（键 card_vocab、arch_vocab，换行连接，次序同词表），
+    deck_profile_len、route_classes、head_set、outputs 总是写；metadata 是再添的键值（route_centres 等）。
+    C# 的评估器建会话时拿这些核对引擎的卡表和原型表。"""
     model = model.cpu().eval()
     sample = dict(
         card=torch.zeros(1, STATE_ROWS, dtype=torch.int64), card2=torch.zeros(1, STATE_ROWS, dtype=torch.int64),
@@ -204,13 +286,14 @@ def export(model: Net, path, card_vocab=None, arch_vocab=None, batch: str = "bat
         is_action=torch.ones(1, ACTION_ROWS),
         deck_num=torch.zeros(1, DECK_SLOTS, model.profiles), deck_valid=torch.ones(1, DECK_SLOTS),
     )
+    outputs = list(model.output_names)
     dynamic = {name: {0: batch} for name in INPUTS}
-    dynamic.update({name: {0: batch} for name in OUTPUTS})
+    dynamic.update({name: {0: batch} for name in outputs})
     # torch 2.9 起默认的导出器换成了新的；老一点的 torch（2.2）还不认这个参数。
     legacy = {"dynamo": False} if "dynamo" in inspect.signature(torch.onnx.export).parameters else {}
     with torch.no_grad():
         torch.onnx.export(model, tuple(sample[name] for name in INPUTS), str(path), input_names=list(INPUTS),
-                          output_names=list(OUTPUTS), dynamic_axes=dynamic, opset_version=17, **legacy)
+                          output_names=outputs, dynamic_axes=dynamic, opset_version=17, **legacy)
     import onnx   # 元数据这一步用 onnx 库补：训练环境里有；系统 Python 的导出测试本来就需要它。
 
     exported = onnx.load(str(path))
@@ -224,4 +307,9 @@ def export(model: Net, path, card_vocab=None, arch_vocab=None, batch: str = "bat
     if arch_vocab is not None:
         put("arch_vocab", "\n".join(arch_vocab))
     put("deck_profile_len", str(model.profiles))
+    put("route_classes", str(model.route.out_features))
+    put("head_set", head_set_name(model.heads))
+    put("outputs", "\n".join(outputs))
+    for key, value in (metadata or {}).items():
+        put(key, value)
     onnx.save(exported, str(path))

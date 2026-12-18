@@ -13,16 +13,17 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 根价值和候选价值都在 0..1；评估器恒抛 → 每次模拟作废、整个决定退回合法清单第一项并记 "game clone failed"；
 // 叶子报「没见过的卡」→ 值按 0.5 回传并计数；换牌走评估器的换牌头（fixture 全留）；
 // 一回合里同一种动作挑满 NeuralPolicy.RepeatLimit 次后不再给它挑（护栏和 NeuralPolicy 同一条规则）。
-// 评估器用 tests/league-tools/data/tiny-policy.onnx（tools/league/train/fixture.py 生成的、没有网络的小模型，
-// 主代理重生成后的格式 3 fixture）：logits = 动作行的种类码，value 随状态行微变（都在 0.5 附近），keep 全留，unseen 恒 0。
-// 拒答和作废的路径用本文件里的 IEvaluator 桩直接配 Search 测（fixture 造不出它们）。
+// 评估器用 tests/league-tools/data/tiny-evaluator.onnx（tools/league/train/fixture.py 生成的、没有网络的小模型，
+// V2 第 7 步起的新约定 fixture：元数据带 outputs、route_classes；旧一格的 tiny-policy.onnx 留给 game-log proof）：
+// logits = 动作行的种类码，value 随状态行微变（都在 0.5 附近），keep 全留，unseen 恒 0。
+// 拒答、作废和「只有价值头」的路径用本文件里的 IEvaluator 桩直接配 Search 测（fixture 造不出它们）。
 // 抽世界（V2 第 5 步，spec 2026-12-18-search-world-sampling-design.md，Search 构造器多收对手真实主牌表）：
 // 同一个种子搜两次 WorldLog 逐条相同；对手暗区里候选并集内的牌任意换位、换成并集里别的牌，世界照旧（隔离）；
 // 残差槽每个世界都是真牌（采样器不把牌放上去）；身份/位置标记的牌不重抽；belief 桩给 [0.1, 0.9] 两候选，
 // 1,000 次模拟原型下标 1 的次数钉住确切数（采样器是固定的 splitmix64 流，确切可复现）；牌表发不满计 KeepShort；
 // 只在第 2 套版本牌表里的牌被公开打出后第 1 套权重 0；世界 1 展开对手「打出 X」、世界 2 里 X 在别的槽，
 // 下行按卡牌 ID 认出来、执行后「攻击」经路径映射对上；theirTrueList = null 时不抽世界（第 3 步行为逐字节不变）。
-// 抽世界的场景都用 belief 桩（不起 ONNX，快）；老场景照旧用 tiny-policy fixture。
+// 抽世界的场景都用 belief 桩（不起 ONNX，快）；其余 ONNX 场景用 tiny-evaluator fixture。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class SearchProof
 {
@@ -34,8 +35,8 @@ internal static class SearchProof
     private static string Model()
     {
         string root = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(DeckList.FindFile(MetaFile))));
-        string model = Path.Combine(root, "tests", "league-tools", "data", "tiny-policy.onnx");
-        Check(File.Exists(model), "the tiny policy model is in the tree (" + model + ")");
+        string model = Path.Combine(root, "tests", "league-tools", "data", "tiny-evaluator.onnx");
+        Check(File.Exists(model), "the tiny evaluator fixture is in the tree (" + model + ")");
         return model;
     }
 
@@ -50,6 +51,7 @@ internal static class SearchProof
         (Game game, Controller actor, List<PlayerTask> legal) = RealDecision(boarlock, 11);
         PriorsAndValueRange(game, actor, legal, model);
         Refusals(game, actor, legal, model);
+        ValueOnlyModelStillSearches(game, actor, legal);
         MulliganKeepsEverything(boarlock, model);
         RepeatGuard(model);
         IReadOnlyList<string> list = boarlock.Cards.Select(card => card.Id).ToList();
@@ -68,6 +70,7 @@ internal static class SearchProof
             + " root and candidate values stay in 0..1;"
             + " an evaluator that always throws voids every simulation and the policy falls back to the first legal action with \"game clone failed\";"
             + " leaves that report unseen cards are backed up as 0.5 and counted;"
+            + " a value-only model (V) searches anyway on uniform priors with the value head as the truncation value;"
             + " the mulligan keeps the whole hand through the evaluator's keep head;"
             + $" and the repeat guard stops offering the same action after {NeuralPolicy.RepeatLimit} picks in one turn;"
             + " with the opponent's true list the search samples a world into every simulation clone:"
@@ -182,6 +185,24 @@ internal static class SearchProof
         Check(refused.RefusedLeaves == refused.Completed,
             $"every simulation ended at a refused leaf, none at a terminal state, a dead end or the step cap ({refused.RefusedLeaves} of {refused.Completed})");
         Check(refused.RootValue == 0.5f, $"the refused leaves' 0.5 reaches the root value ({refused.RootValue})");
+    }
+
+    // V 模型（只有价值头，没有策略头）：先验按 Priors 的 null 路径给均匀，叶子的截断值仍是价值头——
+    // 搜索和策略壳都照常产出（评估器那边的约定：win_now/lose_soon 缺席时跟着价值头走）。
+    private static void ValueOnlyModelStillSearches(Game game, Controller actor, List<PlayerTask> legal)
+    {
+        var search = new Search(game, actor, legal, new ValueOnlyEvaluator(), 7, Simulations);
+        while (!search.Done) search.Step();
+        Check(search.Completed == Simulations && search.Voided == 0,
+            $"a value-only model completes every simulation without a policy head ({search.Completed} of {Simulations}, {search.Voided} voided)");
+        Check(search.ChosenIndex >= 0 && search.ChosenIndex < legal.Count, "the V model's search names a legal action");
+        Check(search.VisitCounts.Sum() == search.Completed,
+            $"the uniform priors still spread visits over the candidates ({search.VisitCounts.Sum()} of {search.Completed})");
+        Check(search.RootValue is >= 0f and <= 1f, $"the V model's root value is in 0..1 ({search.RootValue})");
+        var policy = new MctsPolicy(new ValueOnlyEvaluator(), 7, 4);
+        PlayerTask task = policy.Choose(game, actor, legal);
+        Check(legal.Contains(task) && policy.Fallbacks == 0 && policy.LastChosen >= 0,
+            "the mcts policy answers a decision with the V model's search, no fallback");
     }
 
     // 换牌走换牌头：fixture 全留 → mcts 的换牌决定留整手；不搜索、不退回。
@@ -678,6 +699,7 @@ internal static class SearchProof
     private sealed class UnseenEvaluator : IEvaluator
     {
         // 一批一条结果：波次批评估一次交一批叶子，桩按批逐条答（旧的单结果形状是单叶调用时代的）。
+        // 搜索只读 logits/value/keep/belief/unseen：没有的头（route）不装，null 的语义见 EvaluatorResult。
         public EvaluatorResult[] Evaluate(IReadOnlyList<Observation> batch)
         {
             var results = new EvaluatorResult[batch.Count];
@@ -685,8 +707,23 @@ internal static class SearchProof
             {
                 int count = Math.Max(1, batch[i].ActionCount);
                 results[i] = new EvaluatorResult { Logits = new float[count], Value = 0.5f, WinNow = 0f, LoseSoon = 0f,
-                    Keep = new float[10], Belief = new float[8], Route = new float[8], Unseen = 1 };
+                    Keep = new float[10], Belief = new float[8], Unseen = 1 };
             }
+            return results;
+        }
+
+        void IDisposable.Dispose() { }
+    }
+
+    /// <summary>V 模型的评估器桩：只有价值头——Logits/Keep/Belief/Route 都是 null（评估器对缺头的同一约定），
+    /// 值恒 0.5。先验走 Priors 的均匀路径，截断值仍是价值头。</summary>
+    private sealed class ValueOnlyEvaluator : IEvaluator
+    {
+        public EvaluatorResult[] Evaluate(IReadOnlyList<Observation> batch)
+        {
+            var results = new EvaluatorResult[batch.Count];
+            for (int i = 0; i < results.Length; i++)
+                results[i] = new EvaluatorResult { Value = 0.5f, WinNow = 0.5f, LoseSoon = 0.5f, Unseen = 0 };
             return results;
         }
 
@@ -709,7 +746,7 @@ internal static class SearchProof
             {
                 int count = Math.Max(1, batch[i].ActionCount);
                 results[i] = new EvaluatorResult { Logits = new float[count], Value = 0.5f, WinNow = 0f, LoseSoon = 0f,
-                    Keep = new float[10], Belief = _belief, Route = new float[8], Unseen = 0 };
+                    Keep = new float[10], Belief = _belief, Unseen = 0 };
             }
             return results;
         }

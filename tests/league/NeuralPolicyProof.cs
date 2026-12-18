@@ -5,13 +5,14 @@ using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
 // 网络策略在模拟器这一边的接线（sim/league/NeuralPolicy.cs 走 sim/league/Evaluator.cs 的 OnnxEvaluator）：
-// 13 个输入怎么按格式 3 打包（状态 171 行、动作 512 行、九份卡组画像 deck_num/deck_valid）、8 个输出怎么读
-// （logits 与动作张量对齐、只读前 ActionCount 个，value/win_now/lose_soon/keep/belief/route/unseen 各归各）、
-// 只在动作行里挑、换牌怎么合成一个决定（合不出先退「全留」）、不硬答的时候退回合法清单的第一项并且计数、
-// 模型自带的词表和引擎这边的一张一张对（对不上报出第一处不同的位置）、「没见过的卡」的拒答开关（默认开，
-// 关掉照常评估）、同一个模型同一个种子打出来同一局、一批一次推理和逐条推理是同一个数。
-// 用的是 tests/league-tools/data/tiny-policy.onnx（tools/league/train/fixture.py 生成的、没有网络的小模型；
-// 8 输出的 fixture 由主代理重生成，重生成之前这里跑不绿——预期）：每个动作行的分数就是动作的种类编号，
+// 13 个输入怎么按格式 3 打包（状态 171 行、动作 512 行、九份卡组画像 deck_num/deck_valid）、输出怎么按模型元数据的
+// outputs 读（logits 与动作张量对齐、只读前 ActionCount 个，value/win_now/lose_soon/keep/belief/route/unseen 各归各；
+// route 的宽是元数据 route_classes，不硬编码 8）、只在动作行里挑、换牌怎么合成一个决定（合不出先退「全留」）、
+// 不硬答的时候退回合法清单的第一项并且计数、模型自带的词表和引擎这边的一张一张对（对不上报出第一处不同的位置）、
+// 「没见过的卡」的拒答开关（默认开，关掉照常评估）、同一个模型同一个种子打出来同一局、一批一次推理和逐条推理是同一个数。
+// 用的是 tests/league-tools/data/tiny-evaluator.onnx（tools/league/train/fixture.py 生成的、没有网络的小模型，
+// V2 第 7 步起的新约定 fixture：元数据带 outputs（v2 的八个）、route_classes=4、head_set=v2；旧一格的
+// tiny-policy.onnx 留给 game-log proof 钉旧装载路径）：每个动作行的分数就是动作的种类编号，
 // value/win_now/lose_soon 随状态在 0.5 附近微变，换牌全留（keep = 手牌行的 valid 加一），belief 是 deck_valid
 // 的归一化，「没见过的卡」数的是 card 等于 -2 的行（恒为 0，所以拒答分支在 fixture 上只会走到通过的那一边；
 // unseen>0 的退回由对拍轮的真模型验证）。真模型和训练器那边的对拍是另一件事（tools/league/train/parity.py）。
@@ -25,8 +26,8 @@ internal static class NeuralPolicyProof
     private static string Model()
     {
         string root = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(DeckList.FindFile(MetaFile))));
-        string model = Path.Combine(root, "tests", "league-tools", "data", "tiny-policy.onnx");
-        Check(File.Exists(model), "the tiny policy model is in the tree (" + model + ")");
+        string model = Path.Combine(root, "tests", "league-tools", "data", "tiny-evaluator.onnx");
+        Check(File.Exists(model), "the tiny evaluator fixture is in the tree (" + model + ")");
         return model;
     }
 
@@ -45,6 +46,7 @@ internal static class NeuralPolicyProof
         Archetypes.Load(DeckList.FindFile(MetaFile));
         WithoutAModelItRefuses(model);
         VocabularyCheck();
+        using (var evaluator = new OnnxEvaluator(model)) MetadataSurface(evaluator);
         var decks = DeckList.AllFromMetaFile(DeckList.FindFile(MetaFile));
         DeckList boarlock = decks.First(deck => deck.Id == CommandLine.Boarlock);
         DeckList other = decks.First(deck => deck.Id != boarlock.Id && deck.Archetype.Contains("Warrior", StringComparison.OrdinalIgnoreCase) && deck.Cards.All(card => card.Implemented));
@@ -55,7 +57,7 @@ internal static class NeuralPolicyProof
         BatchEqualsSingle(model, boarlock, other);
         Check(decisions > 60, $"the neural policy decided often enough to mean something ({decisions})");
         Console.WriteLine($"PASS league neural policy: the inputs are packed in the format 3 tensors (171 state rows, 512 action rows,"
-            + $" nine deck profiles) through the evaluator and the eight outputs are read so that only action rows are picked, a mulligan becomes one keep decision,"
+            + $" nine deck profiles) through the evaluator and the outputs the model's metadata lists are read so that only action rows are picked, a mulligan becomes one keep decision,"
             + $" a missing model is refused, the model's vocabulary is checked against the engine's and a mismatch names the first differing position,"
             + $" more legal actions than the cap are truncated and counted, not refused,"
             + $" an action the model keeps picking is taken away after {NeuralPolicy.RepeatLimit} times in a turn,"
@@ -106,6 +108,17 @@ internal static class NeuralPolicyProof
         string emptyError = ThrowsMessage(() => OnnxEvaluator.CheckVocabulary(Array.Empty<string>(), Array.Empty<string>()));
         Check(emptyError != null && emptyError.Contains("card vocab differs at 0"),
             $"a model without vocabulary metadata (an old file) is refused at the first card ({emptyError})");
+    }
+
+    // 元数据三件套（评估器装载时读）：outputs 列出这次导出的输出（fixture 是 v2 的八个，次序照训练器 model.py 的
+    // OUTPUTS）、route_classes 是路线头的宽（今天 4）、head_set 是头集的名字。输出表和 route 的宽从这几条来，
+    // 不假设八输出、不假设 route 是 8 列。
+    private static void MetadataSurface(OnnxEvaluator evaluator)
+    {
+        Check(evaluator.Outputs.SequenceEqual(new[] { "logits", "value", "win_now", "lose_soon", "keep", "belief", "route", "unseen" }),
+            "the fixture's outputs metadata lists the eight outputs in the trained order (" + string.Join("/", evaluator.Outputs) + ")");
+        Check(evaluator.RouteClasses == 4, "route_classes comes from the metadata (the route head's width, " + evaluator.RouteClasses + ")");
+        Check(evaluator.HeadSet == "v2", "head_set names the trained head set (" + evaluator.HeadSet + ")");
     }
 
     // 同一个小模型、同样的种子，两个策略实例各打一遍三局：每局的结果一样。顺便检查接线：挑的总是种类编号最大的动作，
@@ -240,8 +253,8 @@ internal static class NeuralPolicyProof
         Check(expected.Belief.Length == Observation.MaxCandidates && actual.Belief.Length == Observation.MaxCandidates,
             what + ": belief has eight entries (" + expected.Belief.Length + " against " + actual.Belief.Length + ")");
         Check(Worst(expected.Belief, actual.Belief) <= 1e-5f, what + ": belief agrees within 1e-5 (worst " + Worst(expected.Belief, actual.Belief) + ")");
-        Check(expected.Route.Length == Observation.MaxCandidates && actual.Route.Length == Observation.MaxCandidates,
-            what + ": route has eight entries (" + expected.Route.Length + " against " + actual.Route.Length + ")");
+        Check(expected.Route.Length == actual.Route.Length,
+            what + ": the route width agrees (" + expected.Route.Length + " against " + actual.Route.Length + ")");
         Check(Worst(expected.Route, actual.Route) <= 1e-5f, what + ": route agrees within 1e-5 (worst " + Worst(expected.Route, actual.Route) + ")");
         Check(expected.Unseen == actual.Unseen,
             what + ": the unseen count agrees (" + expected.Unseen + " against " + actual.Unseen + ")");

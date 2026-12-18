@@ -7,12 +7,14 @@ using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
 // 评估器（sim/league/Evaluator.cs）的 proof：OnnxEvaluator 按格式 3 打包 13 个输入（状态 171 行、动作 512 行、
-// 九份卡组画像）、一次推理读 8 个输出（logits/value/win_now/lose_soon/keep/belief/route/unseen）。
-// 用的是 tests/league-tools/data/tiny-policy.onnx（fixture 由主代理重生成到 8 输出接口之前这里跑不绿——预期）。
-// 四个场景：价值头只读状态行——同一局面两份动作清单各评一次（同一个评估器），五个状态输出（value、win_now、
+// 九份卡组画像）、一次推理按模型元数据的 outputs 读输出（新约定：头集缺的头不读，route 的宽是元数据
+// route_classes）。用的是 tests/league-tools/data/tiny-evaluator.onnx（V2 第 7 步起的 fixture：元数据带
+// outputs、route_classes=4、head_set=v2；旧一格的 tiny-policy.onnx 留给 game-log proof 钉旧装载路径）。
+// 五个场景：装载读出的元数据三件套（outputs 列出 v2 的八个、route_classes 4、head_set v2）钉住评估器不硬编码
+// 输出表和宽度；价值头只读状态行——同一局面两份动作清单各评一次（同一个评估器），五个状态输出（value、win_now、
 // lose_soon、belief、route）逐一精确相等，logits 的长度各随各的清单的动作数；200 个动作（过了旧接口的动作段）
 // 一次照样全打分，fixture 的分是动作的种类码，END_TURN/CONCEDE 两种值交替、次序对上；keep/belief/route 三个
-// 向量都在（10/8/8），三个状态值是有限数；候选一份都没有时（候选行抹成空，deck_valid 第 1 到 8 份全 0）
+// 向量都在（10/8/按元数据的 4），三个状态值是有限数；候选一份都没有时（候选行抹成空，deck_valid 第 1 到 8 份全 0）
 // belief 输出全 0——和真实网络一致（softmax 全掩后乘上全 0 的掩码）。检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class EvaluatorProof
 {
@@ -23,8 +25,8 @@ internal static class EvaluatorProof
     private static string Model()
     {
         string root = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(DeckList.FindFile(MetaFile))));
-        string model = Path.Combine(root, "tests", "league-tools", "data", "tiny-policy.onnx");
-        Check(File.Exists(model), "the tiny policy model is in the tree (" + model + ")");
+        string model = Path.Combine(root, "tests", "league-tools", "data", "tiny-evaluator.onnx");
+        Check(File.Exists(model), "the tiny evaluator fixture is in the tree (" + model + ")");
         return model;
     }
 
@@ -33,16 +35,30 @@ internal static class EvaluatorProof
     {
         Archetypes.Load(DeckList.FindFile(MetaFile));
         using var evaluator = new OnnxEvaluator(Model());
+        MetadataIsRead(evaluator);
         ValueIgnoresActions(evaluator);
         ManyActionsAreStillScored(evaluator);
         StateOutputsAreThere(evaluator);
         NoCandidatesReportZeroBelief(evaluator);
-        Console.WriteLine("PASS league evaluator: the evaluator packs the format 3 tensors for a batch and reads the eight outputs,"
+        Console.WriteLine("PASS league evaluator: the evaluator packs the format 3 tensors for a batch and reads the outputs"
+            + " the model's metadata lists (no hard-coded output table),"
             + " the five state outputs (value, win_now, lose_soon, belief, route) come out of the state rows alone"
             + " (two action lists on one position give the same five, the logits match each list's action count),"
             + " 200 actions are scored in one pass with a score that alternates with the action kind,"
-            + " keep (10), belief (8) and route (8) come back for every decision,"
+            + " keep (10), belief (8) and route (the metadata's route_classes) come back for every decision,"
             + " and an observation whose candidate rows are all blank packs deck_valid all zero and reports an all-zero belief");
+    }
+
+    // 元数据三件套：outputs 列出这次导出的输出（fixture 是 v2 的八个，次序照训练器 model.py 的 OUTPUTS）、
+    // route_classes 是路线头的宽、head_set 是头集的名字。评估器的输出表和 route 宽从这几条来，不硬编码。
+    private static void MetadataIsRead(OnnxEvaluator evaluator)
+    {
+        Check(evaluator.Outputs.SequenceEqual(new[]
+                { "logits", "value", "win_now", "lose_soon", "keep", "belief", "route", "unseen" }),
+            "the fixture's outputs metadata lists the eight outputs in the trained order ("
+            + string.Join("/", evaluator.Outputs) + ")");
+        Check(evaluator.RouteClasses == 4, "route_classes comes from the metadata (the route head's width, " + evaluator.RouteClasses + ")");
+        Check(evaluator.HeadSet == "v2", "head_set names the trained head set (" + evaluator.HeadSet + ")");
     }
 
     // 价值不读动作：同一个局面，一份真清单、一份 300 个过回合，各评一次（同一个 OnnxEvaluator）。
@@ -90,7 +106,7 @@ internal static class EvaluatorProof
         Check(alternates, "the scores alternate with the action kind (END_TURN against CONCEDE), in order");
     }
 
-    // 五个状态输出都在：换牌的「留」10 个、对方的候选卡组 8 个、路线 8 个；三个状态值是有限数。
+    // 三个向量都在：换牌的「留」10 个、对方的候选卡组 8 个、路线按元数据的宽（route_classes）；三个状态值是有限数。
     private static void StateOutputsAreThere(OnnxEvaluator evaluator)
     {
         Game game = LeagueCardsProof.NewGame(true, "CS2_200");
@@ -99,7 +115,8 @@ internal static class EvaluatorProof
         EvaluatorResult result = evaluator.Evaluate(new[] { observation })[0];
         Check(result.Keep.Length == Observation.MaxHand, $"keep comes back for every hand row ({result.Keep.Length})");
         Check(result.Belief.Length == Observation.MaxCandidates, $"belief comes back for every candidate deck ({result.Belief.Length})");
-        Check(result.Route.Length == Observation.MaxCandidates, $"route comes back for every route ({result.Route.Length})");
+        Check(result.Route.Length == evaluator.RouteClasses,
+            $"the route comes back one number per route class in the metadata ({result.Route.Length} of {evaluator.RouteClasses})");
         Check(float.IsFinite(result.Value) && float.IsFinite(result.WinNow) && float.IsFinite(result.LoseSoon),
             $"the three state values are finite numbers ({result.Value}/{result.WinNow}/{result.LoseSoon})");
     }

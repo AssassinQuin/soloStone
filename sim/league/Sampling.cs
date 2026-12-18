@@ -151,7 +151,8 @@ public sealed class SeatPolicies : IDisposable
         }
         bool mine = _options.AsDeck != null && (deck.Id == _options.AsDeck || deck.Key == _options.AsDeck);
         string kind = mine ? _options.AsPolicy : seat == 1 ? _options.Policy : _options.OpponentPolicy ?? _options.Policy;
-        IPolicy policy = Policies.Create(kind, seed * 7919 + (seat == 1 ? 1 : 2), _options.Settings);
+        IPolicy policy = Policies.Create(kind, seed * 7919 + (seat == 1 ? 1 : 2),
+            seat == 1 ? _options.Settings : _options.Settings2);
         MctsPolicy mcts = policy as MctsPolicy;
         if (mcts != null)
         {

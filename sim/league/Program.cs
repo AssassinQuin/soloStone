@@ -11,6 +11,7 @@ using SabberStoneCore.Model;
 //       [--first 1|2] [--matrix ID,ID,... --vs ID --shard I/N --out FILE --trace-dir DIR --trace-games N]
 //       [--as-deck ID --as-policy NAME] [--labeler NAME] [--samples-dir DIR [--sample-seats 1|2|deck|both]] [--model FILE] [--temperature T]
 //       [--deck @原型名] [--opponent @原型名] [--rollouts K --rollout-policy NAME [--rollout-every N] [--rollout-steps CAP]]
+//       [--advise-record FILE [--seat 1|2] --model FILE [--out FILE]]
 // --deck / --opponent 点了 "@原型名"（如 @Boarlock）：每局每个座位从这个原型的版本牌表里按局数占比各抽一副，种子定。
 // --rollouts：每个抽中的决定往后模拟 K 局（克隆当前局面，两边用 --rollout-policy 打到结束或 --rollout-steps），记终结 / 威胁 /
 //     都不是 / 崩了 / 没打完五格进样本（sim/league/RolloutLabels.cs）；只标轮到这个座位出牌的普通决定，每 --rollout-every 个抽 1 个。
@@ -19,6 +20,10 @@ using SabberStoneCore.Model;
 // --mcts-wave：mcts 一波攒多少个叶子交一次评估（默认 32；1 = 逐叶）。GPU 要两个环境变量：SOLOSTONE_GPU=1（容器拿得到显卡）、
 // SOLOSTONE_ORT_DEVICE=cuda（评估器挂 CUDA）；汇总行分段 clone / tree / eval / world 和「ms per decision」就是计时对照的读数。
 // --as-deck 配 --as-policy：拿着这副牌表的座位用这种策略，另一个座位照 --policy / --opponent-policy（矩阵里一副牌表两个座位都会坐到）。
+// --advise-record：军师模式（tracker M5 的批量版）。重演一份回放记录（负责人打过的那局），在 --seat 座位的每个决定上
+//     问 --model：换牌按换牌头（手牌每行的「留」分）、普通决定按策略头给前三个候选（置信度是合法动作上的 softmax），
+//     价值头的胜率估计随块给出。建议写进 --out（不给就打到标准输出）：原始形态是卡牌 ID 和分数，中文名由
+//     tools/league/advise.py 渲染。重演只走记录走过的那局，建议从不执行；模型拒答和编不了的决定各有一行，不静默。
 // --samples-dir：把要记的座位（--sample-seats，默认两个都记）的每个决定写成样本文件，格式见 sim/league/Samples.cs；
 // --log-dir / --trace-dir：一局一个全日志（头带牌表、种子、先手、策略和复跑命令；mcts 座位每个决定一块——各候选的
 // 访问数、平均价值、树选的下标、根价值、耗时；一行一个动作和做完后的可见状态；结果尾行），见 sim/league/GameLog.cs。
@@ -32,6 +37,8 @@ using SabberStoneCore.Model;
 // --replay-report 把这次重演的结果写成 JSON（一局一条），给本机的记录库用（tools/league/replay_store.py index）；
 // --cards 读一份卡牌 ID 的清单（空白分开，# 开头的不算），在引擎自己的进程里逐张回答：每行
 //     卡牌 ID、制表符、implemented / no-behaviour / missing、职业、费用、类型。
+// 军师模式（--advise-record）先岔出去：它的旗子 CommandLine 不认识（Advise 自己解析，需要的表自己装载）。
+if (Advise.Requested(args)) return Advise.Run(args);
 var options = CommandLine.Parse(args);
 string meta = DeckList.FindFile("data/league/wild-meta-2026-12.json");
 // 原型表：候选卡组行（Observation）和样本文件的原型词表都要用。一个职业的原型多于 3 个在这里就报错，不进对局。
@@ -56,8 +63,9 @@ if (options.List)
 }
 
 // --dump-vocab <前缀>：把模型的词表导成两个每行一个的文件（卡牌 ID 按字符序、原型名按统计文件次序），
-// 给 tools/league/train/fixture.py 的 --card-vocab/--arch-vocab 重生成 tiny-policy.onnx 用——
+// 给 tools/league/train/fixture.py 的 --card-vocab/--arch-vocab 生成 tiny-evaluator.onnx 用——
 // 词表必须和引擎 CardIndex.Ids / Archetypes.Table 逐字一致，从引擎导是唯一不会错位的来源。
+// （tiny-policy.onnx 是没有 outputs/route_classes 元数据的旧 fixture，树里留着给 game-log proof 钉旧装载路径，不再重生成。）
 if (options.DumpVocab != null)
 {
     Archetypes.Load(meta);
@@ -244,13 +252,15 @@ seats.Finish(results.Count(r => r.Crashed), clock.ElapsedMilliseconds);
 return finished.Count == results.Count ? 0 : 1;
 
 // --dump-model：网络策略（--model）打 --games 局，把一号位前 --dump-decisions 个决定的输入（编好的行）和模型的输出
-// （动作行的分数、胜率、win_now、lose_soon、换牌的分、belief、route）一行一个 JSON 写进这个文件，
-// 给 tools/league/train/train.py parity 对拍：同一批局面，C# 这边的 ONNX Runtime 算的要和 torch 算的一样。
+// （动作行的分数、胜率、win_now、lose_soon、换牌的分、belief、route——模型元数据 outputs 里有的才写，对拍按名字读、
+// 缺的跳过）一行一个 JSON 写进这个文件，给 tools/league/train/train.py parity 对拍：同一批局面，C# 这边的
+// ONNX Runtime 算的要和 torch 算的一样。
 static int DumpModel(CommandLine options, string meta)
 {
     var deck1 = DeckList.FromMetaFile(meta, options.Deck);
     var deck2 = options.Opponent == options.Deck ? deck1 : DeckList.FromMetaFile(meta, options.Opponent);
     var neural = new NeuralPolicy(options.Model, options.Seed * 7919 + 1);
+    IReadOnlyList<string> outputs = neural.Evaluator.Outputs;   // 模型真正导出的输出：dump 只带这些（对拍缺的跳过）
     var lines = new List<string>();
     int taken = 0;
     neural.OnOutput = (observation, result) =>
@@ -258,16 +268,27 @@ static int DumpModel(CommandLine options, string meta)
         if (taken++ >= options.DumpDecisions) return;
         // logits 与动作一一对应（评估器只给 ActionCount 个）：对拍只取动作段，不再有状态行（171）的偏移。
         int count = observation.ActionCount;
-        var logits = new float[count];
-        Array.Copy(result.Logits, logits, Math.Min(count, result.Logits.Length));
-        lines.Add(JsonSerializer.Serialize(new {
-            observation.Card, observation.Card2, observation.Deck, observation.Num, observation.Hand, observation.Mine, observation.Theirs,
-            observation.Counts,
-            ActionCard = observation.ActionCard, ActionCard2 = observation.ActionCard2, ActionNum = observation.ActionNum,
-            DeckProfiles = neural.LastDeckNum, DeckValid = neural.LastDeckValid,
-            logits, value = result.Value, win_now = result.WinNow, lose_soon = result.LoseSoon, keep = result.Keep,
-            belief = result.Belief, route = result.Route,
-        }));
+        var record = new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["Card"] = observation.Card, ["Card2"] = observation.Card2, ["Deck"] = observation.Deck,
+            ["Num"] = observation.Num, ["Hand"] = observation.Hand, ["Mine"] = observation.Mine, ["Theirs"] = observation.Theirs,
+            ["Counts"] = observation.Counts,
+            ["ActionCard"] = observation.ActionCard, ["ActionCard2"] = observation.ActionCard2, ["ActionNum"] = observation.ActionNum,
+            ["DeckProfiles"] = neural.LastDeckNum, ["DeckValid"] = neural.LastDeckValid,
+        };
+        if (result.Logits != null)
+        {
+            var logits = new float[count];
+            Array.Copy(result.Logits, logits, Math.Min(count, result.Logits.Length));
+            record["logits"] = logits;
+        }
+        if (outputs.Contains(OnnxEvaluator.OutputValue)) record["value"] = result.Value;
+        if (outputs.Contains(OnnxEvaluator.OutputWinNow)) record["win_now"] = result.WinNow;
+        if (outputs.Contains(OnnxEvaluator.OutputLoseSoon)) record["lose_soon"] = result.LoseSoon;
+        if (result.Keep != null) record["keep"] = result.Keep;
+        if (result.Belief != null) record["belief"] = result.Belief;
+        if (result.Route != null) record["route"] = result.Route;
+        lines.Add(JsonSerializer.Serialize(record));
     };
     for (int game = 1; game <= options.Games; game++)
     {
@@ -444,6 +465,7 @@ static string Rerun(CommandLine options, DeckList deck1, DeckList deck2, int see
     if (options.MctsSimulations > 0) bits.Add("--mcts-simulations " + options.MctsSimulations);
     if (options.MctsWave > 0) bits.Add("--mcts-wave " + options.MctsWave);
     if (options.Model != null) bits.Add("--model " + options.Model);
+    if (options.Model2 != null) bits.Add("--model2 " + options.Model2);
     if (options.Temperature != 0) bits.Add("--temperature " + options.Temperature.ToString(System.Globalization.CultureInfo.InvariantCulture));
     if (options.Check) bits.Add("--check");
     return "dotnet run -c Release --project sim/league/LeagueSim.csproj -- " + string.Join(" ", bits);

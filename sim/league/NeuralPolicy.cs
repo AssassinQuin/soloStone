@@ -7,20 +7,22 @@ namespace LeagueSim;
 
 /// <summary>
 /// 网络策略：把局面编成行（<see cref="Observation"/>），交给 <see cref="OnnxEvaluator"/> 一次推理，给每个合法动作打分，
-/// 取最高的那个（带温度时按分数加权抽）。换牌看模型给手牌每一行的「留」。13 个输入张量的打包和 8 个输出的解读都在
+/// 取最高的那个（带温度时按分数加权抽）。换牌看模型给手牌每一行的「留」。13 个输入张量的打包和输出的解读都在
 /// 评估器里（<see cref="OnnxEvaluator"/>），这一层只管决定：挑动作、换牌、拒答、护栏。每个决定批为一；搜索要批时
 /// 拿同一个 <see cref="IEvaluator"/> 自己攒批。
 /// <para>模型的输入（格式 3）：状态张量 card、card2、deck、kind 是整数 [批, 171]，num、valid 是单精度 [批, 171]
 /// 和 [批, 171, 16]；动作单独成张量 a_card、a_card2 [批, 512]、a_num [批, 512, 16]、a_valid 和 is_action [批, 512]；
-/// 卡组画像 deck_num [批, 9, 52]、deck_valid [批, 9]。输出 8 个：logits [批, 512]（与动作张量对齐，只读前
-/// ActionCount 个）、value/win_now/lose_soon [批]、keep [批, 10]、belief/route [批, 8]、unseen [批]。</para>
+/// 卡组画像 deck_num [批, 9, 52]、deck_valid [批, 9]。输出按模型元数据的 outputs：只有训了的头导出——v1 是
+/// logits/value/keep，v2 是全部八个；route 的宽是元数据 route_classes（今天 4），keep 恒按 10（手牌行数）读。
+/// 模型没有策略头（V 模型只装价值）时不挑动作，走下面的第四种拒答。</para>
 /// <para>模型自带的词表在装载时核对（<see cref="OnnxEvaluator.Session"/>：元数据的 card_vocab、arch_vocab 和引擎的卡表、
 /// 原型表一张一张对，deck_profile_len 对画像长度，对不上抛 <see cref="InvalidOperationException"/> 并说出第一处不同的
 /// 位置；旧模型没有元数据，按空词表处理，同样报错——这是有意的）。</para>
-/// <para>三种情况不硬答，退回合法清单的第一项并记一次（<see cref="Fallbacks"/>；退回不再是贪心——网络策略里不留第二种
-/// 策略）：输入里有训练时没见过的卡而 <see cref="RefuseUnseenCards"/> 开着（默认开；关掉照常评估）；换牌合成不出
-/// 「留」的决定、连「全留」都合成不出；没有可答的合法动作。换牌合成不出模型点的几张时先退「全留」（选项数最多的那个
-/// ChooseTask），还不行才退第一项。动作多过 512 不在这一列：观察只编进前一段并记诊断位，决定照答。</para>
+/// <para>四种情况不硬答，退回合法清单的第一项并记一次（<see cref="Fallbacks"/>；退回不再是贪心——网络策略里不留第二种
+/// 策略）：输入里有训练时没见过的卡而 <see cref="RefuseUnseenCards"/> 开着（默认开；关掉照常评估）；模型没有策略头
+/// （V 模型；只在进程里第一次说一次为什么）；换牌合成不出「留」的决定、连「全留」都合成不出（换牌头没有或模型点的
+/// 几张合成不出时先退「全留」——选项数最多的那个 ChooseTask）；没有可答的合法动作。动作多过 512 不在这一列：观察只编进
+/// 前一段并记诊断位，决定照答。</para>
 /// <para>一个回合里同一种动作至多挑 <see cref="RepeatLimit"/> 次（<see cref="Guarded"/> 记它起作用的次数；拿和记走
 /// <see cref="RepeatGuard"/>，限的次数从这里的常量收进去）。学来的循环没有「该停了」这一步。</para>
 /// </summary>
@@ -42,6 +44,9 @@ public sealed class NeuralPolicy : IValuePolicy
     /// 打包用 <see cref="OnnxEvaluator.PackDecks"/>（评估器喂网络的同一份排法），两边不会漂。</summary>
     public float[] LastDeckNum { get; } = new float[(Observation.MaxCandidates + 1) * Observation.ProfileLen];
     public float[] LastDeckValid { get; } = new float[Observation.MaxCandidates + 1];
+
+    /// <summary>这个策略的模型评估器（输出的清单、route 的宽、头集名字都在上面；--dump-model 按它决定 dump 哪些输出）。</summary>
+    public OnnxEvaluator Evaluator => (OnnxEvaluator)_evaluator;
 
     public string Name => "neural";
 
@@ -74,6 +79,8 @@ public sealed class NeuralPolicy : IValuePolicy
     /// <summary>整个进程里的合计（矩阵的一份是一个进程，策略一局一局地建，只能记在这儿）：决定数、退回第一项的次数、护栏起作用的决定数。</summary>
     public static int AllDecisions, AllFallbacks, AllGuarded;
 
+    private static bool _noLogitsSaid;   // 「模型没有策略头」只说一次（V 模型的每个决定都退回，不能每个决定吵一行）
+
     /// <summary>一轮跑完以后的一行：网络策略决定了多少次、多少次退回了第一项、多少次护栏拿走了动作。没用网络策略时是空串。</summary>
     public static string Summary() => AllDecisions == 0 ? ""
         : $"neural policy: {AllDecisions} decisions, {AllFallbacks} fell back to the first legal action, {AllGuarded} lost an action to the repeat guard ({RepeatLimit} of one action a turn)";
@@ -103,8 +110,20 @@ public sealed class NeuralPolicy : IValuePolicy
         LastValue = result.Value;
         if (observation.Mulligan)
         {
-            PlayerTask kept = Keep(observation, result.Keep, legal) ?? KeepAll(legal);
-            return kept ?? Fallback(game, player, legal);
+            // 模型没有换牌头（V 模型）时不合成「留」，直接退「全留」；连「全留」都合成不出才记退回。
+            PlayerTask kept = result.HasKeep ? Keep(observation, result.Keep, legal) : null;
+            return kept ?? KeepAll(legal) ?? Fallback(game, player, legal);
+        }
+        if (!result.HasLogits)
+        {
+            // 模型没有策略头（V 模型只装价值）：不挑动作，退回合法清单第一项——四种拒答的第四种，为什么只说一次。
+            if (!_noLogitsSaid)
+            {
+                _noLogitsSaid = true;
+                Console.WriteLine("neural policy: the model has no logits head (a value-only model);"
+                    + " every action decision falls back to the first legal action");
+            }
+            return Fallback(game, player, allowed);
         }
         int count = Math.Min(observation.ActionCount, result.Logits.Length);
         if (count == 0) return Fallback(game, player, allowed);
@@ -170,7 +189,7 @@ public sealed class NeuralPolicy : IValuePolicy
         return task;
     }
 
-    // 换牌：模型说留的手牌各行，合成「留下哪几张」的一个合法决定。
+    // 换牌：模型说留的手牌各行，合成「留下哪几张」的一个合法决定（模型没有换牌头时到不了这里，直接退「全留」）。
     private static PlayerTask Keep(Observation observation, float[] keep, IReadOnlyList<PlayerTask> legal)
     {
         var held = new List<int>();

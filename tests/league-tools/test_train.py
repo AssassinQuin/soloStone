@@ -1,11 +1,20 @@
-"""训练器(tools/league/train)：格式 4 的样本文件读回来是不是写出去的那样、一批决定怎么摆（状态行、动作块、卡组画像）、
-损失、检查点按卡牌 ID 和原型名对齐、导出的 ONNX（词表在元数据里）和对拍。
-torch 和 onnxruntime 只在训练用的虚拟环境里，系统 Python 没有它们：没有就整组跳过。"""
-import inspect
+"""训练器(tools/league/train)的测试：格式 4 的样本文件读回来是不是写出去的那样；标签和输入分开放、没有标签的决定不进对应那一项；
+留出按种子切；路线聚类只用训练一边的赢局；检查点按卡牌 ID 和原型名对齐；头集；七个头学得会一条编出来的规则；
+评估表的各个量和五条验收线；导出的 ONNX（13 个输入、词表在元数据里）、对拍和 proof 用的 fixture。
+torch 和 onnxruntime 只在训练用的虚拟环境里，系统 Python 没有 onnx：没有就整组跳过。"""
+import argparse
+import contextlib
+import copy
+import dataclasses
+import gc
+import io
 import json
 import math
+import os
+import shutil
 import struct
 import sys
+import tempfile
 import unittest
 from contextlib import contextmanager
 from pathlib import Path
@@ -35,16 +44,42 @@ if torch is not None:
     from league.train import samples as S
     from league.train import train as T
     from league.train import winloss as W
-    from league.train.model import OUTPUTS, SIZES, Net, export
+    from league.train import model as M
+    from league.train.model import HEAD_SETS, INPUTS, OUTPUTS, SIZES, Net, export
 
 MISSING = "torch and onnxruntime are not in this Python (the training venv has them)"
 NO_RUNTIME = "onnx and onnxruntime are not both in this Python (the training venv has them): the ONNX export needs onnx"
 VOCAB = [f"CARD_{i:02d}" for i in range(20)]
+SVOCAB = [f"SYN_{i:02d}" for i in range(40)]      # 合成数据的卡：0–9 是状态行和正确动作的卡，11–12 是诱饵动作的，20 起是局号
+# 合成数据的原型画像，量级照真实文件头量的（第 0 轮的 32 个原型：0 到 82、均值 3.7、四成是 0）。画像投影在卡组行和候选行的
+# 向量里本来就占大头：画像的数再大一个量级，候选行里的证据（第 0 格）就被它淹没，信念头学不动（2026-12-19 的探针：
+# 画像 rms 150 时信念停在 0.20，rms 11 时到 1.0）。
+SYN_PROFILES = np.array([[82 if j == 0 else 48 if j == 2 else (3 * i + j) % 17 for j in range(52)] for i in range(3)], dtype=np.int16)
+SYN_PROFILES[:, ::9] = 0
 
 ARCH = dict(names=["Arch A", "Arch B", "Arch C"], classes=["Warlock", "Warlock", "Mage"], shares=[5000, 3000, 2000],
-            profiles=[[100 * i + j for j in range(S.PROFILE_LEN if torch is not None else 52)] for i in range(3)])
+            profiles=[[100 * i + j for j in range(52)] for i in range(3)])
 
 FIXED_KINDS_ROW = [0, 14, 15, 1, 2, 3, 4, 5, 6, 16] + [12] * 8        # 固定 18 行的种类，照 Observation.Kind 的摆法
+CPU = None if torch is None else torch.device("cpu")
+TEST_CACHE = None                     # 这组测试的样本缓存放在哪个临时目录（setUpModule）
+
+
+def setUpModule():
+    """样本缓存挪到临时目录：测试不往仓库的 private/train-run/cache 里写东西。"""
+    global TEST_CACHE
+    TEST_CACHE = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+    os.environ["SOLOSTONE_SAMPLE_CACHE"] = TEST_CACHE.name
+    if torch is not None:
+        S.VERBOSE = False
+
+
+def tearDownModule():
+    if TEST_CACHE is not None:
+        if os.environ.get("SOLOSTONE_SAMPLE_CACHE") == TEST_CACHE.name:
+            del os.environ["SOLOSTONE_SAMPLE_CACHE"]
+        gc.collect()                      # 映射文件的句柄跟着 Samples 一起放掉，Windows 才删得动
+        TEST_CACHE.cleanup()
 
 
 def write_samples(path, vocab, tag, games, arch=None, run=None):
@@ -175,7 +210,6 @@ def hand_written_bytes(state_count=None, action_count=None):
     out += bytes([len(tag)]) + tag.encode()
     out += struct.pack("<iiiii", 0, 1, 1, 10, 5)                             # 序号、打完、赢家、回合、记下的决定数
     out += struct.pack("<ii", 0, 0)                                          # 原型对
-    mine_profile_at = len(out)
     out += struct.pack(f"<{S.PROFILE_LEN}h", *range(S.PROFILE_LEN))          # 我的画像
     out += struct.pack("<8i", *range(8))                                     # 每局统计
     out += struct.pack("<ii", 7, 1)                                          # 种子、先手
@@ -195,58 +229,100 @@ def hand_written_bytes(state_count=None, action_count=None):
     out += struct.pack(f"<{actions}i", *range(actions, 2 * actions))
     out += struct.pack(f"<{actions * S.WIDTH}h", *range(actions * S.WIDTH))
     out += struct.pack("<8i", -1, 0, 0, 1, 1, 0, 0, 0)                       # 文件尾：没打完、抛了、局数、决定数、
-    out += struct.pack("<2q", 0, 0)                                          # 往后模拟、其中崩了的、没打完、两个毫秒
+    out += struct.pack("<2q", 0, 0)                                          # 往后模拟、其中崩了、没打完、两个毫秒
     return bytes(out), state_count_at, action_count_at
 
 
-def synthetic(decisions=300, seed=0):
-    """直接拼一个 Samples：每个决定 20 行状态（18 行固定、1 行手牌、1 行激活），普通决定另有 3 个动作（换牌的没有）；
-    每 4 个里第 1 个是换牌。答案是定出来的：普通决定留第「局号 % 3」个动作，换牌在手牌那张卡的序号是偶数时留下它，
-    偶数局赢、奇数局输。候选八行的原型序号是局号转着来，我的卡组行是自己的原型；每局一份画像。"""
+def synthetic(decisions=300, seed=0, games=10, minions=0):
+    """直接拼一个 Samples（给标签、批次、学习、评估表的测试）。每个决定的状态行：18 行固定、1 行手牌（第 18 行）、
+    minions 行我的随从、minions 行对方的随从、1 行激活；普通决定另有 3 个动作（换牌的没有）。
+    答案都是定出来的、能从输入里学到的（卡见 SVOCAB）：
+      价值   偶数局赢、奇数局输；全局行（第 0 行）的卡是 20 + 局号。
+      策略   普通决定留「卡和手牌那张卡相同」的动作，它在动作块里的位置是决定号 % 3；另两个动作的卡是 11、12（状态行里没有）。
+      换牌   手牌那张卡（决定号 % 10）是偶数时留下。
+      信念   对方的原型是局号 % 3；候选八行的原型序号恒是 0、1、2、0、…，候选第「对方的原型」行的第 0 格是 1（前三个候选
+            各是一个不同的原型，所以恰好一行是 1），那一行就是答案。
+      终结 / 威胁   普通决定里决定号 % 5 == 1 的带往后模拟的标签（K 16）：决定号 % 10 == 1 的终结（全局行第 0 格是 1）、
+                  % 10 == 6 的威胁（第 1 格是 1），其余都是「都不是」。
+      路线   赢了的局里局号 % 4 == 0 的终局痕迹是卡 3 一张、% 4 == 2 的是卡 5 两张；输了的局是卡 7。
+    种子是局号加 1，先后手是局号 % 2 加 1，牌表号都是 "deck-A"。"""
     rng = np.random.default_rng(seed)
-    games = np.arange(decisions) % 10
-    state = S.FIXED_ROWS + 2                                  # 18 行固定 + 1 行手牌 + 1 行激活
-    card = rng.integers(-1, len(VOCAB), (decisions, state)).astype(np.int16)
-    card[:, 0] = games
-    card[:, S.FIXED_ROWS] = np.arange(decisions) % len(VOCAB)
+    game = (np.arange(decisions) % games).astype(np.int32)
+    numbered = np.arange(decisions)
+    state = S.FIXED_ROWS + 1 + 2 * minions + S.ACTIVATION_ROWS
+    card = rng.integers(0, 10, (decisions, state)).astype(np.int16)
+    card2 = rng.integers(0, 10, (decisions, state)).astype(np.int16)
+    card[:, 0], card2[:, 0] = 20 + game, 20 + game
+    held = (numbered % 10).astype(np.int16)
+    card[:, S.FIXED_ROWS], card2[:, S.FIXED_ROWS] = held, held
     deck = np.full((decisions, state), -1, dtype=np.int16)
-    deck[:, S.CANDIDATE_START:S.CANDIDATE_START + 8] = (games[:, None] + np.arange(8)[None, :]) % len(ARCH["names"])
-    deck[:, S.OWN_DECK_ROW] = games % len(ARCH["names"])
-    kind = (np.arange(decisions) % 4 != 0).astype(np.int8)          # 1 是普通决定，0 是换牌
-    label = np.where(kind == 0, np.arange(decisions) % 2 == 0, games % 3).astype(np.int32)
-    per_decision_actions = np.where(kind == 0, 0, 3).astype(np.int64)
+    deck[:, S.CANDIDATE_START:S.CANDIDATE_START + 8] = np.arange(8) % 3
+    deck[:, S.OWN_DECK_ROW] = game % 3
+    kind = (numbered % 4 != 0).astype(np.int8)                      # 1 是普通决定，0 是换牌
+    their = (game % 3).astype(np.int16)
+    per_decision_actions = np.where(kind == 0, 0, 3).astype(np.int16)
     astart = np.concatenate([[0], np.cumsum(per_decision_actions)]).astype(np.int64)
-    actions_total = int(astart[-1])
-    traces = np.empty(10, dtype=object)
-    traces[:] = [[] for _ in range(10)]
+    owners = np.repeat(np.nonzero(kind == 1)[0], 3)                 # 每个普通决定的 3 个动作行
+    seats = np.tile(np.arange(3), len(owners) // 3)
+    right = seats == owners % 3                                      # 对的动作在动作块里的位置
+    acard = np.where(right, held[owners], 11).astype(np.int16)
+    acard2 = np.where(right, held[owners], 12).astype(np.int16)
+    label = np.where(kind == 0, held % 2 == 0, numbered % 3).astype(np.int32)
+    num = rng.integers(-2, 40, (decisions, state, S.WIDTH)).astype(np.int16)
+    for j in range(8):
+        num[:, S.CANDIDATE_START + j, 0] = j == their
+    labelled = (kind == 1) & (numbered % 5 == 1)
+    finish, threat = labelled & (numbered % 10 == 1), labelled & (numbered % 10 == 6)
+    num[:, 0, 0], num[:, 0, 1] = finish, threat
+    won = np.arange(games) % 2 == 0
+    traces = np.array([([(3, 1)] if g % 4 == 0 else [(5, 2)]) if won[g] else [(7, 1)] for g in range(games)], dtype=object)
+    mine = np.full(decisions, minions, dtype=np.int16)
     return S.Samples(
-        vocab=list(VOCAB), tag="made up", card=card.reshape(-1),
-        card2=rng.integers(-1, len(VOCAB), (decisions, state)).astype(np.int16).reshape(-1),
-        deck=deck.reshape(-1), num=rng.integers(-2, 16000, (decisions * state, S.WIDTH)).astype(np.int16),
-        start=np.arange(decisions + 1, dtype=np.int64) * state,
-        acard=rng.integers(-1, len(VOCAB), actions_total).astype(np.int16),
-        acard2=rng.integers(-1, len(VOCAB), actions_total).astype(np.int16),
-        anum=rng.integers(-2, 16000, (actions_total, S.WIDTH)).astype(np.int16), astart=astart,
-        hand=np.ones(decisions, dtype=np.int16), mine=np.zeros(decisions, dtype=np.int16), theirs=np.zeros(decisions, dtype=np.int16),
-        counts=np.zeros(decisions, dtype=np.int16), actions=per_decision_actions.astype(np.int16),
-        label=label, phase=np.where(kind == 0, 1, 2).astype(np.int8), kind=kind, seat=np.ones(decisions, dtype=np.int8),
-        turn=np.full(decisions, 5, dtype=np.int16), value=np.full(decisions, np.nan, dtype=np.float32),
-        visits=np.full(decisions, None, dtype=object),
-        roll_k=np.zeros(decisions, dtype=np.int32), roll_finish=np.zeros(decisions, dtype=np.int32),
-        roll_threat=np.zeros(decisions, dtype=np.int32), roll_crash=np.zeros(decisions, dtype=np.int32),
-        roll_unfinished=np.zeros(decisions, dtype=np.int32),
-        game=games.astype(np.int32),
-        source=np.zeros(10, dtype=np.int16), winner=np.where(np.arange(10) % 2 == 0, 1, 2).astype(np.int8),
-        finished=np.ones(10, dtype=np.int8),
-        turns=np.full(10, 20, dtype=np.int16), mine_arch=(games % 3).astype(np.int16), their_arch=np.full(10, 2, dtype=np.int16),
-        mine_profile=(np.arange(10)[:, None] + np.arange(S.PROFILE_LEN)[None, :]).astype(np.int16),
-        stats=np.zeros((10, 8), dtype=np.int32),
-        seed=np.zeros(10, dtype=np.int32), first=np.ones(10, dtype=np.int8),
-        my_deck=np.full(10, "", dtype=object), their_deck=np.full(10, "", dtype=object), trace=traces,
+        vocab=list(SVOCAB), tag="made up", card=card.reshape(-1), card2=card2.reshape(-1), deck=deck.reshape(-1),
+        num=num.reshape(-1, S.WIDTH), start=np.arange(decisions + 1, dtype=np.int64) * state,
+        acard=acard, acard2=acard2, anum=rng.integers(-2, 40, (int(astart[-1]), S.WIDTH)).astype(np.int16), astart=astart,
+        hand=np.ones(decisions, dtype=np.int16), mine=mine, theirs=mine.copy(), counts=np.zeros(decisions, dtype=np.int16),
+        actions=per_decision_actions, label=label, phase=np.where(kind == 0, 1, 2).astype(np.int8), kind=kind,
+        seat=np.ones(decisions, dtype=np.int8), turn=np.where(kind == 0, 0, numbered % 20 + 1).astype(np.int16),
+        value=np.full(decisions, np.nan, dtype=np.float32), visits=np.full(decisions, None, dtype=object),
+        roll_k=np.where(labelled, 16, 0).astype(np.int32), roll_finish=np.where(finish, 16, 0).astype(np.int32),
+        roll_threat=np.where(threat, 16, 0).astype(np.int32), roll_crash=np.zeros(decisions, dtype=np.int32),
+        roll_unfinished=np.zeros(decisions, dtype=np.int32), game=game,
+        source=np.zeros(games, dtype=np.int16), winner=np.where(won, 1, 2).astype(np.int8), finished=np.ones(games, dtype=np.int8),
+        turns=(12 + np.arange(games) % 6).astype(np.int16), mine_arch=(np.arange(games) % 3).astype(np.int16), their_arch=their,
+        mine_profile=((np.arange(games)[:, None] + np.arange(S.PROFILE_LEN)[None, :]) % 17).astype(np.int16),
+        stats=np.zeros((games, 8), dtype=np.int32),
+        seed=np.arange(1, games + 1, dtype=np.int32), first=(1 + np.arange(games) % 2).astype(np.int8),
+        my_deck=np.full(games, "deck-A", dtype=object), their_deck=np.full(games, "", dtype=object), trace=traces,
         arch_names=list(ARCH["names"]), arch_classes=list(ARCH["classes"]), arch_shares=list(ARCH["shares"]),
-        arch_profiles=np.array(ARCH["profiles"], dtype=np.int16),
+        arch_profiles=SYN_PROFILES.copy(),
         run=[],                                             # 合成的：没有真文件尾
     )
+
+
+def small_model(head_set="v2", dim=8, decks=3):
+    return Net(len(SVOCAB), dim=dim, heads=2, layers=1, decks=decks, head_set=head_set)
+
+
+def seeded_records(count):
+    """count 份记录，一个种子两份（两个座位）：同一个种子先手相同、赢家相同（种子 % 3 == 0 是一号位赢，否则二号位）。"""
+    records = []
+    for g in range(count):
+        seed, seat = 1000 + g // 2, 1 + g % 2
+        winner = 1 if (g // 2) % 3 == 0 else 2
+        records.append(dict(winner=winner, finished=1, turns=12 + g % 5, mine_arch=0, their_arch=2, stats=[0] * 8, seed=seed,
+                            first=1 + (g // 2) % 2, mine_deck="deck-A", trace=[(3, 1)] if winner == seat else [(7, 1)],
+                            decisions=[decision(seat, 0, 0, 0b11, 1, seed=seed, hand=2, mine=0, theirs=0, counts=0, actions=0),
+                                       decision(seat, 3, 1, 1, 2, seed=seed + 1, roll=(16, 0, 0, 0)) if winner == seat else
+                                       decision(seat, 3, 1, 1, 2, seed=seed + 1)]))
+    return records
+
+
+def traced(winner, turns, trace, deck="deck-A", their=2, seed=1, first=1):
+    """一局只记了一个换牌决定的记录：路线聚类的测试看的是终局痕迹和回合数。"""
+    return dict(winner=winner, finished=1, turns=turns, mine_arch=0, their_arch=their, stats=[0] * 8, seed=seed, first=first,
+                mine_deck=deck, trace=trace,
+                decisions=[decision(1, 0, 0, 1, 1, seed=seed, hand=2, mine=0, theirs=0, counts=0, actions=0)])
 
 
 @contextmanager
@@ -259,6 +335,56 @@ def small_rows(state=40, actions=8):
         yield
     finally:
         T.STATE_ROWS, T.ACTION_ROWS = saved
+
+
+@contextmanager
+def quiet():
+    """把命令行的打印收进一个字符串（测试要读其中的几行）。"""
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        yield buffer
+
+
+def routes_for(s, classes=2, won=None):
+    return S.Routes.fit(s, np.nonzero(s.won() if won is None else won)[0], classes=classes, min_games=2)
+
+
+def cache_games():
+    """缓存测试用的 7 局：两个座位，5 号没打完；访问次数的答案（-2，三个动作）、没有答案的、往后模拟的标签都有；
+    换牌 1 到 3 行手牌，普通决定 1 到 3 个动作、随从和计数各不同。"""
+    made = []
+    for g in range(7):
+        seat = 1 + g % 2
+        decisions = [decision(seat, 0, 0, 0b101, 1, seed=20 + g, hand=1 + g % 3, mine=0, theirs=0, counts=0, actions=0),
+                     decision(seat, 3 + g, 1, g % 2, 2, seed=30 + g, hand=1 + g % 2, mine=g % 2, theirs=(g + 1) % 2, counts=g % 3,
+                              actions=1 + g % 3)]
+        if g == 1:
+            decisions.append(dict(decision(seat, 9, 1, -2, 2, seed=40, actions=3, visits=[3, 9, 4]), roll=(8, 4, 4, 0)))
+        if g == 4:
+            decisions.append(decision(seat, 9, 1, -1, 2, seed=41))
+        made.append(dict(winner=seat if g % 3 == 0 else 3 - seat, finished=0 if g == 5 else 1, turns=10 + g, mine_arch=g % 3,
+                         their_arch=(g + 1) % 3, mine_profile=[g % 7] * S.PROFILE_LEN, stats=[g, 1, 0, 0, 0, 0, 0, 0], seed=100 + g,
+                         first=1 + g % 2, mine_deck="deck-A" if g % 2 else "deck-B", their_deck="",
+                         trace=[(3, 1)] if g % 2 else [(5, 2), (9, 1)], decisions=decisions))
+    return made
+
+
+def same_column(a, b) -> bool:
+    """Samples 的一列相等：object 数组逐个比（访问次数那列是按需解出来的），浮点带 nan 比。"""
+    if isinstance(a, S.Ragged) or isinstance(b, S.Ragged):
+        return len(a) == len(b) and all(same_column(a[i], b[i]) for i in range(len(a)))
+    if isinstance(a, np.ndarray) and a.dtype == object:
+        return a.shape == b.shape and getattr(b, "dtype", None) == object and all(same_column(x, y) for x, y in zip(a.reshape(-1), b.reshape(-1)))
+    if isinstance(a, np.ndarray):
+        return a.dtype == b.dtype and a.shape == b.shape and np.array_equal(a, b, equal_nan=a.dtype.kind == "f")
+    return a == b
+
+
+def same_samples(a, b, note=""):
+    """两个 Samples 的每一列都相等（缓存对解码的比法）；不相等时报出是哪一列。"""
+    for field in dataclasses.fields(S.Samples):
+        if field.name not in ("state_table", "action_table", "cache"):
+            assert same_column(getattr(a, field.name), getattr(b, field.name)), (note, field.name)
 
 
 @unittest.skipIf(torch is None, MISSING)
@@ -291,15 +417,17 @@ class SampleFiles(LeagueCase):
         self.assertEqual(s.arch_names, ["Arch"])
         self.assertEqual(s.arch_shares, [9000])
         self.assertEqual(s.stats[0].tolist(), list(range(8)))
+        self.assertEqual((int(s.seed[0]), int(s.first[0])), (7, 1))
         self.assertEqual(list(s.winner), [1])
         self.assertEqual(list(s.finished), [1])
         self.assertEqual(list(s.turns), [10])
-        self.assertEqual(list(s.mine_arch), [0])
         # 前 18 行依次 0 到 6、14、15、八个 12、16，接着手牌 7、我的随从 8、激活 13、计数 10。
-        self.assertEqual(s.row_kinds()[:rows].tolist(),
-                         FIXED_KINDS_ROW + [7, 8, 13, 10, 10])
+        self.assertEqual(s.row_kinds()[:rows].tolist(), FIXED_KINDS_ROW + [7, 8, 13, 10, 10])
         self.assertEqual(s.vocab, ["ABC_1"])
         self.assertIn("hand.ls4:hand", s.tag)
+        # 只走头的量法和读出来的一致：局数、决定数、状态行、动作行。
+        self.assertEqual({key: value for key, value in S.measure(path).items() if key in ("games", "decisions", "rows", "arows")},
+                         dict(games=1, decisions=1, rows=rows, arows=actions))
 
     def test_reads_back_what_the_layout_holds(self):
         games = two_games()
@@ -335,11 +463,14 @@ class SampleFiles(LeagueCase):
         self.assertEqual(s.acard2[0:2].tolist(), [second for _, second in rows["arows"]])
         self.assertEqual(s.anum[1, 3], rows["anum"][1][3])
         self.assertEqual(s.stats[0].tolist(), games[0]["stats"])
+        self.assertEqual([tuple(pair) for pair in s.trace[0]], [])
         # 换牌决定（0 个动作）的行数是 22，普通决定是 29：18 固定 + 1 激活 + 3 手 + 1 我的 + 2 对方 + 4 计数。
         self.assertEqual(s.row_kinds()[:22].tolist(), FIXED_KINDS_ROW + [7, 7, 7, 13])
-        self.assertEqual(s.row_kinds()[22:51].tolist(),
-                         FIXED_KINDS_ROW + [7] * 3 + [8] + [9] * 2 + [13] + [10] * 4)
+        self.assertEqual(s.row_kinds()[22:51].tolist(), FIXED_KINDS_ROW + [7] * 3 + [8] + [9] * 2 + [13] + [10] * 4)
         self.assertEqual(T.usable(s).tolist(), [0, 1, 2, 3])             # 换牌决定也进（它学换牌头），普通的有动作
+        measured = S.measure(self.tmp_path / "a.ls4")
+        self.assertEqual((measured["games"], measured["decisions"], measured["rows"], measured["arows"]), (2, 4, 109, 6))
+        self.assertEqual(measured["run"], s.run[0])
 
     def test_games_are_numbered_on_across_files_and_say_which_file(self):
         games = two_games()
@@ -351,6 +482,8 @@ class SampleFiles(LeagueCase):
         self.assertEqual(list(s.winner), [1, 0, 1])
         self.assertEqual(s.mine_profile.shape, (3, S.PROFILE_LEN))
         self.assertEqual(s.mine_profile[2].tolist(), list(range(S.PROFILE_LEN)))
+        self.assertEqual([part["games"] for part in s.run], [2, 1])
+        self.assertEqual(list(s.lengths()), [22, 29, 29, 29, 22, 29, 29])     # 第二份文件接着写，行数从 start 的差来
 
     def test_owner_files_are_named_by_their_tag(self):
         """tag 带 owner-replay 的文件（负责人真实对局转出来的样本）按 load 顺序认出序号，决定按它的局选出来。"""
@@ -359,15 +492,20 @@ class SampleFiles(LeagueCase):
         s = S.load([self.tmp_path / "a.ls4", self.tmp_path / "b.ls4"])
         self.assertEqual(T.owner_sources(s.tag), [0])
         owner = np.isin(s.source[s.game], T.owner_sources(s.tag))
-        self.assertEqual(int(owner.sum()), 3)          # a.ls4 一个文件，它的三个决定
         self.assertEqual(list(owner), [True, True, True, False])
 
-    def test_who_won_is_judged_per_seat(self):
-        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", two_games())
+    def test_who_won_is_judged_per_seat_and_a_finished_tie_is_half(self):
+        games = two_games() + [dict(winner=0, finished=1, turns=90, stats=[0] * 8, decisions=[decision(1, 4, 1, 0, 2, seed=9)])]
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", games)
         s = S.load([self.tmp_path / "a.ls4"])
         outcome = s.outcome()
         self.assertEqual(outcome[:3].tolist(), [1.0, 1.0, 0.0])
-        self.assertTrue(np.isnan(outcome[3]))
+        self.assertTrue(np.isnan(outcome[3]))                           # 没打完的没有标签
+        self.assertEqual(outcome[4], 0.5)                               # 打完了的平局记 0.5（评估器设计第 6 节）
+        self.assertEqual(s.won().tolist(), [False, False, False])       # 0 号局两个座位都做过决定：按最后一个决定的座位（2）算，没赢
+        games[0]["decisions"] = games[0]["decisions"][:2]                # 只留一号位的决定：这份记录的主角就是一号位
+        write_samples(self.tmp_path / "b.ls4", VOCAB, "shard0", games)
+        self.assertEqual(S.load([self.tmp_path / "b.ls4"]).won().tolist(), [True, False, False])
 
     def test_a_file_that_ends_elsewhere_is_refused(self):
         write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", two_games())
@@ -376,6 +514,18 @@ class SampleFiles(LeagueCase):
         with self.assertRaisesRegex(ValueError, "layout"):
             S.load([path])
 
+    def test_a_cut_inside_the_head_or_the_games_is_refused_by_byte(self):
+        """截在文件头里、截在正文里：都是 ValueError，说出停在哪一字节（不是一个 IndexError）。"""
+        data, _, _ = hand_written_bytes()
+        (self.tmp_path / "head.ls4").write_bytes(data[:30])
+        with self.assertRaisesRegex(ValueError, r"head stops at byte 31 of 30.*layout"):
+            S.load([self.tmp_path / "head.ls4"])
+        (self.tmp_path / "body.ls4").write_bytes(data[:400])
+        with self.assertRaisesRegex(ValueError, r"games stop at byte \d+ of 400.*layout"):
+            S.load([self.tmp_path / "body.ls4"])
+        with self.assertRaises(ValueError):
+            S.measure(self.tmp_path / "body.ls4")
+
     def test_the_vocabulary_must_be_the_same_in_every_file(self):
         write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", two_games())
         write_samples(self.tmp_path / "b.ls4", VOCAB[:-1], "shard1", two_games())
@@ -383,19 +533,19 @@ class SampleFiles(LeagueCase):
             S.load([self.tmp_path / "a.ls4", self.tmp_path / "b.ls4"])
 
     def test_the_block_counts_are_cross_checked(self):
-        """状态行块和动作块的行数 int 与 48 字节头里的段数对不上就报错，不静默。"""
+        """状态行块和动作块的行数 int 与 52 字节头里的段数对不上就报错，不静默。"""
         data, state_at, action_at = hand_written_bytes()
         bad = self.tmp_path / "state.ls4"
         raw = bytearray(data)
         struct.pack_into("<i", raw, state_at, 99)
         bad.write_bytes(raw)
-        with self.assertRaisesRegex(ValueError, "state block"):
+        with self.assertRaisesRegex(ValueError, "state block holds 99 rows, its head says 23"):
             S.load([bad])
         raw = bytearray(data)
         struct.pack_into("<i", raw, action_at, 5)
         bad = self.tmp_path / "action.ls4"
         bad.write_bytes(raw)
-        with self.assertRaisesRegex(ValueError, "action block"):
+        with self.assertRaisesRegex(ValueError, "action block holds 5 rows, its head says 3"):
             S.load([bad])
 
     def test_a_format_2_file_is_refused(self):
@@ -416,30 +566,29 @@ class SampleFiles(LeagueCase):
 
     def test_the_two_answer_forms_carry_the_same_decision(self):
         """同一个决定写两遍：一遍答案记下标（第 0 轮的写法），一遍记访问次数（自博弈的写法，-2）。
-        读回来的局面（状态行和动作块）三列一字不差，答案各归各的列。"""
+        读回来的局面（状态行和动作块）三列一字不差，答案各归各的列；一局里有两个访问次数的决定也各是各的那串数。"""
         plain = decision(1, 5, 1, 2, 3, seed=7)
         counted = decision(1, 5, 1, -2, 3, seed=7, visits=[5, 12])
+        counted_again = dict(decision(1, 6, 1, -2, 3, seed=8), visits=[7, 1])
         assert plain["rows"] == counted["rows"] and plain["num"] == counted["num"] and plain["decks"] == counted["decks"]
         assert plain["arows"] == counted["arows"] and plain["anum"] == counted["anum"]
-        games = [dict(winner=1, finished=1, turns=12, stats=[0] * 8, decisions=[plain, counted])]
+        games = [dict(winner=1, finished=1, turns=12, stats=[0] * 8, decisions=[plain, counted, counted_again])]
         write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", games)
         s = S.load([self.tmp_path / "a.ls4"])
-        self.assertEqual(list(s.label), [2, -2])
+        self.assertEqual(list(s.label), [2, -2, -2])
         self.assertIsNone(s.visits[0])
         self.assertEqual(s.visits[1].tolist(), [5, 12])
-        lengths = s.lengths()
-        self.assertEqual(list(lengths), [29, 29])
-        self.assertEqual(list(s.astart), [0, 2, 4])
+        self.assertEqual(s.visits[2].tolist(), [7, 1])
+        self.assertEqual(list(s.lengths()), [29, 29, 29])
+        self.assertEqual(list(s.astart), [0, 2, 4, 6])
         a, b = int(s.start[0]), int(s.start[1])
-        self.assertTrue((s.card[a:a + 29] == s.card[b:b + 29]).all())
-        self.assertTrue((s.card2[a:a + 29] == s.card2[b:b + 29]).all())
-        self.assertTrue((s.deck[a:a + 29] == s.deck[b:b + 29]).all())
-        self.assertTrue((s.num[a:a + 29] == s.num[b:b + 29]).all())
+        for column in ("card", "card2", "deck", "num"):
+            self.assertTrue((getattr(s, column)[a:a + 29] == getattr(s, column)[b:b + 29]).all(), column)
         self.assertTrue((s.acard[0:2] == s.acard[2:4]).all())
         self.assertTrue((s.acard2[0:2] == s.acard2[2:4]).all())
         self.assertTrue((s.anum[0:2] == s.anum[2:4]).all())
-        kinds = s.row_kinds()[b:b + 29].tolist()
-        self.assertEqual(kinds, FIXED_KINDS_ROW + [7, 7, 7, 8, 9, 9, 13, 10, 10, 10, 10])
+        self.assertEqual(s.row_kinds()[b:b + 29].tolist(),
+                         FIXED_KINDS_ROW + [7, 7, 7, 8, 9, 9, 13, 10, 10, 10, 10])
 
     def test_only_the_seats_asked_for(self):
         write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", two_games())
@@ -450,7 +599,7 @@ class SampleFiles(LeagueCase):
         rows = two_games()[0]["decisions"][2]                   # 两个数组按同样的决定切
         self.assertEqual(s.card[0:29].tolist(), [card for card, _ in rows["rows"]])
         self.assertEqual(s.acard[0:2].tolist(), [card for card, _ in rows["arows"]])
-        self.assertEqual(s.game.tolist(), [0, 1])
+        self.assertEqual(s.game.tolist(), [0, 1])                # 局号不重排：还是文件里的记录号
 
     def test_the_run_summary_comes_from_the_trailer_and_a_cut_file_is_refused(self):
         games = two_games()
@@ -461,17 +610,23 @@ class SampleFiles(LeagueCase):
         self.assertEqual(s.run, [dict(games_unfinished=1, games_crashed=2, games=len(games),
                                       decisions=sum(len(g["decisions"]) for g in games), rollouts=0, rollout_crashed=0,
                                       rollout_unfinished=0, game_ms=5000, label_ms=4000)])
-        raw = bytearray((self.tmp_path / "a.ls4").read_bytes())
-        (self.tmp_path / "cut.ls4").write_bytes(raw[:-4])
+        raw = (self.tmp_path / "a.ls4").read_bytes()
+        (self.tmp_path / "cut.ls4").write_bytes(raw[:-4])                    # 截在文件尾里
         with self.assertRaisesRegex(ValueError, "trailer"):
             S.load([self.tmp_path / "cut.ls4"])
+        (self.tmp_path / "short.ls4").write_bytes(raw[:len(raw) - 44 - 30])  # 截在最后一个决定里：没有文件尾
+        with self.assertRaisesRegex(ValueError, "layout"):
+            S.load([self.tmp_path / "short.ls4"])
 
     def test_a_game_carries_its_seed_first_player_decks_and_trace(self):
         game = dict(two_games()[0], seed=4242, first=2, mine_deck="db69f7397791", their_deck="abc012345678", trace=[(3, 2), (17, 1)])
-        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", [game])
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", [game], ARCH)
         s = S.load([self.tmp_path / "a.ls4"])
         self.assertEqual((int(s.seed[0]), int(s.first[0]), s.my_deck[0], s.their_deck[0]), (4242, 2, "db69f7397791", "abc012345678"))
         self.assertEqual([tuple(pair) for pair in s.trace[0]], [(3, 2), (17, 1)])
+        self.assertEqual(s.route_keys().tolist(), ["db69f7397791"])
+        s.my_deck[0] = ""                                                # 不知道牌表号：按原型名分（我的原型是 0，Arch A）
+        self.assertEqual(s.route_keys().tolist(), ["arch:Arch A"])
 
     def test_rollout_labels_read_back_and_void_ones_are_marked(self):
         good = dict(decision(1, 5, 1, 0, 3, 1), roll=(11, 3, 1, 0), roll_k=16)   # 15 个分格 + 1 个「都不是」 = K 16
@@ -493,56 +648,188 @@ class SampleFiles(LeagueCase):
 
 
 @unittest.skipIf(torch is None, MISSING)
-class Batches(LeagueCase):
-    def test_pads_marks_the_action_rows_and_reaches_the_device(self):
-        s = synthetic(9)
+class TargetsAndBatches(LeagueCase):
+    """标签不进输入张量；没有标签的决定不进对应那一项（12-16 第 7 节、12-17 第 9 节）。"""
+
+    def setUp(self):
+        super().setUp()
+        self.s = synthetic(40)
+        self.kinds = self.s.row_kinds()
+        self.routes = routes_for(self.s)
+        self.t = T.targets(self.s, self.routes)
+
+    def test_targets_carry_each_head_s_label_and_its_mask(self):
+        s, t = self.s, self.t
+        self.assertEqual(t.outcome[:10].tolist(), [1.0, 0.0] * 5)                 # 决定 d 属于局 d % 10：偶数局赢、奇数局输
+        self.assertTrue(t.has_outcome.all())
+        labelled = np.nonzero(s.roll_k > 0)[0]                                    # 1、6、11、21、26、31 号（16、36 是换牌）
+        self.assertEqual(labelled.tolist(), [1, 6, 11, 21, 26, 31])
+        self.assertEqual(t.win_now[labelled].tolist(), [1.0, 0.0, 1.0, 1.0, 0.0, 1.0])   # 终结、威胁，交替
+        self.assertEqual(t.lose_soon[labelled].tolist(), [0.0, 1.0, 0.0, 0.0, 1.0, 0.0])
+        self.assertTrue((t.has_roll == (s.roll_k > 0)).all())
+        self.assertEqual(t.has_route[:6].tolist(), [True, False] * 3)            # 路线只在赢了的局上
+        self.assertEqual(set(t.route_class[t.has_route].tolist()), {0, 1})
+        self.assertTrue((t.route_class[t.has_route] == self.routes.label(s)[s.game[t.has_route]]).all())
+        self.assertEqual(t.belief_row[:6].tolist(), [0, 1, 2, 0, 1, 2])          # 对方是原型「局号 % 3」：答案就是候选里的那一行
+        self.assertTrue(t.has_belief.all())
+
+    def test_a_void_rollout_label_and_an_unseen_archetype_give_no_label(self):
+        s = self.s
+        s.roll_crash[1] = 9                                              # 终结那个决定：崩了的过半，作废
+        s.deck[1 * 20 + S.CANDIDATE_START:1 * 20 + S.CANDIDATE_START + 8] = 0   # 决定 1（局 1，对方是原型 1）：候选行全是原型 0
+        t = T.targets(s, self.routes)
+        self.assertFalse(t.has_roll[1])
+        self.assertEqual((t.win_now[1], t.lose_soon[1]), (0.0, 0.0))
+        self.assertFalse(t.has_belief[1])
+        self.assertEqual(t.belief_row[1], 0)
+
+    def test_the_inputs_are_only_the_thirteen_named_tensors(self):
         with small_rows():
-            batch = T.Batch(s, s.row_kinds(), np.array([1, 4]), torch.device("cpu"))
-            self.assertEqual(tuple(batch.tensors["card"].shape), (2, T.STATE_ROWS))
-            self.assertEqual(tuple(batch.tensors["a_card"].shape), (2, T.ACTION_ROWS))
+            batch = T.Batch(self.s, self.kinds, np.array([1, 4]), CPU, self.t)
+        self.assertEqual(set(batch.tensors), set(INPUTS))
+        self.assertEqual(len(INPUTS), 13)
+        for key in ("label", "outcome", "win_now", "route", "belief"):
+            self.assertNotIn(key, batch.tensors)
+
+    def test_decisions_without_a_label_do_not_join_their_head_s_loss(self):
+        """把这些决定的标签列改成任意值，损失的值不变：没打完的局的价值、没标的往后模拟、输了的局的路线、对方原型不在候选里的信念。"""
+        s = self.s
+        s.finished[3] = 0                                                # 3 号局没打完：它的决定没有价值标签
+        s.deck[1 * 20 + S.CANDIDATE_START:1 * 20 + S.CANDIDATE_START + 8] = 0
+        t = T.targets(s, self.routes)
+        moved = copy.deepcopy(t)
+        moved.outcome[~t.has_outcome] = 1.0 - t.outcome[~t.has_outcome]
+        moved.win_now[~t.has_roll] = 1.0 - t.win_now[~t.has_roll]
+        moved.lose_soon[~t.has_roll] = 1.0 - t.lose_soon[~t.has_roll]
+        moved.route_class[~t.has_route] = (t.route_class[~t.has_route] + 1) % 2
+        moved.belief_row[~t.has_belief] = (t.belief_row[~t.has_belief] + 3) % 8
+        for name in ("has_outcome", "has_roll", "has_route", "has_belief"):
+            self.assertFalse(getattr(t, name).all(), name)               # 每一种都有没有标签的决定
+        torch.manual_seed(3)
+        model = small_model()
+        with small_rows():
+            before = T.loss_of(model, T.Batch(s, self.kinds, np.arange(40), CPU, t), T.DEFAULT_WEIGHTS)[0]
+            after = T.loss_of(model, T.Batch(s, self.kinds, np.arange(40), CPU, moved), T.DEFAULT_WEIGHTS)[0]
+        self.assertAlmostEqual(float(before.detach()), float(after.detach()), places=5)
+
+    def test_decisions_without_an_answer_do_not_join_the_policy_loss(self):
+        s = self.s
+        s.label[1] = -1
+        s.label[5] = -1
+        t = T.targets(s, self.routes)
+        torch.manual_seed(4)
+        model = small_model()
+        answered = np.array([d for d in range(40) if d not in (1, 5)])
+        with small_rows():
+            whole = T.loss_of(model, T.Batch(s, self.kinds, np.arange(40), CPU, t), {"policy": 1.0})[1]["policy"]
+            alone = T.loss_of(model, T.Batch(s, self.kinds, answered, CPU, t), {"policy": 1.0})[1]["policy"]
+            row = T.agreement_rows(np.full((40, 8), -1.0e9), s, np.arange(40), s.label >= 0)
+        # 没答案的在不在批里，策略的损失都一样：批形状不同（40 行对 38 行）时 GEMM 的累加次序不同，float32 下差到 1 个 ulp
+        # （2026-12-19 量到 1.2e-7），所以比到小数 5 位，和上面那条一样。
+        self.assertAlmostEqual(float(whole), float(alone), places=5)
+        self.assertEqual(row["decisions"], 38)                           # 40 个里去掉 2 个没答案的
+        self.assertTrue(math.isnan(T.agreement_rows(np.zeros((0, 3)), s, np.array([], dtype=np.int64), [])["agreement"]))
+
+    def test_a_keep_mask_is_never_read_as_an_action_index(self):
+        """换牌的答案是留牌的位掩码（0b101 = 5），不是动作的下标：一批的动作列不到 6 个时它也不进策略的 gather。"""
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", two_games(), ARCH)
+        s = S.load([self.tmp_path / "a.ls4"])
+        kinds, t = s.row_kinds(), T.targets(s)
+        torch.manual_seed(10)
+        model = small_model("v1")
+        with small_rows(40, 8):
+            idx = T.usable(s)
+            self.assertEqual((int(s.kind[idx[0]]), int(s.label[idx[0]])), (0, 0b101))
+            batch = T.Batch(s, kinds, idx, CPU, t)
+            self.assertEqual(batch.tensors["a_card"].shape[1], 2)            # 这一批最多 2 个动作：掩码 5 越界
+            whole = T.loss_of(model, batch, {"policy": 1.0})[1]["policy"]
+            plain = T.loss_of(model, T.Batch(s, kinds, idx[1:], CPU, t), {"policy": 1.0})[1]["policy"]
+        self.assertEqual(float(whole), float(plain))
+
+    def test_the_belief_label_is_not_in_the_inputs_and_does_move_the_loss(self):
+        s = self.s
+        other = copy.copy(s)
+        other.their_arch = s.their_arch.copy()
+        other.their_arch[:] = (s.their_arch + 1) % 3                     # 对方的原型换了：标签变，输入不变
+        t, moved = T.targets(s, self.routes), T.targets(other, self.routes)
+        self.assertFalse((t.belief_row == moved.belief_row).all())
+        torch.manual_seed(5)
+        model = small_model()
+        with small_rows():
+            b1, b2 = T.Batch(s, self.kinds, np.arange(40), CPU, t), T.Batch(other, self.kinds, np.arange(40), CPU, moved)
+            for key in b1.tensors:
+                self.assertTrue(torch.equal(b1.tensors[key], b2.tensors[key]), key)
+            first = T.loss_of(model, b1, {"belief": 1.0})[1]["belief"]
+            second = T.loss_of(model, b2, {"belief": 1.0})[1]["belief"]
+        self.assertNotEqual(float(first), float(second))
+
+    def test_a_visit_count_answer_is_the_same_distribution_as_an_index(self):
+        """策略头的损失是交叉熵，目标是答案的分布：下标是「其中一个动作占 1」，访问次数按总数归一，同一个损失管两种来源。"""
+        s = self.s
+        counted = copy.deepcopy(self.t)
+        s2 = copy.copy(s)
+        s2.label, s2.visits = s.label.copy(), s.visits.copy()
+        s2.label[1], s2.visits[1] = -2, np.array([1, 3, 0], dtype=np.int32)   # 决定 1（3 个动作）：25% 在第 0 个、75% 在第 1 个
+        torch.manual_seed(6)
+        model = small_model("v1")
+        with small_rows(), torch.no_grad():
+            out = dict(zip(model.output_names, model(**T.Batch(s2, self.kinds, np.array([1]), CPU, counted).tensors)))
+            scores = torch.log_softmax(out["logits"], dim=1)[0]
+            from_visits = T.loss_of(model, T.Batch(s2, self.kinds, np.array([1]), CPU, counted), {"policy": 1.0})[1]["policy"]
+        self.assertAlmostEqual(from_visits, 0.25 * float(-scores[0]) + 0.75 * float(-scores[1]), places=5)
+        self.assertNotAlmostEqual(from_visits, float(-scores[1]), places=4)
+
+    def test_a_batch_pads_to_its_longest_decision_and_marks_the_action_rows(self):
+        s = self.s
+        with small_rows(40, 8):
+            batch = T.Batch(s, self.kinds, np.array([1, 4]), CPU, self.t)
+            self.assertEqual((tuple(batch.tensors["card"].shape), tuple(batch.tensors["a_card"].shape)), ((2, 28), (2, 3)))
             self.assertEqual(tuple(batch.tensors["deck_num"].shape), (2, 9, S.PROFILE_LEN))
-            self.assertEqual(batch.tensors["card"][1, 20:].tolist(), [-1] * (T.STATE_ROWS - 20))     # 补的空状态行
-            self.assertEqual(batch.tensors["valid"][1].sum().item(), 20)
-            self.assertEqual(batch.tensors["num"][1, 20:].abs().sum().item(), 0)
-            self.assertEqual(batch.tensors["a_card"][0, 3:].tolist(), [-1] * (T.ACTION_ROWS - 3))    # 补的空动作行
-            self.assertEqual(batch.tensors["a_valid"][0].sum().item(), 3.0)
-            self.assertEqual(batch.tensors["is_action"][0].nonzero().flatten().tolist(), [0, 1, 2])
-            self.assertEqual(batch.tensors["is_action"][1].nonzero().flatten().tolist(), [])         # 换牌决定没有动作
-            self.assertEqual(batch.tensors["kind"][1, :20].tolist(), FIXED_KINDS_ROW + [7, 13])
-            # 我的卡组行（第 9 行）是自己的原型，候选八行（10–17）带着原型序号（决定 1 的局号是 1：(1..8)%3），其余行是 -1
-            self.assertEqual(batch.tensors["deck"][1, 9:18].tolist(), [1] + [(1 + j) % 3 for j in range(8)])
-            self.assertEqual(tuple(batch.action_mask.shape), (2, T.ACTION_ROWS))    # 掩码只有动作段：logits 与动作行一一对齐
-            self.assertEqual(batch.label.tolist(), s.label[[1, 4]].tolist())
-            self.assertTrue(batch.has_outcome.all())
+            full = T.Batch(s, self.kinds, np.array([1, 4]), CPU, self.t, trim=False)
+            self.assertEqual((tuple(full.tensors["card"].shape), tuple(full.tensors["a_card"].shape)), ((2, 40), (2, 8)))   # 对拍 ONNX 用满形状
+        self.assertEqual(batch.tensors["card"][1, 20:].tolist(), [-1] * 8)        # 决定只有 20 行，补到 28（换牌头要读手牌 10 行）
+        self.assertEqual(batch.tensors["valid"][1].sum().item(), 20)
+        self.assertEqual(batch.tensors["num"][1, 20:].abs().sum().item(), 0)
+        self.assertEqual(batch.tensors["a_card"][1].tolist(), [-1, -1, -1])        # 决定 4 是换牌，没有动作
+        self.assertEqual(batch.tensors["a_valid"][0].sum().item(), 3.0)
+        self.assertEqual(batch.tensors["is_action"][0].nonzero().flatten().tolist(), [0, 1, 2])
+        self.assertEqual(batch.tensors["is_action"][1].nonzero().flatten().tolist(), [])
+        self.assertEqual(batch.tensors["kind"][1, :20].tolist(), FIXED_KINDS_ROW + [7, 13])
+        # 候选八行（10–17）带着原型序号 0、1、2、0、…，我的卡组行（9）是自己的原型（局号 4 % 3）；其余行是 -1
+        self.assertEqual(batch.tensors["deck"][1, 9:18].tolist(), [1, 0, 1, 2, 0, 1, 2, 0, 1])
+        self.assertEqual(tuple(batch.action_mask.shape), (2, 3))    # 掩码只有动作段：logits 与动作行一一对齐
+        self.assertEqual(batch.label.tolist(), [1, 1])              # 决定 1 的对的动作在位置 1；决定 4 的手牌卡 4 是偶数，留
+        self.assertEqual(batch.belief.tolist(), [1, 1])              # 局 1 和局 4 的对方都是原型 1
+        self.assertEqual(batch.has_route.tolist(), [False, True])    # 局 1 输了：没有路线标签；局 4 赢了
 
     def test_deck_num_carries_my_profile_and_the_candidate_profiles(self):
-        s = synthetic(9)
+        s = self.s
         with small_rows():
-            batch = T.Batch(s, s.row_kinds(), np.array([1, 4]), torch.device("cpu"))
+            batch = T.Batch(s, self.kinds, np.array([1, 4]), CPU, self.t)
         deck_num, deck_valid = batch.tensors["deck_num"], batch.tensors["deck_valid"]
         self.assertEqual(deck_num[0, 0].tolist(), s.mine_profile[1].astype(np.float32).tolist())   # 第 0 份是我的画像
         self.assertEqual(deck_valid[0, 0].item(), 1.0)
-        for j, deck in enumerate(s.deck[1 * 20 + S.CANDIDATE_START:1 * 20 + S.CANDIDATE_START + 8]):   # 1–8 份按候选行次序
+        for j, deck in enumerate([0, 1, 2, 0, 1, 2, 0, 1]):                                     # 1–8 份按候选行次序
             self.assertEqual(deck_num[0, 1 + j].tolist(), s.arch_profiles[int(deck)].astype(np.float32).tolist(), j)
             self.assertEqual(deck_valid[0, 1 + j].item(), 1.0)
         s.deck[4 * 20 + S.CANDIDATE_START + 1] = -1             # 决定 4 的候选第 1 行没有原型
         with small_rows():
-            batch = T.Batch(s, s.row_kinds(), np.array([4]), torch.device("cpu"))
+            batch = T.Batch(s, self.kinds, np.array([4]), CPU, self.t)
         self.assertEqual(batch.tensors["deck_num"][0, 2].abs().sum().item(), 0.0)                  # 那一份是 0
         self.assertEqual(batch.tensors["deck_valid"][0, 2].item(), 0.0)
         self.assertEqual(batch.tensors["deck_valid"][0, 0].item(), 1.0)                            # 我的画像永远有效
         self.assertEqual(batch.tensors["deck_num"][0, 0].tolist(), s.mine_profile[4].astype(np.float32).tolist())
 
     def test_a_candidate_row_without_an_archetype_is_masked_out(self):
-        s = synthetic(4)
+        s = self.s
         for offset in range(S.CANDIDATE_START, S.CANDIDATE_START + 8):     # 候选行没有原型：valid 是 0，网络不读
             s.deck[offset::20] = -1
         with small_rows():
-            batch = T.Batch(s, s.row_kinds(), np.array([0]), torch.device("cpu"))
+            batch = T.Batch(s, self.kinds, np.array([0]), CPU, self.t)
             self.assertEqual(batch.tensors["valid"][0, S.CANDIDATE_START:S.CANDIDATE_START + 8].tolist(), [0.0] * 8)
             self.assertEqual(batch.tensors["valid"][0].sum().item(), 12.0)
             s.deck[S.OWN_DECK_ROW::20] = -1                                    # 我的卡组行没有原型也照读
-            batch = T.Batch(s, s.row_kinds(), np.array([0]), torch.device("cpu"))
+            batch = T.Batch(s, self.kinds, np.array([0]), CPU, self.t)
             self.assertEqual(batch.tensors["valid"][0, S.OWN_DECK_ROW].item(), 1.0)
 
     def test_usable_drops_what_does_not_fit_and_what_has_no_action(self):
@@ -557,7 +844,7 @@ class Batches(LeagueCase):
             s.astart = np.concatenate([[0], np.cumsum([3] * 8)]).astype(np.int64)
             s.actions[:] = 0
             s.kind[:] = 1
-            self.assertEqual(T.usable(s).tolist(), [])
+            self.assertEqual(T.usable(s).tolist(), [])                     # 普通决定没有动作：不进
 
     def test_line_stats_are_one_seats_and_say_who_won(self):
         write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", two_games())
@@ -570,9 +857,9 @@ class Batches(LeagueCase):
         self.assertEqual(T.line_stats(s, np.array([0]), 2)["won"], 0.0)
         self.assertTrue(math.isnan(T.line_stats(s, np.array([1]), 1)["won"]))     # 没打完的不算
         self.assertEqual(T.line_stats(s, np.array([], dtype=np.int64), 1), {"games": 0})
-        self.assertIsNone(T.line_stats(s, np.array([0]), 1)["fell back to greedy"])     # 老师不报胜率，就不量
-        s.value[1] = 0.5                                                    # 一号位这一局两个决定里一个没报：退回了贪心
-        self.assertAlmostEqual(T.line_stats(s, np.array([0]), 1)["fell back to greedy"], 0.5)
+        self.assertIsNone(T.line_stats(s, np.array([0]), 1)["fell back"])     # 老师不报胜率，就不量
+        s.value[1] = 0.5                                                    # 一号位这一局两个决定里一个没报：退回了
+        self.assertAlmostEqual(T.line_stats(s, np.array([0]), 1)["fell back"], 0.5)
 
     def test_the_model_is_shown_only_the_cards_of_the_decisions_it_learns_from(self):
         s = synthetic(4)
@@ -588,54 +875,121 @@ class Batches(LeagueCase):
         self.assertEqual(sorted(set(shown.tolist())), [-1, 3, 4, 5])
         self.assertEqual(sorted(set(T.training_cards(s, np.array([2, 3])).tolist())), [-1, 6])
 
-    def test_weights_are_read_per_phase_and_the_rest_stay(self):
-        self.assertEqual(T.weights("3=2,6=3"), {1: 1.0, 2: 1.0, 3: 2.0, 4: 2.0, 5: 2.0, 6: 3.0})
-        self.assertEqual(T.weights(""), T.DEFAULT_WEIGHTS)
+
+@unittest.skipIf(torch is None, MISSING)
+class HoldoutSplit(LeagueCase):
+    """留出按种子切：一条规则（holdout_mask），同一个种子的所有记录在同一边，两边的种子不相交，换个读的次序也不变。"""
+
+    def write(self):
+        records = seeded_records(40)
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard1", records[0::2], ARCH)
+        write_samples(self.tmp_path / "b.ls4", VOCAB, "shard2", records[1::2], ARCH)
+        return records
+
+    def test_the_rule_is_a_remainder_and_the_default_is_every_tenth_seed(self):
+        self.assertEqual(T.split_rule(0.1), (10, 1))
+        self.assertEqual(T.split_rule(0.125), (8, 1))
+        self.assertEqual(T.split_rule(0.2), (5, 1))
+        self.assertEqual(T.split_rule(0.75), (4, 3))
+        self.assertEqual(T.holdout_mask(np.array([1, 10, 11, 20, 7]), 10, 1).tolist(), [False, True, False, True, False])
+        with self.assertRaises(ValueError):
+            T.split_rule(1.0)
+
+    def test_no_seed_straddles_the_split(self):
+        self.write()
+        s = S.load([self.tmp_path / "a.ls4", self.tmp_path / "b.ls4"])
+        self.assertEqual(len(np.unique(s.seed)), 20)                    # 一个种子两份记录
+        hold = T.holdout_mask(s.seed, *T.split_rule(0.1))
+        self.assertTrue(hold.any() and (~hold).any())
+        for seed in np.unique(s.seed):
+            self.assertEqual(len(set(hold[s.seed == seed].tolist())), 1, seed)   # 同一种子的记录在同一边
+        self.assertTrue(set(s.seed[hold].tolist()).isdisjoint(set(s.seed[~hold].tolist())))
+        self.assertEqual(hold.sum(), 4)                                   # 1000、1010 各两份
+
+    def test_the_split_is_the_same_whatever_order_the_files_are_read_in(self):
+        self.write()
+        forward = S.load([self.tmp_path / "a.ls4", self.tmp_path / "b.ls4"])
+        backward = S.load([self.tmp_path / "b.ls4", self.tmp_path / "a.ls4"])
+        rule = T.split_rule(0.1)
+        held = [T.holdout_mask(s.seed, *rule) for s in (forward, backward)]
+        self.assertEqual(sorted(forward.seed[held[0]].tolist()), sorted(backward.seed[held[1]].tolist()))
+        self.assertEqual(sorted(backward.seed[held[1]].tolist()), [1000, 1000, 1010, 1010])
+        self.assertEqual({(int(a), int(b)) for a, b in zip(backward.seed[held[1]], backward.first[held[1]])},
+                         {(1000, 1), (1010, 1)})                         # 同一个种子的两份记录先手相同
 
 
 @unittest.skipIf(torch is None, MISSING)
 class Checkpoints(LeagueCase):
-    """检查点按卡牌 ID、原型名对齐：老卡逐个相同，新卡是小初值行、seen 0，离开词表的行留在 carried 里。"""
+    """检查点按卡牌 ID、原型名对齐：老卡逐个相同，新卡是小初值行、seen 0，离开词表的行留在 carried 里；
+    训练过的头名、切分规则和路线聚类都在检查点里。"""
 
-    def checkpoint(self, vocab, arch_names):
+    def checkpoint(self, vocab, arch_names, heads=("value", "policy", "keep", "win_now", "lose_soon", "route", "belief"), **extra):
         torch.manual_seed(5)
-        model = Net(len(vocab), dim=8, heads=2, layers=1, decks=max(1, len(arch_names)))
+        model = Net(len(vocab), dim=8, heads=2, layers=1, decks=max(1, len(arch_names)), head_set=heads)
         with torch.no_grad():
             model.card.weight[0].fill_(0.5)                     # 一眼认得出的行
             model.deck.weight[0].fill_(-0.5)
             model.seen[2] = 1.0
         path = self.tmp_path / "c.pt"
-        torch.save({"state": model.state_dict(), "card_ids": list(vocab), "arch_names": list(arch_names),
-                    "vocab": len(vocab), "decks": max(1, len(arch_names)), "dim": 8, "heads": 2, "layers": 1,
-                    "route_classes": 8}, path)
+        T.save_model(model, path, vocab, arch_names, **extra)
         return model, path
+
+    @staticmethod
+    def feeds(deck_at):
+        """一份输入：每行的原型序号都是 deck_at（「Arch A」在老表是 0、新表是 1），第 1 份画像给第一个候选行。"""
+        rows, acts = T.STATE_ROWS, T.ACTION_ROWS
+        return dict(card=torch.zeros(1, rows, dtype=torch.int64), card2=torch.zeros(1, rows, dtype=torch.int64),
+                    deck=torch.full((1, rows), deck_at, dtype=torch.int64), num=torch.zeros(1, rows, S.WIDTH),
+                    kind=torch.zeros(1, rows, dtype=torch.int64), valid=torch.ones(1, rows),
+                    a_card=torch.zeros(1, acts, dtype=torch.int64), a_card2=torch.zeros(1, acts, dtype=torch.int64),
+                    a_num=torch.zeros(1, acts, S.WIDTH), a_valid=torch.ones(1, acts), is_action=torch.ones(1, acts),
+                    deck_num=torch.zeros(1, 9, S.PROFILE_LEN), deck_valid=torch.tensor([[1.0, 1.0] + [0.0] * 7]))
 
     def test_a_checkpoint_aligns_by_card_id_when_the_vocabulary_grows(self):
         old_vocab, old_arch = VOCAB[:8], ARCH["names"][:2]
         saved, path = self.checkpoint(old_vocab, old_arch)
         new_vocab = old_vocab + ["NEW_A", "NEW_B", "NEW_C"]
-        loaded = T.load_model(path, torch.device("cpu"), card_ids=new_vocab, arch_names=["Arch B", "Arch A", "Arch C"])
+        loaded = T.load_model(path, CPU, card_ids=new_vocab, arch_names=["Arch B", "Arch A", "Arch C"])
         for j in range(8):                                            # 老卡逐个相同
             self.assertTrue(torch.equal(loaded.card.weight[j], saved.card.weight[j]), j)
         self.assertTrue(torch.equal(loaded.seen[:8], saved.seen))     # seen 按卡跟着走
-        fresh = loaded.card.weight[8:11]
-        self.assertLess(float(fresh.var()), 0.001)                    # 新卡是小初值行
+        self.assertLess(float(loaded.card.weight[8:11].detach().abs().max()), 0.1)   # 新卡是小初值行
         self.assertEqual(loaded.seen[8:].tolist(), [0.0, 0.0, 0.0])
         # 原型按名字：「Arch B」拿老表的第 1 行，「Arch A」拿第 0 行，新原型是新初值
         self.assertTrue(torch.equal(loaded.deck.weight[0], saved.deck.weight[1]))
         self.assertTrue(torch.equal(loaded.deck.weight[1], saved.deck.weight[0]))
         self.assertFalse(torch.equal(loaded.deck.weight[2], saved.deck.weight[0]))
         self.assertFalse(torch.equal(loaded.deck.weight[2], saved.deck.weight[1]))
+        # 其余张量原样进来：同一个局面（原型按名字对上），两个模型的每个输出一样。
+        with torch.no_grad():
+            mine = dict(zip(loaded.output_names, loaded(**self.feeds(1))))
+            theirs = dict(zip(saved.output_names, saved(**self.feeds(0))))
+        self.assertEqual(loaded.output_names, OUTPUTS)
+        for name in loaded.output_names:
+            self.assertTrue(torch.allclose(mine[name], theirs[name], atol=1e-6), name)
+        self.assertEqual((loaded.carried, loaded.carried_arch), ({}, {}))
 
-    def test_cards_that_left_the_vocabulary_are_carried(self):
-        saved, path = self.checkpoint(VOCAB[:8], [])
-        loaded = T.load_model(path, torch.device("cpu"), card_ids=VOCAB[:4])
-        self.assertEqual(sorted(loaded.carried), VOCAB[4:8])
+    def test_a_shrunk_vocabulary_drops_what_is_gone_and_carries_the_rows(self):
+        saved, path = self.checkpoint(VOCAB[:8], ARCH["names"])
+        loaded = T.load_model(path, CPU, card_ids=VOCAB[:4], arch_names=ARCH["names"][:1])
+        self.assertEqual(sorted(loaded.carried), sorted(VOCAB[4:8]))
         for j, cid in enumerate(VOCAB[4:8]):
-            self.assertTrue(torch.equal(loaded.carried[cid], saved.card.weight[4 + j]))
+            self.assertTrue(torch.equal(loaded.carried[cid], saved.card.weight[4 + j]), cid)
         for j in range(4):                                            # 留下的四行照旧
-            self.assertTrue(torch.equal(loaded.card.weight[j], saved.card.weight[j]))
-        self.assertEqual(loaded.carried_arch, {})
+            self.assertTrue(torch.equal(loaded.card.weight[j], saved.card.weight[j]), j)
+        self.assertEqual(sorted(loaded.carried_arch), ["Arch B", "Arch C"])
+        self.assertTrue(torch.equal(loaded.carried_arch["Arch B"], saved.deck.weight[1]))
+        self.assertTrue(torch.equal(loaded.carried_arch["Arch C"], saved.deck.weight[2]))
+        self.assertEqual((loaded.vocab, loaded.deck.num_embeddings), (4, 2))
+
+    def test_without_a_vocabulary_a_checkpoint_reads_as_it_was_saved(self):
+        saved, path = self.checkpoint(VOCAB[:8], ARCH["names"])
+        loaded = T.load_model(path, CPU)
+        for key, value in saved.state_dict().items():
+            self.assertTrue(torch.equal(loaded.state_dict()[key], value), key)
+        self.assertEqual(loaded.output_names, OUTPUTS)
+        with self.assertRaisesRegex(ValueError, "archetype names differ"):
+            T.load_model(path, CPU, arch_names=ARCH["names"][:2])
 
     def test_a_checkpoint_without_card_ids_is_refused(self):
         _, path = self.checkpoint(VOCAB[:8], [])
@@ -643,7 +997,7 @@ class Checkpoints(LeagueCase):
         del state["card_ids"]
         torch.save(state, path)
         with self.assertRaisesRegex(ValueError, "card IDs"):
-            T.load_model(path, torch.device("cpu"), card_ids=VOCAB[:8])
+            T.load_model(path, CPU, card_ids=VOCAB[:8])
 
     def test_a_checkpoint_from_before_the_pointer_network_is_refused(self):
         """2b 时代的检查点没有 route_classes：装载时报清楚，不错着读。"""
@@ -652,66 +1006,842 @@ class Checkpoints(LeagueCase):
         del state["route_classes"]
         torch.save(state, path)
         with self.assertRaisesRegex(ValueError, "route_classes"):
-            T.load_model(path, torch.device("cpu"), card_ids=VOCAB[:8])
+            T.load_model(path, CPU, card_ids=VOCAB[:8])
+
+    def test_a_checkpoint_remembers_which_heads_were_trained_and_the_split_and_the_routes(self):
+        s = synthetic(20)
+        routes = routes_for(s)
+        _, path = self.checkpoint(VOCAB, ARCH["names"], heads=("value", "belief"), split={"mod": 10, "below": 1},
+                                  route=routes.to_json(s.vocab), weights={"value": 1.0, "belief": 0.5})
+        saved = T.read_checkpoint(path)
+        self.assertEqual(saved["trained"], ["belief", "value"])
+        self.assertEqual(saved["head_set"], "belief+value")
+        self.assertEqual((saved["split"]["mod"], saved["split"]["below"]), (10, 1))
+        self.assertEqual(saved["route_classes"], M.ROUTE_CLASSES)
+        self.assertEqual(saved["route"]["decks"]["deck-A"]["cards"], [SVOCAB[3], SVOCAB[5]])
+        loaded = T.load_model(path, CPU, card_ids=VOCAB, arch_names=ARCH["names"])
+        self.assertEqual(loaded.output_names, ("value", "belief", "unseen"))
+        self.assertEqual(T.load_model(path, CPU, card_ids=VOCAB, arch_names=ARCH["names"], heads=("value",)).output_names,
+                         ("value", "unseen"))
+        with self.assertRaisesRegex(ValueError, "unknown heads"):
+            loaded.set_heads(("value", "nope"))
+        back = S.Routes.from_json(saved["route"], SVOCAB + ["LATER"])
+        self.assertTrue((back.label(s) == routes.label(s)).all())
 
 
 @unittest.skipIf(torch is None, MISSING)
-class Sizes(LeagueCase):
-    """模型结构常数（globals 钉死的）：规模三档和 route 头的类数。"""
+class SampleCache(LeagueCase):
+    """磁盘缓存：流式地建、内存映射读；和直接解码逐列相等；换了内容就原地重建、删旧的；别的目录是别的缓存。"""
 
-    def test_the_three_sizes_are_s_m_l(self):
-        self.assertEqual(set(SIZES), {"S", "M", "L"})
-        self.assertEqual(SIZES["S"], (96, 3, 4))
-        self.assertEqual(SIZES["M"], (128, 4, 4))
-        self.assertEqual(SIZES["L"], (192, 6, 8))
+    def setUp(self):
+        super().setUp()
+        self.saved_home = os.environ.get("SOLOSTONE_SAMPLE_CACHE")
+        os.environ["SOLOSTONE_SAMPLE_CACHE"] = str(self.tmp_path / "cache")     # 这组测试数缓存目录，别的测试类建的不能算进来
 
-    def test_route_classes_defaults_to_eight(self):
-        self.assertEqual(inspect.signature(Net.__init__).parameters["route_classes"].default, 8)
+    def tearDown(self):
+        os.environ["SOLOSTONE_SAMPLE_CACHE"] = self.saved_home                 # None：去掉
+        super().tearDown()
+
+    def write(self, name="shard0", games=None):
+        """两份文件写进 tmp_path/name，回文件清单。"""
+        games = cache_games() if games is None else games
+        directory = self.tmp_path / name
+        directory.mkdir()
+        write_samples(directory / "a.ls4", VOCAB, name, games[0::2], ARCH)
+        write_samples(directory / "b.ls4", VOCAB, name, games[1::2], ARCH)
+        return S.files_in(directory)
+
+    def home(self):
+        return Path(os.environ["SOLOSTONE_SAMPLE_CACHE"])
+
+    def test_a_cached_load_equals_a_direct_decode_on_every_column(self):
+        files = self.write()
+        for seats in (None, [1], [1, 2]):
+            direct, cached = S.load(files, seats=seats, cache=False), S.load(files, seats=seats)
+            same_samples(direct, cached, str(seats))
+            self.assertIsNotNone(cached.cache)
+        self.assertEqual(len(list(self.home().glob("*/*/"))), 3)           # 座位筛选不同：三份缓存
+        manifest = json.loads((Path(cached.cache) / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual((manifest["plan"]["decisions"], manifest["version"], len(manifest["files"])), (cached.decisions, S.CACHE_VERSION, 2))
+        self.assertEqual(Path(cached.cache).name[-16:], manifest["digest"][:16])    # 目录名带着内容的摘要
+
+    def test_the_row_columns_are_views_of_two_memory_mapped_tables_and_the_rest_is_in_memory(self):
+        files = self.write()
+        s = S.load(files)
+        self.assertIsInstance(s.state_table, np.memmap)
+        self.assertIsInstance(s.action_table, np.memmap)
+        self.assertEqual((s.state_table.dtype, s.state_table.shape[1], s.action_table.shape[1]),
+                         (np.int16, S.STATE_WIDTH, S.ACTION_WIDTH))
+        self.assertTrue(np.shares_memory(s.card, s.state_table) and np.shares_memory(s.num, s.state_table))
+        self.assertTrue(np.shares_memory(s.acard2, s.action_table) and np.shares_memory(s.anum, s.action_table))
+        self.assertFalse(s.card.flags["C_CONTIGUOUS"])                    # 列视图：一个决定的状态行在表里是连着的一块
+        at, size = int(s.start[2]), int(s.lengths()[2])
+        self.assertTrue((s.state_table[at:at + size, 0] == s.card[at:at + size]).all())
+        self.assertTrue((s.state_table[at:at + size, 3:] == s.num[at:at + size]).all())
+        for name in ("start", "label", "value", "winner", "seed", "mine_profile", "my_deck"):
+            self.assertNotIsInstance(getattr(s, name), np.memmap, name)   # 小数组读进内存
+        s.release()                                                        # 把页放出去以后数据还在
+        same_samples(S.load(files, cache=False), s, "after release")
+        s.value[0] = 0.5                                                   # 小数组在内存里，改得动；行表是只读的映射
+        with self.assertRaises(ValueError):
+            s.card[0] = 5                                                  # 缓存不会被改掉
+        self.assertEqual(s.value[0], 0.5)
+        self.assertTrue(math.isnan(S.load(files).value[0]) and math.isnan(S.load(files, cache=False).value[0]))   # 没标过的还是没标过
+
+    def test_a_changed_file_gets_a_new_cache_and_the_stale_one_is_dropped(self):
+        files = self.write()
+        first = S.load(files)
+        old = Path(first.cache)
+        self.assertEqual([path.name for path in self.home().glob("*/*")], [old.name])
+        os.utime(files[0], (0, 0))                                         # 只改修改时间也算换了
+        second = S.load(files)
+        self.assertNotEqual(Path(second.cache), old)                       # 换了内容是另一个目录：旧的还有 first 映射着，删不掉
+        same_samples(second, S.load(files, cache=False), "touched")
+        write_samples(files[0], VOCAB, "shard0", cache_games()[0::2][::-1])   # 内容变了：局序倒过来，字节数不变
+        stamp = os.stat(files[0])
+        os.utime(files[0], (stamp.st_atime + 10, stamp.st_mtime + 10))      # 修改时间不一定马上走：明给它换一个
+        third = S.load(files)
+        self.assertEqual(len({Path(x.cache) for x in (first, second, third)}), 3)
+        self.assertFalse(same_column(first.seed, third.seed))             # 局的次序倒了（赢家正好对称，比不了）
+        same_samples(third, S.load(files, cache=False), "rewritten")
+        self.assertTrue(all(path.is_dir() for path in self.home().glob("*/*")))   # 旧的两份还开着：都还在，没被删掉一半
+        del first, second                                                  # 没人映射了：下一次加载把旧的扫掉
+        gc.collect()
+        fourth = S.load(files)
+        self.assertEqual(Path(fourth.cache), Path(third.cache))
+        self.assertEqual([path.name for path in self.home().glob("*/*")], [Path(third.cache).name])
+        self.assertEqual(list(self.home().glob("*/*.building-*")), [])
+        current = Path(third.cache)
+        del third, fourth                                                  # 行表还被映射着：Windows 上删不了它
+        gc.collect()
+        (current / "state.npy").unlink()                                   # 缺了一个数组文件：当作坏的，重建
+        same_samples(S.load(files), S.load(files, cache=False), "rebuilt")
+        self.assertEqual([path.name for path in self.home().glob("*/*")], [current.name])
+
+    def test_the_same_files_under_another_name_get_their_own_cache(self):
+        files = self.write()
+        first = S.load(files)
+        other = self.tmp_path / "hardlinks"
+        other.mkdir()
+        for path in files:
+            try:
+                os.link(path, other / path.name)                          # 硬链接：大小、修改时间都一样，只是路径不同
+            except OSError:
+                shutil.copy2(path, other / path.name)
+        second = S.load(S.files_in(other))
+        self.assertNotEqual(first.cache, second.cache)
+        self.assertNotEqual(Path(first.cache).name.split("-")[0], Path(second.cache).name.split("-")[0])   # 身份就不同
+        self.assertEqual(len(list(self.home().glob("*/*"))), 2)
+        same_samples(first, second, "hardlinked")
+
+    def test_a_failed_build_leaves_no_half_cache(self):
+        files = self.write()
+        files[1].write_bytes(files[1].read_bytes()[:-4])                   # 截在文件尾里
+        with self.assertRaisesRegex(ValueError, "trailer"):
+            S.load(files)
+        self.assertEqual(list(self.home().glob("*")), [])                     # 量尺寸就报了错：连版本的目录都没建
+        version = self.home() / f"samples-4-v{S.CACHE_VERSION}"
+        stale, fresh, mine = (version / name for name in ("other.1234.building-999", "other.1234.building-998", "abcd.5678.building-997"))
+        for path in (stale, fresh, mine):
+            path.mkdir(parents=True)
+            (path / "state.npy").write_bytes(b"x")
+        os.utime(stale / "state.npy", (0, 0))                                   # 崩了留下的：一个钟头没动过
+        (mine / "state.npy").unlink()                                           # 刚建出来还是空的
+        write_samples(files[1], VOCAB, "shard0", cache_games()[1::2])
+        same_samples(S.load(files), S.load(files, cache=False), "after the failure")
+        self.assertEqual(sorted(path.name for path in version.glob("*.building-*")), sorted([fresh.name, mine.name]))   # 旧的扫掉了，刚动过的和空的没动
+
+    def test_labels_and_seen_cards_read_the_table_in_pieces_and_get_the_same_answer(self):
+        s = S.load(self.write("pieces"))
+        idx = np.array([0, 1, 2, 5, 9])
+        chosen = np.zeros(s.decisions, dtype=bool)
+        chosen[idx] = True
+        rows, arows = np.repeat(chosen, s.lengths()), np.repeat(chosen, s.action_lengths())
+        whole = np.unique(np.concatenate([s.card[rows], s.card2[rows], s.acard[arows], s.acard2[arows]]).astype(np.int64))   # 一次全取的写法
+        row = s.start[:-1, None] + S.CANDIDATE_START + np.arange(8)[None, :]
+        candidate = s.deck[np.minimum(row, s.rows - 1)].astype(np.int64)
+        candidate[np.arange(S.CANDIDATE_START, S.CANDIDATE_START + 8)[None, :] >= s.lengths()[:, None]] = -1
+        self.assertGreaterEqual(len(whole), 4)                                  # 不是空话：有卡、有候选行
+        self.assertTrue((candidate >= 0).any())
+        saved = T.LABEL_CHUNK
+        for chunk in (1, 3, 10 ** 6):                                          # 一段一个决定、一段三个、一段全装下
+            T.LABEL_CHUNK = chunk
+            try:
+                self.assertTrue(np.array_equal(T.targets(s).candidate, candidate), chunk)
+                self.assertTrue(torch.equal(T.training_cards(s, idx), torch.from_numpy(whole)), chunk)
+                self.assertEqual(T.training_cards(s, np.array([], dtype=np.int64)).tolist(), [], chunk)
+            finally:
+                T.LABEL_CHUNK = saved
+        plain = S.load(S.files_in(self.tmp_path / "pieces"), cache=False)
+        self.assertTrue(torch.equal(T.training_cards(plain, idx), torch.from_numpy(whole)))   # 解码进内存的那份也一样
+
+    def test_visits_are_stored_as_one_ragged_array_and_read_on_demand(self):
+        s = S.load(self.write())
+        self.assertIsInstance(s.visits, S.Ragged)
+        where = int(np.nonzero(s.label == -2)[0][0])
+        self.assertEqual(s.visits[where].tolist(), [3, 9, 4])
+        self.assertEqual(s.visits[where].dtype, np.int32)
+        self.assertIsNone(s.visits[where - 1])
+        picked = s.visits[np.array([where, 0])]
+        self.assertEqual((picked.dtype, picked.shape), (object, (2,)))
+        self.assertEqual(picked[0].tolist(), [3, 9, 4])
+        self.assertIsNone(picked[1])
+        self.assertEqual([x for x in s.visits[np.nonzero(s.label == -2)[0]]][0].tolist(), [3, 9, 4])
+        with self.assertRaises(TypeError):
+            s.visits[where] = [1, 2]
+        with self.assertRaises(IndexError):
+            s.visits[len(s.visits)]
+        self.assertIsNone(S.load(self.write("seat1"), seats=[1]).visits[0])
+        self.assertEqual(int((S.load(self.write("seat1b"), seats=[1]).visits.has).sum()), 0)
+        # 批次里的访问次数答案：缓存来的和解码来的一样进策略的目标分布。
+        torch.manual_seed(15)
+        kinds, t = s.row_kinds(), T.targets(s)
+        model = Net(len(VOCAB), dim=8, heads=2, layers=1, decks=3, head_set="v1")
+        with small_rows():
+            cached = T.Batch(s, kinds, np.array([where]), CPU, t)
+            plain = T.Batch(S.load(S.files_in(self.tmp_path / "shard0"), cache=False), kinds, np.array([where]), CPU, t)
+            a = T.loss_of(model, cached, {"policy": 1.0})[1]["policy"]
+            b = T.loss_of(model, plain, {"policy": 1.0})[1]["policy"]
+        self.assertTrue(torch.equal(cached.visit_target, plain.visit_target))
+        self.assertEqual((float(a), cached.visit_target.tolist()), (float(b), [[0.1875, 0.5625, 0.25]]))
+
+    def test_the_extra_directory_joins_one_cache_and_the_environment_moves_the_cache(self):
+        files, more = self.write(), self.write("extra", cache_games()[:1])
+        both = S.load(files + more)
+        same_samples(both, S.load(files + more, cache=False), "extra")
+        self.assertEqual((both.games, len(both.run)), (8, len(files + more)))
+        self.assertEqual(len(files + more), 4)
+        self.assertEqual(len(list(self.home().glob("*/*/"))), 1)           # --extra 的整份清单是一份缓存，不是两份
+        moved = self.tmp_path / "elsewhere"
+        home = self.home()
+        try:
+            os.environ["SOLOSTONE_SAMPLE_CACHE"] = str(moved)
+            self.assertTrue(Path(S.load(files).cache).is_relative_to(moved))
+            for off in ("off", "", "0"):
+                os.environ["SOLOSTONE_SAMPLE_CACHE"] = off
+                self.assertIsNone(S.load(files).cache)
+                self.assertIsNone(S.cache_root())
+        finally:
+            os.environ["SOLOSTONE_SAMPLE_CACHE"] = str(home)
+        self.assertEqual(S.cache_root(), home)
+
+    def test_the_default_cache_home_is_under_private_and_a_missing_file_says_so(self):
+        saved = os.environ.pop("SOLOSTONE_SAMPLE_CACHE")
+        try:
+            self.assertEqual(S.cache_root(), S.CACHE_HOME)
+            parts = S.CACHE_HOME.resolve().parts
+            self.assertEqual(parts[-3:], ("private", "train-run", "cache"))
+            self.assertEqual(S.CACHE_HOME.resolve().parents[2], Path(__file__).resolve().parents[2])   # 仓库根
+        finally:
+            os.environ["SOLOSTONE_SAMPLE_CACHE"] = saved
+        with self.assertRaisesRegex(FileNotFoundError, "no such sample file"):
+            S.load([self.tmp_path / "nope.ls4"])
+        self.assertEqual(list(self.home().glob("*")), [])
+
+
+@unittest.skipIf(torch is None, MISSING)
+class Sampling(LeagueCase):
+    """按长度分桶的批次（缺省关）和后台预取：每个决定一轮恰好在一批里；分桶的批是带里随机的一份、换牌的决定每一批都有；
+    关掉时和以前的取样一字不差；预取送上来的是同一批张量。"""
+
+    def setUp(self):
+        super().setUp()
+        self.s = synthetic(1000)                        # 750 个普通决定（3 个动作）、250 个换牌（没有动作）；10 局
+        self.kinds = self.s.row_kinds()
+        self.t = T.targets(self.s)
+        self.order = np.random.default_rng(5).permutation(self.s.decisions)
+        self.lengths, self.action_lengths = self.s.lengths(), self.s.action_lengths()
+
+    def cut(self, size, **flags):
+        return list(T.batch_indices(self.order, self.lengths, self.action_lengths, size, **flags))
+
+    def test_every_decision_is_in_exactly_one_batch_of_the_right_sizes(self):
+        for size, chunk in ((64, 64), (7, 1), (48, 2), (333, 64)):          # 段的大小从 7 个决定到 64 批都试
+            saved = T.BUCKET_BATCHES
+            T.BUCKET_BATCHES = chunk
+            try:
+                parts = self.cut(size, bucket=True, seed=[1, 2])
+            finally:
+                T.BUCKET_BATCHES = saved
+            joined = np.concatenate(parts)
+            self.assertEqual(sorted(joined.tolist()), list(range(1000)), size)
+            self.assertEqual(len(parts), math.ceil(1000 / size))
+            self.assertEqual(sorted(map(len, parts))[0], 1000 % size)       # 只有最后切出来的那一批可能不满
+            self.assertEqual([len(part) for part in parts if len(part) != size].count(1000 % size), 1)
+            self.assertTrue(all(len(part) in (size, 1000 % size) for part in parts))
+
+    def test_buckets_are_bands_of_random_decisions_and_the_mulligan_ones_are_in_every_batch(self):
+        rng = np.random.default_rng(9)
+        lengths, actions = rng.integers(37, 124, 4000), np.where(rng.random(4000) < 0.04, 0, rng.integers(1, 12, 4000))   # 37 到 123：11 条整带
+        order = rng.permutation(4000)                                        # 4000 个：一段（64 批）装得下，一条带里的格子比一批大
+        position = np.empty(4000, dtype=np.int64)
+        position[order] = np.arange(4000)
+
+        def band(picked):
+            return ((np.maximum(lengths[picked], 28) - 28) // T.BUCKET_ROWS * 64
+                    + np.floor(np.log2(np.maximum(actions[picked], 1))).astype(np.int64))
+
+        parts = T.bucketed(order, lengths, actions, 64)
+        self.assertEqual(sorted(np.concatenate(parts).tolist()), list(range(4000)))
+        self.assertEqual([len(part) for part in parts], [64] * (4000 // 64) + [4000 % 64])
+        spread = [int((actions[part] == 0).sum()) for part in parts[:-1]]
+        self.assertEqual((min(spread), max(spread)), (2, 3))                # 每一批都有两三个换牌的决定：4% 撒得很匀
+        for at, part in enumerate(parts):
+            counted = actions[part] > 0
+            self.assertTrue(counted.any(), at)                              # 每一批都有不是换牌的决定
+            self.assertTrue((np.diff(band(part[counted])) >= 0).all(), at)   # 按带排，换牌的撒在每批的后头
+            self.assertLessEqual(int(lengths[part[counted]].max() - lengths[part[counted]].min()), 2 * T.BUCKET_ROWS - 1, at)   # 至多跨相邻的两条带
+            rows = (np.maximum(lengths[part[counted]], 28) - 28) // T.BUCKET_ROWS
+            for one in np.unique(rows):                                       # 同一条状态行带里，动作行至多跨相邻的三条带（格子不一定比一批大）
+                inside = part[counted][rows == one]
+                self.assertLessEqual(int(actions[inside].max()), 8 * max(1, int(actions[inside].min())), (at, one))
+            for one in np.unique(band(part[counted])):
+                self.assertTrue((np.diff(position[part[counted][band(part[counted]) == one]]) > 0).all(), (at, one))   # 带里是进来的随机次序
+
+        parts = self.cut(64, bucket=True, seed=[1, 2])                      # 这组的 1000 个决定是一段：250 个换牌撒进 15 整批
+        self.assertEqual(len(parts), 16)
+        self.assertEqual(sorted(int((self.action_lengths[part] == 0).sum()) for part in parts), [0] + [16] * 5 + [17] * 10)
+        self.assertEqual([p.tolist() for p in self.cut(64, bucket=True, seed=[1, 2])], [p.tolist() for p in parts])   # 种子定了次序就定了
+        self.assertNotEqual([p.tolist() for p in parts], [p.tolist() for p in T.bucketed(self.order, self.lengths, self.action_lengths, 64)])
+        with small_rows(40, 8):
+            widths = [b.tensors["a_card"].shape[1] for b in T.iterate(self.s, self.kinds, self.order, 64, CPU, self.t, bucket=True, seed=3)]
+        self.assertEqual(widths, [3] * 16)                                  # 每一批都带着普通决定：动作列补到 3，没有纯换牌的一批
+
+    def test_switched_off_the_sampler_is_byte_identical_to_the_old_one(self):
+        with small_rows(40, 8):
+            new = list(T.iterate(self.s, self.kinds, self.order, 64, CPU, self.t))
+            old = [T.Batch(self.s, self.kinds, self.order[at:at + 64], CPU, self.t) for at in range(0, 1000, 64)]
+        self.assertEqual([b.idx.tolist() for b in new], [b.idx.tolist() for b in old])
+        for a, b in zip(old, new):
+            for key in a.tensors:
+                self.assertTrue(torch.equal(a.tensors[key], b.tensors[key]), key)
+            self.assertTrue(torch.equal(a.label, b.label) and torch.equal(a.belief, b.belief) and torch.equal(a.hand, b.hand))
+
+    def test_prefetch_yields_the_same_batches_and_passes_errors_through(self):
+        with small_rows(40, 8):
+            inline = list(T.iterate(self.s, self.kinds, self.order[:300], 64, CPU, self.t))
+            ahead = list(T.prefetch(T.iterate(self.s, self.kinds, self.order[:300], 64, CPU, self.t), CPU, 2))
+            same = list(T.prefetch(iter(inline), CPU, 0))
+        self.assertEqual(len(ahead), 5)
+        for a, b in zip(inline, ahead):
+            for key in a.tensors:
+                self.assertTrue(torch.equal(a.tensors[key], b.tensors[key]), key)
+        self.assertTrue(all(a is b for a, b in zip(inline, same)))
+
+        def broken():
+            yield inline[0]
+            raise ValueError("a broken file")
+
+        with self.assertRaisesRegex(ValueError, "broken file"):
+            list(T.prefetch(broken(), CPU, 2))
+        first = next(T.prefetch(T.iterate(self.s, self.kinds, self.order, 64, CPU, self.t), CPU, 2))   # 只拿一批就扔掉：线程自己收场
+        self.assertEqual(len(first.idx), 64)
+        torch.manual_seed(16)
+        model = small_model()
+        with small_rows():
+            batch = T.Batch(self.s, self.kinds, np.arange(64), CPU, self.t)
+            total, numbers = T.loss_of(model, batch, T.DEFAULT_WEIGHTS)
+            later_total, later = T.loss_of(model, batch, T.DEFAULT_WEIGHTS, numbers=False)
+        self.assertTrue(torch.equal(total, later_total))
+        for key, value in numbers.items():
+            self.assertIsInstance(later[key], torch.Tensor)
+            self.assertEqual(value, float(later[key]))
+        self.assertTrue(all(not value.requires_grad for value in later.values()))
+
+
+@unittest.skipIf(torch is None, MISSING)
+class Routes(LeagueCase):
+    """路线标签：赢了的训练局按终局痕迹和回合数聚类；类按平均回合数从短到长编号；存盘按卡牌 ID。"""
+
+    def records(self, directory, holdout=True):
+        """写到 directory/a.ls4：12 局 deck-A，偶数局赢；赢局里局号 % 4 == 0 的痕迹是卡 3 一张、% 4 == 2 的是卡 5 两张，
+        回合数 10 + 局号（两类平均 14 和 16 回合）。holdout 给了再加一局留出的 deck-A（种子 20：卡 9 九张、40 回合）；
+        最后是 deck-B 一局赢了、deck-C 两局都输。"""
+        records = [traced(1 if g % 2 == 0 else 2, 10 + g, [(3, 1)] if g % 4 == 0 else [(5, 2)], seed=g + 1) for g in range(12)]
+        if holdout:
+            records.append(traced(1, 40, [(9, 9)], seed=20))
+        records += [traced(1, 30, [(9, 1)], deck="deck-B", seed=13),
+                    traced(2, 20, [(3, 1)], deck="deck-C", seed=14), traced(2, 21, [(5, 1)], deck="deck-C", seed=15)]
+        (self.tmp_path / directory).mkdir()
+        write_samples(self.tmp_path / directory / "a.ls4", VOCAB, "shard0", records, ARCH)
+        return S.load([self.tmp_path / directory / "a.ls4"])
+
+    def test_routes_are_fitted_on_won_training_records_only_and_numbered_by_length(self):
+        with_extra, without = self.records("with"), self.records("without", holdout=False)
+        won = np.nonzero(with_extra.won())[0]
+        self.assertEqual(won.tolist(), [0, 2, 4, 6, 8, 10, 12, 13])            # 12 号是留出的那局，13 号是 deck-B 的
+        hold = T.holdout_mask(with_extra.seed, 10, 1)
+        self.assertEqual(np.nonzero(hold)[0].tolist(), [9, 12])                 # 种子个位是 0 的留出
+        routes = S.Routes.fit(with_extra, won[~hold[won]], classes=2, min_games=2)
+        self.assertEqual(routes.keys, ["deck-A"])
+        label = routes.label(with_extra)
+        self.assertEqual(label[[0, 2, 4, 6, 8, 10]].tolist(), [0, 1, 0, 1, 0, 1])   # 卡 3 的局平均 14 回合是 0 类，卡 5 的 16 回合是 1 类
+        self.assertEqual(label[12], 1)                                           # 留出的那局：读的时候归最近的类（40 回合最长：1 类）
+        self.assertEqual((label[13], label[14], label[15]), (-1, -1, -1))       # 赢局太少的牌表、没有赢局的牌表：不聚
+        deck = routes.decks["deck-A"]
+        self.assertEqual((deck["cards"], deck["games"], deck["sizes"]), ([3, 5], 6, [3, 3]))
+        self.assertEqual((len(deck["spread"]), deck["spread"][0]), (S.ROUTE_SPREAD_UP_TO, 1.0))
+        self.assertLess(deck["spread"][1], 1.0)
+        # 只用训练一边：留出的那局在不在文件里，中心都一样；它要是混进训练一边，中心就偏了。
+        plain = S.Routes.fit(without, np.nonzero(without.won())[0], classes=2, min_games=2)
+        self.assertEqual(plain.decks["deck-A"], deck)
+        leaked = S.Routes.fit(with_extra, won, classes=2, min_games=2).decks["deck-A"]
+        self.assertEqual(leaked["games"], 7)
+        self.assertNotEqual(leaked["mean"], deck["mean"])
+
+    def test_representatives_name_the_cards_a_class_plays_more(self):
+        s = self.records("with")
+        won = np.nonzero(s.won() & ~T.holdout_mask(s.seed, 10, 1))[0]
+        rep = S.Routes.fit(s, won, classes=2, min_games=2).representatives(s.vocab)["deck-A"]
+        self.assertEqual([c["cards"] for c in rep], [[(VOCAB[3], 0.5)], [(VOCAB[5], 1.0)]])   # 卡 3 的局比平均多打 0.5 张，卡 5 的多 2 张
+        self.assertEqual([c["turns"] for c in rep], [14.0, 16.0])
+
+    def test_a_deck_with_too_few_won_games_is_not_clustered(self):
+        s = self.records("without", holdout=False)
+        routes = S.Routes.fit(s, np.nonzero(s.won())[0], classes=2, min_games=7)     # 门槛高过 deck-A 的 6 局
+        self.assertEqual(routes.keys, [])
+        self.assertEqual(set(routes.label(s).tolist()), {-1})
+        self.assertEqual(T.targets(s, routes).has_route.tolist(), [False] * s.games)
+
+    def test_extending_keeps_the_centres_of_decks_it_already_has(self):
+        s = self.records("with")
+        train_won = np.nonzero(s.won() & ~T.holdout_mask(s.seed, 10, 1))[0]
+        routes = S.Routes.fit(s, train_won, classes=2, min_games=2)
+        self.assertEqual(routes.extended(s, train_won).decks, routes.decks)          # 没有新的牌表够格：原样
+        more = self.tmp_path / "more.ls4"
+        write_samples(more, VOCAB, "shard1", [traced(1, 31, [(9, 2)], deck="deck-B", seed=16),
+                                              traced(1, 33, [(8, 1)], deck="deck-B", seed=17)], ARCH)
+        both = S.load([self.tmp_path / "with" / "a.ls4", more])
+        won_both = np.nonzero(both.won() & ~T.holdout_mask(both.seed, 10, 1))[0]
+        after = routes.extended(both, won_both)
+        self.assertEqual(after.keys, ["deck-A", "deck-B"])
+        self.assertEqual(after.decks["deck-A"], routes.decks["deck-A"])              # 已有的牌表中心不变（类号的含义不变）
+        self.assertEqual((after.classes, after.min_games, after.decks["deck-B"]["games"]), (2, 2, 3))
+        self.assertEqual(set(after.label(both)[won_both].tolist()), {0, 1})
+
+    def test_routes_round_trip_through_json_by_card_id(self):
+        s = synthetic(20)
+        won = np.nonzero(s.won())[0]
+        routes = routes_for(s)
+        data = json.loads(json.dumps(routes.to_json(s.vocab)))                      # 存得进 JSON
+        self.assertEqual((data["classes"], data["min_games"]), (2, 2))
+        self.assertEqual(data["decks"]["deck-A"]["cards"], [SVOCAB[3], SVOCAB[5]])   # 特征卡是卡牌 ID，不是序号
+        flipped = list(reversed(SVOCAB))                                            # 换一份倒着排的词表
+        other = copy.copy(s)
+        other.vocab = flipped
+        other.trace = np.array([[(len(SVOCAB) - 1 - card, copies) for card, copies in trace] for trace in s.trace], dtype=object)
+        back = S.Routes.from_json(data, flipped)
+        self.assertEqual(back.decks["deck-A"]["cards"], [len(SVOCAB) - 1 - 3, len(SVOCAB) - 1 - 5])
+        self.assertTrue((back.label(other) == routes.label(s)).all())
+        self.assertTrue(np.allclose(back.standard(other, won, "deck-A"), routes.standard(s, won, "deck-A")))
+        fewer = S.Routes.from_json(data, [card for card in SVOCAB if card != SVOCAB[5]])   # 新词表里没有卡 5：那一列的特征恒是 0
+        self.assertEqual(fewer.decks["deck-A"]["cards"], [3, -1])
+        self.assertTrue((fewer.features(s, won, "deck-A")[:, 1] == 0).all())
+        self.assertTrue(np.allclose(fewer.standard(s, won, "deck-A")[:, 0], routes.standard(s, won, "deck-A")[:, 0]))
+
+    def test_the_knee_of_the_measured_spread_curve_is_four_classes(self):
+        curve = [1.000, 0.893, 0.858, 0.829, 0.806, 0.790, 0.776, 0.766, 0.757, 0.749, 0.741, 0.734]   # 第 0 轮 9,002 份赢局量出来的
+        self.assertEqual(S.knee(curve), 4)
+        self.assertEqual(M.ROUTE_CLASSES, 4)
+        self.assertEqual(S.knee([1.0, 0.5, 0.5, 0.5]), 2)
+        self.assertEqual(S.knee([1.0]), 1)
+
+
+@unittest.skipIf(torch is None, MISSING)
+class HeadSets(LeagueCase):
+    """三个头集和规模表：value（V）、v1（今天的三个头）、v2（七个头）；权重是 0 的头不训；卡牌身份嵌入的初值和衰减。"""
+
+    def test_the_three_head_sets_and_explicit_lists(self):
+        self.assertEqual(HEAD_SETS["value"], ("value",))
+        self.assertEqual(HEAD_SETS["v1"], ("value", "policy", "keep"))
+        self.assertEqual(set(HEAD_SETS["v2"]), set(T.HEADS))
+        self.assertEqual(M.head_set_arg("value+belief"), ("value", "belief"))
+        self.assertEqual(T.heads_arg("v1"), HEAD_SETS["v1"])
+        for bad in ("nope", ""):
+            with self.assertRaises(ValueError):
+                M.head_set_arg(bad)
+            with self.assertRaises(argparse.ArgumentTypeError):
+                T.heads_arg(bad)
+        model = Net(len(SVOCAB), dim=8, heads=2, layers=1, decks=3, head_set="value")
+        self.assertEqual(model.output_names, ("value", "unseen"))
+        model.set_heads(HEAD_SETS["v1"])
+        self.assertEqual(model.output_names, ("logits", "value", "keep", "unseen"))
+        model.set_heads(M.head_set_arg("value+belief"))
+        self.assertEqual(model.output_names, ("value", "belief", "unseen"))
+        model.set_heads(HEAD_SETS["v2"])
+        self.assertEqual(model.output_names, OUTPUTS)
+        self.assertEqual(T.weights("route=0,belief=0.5"), {"route": 0.0, "belief": 0.5})
+        self.assertEqual(T.weights(""), {})
+        with self.assertRaises(argparse.ArgumentTypeError):
+            T.weights("nope=1")
+        self.assertEqual((T.sizes_arg("s,L"), T.int_list("32,64")), (["S", "L"], [32, 64]))
+        with self.assertRaises(argparse.ArgumentTypeError):
+            T.sizes_arg("XL")
+
+    def test_the_three_sizes_are_s_m_l_and_m_is_about_two_and_a_half_million_parameters(self):
+        self.assertEqual(SIZES, {"S": (96, 3, 4), "M": (128, 4, 4), "L": (192, 6, 8)})
+        counts = {size: sum(p.numel() for p in Net(11521, dim=dim, heads=heads, layers=layers, decks=32).parameters())
+                  for size, (dim, layers, heads) in SIZES.items()}
+        self.assertLess(counts["S"], counts["M"])
+        self.assertLess(counts["M"], counts["L"])
+        self.assertTrue(1_400_000 < counts["S"] < 1_700_000, counts)
+        self.assertTrue(2_200_000 < counts["M"] < 2_800_000, counts)
+        self.assertTrue(4_900_000 < counts["L"] < 5_500_000, counts)
+
+    def test_a_head_with_weight_zero_is_neither_trained_nor_exported(self):
+        s = synthetic(40)
+        kinds = s.row_kinds()
+        t = T.targets(s, routes_for(s))
+        torch.manual_seed(9)
+        model = small_model()
+        with small_rows():
+            loss, each = T.loss_of(model, T.Batch(s, kinds, np.arange(40), CPU, t), {**T.DEFAULT_WEIGHTS, "route": 0})
+            loss.backward()
+        self.assertEqual(sorted(each), sorted(head for head in T.HEADS if head != "route"))
+        self.assertIsNone(model.route.weight.grad)                       # 没进计算图：没有梯度
+        self.assertIsNotNone(model.belief.weight.grad)
+        kept = tuple(head for head in T.HEADS if head != "route")        # fit 就这么从头集里拿掉它：导出里也没有这个输出
+        model.set_heads(kept)
+        self.assertEqual(model.output_names, ("logits", "value", "win_now", "lose_soon", "keep", "belief", "unseen"))
+
+    def test_an_untrained_card_embedding_barely_moves_its_row_and_counts_as_unseen(self):
+        torch.manual_seed(8)
+        model = small_model("value")
+        self.assertLess(float(model.card.weight.detach().abs().max()), 0.1)     # N(0, 0.02²)
+        self.assertLess(float(model.deck.weight[:-1].detach().abs().max()), 0.1)
+        self.assertEqual(float(model.card.weight[-1].detach().abs().sum()) + float(model.deck.weight[-1].detach().abs().sum()), 0.0)   # 「没有」的那一行是 0
+        decay, free = model.decay_parameters()
+        self.assertEqual({id(p) for p in free}, {id(model.card.weight), id(model.deck.weight)})
+        self.assertEqual(len(decay) + len(free), len(list(model.parameters())))
+        s = synthetic(4)
+        kinds = s.row_kinds()
+        captured = []
+        hook = model.blocks[0].register_forward_pre_hook(lambda module, args: captured.append(args[0].detach().clone()))
+        with small_rows():
+            batch = T.Batch(s, kinds, np.array([0]), CPU)
+            other = dict(batch.tensors)
+            other["card"] = batch.tensors["card"].clone()
+            other["card"][0, 5] = -1                                    # 第 5 行：一张没训过的卡，换成「没有卡」
+            with torch.no_grad():
+                first = dict(zip(model.output_names, model(**batch.tensors)))
+                second = dict(zip(model.output_names, model(**other)))
+        hook.remove()
+        self.assertLess(float((captured[0][0, 5] - captured[1][0, 5]).norm()), 0.1)
+        self.assertEqual(int(first["unseen"][0]) - int(second["unseen"][0]), 1)
+        rows = slice(int(s.start[0]), int(s.start[1]))
+        model.mark_seen(torch.tensor([int(c) for c in np.unique(np.concatenate([s.card[rows], s.card2[rows]])) if c >= 0]))
+        with small_rows(), torch.no_grad():
+            after = dict(zip(model.output_names, model(**batch.tensors)))
+        self.assertEqual(int(after["unseen"][0]), 0)                    # 见过以后不再数
 
 
 @unittest.skipIf(torch is None, MISSING)
 class Learning(LeagueCase):
-    def test_the_three_heads_learn_a_made_up_rule(self):
-        torch.manual_seed(1)
-        s = synthetic(160)
-        model = Net(len(VOCAB), dim=32, heads=2, layers=2, decks=len(ARCH["names"]))
-        optimiser = torch.optim.AdamW(model.parameters(), lr=2e-3)
-        weights = torch.ones(8)
+    """七个头各自学得会一条编出来的规则（synthetic 的说明）：损失、掩码、梯度的路都通。"""
+
+    def test_the_seven_heads_learn_a_made_up_rule(self):
+        s = synthetic(480, games=20)
         kinds = s.row_kinds()
+        routes = S.Routes.fit(s, np.nonzero(s.won())[0], classes=2, min_games=2)
+        t = T.targets(s, routes)
+        idx = np.arange(s.decisions)
+        torch.manual_seed(11)
+        model = Net(len(s.vocab), dim=16, heads=4, layers=1, decks=len(ARCH["names"]))
+        decay, free = model.decay_parameters()
+        optimiser = torch.optim.AdamW([{"params": decay, "weight_decay": 0.01}, {"params": free, "weight_decay": 0.0}], lr=3e-3)
         with small_rows():
-            for _ in range(120):
-                for batch in T.iterate(s, kinds, np.arange(s.decisions), 64, torch.device("cpu")):
-                    loss, _ = T.loss_of(model, batch, weights)
+            for epoch in range(200):                                      # 信念头最慢（探针：100 轮 0.64，150 轮 1.0）
+                model.train()
+                for batch in T.iterate(s, kinds, np.random.default_rng(epoch).permutation(idx), 240, CPU, t):
+                    loss, _ = T.loss_of(model, batch, T.DEFAULT_WEIGHTS)
                     optimiser.zero_grad()
                     loss.backward()
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                     optimiser.step()
-            result = T.score(model, s, kinds, np.arange(s.decisions), torch.device("cpu"))
-        self.assertGreater(result["agreement"], 0.9, result)
-        self.assertGreater(result["mulligan"]["exact"], 0.9, result)
-        self.assertLess(result["brier"], 0.15, result)
-        self.assertEqual(result["decisions"], int((s.kind == 1).sum()))
+            result = T.score(model, s, kinds, idx, CPU, t=t)
+            p = T.predict(model, s, kinds, idx, CPU, t=t)
+        has = t.has_roll
+        self.assertEqual((int(has.sum()), result["route"]["decisions"], result["belief"]["decisions"]), (72, 240, 480))
+        self.assertLess(result["brier"], 0.1)                               # 价值：偶数局赢
+        self.assertGreater(result["agreement"], 0.9)                        # 策略：留和手牌同卡的动作
+        self.assertGreater(result["mulligan"]["exact"], 0.9)                # 换牌：偶数卡留
+        self.assertGreater(T.auc(p["win_now"][has], t.win_now[has] >= 1), 0.9)     # 终结：全局行第 0 格
+        self.assertGreater(T.auc(p["lose_soon"][has], t.lose_soon[has] >= 1), 0.9)  # 威胁：全局行第 1 格
+        self.assertGreater(result["belief"]["top-1"], 0.9)                  # 信念：候选行第 0 格是 1 的那一行
+        self.assertGreater(result["route"]["accuracy"], 0.8)                # 路线：赢局的局号 % 4
 
-    def test_the_answer_counts_from_the_action_rows_not_from_the_first_row(self):
-        s = synthetic(4)
-        s.kind[:] = 1
-        s.phase[:] = 2
-        s.label[:] = 0
-        s.actions[:] = 3
-        s.astart = np.arange(5, dtype=np.int64) * 3                   # 四个决定各有 3 个动作
-        s.acard = np.concatenate([s.acard, s.acard[:3]])
-        s.acard2 = np.concatenate([s.acard2, s.acard2[:3]])
-        s.anum = np.concatenate([s.anum, s.anum[:3]])
-        torch.manual_seed(7)
-        model = Net(len(VOCAB), dim=16, heads=2, layers=1, decks=len(ARCH["names"]))
-        with torch.no_grad():
-            for parameter in model.parameters():
-                parameter.zero_()                                 # 全零参数：每个合法动作位置同分，取第一个
+
+def baseline_records():
+    """固定胜率基线用的记录：都是二号位记的，每局一个换牌决定、一个普通决定。训练的一边：D1 对 Arch B 我先手的 20 局
+    （15 赢、4 输、1 平）、对 Arch C 我先手的 25 局（5 赢），另有一局没打完的；留出的一边 7 局。"""
+    def game(deck, their, first, winner, seed, finished=1):
+        return dict(winner=winner, finished=finished, turns=12, mine_arch=0, their_arch=their, stats=[0] * 8, seed=seed,
+                    first=first, mine_deck=deck, trace=[(3, 1)],
+                    decisions=[decision(2, 0, 0, 1, 1, seed=seed, hand=1, mine=0, theirs=0, counts=0, actions=0),
+                               decision(2, 3, 1, 0, 2, seed=seed + 1, hand=1, mine=0, theirs=1, counts=1, actions=2)])
+    train = [game("D1", 1, 2, 2 if i < 15 else 1 if i < 19 else 0, 100 + i) for i in range(20)]
+    train += [game("D1", 2, 2, 2 if i < 5 else 1, 200 + i) for i in range(25)]
+    train.append(game("D1", 1, 2, 2, 400, finished=0))
+    held = [game("D1", 1, 2, 2, 301), game("D1", 1, 2, 1, 302), game("D1", 1, 1, 2, 303), game("D1", 1, 1, 2, 304),
+            game("D1", 1, 1, 1, 305), game("D1", 2, 1, 2, 306), game("D9", 0, 1, 2, 307)]
+    return train, held
+
+
+def write_seeded(directory):
+    """40 份记录分两份文件（一个种子两份：两个座位）。"""
+    directory.mkdir()
+    records = seeded_records(40)
+    write_samples(directory / "a.ls4", VOCAB, "shard1", records[0::2], ARCH)
+    write_samples(directory / "b.ls4", VOCAB, "shard2", records[1::2], ARCH)
+    return directory
+
+
+@unittest.skipIf(torch is None, MISSING)
+class Evaluation(LeagueCase):
+    """评估表的各个量：排序能力、校准、只看伤害的对照、固定胜率基线、五条验收线。"""
+
+    def test_auc_ranks_ties_halfway_and_refuses_an_empty_side(self):
+        self.assertEqual(T.auc([0.1, 0.2, 0.3, 0.4], [False, False, True, True]), 1.0)
+        self.assertEqual(T.auc([0.4, 0.3, 0.2, 0.1], [False, False, True, True]), 0.0)
+        self.assertEqual(T.auc([0.5, 0.5, 0.5, 0.5], [False, False, True, True]), 0.5)
+        self.assertAlmostEqual(T.auc([0.1, 0.1, 0.2], [True, False, True]), 0.75)
+        self.assertTrue(math.isnan(T.auc([0.1, 0.2], [True, True])))
+
+    def test_calibration_splits_into_ten_bins_and_weighs_the_error_by_decisions(self):
+        rows, ece = T.calibration([0.05, 0.15, 0.95, 1.0], [0.0, 1.0, 1.0, 1.0], np.array([0, 1, 1, 2]))
+        self.assertEqual([row["decisions"] for row in rows], [1, 1, 0, 0, 0, 0, 0, 0, 0, 2])
+        self.assertEqual([row["records"] for row in rows][0:2] + [rows[-1]["records"]], [1, 1, 2])
+        self.assertEqual((rows[0]["bin"], rows[0]["predicted"], rows[0]["actual"]), ("0.0-0.1", 0.05, 0.0))
+        self.assertAlmostEqual(rows[-1]["predicted"], 0.975)                # 预测 1.0 的落在最后一档
+        self.assertAlmostEqual(rows[-1]["actual"], 1.0)
+        self.assertAlmostEqual(ece, (0.05 + 0.85 + 2 * 0.025) / 4)
+
+    def test_the_damage_control_reads_attack_against_health_and_armor(self):
+        s = synthetic(2, minions=1)
+        kinds = s.row_kinds()
+        self.assertEqual((int(s.lengths()[0]), int(kinds[S.FIXED_ROWS + 1]), int(kinds[S.FIXED_ROWS + 2])), (22, 8, 9))
+        s.num[:] = 0                                                       # num 是 [行, 16]：决定 0 从第 0 行起
+        s.num[T.MY_HERO, 3], s.num[T.MY_HERO, 4] = 2, 30
+        s.num[T.MY_WEAPON, 3] = 3
+        s.num[T.MY_RESOURCE, 0] = 5
+        s.num[T.THEIR_HERO, 3], s.num[T.THEIR_HERO, 4] = 4, 10
+        s.num[T.THEIR_RESOURCE, 0] = 7
+        s.num[S.FIXED_ROWS + 1, 3] = 6                                     # 我的随从行
+        s.num[S.FIXED_ROWS + 2, 3] = 8                                     # 对方的随从行
+        control = T.damage_controls(s, kinds, np.array([0]))
+        self.assertEqual((control["win_now"][0], control["lose_soon"][0]), (6 + 3 - 10 - 7, 8 + 4 - 30 - 5))
+        s.num[T.MY_WEAPON, 3], s.num[T.THEIR_WEAPON, 3] = 1, 9             # 武器攻击力取英雄行和武器行的较大者
+        control = T.damage_controls(s, kinds, np.array([0]))
+        self.assertEqual((control["win_now"][0], control["lose_soon"][0]), (6 + 2 - 10 - 7, 8 + 9 - 30 - 5))
+
+    def test_the_fixed_win_rate_reads_finished_training_records_only_and_backs_off(self):
+        train, held = baseline_records()
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", train + held, ARCH)
+        s = S.load([self.tmp_path / "a.ls4"])
+        first = len(train)
+        self.assertEqual(s.record_seat().tolist(), [2] * (first + len(held)))
+        base = T.FixedWinRate(s, np.arange(first))
+        at = lambda record, which: 2 * record + which  # noqa: E731
+        values = base(s, np.arange(s.decisions))
+        board, druid = 15.5 / 20, 5 / 25
+        self.assertEqual(base.total, [20.5, 45])                           # 没打完的那局不算
+        self.assertEqual((values[at(first, 1)], values[at(first, 0)]), (board, board))    # (D1, Arch B, 我先手)：20 局，够
+        self.assertEqual(values[at(first + 2, 1)], board)                 # 对方先手没有训练局：退到 (D1, Arch B)
+        self.assertEqual(values[at(first + 5, 1)], druid)                 # (D1, Arch C) 对方先手：退到 (D1, Arch C)
+        self.assertAlmostEqual(values[at(first + 6, 1)], 20.5 / 45)       # D9 的局：退到总体胜率
+        self.assertEqual(values[at(first + 2, 0)], board)                 # 换牌按职业分组：Arch A、Arch B 都是 Warlock
+        self.assertEqual(values[at(first + 5, 0)], druid)                 # Arch C 是 Mage
+        everything = T.FixedWinRate(s, np.arange(first + len(held)))(s, np.arange(s.decisions))
+        self.assertNotEqual(everything[at(first + 5, 1)], druid)          # 留出的局要是也进了表，数就变了
+
+    @staticmethod
+    def table(v2, others=(0.239, 0.2395)):
+        def row(name, mine, records=300):
+            return {"name": name, "records": records, "few": records < T.FEW, "decisions": records,
+                    "sources": {"constant 0.5": {"brier": 0.25}, "fixed win rate": {"brier": 0.25}, "V": {"brier": others[0]},
+                                "v1": {"brier": others[1]}, "v2": {"brier": mine}}}
+        return {"models": [{"label": "V", "head_set": "value"}, {"label": "v1", "head_set": "v1"}, {"label": "v2", "head_set": "v2"}],
+                "value": [row(name, v2) for name in ("all decisions", *T.STAGES)]
+                         + [row("opponent Arch A", v2 + 0.02), row("opponent Arch B", 0.2, records=10), row("opponent Arch C", 0.2)],
+                "calibration": {"v2": {"bins": [{"bin": "0.0-0.1", "records": 300, "predicted": 0.3, "actual": 0.32},
+                                                {"bin": "0.9-1.0", "records": 5, "predicted": 0.95, "actual": 0.5}], "ece": 0.01}},
+                "terminal": {"v2": {"win_now": {"auc": 0.9, "control auc": 0.6}, "lose_soon": {"auc": 0.5, "control auc": 0.7}}}}
+
+    LINES = ["1 beats the fixed win-rate baseline by 0.01", "2 per opponent archetype", "3 calibration",
+             "4 terminal and threat beat the damage-only control", "5 auxiliary heads do not hurt the value head"]
+
+    def test_the_acceptance_lines_are_decided_from_the_table(self):
+        lines = T.acceptance(self.table(0.235))["v2"]
+        self.assertEqual(list(lines), self.LINES)
+        self.assertTrue(lines[self.LINES[0]]["passed"])                    # 每个阶段都比基线低 0.015
+        self.assertEqual(list(lines[self.LINES[0]]["by stage"]), ["all decisions", *T.STAGES])
+        self.assertNotIn("passed", lines[self.LINES[1]])                   # 第二条是表本身：只列出来，不判
+        self.assertEqual(lines[self.LINES[1]], {"groups": 3, "fewer than 200 records": ["opponent Arch B"],
+                                                "worse than the baseline": ["opponent Arch A"]})
+        self.assertEqual({key: value for key, value in lines[self.LINES[2]].items() if key != "worst bin gap"},
+                         {"passed": True, "ece": 0.01, "bins counted": 1, "bins under 200 records": ["0.9-1.0"]})
+        self.assertAlmostEqual(lines[self.LINES[2]]["worst bin gap"], 0.02)   # 不满 200 局的那一档不算
+        self.assertEqual({head: row["passed"] for head, row in lines[self.LINES[3]].items()}, {"win_now": True, "lose_soon": False})
+        self.assertTrue(lines[self.LINES[4]]["passed"])                    # 比 V 高 0.004 以内
+        flat = T.acceptance(self.table(0.249, others=(0.24, 0.24)))["v2"]
+        self.assertEqual((flat[self.LINES[0]]["passed"], flat[self.LINES[4]]["passed"]), (False, False))   # 只比基线低 0.001；比 V 高 0.009
+        self.assertTrue(T.acceptance(self.table(0.235, others=(0.3, 0.3)))["v2"][self.LINES[4]]["passed"])
+        self.assertEqual(list(T.acceptance(self.table(0.235))), ["v2"])    # V 和现状两个模型不判这五条
+
+    def test_the_table_holds_every_section_side_by_side(self):
+        s = synthetic(240, games=12)
+        kinds = s.row_kinds()
+        routes = routes_for(s)
+        t = T.targets(s, routes)
+        hold_game = T.holdout_mask(s.seed, 6, 3)                           # 种子 mod 6 < 3：局 0、1、5、6、7、11 留出（三个对手都有）
+        usable = T.usable(s)
+        idx = usable[hold_game[s.game[usable]]]
+        base = T.FixedWinRate(s, np.nonzero(~hold_game)[0])(s, idx)
+        controls = T.damage_controls(s, kinds, idx)
+        torch.manual_seed(12)
+        models = [{"label": label, "head_set": label, "model": small_model(label)} for label in ("value", "v1", "v2")]
         with small_rows():
-            batch = T.Batch(s, s.row_kinds(), np.array([0]), torch.device("cpu"))
-            loss, _ = T.loss_of(model, batch, torch.ones(8))      # 答案 0 就是动作块里的下标：gather 不越界
-            result = T.score(model, s, s.row_kinds(), np.array([0]), torch.device("cpu"))
-        self.assertEqual(result["agreement"], 1.0)                # argmax = 0 = 答案：logits 与动作行一一对齐
-        self.assertTrue(math.isfinite(loss.item()))
+            table = T.evaluate_models(s, kinds, idx, t, base, controls, models, CPU, routes, {})
+        self.assertEqual(([m["label"] for m in table["models"]], table["models"][2]["outputs"]), (["value", "v1", "v2"], list(OUTPUTS)))
+        self.assertEqual([row["name"] for row in table["value"]],
+                         ["all decisions", *T.STAGES, "opponent Arch A", "opponent Arch B", "opponent Arch C"])
+        self.assertEqual((table["value"][0]["records"], table["value"][0]["decisions"]), (6, 120))
+        self.assertEqual(set(table["value"][0]["sources"]), {"constant 0.5", "fixed win rate", "value", "v1", "v2"})
+        self.assertEqual(set(table["calibration"]), {"value", "v1", "v2"})
+        self.assertEqual(sorted(table["calibration"]["v2"]), ["bins", "by archetype", "ece"])
+        bins = table["calibration"]["v2"]["bins"]
+        self.assertEqual((len(bins), bins[0]["bin"], bins[-1]["bin"]), (10, "0.0-0.1", "0.9-1.0"))
+        self.assertEqual(sum(b["decisions"] for b in bins), 120)
+        self.assertEqual(sorted(table["calibration"]["v2"]["by archetype"]), ARCH["names"])
+        self.assertEqual(table["terminal"]["value"], {})
+        self.assertEqual(set(table["terminal"]["v2"]), {"win_now", "lose_soon"})
+        self.assertEqual(sorted(table["terminal"]["v2"]["win_now"]), ["at least 0.8", "auc", "brier", "control auc", "decisions", "labelled", "positives"])
+        self.assertEqual(set(table["route"]), {"v2"})
+        self.assertEqual((table["route"]["v2"]["records"], len(table["route"]["v2"]["classes"])), (2, 2))   # 留出的赢局：0、6 号，各一类
+        self.assertEqual(sorted(table["route"]["v2"]["classes"][0]), ["cards", "class", "deck", "mean turns", "predicted right", "records"])
+        self.assertEqual(set(table["belief"]), {"v2"})
+        belief = table["belief"]["v2"]
+        self.assertEqual((sorted(belief), list(belief["by stage"]), sorted(belief["by archetype"])), (["all", "by archetype", "by stage"], list(T.STAGES), ARCH["names"]))
+        self.assertEqual(sorted(belief["all"]), ["baseline log loss", "baseline top-1", "decisions", "locked right", "locked share", "log loss", "top-1"])
+        self.assertEqual(set(table["policy"]), {"v1", "v2"})
+        self.assertEqual((table["policy"]["v2"]["agreement"]["decisions"], table["policy"]["v2"]["mulligan"]["decisions"]), (100, 20))
+        self.assertEqual(table["policy"]["v2"]["by stage"][T.STAGES[0]]["decisions"], 20)   # 换牌决定只在局号 % 4 == 0 的局里
+        self.assertEqual(table["unseen"]["v2"]["share"], 1.0)              # 没标过见过的卡：每个决定都带没见过的卡
+        self.assertEqual(sorted(table["unseen"]["v2"]["by archetype"]), ARCH["names"])
+        self.assertEqual(list(T.acceptance(table)), ["v2"])
+        # 打印要留出那一节的记录（evaluate 命令添上）：命令行的测试里看它印出来的表。
+
+
+@unittest.skipIf(torch is None, MISSING)
+class CommandLine(LeagueCase):
+    """命令行：fit 按种子切、写检查点和它的记录；evaluate 把几个检查点并排。"""
+
+    FLAGS = ["--holdout-frac", "0.5", "--batch", "64", "--device", "cpu"]
+
+    def test_fit_trains_splits_by_seed_and_writes_the_checkpoint_and_its_record(self):
+        data = write_seeded(self.tmp_path / "samples")
+        out = self.tmp_path / "fit" / "v2"
+        with small_rows(), quiet() as printed:
+            code = T.main(["fit", "--out", str(out), "--samples", str(data), "--size", "S", "--epochs", "2", *self.FLAGS])
+        self.assertEqual(code, 0)
+        text = printed.getvalue()
+        self.assertIn("holdout rule: seed mod 2 < 1", text)
+        self.assertIn("epoch 2/2", text)
+        self.assertTrue(out.with_suffix(".pt").is_file() and out.with_suffix(".json").is_file())
+        self.assertEqual(out.with_suffix(".onnx").is_file(), onnx is not None)     # 系统 Python 没有 onnx：只写检查点
+        summary = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+        self.assertEqual(summary["heads"], list(T.HEADS))
+        self.assertEqual(summary["outputs"], list(OUTPUTS))
+        self.assertEqual(summary["split"], {"mod": 2, "below": 1})
+        self.assertEqual((summary["fit"]["epochs run"], summary["fit"]["epoch cap"], summary["fit"]["init"]), (2, 2, None))
+        self.assertEqual(summary["data"]["records"], 40)
+        self.assertEqual((summary["data"]["trained decisions"], summary["data"]["held-out decisions"]), (40, 40))
+        saved = T.read_checkpoint(out.with_suffix(".pt"))
+        self.assertEqual(saved["split"], {"mod": 2, "below": 1, "fraction": 0.5})
+        self.assertEqual((saved["card_ids"], saved["arch_names"]), (VOCAB, ARCH["names"]))
+        self.assertEqual(saved["trained"], sorted(T.HEADS))
+        self.assertEqual(saved["weights"], {head: T.DEFAULT_WEIGHTS[head] for head in T.HEADS})
+        self.assertEqual((saved["fit"]["size"], saved["route"]["classes"], saved["fit"]["stopped early"]), ("S", M.ROUTE_CLASSES, False))
+        self.assertEqual((saved["fit"]["buckets"], saved["fit"]["tf32"], saved["fit"]["prefetch"]), (False, False, True))   # 预取缺省开、分桶缺省关；TF32 只在 cuda 上算开
+        self.assertTrue(Path(saved["fit"]["cache"]).resolve().is_relative_to(Path(os.environ["SOLOSTONE_SAMPLE_CACHE"]).resolve()))   # 记下样本是从哪份缓存来的
+        self.assertIn("sampling: batches in the shuffled order; TF32 off; prefetch on;", text)
+        if onnx is not None:
+            props = {prop.key: prop.value for prop in onnx.load(str(out.with_suffix(".onnx"))).metadata_props}
+            self.assertEqual((props["card_vocab"].split("\n"), props["arch_vocab"].split("\n"), props["route_classes"]), (VOCAB, ARCH["names"], "4"))
+            self.assertEqual(json.loads(props["route_centres"])["classes"], M.ROUTE_CLASSES)
+
+    def test_fit_continues_from_a_checkpoint_and_drops_a_zero_weight_head(self):
+        data = write_seeded(self.tmp_path / "samples")
+        first = self.tmp_path / "fit" / "v2"
+        with small_rows(), quiet():
+            self.assertEqual(T.main(["fit", "--out", str(first), "--samples", str(data), "--size", "S", "--epochs", "1", *self.FLAGS]), 0)
+            again = self.tmp_path / "fit" / "again"
+            self.assertEqual(T.main(["fit", "--out", str(again), "--samples", str(data), "--size", "S", "--epochs", "1", "--init",
+                                     str(first.with_suffix(".pt")), "--weights", "route=0", "--buckets", "--no-tf32", "--no-prefetch",
+                                     *self.FLAGS]), 0)
+        summary = json.loads(again.with_suffix(".json").read_text(encoding="utf-8"))
+        kept = [head for head in T.HEADS if head != "route"]
+        self.assertEqual(summary["fit"]["init"], str(first.with_suffix(".pt")))
+        self.assertEqual((summary["fit"]["buckets"], summary["fit"]["tf32"], summary["fit"]["prefetch"]), (True, False, False))   # 三个开关都记下
+        self.assertEqual((summary["heads"], summary["outputs"]), (kept, [name for name in OUTPUTS if name != "route"]))
+        self.assertEqual(T.read_checkpoint(again.with_suffix(".pt"))["trained"], sorted(kept))
+        pair = self.tmp_path / "fit" / "pair"
+        with small_rows(), quiet():
+            self.assertEqual(T.main(["fit", "--out", str(pair), "--samples", str(data), "--size", "S", "--heads", "value+belief",
+                                     "--epochs", "1", *self.FLAGS]), 0)
+        self.assertEqual(json.loads(pair.with_suffix(".json").read_text(encoding="utf-8"))["outputs"], ["value", "belief", "unseen"])
+
+    def test_fit_stops_when_the_held_out_brier_stops_improving(self):
+        data = write_seeded(self.tmp_path / "samples")
+        out = self.tmp_path / "fit" / "flat"
+        with small_rows(), quiet() as printed:
+            self.assertEqual(T.main(["fit", "--out", str(out), "--samples", str(data), "--size", "S", "--lr", "0", "--epochs", "10",
+                                     "--patience", "2", *self.FLAGS]), 0)
+        self.assertIn("stopped early", printed.getvalue())
+        record = T.read_checkpoint(out.with_suffix(".pt"))["fit"]
+        # 学习率是 0：每一轮的留出 Brier 一模一样，第 1 轮最好，第 2、3 轮没进步就停。
+        self.assertEqual((record["epochs run"], record["best epoch"], record["stopped early"], record["epoch cap"], record["patience"]),
+                         (3, 1, True, 10, 2))
+        self.assertEqual([row["epoch"] for row in record["history"]], [1, 2, 3])
+
+    def test_fit_refuses_what_it_cannot_do(self):
+        data = write_seeded(self.tmp_path / "samples")
+        out = self.tmp_path / "fit" / "v2"
+        with small_rows(), quiet():
+            self.assertEqual(T.main(["fit", "--out", str(out), "--samples", str(data), "--size", "S", "--epochs", "1", *self.FLAGS]), 0)
+            with self.assertRaisesRegex(ValueError, "matching --size"):
+                T.main(["fit", "--out", str(self.tmp_path / "fit" / "m"), "--samples", str(data), "--size", "M", "--epochs", "1",
+                        "--init", str(out.with_suffix(".pt")), *self.FLAGS])
+            with self.assertRaisesRegex(ValueError, "no value head"):
+                T.main(["fit", "--out", str(self.tmp_path / "fit" / "p"), "--samples", str(data), "--size", "S", "--heads", "policy+keep",
+                        "--epochs", "1", *self.FLAGS])
+        with quiet(), self.assertRaisesRegex(ValueError, "between 0 and 1"):
+            T.main(["fit", "--out", str(self.tmp_path / "fit" / "x"), "--samples", str(data), "--holdout-frac", "1.0", "--epochs", "1",
+                    "--device", "cpu"])
+
+    def test_evaluate_puts_the_checkpoints_side_by_side_on_the_held_out_seeds(self):
+        data = write_seeded(self.tmp_path / "samples")
+        s = S.load([data / "a.ls4", data / "b.ls4"])
+        routes = routes_for(s)
+        paths = []
+        for label in ("V", "v1", "v2"):
+            torch.manual_seed(1)
+            model = Net(len(VOCAB), dim=8, heads=2, layers=1, decks=3, head_set={"V": "value", "v1": "v1", "v2": "v2"}[label])
+            paths.append(self.tmp_path / f"{label}.pt")
+            T.save_model(model, paths[-1], VOCAB, ARCH["names"], split={"mod": 10, "below": 1}, route=routes.to_json(VOCAB))
+        table = self.tmp_path / "table.json"
+        with small_rows(), quiet() as printed:
+            self.assertEqual(T.main(["evaluate", "--models", *map(str, paths), "--samples", str(data), "--out", str(table)]), 0)
+        self.assertIn("fixed win rate", printed.getvalue())
+        result = json.loads(table.read_text(encoding="utf-8"))
+        self.assertEqual(([m["label"] for m in result["models"]], [m["head_set"] for m in result["models"]]), (["V", "v1", "v2"], ["value", "v1", "v2"]))
+        self.assertEqual(result["held out"]["seeds"], 2)
+        self.assertEqual(result["split"], {"mod": 10, "below": 1, "from checkpoints": True})
+        self.assertEqual(list(result["acceptance"]), ["v2"])
+        self.assertEqual(sorted(result["line"]), ["seat 1", "seat 2"])
+        T.save_model(model, self.tmp_path / "other.pt", VOCAB, ARCH["names"], split={"mod": 5, "below": 1})
+        with quiet(), self.assertRaisesRegex(ValueError, "different holdout splits"):
+            T.main(["evaluate", "--models", str(paths[0]), str(self.tmp_path / "other.pt"), "--samples", str(data)])
 
 
 @unittest.skipIf(torch is None, MISSING)
@@ -761,114 +1891,300 @@ class WinAndLoss(LeagueCase):
 
 @unittest.skipIf(onnx is None or onnxruntime is None, NO_RUNTIME)
 class Export(LeagueCase):
-    def test_the_onnx_file_agrees_with_torch_and_carries_the_vocabularies(self):
-        torch.manual_seed(2)
-        model = Net(len(VOCAB), dim=16, heads=2, layers=2).eval()
-        model.mark_seen(torch.tensor([0, 3, 7]))
-        path = self.tmp_path / "tiny.onnx"
-        export(model, path, card_vocab=VOCAB, arch_vocab=ARCH["names"])
-        session = onnxruntime.InferenceSession(str(path), providers=["CPUExecutionProvider"])
-        card = np.array([[0, 3, 7, 9, -1] + [-1] * (T.STATE_ROWS - 5)], dtype=np.int64)
-        card2 = np.array([[3, -1, -1, -1, -1] + [-1] * (T.STATE_ROWS - 5)], dtype=np.int64)
-        deck = np.full((1, T.STATE_ROWS), -1, dtype=np.int64)
-        num = np.arange(T.STATE_ROWS * 16, dtype=np.float32).reshape(1, T.STATE_ROWS, 16) - 130000
-        kind = np.array([[0, 1, 7, 10, 10] + [0] * (T.STATE_ROWS - 5)], dtype=np.int64)
-        valid = np.array([[1] * 5 + [0] * (T.STATE_ROWS - 5)], dtype=np.float32)
-        a_card = np.full((1, T.ACTION_ROWS), -1, dtype=np.int64)
-        a_card[0, :2] = [3, 0]                                            # 都是见过的卡
-        a_card2 = np.full((1, T.ACTION_ROWS), -1, dtype=np.int64)
-        a_num = np.arange(T.ACTION_ROWS * 16, dtype=np.float32).reshape(1, T.ACTION_ROWS, 16) / 8.0 - 50.0
-        a_valid = np.array([[1] * 2 + [0] * (T.ACTION_ROWS - 2)], dtype=np.float32)
+    """导出的 ONNX：13 个输入照旧、输出是头集里的头、词表和路线类数在元数据里；对拍；proof 用的 fixture。"""
+
+    @staticmethod
+    def inputs():
+        """一份局面：5 行状态（卡 0、3、7 见过，9 没见过）、2 个动作，其余补空；画像给第 0、1、2 份。"""
+        rows, acts = M.STATE_ROWS, M.ACTION_ROWS
+        card = np.array([[0, 3, 7, 9, -1] + [-1] * (rows - 5)], dtype=np.int64)
+        card2 = np.array([[3, -1, -1, -1, -1] + [-1] * (rows - 5)], dtype=np.int64)
+        deck = np.full((1, rows), -1, dtype=np.int64)
+        num = np.arange(rows * 16, dtype=np.float32).reshape(1, rows, 16) - 130000
+        kind = np.array([[0, 1, 7, 10, 10] + [0] * (rows - 5)], dtype=np.int64)
+        valid = np.array([[1] * 5 + [0] * (rows - 5)], dtype=np.float32)
+        a_card = np.full((1, acts), -1, dtype=np.int64)
+        a_card[0, :2] = [3, 0]
+        a_card2 = np.full((1, acts), -1, dtype=np.int64)
+        a_num = np.arange(acts * 16, dtype=np.float32).reshape(1, acts, 16) / 8.0 - 50.0
+        a_valid = np.array([[1] * 2 + [0] * (acts - 2)], dtype=np.float32)
         deck_num = np.arange(9 * 52, dtype=np.float32).reshape(1, 9, 52) / 7.0
         deck_valid = np.array([[1, 1, 1] + [0] * 6], dtype=np.float32)
-        arrays = dict(card=card, card2=card2, deck=deck, num=num, kind=kind, valid=valid,
-                      a_card=a_card, a_card2=a_card2, a_num=a_num, a_valid=a_valid, is_action=a_valid,
-                      deck_num=deck_num, deck_valid=deck_valid)
+        return dict(card=card, card2=card2, deck=deck, num=num, kind=kind, valid=valid, a_card=a_card, a_card2=a_card2, a_num=a_num,
+                    a_valid=a_valid, is_action=a_valid.copy(), deck_num=deck_num, deck_valid=deck_valid)
+
+    @staticmethod
+    def torch_outputs(model, arrays):
         with torch.no_grad():
-            expected = [value.numpy() for value in model(**{key: torch.from_numpy(value) for key, value in arrays.items()})]
+            return [value.numpy() for value in model(**{key: torch.from_numpy(value) for key, value in arrays.items()})]
+
+    def test_the_onnx_file_agrees_with_torch_and_carries_the_vocabularies(self):
+        torch.manual_seed(2)
+        model = Net(len(VOCAB), dim=16, heads=2, layers=2, decks=len(ARCH["names"])).eval()
+        model.mark_seen(torch.tensor([0, 3, 7]))
+        path = self.tmp_path / "tiny.onnx"
+        export(model, path, card_vocab=VOCAB, arch_vocab=ARCH["names"], metadata={"route_centres": '{"classes": 4}'})
+        loaded = onnx.load(str(path))
+        self.assertEqual([i.name for i in loaded.graph.input], list(INPUTS))
+        self.assertEqual([o.name for o in loaded.graph.output], list(OUTPUTS))
+        session = onnxruntime.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+        arrays = self.inputs()
+        expected = self.torch_outputs(model, arrays)
         got = session.run(list(OUTPUTS), arrays)
         for name, a, b in zip(OUTPUTS, expected, got):
             np.testing.assert_allclose(a, b, atol=1e-5, err_msg=name)
+        self.assertEqual([list(o.shape) for o in got], [[1, 512], [1], [1], [1], [1, 10], [1, 8], [1, 4], [1]])
+        self.assertEqual([o.type for o in session.get_outputs()], ["tensor(float)"] * 7 + ["tensor(int64)"])
         self.assertEqual(int(got[7][0]), 1)                                  # 序号 9（card 里）没见过；动作行里的都见过
         self.assertTrue(np.isfinite(got[0][0, :2]).all())                    # 前 2 个动作有分（logits 与动作行一一对齐）
         self.assertTrue((got[0][0, 2:] < -1e8).all())                        # 不是动作的位置是 -1e9
-        # 补的空行换成别的卡，结果不变。
+        self.assertTrue((got[5][0, 3:] == 0).all())                          # 不是候选的行信念是 0
+        self.assertAlmostEqual(float(got[5][0].sum()), 1.0, places=5)
+        # 补的空行换成别的卡，指针的分数和 unseen 不变（补的行在注意力里是掩掉的）。
         other = dict(arrays)
-        other["card"] = card.copy()
-        other["card2"] = card2.copy()
-        other["a_card"] = a_card.copy()
-        other["a_card2"] = a_card2.copy()
-        other["card"][0, 5:] = 0
-        other["card2"][0, 5:] = 1
-        other["a_card"][0, 2:] = 2
-        other["a_card2"][0, 2:] = 4
-        padded = session.run(list(OUTPUTS), other)
+        for key in ("card", "card2", "a_card", "a_card2"):
+            other[key] = arrays[key].copy()
+        other["card"][0, 5:], other["card2"][0, 5:] = 0, 1
+        other["a_card"][0, 2:], other["a_card2"][0, 2:] = 2, 4
+        padded = session.run(["logits", "unseen"], other)
         np.testing.assert_allclose(padded[0], got[0], atol=1e-5)
-        self.assertEqual(int(padded[7][0]), 1)
-        # 批的大小不定。
-        bigger = session.run(list(OUTPUTS), {key: np.concatenate([value, value]) for key, value in arrays.items()})
+        self.assertEqual(int(padded[1][0]), 1)
+        bigger = session.run(list(OUTPUTS), {key: np.concatenate([value, value]) for key, value in arrays.items()})   # 批的大小不定
         np.testing.assert_allclose(bigger[0][1], got[0][0], atol=1e-5)
-        # 元数据里的词表：C# 建会话时核对的就是这三条约定串。
-        props = {prop.key: prop.value for prop in onnx.load(str(path)).metadata_props}
-        self.assertEqual(sorted(props), ["arch_vocab", "card_vocab", "deck_profile_len"])
+        # 元数据：C# 建会话时核对词表的三条，加路线类数、头集、输出名和路线聚类。
+        props = {prop.key: prop.value for prop in loaded.metadata_props}
+        self.assertEqual(sorted(props), ["arch_vocab", "card_vocab", "deck_profile_len", "head_set", "outputs", "route_centres", "route_classes"])
         self.assertEqual(props["card_vocab"].split("\n"), VOCAB)
         self.assertEqual(props["arch_vocab"].split("\n"), ARCH["names"])
-        self.assertEqual(props["deck_profile_len"], "52")
+        self.assertEqual((props["deck_profile_len"], props["route_classes"], props["route_centres"]), ("52", "4", '{"classes": 4}'))
+        self.assertEqual((props["head_set"], props["outputs"].split("\n")), ("v2", list(OUTPUTS)))   # 头集是名字：验收线靠它认 v2
 
-    def test_parity_passes_on_its_own_dump_and_refuses_a_changed_one(self):
+    def test_every_head_set_keeps_the_thirteen_inputs_and_exports_its_heads_in_order(self):
+        for name, heads in HEAD_SETS.items():
+            torch.manual_seed(10)
+            model = Net(len(VOCAB), dim=8, heads=2, layers=1, decks=3, head_set=heads).eval()
+            path = self.tmp_path / f"{name}.onnx"
+            export(model, path, card_vocab=VOCAB, arch_vocab=ARCH["names"])
+            loaded = onnx.load(str(path))
+            self.assertEqual([i.name for i in loaded.graph.input], list(INPUTS), name)      # 没有策略头也是 13 个
+            self.assertEqual([o.name for o in loaded.graph.output], list(model.output_names), name)
+            props = {prop.key: prop.value for prop in loaded.metadata_props}
+            self.assertEqual((props["head_set"], props["route_classes"], props["deck_profile_len"]), (name, "4", "52"))
+            self.assertEqual(props["outputs"].split("\n"), list(model.output_names))
+            arrays = T.bench_feeds(np.random.default_rng(5), 3, len(VOCAB), len(ARCH["names"]))
+            expected = self.torch_outputs(model, arrays)
+            got = onnxruntime.InferenceSession(str(path), providers=["CPUExecutionProvider"]).run(None, arrays)
+            self.assertEqual(len(got), len(expected), name)
+            for a, b in zip(expected, got):
+                np.testing.assert_allclose(a, b, atol=1e-4)
+
+    def test_parity_passes_on_random_real_and_dump_inputs_and_refuses_a_changed_dump(self):
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", two_games(), ARCH)
         torch.manual_seed(3)
-        model = Net(len(VOCAB), dim=16, heads=2, layers=2, decks=1).eval()   # 这个局面没有原型行，词表给 1
+        model = Net(len(VOCAB), dim=16, heads=2, layers=2, decks=len(ARCH["names"])).eval()
         weights = self.tmp_path / "tiny.pt"
-        torch.save({"state": model.state_dict(), "card_ids": list(VOCAB), "arch_names": [],
-                    "vocab": len(VOCAB), "decks": 1, "dim": 16, "heads": 2, "layers": 2, "route_classes": 8}, weights)
-        export(model, self.tmp_path / "tiny.onnx", card_vocab=VOCAB)
+        T.save_model(model, weights, VOCAB, ARCH["names"])
+        export(model, weights.with_suffix(".onnx"), card_vocab=VOCAB, arch_vocab=ARCH["names"])
         rng = np.random.default_rng(4)
         lines = []
-        with torch.no_grad():
-            for n_hand, n_actions in ((3, 2), (4, 0), (0, 5)):
-                rows = S.FIXED_ROWS + S.ACTIVATION_ROWS + n_hand
-                card, card2 = rng.integers(-1, len(VOCAB), (1, T.STATE_ROWS)), rng.integers(-1, len(VOCAB), (1, T.STATE_ROWS))
-                deck = np.full((1, T.STATE_ROWS), -1, dtype=np.int64)
-                num = rng.integers(-2, 16000, (1, T.STATE_ROWS, S.WIDTH)).astype(np.float32)
-                kind = np.zeros((1, T.STATE_ROWS), dtype=np.int64)
-                kind[0, :rows] = S.row_kinds(np.arange(rows), n_hand, 0, 0, 0)
-                valid, a_valid, action = (np.zeros((1, T.STATE_ROWS if name == "valid" else T.ACTION_ROWS), dtype=np.float32)
-                                          for name in ("valid", "a_valid", "action"))
-                valid[0, :rows] = 1
-                valid[0, :rows][(kind[0, :rows] == S.CANDIDATE_KIND) & (deck[0, :rows] < 0)] = 0   # 候选行没有原型不进网络
-                a_card = np.full((1, T.ACTION_ROWS), -1, dtype=np.int64)
-                a_card2 = np.full((1, T.ACTION_ROWS), -1, dtype=np.int64)
-                a_card[0, :n_actions] = rng.integers(-1, len(VOCAB), n_actions)
-                a_card2[0, :n_actions] = rng.integers(-1, len(VOCAB), n_actions)
-                a_num = rng.integers(-2, 16000, (1, T.ACTION_ROWS, S.WIDTH)).astype(np.float32)
-                a_valid[0, :n_actions] = 1
-                action[0, :n_actions] = 1
-                deck_num = np.zeros((1, 9, S.PROFILE_LEN), dtype=np.float32)   # 画像随 dump 一起写：两边吃同一份输入
-                deck_valid = np.zeros((1, 9), dtype=np.float32)
-                card[0, rows:], card2[0, rows:] = -1, -1
-                num[0, rows:] = 0                              # 补的空行照模拟器的摆法
-                arrays = dict(card=card, card2=card2, deck=deck, num=num, kind=kind, valid=valid,
-                              a_card=a_card, a_card2=a_card2, a_num=a_num, a_valid=a_valid, is_action=action,
-                              deck_num=deck_num, deck_valid=deck_valid)
-                logits, value, win_now, lose_soon, keep, belief, route, _ = model(
-                    **{key: torch.from_numpy(value) for key, value in arrays.items()})
-                lines.append(json.dumps(dict(
-                    Card=card[0, :rows].tolist(), Card2=card2[0, :rows].tolist(), Deck=deck[0, :rows].tolist(),
-                    Num=num[0, :rows].astype(int).tolist(), Hand=n_hand, Mine=0, Theirs=0, Counts=0,
-                    ActionCard=a_card[0, :n_actions].tolist(), ActionCard2=a_card2[0, :n_actions].tolist(),
-                    ActionNum=a_num[0, :n_actions].astype(int).tolist(),
-                    DeckProfiles=deck_num[0].tolist(), DeckValid=deck_valid[0].tolist(),
-                    logits=np.round(logits.numpy()[0, :n_actions], 6).tolist(),
-                    value=round(float(value), 6), win_now=round(float(win_now), 6), lose_soon=round(float(lose_soon), 6),
-                    keep=np.round(keep.numpy()[0], 6).tolist(),
-                    belief=np.round(belief.numpy()[0], 6).tolist(), route=np.round(route.numpy()[0], 6).tolist())))
+        for n_hand, n_actions in ((3, 2), (4, 0), (0, 5)):
+            rows = S.FIXED_ROWS + S.ACTIVATION_ROWS + n_hand
+            card, card2 = rng.integers(-1, len(VOCAB), (1, M.STATE_ROWS)), rng.integers(-1, len(VOCAB), (1, M.STATE_ROWS))
+            deck = np.full((1, M.STATE_ROWS), -1, dtype=np.int64)
+            num = rng.integers(-2, 16000, (1, M.STATE_ROWS, S.WIDTH)).astype(np.float32)
+            kind = np.zeros((1, M.STATE_ROWS), dtype=np.int64)
+            kind[0, :rows] = S.row_kinds(np.arange(rows), n_hand, 0, 0, 0)
+            valid, a_valid, action = (np.zeros((1, M.STATE_ROWS if name == "valid" else M.ACTION_ROWS), dtype=np.float32)
+                                      for name in ("valid", "a_valid", "action"))
+            valid[0, :rows] = 1
+            valid[0, :rows][(kind[0, :rows] == S.CANDIDATE_KIND) & (deck[0, :rows] < 0)] = 0   # 候选行没有原型不进网络
+            a_card = np.full((1, M.ACTION_ROWS), -1, dtype=np.int64)
+            a_card2 = np.full((1, M.ACTION_ROWS), -1, dtype=np.int64)
+            a_card[0, :n_actions] = rng.integers(-1, len(VOCAB), n_actions)
+            a_card2[0, :n_actions] = rng.integers(-1, len(VOCAB), n_actions)
+            a_num = rng.integers(-2, 16000, (1, M.ACTION_ROWS, S.WIDTH)).astype(np.float32)
+            a_valid[0, :n_actions] = 1
+            action[0, :n_actions] = 1
+            deck_num = rng.integers(0, 900, (1, 9, S.PROFILE_LEN)).astype(np.float32)   # 画像随 dump 一起写：两边吃同一份输入
+            deck_valid = np.array([[1, 1, 0, 1, 0, 0, 0, 0, 0]], dtype=np.float32)
+            card[0, rows:], card2[0, rows:] = -1, -1
+            num[0, rows:] = 0                              # 补的空行照模拟器的摆法
+            arrays = dict(card=card, card2=card2, deck=deck, num=num, kind=kind, valid=valid, a_card=a_card, a_card2=a_card2,
+                          a_num=a_num, a_valid=a_valid, is_action=action, deck_num=deck_num, deck_valid=deck_valid)
+            out = dict(zip(OUTPUTS, self.torch_outputs(model, arrays)))
+            lines.append(json.dumps(dict(
+                Card=card[0, :rows].tolist(), Card2=card2[0, :rows].tolist(), Deck=deck[0, :rows].tolist(),
+                Num=num[0, :rows].astype(int).tolist(), Hand=n_hand, Mine=0, Theirs=0, Counts=0,
+                ActionCard=a_card[0, :n_actions].tolist(), ActionCard2=a_card2[0, :n_actions].tolist(),
+                ActionNum=a_num[0, :n_actions].astype(int).tolist(),
+                DeckProfiles=deck_num[0].tolist(), DeckValid=deck_valid[0].tolist(),
+                logits=np.round(out["logits"][0, :n_actions], 6).tolist(),
+                value=round(float(out["value"][0]), 6), win_now=round(float(out["win_now"][0]), 6),
+                lose_soon=round(float(out["lose_soon"][0]), 6), keep=np.round(out["keep"][0], 6).tolist(),
+                belief=np.round(out["belief"][0], 6).tolist(), route=np.round(out["route"][0], 6).tolist())))
         dump = self.tmp_path / "dump.jsonl"
         dump.write_text("dumped 3 decisions\n" + "\n".join(lines) + "\n", encoding="utf-8")
-        self.assertEqual(T.main(["parity", "--model", str(weights), "--dump", str(dump)]), 0)
+        with quiet() as printed:
+            # 给 <前缀>.pt 也行：读同名的 .onnx；--samples 再拿真实文件里前 3 个决定比一遍。
+            code = T.main(["parity", "--model", str(weights), "--dump", str(dump), "--samples", str(self.tmp_path), "--limit", "3"])
+        self.assertEqual(code, 0)
+        first = printed.getvalue().splitlines()[0]
+        self.assertTrue(first.startswith("parity: ") and first.endswith("; dump decisions 3; ok"), first)
+        for part in ("random batch: logits onnx against torch", "real batch: value onnx against torch", "keep torch against the simulator"):
+            self.assertIn(part, first)
         changed = json.loads(lines[0])
-        changed["logits"][0] += 0.01
+        changed["value"] = round(changed["value"] + 0.01, 6)
         dump.write_text("\n".join([json.dumps(changed)] + lines[1:]), encoding="utf-8")
-        self.assertEqual(T.main(["parity", "--model", str(weights), "--dump", str(dump)]), 1)
+        with quiet() as printed:
+            code = T.main(["parity", "--model", str(weights.with_suffix("")), "--dump", str(dump)])
+        self.assertEqual(code, 1)
+        self.assertTrue(printed.getvalue().splitlines()[0].endswith("FAILED"))
+
+    def test_the_fixture_builds_every_head_set_takes_thirteen_inputs_and_runs(self):
+        from league.train import fixture as FX
+        self.assertEqual(({key: set(value) for key, value in FX.HEAD_SETS.items()}, FX.ROUTE_CLASSES),
+                         ({key: set(value) for key, value in HEAD_SETS.items()}, M.ROUTE_CLASSES))
+        cards, archs = self.tmp_path / "cards.txt", self.tmp_path / "archs.txt"
+        cards.write_text("\n".join(VOCAB) + "\n\n", encoding="utf-8")
+        archs.write_text("\n".join(ARCH["names"]) + "\n", encoding="utf-8")
+        default = Path(__file__).resolve().parent / "data" / "tiny-evaluator.onnx"      # 仓库里那一份：测试不碰它
+        untouched = (default.stat().st_mtime_ns, default.stat().st_size) if default.exists() else None
+        for name, heads in HEAD_SETS.items():
+            out = self.tmp_path / f"tiny-evaluator-{name}.onnx"
+            with quiet():
+                # main 照 sys.argv 的规矩：第一个参数是程序名，不给就会把输出路径当成程序名、写回默认的那一份。
+                self.assertEqual(FX.main(["fixture.py", str(out), "--heads", name, "--card-vocab", str(cards), "--arch-vocab", str(archs)]), 0)
+            self.assertTrue(out.is_file(), name)
+            built = onnx.load(str(out))
+            self.assertEqual([i.name for i in built.graph.input], list(INPUTS), name)
+            self.assertEqual([o.name for o in built.graph.output], [n for n in OUTPUTS if n == "unseen" or n in {M.HEAD_OUTPUTS[h] for h in heads}], name)
+            props = {prop.key: prop.value for prop in built.metadata_props}
+            self.assertEqual((props["card_vocab"].split("\n"), props["arch_vocab"].split("\n")), (VOCAB, ARCH["names"]))
+            self.assertEqual((props["deck_profile_len"], props["route_classes"], props["head_set"]), ("52", "4", name))
+            self.assertEqual(props["outputs"].split("\n"), [o.name for o in built.graph.output])
+        session = onnxruntime.InferenceSession(str(self.tmp_path / "tiny-evaluator-v2.onnx"), providers=["CPUExecutionProvider"])
+        arrays = T.bench_feeds(np.random.default_rng(1), 2, len(VOCAB), len(ARCH["names"]))
+        arrays["a_num"][:] = 0
+        arrays["is_action"][:] = 0
+        arrays["a_valid"][:] = 0
+        arrays["a_num"][0, :3, 0] = [1, 5, 3]
+        arrays["is_action"][0, :3] = 1
+        arrays["a_valid"][0, :3] = 1
+        arrays["card"][0, :2] = -2                                  # 两张「训练时没见过的卡」（fixture 的约定：card 是 -2 的行数）
+        arrays["deck_valid"][:] = 0
+        arrays["deck_valid"][0, 3:6] = 1                                   # 第 1 份是我的牌表；候选是第 2、3、4 行
+        arrays["valid"][0, 18:28] = 0
+        arrays["valid"][0, 18:21] = 1
+        got = dict(zip([o.name for o in session.get_outputs()], session.run(None, arrays)))
+        self.assertEqual(sorted(got), sorted(OUTPUTS))
+        self.assertEqual((int(np.argmax(got["logits"][0, :3])), float(got["logits"][0, 1])), (1, 5.0))   # 挑第 0 格最大的那个动作
+        self.assertTrue((got["logits"][0, 3:] < -1e8).all() and (got["logits"][1] < -1e8).all())      # 不是动作的位置是 -1e9
+        self.assertAlmostEqual(float(got["value"][0]), 1 / (1 + np.exp(-0.05 * arrays["num"][0, :, :4].mean())), places=5)
+        self.assertEqual(got["keep"][0].tolist(), [2.0, 2.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0])   # 手牌行的有效位 + 1：都留
+        self.assertTrue(np.allclose(got["belief"][0], [0, 0, 1 / 3, 1 / 3, 1 / 3, 0, 0, 0]))             # 合法候选行上均匀
+        self.assertEqual(got["belief"][1].tolist(), [0.0] * 8)                                            # 一份候选都没有：全 0，不除零
+        self.assertEqual((got["route"].shape, got["win_now"].shape, got["lose_soon"].shape), ((2, 4), (2,), (2,)))
+        self.assertEqual((int(got["unseen"][0]), int(got["unseen"][1])), (2, 0))
+        self.assertEqual((default.stat().st_mtime_ns, default.stat().st_size) if default.exists() else None, untouched)
+
+
+@unittest.skipIf(torch is None, MISSING)
+class ExportAligned(LeagueCase):
+    """export 命令：检查点按卡牌 ID / 原型名对齐到引擎现在的词表。带过来的行一位不差、新来的行是初值 seen 0、
+    丢掉的行留在账里只数个数；同一份检查点同一份词表同一颗种子导出的一模一样；对齐后的前缀 parity 能对拍。
+    （第 0 轮样本里有 56 个皮肤英雄/技能的别名 ID，引擎 2026-12-19 的词表并掉了它们、添了 10 张新卡：
+    训练在样本词表上，交给模拟器的 ONNX 按引擎词表导，模拟器的 NeuralPolicy.Session 才肯装。）"""
+
+    def build_source(self):
+        torch.manual_seed(11)
+        model = Net(len(VOCAB), dim=16, heads=2, layers=2, decks=len(ARCH["names"])).eval()
+        model.mark_seen(torch.tensor([0, 3, 7]))
+        weights = self.tmp_path / "src.pt"
+        T.save_model(model, weights, VOCAB, ARCH["names"], split={"mod": 10, "below": 1})
+        return model, weights
+
+    @staticmethod
+    def target_vocab(directory: Path):
+        """目标词表：卡牌重排、添两张新的、丢掉 CARD_03；原型重排、添一个、丢掉第一个。"""
+        cards = [VOCAB[2], "NEW_CARD_A", VOCAB[0], VOCAB[1], "NEW_CARD_B"] + VOCAB[4:]
+        archs = [ARCH["names"][1], "Arch New", ARCH["names"][2]]
+        cards_file, archs_file = directory / "cards.txt", directory / "archs.txt"
+        cards_file.write_text("\n".join(cards) + "\n", encoding="utf-8")
+        archs_file.write_text("\n".join(archs) + "\n", encoding="utf-8")
+        return cards, archs, cards_file, archs_file
+
+    def test_alignment_by_id_and_name_account_and_determinism(self):
+        source, weights = self.build_source()
+        cards, archs, cards_file, archs_file = self.target_vocab(self.tmp_path)
+        out = self.tmp_path / "aligned"
+        with quiet() as printed:
+            code = T.main(["export", "--model", str(weights), "--card-vocab", str(cards_file),
+                           "--arch-vocab", str(archs_file), "--out", str(out), "--seed", "7"])
+        self.assertEqual(code, 0 if onnx is not None else 2)             # 没有 onnx 也写 .pt 和 .json，回 2 说一声
+        aligned = torch.load(out.with_suffix(".pt"), map_location="cpu", weights_only=False)
+        self.assertEqual(aligned["card_ids"], cards)
+        self.assertEqual(aligned["arch_names"], archs)
+        state = aligned["state"]
+        rows = {cid: i for i, cid in enumerate(VOCAB)}
+        seats = {name: k for k, name in enumerate(ARCH["names"])}
+        for j, cid in enumerate(cards):                                  # 带过来的行一位不差（卡牌、原型、seen 同理）
+            i = rows.get(cid)
+            if i is None:
+                continue                                                 # 新来的行不是「带过来的」，下面单独断
+            np.testing.assert_array_equal(state["card.weight"][j].detach().numpy(), source.card.weight[i].detach().numpy(), err_msg=cid)
+            self.assertEqual(int(state["seen"][j]), int(source.seen[i]), cid)
+        for name in archs:
+            k = seats.get(name)
+            if k is None:
+                continue                                                 # 新原型同理
+            np.testing.assert_array_equal(state["deck.weight"][archs.index(name)].detach().numpy(),
+                                          source.deck.weight[k].detach().numpy(), err_msg=name)
+        self.assertEqual(int(state["seen"][cards.index("NEW_CARD_A")]), 0)   # 新来的行是初值：seen 是 0
+        self.assertEqual(int(state["seen"][cards.index("NEW_CARD_B")]), 0)
+        self.assertTrue((state["card.weight"][cards.index("NEW_CARD_A")].abs() < 0.2).all())   # 小初值 N(0, 0.02²)
+        account = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+        self.assertEqual((account["cards"]["total"], account["cards"]["carried"], account["cards"]["fresh"]), (len(cards), len(cards) - 2, 2))
+        self.assertEqual(account["cards"]["fresh ids"], ["NEW_CARD_A", "NEW_CARD_B"])
+        self.assertEqual(account["cards"]["dropped ids"], ["CARD_03"])
+        self.assertEqual((account["archetypes"]["carried"], account["archetypes"]["fresh"], account["archetypes"]["dropped"]), (2, 1, 1))
+        self.assertEqual(account["archetypes"]["dropped names"], [ARCH["names"][0]])
+        self.assertEqual(account["head_set"], "v2")
+        with quiet():
+            T.main(["export", "--model", str(weights), "--card-vocab", str(cards_file),
+                    "--arch-vocab", str(archs_file), "--out", str(self.tmp_path / "again"), "--seed", "7"])
+        again = torch.load(self.tmp_path / "again.pt", map_location="cpu", weights_only=False)
+        self.assertTrue(torch.equal(state["card.weight"], again["state"]["card.weight"]))   # 同种子：一模一样
+        with quiet():
+            T.main(["export", "--model", str(weights), "--card-vocab", str(cards_file),
+                    "--arch-vocab", str(archs_file), "--out", str(self.tmp_path / "other"), "--seed", "8"])
+        other = torch.load(self.tmp_path / "other.pt", map_location="cpu", weights_only=False)
+        self.assertFalse(torch.equal(state["card.weight"][cards.index("NEW_CARD_A")],
+                                     other["state"]["card.weight"][cards.index("NEW_CARD_A")]))   # 换种子：新来的行不同
+        for j, cid in enumerate(cards[:5]):                              # 换种子动不到带过来的行（新卡的行本来就该变）
+            if cid not in rows:
+                continue
+            np.testing.assert_array_equal(other["state"]["card.weight"][j].detach().numpy(), state["card.weight"][j].detach().numpy(), err_msg=cid)
+        if onnx is None:
+            self.assertIn("onnx is not installed", printed.getvalue())
+            return
+        loaded = onnx.load(str(out.with_suffix(".onnx")))
+        props = {prop.key: prop.value for prop in loaded.metadata_props}
+        self.assertEqual(props["card_vocab"].split("\n"), cards)         # 元数据就是这两份词表：模拟器按它核对
+        self.assertEqual(props["arch_vocab"].split("\n"), archs)
+        self.assertEqual((props["head_set"], props["route_classes"], props["deck_profile_len"]), ("v2", "4", "52"))
+
+    @unittest.skipIf(onnx is None or onnxruntime is None, NO_RUNTIME)
+    def test_the_aligned_prefix_parity_passes(self):
+        source, weights = self.build_source()
+        cards, archs, cards_file, archs_file = self.target_vocab(self.tmp_path)
+        out = self.tmp_path / "aligned"
+        with quiet():
+            self.assertEqual(T.main(["export", "--model", str(weights), "--card-vocab", str(cards_file),
+                                     "--arch-vocab", str(archs_file), "--out", str(out), "--seed", "7"]), 0)
+        with quiet() as printed:
+            code = T.main(["parity", "--model", str(out)])               # .onnx 和 .pt 都是对齐后的：随机批对拍
+        self.assertEqual(code, 0)
+        self.assertIn("ok", printed.getvalue().splitlines()[0])
 
 
 if __name__ == "__main__":

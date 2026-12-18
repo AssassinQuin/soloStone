@@ -40,6 +40,9 @@ public sealed class CommandLine
     public string SamplesDir { get; private set; }
     public string SampleSeats { get; private set; } = "both";
     public string Model { get; private set; }
+    /// <summary>座位 2 的模型（--model2）：配对 A/B 对局用（上一轮的模型对这一轮的，两个座位各一份）；
+    /// 没给就是 --model 那一份（自博弈两边同一个模型）。</summary>
+    public string Model2 { get; private set; }
     public double Temperature { get; private set; }
     public string DumpModel { get; private set; }
     public int DumpDecisions { get; private set; } = 200;
@@ -58,6 +61,9 @@ public sealed class CommandLine
     public string SamplesFromReplay { get; private set; }
     public string SamplesOut { get; private set; }
     public PolicySettings Settings => new() { Model = Model, Temperature = Temperature, MctsSimulations = MctsSimulations, MctsWave = MctsWave };
+
+    /// <summary>座位 2 的设置：给了 --model2 就把 Model 换成它，其余照旧（Sampling 建座位 2 的策略时用）。</summary>
+    public PolicySettings Settings2 => new() { Model = Model2 ?? Model, Temperature = Temperature, MctsSimulations = MctsSimulations, MctsWave = MctsWave };
 
     public static CommandLine Parse(string[] args)
     {
@@ -103,6 +109,7 @@ public sealed class CommandLine
                 case "--samples-from-replay": options.SamplesFromReplay = Next(); break;
                 case "--samples-out": options.SamplesOut = Next(); break;
                 case "--model": options.Model = Next(); break;
+                case "--model2": options.Model2 = Next(); break;
                 case "--temperature": options.Temperature = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--mcts-simulations": options.MctsSimulations = int.Parse(Next()); break;
                 case "--mcts-wave": options.MctsWave = int.Parse(Next()); break;

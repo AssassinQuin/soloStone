@@ -16,7 +16,10 @@ internal static class GameLogProof
 {
     private const string MetaFile = "data/league/wild-meta-2026-12.json";
 
-    // mcts 的先验和值从这里来：fixture 模型（tools/league/train/fixture.py 生成的 tiny-policy.onnx）。
+    // mcts 的先验和值从这里来：旧 fixture 模型（tools/league/train/fixture.py 生成的 tiny-policy.onnx）。
+    // 它没有 outputs/route_classes 元数据——评估器装载时按旧约定走（八个输出、route 宽 8），这条 proof 顺带钉住
+    // 旧模型的装载路径（V2 第 7 步起的新 fixture 是 tiny-evaluator.onnx，league-evaluator / league-neural-policy /
+    // league-search 用它）。
     private static string Model()
     {
         string root = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(DeckList.FindFile(MetaFile))));

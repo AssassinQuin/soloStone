@@ -825,7 +825,8 @@ public sealed class Search
     }
 
     /// <summary>动作分数的 softmax（只对前 count 个；logits 已带 −1e9 掩码，溢出下溢为 0）。
-    /// 没有分数或全被掩掉时均匀。分数短于 count（动作被 512 的上限截断）时尾部的先验是 0。</summary>
+    /// 没有分数（null：模型没有策略头，V 模型只有价值头——先验均匀，截断值仍是价值头）或全被掩掉时均匀。
+    /// 分数短于 count（动作被 512 的上限截断）时尾部的先验是 0。</summary>
     private static float[] Priors(float[] logits, int count)
     {
         var priors = new float[count];

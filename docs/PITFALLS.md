@@ -1363,6 +1363,26 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
 - **The numbers script kept its container output in memory**, against the owner's 2026-12-18 rule that everything run in
   docker leaves a log. Since 2026-12-18 `numbers.py` writes the proofs' and the gauge's whole output to
   `private/container-logs/numbers-<stamp>/` and prints the folder. Check: `test_numbers`.
+- **`tools/league/numbers.py` shadows the stdlib `numbers` module** (2026-12-19): `advise.py` put `tools/league` itself
+  into `sys.path` (to import `replay_from_log` bare), and from then on every `import numbers` in that process resolved
+  to the gauge. The whole league-tools suite then died in `test_train` — numpy's init asks for `numbers` and got the
+  gauge, which has no `Integral`. *Rule:* never put `tools/league` on `sys.path`; import sibling tool modules through
+  the package (`from league import replay_from_log`), and the fallback path insert adds `tools/` (the parent), never the
+  package directory itself. Check: `test_advise` (its import must not break `test_train`'s numpy).
+- **The samples' vocabulary and the engine's drift apart as branches merge** (2026-12-19): round 0 was sampled before
+  the card-aliases and missing-cards merges — the samples carry 11,521 card ids (56 skin-hero/skin-power aliases the
+  engine no longer registers) and lack 10 ids the engine now has. Training stays on the samples' own vocabulary (the
+  rows are encoded with it); a model handed to the simulator is exported with `tools/train_league.py export
+  --card-vocab/--arch-vocab` (aligns rows by card ID: carried rows bitwise, fresh rows at the fresh init with seen 0,
+  dropped rows counted in the account). `parity --samples` against an aligned model is meaningless — the samples' batch
+  numbers are indices of the samples' vocabulary — and the guard refuses it with that message; the aligned model's
+  parity path is `--dump` (the simulator feeds the engine's encoding). Check: `ExportAligned`, the guard in `parity`.
+- **A second OpenMP runtime aborts the process at the first BLAS call** (system Python): anaconda's numpy is the MKL
+  build (its own `libiomp5md.dll`) and torch carries another one; once torch has loaded its copy, numpy's first matmul
+  dies with `OMP Error #15` and the whole test process with it. `league.train.vc_runtime` preloads the interpreter's own
+  copy by full path before torch, so the process holds exactly one — **it must be the first import** (the trainer's
+  entry point and `test_train` do it). A `0xC0000005` at `import onnxruntime` is the same class: the preloader also
+  puts System32's newer `msvcp140.dll` ahead of anaconda's old one. Check: the docstring of `vc_runtime.py`.
 
 ## Replay records and the store
 
