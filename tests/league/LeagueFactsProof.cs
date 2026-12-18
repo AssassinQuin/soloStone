@@ -132,6 +132,9 @@ internal static class LeagueFactsProof
         foreach (var classic in ClassicMatchCatalog.Load()) upstream.Add(classic.Id);
         upstream.Remove("HERO_01c");     // 纯装饰用的英雄，Cards 加载完就把它去掉了
         upstream.UnionWith(LeagueIds);
+        // 归一(Loader/CardAliases.cs): 别名卡按正主解析, Bind 把它们从注册表删掉(硬币印制版、皮肤技能白板
+        // CS1h_001_H1/H2/H3、CS2_017_HS1/2/3 这类), 期望集同样不再要求它们。
+        upstream.ExceptWith(CardAliases.Entries.Select(e => e.Id));
         // 来源里的卡一张都不能少；多出来的只能是联赛卡。跑在后面的 proof 面对的注册表已经被动过：
         // 有的 proof 会往里装几张合成卡（dbfId 为负数），它们不算超出范围。
         var registry = Cards.All.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
