@@ -150,8 +150,12 @@ namespace SabberStoneCore.CardSets.Client.Sets
             register(127012, "CAP_107t", Cannonmaster.ConfigureCannoneer);
             register(HandCannon.DbfId, "CAP_103", HandCannon.Configure);
             register(CaptainCrowley.DbfId, "CAP_106", CaptainCrowley.Configure);
-            register(HarshSentence.DbfId, "CAP_404", HarshSentence.Configure);
-            register(127059, "CAP_404e", HarshSentence.ConfigureTax);
+            // 强力裁决（CAP_404）与破坏气氛（CAP_404e）2026-12-18 转标准文件 Sets/League/CAP_404.cs（税随施法挂上，
+            // 不再等对手回合开始的触发）。池目录把这张卡钉成 standard-module 登记（StandardSets.Record 在本模块做），
+            // 所以 register 留在这里，行为指向新文件。
+            register(127058, "CAP_404", Sets.League.HarshSentence.Configure);
+            register(127059, "CAP_404e", Sets.League.HarshSentence.ConfigureTax);
+
             register(LingeringSpirit.DbfId, "CAP_803", LingeringSpirit.Configure);
             register(CrowdControl.DbfId, "JAIL_307", CrowdControl.Configure);
             register(SlimeEm.DbfId, "CAP_805", SlimeEm.Configure);

@@ -75,7 +75,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
             register(Eyemaul.DbfId, "BE_349", Eyemaul.Configure);
             register(AgentofNZoth.DbfId, "BE_541", AgentofNZoth.Configure);
             register(TerroroftheWastes.DbfId, "BE_564", TerroroftheWastes.Configure);
-            register(AqirGoliath.DbfId, "BE_721", AqirGoliath.Configure);
+            // 亚基巨怪（BE_721）2026-12-18 转标准单卡文件 Sets/League/BE_721.cs（补丁 37.0.2 抽 2）。池目录把它
+            // 钉成 standard-module 登记（StandardSets.Record 在本模块做），所以基础版的 register 留在这里、行为
+            // 指向新文件；联赛的校正副本由 [LeagueCard] 的 Corrected=true 配（两边都是抽 2，不做旧兼容）。
+            register(Sets.League.AqirGoliath.DbfId, "BE_721", Sets.League.AqirGoliath.Configure);
             register(WanderingSeeker.DbfId, "BE_723", WanderingSeeker.Configure);
             register(TitanicThrasher.DbfId, "BE_733", TitanicThrasher.Configure);
             register(PrimordialBear.DbfId, "BE_855", PrimordialBear.Configure);
