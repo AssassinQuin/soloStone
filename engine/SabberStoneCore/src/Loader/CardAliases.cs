@@ -23,7 +23,8 @@ namespace SabberStoneCore.Loader
         {
             public string Id;
             public int Dbf;
-            public string Canonical;
+            public string Canonical;        // 留档显示; canonicalDbf 给了就由引擎按 dbf 解析, 这个字符串不参与核对
+            public int CanonicalDbf;        // > 0 时生效: 正主是持有这个 asset id 的那一张
         }
 
         internal sealed class Document
@@ -56,10 +57,21 @@ namespace SabberStoneCore.Loader
                     throw new InvalidDataException($"[{Meta}] alias {entry.Id} is listed twice");
                 if (cards.ContainsKey(entry.Id))
                     removable.Add(entry.Id);
-                if (!cards.TryGetValue(entry.Canonical, out var canonical))
-                    throw new InvalidDataException($"[{Meta}] alias {entry.Id} -> {entry.Canonical}: canonical is not in the registry");
-                if (aliasIds.Contains(entry.Canonical))
-                    throw new InvalidDataException($"[{Meta}] alias {entry.Id} -> {entry.Canonical}: canonical is itself an alias");
+                Card canonical;
+                if (entry.CanonicalDbf != 0)
+                {
+                    // 引擎自己的 FromAssetId 就是权威: 对局里给英雄装的技能正是走它解析的(807/725 特例、上游
+                    // 老卡 ID 都在这条路上)。卡表 ID 和注册表 ID 不同, 所以按 dbf, 不按卡表的字符串。
+                    canonical = Cards.FromAssetId(entry.CanonicalDbf)
+                        ?? throw new InvalidDataException($"[{Meta}] alias {entry.Id}: no card carries asset id {entry.CanonicalDbf}");
+                }
+                else
+                {
+                    if (!cards.TryGetValue(entry.Canonical, out canonical))
+                        throw new InvalidDataException($"[{Meta}] alias {entry.Id} -> {entry.Canonical}: canonical is not in the registry");
+                    if (aliasIds.Contains(entry.Canonical))
+                        throw new InvalidDataException($"[{Meta}] alias {entry.Id} -> {entry.Canonical}: canonical is itself an alias");
+                }
                 _byId.Add(entry.Id, canonical);
                 _byDbf.Add(entry.Dbf, canonical);
             }
@@ -128,6 +140,7 @@ namespace SabberStoneCore.Loader
                                         case "id": entry.Id = Str(); break;
                                         case "dbf": entry.Dbf = Int(); break;
                                         case "canonical": entry.Canonical = Str(); break;
+                                        case "canonicalDbf": entry.CanonicalDbf = Int(); break;
                                         default: throw Bad("unknown alias key");
                                     }
                                 } while (Next('}'));

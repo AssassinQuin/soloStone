@@ -53,13 +53,6 @@ EXTRA_RACE_TAG = {"PIRATE": 2522, "DRAGON": 2523, "DRAENEI": 2525, "UNDEAD": 253
 #  宿主机 9.20.2 不认这三个集合, 量具的工具测试在旧包环境全红; 新枚举环境走 CardSet 分支, 不受此行影响。)
 SET_FALLBACK = {"BE": 1994, "CORE_HIDDEN": 1810, "ESCAPEFROM_VIOLET_HOLD": 1988}
 
-# 皮肤技能归一时的正主修正(2026-12-18 HEAD 上 --cards 探针实测): 注册表里没有 HERO_06bp 和 HERO_09bp——
-# 牧师的正主技能在引擎里是 CS1h_001( Lesser Heal, 自带文件里有行), 德鲁伊没有可核实的正主技能,
-# 它的皮肤技能不归一(重演器照旧按替身处理)。其余职业的 HERO_XXbp 里 01/08/10/11 实测 implemented,
-# 02/03/04/05/07 没逐个探, 由 proof card-aliases 的全表核对兜底(哪条红了把它的 id 加进 MISSING)。
-CANONICAL_POWER_FIX = {"HERO_09bp": "CS1h_001"}
-CANONICAL_POWER_MISSING = {"HERO_06bp"}
-
 # 任务线的各段任务(2026-12-10, 恶魔之种 SW_091/SW_091t/SW_091t3)。卡表给它们的 mechanics 只有
 # LIFESTEAL, 不带 QUEST(HSJSON 对任务线走单独的 questline 字段, 这份导出没带, 文本里的"Questline:"
 # 才是标记)。游戏里它们是任务, 引擎按 GameTag.QUEST(462)才走任务安装, 所以按文本补上这个标签。
@@ -136,16 +129,17 @@ def load(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def facts_index(path: Path) -> tuple[dict[str, dict], dict[str, str]]:
-    """自带定义文件 → (id → 标签, id → 文本)。快照行是私有衍生物, 不在卡表里。"""
-    tags, text = {}, {}
+def facts_index(path: Path) -> tuple[dict[str, dict], dict[str, str], dict[str, int]]:
+    """自带定义文件 → (id → 标签, id → 文本, id → dbf)。快照行是私有衍生物, 不在卡表里。"""
+    tags, text, dbf = {}, {}, {}
     doc = load(path)
     for r in doc["cards"] + doc["overlay"]["cards"]:
         if r.get("snapshot"):
             continue
         tags[r["id"]] = {int(k): int(v) for k, v in r["tags"]}
         text[r["id"]] = r.get("text", "")
-    return tags, text
+        dbf[r["id"]] = int(r.get("dbf") or 0)
+    return tags, text, dbf
 
 
 def pool_ids(pool: dict) -> list[str]:
@@ -184,7 +178,7 @@ def write_alias(path: Path, source: str, sha: str, rows: list[dict]) -> None:
         f.write("\n]}\n")
 
 
-def alias_rows(zh: dict, en: dict, known_tags: dict, known_text: dict) -> tuple[list[dict], list[str]]:
+def alias_rows(zh: dict, en: dict, known_tags: dict, known_text: dict, known_dbf: dict) -> tuple[list[dict], list[str]]:
     """卡表 → (别名行, 放弃原因)。负责人 2026-12-18 定: 硬币、皮肤英雄、皮肤技能在引擎里归一为正主一张卡。
 
     规则(每条都要过, 过不了的留在放弃清单里说明原因):
@@ -193,7 +187,9 @@ def alias_rows(zh: dict, en: dict, known_tags: dict, known_text: dict) -> tuple[
       皮肤技能 set 是 HERO_SKINS 的英雄技能, 英文文本与其职业正主技能一致 → 正主技能。
     文本一致是安全门: 文本不同的技能是功能变体(变形/升级类, 比如 AT_132_DRUIDa 的 Dire Shapeshift),
     文本不同的硬币有额外效果(JAIL_504t 三枚阵营硬币)——都不归一, 照旧是自己的卡。
-    正主是否真在引擎注册表里, 装载时核对(Loader/CardAliases.cs, proof card-aliases)。
+    皮肤技能的正主发 dbf(canonicalDbf = 自带文件里基础英雄的 hero_power 标签值), 不发 ID——引擎注册表
+    的老卡 ID 和卡表不同(战士 CS2_102、牧师 CS1h_001 这类), 装载时由引擎用自己的 FromAssetId 按这个
+    dbf 解析出真正装给英雄的那张(Loader/CardAliases.cs, proof card-aliases)。
     """
     def same_text(a: str, b: str) -> bool:
         return norm_text(a or "") == norm_text(b or "")
@@ -207,14 +203,15 @@ def alias_rows(zh: dict, en: dict, known_tags: dict, known_text: dict) -> tuple[
             raise SystemExit(f"基础英雄不唯一: {cls} 有 {bases[cls]} 和 {c['id']} 两张 collectible 英雄")
         bases[cls] = c["id"]
 
-    base_power = {}                             # 基础英雄 id → 正主技能 id(自带文件里基础英雄的 hero_power 标签)
+    base_power_dbf = {}                         # 基础英雄 id → 正主技能的 dbf(自带文件里 hero_power 标签的值)
     dbf_to_en = {c["dbfId"]: c for c in en.values()}
     for hero_id, tags in known_tags.items():
         if not re.fullmatch(r"HERO_\d\d", hero_id):
             continue
-        row_en = dbf_to_en.get(tags.get(TAG["hero_power"]))
+        asset = tags.get(TAG["hero_power"])
+        row_en = dbf_to_en.get(asset)
         if row_en is not None and row_en.get("type") == "HERO_POWER" and bases.get(row_en.get("cardClass")) == hero_id:
-            base_power[hero_id] = row_en["id"]
+            base_power_dbf[hero_id] = asset
 
     rows, left = [], []
     coin = en.get("GAME_005")
@@ -241,20 +238,22 @@ def alias_rows(zh: dict, en: dict, known_tags: dict, known_text: dict) -> tuple[
                 else:
                     rows.append({"id": c["id"], "dbf": c["dbfId"], "canonical": base})
         elif c.get("type") == "HERO_POWER":
-            base = base_power.get(bases.get(c.get("cardClass")))
-            base = CANONICAL_POWER_FIX.get(base, base)          # 探针实测的正主修正(牧师 → CS1h_001)
-            if base is None or base in CANONICAL_POWER_MISSING:
-                left.append(f"{c['id']}: 职业没有引擎里可核实的正主技能")
-            elif c["id"] == base:
-                pass                                    # 正主自己, 不是别名
-            elif not same_text(c.get("text"), (en[base].get("text") if base in en else known_text.get(base, ""))):
+            hero_id = bases.get(c.get("cardClass"))
+            asset = base_power_dbf.get(hero_id)
+            table_id = dbf_to_en.get(asset, {}).get("id") if asset is not None else None
+            if asset is None:
+                left.append(f"{c['id']}: 职业没有已知的基础技能")
+            elif c["id"] == table_id:
+                pass                                    # 卡表名下正主自己, 不是别名
+            elif not same_text(c.get("text"), (en[table_id].get("text") if table_id in en else known_text.get(table_id, ""))):
                 left.append(f"{c['id']}: 文本与正主技能不同, 是功能变体")
             else:
                 z = zh.get(c["id"])
                 if z is None or z["dbfId"] != c["dbfId"]:
                     left.append(f"{c['id']}: 中英文卡表对不上")
                 else:
-                    rows.append({"id": c["id"], "dbf": c["dbfId"], "canonical": base})
+                    # canonical 只是留档显示; 引擎按 canonicalDbf 用自己的 FromAssetId 解析(上游客架 ID 不一样)
+                    rows.append({"id": c["id"], "dbf": c["dbfId"], "canonical": table_id or "", "canonicalDbf": asset})
     rows.sort(key=lambda r: r["id"])
     return rows, left
 
@@ -298,7 +297,7 @@ def main() -> int:
               f"编号不同 {len(wrong)} 张({' '.join(wrong[:8])})", file=sys.stderr)
         return 1
 
-    known_tags, known_text = facts_index(args.facts) if args.facts else ({}, {})
+    known_tags, known_text, known_dbf = facts_index(args.facts) if args.facts else ({}, {}, {})
     new, patch, review = [], [], []
     for cid in sorted(wanted, key=lambda i: (to_tags(zh[i])[TAG["set"]], zh[i]["dbfId"])):
         r = row(zh[cid], en[cid])
@@ -329,7 +328,7 @@ def main() -> int:
         write(args.patch_out, args.meta, args.source, sha, patch)
         print(f"{args.patch_out}: 校正 {len(patch)} 张, 其中文本有变化、脚本要复核的 {len(review)} 张")
     if args.alias_out:
-        alias_out, left_out = alias_rows(zh, en, known_tags, known_text)
+        alias_out, left_out = alias_rows(zh, en, known_tags, known_text, known_dbf)
         write_alias(args.alias_out, args.source, sha, alias_out)
         print(f"{args.alias_out}: 别名 {len(alias_out)} 条(硬币/皮肤英雄/皮肤技能 → 正主, 规则见脚本)")
         if left_out:

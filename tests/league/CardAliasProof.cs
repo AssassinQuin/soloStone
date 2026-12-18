@@ -41,16 +41,23 @@ internal static class CardAliasProof
     {
         Check(ReferenceEquals(Cards.FromId("HERO_06as"), Cards.FromId("HERO_06")),
             "the Lunara skin hero resolves to the base druid hero");
-        // 德鲁伊的正主技能在注册表里没有(生成器 CANONICAL_POWER_MISSING), 它的皮肤技能不归一, 照旧查不到;
-        // 别的皮肤技能按表归一。这里按表说话: 表里有 HERO_06ashp 就断言解析到正主, 没有就断言仍是 null。
-        var entry = CardAliases.Entries.FirstOrDefault(e => e.Id == "HERO_06ashp");
-        if (entry == null)
+        // 皮肤技能的正主由引擎自己的 FromAssetId 按 dbf 解析——对局里给英雄装技能走的就是这条路,
+        // 所以解析出来必须正是引擎会装给这个职业基础英雄的那一张。
+        var druidPower = Cards.FromAssetId(Cards.FromId("HERO_06")[GameTag.HERO_POWER]);
+        Check(druidPower != null && druidPower.Type == CardType.HERO_POWER,
+            "the engine resolves the druid hero's power from the hero's tag");
+        var druid = CardAliases.Entries.FirstOrDefault(e => e.Id == "HERO_06ashp");
+        if (druid == null)
             Check(Cards.FromId("HERO_06ashp") == null, "an unaliased skin power still resolves to nothing");
         else
-            Check(ReferenceEquals(Cards.FromId("HERO_06ashp"), Cards.FromId(entry.Canonical)),
-                "the druid skin power resolves to its canonical when the table lists it");
-        Check(ReferenceEquals(Cards.FromId("CS1h_001_H1"), Cards.FromId("CS1h_001")),
-            "the priest skin power variant resolves to Lesser Heal");
+            Check(druid.CanonicalDbf != 0 && ReferenceEquals(Cards.FromId("HERO_06ashp"), druidPower)
+                && ReferenceEquals(Cards.FromAssetId(druid.CanonicalDbf), druidPower),
+                "the druid skin power resolves to the power the engine installs for the class");
+        var priest = CardAliases.Entries.FirstOrDefault(e => e.Id == "CS1h_001_H1");
+        Check(priest != null && priest.CanonicalDbf != 0
+            && ReferenceEquals(Cards.FromId("CS1h_001_H1"), Cards.FromAssetId(priest.CanonicalDbf))
+            && ReferenceEquals(Cards.FromId("CS1h_001_H1"), Cards.FromId("CS1h_001")),
+            "the priest skin power variant resolves to Lesser Heal, the card the engine installs");
     }
 
     private static void EveryEntryResolves()
@@ -61,11 +68,12 @@ internal static class CardAliasProof
         var aliasIds = CardAliases.Entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
         var failures = CardAliases.Entries.Where(e =>
         {
-            var canonical = Cards.FromId(e.Canonical);
+            // 和装载器同一套解析: canonicalDbf 给了就按引擎的 FromAssetId 解析, 字符串只是留档。
+            var canonical = e.CanonicalDbf != 0 ? Cards.FromAssetId(e.CanonicalDbf) : Cards.FromId(e.Canonical);
             return canonical == null
                 || !ReferenceEquals(Cards.FromId(e.Id), canonical)
                 || !ReferenceEquals(Cards.FromAssetId(e.Dbf), canonical)
-                || aliasIds.Contains(e.Canonical);
+                || e.CanonicalDbf == 0 && aliasIds.Contains(e.Canonical);
         }).ToList();
         Check(failures.Count == 0,
             "every alias resolves to its canonical by id and dbf, and no canonical is itself an alias"
@@ -80,7 +88,9 @@ internal static class CardAliasProof
 
     private static void LeftOutStaysOut()
     {
-        Check(Cards.FromId("TOY_330t5") == null,
+        // 奇利亚斯的画框折叠是模拟器侧的活(ReplayCapture.Cosmetic → TOY_330t5): TOY_330t5 自己是注册表里的
+        // 白板卡, 没进表的画框(如 TOY_330t9)在引擎里照旧没有。
+        Check(Cards.FromId("TOY_330t9") == null,
             "a cosmetic frame that is not in the alias table still resolves to nothing");
         var jail = Cards.FromId("JAIL_504t");
         Check(jail != null && !ReferenceEquals(jail, Cards.FromId("GAME_005")),
@@ -93,9 +103,11 @@ internal static class CardAliasProof
         var player = game.Player1;
         MechanicProof.SetHand(player, "BAR_COIN1");
         game.DeathProcessingAndAuraUpdate();
+        // 归一后实体的卡牌就是正主 GAME_005, 手里按正主 ID 找它。
+        Check(MechanicProof.InHand(player, "GAME_005") != null, "the coin planted by its printing sits in the hand as GAME_005");
         MechanicProof.Mana(player, 1);
         Check(player.RemainingMana == 1, "the player has 1 mana before the coin");
-        MechanicProof.Play(player, MechanicProof.InHand(player, "BAR_COIN1"));
+        MechanicProof.Play(player, MechanicProof.InHand(player, "GAME_005"));
         Check(player.RemainingMana == 2, "playing the coin by its alias id gives the +1 temp mana: " + player.RemainingMana);
     }
 
