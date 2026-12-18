@@ -1581,7 +1581,10 @@ public static class ReplayPlayer
                             // 就开不出来（2026-12-19 的 game-2026_12_12_10_50_39-11：三连从牌库里发现）。照旧
                             // 报出去，重试的路上把点名的牌补种进牌库重做（TryRetry 的 plant）。
                             var deckPick = DeckPick(record, s);
-                            if (deckPick.HasValue && ReplayCapture.SameCard(deckPick.Value.Card, want))
+                            // 混合策略（2026-12-19 整库重演的账）：挂起的选择在，就现场采用（-03/-10/-04 的链
+                            // 比梯子植牌多拿 60 步）；挂起的不在（-11 的三连卡组发现，下一发选择开不出来），
+                            // 才报出去走梯子的植牌重做。
+                            if (deckPick.HasValue && !HasPendingChoice(game) && ReplayCapture.SameCard(deckPick.Value.Card, want))
                                 return $"cannot replay step {number} (turn {step.Turn}): pick {want} is not among the engine's"
                                     + $" offers [{string.Join(", ", offers.Select(CardOfOffer))}] (the record draws it out of"
                                     + " the deck; it is planted into the deck and this step is redone)";
@@ -1656,6 +1659,8 @@ public static class ReplayPlayer
             if (a.Power != null && e.Power != null && a.Power.Used != e.Power.Used)
                 diffs.Add($"{x}.power.used engine {a.Power.Used} vs record {e.Power.Used}");
             Weapon weapon = Player(game, p).Hero.Weapon;
+            if (x == "p2" && e.Board != null && e.Board.Count > 1 && e.Board[1].Card != null && a.Board != null && a.Board.Count > 1)
+                Console.WriteLine($"  compare-debug: expected.Board[1]={e.Board[1].Card}, expectedHash={e.GetHashCode()}");
             CompareWeapon(x, a.Weapon, e.Weapon, weapon == null ? 0 : weapon[GameTag.DURABILITY] - weapon.Durability, logRecord, report, diffs);
         }
         // 接着比时补不上、已经记过一笔的那几项（Ignored）不再比。
@@ -1688,7 +1693,11 @@ public static class ReplayPlayer
             var m = engineBoard[i];
             var r = recordBoard[i];
             string f = $"{x}.board[{i + 1}]";
-            if (!ReplayCapture.SameCard(m.Card, r.Card)) diffs.Add($"{f}.card engine {m.Card} vs record {r.Card}");
+            if (!ReplayCapture.SameCard(m.Card, r.Card))
+            {
+                if (x == "p2") Console.WriteLine($"  board-debug: {f} engine={m.Card} record={r.Card}, expectedHash={e.GetHashCode()}, engCount={engineBoard.Count}, recCount={recordBoard.Count}");
+                diffs.Add($"{f}.card engine {m.Card} vs record {r.Card}");
+            }
             if (m.Kind != r.Kind) diffs.Add($"{f}.kind engine {m.Kind} vs record {r.Kind}");
             if (m.Attack != r.Attack) diffs.Add($"{f}.atk engine {m.Attack} vs record {r.Attack}");
             if (m.Health != r.Health) diffs.Add($"{f}.health engine {m.Health} vs record {r.Health}");

@@ -770,6 +770,15 @@ internal static class TitanProof
         Check(stolen.Controller == player && stolen.Zone.Type == Zone.PLAY && stolen.Zone == player.BoardZone,
             "Reign of Chaos took the enemy minion's control");
         PassTurn(player);   // 一回合一个技能：下一个在下一回合用
+        // Reign 的「用完技能之后施放两个随机法术」的随机链，池子变大（2026-12-19 VAC_533 入池）之后
+        // 可能抽到回手类法术把尤格-萨隆收回手：在手就再打出来，技能照旧逐个用。
+        if (titan.Zone.Type == Zone.HAND)
+        {
+            MechanicProof.Mana(player, 10);
+            MechanicProof.Play(player, MechanicProof.InHand(player, YoggId));
+            titan = Board(player, YoggId);
+            Check(titan != null, "the replayed Yogg is back on the board");
+        }
 
         // 「随从用了泰坦技能之后」：施放两个随机法术——本局随机池里挑有行为的法术自选目标，法术自己挂起的选择
         // 它自己答掉（随机施放任务里挡着「必须带目标却没有合法目标」的那类）。随机池很大，施放记录数得清
