@@ -124,6 +124,13 @@ namespace SabberStoneCore.Model.Entities
 			get => base.ToBeDestroyed;
 			set
 			{
+				// 写 false 不是死亡通知，不进清除队列（2026-12-18 重演对账：ResyncWeapon 按记录复原武器时
+				// 写了 false，这里无条件入队，下一次死亡结算把好武器也清掉了）。写 true 才入队，和原来一样。
+				if (!value)
+				{
+					base.ToBeDestroyed = value;
+					return;
+				}
 				(Game.ClearWeapons ??= new System.Collections.Generic.List<int>()).Add(Controller.Hero.Id);
 				base.ToBeDestroyed = value;
 			}
