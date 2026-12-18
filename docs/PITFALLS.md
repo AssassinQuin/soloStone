@@ -963,6 +963,12 @@ these kinds.
   (about 61 minutes) hit it twice before the cause was found. *Rule:* a call expected to run past 25 minutes gets
   `CONTAINER_TIMEOUT=<seconds>` on the call, and its output streams to a file without a `tail` pipe so partial
   output survives.
+- **Proofs can run a stale engine dll (2026-12-19).** MSBuild's up-to-date check can pass on a project whose
+  sources just changed when earlier failed builds left same-second timestamps in `obj/`, so a proof runs against the
+  previous binary — the session burned five fix rounds "fixing" a loader that was already correct, because every run
+  kept the same failure. *Rule:* when a fix that cannot possibly miss still fails identically, delete the project's
+  `obj/` and `bin/` before the next run (one container call: `rm -rf <project>/obj <project>/bin && dotnet run …`),
+  and only then conclude the code is wrong. The same applies to a debug `Console.WriteLine` that never prints.
 - The full league proof suite takes about 23 seconds when the lock is free. While iterating, name one proof:
   `dotnet run -c Release --project tests/league/LeagueProof.csproj -- --<name>-only`.
 - Python runs as `python -I -B`. Printing Chinese in this console raises `UnicodeEncodeError` unless the script calls
