@@ -80,6 +80,8 @@ namespace SabberStoneCore.Loader
             // 联赛卡的行为此刻才登记：校正版刚建好，配上去的新 Power 动不到注册表那张。
             CardSets.Client.EffectModules.ApplyLeague(Cards);
             CardIdentity.Build(Cards.Values, Cards);
+            // 别名最后绑定：注册表到这一刻才完整，正主缺失、印制版遮着正主，都在这里抛（Loader/CardAliases.cs）。
+            CardAliases.Bind(Cards);
 		}
 
 		/// <summary>Returns an enumerator that iterates through the collection.</summary>
