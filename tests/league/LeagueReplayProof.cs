@@ -28,13 +28,24 @@ internal static class LeagueReplayProof
         ContinueStaysClean(records);
         BottomOffersStayPut();
         DestroyedOfferIsNotATopDraw();
+        ZeroStepReplays(records);
+        MulliganFollowsHand(records);
+        PickAdoptionReplays();
+        HandStandInIsReplaced();
+        CountsFollowTheRecord();
+        DeckSummonIsForced();
+        HeroPowerPatchKeepsUsed();
         clock.Stop();
         Console.WriteLine($"PASS league replay: engine games written as records replay action by action with every"
             + $" step's visible state matching and the winner matching; corrupted records are reported at the right"
             + $" step without throwing; in continue mode one broken step leaves one line and the rest of the steps clean;"
             + $" a play that names a card of the player's own hand replays through the choice the engine opens after it;"
             + $" a summon-when-drawn card that Fracking destroys among its offers is recorded as leaving the deck's bottom,"
-            + $" not as a draw from the top ({clock.Elapsed.TotalSeconds:F1} s)");
+            + $" not as a draw from the top; a record with no steps replays from the first state; a mulligan keep that"
+            + $" contradicts the first state follows the hand; a record pick outside the engine's offers answers a stand-in"
+            + $" and adopts the pick; a hand card the record knows is planted over a stand-in; hand/deck counts follow the"
+            + $" record while real differences stay loud; a deck summon the stand-in deck cannot feed is forced to the"
+            + $" record's candidate; a hero-power patch preserves the used flag ({clock.Elapsed.TotalSeconds:F1} s)");
     }
 
     // 压裂没选中的候选里有一张「抽到即召唤」的牌（严厉判决的小鬼 CAP_400t2t）：它在这一步被销毁，不进手牌。
@@ -371,6 +382,328 @@ internal static class LeagueReplayProof
         "MIS_027", "SW_075", "Story_09_RitualofDoom", "TLC_451", "TSC_908", "TTN_463", "UNG_830",
         "WON_103", "WW_092", "WW_441"
     };
+
+    // —— 占位与照记录补的一组场景（2026-12-18 的六类失败）：手拼的小局记录，或引擎记录改成日志的样子 ——
+
+    // 手拼小局的记录骨架：术士内战，牌库 = 开局加占位卡。Session 不是 "solostone"：重演方按日志记录的那条
+    // 路走（占位卡、照记录补隐藏信息）。开局照日志的样子记：两边的起手都点名（换牌桌面是公开的），留牌全留。
+    private static ReplayRecord Assemble(string session, int firstPlayer, int localPlayer,
+        List<string> opening1, List<string> opening2, List<StepInfo> steps, StateInfo final) => new ReplayRecord
+    {
+        FormatField = ReplayRecord.Format,
+        Source = new SourceInfo { Session = session, Game = 1, Start = "00:00:00.000" },
+        FirstPlayer = firstPlayer,
+        LocalPlayer = localPlayer,
+        Mulligan = new Dictionary<string, MulliganInfo>
+        {
+            ["1"] = KeepAll(opening1),
+            ["2"] = KeepAll(opening2)
+        },
+        Steps = steps,
+        Final = final,
+        Result = new ResultInfo { Winner = 0 }
+    };
+
+    private static MulliganInfo KeepAll(List<string> opening) => new MulliganInfo
+    {
+        Opening = opening.ToList(),
+        Keep = opening.Where(id => id != null && !ReplayCapture.IsCoin(id)).ToList(),
+        Draws = new List<DrawEntry>()
+    };
+
+    // 小局棋盘：术士内战，牌库按开局清单加占位卡搭出来（发牌关闭洗牌，开局发到的就是清单的前几张）。
+    private static Game MirrorGame(List<string> opening1, List<string> opening2, int seed)
+    {
+        var filler = DeckScripting.FillerCard();
+        var game = new Game(new GameConfig {
+            Player1HeroCard = Cards.FromId("HERO_07"), Player1HeroClass = CardClass.WARLOCK,
+            Player2HeroCard = Cards.FromId("HERO_07"), Player2HeroClass = CardClass.WARLOCK,
+            Player1Deck = DeckScripting.OpeningDeck(opening1, filler),
+            Player2Deck = DeckScripting.OpeningDeck(opening2, filler),
+            FormatType = FormatType.FT_WILD, WildLeague = true, StartPlayer = 1, Shuffle = false,
+            RandomSeed = seed, SkipMulligan = true, Logging = false
+        });
+        game.StartGame();
+        return game;
+    }
+
+    // 开局清单（记录里的样子）：先手三张（回合 1 的抽牌在手里但不算起手），后手四张；幸运币不是发到的。
+    private static List<string> OpeningOf(Game game, int player)
+    {
+        var ids = (player == 1 ? game.Player1 : game.Player2).HandZone.Select(card => card.Card.Id)
+            .Where(id => !ReplayCapture.IsCoin(id)).ToList();
+        return player == 1 ? ids.Take(3).ToList() : ids;
+    }
+
+    // 引擎写出的记录改成日志的样子：会话名换掉（重演方按日志记录的那条路走）、牌表清空（牌库重建为开局
+    // 加占位卡）、LocalPlayer 定一方；非本地方每一份状态的手牌/费用抹成 null——对手的手牌日志看不见，
+    // 起手是公开的所以 mulligan 的 opening 照旧留着名字。
+    private static ReplayRecord LogStyle(ReplayRecord engine, int localPlayer)
+    {
+        var record = Clone(engine);
+        record.Source.Session = "proof-logstyle";
+        record.Decks = null;
+        record.LocalPlayer = localPlayer;
+        foreach (var step in record.Steps) MaskHand(step.State, localPlayer);
+        MaskHand(record.Final, localPlayer);
+        return record;
+    }
+
+    private static void MaskHand(StateInfo state, int localPlayer)
+    {
+        if (state == null) return;
+        foreach (int p in new[] { 1, 2 })
+        {
+            if (p == localPlayer) continue;
+            var player = state.Player(p);
+            if (player == null) continue;
+            if (player.Hand != null) player.Hand = player.Hand.Select(id => (string)null).ToList();
+            if (player.Costs != null) player.Costs = player.Costs.Select(cost => (int?)null).ToList();
+        }
+    }
+
+    // 一直记录「结束回合」（RecordStep 记下并执行）直到轮到先手、法力够 cost 用；返回已记的步数。
+    private static int PassTurns(Game game, List<StepInfo> steps, int cost)
+    {
+        int guard = 0;
+        while (guard++ < 24 && !(game.CurrentPlayer == game.Player1 && game.CurrentPlayer.RemainingMana >= cost))
+            steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).OfType<EndTurnTask>().First()));
+        return steps.Count;
+    }
+
+    // E：一步都没有的记录（对局在第一步之前就结束了，对方投了——game-2026_12_18_20_40_04-01 就是这一类，
+    // 原来的重演在 Steps.Count - 1 上抛越界）：重演不抛异常，照 final 对齐，赢家照旧对上。
+    private static void ZeroStepReplays(List<ReplayRecord> records)
+    {
+        var empty = Clone(records[0]);
+        var firstState = empty.Steps[0].State;
+        empty.Steps = new List<StepInfo>();
+        empty.Final = firstState;
+        ReplayReport report = SafeReplay(empty, out string thrown);
+        Check(thrown == null, $"the replayer threw on a record with no steps: {thrown}");
+        Check(report.FullyMatched, $"a record with no steps does not replay: {report}: {string.Join("; ", report.Details.Take(4))}");
+        Check(report.StepsCompared == 0, $"a record with no steps counted steps: {report.StepsCompared}");
+        Console.WriteLine("  a record with no steps replays from the first state as final");
+    }
+
+    // F：换牌的回答和第一步之前的手牌对不上（日志里回答比换牌的结算先记下来，换掉那张在回答里还是旧牌——
+    // game-2026_12_16_19_43_12-29 就是这一类，烧随机数永远对不上）：照看得见的手牌重推方案，重演照旧对上，
+    // 并记一笔矛盾。把「mulligan returns one」那局的回答弄坏：把换掉的那张也留了。
+    private static void MulliganFollowsHand(List<ReplayRecord> records)
+    {
+        var returning = Clone(records[^1]);
+        int player = returning.FirstPlayer;   // 主动换掉一张起手牌的那一方
+        var mulligan = returning.MulliganOf(player);
+        var opening = mulligan.Opening.Where(id => id != null && !ReplayCapture.IsCoin(id)).ToList();
+        foreach (string id in mulligan.Keep.Where(id => id != null)) opening.Remove(id);
+        Check(opening.Count == 1, $"the returning mulligan does not have exactly one returned card: [{string.Join(", ", opening)}]");
+        mulligan.Keep.Add(opening[0]);
+        mulligan.Keep.Sort(StringComparer.Ordinal);
+        var logStyle = LogStyle(returning, player);
+        var firstState = logStyle.Steps[0].State;
+        logStyle.Steps = new List<StepInfo>();
+        logStyle.Final = firstState;
+        ReplayReport report = SafeReplay(logStyle, out string thrown);
+        Check(thrown == null, $"the replayer threw on a contradicting mulligan keep: {thrown}");
+        Check(report.FullyMatched, $"a mulligan keep that contradicts the first state does not replay: {report}: {report.Details.FirstOrDefault()}");
+        Check(report.Notes.Any(note => note.Contains("contradicts the first state")),
+            $"the keep-vs-hand contradiction was not noted: {string.Join("; ", report.Notes.Take(4))}");
+        Console.WriteLine("  a mulligan keep that contradicts the first state replays with the plan taken from the hand");
+    }
+
+    // A：单独的 choice 步上记录点名的牌不在选项里（选项是占位——探底的选项取自牌库底，占位牌库里全是
+    // 占位卡），引擎有这张卡：照占位的那份答，答完把那张实体换成点名的牌（探底把选中那张放上牌库顶——
+    // 就在牌库里换），记一笔发现。引擎没有这张卡时照旧大声报，这里不验（Corrupt 的 illegal 已有）。
+    private static void PickAdoptionReplays()
+    {
+        const string Illuminate = "TSC_210";   // 金光闪耀（0 费）：探底，选中的一张放到牌库顶
+        const string Pick = "DED_002";         // 月光指引：占位牌库里没有、引擎里有的真卡
+        var game = MirrorGame(
+            new List<string> { Illuminate, MechanicProof.Wisp, MechanicProof.Wisp, MechanicProof.Wisp, MechanicProof.Wisp },
+            new List<string>(), 11);
+        var opening1 = OpeningOf(game, 1);
+        var opening2 = OpeningOf(game, 2);
+        var steps = new List<StepInfo>();
+        var play = Runner.Legal(game).First(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD
+            && task.Source.Card.Id == Illuminate);
+        steps.Add(RecordedGame.RecordStep(game, play));
+        var answer = Runner.Legal(game).OfType<ChooseTask>().First();
+        steps.Add(RecordedGame.RecordStep(game, answer));
+        Check(steps[1].Kind == "choice", "the Illuminate play did not open a choice step");
+        steps[1].Pick = new List<string> { Pick };   // 记录点名的牌不是引擎开出来的那几张
+        var record = Assemble("proof-pick", 1, 1, opening1, opening2, steps, ReplayCapture.CaptureState(game));
+        ReplayReport report = SafeReplay(record, out string thrown);
+        Check(thrown == null, $"the replayer threw on a pick outside the offers: {thrown}");
+        Check(report.FullyMatched, $"a pick outside the offers does not replay: {report}: {report.Details.FirstOrDefault()}");
+        Check(report.Notes.Any(note => note.Contains(Pick) && note.Contains("in its place")),
+            $"the adopted pick was not noted: {string.Join("; ", report.Notes.Take(4))}");
+        Console.WriteLine("  a record pick outside the engine's offers answers a stand-in and adopts the pick");
+    }
+
+    // G：对手打出的手牌记录点名了、引擎手里没有。正例：状态里对手手牌的第二格点名一张引擎没有的牌
+    // （数目类差异）——数目校正把它种进那一格，打出照旧。反例：整只手都点名成引擎没有的另一张牌、打的还是
+    // 不在手里也点不进手：种不出选择，照旧大声报（真差异不占位）。
+    private static void HandStandInIsReplaced()
+    {
+        var wisp = MechanicProof.Wisp;
+        var game = MirrorGame(new List<string>(), new List<string> { wisp, wisp }, 12);
+        var opening1 = OpeningOf(game, 1);
+        var opening2 = OpeningOf(game, 2);
+        var steps = new List<StepInfo>();
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).OfType<EndTurnTask>().First()));   // t1：p1 结束回合
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).First(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD
+            && task.Source.Card.Id == wisp)));                                                        // t2：p2 打小鬼
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).OfType<EndTurnTask>().First()));   //     p2 结束回合
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).OfType<EndTurnTask>().First()));   // t3：p1 结束回合
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).First(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD
+            && task.Source.Card.Id == wisp)));                                                        // t4：p2 打第二只小鬼
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).OfType<EndTurnTask>().First()));   //     p2 结束回合
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).OfType<EndTurnTask>().First()));   // t5：p1 结束回合
+        // 记录正好停在谎言那一步：Final = 打完之后的状态, 后面没有别的状态要跟着改。
+        var record = LogStyle(Assemble("proof-hand-standin", 1, 1, opening1, opening2,
+            steps.Take(5).ToList(), steps[5].State), 1);
+        // 谎：第 5 步之前，对手手牌的第二格点名霜狼步兵（引擎手里没有；数目类差异）；打的也是它。
+        // 选 2 费的 CS2_121：这一回合法力放得下它（真局打的是 0 费小鬼，用掉的法力差 2）。
+        record.Steps[4].Source.Card = "CS2_121";
+        record.Steps[4].State.P2.Hand = new List<string> { null, "CS2_121", null, null, null, null };
+        record.Final.P2.ManaLeft -= 2;
+        var entry = record.Final.P2.Board[1];
+        entry.Card = "CS2_121";
+        entry.Attack = 2;
+        entry.Health = 3;
+        entry.Taunt = true;
+        ReplayReport report = SafeReplay(record, out string thrown);
+        Check(thrown == null, $"the replayer threw on a hand card the record plants: {thrown}");
+        Check(report.FullyMatched, $"a planted hand card does not replay: {report}: {string.Join("; ", report.Details.Take(4))}"
+        );
+        Check(report.Notes.Any(note => note.Contains("counts set to the record's")),
+            $"the hand settle was not noted: {string.Join("; ", report.Notes.Take(4))}");
+        // 反例：整只手都点名成引擎没有的淡水鳄、打的还是不在手里的作战傀儡：种不进选择，大声报在第 5 步。
+        var loud = LogStyle(Assemble("proof-hand-standin-loud", 1, 1, opening1, opening2,
+            steps.Take(6).ToList(), steps[6].State), 1);
+        loud.Steps[4].Source.Card = "CS2_186";
+        loud.Steps[4].State.P2.Hand = Enumerable.Repeat("CS2_120", 6).ToList();
+        ReplayReport loudReport = SafeReplay(loud, out string loudThrown);
+        Check(loudThrown == null, $"the replayer threw on the unplantable hand lie: {loudThrown}");
+        Check(!loudReport.FullyMatched && loudReport.FirstMismatchStep == 4,
+            $"the unplantable hand lie was not reported at step 5: {loudReport}: {string.Join("; ", loudReport.Details.Take(4))}");
+        Check(loudReport.Details.Any(line => line.Contains("legal were")),
+            $"the unplantable hand lie did not list the legal actions: {loudReport.Details.FirstOrDefault()}");
+        Console.WriteLine("  a hand card the record knows is planted over a stand-in; an unplantable lie stays loud");
+    }
+
+    // B1：手牌/牌库张数跟记录走（效果读的是一副不知道内容的牌库，张数差是占位牌库的正常结果）：
+    // 状态里对手手牌多两张、牌库少两张，下一步再回到记录的真实张数——重演一路贴着记录走，都记一笔发现；
+    // 反例：战场上已经在场的随从换掉——真引擎差异，不许被数目校正抹掉，照旧大声报。
+    private static void CountsFollowTheRecord()
+    {
+        var wisp = MechanicProof.Wisp;
+        var game = MirrorGame(new List<string> { wisp, wisp }, new List<string> { wisp }, 13);
+        var opening1 = OpeningOf(game, 1);
+        var opening2 = OpeningOf(game, 2);
+        var steps = new List<StepInfo>();
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).OfType<EndTurnTask>().First()));   // t1
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).OfType<EndTurnTask>().First()));   // t2
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).First(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD
+            && task.Source.Card.Id == wisp)));                                                        // t3：p1 打小鬼
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).OfType<EndTurnTask>().First()));   // t4
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).OfType<EndTurnTask>().First()));   // t5
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).OfType<EndTurnTask>().First()));   // t6
+        var record = LogStyle(Assemble("proof-counts", 1, 1, opening1, opening2,
+            steps.Take(5).ToList(), steps[5].State), 1);
+        // 谎：第 3 步之前对手手牌多两张（没揭晓）、牌库少两张；第 4 步回到真实张数。
+        var lie = record.Steps[2].State.P2;
+        lie.Hand = lie.Hand.Concat(Enumerable.Repeat((string)null, 2)).ToList();
+        lie.Costs = lie.Costs.Concat(Enumerable.Repeat((int?)null, 2)).ToList();
+        lie.Deck -= 2;
+        ReplayReport report = SafeReplay(record, out string thrown);
+        Check(thrown == null, $"the replayer threw on a hand/deck count lie: {thrown}");
+        Check(report.FullyMatched, $"hand/deck counts do not follow the record: {report}: {string.Join("; ", report.Details.Take(4))}");
+        Check(report.Notes.Any(note => note.Contains("counts set to the record's")),
+            $"the count settle was not noted: {string.Join("; ", report.Notes.Take(4))}");
+        // 反例：第 5 步之前把已经在场的随从换掉——位置不是「新到的」，强制召唤不认，数目校正也不碰战场：大声报。
+        var broken = LogStyle(Assemble("proof-counts-board", 1, 1, opening1, opening2,
+            steps.Take(5).ToList(), steps[5].State), 1);
+        broken.Steps[4].State.P1.Board[0].Card = "CS2_120";
+        ReplayReport loud = SafeReplay(broken, out string loudThrown);
+        Check(loudThrown == null, $"the replayer threw on the board lie: {loudThrown}");
+        Check(!loud.FullyMatched && loud.FirstMismatchStep == 4,
+            $"the board lie was not reported at step 5: {loud}: {string.Join("; ", loud.Details.Take(4))}");
+        Check(loud.Details.Any(line => line.Contains("p1.board[1].card")),
+            $"the board lie was not reported as a board difference: {loud.Details.FirstOrDefault()}");
+        Console.WriteLine("  hand/deck counts follow the record while a real board difference stays loud");
+    }
+
+    // B2：召唤效果在占位牌库里召不出真候选——记录的战场上新到的那只就是从牌库里出来的（记录里没有牌表，
+    // 但它点名了）：按记录强制成那一张（巴内斯的 1/1 复制换成记录点名的那张，数字照记录摆），记一笔发现。
+    private static void DeckSummonIsForced()
+    {
+        var wisp = MechanicProof.Wisp;
+        var game = MirrorGame(new List<string> { "KAR_114", wisp, wisp, wisp }, new List<string>(), 14);
+        var opening1 = OpeningOf(game, 1);
+        var opening2 = OpeningOf(game, 2);
+        var steps = new List<StepInfo>();
+        PassTurns(game, steps, 4);   // 到巴内斯（4 费）出得起
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).First(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD
+            && task.Source.Card.Id == "KAR_114")));
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).OfType<EndTurnTask>().First()));
+        var record = LogStyle(Assemble("proof-deck-summon", 1, 1, opening1, opening2, steps,
+            ReplayCapture.CaptureState(game)), 1);
+        var summoned = record.Steps[steps.Count - 1].State.P1.Board[1];
+        Check(ReplayCapture.SameCard(summoned.Card, FillerId), $"Barnes did not summon a stand-in copy: {summoned.Card}");
+        summoned.Card = "CS2_186";
+        record.Final.P1.Board[1].Card = "CS2_186";
+        ReplayReport report = SafeReplay(record, out string thrown);
+        Check(thrown == null, $"the replayer threw on a deck summon: {thrown}");
+        Check(report.FullyMatched, $"a deck summon does not replay: {report}: {string.Join("; ", report.Details.Take(4))}");
+        Check(report.Retries.Any(line => line.Contains("forced to the record's candidate")),
+            $"the forced summon was not noted: {string.Join("; ", report.Retries.Take(4))}");
+        Console.WriteLine("  a deck summon the stand-in deck cannot feed is forced to the record's candidate");
+    }
+
+    // H：英雄技能的补换不得丢「用过」的标记，也不得在记录的 ID 折回去就是槽里这张卡的时候白换一次
+    // （2026-12-18 别名分支上三局 power.used 的回退）。变体一：状态里的技能 ID 换成同一技能的另一个 ID
+    //（皮肤），引擎里没有行为时不换、有行为时换——两条路都不得丢 used。变体二：真换技能（对手牌库里的
+    // 牌换的，记录里没有牌表）：换成战士的援铠，用过的标记照记录的当下状态写回。
+    private static void HeroPowerPatchKeepsUsed()
+    {
+        var game = MirrorGame(new List<string>(), new List<string> { MechanicProof.Wisp }, 15);
+        var opening1 = OpeningOf(game, 1);
+        var opening2 = OpeningOf(game, 2);
+        var steps = new List<StepInfo>();
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).OfType<EndTurnTask>().First()));   // t1：p1 结束回合
+        steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).OfType<HeroPowerTask>().First())); // t2：p2 用英雄技能
+        var skin = LogStyle(Assemble("proof-power-skin", 1, 1, opening1, opening2, steps,
+            ReplayCapture.CaptureState(game)), 1);
+        foreach (var state in skin.Steps.Select(step => step.State).Concat(new[] { skin.Final }))
+            if (state?.P2?.Power != null) state.P2.Power.Card = "CS2_056_H1";
+        ReplayReport skinReport = SafeReplay(skin, out string skinThrown);
+        Check(skinThrown == null, $"the replayer threw on a skin hero power id: {skinThrown}");
+        Check(skinReport.FullyMatched, $"a skin hero power id breaks the replay: {skinReport}: {string.Join("; ", skinReport.Details.Take(4))}");
+        Check(!skinReport.Details.Concat(skinReport.Mismatches).Any(line => line.Contains("power.used")),
+            $"the skin hero power replay reported power.used: {string.Join("; ", skinReport.Details.Concat(skinReport.Mismatches).Take(4))}");
+        var swapped = LogStyle(Assemble("proof-power-swap", 1, 1, opening1, opening2, steps, null), 1);
+        foreach (var state in swapped.Steps.Select(step => step.State))
+            if (state?.P2?.Power != null) state.P2.Power.Card = "HERO_01bp";
+        var pre = swapped.Steps[1].State;
+        swapped.Final = new StateInfo {
+            Turn = pre.Turn, P1 = pre.P1,
+            P2 = new PlayerState {
+                Mana = pre.P2.Mana, ManaLeft = pre.P2.ManaLeft - 2,
+                Hero = new HeroState { Card = pre.P2.Hero.Card, Attack = 0, Health = pre.P2.Hero.Health,
+                    Armor = pre.P2.Hero.Armor + 2, Frozen = false, Immune = false },
+                Board = new List<MinionState>(),
+                Hand = pre.P2.Hand.ToList(), Costs = pre.P2.Costs.ToList(),
+                Power = new PowerState { Card = "HERO_01bp", Used = true },
+                Weapon = null, Deck = pre.P2.Deck, Secrets = 0 }
+        };
+        ReplayReport swapReport = SafeReplay(swapped, out string swapThrown);
+        Check(swapThrown == null, $"the replayer threw on a swapped hero power: {swapThrown}");
+        Check(swapReport.FullyMatched, $"a swapped hero power does not keep the used flag: {swapReport}: {string.Join("; ", swapReport.Details.Take(4))}");
+        Check(!swapReport.Details.Concat(swapReport.Mismatches).Any(line => line.Contains("power.used")),
+            $"the swapped hero power replay reported power.used: {string.Join("; ", swapReport.Details.Concat(swapReport.Mismatches).Take(4))}");
+        Console.WriteLine("  a hero-power patch preserves the used flag and skips when the id is the same card");
+    }
 
     private static ReplayRecord Clone(ReplayRecord record) =>
         ReplayJson.Read(ReplayJson.Write(record));
