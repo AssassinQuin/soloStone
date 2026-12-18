@@ -25,6 +25,7 @@ internal static class ObservationProof
     private const string Ogre = "CS2_200", Golem = "CS2_186", Wisp = "CS2_231", IceBlock = "EX1_295", Vaporize = "EX1_594";
     private const string Creeper = "FP1_002", Faceless = "OG_024";
     private const string Whelp = "CATA_484", Jeff = "ULD_003";
+    private const string Fracking = "WW_092";
     private const string ExodiaMage = "XL HL Exodia Mage", Seedlock = "XL Seedlock";
 
     private static void Check(bool value, string message) => Proof.Check(value, message);
@@ -67,6 +68,7 @@ internal static class ObservationProof
         CountCapIsDiagnostic();
         ActionTensorMatchesTheOldRows();
         ChoiceRowsNameTheOptionAndItsSource();
+        DiscoverCandidatesAreActionRows();
         TooManyActionsAreCut();
         (int decisions, int games, int unfinished) = RealGames();
         Check(decisions > 200, $"real games encoded enough decisions to mean something ({decisions})");
@@ -76,7 +78,8 @@ internal static class ObservationProof
             + $" archetypes and count the public cards; my own deck row names its archetype, size and max copies; the deck profile's"
             + $" 49 numbers are pinned cell by cell; count rows carry the card's content and cap at 128 as a diagnostic; actions are"
             + $" their own tensor matching the old action rows; an Old God's ability choice and its target choice name the option and"
-            + $" the card that asked; {decisions} decisions of {games} league games encoded ({unfinished} of those games did not finish)");
+            + $" the card that asked; a Fracking Look-at's candidates are action rows, one per card and two rows for two copies;"
+            + $" {decisions} decisions of {games} league games encoded ({unfinished} of those games did not finish)");
     }
 
     // 我这边两局一模一样：手牌、场面、牌库。对面（their 参数）是别的牌。
@@ -675,6 +678,38 @@ internal static class ObservationProof
         Check(aimedAt.Any(option => option.Card == Sheep), "the Explosive Sheep (GVG_076) is a target row: " + string.Join(" ", aimedAt));
         Check(aimedAt.All(option => option.From == Nzoth || option.From == Mastery), "each target row names BE_017 or its ability as the card that asked");
         Check(aimed.ActionNum[(aimed.ActionCount - 1) * Observation.Width] == (int)PlayerTaskType.CHOOSE + 1, "a target row is a CHOOSE row");
+    }
+
+    // 发现/检视的候选就是动作张量的行（负责人 2026-12-18 要查的点）：Controller.Options 给每个候选造一条 ChooseTask.Pick，
+    // Observation 的 ChooseTask 分支把候选卡写进 ActionCard、引出选择的那张牌写进 ActionCard2。液力压裂（WW_092）检视
+    // 牌库底三张：底三张摆成 CS2_120、CS2_124、CS2_120——检视看的是具体的牌，同名的两张各占一行（负责人裁定可以重复），
+    // 三行都点名 WW_092 是问的那张。
+    private static void DiscoverCandidatesAreActionRows()
+    {
+        var game = LeagueCardsProof.NewGame(true, Fracking);
+        Controller me = game.Player1;
+        PutAtBottom(me, "CS2_120", "CS2_124", "CS2_120");
+        MechanicProof.Mana(me, 10);
+        LeagueCardsProof.Play(game, Fracking);
+        Check(me.Choice != null, "Fracking's Look-at choice is pending");
+        var legal = Runner.Legal(game);
+        Check(legal.Count == 3 && legal.All(task => task is ChooseTask), "three candidates, one ChooseTask each");
+        Observation candidates = Observation.Build(game, me, legal);
+        Check(candidates.ActionCount == 3, "the action tensor carries all three candidates");
+        var offered = Enumerable.Range(0, candidates.ActionCount).Select(i => CardIndex.Ids[candidates.ActionCard[i]]).ToList();
+        Check(offered.Count(id => id == "CS2_120") == 2 && offered.Count(id => id == "CS2_124") == 1,
+            $"the rows are the deck's actual three cards, two copies of CS2_120 are two rows: {string.Join(", ", offered)}");
+        Check(Enumerable.Range(0, candidates.ActionCount).All(i => candidates.ActionCard2[i] == CardIndex.Of(Fracking)
+                && candidates.ActionNum[i * Observation.Width] == (int)PlayerTaskType.CHOOSE + 1),
+            "every candidate row names WW_092 as the card that asked and carries the CHOOSE type");
+    }
+
+    // 把 ids 放到牌库最底下，自下往上是 ids[0]、ids[1]……：都插在下标 0 处，所以倒着插（写法同 card-TSC_908 的场景）。
+    private static void PutAtBottom(Controller player, params string[] idsBottomUp)
+    {
+        for (int i = idsBottomUp.Length - 1; i >= 0; i--)
+            Entity.FromCard(player, Cards.FromId(idsBottomUp[i]),
+                new EntityData { [GameTag.ZONE] = (int)Zone.DECK }, player.DeckZone, zonePos: 0);
     }
 
     private static void TooManyActionsAreCut()

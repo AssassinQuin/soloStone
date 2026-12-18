@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -9,7 +10,7 @@ using SabberStoneCore.Model.Entities;
 // 海中向导芬利爵士（TSC_908，引擎文件 Sets/League/TSC_908.cs）：1 费 1/3 中立传说鱼人，
 // 卡表文本「战吼：将你的手牌和牌库底的牌交换。」一张牌一组断言：卡表数值、等张数交换（实体原样搬、落位）、
 // 手牌比牌库多时只换牌库里的张数、牌库为空时手牌整手落到牌库底（负责人裁定 2026-12-18）、
-// 手牌为空时不动、冒烟。等张数和手牌多的两个场景是 league-finley-domino 里原来那两个的同一份断言。
+// 手牌为空时不动、交换不是抽牌（笨拙的杂役在场，换上的牌没有变成临时牌）、冒烟。等张数和手牌多的两个场景是 league-finley-domino 里原来那两个的同一份断言。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class SirFinleySeaGuideProof
 {
@@ -25,6 +26,7 @@ internal static class SirFinleySeaGuideProof
         MoreHandThanDeckSwapsTheDecksCount();
         EmptyDeckSendsTheWholeHandDown();
         EmptyHandDoesNothing();
+        TheSwapIsNotADraw();
         Smoke();
     }
 
@@ -117,6 +119,23 @@ internal static class SirFinleySeaGuideProof
         LeagueCardsProof.Play(game, Id);
         Check(player.HandZone.IsEmpty && player.DeckZone.Count == deckCount && player.DeckZone.Select(c => c.Id).SequenceEqual(ids),
             $"an empty hand after Finley leaves the deck alone: hand {player.HandZone.Count}, deck {player.DeckZone.Count} of {deckCount}");
+    }
+
+    // 交换不是抽牌（负责人 2026-12-18）：笨拙的杂役（WORK_040，「在任意卡牌被抽到后，将其变为临时卡牌」）在场，
+    // 芬利换上来的牌没有变成临时牌——交换走区的 Remove/Add，不发抽牌事件（DrawEvent 只在抽牌路径上发），
+    // 抽到时释放、抽牌触发的效果都不发。
+    private static void TheSwapIsNotADraw()
+    {
+        var game = LeagueCardsProof.NewGame(true, Filler, Filler);
+        var player = game.Player1;
+        LeagueCardsProof.Summon(player, "WORK_040");
+        LeagueCardsProof.SetHand(game, player, "CS2_120", Id);
+        LeagueCardsProof.Play(game, Id);
+        var up = player.HandZone.Single();
+        Check(up.Card.Id != Id && up.Card.Id != "WORK_040",
+            $"the hand now holds the one card swapped up from the deck bottom: {up.Card.Id}");
+        Check(up[TemporaryRules.Temporary] == 0,
+            "the swapped-up card is not temporary: the swap raised no draw event");
     }
 
     private static void Smoke()

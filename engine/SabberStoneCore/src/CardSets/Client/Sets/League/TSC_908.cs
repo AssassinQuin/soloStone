@@ -17,7 +17,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 2026-12-18 读过原页，Notes：「If Sir Finley, Sea Guide is played with an empty deck, the hand will be placed
     /// into the deck but no cards will be drawn, enabling a player to avoid Fatigue.」；同页补丁 27.0.0.181554：
     /// 手牌进牌库按手牌里的位置顺序，不是进手顺序。此前引擎是「什么都不做」，2026-12-18 改，卡同时转成
-    /// 一卡一文件的标准形式）。手牌为空时没有可换的牌，什么都不做。
+    /// 一卡一文件的标准形式）。手牌为空时没有可换的牌，什么都不做。牌库不为空但比手牌少时只换牌库里的张数
+    /// （负责人确认，2026-12-18）。这次交换不是抽牌：走区的 Remove/Add，不发抽牌事件（DrawEvent 只在抽牌路径上发），
+    /// 抽到时释放、抽牌触发的效果都不发（负责人 2026-12-18）。
     /// 走各区的 Remove/Add 正路：离开的区撤掉区专属触发，进来的区重新激活，
     /// 手牌费用光环（RefreshHandAuras）随进出重算，整次交换包在手牌的
     /// BeginCardStateMutation 里（任务数量只看前后，不看中间态，写法同 SwapRules.ShuffleHands）。
