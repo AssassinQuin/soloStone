@@ -37,17 +37,11 @@ public static class ReplayCapture
 
     private static bool InRegistry(string id)
     {
+        // Cards.FromId 对没有的 ID 现在返回 null(别名表查完后仍没有的), 不再抛 KeyNotFoundException。
         if (Missing.Contains(id)) return false;
-        try
-        {
-            Cards.FromId(id);
-            return true;
-        }
-        catch (KeyNotFoundException)
-        {
-            Missing.Add(id);
-            return false;
-        }
+        if (Cards.FromId(id) != null) return true;
+        Missing.Add(id);
+        return false;
     }
 
     /// <summary>

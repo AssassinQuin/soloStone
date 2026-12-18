@@ -344,7 +344,9 @@ namespace SabberStoneCore.Model
 		/// <returns></returns>
 		public static Card FromId(string cardId)
 		{
-			return Data.Cards[cardId];
+			// 别名的键被 Bind 从注册表删掉了(Load/CardAliases.cs), 所以查不到时按别名表解析;
+			// 对真没有的 ID 这里返回 null, 不再让 Dictionary 索引器抛 KeyNotFoundException。
+			return Data.Cards.TryGetValue(cardId, out var card) ? card : Loader.CardAliases.FromId(cardId);
 		}
 
 		/// <summary>
@@ -378,7 +380,7 @@ namespace SabberStoneCore.Model
 				foreach (var card in Data.Cards.Values) if (!index.ContainsKey(card.AssetId)) index.Add(card.AssetId, card);
 				_assetIndexCount = Data.Cards.Count; _assetIndex = index;
 			}
-			return index.TryGetValue(assetId, out var found) ? found : null;
+			return index.TryGetValue(assetId, out var found) ? found : Loader.CardAliases.FromDbf(assetId);
 		}
 		private static volatile Dictionary<int, Card> _assetIndex;
 		private static int _assetIndexCount;

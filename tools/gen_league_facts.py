@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -128,16 +129,17 @@ def load(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def facts_index(path: Path) -> tuple[dict[str, dict], dict[str, str]]:
-    """自带定义文件 → (id → 标签, id → 文本)。快照行是私有衍生物, 不在卡表里。"""
-    tags, text = {}, {}
+def facts_index(path: Path) -> tuple[dict[str, dict], dict[str, str], dict[str, int]]:
+    """自带定义文件 → (id → 标签, id → 文本, id → dbf)。快照行是私有衍生物, 不在卡表里。"""
+    tags, text, dbf = {}, {}, {}
     doc = load(path)
     for r in doc["cards"] + doc["overlay"]["cards"]:
         if r.get("snapshot"):
             continue
         tags[r["id"]] = {int(k): int(v) for k, v in r["tags"]}
         text[r["id"]] = r.get("text", "")
-    return tags, text
+        dbf[r["id"]] = int(r.get("dbf") or 0)
+    return tags, text, dbf
 
 
 def pool_ids(pool: dict) -> list[str]:
@@ -166,6 +168,96 @@ def write(path: Path, meta: str, source: str, sha: str, rows: list[dict]) -> Non
         f.write("\n]}}\n")
 
 
+def write_alias(path: Path, source: str, sha: str, rows: list[dict]) -> None:
+    head = json.dumps({"schemaVersion": 1, "meta": "league-aliases",
+                       "sourceBuild": source, "sourceSha256": sha}, ensure_ascii=False)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="\n") as f:
+        f.write(head[:-1] + ', "aliases": [\n')    # 一行一个别名, 便于逐条看改动
+        f.write(",\n".join(json.dumps(r, ensure_ascii=False) for r in rows))
+        f.write("\n]}\n")
+
+
+def alias_rows(zh: dict, en: dict, known_tags: dict, known_text: dict, known_dbf: dict) -> tuple[list[dict], list[str]]:
+    """卡表 → (别名行, 放弃原因)。负责人 2026-12-18 定: 硬币、皮肤英雄、皮肤技能在引擎里归一为正主一张卡。
+
+    规则(每条都要过, 过不了的留在放弃清单里说明原因):
+      硬币     名字是 The Coin 的法术, 英文文本与 GAME_005 一致 → GAME_005。
+      皮肤英雄 set 是 HERO_SKINS 的英雄, 按职业归属到基础英雄(HERO_01..HERO_11)。
+      皮肤技能 set 是 HERO_SKINS 的英雄技能, 英文文本与其职业正主技能一致 → 正主技能。
+    文本一致是安全门: 文本不同的技能是功能变体(变形/升级类, 比如 AT_132_DRUIDa 的 Dire Shapeshift),
+    文本不同的硬币有额外效果(JAIL_504t 三枚阵营硬币)——都不归一, 照旧是自己的卡。
+    皮肤技能的正主发 dbf(canonicalDbf = 自带文件里基础英雄的 hero_power 标签值), 不发 ID——引擎注册表
+    的老卡 ID 和卡表不同(战士 CS2_102、牧师 CS1h_001 这类), 装载时由引擎用自己的 FromAssetId 按这个
+    dbf 解析出真正装给英雄的那张(Loader/CardAliases.cs, proof card-aliases)。
+    """
+    def same_text(a: str, b: str) -> bool:
+        return norm_text(a or "") == norm_text(b or "")
+
+    base_rows = [c for c in en.values() if c.get("type") == "HERO" and c.get("collectible")
+                 and re.fullmatch(r"HERO_\d\d", c["id"])]
+    bases = {}                                  # 职业 → 基础英雄 id
+    for c in base_rows:
+        cls = c.get("cardClass")
+        if cls in bases:
+            raise SystemExit(f"基础英雄不唯一: {cls} 有 {bases[cls]} 和 {c['id']} 两张 collectible 英雄")
+        bases[cls] = c["id"]
+
+    base_power_dbf = {}                         # 基础英雄 id → 正主技能的 dbf(自带文件里 hero_power 标签的值)
+    dbf_to_en = {c["dbfId"]: c for c in en.values()}
+    for hero_id, tags in known_tags.items():
+        if not re.fullmatch(r"HERO_\d\d", hero_id):
+            continue
+        asset = tags.get(TAG["hero_power"])
+        row_en = dbf_to_en.get(asset)
+        if row_en is not None and row_en.get("type") == "HERO_POWER" and bases.get(row_en.get("cardClass")) == hero_id:
+            base_power_dbf[hero_id] = asset
+
+    rows, left = [], []
+    coin = en.get("GAME_005")
+    for c in en.values():
+        if c.get("type") == "SPELL" and c.get("name") == "The Coin" and c["id"] != "GAME_005":
+            z = zh.get(c["id"])
+            if z is None or z["dbfId"] != c["dbfId"]:
+                left.append(f"{c['id']}: 中英文卡表对不上")
+            elif not same_text(c.get("text"), coin.get("text")):
+                left.append(f"{c['id']}: 文本与 GAME_005 不同, 是功能硬币")
+            else:
+                rows.append({"id": c["id"], "dbf": c["dbfId"], "canonical": "GAME_005"})
+    for c in en.values():
+        if c.get("set") != "HERO_SKINS":
+            continue
+        if c.get("type") == "HERO":
+            base = bases.get(c.get("cardClass"))
+            if base is None:
+                left.append(f"{c['id']}: 职业没有基础英雄")
+            elif c["id"] != base:
+                z = zh.get(c["id"])
+                if z is None or z["dbfId"] != c["dbfId"]:
+                    left.append(f"{c['id']}: 中英文卡表对不上")
+                else:
+                    rows.append({"id": c["id"], "dbf": c["dbfId"], "canonical": base})
+        elif c.get("type") == "HERO_POWER":
+            hero_id = bases.get(c.get("cardClass"))
+            asset = base_power_dbf.get(hero_id)
+            table_id = dbf_to_en.get(asset, {}).get("id") if asset is not None else None
+            if asset is None:
+                left.append(f"{c['id']}: 职业没有已知的基础技能")
+            elif c["id"] == table_id:
+                pass                                    # 卡表名下正主自己, 不是别名
+            elif not same_text(c.get("text"), (en[table_id].get("text") if table_id in en else known_text.get(table_id, ""))):
+                left.append(f"{c['id']}: 文本与正主技能不同, 是功能变体")
+            else:
+                z = zh.get(c["id"])
+                if z is None or z["dbfId"] != c["dbfId"]:
+                    left.append(f"{c['id']}: 中英文卡表对不上")
+                else:
+                    # canonical 只是留档显示; 引擎按 canonicalDbf 用自己的 FromAssetId 解析(上游客架 ID 不一样)
+                    rows.append({"id": c["id"], "dbf": c["dbfId"], "canonical": table_id or "", "canonicalDbf": asset})
+    rows.sort(key=lambda r: r["id"])
+    return rows, left
+
+
 def main() -> int:
     root = Path(__file__).resolve().parents[1]          # 仓库根目录; 默认路径都相对它
     source = root / "facts" / "league" / "source"
@@ -180,6 +272,8 @@ def main() -> int:
                     help="引擎自带的定义文件; 给了才做数值校正")
     ap.add_argument("--out", type=Path, default=root / "facts" / "league" / "wild.json")
     ap.add_argument("--patch-out", type=Path, default=root / "facts" / "league" / "wild-patch.json")
+    ap.add_argument("--alias-out", type=Path, default=root / "facts" / "league" / "aliases.json",
+                    help="别名表(硬币印制版/皮肤英雄/皮肤技能 → 正主); 引擎 Loader/CardAliases.cs 读入")
     ap.add_argument("--meta", default="league-wild")
     ap.add_argument("--source", default="hearthstonejson/latest", help="写进 overlay.sourceBuild 的来源标记")
     args = ap.parse_args()
@@ -203,7 +297,7 @@ def main() -> int:
               f"编号不同 {len(wrong)} 张({' '.join(wrong[:8])})", file=sys.stderr)
         return 1
 
-    known_tags, known_text = facts_index(args.facts) if args.facts else ({}, {})
+    known_tags, known_text, known_dbf = facts_index(args.facts) if args.facts else ({}, {}, {})
     new, patch, review = [], [], []
     for cid in sorted(wanted, key=lambda i: (to_tags(zh[i])[TAG["set"]], zh[i]["dbfId"])):
         r = row(zh[cid], en[cid])
@@ -227,12 +321,19 @@ def main() -> int:
             print(f"  校正 {cid}: {'数值 ' + ','.join(map(str, diff)) if diff else ''}"
                   f"{' 文本变了(脚本要复核)' if text_changed else ''}")
 
-    write(args.out, args.meta, args.source, hashlib.sha256(args.cards.read_bytes()).hexdigest(), new)
+    sha = hashlib.sha256(args.cards.read_bytes()).hexdigest()
+    write(args.out, args.meta, args.source, sha, new)
     print(f"{args.out}: 新增 {len(new)} 张")
     if args.patch_out:
-        write(args.patch_out, args.meta, args.source,
-              hashlib.sha256(args.cards.read_bytes()).hexdigest(), patch)
+        write(args.patch_out, args.meta, args.source, sha, patch)
         print(f"{args.patch_out}: 校正 {len(patch)} 张, 其中文本有变化、脚本要复核的 {len(review)} 张")
+    if args.alias_out:
+        alias_out, left_out = alias_rows(zh, en, known_tags, known_text, known_dbf)
+        write_alias(args.alias_out, args.source, sha, alias_out)
+        print(f"{args.alias_out}: 别名 {len(alias_out)} 条(硬币/皮肤英雄/皮肤技能 → 正主, 规则见脚本)")
+        if left_out:
+            print(f"  没归一 {len(left_out)} 条: {'; '.join(left_out[:8])}"
+                  + (f" … 共 {len(left_out)} 条" if len(left_out) > 8 else ""))
     return 0
 
 
