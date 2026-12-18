@@ -22,7 +22,7 @@ Progress at a glance. Every number behind a row lives in the tracker, `docs/WILD
 | M1 | The engine plays the Wild pool | Boarlock and the pool lists finish quickly and correctly; every league proof green; no pool card without behaviour | ✅ 2026-12-17 |
 | M2 | First-generation pipeline | observation → samples → trainer → ONNX → neural policy; real-match replay step-exact; owner-agreement number in `evaluate` | ✅ 2026-12-17 |
 | M3 | Opponent belief in the encoding (V2 steps 0–2) | container training flow; candidate-deck rows + `deck` tensor + Bayesian posterior + activation count; sample format 2; trainer follows | ✅ 2026-12-17 |
-| M4 | Value network V2 passes acceptance (steps 2b, 3–9) | search tree with per-decision timing; world-sampling design approved and built; round-0 mirror samples with forward-simulated labels; networks trained side by side; the six acceptance lines | 🔄 steps 0–3 done 2026-12-18; step 4 (world-sampling design) next |
+| M4 | Value network V2 passes acceptance (steps 2b, 3–9) | search tree with per-decision timing; world-sampling design approved and built; round-0 mirror samples with forward-simulated labels; networks trained side by side; the six acceptance lines | 🔄 steps 0–3 done 2026-12-18; step 4 (world-sampling design) written, awaiting approval; steps 5–9 next |
 | M5 | Self-play loop running (steps 10–11) | loop design approved and built; one paired win-rate table per round; interruptible and resumable | ⬜ |
 | M6 | General model over the pool | mirror → cross-play over the 28 playable archetypes; enough is when the owner reads the tables and says so; delivery = model + search | ⬜ |
 
