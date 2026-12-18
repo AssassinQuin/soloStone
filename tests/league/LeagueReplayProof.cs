@@ -559,23 +559,29 @@ internal static class LeagueReplayProof
             && task.Source.Card.Id == wisp)));                                                        // t4：p2 打第二只小鬼
         steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).OfType<EndTurnTask>().First()));   //     p2 结束回合
         steps.Add(RecordedGame.RecordStep(game, Runner.Legal(game).OfType<EndTurnTask>().First()));   // t5：p1 结束回合
-        // 记录正好停在谎言那一步：Final = 打完之后的状态, 后面没有别的状态要跟着改。
+        // 记录正好停在谎言那一步：Final = 打完之后的状态, 后面没有别的状态要跟着改。打完之后的状态独立
+        // 一份再改：编辑必须落在记录自己的 Final 上（这里单独深拷一份、并在 LogStyle 之后断言一遍——
+        // 编辑要是在哪一步弄丢了，当场就报，不再绕成 final 处的卡名差异）。
+        var final = CloneState(steps[5].State);
+        Check(final.P2.Board.Count == 2 && ReplayCapture.SameCard(final.P2.Board[1].Card, wisp),
+            $"the final state does not hold the second wisp on board 2: [{string.Join(", ", final.P2.Board.Select(m => m.Card))}]");
+        final.P2.ManaLeft -= 2;   // 小鬼 0 费、霜狼步兵 2 费
+        var entry = final.P2.Board[1];
+        entry.Card = "CS2_121";
+        entry.Attack = 2;
+        entry.Health = 2;
+        entry.Taunt = true;
         var record = LogStyle(Assemble("proof-hand-standin", 1, 1, opening1, opening2,
-            steps.Take(5).ToList(), steps[5].State), 1);
+            steps.Take(5).ToList(), final), 1);
+        Check(ReplayCapture.SameCard(record.Final.P2.Board[1].Card, "CS2_121") && record.Final.P2.Board[1].Health == 2,
+            $"the final edit did not survive the log-style round trip: {record.Final.P2.Board[1].Card}");
         // 谎：第 5 步之前，对手手牌的第二格点名霜狼步兵（引擎手里没有；数目类差异）；打的也是它。
         // 选 2 费的 CS2_121：这一回合法力放得下它（真局打的是 0 费小鬼，用掉的法力差 2）。
         record.Steps[4].Source.Card = "CS2_121";
         record.Steps[4].State.P2.Hand = new List<string> { null, "CS2_121", null, null, null, null };
-        record.Final.P2.ManaLeft -= 2;
-        var entry = record.Final.P2.Board[1];
-        entry.Card = "CS2_121";
-        entry.Attack = 2;
-        entry.Health = 3;
-        entry.Taunt = true;
         ReplayReport report = SafeReplay(record, out string thrown);
         Check(thrown == null, $"the replayer threw on a hand card the record plants: {thrown}");
-        Check(report.FullyMatched, $"a planted hand card does not replay: {report}: {string.Join("; ", report.Details.Take(4))}"
-        );
+        Check(report.FullyMatched, $"a planted hand card does not replay: {report}: {string.Join("; ", report.Details.Take(4))}");
         Check(report.Notes.Any(note => note.Contains("counts set to the record's")),
             $"the hand settle was not noted: {string.Join("; ", report.Notes.Take(4))}");
         // 反例：整只手都点名成引擎没有的淡水鳄、打的还是不在手里的作战傀儡：种不进选择，大声报在第 5 步。
@@ -659,6 +665,40 @@ internal static class LeagueReplayProof
         Check(report.Retries.Any(line => line.Contains("forced to the record's candidate")),
             $"the forced summon was not noted: {string.Join("; ", report.Retries.Take(4))}");
         Console.WriteLine("  a deck summon the stand-in deck cannot feed is forced to the record's candidate");
+
+        // Entrée 形状（2026-12-19 泰坦记录重放的回退）：食物大战给对手召唤一份主菜，火球点掉它，主菜的
+        // 亡语从施法者的牌库随机召唤一张随从。这次牌库→战场没有抽牌，记录方照样按牌库前后差补记成抽牌；
+        // 引擎自己写的记录带牌表、发牌次序确定，重演的自然执行本来就会送出同一张——重演方认出「在战场
+        // 不在手」不把它摆上牌库顶（摆了就改牌序，回合 7 的抽牌就抽错），整条链不重试、步步对上。
+        var entree = MirrorGame(new List<string> { "VAC_533", "CS2_029", "CS2_121", MechanicProof.Wisp, "CS2_120" },
+            new List<string>(), 16);
+        var entreeOpening1 = OpeningOf(entree, 1);
+        var entreeOpening2 = OpeningOf(entree, 2);
+        var entreeSteps = new List<StepInfo>();
+        entreeSteps.Add(RecordedGame.RecordStep(entree, Runner.Legal(entree).OfType<EndTurnTask>().First()));   // t1
+        entreeSteps.Add(RecordedGame.RecordStep(entree, Runner.Legal(entree).OfType<EndTurnTask>().First()));   // t2
+        entreeSteps.Add(RecordedGame.RecordStep(entree, Runner.Legal(entree).First(task =>
+            task.PlayerTaskType == PlayerTaskType.PLAY_CARD && task.Source.Card.Id == "VAC_533")));             // t3：主菜进对面战场
+        entreeSteps.Add(RecordedGame.RecordStep(entree, Runner.Legal(entree).OfType<EndTurnTask>().First()));   //     p1 结束回合
+        entreeSteps.Add(RecordedGame.RecordStep(entree, Runner.Legal(entree).OfType<EndTurnTask>().First()));   // t4
+        entreeSteps.Add(RecordedGame.RecordStep(entree, Runner.Legal(entree).First(task =>
+            task.PlayerTaskType == PlayerTaskType.PLAY_CARD && task.Source.Card.Id == "CS2_029"
+            && task.ActionTarget != null && task.ActionTarget.Card.Id == "VAC_533t")));                         // t5：火球点掉主菜，亡语从牌库召唤
+        entreeSteps.Add(RecordedGame.RecordStep(entree, Runner.Legal(entree).OfType<EndTurnTask>().First()));   //     p1 结束回合
+        entreeSteps.Add(RecordedGame.RecordStep(entree, Runner.Legal(entree).OfType<EndTurnTask>().First()));   // t6
+        entreeSteps.Add(RecordedGame.RecordStep(entree, Runner.Legal(entree).OfType<EndTurnTask>().First()));   // t7：回合 7 的抽牌看牌序（摆了顶就会抽错）
+        var entreeRecord = LogStyle(Assemble("proof-entree-deathrattle", 1, 1, entreeOpening1, entreeOpening2,
+            entreeSteps, entreeSteps[^1].State), 1);
+        var entreeStep = entreeRecord.Steps[5];
+        var departed = entreeStep.DrawsOf(1).Where(draw => draw.Tag == null).Select(draw => draw.Card).ToList();
+        Check(departed.Count == 1 && departed[0] != null,
+            $"the Entrée deathrattle was not recorded as a deck departure: [{string.Join("; ", entreeStep.Draws?.Select(d => $"p{d.Player} {d.Card} {d.Tag ?? "-"}") ?? new List<string>())}]");
+        ReplayReport entreeReport = SafeReplay(entreeRecord, out string entreeThrown);
+        Check(entreeThrown == null, $"the replayer threw on the Entrée deathrattle: {entreeThrown}");
+        Check(entreeReport.FullyMatched, $"the Entrée deathrattle chain does not replay: {entreeReport}: {string.Join("; ", entreeReport.Details.Take(4))}");
+        Check(entreeReport.Retries.Count == 0,
+            $"the Entrée deathrattle chain needed retries: {string.Join("; ", entreeReport.Retries.Take(4))}");
+        Console.WriteLine("  an Entrée deathrattle (deck-to-board summon, no draw) replays step-exact without reordering the deck");
     }
 
     // H：英雄技能的补换不得丢「用过」的标记，也不得在记录的 ID 折回去就是槽里这张卡的时候白换一次
@@ -707,6 +747,9 @@ internal static class LeagueReplayProof
 
     private static ReplayRecord Clone(ReplayRecord record) =>
         ReplayJson.Read(ReplayJson.Write(record));
+
+    private static StateInfo CloneState(StateInfo state) =>
+        ReplayJson.Read(ReplayJson.Write(new ReplayRecord { FormatField = ReplayRecord.Format, Final = state })).Final;
 
     private static ReplayReport SafeReplay(ReplayRecord record, out string thrown)
     {

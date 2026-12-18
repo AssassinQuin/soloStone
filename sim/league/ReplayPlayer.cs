@@ -1576,6 +1576,15 @@ public static class ReplayPlayer
                         chosen = offers.FirstOrDefault(offer => ReplayCapture.SameCard(CardOfOffer(offer), want));
                         if (chosen == null)
                         {
+                            // 这一步的抽牌记录说是从牌库里挑走的（DeckPick）：不换——这一步的效果读的是牌库
+                            // 内容（从牌库里发现、从牌库里施放那类），占位牌库喂不出过滤的候选，后面的选择
+                            // 就开不出来（2026-12-19 的 game-2026_12_12_10_50_39-11：三连从牌库里发现）。照旧
+                            // 报出去，重试的路上把点名的牌补种进牌库重做（TryRetry 的 plant）。
+                            var deckPick = DeckPick(record, s);
+                            if (deckPick.HasValue && ReplayCapture.SameCard(deckPick.Value.Card, want))
+                                return $"cannot replay step {number} (turn {step.Turn}): pick {want} is not among the engine's"
+                                    + $" offers [{string.Join(", ", offers.Select(CardOfOffer))}] (the record draws it out of"
+                                    + " the deck; it is planted into the deck and this step is redone)";
                             // 引擎没有这张卡：真对不上，照旧报（真差异不许占位）。
                             if (ReplayCapture.CardOf(want) == null)
                                 return $"cannot replay step {number} (turn {step.Turn}): pick {want} is not among the engine's"
@@ -1608,8 +1617,12 @@ public static class ReplayPlayer
             }
             return null;
         }
-        catch (Exception caught) when (caught is InvalidOperationException or ArgumentException or NullReferenceException)
+        catch (Exception caught) when (caught is InvalidOperationException or ArgumentException or NullReferenceException
+            or InvalidCastException)
         {
+            // InvalidCastException 也收：重演照记录种下的手牌（记录点名的牌就该是那张）落进引擎里某个
+            // 假定 Character 的路径时，引擎的类型假定不当就在这里炸（2026-12-19 的两局 store：魔眼秘术师
+            // 弃掉种进去的法术）。照旧按「这一步做不了」报出，不炸整局。
             return $"the engine threw {caught.GetType().Name} at step {number} (turn {step.Turn}): {caught.Message}";
         }
     }
@@ -1941,7 +1954,21 @@ public static class ReplayPlayer
         foreach (int player in new[] { 1, 2 })
         {
             // draws 带第三项的不摆到牌库顶："bottom" 已经由 deck_bottom 摆在牌库底，"deck" 是从牌库中间挑走的（见 DeckPick）。
-            var tops = step.DrawsOf(player).Where(entry => entry.Tag == null).Select(entry => entry.Card).ToList();
+            // 记录方把「牌库→战场」的不经过手的召唤（亡语从牌库召唤、抽到即召唤的复本）也按牌库前后差补记成
+            // 抽牌。引擎自己写的记录带牌表、发牌次序确定，这一步的自然执行本来就会送出同一张——把它摆上牌库顶
+            // 反而改了牌序，同一步里的随机召唤就抽中别的了（2026-12-19，泰坦记录重放：食物大战主菜的亡语）。
+            // 认法：这张牌在下一段状态里在这一方战场上而不在这方手里。引擎记录的手牌逐格点名，认得出；
+            // 日志记录的对手手牌全是 null 认不出，照旧摆顶（那边的牌库是占位卡，跟着重试梯子走）。
+            var after = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+            var tops = new List<string>();
+            foreach (var entry in step.DrawsOf(player).Where(entry => entry.Tag == null))
+            {
+                if (IsEngineRecord(record) && entry.Card != null && after?.Player(player)?.Hand is List<string> nextHand
+                    && nextHand.Count > 0 && nextHand.All(id => id != null) && !nextHand.Contains(entry.Card)
+                    && after.Player(player)?.Board?.Any(m => ReplayCapture.SameCard(m.Card, entry.Card)) == true)
+                    continue;   // 牌库→战场的召唤：不摆，确定的执行自己会送
+                tops.Add(entry.Card);
+            }
             if (tops.Count == 0) continue;
             string error = DeckScripting.ScriptTop(game, Player(game, player), tops, reserved);
             if (error != null) return $"p{player}'s deck top: {error}";
@@ -2112,6 +2139,12 @@ public static class ReplayPlayer
             ? game.IdEntityDic[offer.Choices[0]].Card.Id : "?";
         found = offers.FirstOrDefault(offer => ReplayCapture.SameCard(CardOf(offer), want));
         if (found != null) return null;
+        // 从牌库里挑走的（DeckPick）：不换——效果读的是牌库内容，占位牌库喂不出过滤的候选，后面的选择
+        // 就开不出来。照旧报出去，重试的路上补种进牌库重做（TryRetry 的 plant）。
+        var deckPick = DeckPick(record, s);
+        if (deckPick.HasValue && ReplayCapture.SameCard(deckPick.Value.Card, want))
+            return $"pick {want} is not among the engine's offers [{string.Join(", ", offers.Select(CardOf))}]"
+                + " (the record draws it out of the deck; it is planted into the deck and this step is redone)";
         if (ReplayCapture.CardOf(want) == null)
             return $"pick {want} is not among the engine's offers [{string.Join(", ", offers.Select(CardOf))}]"
                 + " and the engine does not have this card";
