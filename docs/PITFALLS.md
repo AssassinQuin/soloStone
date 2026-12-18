@@ -153,6 +153,14 @@ these kinds.
   pinned it in the proof. *Rule:* a condition that names the source goes on `card.SourceTargetingPredicate`; the Titan section of
   `Controller.Options` applies it with the Titan as the source, as the hand-play section does, and lists no task for a target it refuses.
   *Check:* `TitanProof`, "AmanThul" and "Golganneth".
+- **A card joining a random pool shifts every proof that pins a random chain (2026-12-19).** A newly implemented card
+  (VAC_533 食物大战) entered Yogg's random-spell pool, the pick sequence shifted, and the titan proof's chain assertions
+  started failing — the card was correct, the proof's expectations were stale. The same card in a *recorded-then-replayed*
+  game changes the replay's final board order (a planted hand card lands where the old chain had a wisp), so a proof that
+  pins the full final state fails even though every step replayed cleanly. *Rule:* a proof that pins random-chain
+  composition or a post-chain final state asserts the *mechanism* (the chain fired, the plant happened, the counts follow)
+  instead of the exact board order; and when such a proof turns red on the day a card landed, read it as "the pool grew",
+  not as a regression.
 - **A number in a sub-agent's report is measured again before it is written down (2026-12-12, E12b review).** The report and the tracker
   said Aman'Thul's Legendary discover had the thinnest pool, "3 offers": 3 is the number of choices a discover shows. The pool by the
   task's own criteria (`Cards.RandomPool(game, PoolDestination.Hand, source).All` filtered to Legendary minions) is 493. The same file
