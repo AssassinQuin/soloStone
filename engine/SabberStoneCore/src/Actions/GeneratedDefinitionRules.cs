@@ -36,8 +36,10 @@ namespace SabberStoneCore.Actions
         /// <summary>
         /// Zilliax Deluxe 3000 as its two modules make it, wearing the collectible card's definition:
         /// "The two Modules will have their attack, health, cost, and all card text combined into one card" (Hearthstone Wiki).
+        /// Public so the replayer can assemble the real card for a record that names an assembled Zilliax
+        /// (the log names the art frame id; the module pair is fitted from the record's stats, sim/league).
         /// </summary>
-        internal static Card Deluxe(Card first, Card second) => Compose(Cards.FromId(DeckbuildingRules.Zilliax), first, second, 0);
+        public static Card Deluxe(Card first, Card second) => Compose(Cards.FromId(DeckbuildingRules.Zilliax), first, second, 0);
 
         // textBuilder: the client's text builder the composition carries, or 0 to keep the template's.
         private static Card Compose(Card template, Card dragon, Card undead, int textBuilder)

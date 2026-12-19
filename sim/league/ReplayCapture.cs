@@ -52,6 +52,9 @@ public static class ReplayCapture
     {
         if (string.IsNullOrEmpty(id)) return id;
         if (IsCoin(id)) return EngineCoinId;
+        // 真实对局里组装奇利亚斯的实体 id 是画法框（TOY_330t5..t12），引擎组装出来的那张穿的是 TOY_330
+        // 的定义（GeneratedDefinitionRules.Deluxe）：两边说的是同一张卡，比卡、找卡都按 TOY_330 认。
+        if (id == DeckbuildingRules.Zilliax || DeckbuildingRules.IsZilliaxArt(id)) return DeckbuildingRules.Zilliax;
         return Renamed.TryGetValue(id, out string other) && !InRegistry(id) ? other : id;
     }
 

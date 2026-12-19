@@ -205,6 +205,9 @@ def alias_rows(zh: dict, en: dict, known_tags: dict, known_text: dict, known_dbf
 
     base_power_dbf = {}                         # 基础英雄 id → 正主技能的 dbf(自带文件里 hero_power 标签的值)
     dbf_to_en = {c["dbfId"]: c for c in en.values()}
+    engine_by_dbf = {}                          # dbf → 引擎注册表里的卡 ID（自带定义文件反查；同 dbf 取先登记的）
+    for eid, d in known_dbf.items():
+        engine_by_dbf.setdefault(d, eid)
     for hero_id, tags in known_tags.items():
         if not re.fullmatch(r"HERO_\d\d", hero_id):
             continue
@@ -225,7 +228,7 @@ def alias_rows(zh: dict, en: dict, known_tags: dict, known_text: dict, known_dbf
             else:
                 rows.append({"id": c["id"], "dbf": c["dbfId"], "canonical": "GAME_005"})
     for c in en.values():
-        if c.get("set") != "HERO_SKINS":
+        if c.get("set") != "HERO_SKINS" and c.get("type") != "HERO_POWER":
             continue
         if c.get("type") == "HERO":
             base = bases.get(c.get("cardClass"))
@@ -241,11 +244,33 @@ def alias_rows(zh: dict, en: dict, known_tags: dict, known_text: dict, known_dbf
             hero_id = bases.get(c.get("cardClass"))
             asset = base_power_dbf.get(hero_id)
             table_id = dbf_to_en.get(asset, {}).get("id") if asset is not None else None
+            canonical_text = en[table_id].get("text") if table_id in en else known_text.get(table_id, "")
+            if c.get("set") != "HERO_SKINS":
+                # 皮肤集之外的两类归一（2026-12-19 重演库的探针报出的三张，2026-12-19 补）：
+                # - 卡表给基础技能新起的正名 id（HERO_04bp/HERO_09bp，LEGACY 系）：引擎注册表同一个 dbf
+                #   挂的还是老卡（CS2_101/CS1h_001），别名发 canonicalDbf 让引擎按 dbf 解析到正主。
+                #   门：引擎按这个 dbf 反查得到的另一张卡，Type/Cost 与卡表行一致（dbf 是身份、费用防串）。
+                # - 别的系列里与正主文本、费用一致的纯画法变体（CS2_102_H3）：照皮肤技能同一条文本门，
+                #   再加费用一致。文本或费用不同的照旧是自己的卡（功能变体不归一），不进放弃清单——
+                #   这一支是兜底归一，不是皮肤清单。
+                if asset is None or table_id is None:
+                    continue
+                engine_id = engine_by_dbf.get(asset)
+                engine_row = known_tags.get(engine_id, {}) if engine_id is not None else {}
+                if c["id"] == table_id:
+                    if (engine_id is not None and engine_id != c["id"]
+                            and engine_row.get(TAG["type"]) == 10        # CardType.HERO_POWER
+                            and engine_row.get(TAG["cost"]) == c.get("cost")):
+                        rows.append({"id": c["id"], "dbf": c["dbfId"], "canonical": table_id, "canonicalDbf": asset})
+                elif (c.get("cost") == en[table_id].get("cost") and same_text(c.get("text"), canonical_text)
+                        and c["id"] in zh and zh[c["id"]]["dbfId"] == c["dbfId"]):
+                    rows.append({"id": c["id"], "dbf": c["dbfId"], "canonical": table_id, "canonicalDbf": asset})
+                continue
             if asset is None:
                 left.append(f"{c['id']}: 职业没有已知的基础技能")
             elif c["id"] == table_id:
                 pass                                    # 卡表名下正主自己, 不是别名
-            elif not same_text(c.get("text"), (en[table_id].get("text") if table_id in en else known_text.get(table_id, ""))):
+            elif not same_text(c.get("text"), canonical_text):
                 left.append(f"{c['id']}: 文本与正主技能不同, 是功能变体")
             else:
                 z = zh.get(c["id"])

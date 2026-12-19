@@ -235,6 +235,17 @@ namespace SabberStoneCore.Model.Zones
 						entity.IsExhausted = true;
 				}
 			}
+			else if (!(entity.IsDormant && Actions.DormantRules.HasState(entity)))
+			{
+				// 对手回合召唤进场的随从同样召唤失调（零售：本轮不能攻击，它的主人下回合开始时醒来；
+				// 2026-12-19 的重演库 game-2026_12_16_19_43_12-26 第 10 步、game-2026_12_14_22_03_28-03
+				// 第 39 步：食物大战派到对面的主菜、肮脏的老鼠拽出来的恐龙统领，实机日志里都是失调的）。
+				// 冲锋照旧进场即醒；突进的「只许打随从」只限进场的那一个回合——对手回合里本来就打不了，
+				// 不记 AttackableByRush（记了会被带进它主人自己的回合）。带 ACTIVATABLE_MINION 关键字的
+				// （Actions/ActivatableRules）照实机即醒（同形状的老鼠对照，证据见那条的注释）。
+				if (!entity.HasCharge && !Actions.ActivatableRules.Is(entity.Card))
+					entity.IsExhausted = true;
+			}
 
 			entity.OrderOfPlay = Game.NextOop;
             if (Actions.QuestRules.IsRift(entity)) entity.IsExhausted = false;

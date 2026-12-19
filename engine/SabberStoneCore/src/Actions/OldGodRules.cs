@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.CardSets.Client.Sets;
 using SabberStoneCore.Enums;
@@ -23,6 +24,14 @@ namespace SabberStoneCore.Actions
         internal static int DeathrattleSummons(Controller owner) => owner[DeathrattleSummonDelta] +
             owner.Game.HistoryFacts.Query.Summons().Count(f => f.ControllerId == owner.Id && f.Definition.ReadDefinition().Deathrattle);
         public static OfflinePoolFilter Pool => OfflinePoolFilter.Random(type: CardType.MINION, keyword: (GameTag)4754);
+        // 古神本体的清单只有这一份（哪四只是古神是这里的知识，Catalog 的键）；别处要全体本体从 Bodies 取，
+        // 不许再抄一份（2026-12-19 的规范评审：CthunRules.CancelAbilities 里平铺的第二份删掉）。
+        public static readonly string[] Bodies = { "BE_009", "BE_013", "BE_017", "BE_784" };
+        // 哪只古神的技能在四技能全触发后翻倍是卡自己的声明（克苏恩，帝国之眼的文本「本随从的技能翻四倍」）：
+        // 卡文件里 DeclareQuadruples，规则按 ID 认（实体的定义是登记实例的同 ID 克隆，声明表按引用收不住，
+        // 见 Actions/ActivatableRules 的注）。
+        private static readonly HashSet<string> Quadruplers = new HashSet<string>();
+        public static void DeclareQuadruples(Card card) => Quadruplers.Add(card.Id);
         public static string[] Catalog(string id) => id switch {
             "BE_009" => new[] { "BE_009t1", "BE_009t2", "BE_009t3", "BE_009t4" },
             "BE_013" => new[] { "BE_013t1", "BE_013t2", "BE_013t6", "BE_013t4" },
@@ -68,7 +77,7 @@ namespace SabberStoneCore.Actions
                     var body = (Minion)s; var ability = stack.Playables.Last();
                     stack.Number1 = Array.IndexOf(Catalog(s.Card.Id),ability.Card.Id);
                     stack.Number2 = ability.Id;
-                    stack.Number3 = s.Card.Id == "BE_013" && CthunRules.Progress(c) == 15 ? 3 : 1;
+                    stack.Number3 = Quadruplers.Contains(s.Card.Id) && CthunRules.Progress(c) == 15 ? 3 : 1;
                     s[Used] |= 1 << stack.Number1;
                     if (s[FreeTurn] == g.Turn + 1) body.NumAttacksThisTurn++;
                     else s[FreeTurn] = g.Turn + 1;

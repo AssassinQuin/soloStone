@@ -23,6 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card) {
             _ = Abilities;
             card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ConsumesHistory = true;
+            ActivatableRules.Declare(card);   // ACTIVATABLE_MINION：对手回合被召唤进场也即醒（Actions/ActivatableRules 的证据注）
             card.Power = new Power { Aura = new AdaptiveCostEffect(s => OldGodRules.DeathrattleSummons(s.Controller)) };
         }
         internal static readonly SuspendableTask Abilities = OldGodRules.Recipe("engine/old-god/nzoth/v1",

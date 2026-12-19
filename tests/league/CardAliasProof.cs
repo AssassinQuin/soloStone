@@ -88,9 +88,10 @@ internal static class CardAliasProof
 
     private static void LeftOutStaysOut()
     {
-        // 奇利亚斯的画框折叠是模拟器侧的活(ReplayCapture.Cosmetic → TOY_330t5): TOY_330t5 自己是注册表里的
-        // 白板卡, 没进表的画框(如 TOY_330t9)在引擎里照旧没有。
-        Check(Cards.FromId("TOY_330t9") == null,
+        // 奇利亚斯的画框折叠是模拟器侧的活(ReplayCapture.Cosmetic → TOY_330t5): 2026-12-19 起八个画法框
+        // TOY_330t5..t12 都进了 tokens.txt（真实对局里组装体的实体 id 就是画法框，重演器按记录拟合模块对）。
+        // 没进表的框（卡表里有行、引擎的 ZilliaxArt 集不认的 TOY_330t26）在引擎里照旧没有。
+        Check(Cards.FromId("TOY_330t26") == null,
             "a cosmetic frame that is not in the alias table still resolves to nothing");
         var jail = Cards.FromId("JAIL_504t");
         Check(jail != null && !ReferenceEquals(jail, Cards.FromId("GAME_005")),

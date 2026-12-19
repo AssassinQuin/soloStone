@@ -1502,6 +1502,14 @@ under `private/replay-store` is local and never committed.
 
 - **吻合率 parity 的两边要打它们标的**：`RecordingPolicy` 打的是内层策略的那一手、写的是 label 函数标的答案——贪心内层配「取第一项」的 label 函数，两个文件是两局不同的棋，标签从第一次分歧起就合法地不一样。对拍就把「标的」做成打的（label-as-policy，proof 的 `FirstPolicy`），一局同时出记录和直接样本。
 
+- **引擎实体持有的定义实例不一定是登记实例。** `Entity.FromCard` 过 `MatchDefinitions.Resolve`（联赛的校正卡换校正克隆、经典模式换作用域卡），实体的 `Card` 是同 ID 的另一份——按引用收声明（`HashSet<Card>`）永远不中。*Rule:* 卡牌声明类机制（`ActivatableRules.Declare`、`CthunRules.DeclareDiscountHolder` 这类）的声明表按卡牌 ID 存；定义级标签（`card.Tags[...]`）随克隆走，可以用。2026-12-19 的 `summon-sickness` 证明红在一处 `Is(registry)=True, Is(entity)=False` 就是它。
+
+- **注册表一动，两只 fixture ONNX 的词表一起红。** `tiny-evaluator.onnx`/`tiny-policy.onnx` 的元数据词表是装载时对出来的；别名并卡、注册表增删都让 `league-evaluator`/`league-neural-policy`/`league-search`/`game-log`/`league-advise` 五条 proof 一起红（2026-12-19 别名 +25 后）。*Rule:* `sim --dump-vocab <前缀>`，再 `python tools/league/train/fixture.py tests/league-tools/data/<哪只>.onnx --card-vocab <前缀>-cards.txt --arch-vocab <前缀>-archs.txt`（训练 venv 里有 onnx），两个 fixture 都重造。
+
+- **引擎召唤语义的修正会翻转「召唤后即打」的老断言。** BoardZone.Add 给对手回合的召唤记召唤失调（2026-12-19）后，titan 证明里「刚召唤的对手泰坦被强制攻击」的 `!IsExhausted` 断言前置态变了——动作预算还在（`NumAttacksThisTurn==0`），失调本身就是零售真值。*Rule:* 这类红先问断言的前置态是不是被引擎修复改对了，改断言、不回退修复。
+
+- **调试打印别随提交走。** 9837f6f 带进了两行 `compare-debug`/`board-debug` 的 Console.WriteLine，一次全库重演的输出多了十几万行噪声（2026-12-19 清掉）。*Rule:* 提交前 grep 自己 diff 里的 Console.WriteLine，报告行（`replay:`、`ort:` 这类）除外。
+
 ## The MCP tools that save tokens here
 
 - The ctx MCP first, in JavaScript only: `mcp__context-compress__execute` with `cwd` set, `intent` for long output, then

@@ -1,4 +1,5 @@
 using SabberStoneCore.Actions;
+using SabberStoneCore.Enchants;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -235,6 +236,9 @@ public static class ReplayPlayer
         internal bool Inferred;            // 有记录里没记下的抽牌，是从第一步之前的手牌里推出来的
         internal List<string> Keep = new();
         internal List<string> Top = new();
+        // 照手牌重推时留牌占的手牌位置（1 起，硬币不在内）。开局手里有同名的两份时，MatchKeepTask 按它挑
+        // 留下的是哪一份——实体号的次序和发牌次序相反，按数量挑会挑错副本（2026-12-16 的 -29）。
+        internal List<int> KeepSlots = new();
     }
 
     // 引擎的换牌：每换掉一张，先从牌库顶抽一张补上（补上的牌占被换那张的手牌位置），再把换掉的牌洗回牌库的
@@ -377,12 +381,13 @@ public static class ReplayPlayer
     {
         plan.Keep.Clear();
         plan.Top.Clear();
+        plan.KeepSlots.Clear();
         plan.Inferred = false;
         var left = Multiset(hand.Where(id => id != null && !ReplayCapture.IsCoin(id)));
         for (int i = 0; i < opening.Count && i < hand.Count; i++)
         {
             if (ReplayCapture.IsCoin(opening[i])) continue;
-            if (ReplayCapture.SameCard(hand[i], opening[i])) plan.Keep.Add(opening[i]);
+            if (ReplayCapture.SameCard(hand[i], opening[i])) { plan.Keep.Add(opening[i]); plan.KeepSlots.Add(i + 1); }
             else plan.Top.Add(hand[i]);
         }
         if (player == firstPlayer)
@@ -432,7 +437,7 @@ public static class ReplayPlayer
             if (error != null) return $"cannot replay mulligan of p{plan.Player}: {error}";
             ChooseTask chosen = plan.NoRecord
                 ? offers.OrderByDescending(t => t.Choices.Count).First()   // 没有记录 = 全留
-                : MatchKeepTask(game, offers, plan.Keep);
+                : MatchKeepTask(game, offers, plan.Keep, plan.KeepSlots);
             if (chosen == null)
                 return $"cannot replay mulligan of p{plan.Player}: keep [{string.Join(", ", plan.Keep)}] is not among the engine's keep choices";
             // 采样钩子：只取记录里真有的换牌决定（NoRecord 是默认全留，不是负责人做过的决定）。
@@ -442,16 +447,33 @@ public static class ReplayPlayer
         return null;
     }
 
-    private static ChooseTask MatchKeepTask(Game game, List<ChooseTask> offers, List<string> keep)
+    private static ChooseTask MatchKeepTask(Game game, List<ChooseTask> offers, List<string> keep, List<int> keepSlots)
     {
         string Sort(List<string> ids) => ids == null ? "" : string.Join("|", ids
             .Where(id => !ReplayCapture.IsCoin(id))
             .OrderBy(id => id, StringComparer.Ordinal));
         string wanted = Sort(keep);
+        var matching = offers.Where(task => Sort(task.Choices.Select(id => game.IdEntityDic[id].Card.Id).ToList()) == wanted)
+            .ToList();
+        if (matching.Count > 1 && keepSlots != null && keepSlots.Count > 0)
+        {
+            // 同一批非硬币留牌对上好几个选项（开局手里有同名的两份）：真实对局留的是记录那些手牌位置上的
+            // 实体。Game 建开局时把牌表倒过来建实体（Model/Game.cs），实体号的次序和发牌次序相反——按数量
+            // 挑会挑错副本，换掉的格子就错（2026-12-16 的 game-2026_12_16_19_43_12-29：留第 1 格的
+            // VAC_460、换第 4 格，按数量挑成了留第 4 格）。留下的实体正好占着记录那些手牌位置的优先；
+            // 没有正好对上的（位置推不出）照旧按数量挑。
+            bool PositionsMatch(ChooseTask task) => task.Choices
+                .Select(id => game.IdEntityDic[id])
+                .Where(e => e.Zone?.Type == Zone.HAND && !ReplayCapture.IsCoin(e.Card.Id))
+                .Select(e => e.ZonePosition + 1)
+                .OrderBy(p => p)
+                .SequenceEqual(keepSlots.OrderBy(p => p));
+            var positioned = matching.Where(PositionsMatch).ToList();
+            if (positioned.Count > 0) return positioned.OrderByDescending(task => task.Choices.Count).First();
+        }
         // 硬币不进记录的留牌清单（记录方剥掉它）：同一批非硬币留牌对上「带硬币」和「不带」两个选项，
         // 两个走出来的局面一样，采样的留牌掩码不一样——取带硬币的那个大的（和上面 NoRecord 全留一个倾向）。
-        return offers.Where(task => Sort(task.Choices.Select(id => game.IdEntityDic[id].Card.Id).ToList()) == wanted)
-            .OrderByDescending(task => task.Choices.Count).FirstOrDefault();
+        return matching.OrderByDescending(task => task.Choices.Count).FirstOrDefault();
     }
 
     // 开局的隐藏信息照日志生成的记录第一步之前的状态定。记录里没有牌表：对手的牌库全是填充卡，本地玩家没揭晓过的
@@ -515,40 +537,51 @@ public static class ReplayPlayer
             }
             Game retry;
             bool arrived = false;
-            AlignLocalHand(game, record, s, report);
-            SettleCounts(game, record, s, report);   // 数目跟记录走（B）：先把手牌/牌库贴回记录，再比可见状态
-            var bridged = CompareBefore(game, record, s, report, out var diffs);
-            if (bridged != null) game = bridged;
-            if (diffs.Count != 0)
+            // 地点的那一段（只限日志记录）：动作步结算到一半（引擎的冷却已挂上、选择还开着），记录里
+            // 「选择」那一步的状态是块开着那一刻拍的（冷却还没写进状态）：照它比必然对不上（Chamber of
+            // Viscidus 那几局，2026-12-18 诊断 a 的第 7 条）。这一步之前不比，延迟到选择答完的下一段状态
+            // 再比——记录在那里的状态和引擎结算完的状态是同一刻的。引擎自己的记录不跳：它的选择步状态
+            // 就是结算拍的，跳了反而把该重试的一步放过（league-replay 的 seed 101 就是这么红的）。
+            bool deferredChoice = !IsEngineRecord(record) && step.Kind == "choice" && HasPendingChoice(game);
+            if (!deferredChoice)
             {
-                // 这一步之前的状态是上一步执行出来的：上一步里有记录罩不住的随机（随机目标、随机弃牌、抽样本）。
-                // 回到上一步之前，换一条随机数流把这一步重做一遍。
-                if ((retry = TryRetry(record, report, snapshots, s - 1, s, null, onDecision)) != null) { report.RedoneSteps++; game = retry; continue; }
-                // 随机救不了：上一步之后要是有牌自己从牌库里出来了（记录里没有牌表），补种进牌库再重做。
-                if ((retry = TryDeckOuts(game, record, report, snapshots, s, onDecision)) != null) { report.RedoneSteps++; game = retry; continue; }
-                // 烧随机数也撞不中（池大了以后一个候选的命中率太低）：随机召唤抽中了别的候选，把新到的
-                // 随从按记录强制成记录里那张（TryForcedSummon），此后照常比。
-                if ((retry = TryForcedSummon(record, report, snapshots, s, onDecision)) != null) { report.RedoneSteps++; game = retry; continue; }
-                if (!continueOnMismatch)
+                AlignLocalHand(game, record, s, report);
+                SettleCounts(game, record, s, report);   // 数目跟记录走（B）：先把手牌/牌库贴回记录，再比可见状态
+                var bridged = CompareBefore(game, record, s, report, out var diffs);
+                if (bridged != null) game = bridged;
+                if (diffs.Count != 0)
                 {
-                    Fail(report, s, step.Turn, diffs);
-                    return;
+                    // 上一步里答过一次记录没有答案的选择（感知宝珠那类）：换一项答再走一遍，最便宜的救法。
+                    if ((retry = TryAlternateAnswer(record, report, snapshots, s, onDecision)) != null) { report.RedoneSteps++; game = retry; continue; }
+                    // 这一步之前的状态是上一步执行出来的：上一步里有记录罩不住的随机（随机目标、随机弃牌、抽样本）。
+                    // 回到上一步之前，换一条随机数流把这一步重做一遍。
+                    if ((retry = TryRetry(record, report, snapshots, s - 1, s, null, onDecision)) != null) { report.RedoneSteps++; game = retry; continue; }
+                    // 随机救不了：上一步之后要是有牌自己从牌库里出来了（记录里没有牌表），补种进牌库再重做。
+                    if ((retry = TryDeckOuts(game, record, report, snapshots, s, onDecision)) != null) { report.RedoneSteps++; game = retry; continue; }
+                    // 烧随机数也撞不中（池大了以后一个候选的命中率太低）：随机召唤抽中了别的候选，把新到的
+                    // 随从按记录强制成记录里那张（TryForcedSummon），此后照常比。
+                    if ((retry = TryForcedSummon(record, report, snapshots, s, onDecision)) != null) { report.RedoneSteps++; game = retry; continue; }
+                    if (!continueOnMismatch)
+                    {
+                        Fail(report, s, step.Turn, diffs);
+                        return;
+                    }
+                    // 接着比：这一处记下来，照记录把引擎的可见状态整个校正过来（Resync），下一步从记录里的状态出发：
+                    // 后面再对不上就是那一步自己的事。回合数追不上的这一步做不了，照做不了记。
+                    string line = MismatchLine(record, s, diffs);
+                    Resync(game, step.State, record, report, s > 0 ? record.Steps[s - 1] : null);
+                    bool inTurn = game.Turn == step.State.Turn;
+                    if (!inTurn) line += $" — step not replayed: the engine could not get to turn {step.State.Turn}";
+                    report.Mismatches.Add(line);
+                    NoteFirst(report, s, step.Turn);
+                    if (!inTurn) continue;
+                    IgnoreLeftovers(game, step.State, record, report, number);
                 }
-                // 接着比：这一处记下来，照记录把引擎的可见状态整个校正过来（Resync），下一步从记录里的状态出发：
-                // 后面再对不上就是那一步自己的事。回合数追不上的这一步做不了，照做不了记。
-                string line = MismatchLine(record, s, diffs);
-                Resync(game, step.State, record, report, s > 0 ? record.Steps[s - 1] : null);
-                bool inTurn = game.Turn == step.State.Turn;
-                if (!inTurn) line += $" — step not replayed: the engine could not get to turn {step.State.Turn}";
-                report.Mismatches.Add(line);
-                NoteFirst(report, s, step.Turn);
-                if (!inTurn) continue;
-                IgnoreLeftovers(game, step.State, record, report, number);
-            }
-            else
-            {
-                arrived = true;
-                report.StepsClean++;
+                else
+                {
+                    arrived = true;
+                    report.StepsClean++;
+                }
             }
             report.StepsCompared = s + 1;
             if (verbose)
@@ -613,6 +646,10 @@ public static class ReplayPlayer
                 }
                 continue;
             }
+            // 这一步走通了：替身发现的选择要是把点名的牌落在了棋盘上（选项实体被召唤吃掉的那一类），
+            // 趁下一步比较之前按可见结果采用（AdoptPickOutcome）。
+            if (report != null)
+                AdoptPickOutcome(game, record, s, report);
         }
 
         // 一步都没有的记录（对局在第一步之前就结束了，对方投了）：没有「最后一步」可对齐，直接比 final
@@ -1140,6 +1177,46 @@ public static class ReplayPlayer
         return null;
     }
 
+    // 记录里没有答案的挂起选择（对手回合开始的「感知宝珠」SCH_259 那类：选择是私有的，日志里没有
+    // CHOICE 块，记录就没有这一步），重演照第一项答（「留住牌」），真实对局答的是别的项——下一步
+    // 之前武器耐久就对不上（诊断 b 的 game-2026_12_14_19_14_53-17）。把上一步重走一遍，无记录答案的
+    // 选择照第 alt+1 项答（ExecuteStep 的 altAnswer），这一步之前能对上就收。只有日志记录走
+    // （引擎记录的每个选择记录里都有答案）；至多五遍试走，比随机重试便宜，排在梯子最前面。
+    private static Game TryAlternateAnswer(ReplayRecord record, ReplayReport report, List<Snapshot> snapshots,
+        int failedStep, Action<ReplayDecision> onDecision = null)
+    {
+        if (IsEngineRecord(record) || failedStep <= 0) return null;
+        var snapshot = snapshots.FirstOrDefault(snap => snap.StepIndex == failedStep - 1);
+        if (snapshot == null) return null;
+        // alt 上限 4：克苏恩之眼那类四选（BE_013t1..t5 里 t5 在第 5 项）也盖得住，五遍试走封顶。
+        for (int alt = 1; alt <= 4; alt++)
+        {
+            Game clone = snapshot.Game.CloneExact();
+            if (!ReplayOneOnClone(clone, record, failedStep - 1, null, alt)) continue;
+            // 选择要是那一步末尾还挂着（开在回合滚动里），照 alt 答掉再比。
+            bool answered = true;
+            for (int i = 0; i < 4 && HasPendingChoice(clone); i++)
+            {
+                var legal = Runner.Legal(clone).OfType<ChooseTask>().ToList();
+                var offer = legal.Count > alt ? legal[alt] : legal.FirstOrDefault();
+                if (offer == null || !Runner.Act(clone, offer)) { answered = false; break; }
+            }
+            if (!answered) continue;
+            var taken = new List<Snapshot> { new Snapshot { StepIndex = failedStep - 1, Game = snapshot.Game.CloneExact() } };
+            // 这一遍试走的决定先收着，采纳了才发采样钩子（和 TryRetry 同一规矩）。
+            var walked = new List<ReplayDecision>();
+            if (!ReplayOneOnClone(clone, record, failedStep, walked, alt)) continue;
+            snapshots.RemoveAll(snap => snap.StepIndex >= failedStep - 1);
+            snapshots.AddRange(taken);
+            report.StepsCompared = report.StepsMatched = failedStep + 1;
+            report.Retries.Add($"step {failedStep + 1}: matched on retry (a choice the record has no answer for was answered"
+                + $" with option {alt + 1})");
+            if (onDecision != null) foreach (var decision in walked) onDecision(decision);
+            return clone;
+        }
+        return null;
+    }
+
     // 随机召唤的烧随机数搜索撞不中大池：记录与重演同一副卡表，记录里被召出的那张必然在池里，只是
     // 64 次烧加 65 次重播种的样本量在几百张的池里碰不到它（2026-12-15，恩佐斯批次 25 张可收集卡进池后
     // league-replay 的 seed 103 第 81 步就是这一类）。走强制：把上一步执行出来，对「上一步之前不在场上、
@@ -1288,13 +1365,13 @@ public static class ReplayPlayer
 
     // 在克隆上把一步完整走一遍（比状态、摆牌库、执行）。克隆上不写报告，行不行只看结果。
     // sample 非空时这一步的决定收进它（TryRetry 的试走：采纳与否定了才知道，先收后发）。
-    private static bool ReplayOneOnClone(Game clone, ReplayRecord record, int s, List<ReplayDecision> sample = null)
+    private static bool ReplayOneOnClone(Game clone, ReplayRecord record, int s, List<ReplayDecision> sample = null, int altAnswer = 0)
     {
         clone = CompareBefore(clone, record, s, null, out var diffs) ?? clone;
         // 试走收下的决定把局面当场克隆住：这一遍试走还会在同一局上接着走后面的步，钩子（整遍走成功才发）
         // 发的时候原局早已不在决定点上了，观察必须取收下那一刻的局面。
         Action<ReplayDecision> collect = sample == null ? null : point => sample.Add(point with { Game = clone.CloneExact() });
-        return diffs.Count == 0 && ExecuteStep(clone, record, s, null, collect) == null;
+        return diffs.Count == 0 && ExecuteStep(clone, record, s, null, collect, altAnswer) == null;
     }
 
     private static bool HasPendingChoice(Game game) =>
@@ -1402,13 +1479,17 @@ public static class ReplayPlayer
         diffs = CompareState(game, record.Steps[s].State, record.LocalPlayer, report, log);
         if (diffs.Count == 0) return null;
         Game trial = BridgeHiddenTrade(game, record, s, diffs);
-        if (trial == null) return null;
-        var after = CompareState(trial, record.Steps[s].State, record.LocalPlayer, report, log);
-        if (after.Count != 0) return null;
-        report?.Notes.Add($"step {s + 1}: p{3 - record.LocalPlayer} spent 1 mana on a trade before this step (a trade is a DECK_ACTION"
-            + " block in the log and leaves no step); replayed as a trade of an unrevealed card");
-        diffs = after;
-        return trial;
+        if (trial != null)
+        {
+            var after = CompareState(trial, record.Steps[s].State, record.LocalPlayer, report, log);
+            if (after.Count != 0) return null;
+            report?.Notes.Add($"step {s + 1}: p{3 - record.LocalPlayer} spent 1 mana on a trade before this step (a trade is a DECK_ACTION"
+                + " block in the log and leaves no step); replayed as a trade of an unrevealed card");
+            diffs = after;
+            return trial;
+        }
+        if (AdoptHiddenPrice(game, record, s, diffs, report)) diffs.Clear();
+        return null;
     }
 
     // 对手的交易（可交易：花 1 法力把这张手牌放回牌库、抽一张）在日志里是 DECK_ACTION 块，不成步。记录里没有
@@ -1479,6 +1560,54 @@ public static class ReplayPlayer
         return trial;
     }
 
+    // 日志记录里的含蓄价格：上一步是某玩家的一次出牌，这一步之前出的差异只有法力（上限、剩余），
+    // 记录里的数才是真实对局的——减费/加价/法力上限效果的落点在重演看不见的手牌里（发现降费那类），
+    // AlignHandCosts 贴不到它，出完这一手法力就少了一截。把法力照记录贴上（记一笔），这一步照常走。
+    // 只贴日志记录（引擎记录确定性重演，法力差是真差异）。方向收窄：剩余法力只贴「引擎付多了」——
+    // 引擎付少了可能是自己漏了一笔加价（强力裁决 CAP_404 那类真 bug），要它继续大声报；
+    // 上限只贴「记录更高」。别的差异混进来就不贴（那一步另有别的事，法力贴了也走不到一起）。
+    private static bool AdoptHiddenPrice(Game game, ReplayRecord record, int s, List<string> diffs, ReplayReport report)
+    {
+        if (IsEngineRecord(record) || s == 0 || diffs.Count == 0) return false;
+        var last = record.Steps[s - 1];
+        if ((last.Kind != "block" && last.Kind != "option") || last.Block != "PLAY") return false;
+        bool adopted = false;
+        foreach (string diff in diffs)
+        {
+            // 差异项只许是 pX.mana / pX.mana_left 两种；上一步是 pX 打的才贴 pX 的。
+            var match = Regex.Match(diff,
+                @"^p(\d)\.(mana|mana_left) engine (\d+) vs record (\d+)$");
+            if (!match.Success) return false;
+            int who = int.Parse(match.Groups[1].Value);
+            if (who != last.Actor) return false;
+            string field = match.Groups[2].Value;
+            int engine = int.Parse(match.Groups[3].Value), recorded = int.Parse(match.Groups[4].Value);
+            if (field == "mana_left" && engine >= recorded) return false;   // 引擎付得不多：不贴
+            if (field == "mana" && engine >= recorded) return false;        // 上限只贴记录更高的
+            adopted = true;
+        }
+        if (!adopted) return false;
+        foreach (int p in new[] { 1, 2 })
+        {
+            var want = record.Steps[s].State?.Player(p);
+            if (want == null) continue;
+            var player = Player(game, p);
+            if (player == null) continue;
+            int hadMana = player.BaseMana + player.TemporaryMana;
+            int hadLeft = player.RemainingMana;
+            if (hadMana != want.Mana || hadLeft != want.ManaLeft)
+            {
+                player[GameTag.TEMP_RESOURCES] = 0;
+                player[GameTag.RESOURCES] = want.Mana;
+                player[GameTag.RESOURCES_USED] = Math.Max(0, want.Mana - want.ManaLeft);
+                NoteOnce(report, $"price p{p}@{s}", $"step {s + 1}: p{p}'s mana set from {hadMana}/{hadLeft} to"
+                    + $" the record's {want.Mana}/{want.ManaLeft} after p{last.Actor} played {last.Source?.Card ?? "-"}"
+                    + " (the price came from an effect the replay cannot see)");
+            }
+        }
+        return true;
+    }
+
     private static Card _tradeableCard;
 
     // 任意一张引擎实现了的可交易的卡（补做对手的交易时用它）：按卡牌 ID 排序取第一张，每次是同一张。
@@ -1496,7 +1625,8 @@ public static class ReplayPlayer
 
     // 执行一步（状态已经比过、快照已经拍过）：摆牌库、补手牌、找到合法的决定、执行、答这一步里带着的选择。
     // 返回 null 表示走通了；report 为 null 时不记发现。
-    private static string ExecuteStep(Game game, ReplayRecord record, int s, ReplayReport report, Action<ReplayDecision> onDecision)
+    private static string ExecuteStep(Game game, ReplayRecord record, int s, ReplayReport report, Action<ReplayDecision> onDecision,
+        int altAnswer = 0)
     {
         var step = record.Steps[s];
         int number = s + 1;
@@ -1569,7 +1699,9 @@ public static class ReplayPlayer
                     ChooseTask chosen;
                     if (want == null)
                     {
-                        chosen = offers[0];
+                        // altAnswer：TryAlternateAnswer 的换答重试。记录没有这一下的答案（对手的私有选择，
+                        // 感知宝珠那类），默认照第一项答；真实对局答的是别的项——重试路上换一项再走。
+                        chosen = offers[Math.Min(altAnswer, offers.Count - 1)];
                     }
                     else
                     {
@@ -1652,15 +1784,16 @@ public static class ReplayPlayer
             if (a.Mana != e.Mana) diffs.Add($"{x}.mana engine {a.Mana} vs record {e.Mana}");
             if (a.ManaLeft != e.ManaLeft) diffs.Add($"{x}.mana_left engine {a.ManaLeft} vs record {e.ManaLeft}");
             CompareHero(x, a.Hero, e.Hero, diffs, skipHiddenStart);
-            CompareBoard(x, a, e, diffs);
+            // 日志记录里隐藏玩家的 EXHAUSTED 不可靠：客户端只在标签变化时写它，没写过的格子记录里是
+            // False 缺省（2026-12-19 诊断的 game-2026_12_08_18_56_32-13 第 41 步：当回合召唤的随从记录里
+            // 是醒着的）。隐藏玩家不比疲劳；本地的照比（本地日志带）。引擎记录两边都照比。
+            CompareBoard(x, a, e, diffs, logRecord && p != localPlayer);
             CompareHand(x, a, e, p == localPlayer, diffs, report, logRecord);
             if (!skipHiddenStart && a.Deck != e.Deck) diffs.Add($"{x}.deck engine {a.Deck} vs record {e.Deck}");
             if (a.Secrets != e.Secrets) diffs.Add($"{x}.secrets engine {a.Secrets} vs record {e.Secrets}");
             if (a.Power != null && e.Power != null && a.Power.Used != e.Power.Used)
                 diffs.Add($"{x}.power.used engine {a.Power.Used} vs record {e.Power.Used}");
             Weapon weapon = Player(game, p).Hero.Weapon;
-            if (x == "p2" && e.Board != null && e.Board.Count > 1 && e.Board[1].Card != null && a.Board != null && a.Board.Count > 1)
-                Console.WriteLine($"  compare-debug: expected.Board[1]={e.Board[1].Card}, expectedHash={e.GetHashCode()}");
             CompareWeapon(x, a.Weapon, e.Weapon, weapon == null ? 0 : weapon[GameTag.DURABILITY] - weapon.Durability, logRecord, report, diffs);
         }
         // 接着比时补不上、已经记过一笔的那几项（Ignored）不再比。
@@ -1681,7 +1814,7 @@ public static class ReplayPlayer
         if (a.Immune != e.Immune) diffs.Add($"{x}.hero.immune engine {a.Immune} vs record {e.Immune}");
     }
 
-    private static void CompareBoard(string x, PlayerState a, PlayerState e, List<string> diffs)
+    private static void CompareBoard(string x, PlayerState a, PlayerState e, List<string> diffs, bool skipExhausted = false)
     {
         var engineBoard = a.Board ?? new List<MinionState>();
         var recordBoard = e.Board ?? new List<MinionState>();
@@ -1695,7 +1828,6 @@ public static class ReplayPlayer
             string f = $"{x}.board[{i + 1}]";
             if (!ReplayCapture.SameCard(m.Card, r.Card))
             {
-                if (x == "p2") Console.WriteLine($"  board-debug: {f} engine={m.Card} record={r.Card}, expectedHash={e.GetHashCode()}, engCount={engineBoard.Count}, recCount={recordBoard.Count}");
                 diffs.Add($"{f}.card engine {m.Card} vs record {r.Card}");
             }
             if (m.Kind != r.Kind) diffs.Add($"{f}.kind engine {m.Kind} vs record {r.Kind}");
@@ -1708,7 +1840,8 @@ public static class ReplayPlayer
             Flag(f, "frozen", m.Frozen, r.Frozen, diffs);
             Flag(f, "silenced", m.Silenced, r.Silenced, diffs);
             Flag(f, "immune", m.Immune, r.Immune, diffs);
-            Flag(f, "exhausted", m.Exhausted, r.Exhausted, diffs);
+            if (!skipExhausted)
+                Flag(f, "exhausted", m.Exhausted, r.Exhausted, diffs);
             Flag(f, "reborn", m.Reborn, r.Reborn, diffs);
             Flag(f, "windfury", m.Windfury, r.Windfury, diffs);
         }
@@ -2022,37 +2155,92 @@ public static class ReplayPlayer
         int index = victim.ZonePosition;
         actor.HandZone.Remove(victim);
         actor.SetasideZone.Add(victim);
-        var created = Entity.FromCard(actor, card);
-        // 折回的奇利亚斯画框：模块数值不在 ID 里（卡表的组装框架是 0/0 占位），记录的出场状态才有——把记录里
-        // 这只的攻血（和嘲讽）在进手时就写上（AV_130 同一条路：手牌标签随进场带入），0/0 框架才不会当场死。
+        // 记录点名奇利亚斯画框（组装体的实体 id 就是画法框，比卡时按 TOY_330 认，ReplayCapture.EngineId）：
+        // 从记录的攻血（和嘲讽）拟合模块对，走引擎自己的合成装上真正的组装卡——Pylon 的「其他随从 +1 攻击」
+        // 光环、Ticking 的按随从降费这些异能跟着模块一起回来（卡表的画框行是 0/0 占位，数值全在实体标签里，
+        // 2026-12-19 的 game-2026_12_14_22_03_28-01 就是它）。拟合不中（状态没出现、八模块两两都齐不上的）
+        // 照旧落画框架、把攻血写上——那一版残余的差异由状态对齐和法力采纳兜着。
+        Card build = card;
+        MinionState zilliax = null;
         if (DeckbuildingRules.IsZilliaxArt(want))
         {
-            var played = RecordedMinion(record, s, step.Actor, want);
-            if (played != null)
+            zilliax = RecordedMinion(record, s, step.Actor, want);
+            if (zilliax != null)
             {
-                created[GameTag.ATK] = played.Attack;
-                created[GameTag.HEALTH] = played.Health;
-                if (played.Taunt) created[GameTag.TAUNT] = 1;
-                report?.Notes.Add($"step {s + 1}: {want} is a Zilliax art frame; its module stats come from the record's board"
-                    + $" ({played.Attack}/{played.Health}{(played.Taunt ? ", taunt" : "")}), adopted onto the stand-in");
+                Card fitted = FitZilliax(zilliax);
+                if (fitted != null)
+                {
+                    build = fitted;
+                    report?.Notes.Add($"step {s + 1}: {want} is an assembled Zilliax; the module pair is fitted from the"
+                        + $" record's board ({zilliax.Attack}/{zilliax.Health}{(zilliax.Taunt ? ", taunt" : "")})"
+                        + " and built through the engine's own composition (the modules' behaviours come with it)");
+                    zilliax = null;
+                }
             }
+        }
+        var created = Entity.FromCard(actor, build);
+        if (zilliax != null)
+        {
+            // 画框架本身 0/0：记录的攻血（和嘲讽）在进手时写上（AV_130 同一条路：手牌标签随进场带入），
+            // 不然框架当场死。
+            created[GameTag.ATK] = zilliax.Attack;
+            created[GameTag.HEALTH] = zilliax.Health;
+            if (zilliax.Taunt) created[GameTag.TAUNT] = 1;
+            report?.Notes.Add($"step {s + 1}: {want} is a Zilliax art frame; its module stats come from the record's board"
+                + $" ({zilliax.Attack}/{zilliax.Health}{(zilliax.Taunt ? ", taunt" : "")}), adopted onto the stand-in");
         }
         actor.HandZone.Add(created, index);
         report?.Notes.Add($"step {s + 1}: p{step.Actor} plays {want}: the replay's hand did not hold it (it was generated at random),"
             + $" put in place of {victim.Card.Id}");
         // 换进来的牌带着引擎默认的费用；这一下出不起时（记录里出得起，费用被重演看不见的效果降过——
-        // 发现降费那类），把费用设成现在剩的法力。设多了还是出不起、设少了之后法力对不上，都会报在那一步。
+        // 发现降费那类），把费用设成现在剩的法力。带费用光环的牌（组装奇利亚斯的上发条模块按随从降费
+        // 那类，2026-12-19 的 game-2026_12_14_22_03_28-01）：直接写的费用会在光环下一次重算时被顶回去，
+        // 再补一枚永久的 SUB 修正把差值压住（CostRules.AddModifier 的标量留在实体上，随光环重算一起生效）。
+        // 设多了还是出不起、设少了之后法力对不上，都会报在那一步。
         if (created.Cost > actor.RemainingMana)
         {
             int had = created.Cost;
+            int gap = had - Math.Max(0, actor.RemainingMana);
             created.Cost = Math.Max(0, actor.RemainingMana);
-            report?.Notes.Add($"step {s + 1}: {want}'s cost clamped from {had} to {created.Cost}"
-                + " (the record plays it with less mana than the engine's price; the reduction came from an effect the replay cannot see)");
+            CostRules.AddModifier((Playable)created, EffectOperator.SUB, gap);
+            report?.Notes.Add($"step {s + 1}: {want}'s cost set from {had} to {created.Cost}"
+                + " (the record plays it with less mana than the engine's price; the reduction came from an effect"
+                + " the replay cannot see; a permanent cost modifier holds it there)");
         }
         return null;
     }
 
-    // 答完对不上号的选择后，把被答掉的那份选项实体（按实体号，在哪个区就到哪里）换成 pick 点名的牌：
+    // 从记录的出场数值拟合奇利亚斯的模块对：八个模块两两合成，攻血都对上、嘲讽一致的候选里，
+    // 先取合成卡没有触发器的那对（2026-12-19 的 game-2026_12_14_22_03_28-01：3/5 有两对——
+    // 能量+避雷针和上发条+避雷针，两对都带避雷针的光环分不出；能量模块「回合开始翻倍攻击」的
+    // 触发器会把攻翻到 6，记录里它一直是 3，所以排除带触发的），再取带光环的（避雷针的
+    // 「你的其他随从 +1 攻击」是状态里看得见的那条异能）。分不出就取第一个候选（模块按卡表序）。
+    // 装错了差异照常报。
+    private static Card FitZilliax(MinionState played)
+    {
+        var modules = DeckbuildingRules.ZilliaxModules
+            .Select(id => ReplayCapture.CardOf(id))
+            .Where(m => m != null)
+            .ToList();
+        Card best = null;
+        int Rank(Card c)
+        {
+            if (c.Power?.Trigger != null) return 0;   // 有触发器（回合开始翻倍那类）：最不可信
+            if (c.Power?.Aura != null) return 2;      // 无触发带光环（避雷针的 +1 攻击是状态里看得见的）
+            return 1;                                 // 无触发无光环
+        }
+        for (int i = 0; i < modules.Count; i++)
+            for (int j = i + 1; j < modules.Count; j++)
+            {
+                Card composed;
+                try { composed = GeneratedDefinitionRules.Deluxe(modules[i], modules[j]); }
+                catch (Exception caught) when (caught is OverflowException or ArgumentException) { continue; }
+                if (composed.ATK != played.Attack || composed.Health != played.Health) continue;
+                if (played.Taunt && composed[GameTag.TAUNT] != 1) continue;
+                if (best == null || Rank(composed) > Rank(best)) best = composed;
+            }
+        return best;
+    }
     // 手牌/牌库按原下标换实体（和 PlaceCard 的换实体同一条路），别的区（被施放、被弃、候选区）
     // ChangeEntityBlock 原位换卡。张数不动；引擎没有点名的卡时调用方在答之前已经照旧报了。
     // 这张实体要是已经出了区（无处可寻）：记一笔，等记录再点名它的时候 EnsureHandCard 会补。
@@ -2086,6 +2274,44 @@ public static class ReplayPlayer
             Generic.ChangeEntityBlock(actor, entity, card, true);
         }
         return null;
+    }
+
+    // 替身被答掉之后，点名的牌落到了实机把它放下的地方，而替身的去向实体已经不在（发现然后召唤这一类：
+    // 选项实体在召唤落地时被吃掉，AdoptPickedEntity 无处可换，棋盘上留的是替身召唤的那张）。照下一步的
+    // 状态把点名的棋盘格子换成记录的牌（ChangeEntityBlock + Fit，TryForcedSummon 同一条路）。门槛收紧：
+    // 这一步的 pick 确实是替身答的（NoteOnce 的 key 在）、记录下一状态的棋盘数目和引擎一致（只许换、
+    // 不许插不许删）、点名的牌最多落在四个格子上；换完还有别的差异就照常走下一步的比较——真正的引擎错
+    // 不许被它盖住。
+    private static void AdoptPickOutcome(Game game, ReplayRecord record, int s, ReplayReport report)
+    {
+        if (IsEngineRecord(record) || report == null) return;
+        var step = record.Steps[s];
+        string pick = step.PickedCard;
+        if (pick == null || ReplayCapture.CardOf(pick) == null || !report.Noted.Contains($"pick {pick}")) return;
+        var next = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+        if (next == null) return;
+        var wantBoard = next.Player(step.Actor)?.Board;
+        if (wantBoard == null) return;
+        var slots = new List<int>();
+        for (int i = 0; i < wantBoard.Count; i++)
+            if (wantBoard[i]?.Card != null && ReplayCapture.SameCard(wantBoard[i].Card, pick))
+                slots.Add(i);
+        if (slots.Count == 0 || slots.Count > 4) return;
+        var actor = Player(game, step.Actor);
+        if (actor.BoardZone.Count != wantBoard.Count) return;   // 数目不一致：那是召唤数目的事，不许在这里换
+        foreach (int i in slots)
+        {
+            var want = wantBoard[i];
+            var have = actor.BoardZone[i];
+            if (ReplayCapture.SameCard(have.Card.Id, want.Card)) continue;
+            Card card = ReplayCapture.CardOf(want.Card);
+            if (card == null) return;
+            Generic.ChangeEntityBlock(actor, have, card, true);
+            Fit(have, want);
+            NoteOnce(report, $"pick outcome {pick}@{s}",
+                $"step {s + 1}: the record's pick {pick} is adopted by its visible outcome at p{step.Actor}'s"
+                + $" board slot {i + 1} (the answered offer was consumed by the summon)");
+        }
     }
 
     // —— E3：把记录里的一步对到引擎的合法决定 ——

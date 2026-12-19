@@ -327,14 +327,19 @@ internal static class LeagueReplayProof
     // 不同画版本以自己的 ID 出现（日志的牌表、手牌、打出都点名它们）。已注册的 ID 是它自己的身份，不折。
     private static void CosmeticVariantsFold()
     {
-        Check(ReplayCapture.Cosmetic("TOY_330t9") == "TOY_330t5" && ReplayCapture.Cosmetic("TOY_330t11") == "TOY_330t5",
-            "the Zilliax art frames fold to the assembled TOY_330t5");
+        // 2026-12-19 起八个奇利亚斯画法框 TOY_330t5..t12 都进了 tokens.txt（真实对局里组装体的实体 id 就是
+        // 画法框，重演器按记录的攻血/费用拟合模块对装行为）：已注册的画框是它自己的身份，不折；没进表的
+        // TOY_330t26 照旧折到 t5。
+        Check(ReplayCapture.Cosmetic("TOY_330t9") == "TOY_330t9" && ReplayCapture.Cosmetic("TOY_330t11") == "TOY_330t11",
+            "the registered Zilliax art frames keep their own identity (the record names the assembled id)");
+        Check(ReplayCapture.Cosmetic("TOY_330t26") == "TOY_330t26",
+            "an id outside the art set is not a cosmetic fold at all");
         Check(ReplayCapture.Cosmetic("CS2_101t3") == "CS2_101t" && ReplayCapture.Cosmetic("CS2_101t8") == "CS2_101t",
             "the Silver Hand Recruit art variants fold to CS2_101t");
         Check(ReplayCapture.Cosmetic("CS2_101t2") == "CS2_101t2",
             "the registered CS2_101t2 keeps its own identity (the fold skips implemented ids)");
-        Check(ReplayCapture.CardOf(ReplayCapture.Cosmetic("TOY_330t11")) != null,
-            "the folded frame resolves in the engine's card table");
+        Check(ReplayCapture.CardOf("TOY_330t11") != null && ReplayCapture.CardOf("TOY_330t26") == null,
+            "a registered frame resolves in the engine's card table, an unregistered one does not");
     }
 
     private static void BottomOffersStayPut()

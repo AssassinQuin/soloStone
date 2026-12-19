@@ -16,12 +16,19 @@ namespace SabberStoneCore.Actions
         private const GameTag Ledger = (GameTag)31160;
         private const GameTag Discount = (GameTag)31161;
         internal const GameTag PendingAttackSource = (GameTag)31162;
+        // 定义级声明标签（卡在自己的文件里声明，引擎不认卡号——2026-12-19 规范评审把两个卡号判别点改掉）：
+        // DiscountHolder：手牌里的这张享受古神仪式的连击降费（克苏恩，帝国之眼）；
+        // RitualSource：这张卡的技能走仪式共管（克苏恩之礼 BE_726：伤害源是它自己、带吸血捕获、对局终止即停）。
+        private const GameTag DiscountHolder = (GameTag)31163;
+        private const GameTag RitualSource = (GameTag)31164;
         internal const string AttackRecipeKey = "engine/cthun/after-attack/v1";
         internal static readonly SuspendableTask AttackRecipe = ExternalAbility(AttackRecipeKey);
         private static readonly string[] Catalog = { "BE_013t1", "BE_013t2", "BE_013t3", "BE_013t4" };
-        public static bool IsInternalTag(GameTag tag) => (int)tag >= 31160 && (int)tag <= 31162;
+        public static bool IsInternalTag(GameTag tag) => (int)tag >= 31160 && (int)tag <= 31164;
         public static int Progress(Controller controller) => controller[Ledger];
-        public static int CostReduction(IPlayable card) => card.Card.Id == "BE_013" ? card.Controller[Discount] : 0;
+        public static void DeclareDiscountHolder(Card card) => card.Tags[DiscountHolder] = 1;
+        public static void DeclareRitualSource(Card card) => card.Tags[RitualSource] = 1;
+        public static int CostReduction(IPlayable card) => card.Card[DiscountHolder] == 1 ? card.Controller[Discount] : 0;
 
         public static SuspendableTask ExternalAbility(string key) => Ability(key,
             new[] { "BE_013t1", "BE_013t2", "BE_013t3", "BE_013t4" });
@@ -83,15 +90,15 @@ namespace SabberStoneCore.Actions
                 switch (ability.Card.Id)
                 {
                     case "BE_013t1":
-                        int missiles = source.Card.Id == "BE_726" ? RitualAmount((IPlayable)source, 7) : 7 * multiplier;
-                        for (int i = 0; i < missiles && (source.Card.Id != "BE_726" || game.State != State.COMPLETE); i++)
+                        int missiles = source.Card[RitualSource] == 1 ? RitualAmount((IPlayable)source, 7) : 7 * multiplier;
+                        for (int i = 0; i < missiles && (source.Card[RitualSource] != 1 || game.State != State.COMPLETE); i++)
                         {
                             var enemies = controller.Opponent.BoardZone.GetAll().Where(m => !m.Untouchable && !m.IsDead)
                                 .Cast<ICharacter>().Concat(new[] { controller.Opponent.Hero }).Where(e => !e.IsDead).ToArray();
                             if (enemies.Length == 0) break;
                             var hit = enemies[game.Random.Next(enemies.Length)];
                             if (onBoard) OnBoardDamage(game,controller,(Minion)source,ability,(IPlayable)hit,1,false);
-                            else new DamageTask(1, EntityType.TARGET).Process(game,controller,source.Card.Id == "BE_726" ? source : ability,hit);
+                            else new DamageTask(1, EntityType.TARGET).Process(game,controller,source.Card[RitualSource] == 1 ? source : ability,hit);
                             game.DeathProcessingAndAuraUpdate();
                         }
                         break;
@@ -113,23 +120,26 @@ namespace SabberStoneCore.Actions
                                 OnBoardDamage(game,controller,(Minion)source,ability,target,5 * multiplier,true);
                                 break;
                             }
-                            var damageSource = source.Card.Id == "BE_726" ? (IPlayable)source : ability;
+                            var damageSource = source.Card[RitualSource] == 1 ? (IPlayable)source : ability;
                             int lifesteal = damageSource[GameTag.LIFESTEAL];
                             damageSource[GameTag.LIFESTEAL] = 1;
-                            try { new DamageTask(source.Card.Id == "BE_726" ? RitualAmount(damageSource,5 * multiplier) : 5 * multiplier, EntityType.TARGET).Process(game,controller,damageSource,target); }
-                            finally { if (source.Card.Id == "BE_726") damageSource[GameTag.LIFESTEAL] = lifesteal; }
+                            try { new DamageTask(source.Card[RitualSource] == 1 ? RitualAmount(damageSource,5 * multiplier) : 5 * multiplier, EntityType.TARGET).Process(game,controller,damageSource,target); }
+                            finally { if (source.Card[RitualSource] == 1) damageSource[GameTag.LIFESTEAL] = lifesteal; }
                         }
                         break;
                     case "BE_013t4":
                         var context = new EffectContext(game,controller.Id,ability.Id);
                         int position = source is Minion minion && minion.Zone == controller.BoardZone
-                            ? minion.ZonePosition + 1 : controller.BoardZone.SlotCount;
-                        if (multiplier == 1) { context.Summon("BE_013t5",position); context.Summon("BE_013t5",position + 1); break; }
+                            ? minion.ZonePosition : controller.BoardZone.SlotCount;
+                        // 两个狂热者夹住本体（零售，2026-12-19 的重演库 game-2026_12_16_19_43_12-27 第 22 步的
+                        // 盘面 [.., 狂热者, 本体, 狂热者, ..]）：第一个落在本体的格子上（本体右移一位），第二个
+                        // 落在本体新的右侧一格——第二个的位置要越过本体那一位（+2，+1 会插到本体的左边）。
+                        if (multiplier == 1) { context.Summon("BE_013t5",position); context.Summon("BE_013t5",position + 2); break; }
                         for (int i = 0; i < 2; i++) {
                             if (controller.BoardZone.IsFull) break;
                             var fanatic = (Minion)Entity.FromCard(controller,Cards.FromId("BE_013t5"));
                             if (multiplier == 3) { fanatic.AttackDamage = 6; fanatic.BaseHealth = 9; }
-                            Generic.SummonBlock(game,fanatic,Math.Min(position + i,controller.BoardZone.SlotCount),ability);
+                            Generic.SummonBlock(game,fanatic,Math.Min(position + i * 2,controller.BoardZone.SlotCount),ability);
                         }
                         break;
                     default: throw new InvalidOperationException("Unknown external C'Thun ability.");
@@ -158,7 +168,7 @@ namespace SabberStoneCore.Actions
         public static void QueueAttackAbility(Controller controller, IEntity source)
         {
             if (controller[PendingAttackSource] != 0) throw new InvalidOperationException("C'Thun attack choice was not consumed before another attack.");
-            var held = controller.HandZone.Where(c => c.Card.Id == "BE_013").ToArray();
+            var held = controller.HandZone.Where(c => c.Card[DiscountHolder] == 1).ToArray();
             var costs = held.Select(c => c.Cost).ToArray();
             controller[Discount]++;
             for (int i = 0; i < held.Length; i++)
@@ -179,8 +189,10 @@ namespace SabberStoneCore.Actions
 
         internal static void CancelAbilities(Game game)
         {
-            // A target prompt can hold a public ability actor separately from its parent card.
-            foreach (var ability in game.IdEntityDic.Values.Where(e => e[GameTag.ZONE] == (int)Zone.PLAY && (Catalog.Contains(e.Card.Id) || new[] { "BE_009", "BE_013", "BE_017", "BE_784" }.Any(id => OldGodRules.Catalog(id).Contains(e.Card.Id)))).ToArray())
+            // A target prompt can hold a public ability actor separately from its parent card. The list of
+            // Old God bodies is OldGodRules.Bodies (the single copy of that knowledge, 2026-12-19 review).
+            foreach (var ability in game.IdEntityDic.Values.Where(e => e[GameTag.ZONE] == (int)Zone.PLAY
+                && (Catalog.Contains(e.Card.Id) || OldGodRules.Bodies.Any(id => OldGodRules.Catalog(id).Contains(e.Card.Id)))).ToArray())
                 ability[GameTag.ZONE] = (int)Zone.REMOVEDFROMGAME;
         }
 

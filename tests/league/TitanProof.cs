@@ -802,8 +802,11 @@ internal static class TitanProof
         var enemyTitan = Summon(opponent2, Titan);   // 对手也上一个泰坦（直接召唤：被强制攻击时照随从打架）
         var enemyWisp = Summon(opponent2, Wisp);
         Use(player2, titan2, Insanity);
-        Check(enemyTitan.NumAttacksThisTurn == 0 && !enemyTitan.IsExhausted,
-            "a forced attack consumes none of the forced Titan's action budget");
+        // 2026-12-19 起 BoardZone.Add 给对手回合的召唤也记召唤失调（summon-sickness 证明）：这个泰坦是被
+        // 强制前刚召唤进场的，本来就是失调的。强制攻击不花动作数由 NumAttacksThisTurn==0 钉住；
+        // IsExhausted 钉住强制攻击不把失调醒过来（真攻击会花掉动作数并把随从置成用过攻击）。
+        Check(enemyTitan.NumAttacksThisTurn == 0 && enemyTitan.IsExhausted,
+            "a forced attack consumes none of the forced Titan's action budget (and does not wake a summoning-sick minion)");
         Check(enemyWisp.NumAttacksThisTurn == 0, "every enemy minion attacked: the wisp too");
         Check(player2.BoardZone.Interactable.Count(m => m.Card.Id == Wisp || m.Card.Id == YoggId) < 3,
             "the forced attacks landed on my side: the attackers rolled my defenders and took losses");
