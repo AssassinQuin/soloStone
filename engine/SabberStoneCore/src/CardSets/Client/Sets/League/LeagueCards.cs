@@ -603,6 +603,18 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(YseraTheDreamer.DbfId, "LEG_CS3_033", YseraTheDreamer.Configure);
             register(EliseTheEnlightened.DbfId, "ULD_139", EliseTheEnlightened.Configure);
             register(BazaarMugger.DbfId, "ULD_327", BazaarMugger.Configure);
+            // 四张重演对账清单里的卡（2026-12-19）：定义在自带的卡牌文件里、和卡表一致，联赛没有带指纹的行，
+            // 挂不了 [LeagueCard]，照 ULD_208 的做法在这里登记。菲里克·飞刺（DRG_037）：战吼消灭一个随从和
+            // 它的全部复制（按名字认，墓地不动）；墓地符文（DRG_302）给随从挂「亡语：召唤两个新复制」的附魔；
+            // 土狼头领（ULD_154）：控制奥秘时战吼召唤两只 2/2 土狼（ULD_154t，白板）；硕铠鼠（ULD_258）：你的
+            // 回合结束时给手里所有嘲讽随从牌 +2/+2。
+            register(FlikSkyshiv.DbfId, "DRG_037", FlikSkyshiv.Configure);
+            register(GraveRune.DbfId, "DRG_302", GraveRune.Configure);
+            register(GraveRune.EnchantDbfId, "DRG_302e", GraveRune.ConfigureEnchant);
+            register(HyenaAlpha.DbfId, "ULD_154", HyenaAlpha.Configure);
+            register(HyenaAlpha.HyenaDbfId, "ULD_154t", card => card.Implemented = true);   // 2/2 的土狼，白板
+            register(Armagedillo.DbfId, "ULD_258", Armagedillo.Configure);
+            register(Armagedillo.EnchantDbfId, "ULD_258e", Armagedillo.ConfigureEnchant);
         }
     }
 }

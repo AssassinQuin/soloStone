@@ -652,10 +652,9 @@ public static class ReplayPlayer
                 AdoptPickOutcome(game, record, s, report);
         }
 
-        // 一步都没有的记录（对局在第一步之前就结束了，对方投了）：没有「最后一步」可对齐，直接比 final
-        // （2026-12-18 的 game-2026_12_18_20_40_04-01，Steps.Count - 1 = -1 会抛越界）。
-        if (record.Steps.Count > 0)
-            AlignLocalHand(game, record, record.Steps.Count - 1, report);
+        // 一步都没有的记录（对局在第一步之前就结束了，对方投了）：没有「最后一步」可对齐，直接比 final。
+        // 终局的手牌对齐照 final 摆（不是最后一步之前的状态：最后一步打出的那张会被塞回去，见 AlignFinalHand）。
+        AlignFinalHand(game, record, report);
         foreach (int player in new[] { 1, 2 })
             AlignHandCosts(game, player, record.Final?.Player(player)?.Costs, report);
         var finalDiffs = CompareState(game, record.Final, local, report, !IsEngineRecord(record));
@@ -1234,7 +1233,14 @@ public static class ReplayPlayer
         // （diff 文本里棋盘下标是 1 基），同位置其余属性行当它跟着卡走；新到 = 上一步之前的位置上没有随从。
         // 找到一条这样的流就把新到的随从按记录换卡（ChangeEntity，新到的随从没有附着 enchantment），再照常
         // 比这一步；换完仍对不上（记录里还有附着加成之类）就试下一条流，全部不行就照常报差异。
-        for (int k = 0; k < 128; k++)
+        string declined = null;   // 第一条流的拒绝原因：全败时记一笔（这些形状的差异为什么不收，要能查）
+        // 换答与强制合流（2026-12-19 的 game-2026_12_16_19_43_12-28 第 25 步）：上一步要是一次记录没有
+        // 答案的分支选择（古神激活那类），只换卡不换答时下一步的技能序列还是错位的——恩佐斯的军团分支
+        // 没答对，后面的激活就对不上。alt 0 是照旧的「不换答」，1..4 照 TryAlternateAnswer 的次序换一项。
+        // 每档 alt 只试 16 条流：换过答之后召唤的结果本来就要被强制成记录的候选，烧随机数只为别的
+        // 随机（伤害掷点那类）留一点余地。
+        for (int alt = 0; alt <= 4; alt++)
+        for (int k = 0; k < (alt == 0 ? 128 : 16); k++)
         {
             Game clone;
             if (k <= 64)
@@ -1250,8 +1256,8 @@ public static class ReplayPlayer
             // 收下时把局面当场克隆住（这一遍试走还会接着走，发钩子时原局不在决定点上）。
             var walked = new List<ReplayDecision>();
             string error;
-            try { error = ExecuteStep(clone, record, s - 1, null, point => walked.Add(point with { Game = clone.CloneExact() })); } catch { continue; }
-            if (error != null) continue;
+            try { error = ExecuteStep(clone, record, s - 1, null, point => walked.Add(point with { Game = clone.CloneExact() }), alt); } catch { continue; }
+            if (error != null) { declined ??= $"re-executing the previous step failed: {error}"; continue; }
             var diffs = CompareState(clone, record.Steps[s].State, record.LocalPlayer, null, !IsEngineRecord(record));
             var countShort = new Dictionary<int, int>();
             var recorded = new Dictionary<(int Player, int Slot), string>();
@@ -1267,11 +1273,17 @@ public static class ReplayPlayer
                     int want = int.Parse(count.Groups[3].Value);
                     if (want > have) countShort[int.Parse(count.Groups[1].Value)] = want - have;
                     else shaped = false;
+                    if (!shaped) declined ??= "the engine's board has extra minions the record does not have: " + diff;
                     continue;
                 }
                 if (Reconcilable(diff)) continue;
                 var m = Regex.Match(diff, @"^p([12])\.board\[(\d+)\]\.([a-z_]+) engine (.*) vs record (.*)$");
-                if (!m.Success) { shaped = false; break; }
+                if (!m.Success)
+                {
+                    shaped = false;
+                    declined ??= "a difference outside the board slots stays loud: " + diff;
+                    break;
+                }
                 var key = (int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value) - 1);   // diff 文本是 1 基
                 if (m.Groups[3].Value == "card") recorded[key] = m.Groups[5].Value;
             }
@@ -1296,7 +1308,9 @@ public static class ReplayPlayer
                     if (!shaped) break;
                 }
             }
-            if (!shaped || recorded.Count == 0 || recorded.Count > 4) continue;
+            if (!shaped) continue;
+            if (recorded.Count == 0) { declined ??= "no per-slot card rows to replace (the divergence is only count rows)"; continue; }
+            if (recorded.Count > 4) { declined ??= $"more than four slots differ ({recorded.Count})"; continue; }
             // 这一位置「换过人」才算召唤落位：上一步之前该位置为空，或原占位者在这张记录状态里已经不在了
             // （亡语召唤填的是死掉那只腾出的位置，AGENTS.md 的坑），两条都允许；补进来的格位置本来就没有，
             // 天然算「换过人」。
@@ -1306,7 +1320,7 @@ public static class ReplayPlayer
                     || record.Steps[s].State.Player(key.Item1)?.Board is not List<MinionState> afterBoard
                     || key.Item2 >= afterBoard.Count
                     || !ReplayCapture.SameCard(before[key.Item2].Card, afterBoard[key.Item2].Card));
-            if (!replaced) continue;
+            if (!replaced) { declined ??= "the differing slot was not newly occupied (the pre-step board already held that slot's card)"; continue; }
             // 逐格换卡/补卡按位置从左到右：补进来的几格要按次序落位（字典的次序没有保证）。
             foreach (var (key, card) in recorded.OrderBy(pair => pair.Key.Item1).ThenBy(pair => pair.Key.Item2))
             {
@@ -1315,7 +1329,7 @@ public static class ReplayPlayer
                 var board = controller.BoardZone;
                 // 差异文本里的棋盘下标是物理位（含地标）：地标模式下区域下标器数的是随从、会错位/越界，
                 // 必须走 GetSlot（2026-12-16，seed 103 第 81 步：地标在场，强制换卡全部被静默拒绝）。
-                if (definition == null) { shaped = false; break; }
+                if (definition == null) { shaped = false; declined ??= "the record's card is not in the engine: " + card; break; }
                 var recordBoard = record.Steps[s].State?.Player(key.Item1)?.Board;
                 MinionState wantMinion = recordBoard != null && key.Item2 < recordBoard.Count ? recordBoard[key.Item2] : null;
                 if (key.Item2 < board.SlotCount)
@@ -1339,16 +1353,20 @@ public static class ReplayPlayer
             if (!shaped) continue;
             SettleCounts(clone, record, s, null);   // 召唤吃掉的牌库张数照记录凑上（TOY_518 的 deck −2）
             var after = new Snapshot { StepIndex = s, Game = clone.CloneExact() };
-            if (!ReplayOneOnClone(clone, record, s, walked)) continue;
+            if (!ReplayOneOnClone(clone, record, s, walked)) { declined ??= "after the forced swap the re-executed step still diverged"; continue; }
             snapshots.RemoveAll(snap => snap.StepIndex >= s - 1);
             snapshots.Add(new Snapshot { StepIndex = s - 1, Game = snapshot.Game.CloneExact() });
             snapshots.Add(after);
             report.StepsCompared = report.StepsMatched = s + 1;
             report.Retries.Add($"step {s + 1}: random summon(s) forced to the record's candidate(s)"
-                + $" ({string.Join(", ", recorded.Values.Distinct())})");
+                + $" ({string.Join(", ", recorded.Values.Distinct())})"
+                + (alt > 0 ? $"; a choice the record has no answer for was answered with option {alt + 1}" : ""));
             if (onDecision != null) foreach (var decision in walked) onDecision(decision);
             return clone;
         }
+        if (declined != null)
+            NoteOnce(report, $"forced declined {s}", $"step {s + 1}: the forced-summon ladder declined every stream;"
+                + " the first stream's reason: " + declined);
         return null;
     }
 
@@ -1683,7 +1701,11 @@ public static class ReplayPlayer
             // 开选择来问）：不论是谁打的，打出之后挂着的那个选择照这个目标答。本地玩家别的选择各有自己的一步，答完这一轮就停。
             // 引擎自己写的记录不走这条路：它的每个选择都单成一步，记录本身就是完整的。
             bool ownHand = TargetsOwnHand(step);
-            if (!IsEngineRecord(record) && step.Kind != "choice" && (step.Actor != record.LocalPlayer || ownHand))
+            // altAnswer > 0 时本地玩家的挂起分支选择也照换答答（TryForcedSummon 的换答合流）：真实对局的
+            // 分支选择如果没成步（选中的分支本身不开发现，古神的军团那类），记录里就没有 choice 步，
+            // 本地玩家也照常答——这一路只在换答重试的克隆上走（alt 0 的主流程照旧不动本地玩家的选择）。
+            if (!IsEngineRecord(record) && step.Kind != "choice"
+                && (step.Actor != record.LocalPlayer || ownHand || altAnswer > 0))
             {
                 for (int round = 0; round < 4 && HasPendingChoice(game); round++)
                 {
@@ -1984,25 +2006,40 @@ public static class ReplayPlayer
         var step = record.Steps[s];
         if (step.Kind == "choice" || game.Resolution.HasSuspendedEffect
             || game.CurrentPlayer.Choice != null || game.CurrentOpponent.Choice != null) return;
-        var expected = step.State?.Player(record.LocalPlayer)?.Hand;
+        AlignHandNames(game, record.LocalPlayer, step.State?.Player(record.LocalPlayer)?.Hand, report,
+            $"step {s + 1}");
+        AlignHandCosts(game, record.LocalPlayer, step.State?.Player(record.LocalPlayer)?.Costs, report);
+    }
+
+    // 终局对齐用的是 final 的手牌（AlignLocalHand 那个包装走的是「最后一步之前的状态」——最后一步自己
+    // 打出/弃掉的那张会被它塞回手牌去，2026-12-19 的 game-2026_12_12_10_50_39-07：第 28 步打出第二张
+    // 解读手相、final 对齐又按第 28 步之前的状态把它塞回来，final 就永远差一张）。
+    private static void AlignFinalHand(Game game, ReplayRecord record, ReplayReport report)
+    {
+        if (game.Resolution.HasSuspendedEffect
+            || game.CurrentPlayer.Choice != null || game.CurrentOpponent.Choice != null) return;
+        AlignHandNames(game, record.LocalPlayer, record.Final?.Player(record.LocalPlayer)?.Hand, report, "final");
+    }
+
+    private static void AlignHandNames(Game game, int player, List<string> expected, ReplayReport report, string origin)
+    {
         if (expected == null) return;
-        var player = Player(game, record.LocalPlayer);
-        for (int i = 0; i < expected.Count && i < player.HandZone.Count; i++)
+        var owner = Player(game, player);
+        for (int i = 0; i < expected.Count && i < owner.HandZone.Count; i++)
         {
             string id = expected[i];
-            if (id == null || ReplayCapture.SameCard(player.HandZone[i].Card.Id, id)) continue;
+            if (id == null || ReplayCapture.SameCard(owner.HandZone[i].Card.Id, id)) continue;
             Card card = ReplayCapture.CardOf(id);
             if (card == null) continue;
-            var victim = player.HandZone[i];
+            var victim = owner.HandZone[i];
             int index = victim.ZonePosition;
-            player.HandZone.Remove(victim);
-            player.SetasideZone.Add(victim);
-            var created = Entity.FromCard(player, card);
-            player.HandZone.Add(created, index);
-            report?.Notes.Add($"step {s + 1}: p{record.LocalPlayer}'s hand aligned to the record at position {i + 1}:"
+            owner.HandZone.Remove(victim);
+            owner.SetasideZone.Add(victim);
+            var created = Entity.FromCard(owner, card);
+            owner.HandZone.Add(created, index);
+            report?.Notes.Add($"{origin}: p{player}'s hand aligned to the record at position {i + 1}:"
                 + $" the engine held {victim.Card.Id}, the record knows {id}");
         }
-        AlignHandCosts(game, record.LocalPlayer, step.State?.Player(record.LocalPlayer)?.Costs, report);
     }
 
     // 手牌的费用对齐：记录里费用已知（本地的全知道；对手的是日志里带出来的那些）而引擎里不同，就把引擎的
@@ -2028,6 +2065,10 @@ public static class ReplayPlayer
         || Regex.IsMatch(diff, @"^p[12]\.hand engine is missing \d+ x \S+ the record knows$")
         || diff.Contains(".costs");
 
+    // 这一条出入是不是法力行（上限、剩余）：含蓄价格采纳（AdoptHiddenPrice）和数目贴平的容忍门共用。
+    private static bool IsManaRow(string diff) =>
+        Regex.IsMatch(diff, @"^p\d\.(mana|mana_left) engine \d+ vs record \d+$");
+
     // 数目跟记录走（owner 2026-12-18 的裁决 #1：不设开关——引擎自己写的记录和混着真差异的步子照旧大声报）。
     // 只比张数和没揭晓的槽位：差异全是这一类时，手牌照记录重摆（ResyncHand：本地方逐张点名补种，没点名的
     // 拿走/补占位卡），牌库凑数（Resize，只动填充卡），费用照记录；都记一笔发现，一张牌只记一次。
@@ -2039,7 +2080,11 @@ public static class ReplayPlayer
         var state = record.Steps[s].State;
         if (state == null) return;
         var diffs = CompareState(game, state, record.LocalPlayer, null, true);
-        if (diffs.Count == 0 || !diffs.All(Reconcilable)) return;
+        if (diffs.Count == 0) return;
+        // 法力行不挡数目这一路的贴平：出牌的法力差是含蓄价格（CompareBefore 里的 AdoptHiddenPrice 随后
+        // 接手），手牌/牌库张数差是牌库内容（这里的贴平接手）——两边的救法不该互相挡死（2026-12-19 的
+        // game-2026_12_08_18_56_32-13 第 42 步、12_18_20_40_04-04 第 26 步就是这两类一起来）。
+        if (!diffs.All(diff => Reconcilable(diff) || IsManaRow(diff))) return;
         var previous = record.Steps[s - 1];
         foreach (int p in new[] { 1, 2 })
         {

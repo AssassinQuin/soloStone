@@ -551,9 +551,12 @@ namespace SabberStoneCore.Model
 			foreach (Trigger trigger in source.Triggers)
 				if (!copies.ContainsKey(trigger)) Map(trigger, trigger.Clone(this));
 			TriggerManager.RestoreCloneSubscriptions(source.TriggerManager, copies, this);
+			// 重演器照记录换实体后，同一实体号在源局和克隆局可能带着不同类型的定义（忠实种卡暴露的类型
+			// 假定家族，e93e622 的 Copy.cs:97 同门）：两侧都是 Character 才恢复对战的订阅缓存，不是就跳过
+			// ——实体自己的 Clone 已把它的订阅按类型带过来了。
 			foreach (var pair in source.IdEntityDic)
-				if (pair.Value is Character character)
-					((Character)IdEntityDic[pair.Key]).RestoreCloneSubscriptions(character, copies);
+				if (pair.Value is Character character && IdEntityDic[pair.Key] is Character cloned)
+					cloned.RestoreCloneSubscriptions(character, copies);
 			Triggers.Clear();
 			foreach (Trigger trigger in source.Triggers)
 				if (copies.TryGetValue(trigger, out object copy)) Triggers.Add((Trigger)copy);

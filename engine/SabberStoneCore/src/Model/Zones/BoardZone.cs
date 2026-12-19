@@ -224,7 +224,10 @@ namespace SabberStoneCore.Model.Zones
 
 			if (entity.Controller == Game.CurrentPlayer && !(entity.IsDormant && Actions.DormantRules.HasState(entity)))
 			{
-				if (!entity.HasCharge)
+				// ACTIVATABLE_MINION（Actions/ActivatableRules）进场即醒，两个回合都一样：自己回合的
+				// 证据是 game-2026_12_11_08_46_21-06 第 39 步（恐龙统领的亡语在自己回合召出恩佐斯，
+				// 本地玩家的实机状态是醒着的）。
+				if (!entity.HasCharge && !Actions.ActivatableRules.Is(entity.Card))
 				{
 					if (entity.IsRush)
 					{
