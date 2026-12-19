@@ -85,7 +85,12 @@ internal static class TOY_401t2Proof
         MechanicProof.SetHand(player, Id, MechanicProof.Wisp, MechanicProof.Raptor);
         MechanicProof.Play(player, MechanicProof.InHand(player, Id));
         Check(player.BoardZone.Count(m => m.Card.Id == Id) == 1, "Altruis is on the board");
-        Check(foe.Hero.Health == 29, $"his own left-edge play triggered his sweep: {foe.Hero.Health} health");
+                // 自己的上场不触发自己的扫击（刀锋舞者家族通则：触发激活晚于自己的 play 事件；wiki 无自己触发的裁决）。
+        Check(foe.Hero.Health == 30, $"his own left-edge play does not trigger his sweep: {foe.Hero.Health} health");
+        // 下一张从边缘打出的牌才触发扫击：全体敌人 -1（英雄 30→29、场上随从挨 1）。
+        MechanicProof.SetHand(player, MechanicProof.Wisp);
+        MechanicProof.Play(player, MechanicProof.InHand(player, MechanicProof.Wisp));
+        Check(foe.Hero.Health == 29, $"the next edge play sweeps all enemies: {foe.Hero.Health} health");
     }
 
     private static void Smoke()

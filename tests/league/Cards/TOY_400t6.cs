@@ -43,6 +43,12 @@ internal static class TOY_400t6Proof
     {
         var task = player.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.HERO_POWER
             && (target == null ? t.Target == null : t.Target?.Id == target.Id));
+        if (task == null)
+            System.Console.WriteLine($"  meta-debug: hero power {player.Hero.HeroPower.Card.Id}"
+                + $" cost={player.Hero.HeroPower.Cost} exhausted={player.Hero.HeroPower.IsExhausted}"
+                + $" uses={player.Hero.HeroPower[(SabberStoneCore.Enums.GameTag)32709]} options="
+                + string.Join(",", player.Options().Where(t => t.PlayerTaskType == PlayerTaskType.HERO_POWER)
+                    .Select(t => t.Source?.Card.Id + "->" + (t.Target?.Id.ToString() ?? "-"))));
         Check(task != null, "hero power use missing");
         Check(player.Game.Process(task), "hero power use rejected");
     }
