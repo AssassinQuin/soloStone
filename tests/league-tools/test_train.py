@@ -527,8 +527,10 @@ class SampleFiles(LeagueCase):
             S.measure(self.tmp_path / "body.ls4")
 
     def test_the_vocabulary_must_be_the_same_in_every_file(self):
+        """词表不同的文件不再拒收（按卡牌 ID 合并集，见 VocabularyUnion）；这里钉的反面是：一份文件的行引用了
+        它自己词表里没有的 ID（写坏的两件套），加载立刻报人话，不静默错位。"""
         write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", two_games())
-        write_samples(self.tmp_path / "b.ls4", VOCAB[:-1], "shard1", two_games())
+        write_samples(self.tmp_path / "b.ls4", VOCAB[:-1], "shard1", two_games())   # 行里的卡越出这份文件的字典
         with self.assertRaisesRegex(ValueError, "vocabulary"):
             S.load([self.tmp_path / "a.ls4", self.tmp_path / "b.ls4"])
 
@@ -645,6 +647,50 @@ class SampleFiles(LeagueCase):
         path.write_bytes(b"LSAMPLE3" + struct.pack("<i", 16) + b"the rest does not matter")
         with self.assertRaisesRegex(ValueError, "solostone-samples/3"):
             S.read(path)
+
+
+@unittest.skipIf(torch is None, MISSING)
+class VocabularyUnion(LeagueCase):
+    """词表不同的两份样本按卡牌 ID 合到并集（2026-12-19：引擎换了词表以后，第 0 轮和第 1 轮的样本天然是两套字典）：
+    并集先第一份原序、别的文件多出来的 ID 接在后面；同一张卡在两份里落到同一个下标；原型词表同理，新原型的画像
+    取自它自己那份文件；词表相同的组合不过查表，老缓存照用。"""
+
+    def test_two_vocabularies_union_by_card_id(self):
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "a", two_games(), ARCH)
+        other = [VOCAB[3], "EXTRA_CARD", VOCAB[0], VOCAB[1], VOCAB[2]] + VOCAB[4:]      # 重排 + 添一张新的
+        other_arch = dict(names=["Arch B", "Arch A", "Arch C", "Arch New"],
+                          classes=["Warlock", "Warlock", "Mage", "Priest"],
+                          shares=[3000, 5000, 2000, 900], profiles=ARCH["profiles"] + [[7] * 52])
+        write_samples(self.tmp_path / "b.ls4", other, "b", two_games(), other_arch)
+        rows_a = S.measure(self.tmp_path / "a.ls4")["rows"]
+        s = S.load([self.tmp_path / "a.ls4", self.tmp_path / "b.ls4"])
+        self.assertEqual(s.vocab, VOCAB + ["EXTRA_CARD"])               # 并集：第一份原序，EXTRA_CARD 接在后面
+        self.assertEqual(s.arch_names, ARCH["names"] + ["Arch New"])
+        self.assertEqual([int(x) for x in s.arch_profiles[-1]], [7] * 52)
+        # 换算按各份文件自己的字典：每一行的值 = 它那份文件给的卡 ID 在并集里的位置。
+        a_alone, b_alone = S.load([self.tmp_path / "a.ls4"]), S.load([self.tmp_path / "b.ls4"])
+        pos = {cid: i for i, cid in enumerate(s.vocab)}
+        for j in (0, 1, rows_a // 2):
+            self.assertEqual(int(s.card[j]), pos[VOCAB[int(a_alone.card[j])]])
+            self.assertEqual(int(s.card[rows_a + j]), pos[other[int(b_alone.card[j])]])
+        # 原型也按各份文件自己的字典换算：行上的值 = 它那份文件的原型名在并集里的位置（三名换序时集合相等分不出，按行查）。
+        for j in (0, 1, rows_a // 2):
+            if int(a_alone.deck[j]) >= 0:
+                self.assertEqual(int(s.deck[j]), pos[ARCH["names"][int(a_alone.deck[j])]])
+            if int(b_alone.deck[j]) >= 0:
+                self.assertEqual(int(s.deck[rows_a + j]), pos[other_arch["names"][int(b_alone.deck[j])]])
+
+    def test_a_superset_vocabulary_keeps_the_rows_aligned(self):
+        """第二份的词表是第一份的超集（同一批 ID 多了几张新卡）：原有行的下标不动，两份同一局逐行相等。"""
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "a", two_games(), ARCH)
+        write_samples(self.tmp_path / "b.ls4", VOCAB + ["EXTRA_CARD"], "b", two_games(), ARCH)
+        a_rows = S.measure(self.tmp_path / "a.ls4")["rows"]
+        a_arows = S.measure(self.tmp_path / "a.ls4")["arows"]
+        s = S.load([self.tmp_path / "a.ls4", self.tmp_path / "b.ls4"])
+        self.assertEqual(s.vocab, VOCAB + ["EXTRA_CARD"])
+        np.testing.assert_array_equal(s.card[:a_rows], s.card[a_rows:2 * a_rows])
+        np.testing.assert_array_equal(s.acard[:a_arows], s.acard[a_arows:2 * a_arows])
+        np.testing.assert_array_equal(s.num[:a_rows], s.num[a_rows:2 * a_rows])
 
 
 @unittest.skipIf(torch is None, MISSING)

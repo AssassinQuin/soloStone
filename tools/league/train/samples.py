@@ -596,22 +596,31 @@ def load(paths, seats=None, cache=True) -> Samples:
 
 
 def decode(paths, seats=None) -> Samples:
-    """整份解码进内存：先量尺寸、按尺寸分配一次，再一份一份直接写进去——内存里任何时刻只有最终的列和正在读的那一份文件。"""
+    """整份解码进内存：先量尺寸、按尺寸分配一次，再一份一份直接写进去——内存里任何时刻只有最终的列和正在读的那一份文件。
+    词表并集和缓存构建同一条路（_union_of）：词表不同的文件按卡牌 ID 换到并集下标，不再拒收。"""
     paths = [paths] if isinstance(paths, (str, Path)) else list(paths)
     plans = [measure(path) for path in paths]
+    union = _union_of(plans)
+    luts = union["luts"]
     plan = {key: sum(piece[key] for piece in plans) for key in ("games", "decisions", "rows", "arows")}
     into, place = _empty(plan), _place()
     vocab: list = []
     arch: dict = {}
     tags, runs = [], []
     for source, path in enumerate(paths):
+        before = dict(place)
         table, tag, _, run = read(path, vocab, arch, source, into, place)
-        if table != vocab:
-            raise ValueError(f"{path}: its vocabulary differs from the first file's")
+        if luts[source] is not None:                                  # 这一份的下标换到并集（写完就换，块界在 place 里）
+            span = dict(rows=before["rows"], rows_next=place["rows"], arows=before["arows"], arows_next=place["arows"])
+            _remap_into(into, luts[source], span)
         tags.append(f"{Path(path).name}:{tag}")
         runs.append(run)
     if seats:
         into = _only_seats(into, [int(x) for x in seats])
+    if union["mixed"]:
+        vocab[:] = union["vocab"]
+        arch.clear()
+        arch.update(union["arch"])
     names, classes, shares, profiles = (arch.get(key, []) for key in ("names", "classes", "shares", "profiles"))
     return Samples(
         vocab=vocab, tag="; ".join(tags),
@@ -808,14 +817,82 @@ def _append(store: dict, c: dict, place: dict) -> None:
     place.update(rows=place["rows"] + r, arows=place["arows"] + a, decisions=place["decisions"] + d, games=place["games"] + g)
 
 
+def _remap_lut(vocab: list, union_pos: dict) -> np.ndarray:
+    """一份文件的词表 → 并集下标的查表：lut[文件下标 + 32768] = 并集下标；-1（「没有卡」）落到 lut[32767]，保持 -1。
+    填不满的哨兵是 -32000：一份文件的行只会用它自己词表里的下标，正常到不了哨兵，到了就是并集漏了 ID，立刻断言。"""
+    lut = np.full(1 << 16, -32000, dtype=np.int64)
+    lut[(-1) + 32768] = -1
+    for k, cid in enumerate(vocab):
+        lut[k + 32768] = union_pos[cid]
+    return lut
+
+
+def _apply_lut(lut: np.ndarray, column: np.ndarray) -> np.ndarray:
+    if len(column) == 0:
+        return column
+    out = lut[np.asarray(column, dtype=np.int64) + 32768].astype(np.int16)
+    if int(out.min()) < -1:
+        raise ValueError("vocabulary union missed a card id: a row names a card its file's own vocabulary does not list")
+    return out
+
+
+def _union_of(plans: list) -> dict:
+    """几份文件的词表并集：第一份的原序在前，别的文件多出来的 ID（原型名同理，画像、份额、职业取第一次出现的那份）
+    接在后面；每份文件一张查表（卡牌与原型各一张），词表相同的组合查表是 None。没有任何差异时 mixed 是 False，
+    两条加载路径（缓存、内存解码）都照老路走，数组逐字节不变。"""
+    union_vocab = list(plans[0]["vocab"])
+    union_pos = {cid: i for i, cid in enumerate(union_vocab)}
+    arch_names = list(plans[0]["arch"]["names"])
+    arch_pos = {name: i for i, name in enumerate(arch_names)}
+    arch_classes, arch_shares = list(plans[0]["arch"]["classes"]), list(plans[0]["arch"]["shares"])
+    arch_profiles = list(plans[0]["arch"]["profiles"])
+    mixed = any(plan["vocab"] != plans[0]["vocab"] or plan["arch"]["names"] != plans[0]["arch"]["names"]
+                for plan in plans[1:])
+    luts: list = []
+    for plan in plans:
+        if plan["vocab"] == plans[0]["vocab"] and plan["arch"]["names"] == plans[0]["arch"]["names"]:
+            luts.append(None)
+            continue
+        for cid in plan["vocab"]:
+            if cid not in union_pos:
+                union_pos[cid] = len(union_vocab)
+                union_vocab.append(cid)
+        for k, name in enumerate(plan["arch"]["names"]):
+            if name not in arch_pos:
+                arch_pos[name] = len(arch_names)
+                arch_names.append(name)
+                arch_classes.append(plan["arch"]["classes"][k])
+                arch_shares.append(plan["arch"]["shares"][k])
+                arch_profiles.append(plan["arch"]["profiles"][k])
+        # 没有原型表的文件（写样本时没给 arch）deck 列没有意义，不换算。
+        arch_lut = None if not plan["arch"]["names"] else _remap_lut(plan["arch"]["names"], arch_pos)
+        luts.append((_remap_lut(plan["vocab"], union_pos), arch_lut))
+    mixed_arch = dict(names=arch_names, classes=arch_classes, shares=arch_shares,
+                      profiles=[[int(x) for x in row] for row in arch_profiles])
+    return dict(vocab=union_vocab, arch=mixed_arch, mixed=mixed, luts=luts)
+
+
+def _remap_into(into: dict, lut_pair, span: dict) -> None:
+    """把刚写进 into 的这一份文件的块（span 是各列的起点和终点）换到并集下标。"""
+    card_lut, arch_lut = lut_pair
+    if card_lut is not None:
+        for key in ("card", "card2", "acard", "acard2"):
+            into[key][span["rows"]:span["rows_next"]] = _apply_lut(card_lut, into[key][span["rows"]:span["rows_next"]])
+            into[key][span["arows"]:span["arows_next"]] = _apply_lut(card_lut, into[key][span["arows"]:span["arows_next"]])
+    if arch_lut is not None:
+        into["deck"][span["rows"]:span["rows_next"]] = _apply_lut(arch_lut, into["deck"][span["rows"]:span["rows_next"]])
+
+
 def _build(directory, paths, seats, digest, files) -> None:
     """流式地建一份缓存：先只走头量出尺寸（座位筛选之后的），按尺寸用 open_memmap 建好各个 .npy，再一份文件一份文件地
     解码，把这个文件的块写进去就放掉——内存里任何时刻只有一份文件解码出来的列。建在旁边的临时目录里，好了改名；
-    中途出错就把临时目录删掉，不留半份。"""
+    中途出错就把临时目录删掉，不留半份。
+    词表不同的文件不再拒收（2026-12-19）：引擎换了（别名并掉、新卡进来）之后，第 0 轮和第 1 轮的样本天然是两套词表，
+    而每份文件头里都带着自己的字典——按卡牌 ID 换算到并集就是安全的。并集的次序：第一份文件的词表原序在前，后面的文件
+    多出来的 ID 按各自次序接在后面；原型同理（画像、份额、职业取第一次出现的那份）。词表相同的组合不建并集、不过查表，
+    数组和原来逐字节一样，老缓存照用。"""
     plans = [measure(path, seats) for path in paths]
-    for path, plan in zip(paths[1:], plans[1:]):
-        if plan["vocab"] != plans[0]["vocab"]:
-            raise ValueError(f"{path}: its vocabulary differs from the first file's")
+    union = _union_of(plans)
     plan = {key: sum(piece[key] for piece in plans) for key in ("games", "decisions", "rows", "arows", "visits")}
     shapes = {"state": (plan["rows"], STATE_WIDTH), "action": (plan["arows"], ACTION_WIDTH), "visits": (plan["visits"],),
               "visits_offset": (plan["decisions"] + 1,), "start": (plan["decisions"] + 1,), "astart": (plan["decisions"] + 1,),
@@ -834,10 +911,17 @@ def _build(directory, paths, seats, digest, files) -> None:
                                                 shape=(max(shape[0], 1), *shape[1:]))      # 空的数组也占一项：空文件映射不了
                  for key, shape in shapes.items()}
         place, tags, runs, decks, traces = dict(rows=0, arows=0, decisions=0, games=0, visits=0), [], [], [], []
+        luts = union["luts"]
         for source, path in enumerate(paths):
             _, tag, columns, run = read(path, source=source)          # 这一份文件解码出来的全部列
             if seats:
                 columns = _only_seats(columns, seats)
+            if luts[source] is not None:                              # 词表并集：这一份的下标换到并集的下标
+                card_lut, arch_lut = luts[source]
+                for key in ("card", "card2", "acard", "acard2"):
+                    columns[key] = _apply_lut(card_lut, columns[key])
+                if arch_lut is not None:
+                    columns["deck"] = _apply_lut(arch_lut, columns["deck"])
             _append(store, columns, place)
             tags.append(f"{Path(path).name}:{tag}")
             runs.append(run)
@@ -851,7 +935,8 @@ def _build(directory, paths, seats, digest, files) -> None:
             store[key].flush()
         sizes = {f"{key}.npy": (building / f"{key}.npy").stat().st_size for key in shapes}
         del store
-        meta = dict(vocab=plans[0]["vocab"], arch=plans[0]["arch"], tag="; ".join(tags), run=runs, plan=plan, seats=seats,
+        meta = dict(vocab=union["vocab"] if union["mixed"] else plans[0]["vocab"],
+                    arch=union["arch"] if union["mixed"] else plans[0]["arch"], tag="; ".join(tags), run=runs, plan=plan, seats=seats,
                     my_deck=[d for pair in decks for d in pair[0]], their_deck=[d for pair in decks for d in pair[1]],
                     trace=[t for piece in traces for t in piece], shapes={key: list(shape) for key, shape in shapes.items()})
         (building / "meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
