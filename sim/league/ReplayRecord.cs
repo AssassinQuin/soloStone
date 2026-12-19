@@ -91,6 +91,9 @@ public sealed class StepInfo
     // 摆的位置：日志 SendOption 里 selectedPosition 的原样，战场从左数第几个（1 起），0 记成 null。
     [JsonPropertyName("position")] public int? Position { get; set; }
     [JsonPropertyName("pick")] public List<string> Pick { get; set; }
+    // 分支技能牌（古神激活的 POWER 选项选中的子选项实体卡牌 ID，如 BE_017t5）：旧记录没有这一项（null），
+    // 重演方那时才需要换答搜索。
+    [JsonPropertyName("branch")] public string Branch { get; set; }
     // 那一刻合法的动作，每项 [来源的类型, 来源的卡牌 ID]；本地玩家的 option 步和 end_turn 步上才有。
     [JsonPropertyName("legal")] public string[][] Legal { get; set; }
     [JsonPropertyName("draws")] public List<DrawEntry> Draws { get; set; }

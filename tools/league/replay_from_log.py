@@ -45,6 +45,8 @@ RECORD FORMAT (solostone-replay/1), 每局一个 JSON 对象:
   choice                                      一般选择的类型(GENERAL……), 只有 choice 步上有
   source, target                              动作的来源和目标, 见下; 结束回合两样都是 null
   position                                    摆的位置: 日志 SendOption 里 selectedPosition 的原样, 0 记成 null。
+  branch                                      分支技能牌的古神激活（POWER 选项选中的子选项实体卡牌 ID, 如 BE_017t5）:
+                                              大多数步没有这一项（null 不写出）。
                                               选项的类型和子选项(selectedSubOption)没有记
   pick                                        一般选择里选中的牌的卡牌 ID; 选项是替身, 记的是替身的(和原实体的一样)。
                                               别的步上是 null
@@ -312,6 +314,7 @@ class _Game:
         step.setdefault("target", None)
         step.setdefault("position", None)
         step.setdefault("pick", None)
+        step.setdefault("branch", None)
         step.setdefault("legal", None)
         step["turn"] = self.game_tags.get(GameTag.TURN)
         step["draws"] = []
@@ -417,9 +420,17 @@ class _Game:
             self.open_step(actor=self.local_player, kind="end_turn", source=None, legal=legal)
             return
         source = entity_id(option.entity) if option is not None else None
+        # 分支（古神激活那类）：POWER 选项的子选项里选中的那一个，实体就是分支技能牌（如 BE_017t5 军团）。
+        # 日志把它写得明明白白（DebugPrintOptions 的 subOption + SendOption 的 selectedSubOption），
+        # 重演方不用再猜（2026-12-19 的第三批：多段激活的分支序列从此按记录作答）。
+        branch = None
+        if option is not None and 0 <= packet.suboption < len(option.options):
+            branch_key = entity_id(option.options[packet.suboption].entity)
+            if branch_key in self.cards:
+                branch = self.cards[branch_key].card_id
         self.open_step(actor=self.local_player, kind="option", source=self.reference(source),
                        target=self.reference(packet.target) if packet.target else None,
-                       position=packet.position or None, legal=legal)
+                       position=packet.position or None, legal=legal, branch=branch)
         self.step["_source"], self.step["_target"] = source, packet.target or None
 
     def sent_choices(self, packet: SendChoices):

@@ -1705,7 +1705,7 @@ public static class ReplayPlayer
             // 分支选择如果没成步（选中的分支本身不开发现，古神的军团那类），记录里就没有 choice 步，
             // 本地玩家也照常答——这一路只在换答重试的克隆上走（alt 0 的主流程照旧不动本地玩家的选择）。
             if (!IsEngineRecord(record) && step.Kind != "choice"
-                && (step.Actor != record.LocalPlayer || ownHand || altAnswer > 0))
+                && (step.Actor != record.LocalPlayer || ownHand || altAnswer > 0 || step.Branch != null))
             {
                 for (int round = 0; round < 4 && HasPendingChoice(game); round++)
                 {
@@ -1715,7 +1715,11 @@ public static class ReplayPlayer
                     if (offers.Count == 0) break;
                     string CardOfOffer(ChooseTask offer) => offer.Choices.Count != 0 && game.IdEntityDic.ContainsKey(offer.Choices[0])
                         ? game.IdEntityDic[offer.Choices[0]].Card.Id : "?";
-                    string want = round == 0 ? (ownHand ? step.Target.Card : step.PickedCard) : null;
+                    // 第一轮照记录答：分支激活用 branch（日志 SendOption 的 selectedSubOption），普通选择用
+                    // pick；后续轮是分支带的目标选择那一段，照记录的目标牌挑（没有目标就照旧第一项）。
+                    string want = round == 0
+                        ? (ownHand ? step.Target.Card : (step.Branch ?? step.PickedCard))
+                        : step.Target?.Card;
                     bool swapped = false;
                     int offerEntity = 0;
                     ChooseTask chosen;
