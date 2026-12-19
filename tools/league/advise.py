@@ -48,9 +48,9 @@ replay = _import_replayer()
 
 ROOT = Path(__file__).resolve().parents[2]
 ZH_TABLE = ROOT / "facts" / "league" / "source" / "cards.zh.json"
-# 默认模型：第 0 轮全量训出的 V2 七头，按引擎词表对齐导出的那份（tools/train_league.py export 的产物；
-# 换新模型时传 --model。旧的 models/v3.onnx 是 12-14 的三头网，编码一样但头少、词表旧，不再默认）。
-DEFAULT_MODEL = ROOT / "private" / "train-run" / "round0-fit" / "aligned.onnx"
+# 默认模型：当前最优的自训练模型（第 1 轮多卡组，private/train-run/selfplay/round1/aligned.onnx），
+# tools/train_league.py export 的产物；换新模型时传 --model。第 0 轮的那份在 round0-fit/aligned.onnx。
+DEFAULT_MODEL = ROOT / "private" / "train-run" / "selfplay" / "round1" / "aligned.onnx"
 ADVISE_DIR = ROOT / "private" / "train-run" / "advise"
 DEFAULT_SIM = ('dotnet run -c Release --project sim/league/LeagueSim.csproj --'
                ' --advise-record "{record}" --seat {seat} --model "{model}" --out "{out}"')
@@ -333,7 +333,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="读一局 Power.log，出一份中文建议（军师，批量式）")
     ap.add_argument("log", type=Path, help="Power.log 的路径（只在本机读，名字不进输出）")
     ap.add_argument("--seat", default=None, help="负责人的座位：战网名或 1、2（默认日志里的本地玩家）")
-    ap.add_argument("--model", type=Path, default=DEFAULT_MODEL, help="模型文件（默认第 0 轮 V2 对齐导出 private/train-run/round0-fit/aligned.onnx）")
+    ap.add_argument("--model", type=Path, default=DEFAULT_MODEL, help="模型文件（默认当前最优：第 1 轮多卡组 private/train-run/selfplay/round1/aligned.onnx）")
     ap.add_argument("--out", type=Path, default=None, help="建议文件（默认写到 private/train-run/advise/ 下）")
     ap.add_argument("--game", type=int, default=1, help="看日志里的第几局（从 1 数，默认第一局）")
     ap.add_argument("--sim", default=DEFAULT_SIM, help="调模拟器的整行命令，槽位 {record} {seat} {model} {out}")
