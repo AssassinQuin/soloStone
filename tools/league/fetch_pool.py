@@ -3,7 +3,7 @@
 用法: python tools/league/fetch_pool.py [--out data/league/wild-meta-<YYYY-MM>.json] [--per-class 3]
                                           [--pages 5] [--cache-dir DIR]
 
-退出码: 0 成功; 1 抓到了但有 dbfId 映射不到卡表(先跑 fetch_cards.py 刷新卡表);
+退出码: 0 成功; 1 抓到了但有 dbfId 映射不到卡表(先跑 carddb.py update 刷新卡表);
 2 卡表缺失或抓取失败(不落盘)。--cache-dir 把抓到的页面存盘复用, 只在调试解析逻辑时用
 (缓存会过期, 正式重建不要带)。
 """
@@ -37,7 +37,7 @@ def main() -> int:
 
     carddb = CardDB(args.cards)
     if not len(carddb):
-        print(f"卡表不存在或为空: {args.cards} —— 先跑 python tools/league/fetch_cards.py", file=sys.stderr)
+        print(f"卡表不存在或为空: {args.cards} —— 先跑 python tools/league/carddb.py update", file=sys.stderr)
         return 2
     owner = metapool.load_owner_lists(args.owner_file) if not args.no_owner else None
 

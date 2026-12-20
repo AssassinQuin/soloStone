@@ -10,12 +10,8 @@
 
 set -u
 
-# 统一日志的默认值（tools/league/logging.conf 是唯一配置处；环境变量已设的优先于 conf）。
-while IFS='=' read -r key value; do
-  [[ $key =~ ^[A-Z_]+$ && -z ${!key:-} ]] && export "$key=$value"
-done < <(grep -E '^[A-Za-z_]+=' /src/tools/league/logging.conf 2>/dev/null)
-
-LOGROOT="/src/${SOLOSTONE_LOGS_DIR:-private/logs}"
+# 统一日志根由 logsetup.py 给出（唯一定义处；不在这里读配置或拼格式）。
+LOGROOT=$(python3 -I -B /src/tools/league/logsetup.py --root)
 STATE=/tmp/.logtail
 # 保留期（负责人 2026-12-20：「一些过期的日志要定期删除」）：清理由 logsetup.py --prune 做实现唯一定义处
 # （tools/league/logsetup.py），这里每小时调它一次；只删统一日志根内的 .log，别处永远不碰。
@@ -27,7 +23,7 @@ key_of() { printf '%s' "$1" | md5sum | cut -c1-12; }
 find "$LOGROOT" -type f -name '*.log' 2>/dev/null |
 while IFS= read -r f; do stat -c %s "$f" > "$STATE/$(key_of "$f")"; done
 
-echo "resident console: streaming new bytes of $LOGROOT/**/*.log into docker logs (history lives in the files); prune runs hourly via logsetup"
+python3 -I -B /src/tools/league/logsetup.py --say "resident console: streaming new bytes of $LOGROOT/**/*.log into docker logs (history lives in the files); prune runs hourly via logsetup"
 
 last_prune=0
 while true; do
@@ -43,13 +39,13 @@ while true; do
     size=$(stat -c %s "$f" 2>/dev/null) || continue
     off=$(cat "$of" 2>/dev/null || echo 0)
     if [ "$size" -gt "$off" ]; then
-      echo "===== $(date +%H:%M:%S) ${f#$LOGROOT/}"
-      tail -c +$((off + 1)) "$f" | sed "s/^/$(date +%H:%M:%S) /"
+      python3 -I -B /src/tools/league/logsetup.py --say "===== ${f#$LOGROOT/}"
+      tail -c +$((off + 1)) "$f" | python3 -u -I -B /src/tools/league/logsetup.py --stamp
       echo "$size" > "$of"
     elif [ "$size" -lt "$off" ]; then
       # 截断或重建过的文件：从头来。
-      echo "===== $(date +%H:%M:%S) ${f#$LOGROOT/} (truncated)"
-      tail -c +1 "$f" | sed "s/^/$(date +%H:%M:%S) /"
+      python3 -I -B /src/tools/league/logsetup.py --say "===== ${f#$LOGROOT/} (truncated)"
+      tail -c +1 "$f" | python3 -u -I -B /src/tools/league/logsetup.py --stamp
       echo "$size" > "$of"
     fi
   done

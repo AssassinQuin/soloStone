@@ -24,9 +24,9 @@ cd "$ROOT"
 # 常驻容器在位时走 exec（输出自动 tee + console 循环镜像进 docker logs——负责人 2026-12-20：
 # 短时间验证也要默认打印日志）；不在位走 container.sh（临时容器，日志落 private/logs/container/）。
 if docker ps -q -f name=solostone-resident 2>/dev/null | grep -q .; then
-  RID=$(docker ps --format '{{.Names}}' | grep '^solostone-resident' | head -1)
-  docker exec "$RID" bash -c \
-    'cd /src && dotnet run -c Release --project tests/league/LeagueProof.csproj '"${ARGS[*]:-}"' 2>&1' \
+  # 走 resident.sh exec：stdout 保持原样给下面的过滤，日志按统一格式落盘（private/logs/container/exec-*.log）。
+  bash tools/league/resident.sh exec \
+    'cd /src && dotnet run -c Release --project tests/league/LeagueProof.csproj '"${ARGS[*]:-}"'' \
     | grep -E 'build-gate:|build: |^PASS|^FAIL|error CS|error MSB|Proof.Failure|无法|Exception' -A 2 \
     | grep -v -- '--$'
   exit "${PIPESTATUS[0]}"

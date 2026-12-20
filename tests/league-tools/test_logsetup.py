@@ -74,5 +74,53 @@ class TestLogsetup(unittest.TestCase):
         self.assertTrue(printed.exists())
 
 
+    def test_stamp_line_is_idempotent(self):
+        stamped = logsetup.stamp_line("hello\n")
+        self.assertRegex(stamped, r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z hello\n$")
+        self.assertEqual(logsetup.stamp_line(stamped), stamped)
+
+    def test_call_logs_a_task_with_header_stamps_and_exit_footer(self):
+        out = io.StringIO()
+        code = "import sys; print('第一行', flush=True); print('第二行', file=sys.stderr, flush=True); sys.exit(3)"
+        with mock.patch.object(logsetup.sys, "stdout", out):
+            rc = logsetup.call("container", "job", [sys.executable, "-c", code])
+        self.assertEqual(rc, 3)
+        # stdout 原样透传（调用方按行解析），日志文件有头、日期前缀和返回信息。
+        self.assertEqual(out.getvalue(), "第一行\n第二行\n")
+        logs = list((self.root / "container").glob("*-job.log"))
+        self.assertEqual(len(logs), 1)
+        lines = logs[0].read_text(encoding="utf-8").splitlines()
+        self.assertTrue(lines[0].startswith("# "))
+        self.assertIn("| container/job |", lines[0])
+        self.assertRegex(lines[1], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z 第一行$")
+        self.assertRegex(lines[2], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z 第二行$")
+        self.assertRegex(lines[-1], r"^# \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z \| exit=3 \| duration=\d+s$")
+
+    def test_call_rejects_an_unknown_domain(self):
+        with self.assertRaises(ValueError):
+            logsetup.call("elsewhere", "job", [sys.executable, "-c", "pass"])
+
+    def test_cli_say_and_root(self):
+        out = io.StringIO()
+        with mock.patch.object(logsetup.sys, "stdout", out):
+            code = logsetup._main(["--say", "hello", "world"])
+            root_code = logsetup._main(["--root"])
+        self.assertEqual(code, 0)
+        self.assertEqual(root_code, 0)
+        lines = out.getvalue().splitlines()
+        self.assertRegex(lines[0], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z hello world$")
+        self.assertEqual(lines[1], str(self.root))
+
+    def test_cli_stamp_mode(self):
+        out = io.StringIO()
+        with mock.patch.object(logsetup.sys, "stdin", io.StringIO("a\nb\n")), \
+             mock.patch.object(logsetup.sys, "stdout", out):
+            code = logsetup._main(["--stamp"])
+        self.assertEqual(code, 0)
+        lines = out.getvalue().splitlines()
+        self.assertEqual(len(lines), 2)
+        self.assertRegex(lines[0], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z a$")
+
+
 if __name__ == "__main__":
     unittest.main()

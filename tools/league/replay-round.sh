@@ -1,38 +1,48 @@
 #!/usr/bin/env bash
 
 # 全库重演一轮 + 与上一轮逐局对账，一条龙（负责人 2026-12-20：机械交互脚本化）。
-# 会话里只要后台起它、结束时读摘要——轮询在脚本里做（完成标记 + 容器没了就退，不泄漏）。
+# 会话里只要后台起它、结束时读摘要——轮询在脚本里做（wait_job.sh：完成标记 + 容器没了就退，不泄漏）；
+# 脚本自己起的常驻容器在任务结束后停掉（2026-12-21：docker 里执行的任务做完就结束、不遗留）。
 # 用法: bash tools/league/replay-round.sh [轮名]          # 默认 round-<UTC 日时>
-# 产物: private/replay-store/checks/replay-<轮名>.json / run-<轮名>.log / run-<轮名>.exit，
-#       完成后若有上一轮文件则打印逐局对比（.superpowers/replay/roundcmp.py）。
+# 产物: private/replay-store/checks/replay-<轮名>.json / run-<轮名>.exit，
+#       完成后若有上一轮文件则打印逐局对比（tools/league/roundcmp.py）。
 set -uo pipefail
 ROOT=$(git rev-parse --show-toplevel)
 NAME=${1:-round-$(date -u +%Y%m%dT%H%M)}
 cd "$ROOT"
+PY=${PYTHON:-python3}; command -v "$PY" >/dev/null 2>&1 || PY=python
+say() { "$PY" -I -B tools/league/logsetup.py --say "$*"; }
 
-# 1) 常驻容器在不在（不在就按 GPU 规矩起一个）。
+# 1) 常驻容器在不在（不在就按 GPU 规矩起一个；结束时只停自己起的这个）。
+started_resident=0
 if ! docker ps -q -f name=solostone-resident 2>/dev/null | grep -q .; then
-  echo "replay-round: starting the resident"
+  say "replay-round: starting the resident"
   SOLOSTONE_GPU=1 bash tools/league/resident.sh start >/dev/null
+  started_resident=1
 fi
-
-# 2) 后台重演（resident detach 自动先过 build gate；日志按统一根落盘）。
-bash tools/league/resident.sh detach 'cd /src && dotnet run -c Release --project sim/league/LeagueSim.csproj -- --replay-dir private/replay-store/records --replay-continue --replay-report private/replay-store/checks/replay-'"$NAME"'.json; echo "exit=$?" >> private/replay-store/checks/run-'"$NAME"'.exit' >/dev/null
-echo "replay-round: $NAME running (log: private/replay-store/checks/run-$NAME.log)"
-
-# 3) 轮询完成标记；容器没了也退（2026-12-20 的 watcher 泄漏教训）。容器名从 ps 现查，不拼哈希。
-RID=""
-while true; do
-  RID=${RID:-$(docker ps --format '{{.Names}}' 2>/dev/null | grep '^solostone-resident' | head -1)}
-  if [[ -n $RID ]] && docker exec "$RID" test -f "/src/private/replay-store/checks/run-$NAME.exit" 2>/dev/null; then
-    break
+cleanup() {
+  if [[ $started_resident == 1 ]]; then
+    bash tools/league/resident.sh stop >/dev/null 2>&1 || true
+    say "replay-round: resident stopped"
   fi
-  if ! docker ps -q -f name=solostone-resident 2>/dev/null | grep -q .; then
-    echo "replay-round: the resident is gone before the marker appeared"; exit 1
-  fi
-  sleep 30
-done
-echo "replay-round: finished ($(cat private/replay-store/checks/run-$NAME.exit))"
+}
+trap cleanup EXIT
+
+# 2) 后台重演（resident detach 自动先过 build gate；日志按统一根落盘，每行带 UTC 日期）。
+bash tools/league/resident.sh detach 'cd /src && dotnet run -c Release --project sim/league/LeagueSim.csproj -- --replay-dir private/replay-store/records --replay-continue --replay-report private/replay-store/checks/replay-'"$NAME"'.json; echo "exit=$?" > private/replay-store/checks/run-'"$NAME"'.exit' >/dev/null
+say "replay-round: $NAME running (log: private/logs/container/detach-*.log)"
+
+# 3) 轮询完成标记；容器没了也退（wait_job.sh 的探针契约：0 完成 / 1 未完 / ≥2 探针坏）。
+probe="RID=\$(docker ps --format '{{.Names}}' 2>/dev/null | grep '^solostone-resident' | head -1); [ -n \"\$RID\" ] && docker exec \"\$RID\" test -f \"/src/private/replay-store/checks/run-$NAME.exit\""
+bash tools/league/wait_job.sh --probe "$probe" \
+  --alive 'docker ps -q -f name=solostone-resident 2>/dev/null | grep -q .' \
+  --interval 30 --max-wait 7200
+wrc=$?
+if [[ $wrc -ne 0 ]]; then
+  say "replay-round: waiting stopped early (wait_job exit $wrc)"
+  exit 1
+fi
+say "replay-round: finished ($(cat "private/replay-store/checks/run-$NAME.exit" 2>/dev/null || echo missing))"
 
 # 4) 与上一轮对比（roundcmp 自动挑 checks/ 里最近其它一轮）。
 python -I -B tools/league/roundcmp.py "private/replay-store/checks/replay-$NAME.json"

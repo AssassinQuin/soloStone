@@ -34,4 +34,4 @@ Regenerate (the committed tables reproduce the committed files byte for byte):
 
 Refresh the tables first when HearthstoneJSON has a newer `latest` (needs the network), then regenerate:
 
-    python tools/league/fetch_cards.py
+    python tools/league/carddb.py update

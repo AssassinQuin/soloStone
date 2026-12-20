@@ -1,4 +1,4 @@
-"""对手池(metapool): 页面解析、按顺序配对、筛选优先级与去重、近似卡池; deckcode 纯解码。
+"""对手池(metapool): 页面解析、按顺序配对、筛选优先级与去重、近似卡池; 卡组代码纯解码。
 
 卡组代码用 LEB128 手搓(保留字节 0 / 版本 1 / 格式 1 狂野 / 英雄 / 单张 / 双张), 不依赖真实牌表;
 页面片段照 2026-12-08 的 HSMonk 结构缩写(行里没有代码, 代码在页面底部的数据块里)。
@@ -11,8 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 from league import metapool  # noqa: E402
-from league.cards import CardDB  # noqa: E402
-from league.deckcode import decode_deck_code  # noqa: E402
+from league.cards import CardDB, decode_deck_code  # noqa: E402
 
 from league_case import LeagueCase  # noqa: E402
 

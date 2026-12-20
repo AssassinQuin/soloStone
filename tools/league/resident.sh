@@ -3,8 +3,8 @@
 # 在 solostone-dev 常驻容器里跑命令（仓库根目录下）。先 start 一次，之后的命令用 docker exec 进去跑：不用每条命令起一次容器，
 # 也没有 container.sh 每次调用的时长上限。给长跑用：采样、训练轮次（价值网络修订稿「已定」第 10 条）。
 #   bash tools/league/resident.sh start             起容器，占住单车道锁（持有人记成 container:<名字>）
-#   bash tools/league/resident.sh exec '<命令>'      在容器里跑，输出流式打印并自动落一份日志（private/logs/container/exec-<时刻>.log，退出码保留）
-#   bash tools/league/resident.sh detach '<命令>'    在容器里放到后台跑，立刻返回；命令的输出自动追加进 private/logs/container/detach-<时刻>.log
+#   bash tools/league/resident.sh exec '<命令>'      在容器里跑，输出流式打印并自动落一份日志（private/logs/container/<UTC戳>-exec.log，退出码保留）
+#   bash tools/league/resident.sh detach '<命令>'    在容器里放到后台跑，立刻返回；命令的输出自动落进 private/logs/container/<UTC戳>-detach.log
 #                                                    （命令自己重定向的部分照它自己的去；统一日志根见 2026-12-20 的三条）
 #   bash tools/league/resident.sh status             容器在不在、锁在谁手里
 #   bash tools/league/resident.sh stop               删掉容器、放开锁
@@ -36,13 +36,6 @@ if [[ $(uname -s) == MINGW* || $(uname -s) == MSYS* ]]; then
   export MSYS_NO_PATHCONV=1
 else
   ROOT_WIN=$ROOT
-fi
-
-# 统一日志的默认值（tools/league/logging.conf 是唯一配置处；环境变量已设的优先于 conf）。
-if [[ -f "$ROOT/tools/league/logging.conf" ]]; then
-  while IFS='=' read -r key value; do
-    [[ $key =~ ^[A-Z_]+$ && -z ${!key:-} ]] && export "$key=$value"
-  done < <(grep -E '^[A-Za-z_]+=' "$ROOT/tools/league/logging.conf" 2>/dev/null || true)
 fi
 
 # 容器在不在跑。
@@ -131,26 +124,16 @@ case ${1:-} in
     need_running
     mode=$1
     shift
-    # 日志（负责人 2026-12-18：「docker 里面跑的所有内容都要有相关日志输出」；2026-12-20 补三条：容器日志要输出、
-    # 训练进度条用官方的、日志统一放统一格式）：统一日志根是 private/logs/<域>/，名字 <UTC戳>-<任务>.log，
-    # 首行标准头。exec 的输出一边流式打印一边落一份（tee 在宿主机这边跑，用宿主机路径；PIPESTATUS 保留 docker
-    # exec 的退出码）。detach 的命令包一层，重定向发生在容器里，用容器侧的路径（/src 是挂载的仓库根）——写
-    # 宿主机的 D:/ 路径容器里不存在，日志会悄悄丢（2026-12-18 试出）。SOLOSTONE_LOGS_DIR 换根。
-    LOGDIR="$ROOT/${SOLOSTONE_LOGS_DIR:-private/logs}/container"
-    LOGREL="${SOLOSTONE_LOGS_DIR:-private/logs}/container"
-    LOGROOT_ABS="/src/${SOLOSTONE_LOGS_DIR:-private/logs}"
-    mkdir -p "$LOGDIR"
-    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    # 日志统一由 tools/league/logsetup.py 定义并写（标准头、每行 UTC 日期、收尾 exit/duration；根 private/logs/container/）。
+    # exec：宿主机侧 --call 包 docker exec（stdout 原样、退出码保留）；detach：容器侧 --call 包后台命令
+    # （命令经环境变量传进容器，容器侧 logsetup 写挂载盘上的同一日志根）。
+    PY=${PYTHON:-python3}; command -v "$PY" >/dev/null 2>&1 || PY=python
+    COMPOSED="if [ -f /src/tools/league/build_gate.sh ] && [ \"\${SOLOSTONE_NO_GATE:-0}\" != 1 ]; then cd /src && bash tools/league/build_gate.sh; fi && { $*; }"
     if [[ $mode == exec ]]; then
-      set -o pipefail
-      printf '# %s | exec | %s\n' "$(date -u +%FT%TZ)" "$*" > "$LOGDIR/exec-$stamp.log"
-      COMPOSED="if [ -f /src/tools/league/build_gate.sh ] && [ \"\${SOLOSTONE_NO_GATE:-0}\" != 1 ]; then cd /src && bash tools/league/build_gate.sh; fi && { $*; }"
-      docker exec "$NAME" bash -c "$COMPOSED" 2>&1 | awk '{ print strftime("%H:%M:%S"), $0; fflush() }' | tee -a "$LOGDIR/exec-$stamp.log"
-      exit "${PIPESTATUS[0]}"
+      exec "$PY" -I -B "$ROOT/tools/league/logsetup.py" --call container exec -- docker exec "$NAME" bash -c "$COMPOSED"
     fi
-    printf '# %s | detach | %s\n' "$(date -u +%FT%TZ)" "$*" >> "$LOGDIR/detach-$stamp.log"
-    COMPOSED="if [ -f /src/tools/league/build_gate.sh ] && [ \"\${SOLOSTONE_NO_GATE:-0}\" != 1 ]; then cd /src && bash tools/league/build_gate.sh; fi && { $*; } >> $LOGROOT_ABS/container/detach-$stamp.log 2>&1"
-    exec docker exec -d "$NAME" bash -c "$COMPOSED"
+    exec docker exec -d -e SOLOSTONE_JOB_CMD="$COMPOSED" "$NAME" \
+      bash -c 'python3 -u -I -B /src/tools/league/logsetup.py --call container detach -- bash -c "$SOLOSTONE_JOB_CMD"'
     ;;
   status) status ;;
   stop) stop ;;

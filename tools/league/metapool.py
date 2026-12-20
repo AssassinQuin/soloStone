@@ -2,7 +2,7 @@
 
 训练用的对手来自这里: 每个职业取对局数最多的 N 个原型(HSMonk 原型总表), 每个原型带上牌表库里
 能匿名看到的成型牌表(带卡组代码), 按对局数加权。牌表解码与卡表映射复用
-deckcode.decode_deck_code / cards.CardDB, 不另写一套。
+cards.decode_deck_code / cards.CardDB, 不另写一套。
 
 页面结构(2026-12-08 实测; 页面变了就改本模块的正则):
 - 原型总表: 每个原型一个 <a class="arch-card" href="/meta/wild/<slug>">…</a>, 标签内文字形如
@@ -35,8 +35,7 @@ from datetime import datetime
 from html import unescape
 from pathlib import Path
 
-from .cards import CardDB
-from .deckcode import decode_deck_code
+from .cards import CardDB, decode_deck_code
 
 log = logging.getLogger(__name__)
 

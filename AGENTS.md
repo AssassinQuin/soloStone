@@ -72,16 +72,20 @@ you finish; 2.3 is history and is read only where a question points into it.
 - Resident container (long runs — sampling, training rounds): `bash tools/league/resident.sh start|exec|detach|status|stop`
     starts a non-exiting `solostone-dev` holding the same lock as `container.sh` (which then waits); the repository is at
     `/src` (it sees `private/`), commands run with no per-call time cap, `detach` backgrounds them. Since 2026-12-20 (owner:
-    「容器运行需要输出日志；日志统一放统一格式；过期日志定期删除」) the unified log root is `private/logs/` — defined once in
-    `tools/league/logging.conf` (bash sources it, Python reads the same file) and served by `tools/league/logsetup.py`
-    (domains `container/replay/train/gauge`, `<UTC戳>-<任务>.log`, standard `# ` header, retention `SOLOSTONE_LOG_DAYS` = 14
-    days, `--prune`). The resident's main process (`tools/league/resident_console.sh`) streams every `*.log` under that root
-    into stdout, so **`docker logs -f` shows what runs inside**; the files remain the history. `exec` tees to
-    `private/logs/container/exec-<时刻>.log`, `detach` appends to `detach-<时刻>.log` in the same domain; long jobs redirect
-    to their own files under the root (training fits write `private/logs/train/` through `logsetup.attach`, the trainer's
-    progress bars are official tqdm and print into the job log). Rule (owner, 2026-12-18): everything run inside docker
-    leaves a log file —
-    never let a container command's output go nowhere. Stop the resident when done — it blocks every other container call.
+    「容器运行需要输出日志；日志统一放统一格式；过期日志定期删除」; 2026-12-21: 日志统一在 Python 维护、所有日志输出到
+    docker logs) the unified logging is defined once in `tools/league/logsetup.py` (Python, not in bash; config in
+    `tools/league/logging.conf`): root `private/logs/`, domains `container/replay/train/gauge`,
+    `<UTC戳>-<任务>.log`, standard `# <UTC ISO8601> | <域>/<名字> | <命令>` header, every log line prefixed with a UTC
+    timestamp, and a closing `# <UTC ISO8601> | exit=<code> | duration=<sec>s` footer. Scripts never format logs: they call
+    `python -I -B tools/league/logsetup.py --call <domain> <name> -- <command…>` (runs the task, keeps its stdout raw for
+    parsers, writes the log), or `--say <text>` for a standard line; `--root`, `--path`, `--prune`, `--stamp` are the other
+    subcommands. The resident's main process (`tools/league/resident_console.sh`) streams every `*.log` under the root into
+    stdout, so **`docker logs -f` shows every task**; the files remain the history. `exec` writes
+    `private/logs/container/<UTC戳>-exec.log`, `detach` `<UTC戳>-detach.log`, a `container.sh` call `<UTC戳>-call.log`; long
+    jobs write under the root too (training fits use `logsetup.attach`, tqdm progress prints into the job log). A task ends
+    cleanly: no container is left behind (a timed-out `container.sh` call removes its labelled container, `replay-round.sh`
+    stops the resident it started). Rule (owner, 2026-12-18): everything run inside docker leaves a log file — never let a
+    container command's output go nowhere. Stop the resident when done — it blocks every other container call.
 - Trainer: `python -I -B tools/train_league.py fit|evaluate|parity|winloss …` (`tools/league/train`) reads sample files only and
     never touches the engine. It needs torch, onnx and onnxruntime, which are in a virtual environment under `private/`
     (never committed) and not in the system Python; its tests are part of the league tools' tests and skip what the Python

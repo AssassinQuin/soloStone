@@ -1,4 +1,4 @@
-"""生成联赛用的卡牌定义 —— 数据来自 HearthstoneJSON 的卡表(tools/league/fetch_cards.py 下载并精简)。
+"""生成联赛用的卡牌定义 —— 数据来自 HearthstoneJSON 的卡表(tools/league/carddb.py update 下载并精简)。
 
 SoloStone 自带的 facts/violet-hold-2026-09.json 只有 2019 年及以前的卡和作者做过的 2025-2026
 扩展包, 狂野联赛要用的 2020-2024 年的卡没有定义; 另外自带的旧卡有一批数值停在旧版本。本脚本从

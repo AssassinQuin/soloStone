@@ -79,12 +79,6 @@ fi
 IMAGE=${IMAGE:-solostone-dev}
 CACHE=${CACHE:-solostone-work}
 ROOT=$(git rev-parse --show-toplevel)
-# 统一日志的默认值（tools/league/logging.conf 是唯一配置处；环境变量已设的优先于 conf）。
-if [[ -f "$ROOT/tools/league/logging.conf" ]]; then
-  while IFS='=' read -r key value; do
-    [[ $key =~ ^[A-Z_]+$ && -z ${!key:-} ]] && export "$key=$value"
-  done < <(grep -E '^[A-Za-z_]+=' "$ROOT/tools/league/logging.conf" 2>/dev/null || true)
-fi
 # 锁用主仓库的 git 目录：在工作树（worktree）里跑时 --absolute-git-dir 是 .git/worktrees/<名字>，锁会落到各自的目录下，
 # 「同一时间只跑一个」就不成立了（2026-12-13）；主检出里两个路径是同一个。
 GIT_DIR=$(git rev-parse --path-format=absolute --git-common-dir)
@@ -194,13 +188,19 @@ EOF
 # 首行标准头）；tee 在宿主机这边跑，PIPESTATUS 保留 docker run 的退出码（含 timeout 的 124）。fast/head
 # 两种模式容器里看不到仓库，日志只能由宿主机侧写——两种模式都走这一条。
 run_logged() {
-  local stamp; stamp=$(date -u +%Y%m%dT%H%M%SZ)
-  local logdir="$ROOT/${SOLOSTONE_LOGS_DIR:-private/logs}/container"   # 根的默认值来自 logging.conf（顶部已 source）
-  mkdir -p "$logdir"
-  printf '# %s | container-call (%s) | %s\n' "$(date -u +%FT%TZ)" "$MODE" "$*" >> "$logdir/call-$stamp.log"
-  set -o pipefail
-  "$@" 2>&1 | tee -a "$logdir/call-$stamp.log"
-  return "${PIPESTATUS[0]}"
+  local py rc c
+  py=${PYTHON:-python3}; command -v "$py" >/dev/null 2>&1 || py=python
+  # macOS 没有 GNU timeout 时上面定义的是 shell 函数；--call 起子进程，经导出的函数让子 bash 找得到它。
+  local wrap=()
+  if declare -F timeout >/dev/null 2>&1; then export -f timeout; wrap=(bash -c '"$@"' _); fi
+  set +e
+  # 日志的格式/路径/收尾全部由 tools/league/logsetup.py --call 负责（标准头、每行 UTC 日期、exit/duration）；stdout 原样保留。
+  "$py" -I -B "$ROOT/tools/league/logsetup.py" --call container call -- "${wrap[@]}" "$@"
+  rc=$?
+  set -e
+  # 任务结束不遗留容器：超时或中断时 docker CLI 被杀而容器还活着（--rm 只管容器自己退出），按标签清掉。
+  for c in $(docker ps -q -f label=solostone-call=1 2>/dev/null); do docker rm -f "$c" >/dev/null 2>&1 || true; done
+  return "$rc"
 }
 
 case $MODE in
@@ -208,7 +208,7 @@ case $MODE in
     # 源内容哈希闸（build_gate.sh，负责人 2026-12-20）：跑之前先把「源与上次构建不一致」的项目强制重编，
     # 杜绝跑旧 dll。SOLOSTONE_NO_GATE=1 跳过；脚本没同步到（--head 且还没提交）时放行不拦。
     COMPOSED="if [ -f tools/league/build_gate.sh ]; then bash tools/league/build_gate.sh; fi && { $*; }"
-    run_logged timeout "$CAP" docker run --rm -v "$ROOT_WIN:/src" -v "$CACHE:/cache" -w /src \
+    run_logged timeout "$CAP" docker run --rm --label solostone-call=1 -v "$ROOT_WIN:/src" -v "$CACHE:/cache" -w /src \
       ${SOLOSTONE_GPU:+--gpus all} \
       ${SOLOSTONE_ORT_DEVICE:+-e SOLOSTONE_ORT_DEVICE="$SOLOSTONE_ORT_DEVICE"} \
       ${SOLOSTONE_NO_GATE:+-e SOLOSTONE_NO_GATE="$SOLOSTONE_NO_GATE"} \
@@ -239,7 +239,7 @@ esac
 if [[ $MODE != tree ]]; then
   # 组合成一段脚本再交给 bash -c（先落变量：出错时可转储看真实内容）。
   COMPOSED=$SYNC$'\n'"cd $DIR"$'\n'"if [ -f tools/league/build_gate.sh ]; then bash tools/league/build_gate.sh; fi && { $*; }"
-  run_logged timeout "$CAP" docker run --rm -i -v "$CACHE:/cache" \
+  run_logged timeout "$CAP" docker run --rm --label solostone-call=1 -i -v "$CACHE:/cache" \
     ${SOLOSTONE_GPU:+--gpus all} \
     ${SOLOSTONE_ORT_DEVICE:+-e SOLOSTONE_ORT_DEVICE="$SOLOSTONE_ORT_DEVICE"} \
     ${SOLOSTONE_NO_GATE:+-e SOLOSTONE_NO_GATE="$SOLOSTONE_NO_GATE"} \

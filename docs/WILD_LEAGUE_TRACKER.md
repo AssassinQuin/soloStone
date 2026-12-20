@@ -36,7 +36,7 @@
 |---|---|
 | 引擎编译（Release，警告当错误） | `dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release` |
 | 联赛工具的单测 | `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"` |
-| 覆盖量具（先编译引擎，输出目录自己建，别放进仓库） | `dotnet run -c Release --project tools/league/coverage/cardcov.csproj -- data/league/wild-meta-2026-12.json <目录>/cards.tsv <目录>/decks.tsv`，然后 `python -I -B tools/league/coverage/analyze.py <目录>`、`python -I -B tools/league/coverage/batches.py <目录>` |
+| 覆盖量具（先编译引擎，输出目录自己建，别放进仓库） | `dotnet run -c Release --project tools/league/coverage/cardcov.csproj -- data/league/wild-meta-2026-12.json <目录>/cards.tsv <目录>/decks.tsv`，然后 `python -I -B tools/league/coverage/analyze.py <目录>` |
 | 宿主机不装 SDK：在容器里编译（镜像 `solostone-dev` 自带 SDK 10.0.402、Python、mono） | 建一次：`docker build -t solostone-dev .`（官方源慢的时候，把构建参数 `REGISTRY` 换成一个当时可用的镜像代理；2026-12-09 试过哪两个记在第 2 节）。跑：仓库只读挂到 `/src`，拷进容器再编译，宿主机上不留任何产物<br>`docker run --rm -i -v "$PWD":/src:ro solostone-dev bash -c 'cd /work && tar -C /src -cf - engine tools data facts global.json | tar -xf - && dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release'`。要留输出（量具的表格）再挂一个可写目录，比如 `-v "$OUT":/out`，把输出路径写成 `/out/...` |
 | 生成联赛卡牌定义 | `python tools/gen_league_facts.py` |
 | 宿主机不装 SDK：在容器里跑联赛 proof | `docker run --rm -v "$PWD":/src:ro -v <卷名>:/work solostone-dev bash -c 'cd /work && git -c safe.directory=* -C /src ls-files -co --exclude-standard -z | tar -C /src --null -T - -cf - | tar -xf - && dotnet run -c Release --project tests/league/LeagueProof.csproj'`。跑模拟器就把末尾的 `dotnet run -c Release --project tests/league/LeagueProof.csproj` 换成 `dotnet run -c Release --project sim/league/LeagueSim.csproj -- <参数>`。`<卷名>` 换成自己起的一个命名卷的名字；它留着编译产物，下次是增量编译 |
@@ -49,8 +49,8 @@
 | 跑 proof 只看结果（2026-12-20 的机械流程脚本化） | `bash tools/league/proof-run.sh --fast [<名>...]`（`--all` 跑全套；`--tree` 挂载模式）：过滤警告/还原噪声，只回 build-gate 行、build 戳、PASS/FAIL 与失败信息，退出码透传 |
 | 池子覆盖率问答 | `bash tools/league/cardcov-ask.sh`（`--no-behaviour` 无行为卡清单 / `--unplayable` 开不了的牌表 / `--all-rows` 给 tsv 路径）：cardcov 跑容器，tsv 落 private/logs/gauge/ |
 | 词表+夹具+五证一条龙 | `bash tools/league/fixture-cycle.sh [前缀]`：dump-vocab → 两只 fixture ONNX 重造（训练 venv）→ 五条词表敏感 proof；注册表一动就跑它 |
-| 全库重演一轮+对账 | `bash tools/league/replay-round.sh [轮名]`：确保常驻容器、detach 重演、脚本内轮询完成标记（容器没了就退）、完成后自动跑 tools/league/roundcmp.py 与上一轮逐局对比 |
-| 刷新卡表（联网） | `python tools/league/carddb.py update`（下载最新卡表、记下这次更新的差量、重新生成卡牌定义、列出要复核的卡；旧入口 `tools/league/fetch_cards.py` 转到这里） |
+| 全库重演一轮+对账 | `bash tools/league/replay-round.sh [轮名]`：确保常驻容器、detach 重演、等完成用 wait_job.sh（完成标记 / 容器没了就退）、完成后自动跑 tools/league/roundcmp.py 与上一轮逐局对比；脚本自己起的常驻容器任务结束即停 |
+| 刷新卡表（联网） | `python tools/league/carddb.py update`（下载最新卡表、记下这次更新的差量、重新生成卡牌定义、列出要复核的卡） |
 | 重建对手池（联网，抓 HSMonk） | `python tools/league/fetch_pool.py` |
 
 编译出来的 net10 程序如果直接运行报缺运行库，改用 `dotnet <路径>.dll` 运行。
@@ -398,7 +398,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 | 生成器 | `tools/gen_league_facts.py` | 全部路径有默认值，直接运行即可；`--ids` 默认读 `facts/league/tokens.txt` |
 | 卡表（中文取数值，英文取名字和文本） | `facts/league/source/` | 2026-12-08 下载的那一份 |
 | 对手池（32 个原型、205 套牌表） | `data/league/wild-meta-2026-12.json` | schema 2，0 个未映射的 dbfId |
-| 卡表加载与下载、卡组代码解码、HSMonk 抓取 | `tools/league/`（`cards.py`、`deckcode.py`、`metapool.py`、`fetch_cards.py`、`fetch_pool.py`） | 从另一个工程迁入并改成独立运行 |
+| 卡表加载与下载、卡组代码解码、HSMonk 抓取 | `tools/league/`（`cards.py`（含卡组代码解码）、`metapool.py`、`fetch_pool.py`） | 从另一个工程迁入并改成独立运行 |
 | 上面这些的单测，加量具汇总脚本的回归用例 | `tests/league-tools/` | 42 个用例通过（2026-12-10 重跑）：原有的 27 个，加重放记录生成器的 15 个 |
 | 引擎加载联赛卡 | `engine/SabberStoneCore/src/Loader/LeagueFacts.cs`、`Loader/MatchDefinitions.cs`、`GameConfig.WildLeague`、`tests/league/LeagueFactsProof.cs` | 完成（T1，2026-12-09）：415 张新卡在注册表里，不进任何池；41 张校正卡只在 `WildLeague = true` 的对局里生效。行为登记在 T2 做完（第 8 节 M2） |
 | 狂野随机池和发现池 | `engine/SabberStoneCore/src/Loader/LeaguePools.cs`、`OfflinePoolManifest.League`、`tests/league/LeaguePoolProof.cs` | 完成（T1b，2026-12-09）：联赛对局里随机和发现出整个狂野池；T1b 时补了 1913 张有行为的狂野卡，现在补 1921 张；不开开关的对局不变 |

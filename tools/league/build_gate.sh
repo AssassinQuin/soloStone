@@ -14,7 +14,7 @@ if [[ ${SOLOSTONE_NO_GATE:-0} == 1 ]]; then exit 0; fi
 # 配置（tools/league/logging.conf 是唯一配置处；环境变量已设的优先于 conf）。
 while IFS='=' read -r key value; do
   [[ $key =~ ^[A-Z_]+$ && -z ${!key:-} ]] && export "$key=$value"
-done < <(grep -E '^[A-Za-z_]+=' /src/tools/league/logging.conf 2>/dev/null)
+done < <(grep -E '^[A-Za-z_]+=' "$(dirname "${BASH_SOURCE[0]}")/logging.conf" 2>/dev/null)
 
 # 只认真项目根（白名单 SOLOSTONE_GATE_ROOTS；.superpowers、private 等本地草稿区里的旧工程拷贝不进闸），
 # SOLOSTONE_GATE_FIRST 指的库排最前（被依赖的先建）。
