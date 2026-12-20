@@ -19,12 +19,19 @@ installs it into its clone through `HiddenZoneRules.Install`, and the search run
 through one evaluator call, on the GPU when `SOLOSTONE_ORT_DEVICE=cuda`; then round-0 sampling, 2026-12-18: sample
 format 4 (`solostone-samples/4`, `.ls4` — per-game seed, first player, deck ids, final trace; per-labelled-decision
 roll-forward outcome cells; a file trailer) and `RolloutLabeler` (`sim/league/RolloutLabels.cs`, clones the position and
-replays it with line policies only, budget "labels ≤ games" → `--rollout-every 1040` measured). Next is step 7
-(network, training, the evaluation table); the self-play loop's design (step 10) waits for the owner to settle the
-batch size / simulations / size tier it needs; the step table is in
+replays it with line policies only, budget "labels ≤ games" → `--rollout-every 1040` measured). Steps 7 and 9 are done
+(2026-12-19: the trainer rewrite — seven-head network, seed-based holdout, ID-keyed checkpoints, on-disk sample cache,
+the full evaluation table — and the simulator reading head sets from ONNX metadata; the advisor entry
+(`--advise-record`) works end to end), and the round-1 self-play chain (sample → fit → export → paired A/B)
+completed 2026-12-19 — the numbers and the paired win rates live in the tracker's 第 7 步与第 1 轮自训练 row. The
+self-play loop's design (step 10) waits for the owner to settle the batch size / simulations / size tier it needs;
+the step table is in
 `docs/superpowers/specs/2026-12-17-value-network-v2-revision-design.md` (amended by
 `docs/superpowers/specs/2026-12-17-value-network-evaluator-design.md`). The encoding, the network and the evaluator's interface are designed in
-`docs/superpowers/specs/2026-12-17-value-network-evaluator-design.md`. `sim/league` is a small simulator that plays
+`docs/superpowers/specs/2026-12-17-value-network-evaluator-design.md`. Alongside the training line runs the replay
+restoration campaign (owner, 2026-12-19, **first priority**): 100% real-match replay reproduction in batches on
+`main` — without it the engine's correctness and the trained models mean nothing; round 10 (2026-12-20) left 317 diff
+places over 47 records and the next batch works the F-class residuals defined from it. `sim/league` is a small simulator that plays
 deck lists against each other under a greedy, a random, the Boarlock line (`line-boarlock`, a scripted teacher), a
 neural policy or the search policy, and `tools/league/replay_from_log.py` turns the
 owner's local `Power.log` files into anonymous replay records for checking the engine step by step (the replayer
