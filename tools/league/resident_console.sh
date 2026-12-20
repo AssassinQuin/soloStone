@@ -43,13 +43,13 @@ while true; do
     size=$(stat -c %s "$f" 2>/dev/null) || continue
     off=$(cat "$of" 2>/dev/null || echo 0)
     if [ "$size" -gt "$off" ]; then
-      echo "===== ${f#$LOGROOT/}"
-      tail -c +$((off + 1)) "$f"
+      echo "===== $(date +%H:%M:%S) ${f#$LOGROOT/}"
+      tail -c +$((off + 1)) "$f" | sed "s/^/$(date +%H:%M:%S) /"
       echo "$size" > "$of"
     elif [ "$size" -lt "$off" ]; then
       # 截断或重建过的文件：从头来。
-      echo "===== ${f#$LOGROOT/} (truncated)"
-      tail -c +1 "$f"
+      echo "===== $(date +%H:%M:%S) ${f#$LOGROOT/} (truncated)"
+      tail -c +1 "$f" | sed "s/^/$(date +%H:%M:%S) /"
       echo "$size" > "$of"
     fi
   done

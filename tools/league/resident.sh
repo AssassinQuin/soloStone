@@ -145,7 +145,7 @@ case ${1:-} in
       set -o pipefail
       printf '# %s | exec | %s\n' "$(date -u +%FT%TZ)" "$*" > "$LOGDIR/exec-$stamp.log"
       COMPOSED="if [ -f /src/tools/league/build_gate.sh ] && [ \"\${SOLOSTONE_NO_GATE:-0}\" != 1 ]; then cd /src && bash tools/league/build_gate.sh; fi && { $*; }"
-      docker exec "$NAME" bash -c "$COMPOSED" 2>&1 | tee -a "$LOGDIR/exec-$stamp.log"
+      docker exec "$NAME" bash -c "$COMPOSED" 2>&1 | awk '{ print strftime("%H:%M:%S"), $0; fflush() }' | tee -a "$LOGDIR/exec-$stamp.log"
       exit "${PIPESTATUS[0]}"
     fi
     printf '# %s | detach | %s\n' "$(date -u +%FT%TZ)" "$*" >> "$LOGDIR/detach-$stamp.log"

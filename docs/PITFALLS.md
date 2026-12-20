@@ -623,7 +623,7 @@ these kinds.
   and `GroupProofs` prints the first 14 lines of its stack after the FAIL line. Before that a `NullReferenceException` in `CombatRules.Outgoing`
   was one line and cost a build to find.
 
-- **proof 的冒烟/直接场景会被新卡进池改变**（坑的又一例）：变身池今天多了一张 2 费的 `SC_023`，昨天给 1 费法力的
+- **proof 的冒烟/直接场景会被新卡进池改变**（坑的又一例）：变身池自 2026-12-13 多了一张 2 费的 `SC_023`，此前给 1 费法力的
   场景就打不出去了——这类场景的法力给足（`Mana(player, 10)`），断言的是可打性不是花费。Check: `card-SC_004`。
 
 - **proof 里英雄攻击的回血断言要算防守方反击**：反击在死亡结算之前照发（被打死的那只也反击一次）。
