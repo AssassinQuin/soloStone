@@ -1064,6 +1064,12 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - 上游给“过去的扩展包”这类效果留的 `Past` 范围，在联赛对局里等于“标准池以外的全部狂野卡”。
 - 地标只在脚本池里出，随机池不收（上游的规则，没有改）。
 
+版本维护（负责人 2026-12-20：「对卡使用卡牌池，根据版本来区分标准狂野；通过配置加载当前版本自动维护狂野、标准卡池」；本件在 `exp/card-pool-modes` 分支做）：
+
+- 卡的归属由版本（tag 183 的 CardSet 编号）派生：`facts/league/sets.json`（嵌入资源，`Loader/StandardSets.cs` 闭式读取）列当前标准窗口——现行两年制（2026 萨拉巴之年：CATACLYSM=1980、ESCAPEFROM_VIOLET_HOLD=1988、BE=1994；2025 猛禽之年：EMERALD_DREAM=1946、THE_LOST_CITY=1952、TIME_TRAVEL=1957）+ Core（1637），2026-12-20 按 wiki 核对（Event set 卡表里没有，未列）。`Card.PoolMode`（internal）是派生读法：编号在配置里就是标准，否则狂野。维护：季度上新版本=当年里加一条，年度轮换=移出最老一年（改配置重编，轮换一季度最多一次）。
+- `ExcludeFromLegacyRandomPools`（true/false，2,158 处内联）的退役清扫（引擎读点与 proof 断言改派生口径）另起一批：等在制批次落地后做，等值闸门是 replay proofs 不退步。
+- proof：`league-sets`——配置恰好七编号、每个编号都有卡真带着、全表派生口径一致、标准窗口 2,228 张（proof 实测）、七个标准版本各抽一张正例、三个已退环境版本抽卡反例。
+
 ### M2 野猪术本体与全链路（进行中：2026-12-14 样本文件、行为克隆、导出 ONNX 和推理都有了，整条链路跑了一遍；PPO 加 V-trace 没做）
 
 - [x] 实现第 3 节列的 9 张卡和 2 个衍生（`Story_09_RitualofDoom`、`SW_075`、`TSC_908`、`WW_092`、`WON_103`、`WW_441`、`MIS_027`、`TTN_463`、`BT_300`、`CS3_002t`、`SW_075t`），每张配 proof。T2 任务 3 到 6，2026-12-09 完成；液压压裂的结算 2026-12-10 按真实对局日志改过（第 2 节）。proof 在 `tests/league/` 的 `LeagueCardsProof`、`LeagueViscidusProof`、`LeagueFinleyDominoProof`、`LeagueElwynnBoarProof`；`CS3_002t` 没有自己的效果，由末日仪式的 proof 盖住。

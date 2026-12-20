@@ -55,6 +55,8 @@
     <EmbeddedResource Include="..\..\facts\league\wild-patch.json" LogicalName="SabberStoneCore.Resources.Facts.League.wild-patch.json" />
     <!-- 卡牌别名（硬币印制版、皮肤英雄、皮肤技能），同一生成器出（Loader/CardAliases.cs 读入）。 -->
     <EmbeddedResource Include="..\..\facts\league\aliases.json" LogicalName="SabberStoneCore.Resources.Facts.League.aliases.json" />
+    <!-- 标准轮换（当前标准窗口的版本清单，Loader/StandardSets.cs 读入；负责人 2026-12-20 的版本维护）。 -->
+    <EmbeddedResource Include="..\..\facts\league\sets.json" LogicalName="SabberStoneCore.Resources.Facts.League.sets.json" />
     <!-- tests/league: 狂野联赛的 proof 要读引擎的内部类型。 -->
     <InternalsVisibleTo Include="LeagueProof" />
     <EmbeddedResource Include="resources\Data\PlayErrors.xml">

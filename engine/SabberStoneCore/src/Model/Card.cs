@@ -785,6 +785,12 @@ namespace SabberStoneCore.Model
 		public CardSet Set => (CardSet)this[GameTag.CARD_SET];
 
 		/// <summary>
+		/// 卡池归属（负责人 2026-12-20 的版本维护）：版本在标准轮换配置 facts/league/sets.json 里就是标准，
+		/// 否则狂野；配置与解析见 <see cref="Loader.StandardSets"/>。由版本派生，卡上没有可写的归属标志。
+		/// </summary>
+		internal Loader.CardPoolMode PoolMode => Loader.StandardSets.PoolMode(this);
+
+		/// <summary>
 		/// Original mana-cost of this card.
 		/// </summary>
 		public int Cost { get; private set; }
