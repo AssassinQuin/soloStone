@@ -23,7 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.PoweredUpWhen(Ready);
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/EDR_888/v1",
                 new DiscoverThenContinueTask(Filter(), recipeDbfId: DbfId),

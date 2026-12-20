@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_250", 129112)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 DrawReplacementRules.MoveSpellsToTop(c);
                 if (c.AppliedEnchantments?.Any(e => e.Card.Id == "BE_250e") != true)
@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_250e", 129741)]
         internal static void ConfigureEffect(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = StateTaskList.Suspendable("client/BE_250e/v1",
                 new DiscoverThenContinueTask("BE_250t", "BE_250t2"),
                 new CustomTask((g, c, s, t, stack) => {
@@ -38,7 +38,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_250t", 131172)]
         internal static void ConfigureOption(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
         }
     }
 }

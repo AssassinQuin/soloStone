@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 130326;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 if (c.BoardZone.IsFull) return;
                 int number = CostRules.ManaNumbers((IPlayable)s);

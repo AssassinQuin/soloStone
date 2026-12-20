@@ -27,7 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
                 Generic.AddEnchantmentBlock(g, Cards.FromId(EnchantId), (IPlayable)s, c.Opponent)) };
         }
@@ -36,7 +35,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Trigger = new MultiTrigger(
                     // 附魔的控制者是施法的一方，对手回合也要响：EitherTurn 放行任意一方的回合事件。

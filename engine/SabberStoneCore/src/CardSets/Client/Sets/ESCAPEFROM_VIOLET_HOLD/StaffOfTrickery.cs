@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_875", DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
                 TriggerSource = TriggerSource.HERO,
                 SingleTask = AfterAttackRules.Register(DbfId,
@@ -37,7 +37,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_875e", 126244)]
         internal static void ConfigureDiscount(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Cost.Effect(EffectOperator.SUB, 0)) { UseScriptTag = true } };
         }
     }

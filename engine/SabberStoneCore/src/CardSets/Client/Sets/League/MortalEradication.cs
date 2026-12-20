@@ -21,7 +21,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 int before = c.Opponent.BoardZone.Count(m => m.Card.Type == CardType.MINION);
                 SplitHits.Inline(5, ComplexTask.DamageRandomTargets(1, EntityType.OP_MINIONS, 1),

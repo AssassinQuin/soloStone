@@ -20,7 +20,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TAKE_DAMAGE) {
                 TriggerSource = TriggerSource.SELF,
                 Condition = new SelfCondition(p => p.Game.CurrentEventData.EventNumber > 0),

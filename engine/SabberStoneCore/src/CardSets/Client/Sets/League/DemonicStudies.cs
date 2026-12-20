@@ -30,7 +30,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask(RecipeKey,
                 new DiscoverThenContinueTask(DemonPool(), recipeDbfId: DbfId),
                 TakeChosen) };
@@ -49,7 +48,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureAura(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Aura = new Aura(AuraType.HAND, "SCH_158e2") {
                 Condition = new SelfCondition(p => p.Card.IsRace(Race.DEMON)),
                 RemoveTrigger = (TriggerType.PLAY_MINION, new SelfCondition(p => p.Card.IsRace(Race.DEMON))) } };
@@ -59,7 +57,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureReduce(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.ReduceCost(1)) };
         }
     }

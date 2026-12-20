@@ -16,7 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.ATTACK) {
                 TriggerSource = TriggerSource.OP_MINIONS,
                 SingleTask = ComplexTask.Create(new ConditionTask(EntityType.SOURCE, SelfCondition.IsOpTurn),

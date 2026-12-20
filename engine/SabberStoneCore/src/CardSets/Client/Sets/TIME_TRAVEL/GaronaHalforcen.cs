@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_875",119814)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             // Opponent hand identity must never drive a public glow.
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,k)=> {
                 var llane=c.Opponent.HandZone.FirstOrDefault(p=>p.Card.Id=="TIME_875t");
@@ -32,7 +32,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_875t",119815)]
         internal static void Llane(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             StartOfGameRules.Declare(card, source=> {
                 source.Zone.Remove(source);
                 source.Controller=source.Controller.Opponent;
@@ -50,7 +50,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_875t1",119816)]
         internal static void Kingslayers(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { Trigger=new Trigger(TriggerType.AFTER_ATTACK) {
                 TriggerSource=TriggerSource.HERO,
                 SingleTask=new CustomTask((g,c,s,t,k)=> {

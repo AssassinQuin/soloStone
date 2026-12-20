@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("YOG_514",101021)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1,Display);
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>{
                 int tier=Math.Min(10,1+c[Progress]);

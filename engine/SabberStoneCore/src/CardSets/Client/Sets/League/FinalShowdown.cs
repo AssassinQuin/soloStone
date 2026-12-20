@@ -52,7 +52,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // QUEST/QUESTLINE/任务线标记（362/1725/1192）由生成器按文本补进定义（见 gen_league_facts.py），
             // 出牌路径在卡牌加载时就认出这是任务（Card.IsQuest 只在加载时算一次）。
             // 前两段：QuestDefinition 的奖励是换段（NextStepIntoPlay），本段自己的即时奖励是 SW_039te，
@@ -104,7 +103,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureRewardEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Aura = new Aura(AuraType.HAND, Effects.ReduceCost(1)) };
         }
 
@@ -112,7 +110,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureKurtrus(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask(KurtrusEnchantId, EntityType.CONTROLLER) };
         }
 
@@ -120,7 +117,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureKurtrusEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Aura = new Aura(AuraType.HAND, Effects.ReduceCost(2)) };
         }
     }

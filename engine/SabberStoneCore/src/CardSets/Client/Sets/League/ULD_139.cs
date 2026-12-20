@@ -29,7 +29,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(
                 new ConditionTask(EntityType.SOURCE, SelfCondition.IsNoDupeInDeck),
                 new FlagTask(true, new CustomTask((game, controller, source, target, stack) => {

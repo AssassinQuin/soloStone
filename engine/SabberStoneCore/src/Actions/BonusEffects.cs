@@ -59,7 +59,7 @@ namespace SabberStoneCore.Actions
             int index = Array.IndexOf(Actors, card.Id);
             if (index < 0) throw new ArgumentException("Unknown Bonus Effect enchantment.");
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
+            Cards.DeclareLegacyPoolExclusion(card);
             var keyword = Pool[index];
             card.Power = new Power { Enchant = keyword == Elusive
                 ? new Enchant(Effects.CantBeTargetedBySpellsAndHeroPowers)

@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_600",119696)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;card.ConsumesHistory=true;
+ card.Implemented=true;card.ConsumesHistory=true;
             card.PoweredUpWhen(Centered);
             card.SetPlayRequirements(new Dictionary<PlayReq,int>{{PlayReq.REQ_TARGET_TO_PLAY,0}});
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>{

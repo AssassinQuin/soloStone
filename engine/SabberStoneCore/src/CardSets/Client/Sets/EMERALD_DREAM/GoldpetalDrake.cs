@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_451", 114081)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             var imbue = new CustomTask((g, c, s, t, stack) => ImbueRules.Imbue(c, s));
             card.Power = new Power { PowerTask = imbue, DeathrattleTask = imbue };
         }

@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static readonly string[] Ids = { "EDR_840t", "EDR_840t1", "EDR_840t2" };
         internal static void ConfigureGenerator(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Entourage = Ids;
         }
         internal static ISimpleTask Summon(SummonSide side = SummonSide.DEFAULT) => new CustomTask((g, c, s, t, stack) => {

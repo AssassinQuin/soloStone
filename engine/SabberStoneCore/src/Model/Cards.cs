@@ -138,10 +138,10 @@ namespace SabberStoneCore.Model
                 .ToDictionary(n => int.Parse(n.Substring("Wild/Cost/".Length), System.Globalization.CultureInfo.InvariantCulture), n => LegacyGenerationV1.Get(n).ToList());
 
 			// DH has no V1 frozen entry; its live pools must not expand any legacy nine-class input.
-			// 联赛卡（wild.json 补进来的恶魔猎手卡，都带 ExcludeFromLegacyRandomPools）不进这套活的旧池：
-			// 有了行为也一样留在联赛里（league-facts proof 的不变量），和上面中立/死骑分支的豁免同一个写法。
+			// 老式池的口径见 InLegacyRandomPools：上游数据自带的排除照旧，联赛后补的卡留在联赛；
+			// 标准窗口里的新版卡（BE 等）按版本派生进池——和下面死骑分支的 projectStandard 同一立场。
 			var demonHunterCards = All.Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO &&
-				!c.ExcludeFromLegacyRandomPools &&
+				InLegacyRandomPools(c) &&
 				(c.Class == CardClass.DEMONHUNTER ||
 				 c.Class == CardClass.NEUTRAL && c.MultiClassGroup == 0)).ToArray();
 			Standard[CardClass.DEMONHUNTER] = demonHunterCards.Where(c => StandardSets.Contains(c.Set)).ToList().AsReadOnly();
@@ -155,7 +155,7 @@ namespace SabberStoneCore.Model
                 Actions.CardClassRules.IsAllowedInDeck(c, CardClass.DEATHKNIGHT) &&
                 c[GameTag.COST_BLOOD] + c[GameTag.COST_FROST] + c[GameTag.COST_UNHOLY] < 3 &&
                 (c.Class != CardClass.NEUTRAL || c[GameTag.MULTIPLE_CLASSES] != 0 ||
-                 !c.ExcludeFromLegacyRandomPools && c.MultiClassGroup == 0)).ToArray();
+                 InLegacyRandomPools(c) && c.MultiClassGroup == 0)).ToArray();
             Standard[CardClass.DEATHKNIGHT] = deathKnightCards.Where(c =>
                 c.Class == CardClass.NEUTRAL && c[GameTag.MULTIPLE_CLASSES] == 0
                     ? StandardSets.Contains(c.Set) : projectStandard.Contains(c.Id)).ToList().AsReadOnly();
@@ -288,6 +288,21 @@ namespace SabberStoneCore.Model
 		{
 			return All.Where(c => c.Type == CardType.HERO && c.Id.StartsWith("HERO"));
 		}
+
+		/// <summary>
+		/// 老式随机池（冻结快照时代）收不收这张卡：上游数据自带的排除（tag 2936/4445，只读）之外，
+		/// 联赛后补的卡一律留在联赛（SabberStoneCore.Loader.LeagueFacts.IsLeagueAdded）。归属的版本口径
+		/// 在 SabberStoneCore.Loader.StandardSets（Card.PoolMode）；卡文件不再手写归属标志（2026-12-20 退役）。
+		/// </summary>
+		// 引擎侧登记「不进老式随机池」的特殊卡（机制衍生物、VAN_ 重印、活动卡的 Configure）：归属标志退役后，
+		// 这类机械卡的排除按类别在 Configure 里声明（普通收集卡的归属按版本派生，卡文件不许再手写标志）。
+		private static readonly HashSet<string> LegacyExcludedIds = new HashSet<string>(StringComparer.Ordinal);
+
+		/// <summary>引擎的 Configure 给特殊卡声明老式池排除；与 LeagueAddedIds 同一时序（Configure 先于池构建）。</summary>
+		internal static void DeclareLegacyPoolExclusion(Card card) => LegacyExcludedIds.Add(card.Id);
+
+		internal static bool InLegacyRandomPools(Card card) =>
+			!card.ExcludeFromLegacyRandomPools && !LeagueFacts.IsLeagueAdded(card.Id) && !LegacyExcludedIds.Contains(card.Id);
 
 		/// <summary>
 		/// Returns matching DK HeroPower Card of given Asset Id using direct mapping.

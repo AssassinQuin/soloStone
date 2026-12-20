@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_017",DbfId)]
         internal static void Configure(Card card) {
             _ = Abilities;
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ConsumesHistory = true;
+ card.Implemented = true; card.ConsumesHistory = true;
             ActivatableRules.Declare(card);   // ACTIVATABLE_MINION：对手回合被召唤进场也即醒（Actions/ActivatableRules 的证据注）
             card.Power = new Power { Aura = new AdaptiveCostEffect(s => OldGodRules.DeathrattleSummons(s.Controller)) };
         }
@@ -77,7 +77,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Token2(Card card) => Token(card);
         [StandardCard("BE_017t4",129215)]
         internal static void Token3(Card card) => Token(card);
-        private static void Token(Card card) { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; }
+ private static void Token(Card card) { card.Implemented = true; }
         [StandardCard("BE_017t6e",135608)]
         internal static void Domain(Card card) {
             Token(card);

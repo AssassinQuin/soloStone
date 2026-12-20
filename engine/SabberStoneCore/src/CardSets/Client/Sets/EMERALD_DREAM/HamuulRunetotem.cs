@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_845", 114858)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power();
             StartOfGameRules.Declare(card,s=>{
                 var c=s.Controller;
@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_845e1", 117403)]
         internal static void Favor(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { Trigger=new Trigger(TriggerType.AFTER_CAST) {
                 TriggerSource=TriggerSource.FRIENDLY,
                 SingleTask=new CustomTask((g,c,s,t,stack)=>{

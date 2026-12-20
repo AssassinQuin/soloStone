@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/TLC_514/v1",
                 new CustomTask((g, c, s, t, stack) => { stack.Number = c.SetasideZone.Select(p => p.Id).DefaultIfEmpty().Max(); }),
                 new DiscoverThenContinueTask(TheLostCityPools.LegendaryMinionDiscover(), recipeDbfId: DbfId),

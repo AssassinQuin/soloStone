@@ -22,7 +22,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Aura = new Aura(AuraType.HERO, new Effect(GameTag.ATK, EffectOperator.ADD, 2)),
                 Trigger = new Trigger(TriggerType.TURN_START) {

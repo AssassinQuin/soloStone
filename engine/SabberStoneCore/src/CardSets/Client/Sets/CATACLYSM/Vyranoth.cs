@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 123151;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.PoweredUpWhen(Condition);
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 if (CostRules.StartingMinionCost(c) != 100) return;

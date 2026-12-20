@@ -22,7 +22,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             card.PoweredUpWhen(ArmorChangedThisTurn);
             card.Power = new Power {

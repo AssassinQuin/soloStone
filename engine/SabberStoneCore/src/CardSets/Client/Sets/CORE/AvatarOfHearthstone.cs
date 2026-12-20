@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CORE_WON_145", 127595)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var pack = OfflinePoolPolicy.OpenStandardPack(g, s.Card.AssetId);
                 foreach (var definition in pack)

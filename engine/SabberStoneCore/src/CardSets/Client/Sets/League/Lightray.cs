@@ -21,7 +21,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             card.Power = new Power { Aura = new AdaptiveCostEffect(p => p.Game.HistoryFacts.Query.Plays()
                 .Count(f => f.ControllerId == p.Controller.Id && f.DefinitionKnown

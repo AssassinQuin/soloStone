@@ -11,7 +11,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { ComboTask = EffectContext.Task(ctx => ctx.RunLegacy(new SummonCopyTask(EntityType.SOURCE, side: SummonSide.RIGHT))) };
         }
     }

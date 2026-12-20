@@ -30,7 +30,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("league/WORK_027/v1",
                 new DiscoverThenContinueTask("WORK_027t1", "WORK_027t2", "WORK_027t3"),
                 new CustomTask(CastTour)) };
@@ -46,7 +45,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static void ConfigureTour(Card card, string[] pool)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 for (int i = 0; i < 2; i++)
                 {

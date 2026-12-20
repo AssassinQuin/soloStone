@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static bool NoMinions(IPlayable source) => !source.Controller.DeckZone.Any(p => p.Card.Type == CardType.MINION);
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.PoweredUpWhen(NoMinions);
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 bool attack = NoMinions((IPlayable)s);

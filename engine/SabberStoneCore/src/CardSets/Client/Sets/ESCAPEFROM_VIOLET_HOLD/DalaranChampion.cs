@@ -10,7 +10,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
             StatGainRules.DeclareListener(card, (champion, gain) => {
                 if (gain.TargetId != champion.Id || gain.EffectId == "JAIL_330e") return;

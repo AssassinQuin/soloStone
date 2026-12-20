@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_780", DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
                     TriggerSource=TriggerSource.FRIENDLY,

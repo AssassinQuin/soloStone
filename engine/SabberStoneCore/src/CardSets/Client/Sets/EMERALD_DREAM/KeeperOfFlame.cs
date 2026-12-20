@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 115653;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 foreach (var held in c.HandZone.OfType<Minion>().ToArray())
                 {

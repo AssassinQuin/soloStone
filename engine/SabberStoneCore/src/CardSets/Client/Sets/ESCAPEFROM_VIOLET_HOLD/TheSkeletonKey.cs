@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_319", 126116)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("b16/skeleton-key/v1",
                 new DiscoverThenContinueTask(Offers, DiscoverRealRules.PrepareDiscover),
                 new CustomTask((g,c,s,t,stack) => {
@@ -32,7 +32,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             return cards.Length == 0 ? cards : cards.Append(Cards.FromId("JAIL_319t")).ToArray();
         }
         [StandardCard("JAIL_319t", 131199)]
-        internal static void ConfigureRefresh(Card card) { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; }
+ internal static void ConfigureRefresh(Card card) { card.Implemented = true; }
     }
 }
 namespace SabberStoneCore.CardSets.Client

@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_EVENT_101", 130086)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.PoweredUpWhen(UpgradedCondition);
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 if (UpgradedCondition((IPlayable)s)) {
@@ -34,7 +34,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_EVENT_101hp", 132887)]
         internal static void Power(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((g,c,s,t,stack) => {
                     var enemies = c.Opponent.BoardZone.Interactable.Where(m => !m.ToBeDestroyed)

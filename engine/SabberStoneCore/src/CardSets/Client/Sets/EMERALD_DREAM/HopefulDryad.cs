@@ -18,7 +18,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             Card[] dreams = { ClientOverlay.Snapshot("DREAM_01"), ClientOverlay.Snapshot("DREAM_02"),
                 ClientOverlay.Snapshot("DREAM_03"), ClientOverlay.Snapshot("DREAM_04"), ClientOverlay.Snapshot("DREAM_05") };
             foreach (var dream in dreams) dream.UseBehaviourFrom(Cards.FromId(dream.Id));

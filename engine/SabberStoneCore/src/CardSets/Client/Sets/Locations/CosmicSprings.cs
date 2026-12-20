@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { LocationActivation = new LocationActivation {
                 Task = EffectContext.Task(context => {
                     var drawn = context.DrawEntity();

@@ -35,7 +35,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             FamilyRules.Declare(card, CardFamily.Zerg);
             card.Power = new Power { PowerTask = ComplexTask.Create(
                 // 先召唤两只巢群虫后（SummonTask 自己在满场时停下），再对全部敌人各造成 3 点。
@@ -54,7 +53,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureHiveQueen(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             FamilyRules.Declare(card, CardFamily.Zerg);
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) { SingleTask = new AddCardTo(Larva, EntityType.HAND) } };
         }
@@ -78,7 +76,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureLarva(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             FamilyRules.Declare(card, CardFamily.Zerg);
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_START) {
                 TriggerActivation = TriggerActivation.HAND,
@@ -96,7 +93,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureShifting(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Enchant = new Enchant(GameTag.SHIFTING_MINION, EffectOperator.SET, 1) { RemoveWhenPlayed = true },
                 Trigger = new Trigger(TriggerType.TURN_START) {
@@ -119,7 +115,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureRavage(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 int zerg = c.BoardZone.CountInteractable(m => FamilyRules.Is(m, CardFamily.Zerg));
                 int total = DamageArithmetic.Add(3 + zerg, c.Hero.HeroPowerDamage);

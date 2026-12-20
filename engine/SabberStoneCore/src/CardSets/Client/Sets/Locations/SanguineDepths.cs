@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { LocationActivation = new LocationActivation {
                 Target = LocationTargetKind.Minion,
                 Task = EffectContext.Task(context => {
@@ -26,7 +25,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2)) };
         }
     }

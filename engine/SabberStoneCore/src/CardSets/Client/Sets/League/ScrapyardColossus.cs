@@ -18,7 +18,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 场满就不召唤（SummonTask 的 STOP 会堵死死亡结算的队列）。
             card.Power = new Power {
                 DeathrattleTask = ComplexTask.Conditional(

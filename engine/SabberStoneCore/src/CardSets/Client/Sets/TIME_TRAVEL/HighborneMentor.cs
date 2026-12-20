@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_704",120761)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new DecisionBattlecryTask("client/TIME_704/v1",
                 new CustomTask((g,c,s,t,stack)=> {
                     var pupil=Entity.FromCard(c,Cards.FromId("TIME_704t"),new EntityData { [GameTag.CREATOR]=s.Id,[GameTag.DISPLAYED_CREATOR]=s.Id });
@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_704t",122590)]
         internal static void ConfigurePupil(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1,PayloadRules.FirstReference);
             TaughtSpellRules.ConfigureBattlecry(card);
         }

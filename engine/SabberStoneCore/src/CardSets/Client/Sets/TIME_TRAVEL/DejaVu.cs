@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_039", 120647)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("b14-h2/deja-vu/v1",
                 new DiscoverThenContinueTask((g,c,s,stack) => {
                     PayloadRules.Clear(s);

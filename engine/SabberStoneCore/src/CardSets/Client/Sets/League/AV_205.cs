@@ -33,7 +33,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = StateTaskList.Chain(
                 // 战吼：上限设为 20（不是加到 20：30.2.0 的修正记录）。
                 new CustomTask((g, c, s, t, k) => Generic.SetMaxMana(c, 20)),
@@ -50,7 +49,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureNurture(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
             card.ChooseOne = true;
             card.ChooseOneOptions = new[] { ValleyRoot, IceBlossom };
@@ -62,7 +60,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureIceBlossom(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => Generic.ChangeManaCrystal(c, 1, false)) };
         }
 
@@ -71,7 +68,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureValleyRoot(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DrawTask(1) };
         }
     }

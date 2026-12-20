@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("client/MEND_505/v1",
                 // Lean: coordinator D4 fixes printed family order, including partial-hand survivors.
                 EffectContext.Task(ctx => {

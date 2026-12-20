@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Rule: grant two full crystals at the second subsequent owner start, independently of the source spell.
             card.Power = new Power { PowerTask = ComplexTask.Create(new ManaCrystalEmptyTask(-1),
                 new CustomTask((g, c, s, t, stack) => {

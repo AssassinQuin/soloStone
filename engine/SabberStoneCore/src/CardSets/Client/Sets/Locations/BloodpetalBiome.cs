@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { LocationActivation = new LocationActivation {
                 Task = StateTaskList.Suspendable("client/TLC_449/v1",
                     new SetGameTagTask(GameTag.LOCATION_ACTION_COOLDOWN, 1, EntityType.SOURCE),

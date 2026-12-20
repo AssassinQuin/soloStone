@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_302", 130974)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.SetPlayRequirements(new Dictionary<PlayReq,int> { {PlayReq.REQ_TARGET_TO_PLAY,0}, {PlayReq.REQ_ENEMY_TARGET,0} });
             var select = new SelectorSpec(SelectorSource.Board,SelectorSide.Enemy,includeHeroes:true,
                 groupKey:"flame-shock",excludeEarlierPicks:true);

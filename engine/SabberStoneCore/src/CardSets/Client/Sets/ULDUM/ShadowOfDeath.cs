@@ -32,7 +32,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.ULDUM
         internal static void ConfigureToken(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { TopdeckTask = new CustomTask(SummonTheCopy) };
         }
 

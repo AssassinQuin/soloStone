@@ -19,7 +19,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             card.Power = new Power { PowerTask = ComplexTask.WindFury(EntityType.TARGET) };
@@ -38,7 +37,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_FRIENDLY_TARGET, 0 } });
             card.Power = new Power { PowerTask = new AddEnchantmentTask("CS2_045e", EntityType.TARGET) };
@@ -57,7 +55,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[GameTag.MEGA_WINDFURY] = 1;
         }
     }

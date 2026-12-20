@@ -27,7 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
                 TriggerSource = TriggerSource.FRIENDLY,
                 Condition = new SelfCondition(m => m is Model.Entities.Minion minion && minion.IsRush),
@@ -43,7 +42,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(1)) };
         }
     }

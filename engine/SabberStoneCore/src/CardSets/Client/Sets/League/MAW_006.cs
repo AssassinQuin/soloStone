@@ -22,7 +22,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 秘密进秘密区时引擎只点亮它自己的触发（Actions/CastSpell）：它没有触发，留一个空的 Power 即可。
             card.Power = new Power();
             card.Counters = CardType.MINION;

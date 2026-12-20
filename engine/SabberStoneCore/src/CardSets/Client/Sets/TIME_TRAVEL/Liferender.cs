@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.PoweredUpWhen(HeroHealthChangedThisTurn);
             card.ConsumesHistory = true;
             // Rule: any actual friendly hero Health change this global turn qualifies; armor alone does not (design R5).

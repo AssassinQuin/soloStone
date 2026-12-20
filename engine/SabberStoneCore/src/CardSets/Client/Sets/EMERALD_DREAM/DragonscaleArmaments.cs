@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             // Rule: history-facts R2/v1 uses physical entity origin relative to caster; missing partitions do not draw.
             card.Power = new Power { PowerTask = EffectContext.Task(ctx => {

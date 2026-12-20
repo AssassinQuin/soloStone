@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_209",119643)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,k)=> {
                 var hammer=c.DeckZone.Concat(c.HandZone).OfType<Weapon>().FirstOrDefault(p=>p.Card.Id=="TIME_209t")
                     ?? (c.Hero.Weapon?.Card.Id=="TIME_209t"?c.Hero.Weapon:null);
@@ -45,7 +45,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_209t",119647)]
         internal static void Hammer(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { DeathrattleTask=new CustomTask((g,c,s,t,k)=> {
                 int bonus=(PayloadRules.Entries(s,HammerKey).FirstOrDefault()?[PayloadRules.Value]??0)+2;
                 var next=(Weapon)Entity.FromCard(c,Cards.FromId("TIME_209t"),new EntityData {[GameTag.CREATOR]=s.Id});
@@ -57,7 +57,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_209t2",119653)]
         internal static void Avatar(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.SetPlayRequirements(new Dictionary<PlayReq,int> {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_FRIENDLY_TARGET,0}});
             card.Power=new Power { PowerTask=new AddEnchantmentTask("TIME_209t2e",EntityType.TARGET) };
         }

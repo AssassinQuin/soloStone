@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Choose Both keeps the area damage playable when no buff target exists.
             SetTargeting(card, PlayReq.REQ_TARGET_IF_AVAILABLE);
         }

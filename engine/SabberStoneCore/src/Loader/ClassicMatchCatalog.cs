@@ -224,7 +224,7 @@ namespace SabberStoneCore.Loader
                 }
                 card.Entourage = card.Entourage.Select(member => Contains("VAN_" + member) ? "VAN_" + member : member).ToArray();
                 ClassicCardRules.Apply(card);
-                card.ExcludeFromLegacyRandomPools = true;
+                Cards.DeclareLegacyPoolExclusion(card);
                 if (card.Id == "VAN_EX1_571")
                     card.Power = new Power { PowerTask = ComplexTask.Create(
                         new SummonTask(card: cards["VAN_EX1_tk9"], amount: 3, addToStack: true),

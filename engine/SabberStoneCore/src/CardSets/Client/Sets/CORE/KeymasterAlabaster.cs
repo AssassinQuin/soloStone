@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CORE_SCH_717", 128337)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.DRAW) {
                 TriggerSource = TriggerSource.ENEMY,
                 SingleTask = new CustomTask((g, c, s, t, stack) =>

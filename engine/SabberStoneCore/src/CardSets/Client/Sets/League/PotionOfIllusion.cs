@@ -24,7 +24,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask(Illusion) };
         }
 
@@ -46,7 +45,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.SetAttack(1), Effects.SetMaxHealth(1)) };
         }
 
@@ -54,7 +52,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureCostBuff(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.SetCost(1)) };
         }
     }

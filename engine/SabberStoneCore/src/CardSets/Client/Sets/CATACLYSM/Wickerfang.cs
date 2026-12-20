@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
             ColossalRules.Declare(card, "CATA_139t", "CATA_139t2", "CATA_139t3", "CATA_139t4");
             StatGainRules.DeclareListener(card, (body, gain) => {

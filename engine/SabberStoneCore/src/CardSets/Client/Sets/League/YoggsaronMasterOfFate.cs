@@ -36,7 +36,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = ComplexTask.Conditional(
                     new SelfCondition(source => SpellsCast(source) >= 10),

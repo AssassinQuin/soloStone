@@ -20,7 +20,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             // 探底是挂起选择（continuation-aware），照照亮 TSC_210 的写法走 DecisionSpellTask 配方；

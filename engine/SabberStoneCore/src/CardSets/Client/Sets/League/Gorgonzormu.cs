@@ -26,7 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((g, c, s, t, k) =>
                     new EffectContext(g, c.Id, s.Id, t?.Id, k).AddToHand("VAC_955t"))
@@ -37,7 +36,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureCheese(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask(SummonThree),
                 Trigger = new Trigger(TriggerType.TURN_START) {

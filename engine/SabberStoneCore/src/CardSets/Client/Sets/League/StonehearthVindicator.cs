@@ -19,7 +19,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = EffectContext.Task(ctx => {
                 var drawn = ctx.DrawWhere(p => p is Spell && p.Cost <= 3);
                 if (drawn != null) Actions.CostRules.SetCostThisTurn((Playable)drawn, 0);

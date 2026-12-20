@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_740e", 131154)]
         internal static void ConfigureBuff(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2), Effects.Health_N(3)) };
         }
     }

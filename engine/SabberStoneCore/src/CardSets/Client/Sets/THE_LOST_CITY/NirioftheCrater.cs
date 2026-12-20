@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented=true;
-            card.ExcludeFromLegacyRandomPools=true;
             RepeatRules.Declare(card,RepeatRules.OneCost);
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION) { TriggerSource=TriggerSource.FRIENDLY,

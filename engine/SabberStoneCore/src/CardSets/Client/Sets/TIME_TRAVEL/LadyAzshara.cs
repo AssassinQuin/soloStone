@@ -20,12 +20,12 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [OfflinePool("TIME_211",119928)]
         internal static PoolRequirement[] Pools()=>new[]{new PoolRequirement("well-spells",Filter(),new[]{"DRUID"})};
         [StandardCard("TIME_211",119928)]
-        internal static void Configure(Card card) { card.Implemented=true; card.ExcludeFromLegacyRandomPools=true; card.Power=new Power(); }
+ internal static void Configure(Card card) { card.Implemented=true; card.Power=new Power(); }
         [StandardCard("TIME_211a",120204)]
         [StandardCard("TIME_211b",120205)]
         internal static void Option(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             string keep=card.Id=="TIME_211a"?"TIME_211t2":"TIME_211t1";
             string destroy=card.Id=="TIME_211a"?"TIME_211t1":"TIME_211t2";
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,k)=> {
@@ -44,7 +44,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_211t1t",120200)]
         internal static void Well(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             bool empowered=card.Id=="TIME_211t1t";
             card.Power=new Power { LocationActivation=new LocationActivation { Task=new CustomTask((g,c,s,t,k)=> {
                 var ctx=new EffectContext(g,c.Id,s.Id);
@@ -64,7 +64,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_211t2t",120202)]
         internal static void City(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             bool empowered=card.Id=="TIME_211t2t";
             card.Power=new Power { LocationActivation=new LocationActivation { Target=LocationTargetKind.Minion,
                 TargetCondition=(c,t)=>t.Controller==c,RequiresFreeSlot=true,

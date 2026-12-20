@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 131262;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
                 TriggerSource = TriggerSource.HERO,
                 SingleTask = new CustomTask((g,c,s,t,stack) => CthunRules.QueueAttackAbility(c,s))

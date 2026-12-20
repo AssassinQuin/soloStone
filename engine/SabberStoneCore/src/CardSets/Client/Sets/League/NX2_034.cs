@@ -31,7 +31,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 DeathrattleTask = new CustomTask((game, controller, source, target, stack) => {
                     controller[HorsemenDied] |= 1;
@@ -53,7 +52,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureBlaumeux(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = HorsemenDeathrattle(2) };
         }
 
@@ -62,7 +60,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureKorthazz(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = HorsemenDeathrattle(4) };
         }
 
@@ -71,7 +68,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureZeliek(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = HorsemenDeathrattle(8) };
         }
     }

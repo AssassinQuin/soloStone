@@ -32,7 +32,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[GameTag.IMMUNE_WHILE_ATTACKING] = 1;
             card.Power = new Power {
                 Trigger = new MultiTrigger(

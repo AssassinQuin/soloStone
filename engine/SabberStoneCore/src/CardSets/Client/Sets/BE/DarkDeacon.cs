@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static bool Ready(IPlayable source) => Remaining(source) == 0;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ConsumesHistory = true;
+ card.Implemented = true; card.ConsumesHistory = true;
             card.PoweredUpWhen(Ready);
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1,Remaining);
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/BE_012/v1",

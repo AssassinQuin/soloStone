@@ -34,7 +34,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPrintedLifesteal(true);
             card.ForgeTarget = "DEEP_024t";
             // 快枪的造成伤害有目标（Wiki tags 的 Targeted）：REQ_TARGET_IF_AVAILABLE——有合法目标就必须选，
@@ -51,7 +50,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureForged(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPrintedLifesteal(true);
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
             card.Power = new Power { PowerTask = new DamageTask(5, EntityType.TARGET) };

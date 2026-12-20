@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_962", 74741)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             ColossalRules.DeclareLayout(card, new[] { 1 }, "TSC_962t");
             card.Power = new Power {
                 PowerTask = new CustomTask((g,c,s,t,k) => {
@@ -40,7 +40,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_962t", 74742)]
         internal static void Token(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((g,c,s,t,k) => {
                 // untouchable-ok: own payload bookkeeping: clears the stored food from every Gigafin body, whatever its state
                 foreach (var body in c.BoardZone.Where(m => m.Card.Id == "TSC_962").ToArray())
@@ -52,7 +52,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_962e2", 79114)]
         internal static void Annotation(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power();
         }
         internal const int Food = 74741;

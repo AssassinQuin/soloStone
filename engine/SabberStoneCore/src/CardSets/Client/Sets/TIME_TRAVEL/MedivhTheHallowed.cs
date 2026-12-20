@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_890",DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power {
                 Aura=new AdaptiveCostEffect(s=>0,EffectOperator.SET,
                     new SelfCondition(s=>s.Controller.BoardZone.GetLocations().Any(l=>l.Card.Id=="TIME_890t2"))),

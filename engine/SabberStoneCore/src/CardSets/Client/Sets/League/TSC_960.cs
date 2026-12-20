@@ -20,7 +20,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = EffectContext.Task(ctx => ctx.RunLegacy(new SummonCopyTask(EntityType.SOURCE, side: SummonSide.RIGHT)))
             };

@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_445p", 114023)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 for (int i = 0; i < 2; i++)
                 {
@@ -39,7 +39,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_445pt3", 114070)]
         internal static void ConfigurePortal(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             var effect = new CustomTask((g, c, s, t, stack) => {
                 stack ??= new TaskStack();
                 stack.Number = BasicHeroPowerRules.PortalMagnitude(c);

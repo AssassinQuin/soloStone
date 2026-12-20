@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 123321;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 if (c.AppliedEnchantments?.Any(e => e.Card.Id == "CATA_591e") != true)
                     Enchantment.GetInstance(c, (IPlayable)s, c, Cards.FromId("CATA_591e"));

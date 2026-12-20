@@ -34,7 +34,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 // 条件与发现都摆在任务树里（league-discover-event 反射 Power 图找配方；藏在 lambda 里的
                 // DiscoverTask 图里看不见，会被判成「没有标记路径」）。

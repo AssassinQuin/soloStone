@@ -38,7 +38,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new DecisionBattlecryTask("league/drg_086/v1",
                     new DiscoverThenContinueTask(OfflinePoolFilter.Discover(type: CardType.MINION, race: Race.DRAGON),
@@ -65,7 +64,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
         }
     }

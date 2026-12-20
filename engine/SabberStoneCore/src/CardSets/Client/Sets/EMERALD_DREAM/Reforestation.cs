@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.HandProgress = new HandProgressDefinition("EDR_843t1", 3, HandProgressMode.OwnerTurnEnds);
         }
 

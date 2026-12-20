@@ -19,7 +19,6 @@ namespace SabberStoneCore.CardSets.Client
                 choice, choice, choice) };
             card.Implemented = true;
             // Preserve LegacyV1 seeded generation pools; this module is explicitly admitted by spike decks.
-            card.ExcludeFromLegacyRandomPools = true;
         }
 
         internal static void ConfigureBuff(Card card) => card.Power = new Power {

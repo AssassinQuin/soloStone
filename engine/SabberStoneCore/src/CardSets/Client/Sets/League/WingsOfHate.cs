@@ -23,7 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 // 等级 1/2/3 → 两只/三只/四只。
                 int rank = c.BaseMana >= 10 ? 3 : c.BaseMana >= 5 ? 2 : 1;

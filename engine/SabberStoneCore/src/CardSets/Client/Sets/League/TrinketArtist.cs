@@ -21,7 +21,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = EffectContext.Task(ctx => {
                 ctx.DrawWhere(p => p is Minion && p.Card[GameTag.DIVINE_SHIELD] == 1);
                 ctx.DrawWhere(p => p.Card[GameTag.AURA] == 1);

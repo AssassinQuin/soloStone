@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_016",119964)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new DecisionSpellTask("client/TIME_016/v1",
                 new DiscoverThenContinueTask((g,c,s,stack)=>TimeTravelPastPools.Offers(g,c,s,"TIME_016","mech"), DiscoverRealRules.PrepareDiscover),
                 new CustomTask((g,c,s,t,stack)=> {
@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_016e",123406)]
         internal static void ConfigureBuff(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(5),Effects.Health_N(5)) };
         }
     }

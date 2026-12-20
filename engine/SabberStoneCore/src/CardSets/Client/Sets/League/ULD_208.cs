@@ -19,7 +19,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new HealTask(3, EntityType.HERO) };
         }
     }

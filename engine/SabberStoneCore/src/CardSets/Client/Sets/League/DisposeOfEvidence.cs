@@ -27,7 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             LeagueChoices.AnswerBy(card, Resolve);
             card.Power = new Power { PowerTask = StateTaskList.Chain(
                 new AddEnchantmentTask(EnchantId, EntityType.HERO), OpenChoice, LeagueChoices.Deliver) };
@@ -37,7 +36,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Enchant = new Enchant(Effects.Attack_N(3)),
                 Trigger = new Trigger(TriggerType.TURN_END) {

@@ -25,7 +25,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[GameTag.TAG_SCRIPT_DATA_NUM_1] = 2;
             card.HandProgress = new HandProgressDefinition("REV_933t", 2, HandProgressMode.FriendlyDeaths);
             card.Power = new Power {
@@ -38,7 +37,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureInfused(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.AFTER_ATTACK) { TriggerSource = TriggerSource.HERO, SingleTask = BuffDamaged(2, 2) }
             };

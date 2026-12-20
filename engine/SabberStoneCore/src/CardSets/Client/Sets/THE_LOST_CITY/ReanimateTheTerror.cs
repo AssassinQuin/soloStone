@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TLC_433", 117427)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             QuestDefinition.Register(new QuestDefinition(117427, 15, QuestRewardKind.CardToHand, "TLC_433t"));
             QuestRules.RegisterCorpseSpend(117427);
             card.Power = new Power();
@@ -27,7 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TLC_433t", 117707)]
         internal static void Tyrax(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                 if (c.BoardZone.IsFull) return;
                 int position = EffectContext.DeathrattlePosition(c, s);
@@ -40,7 +40,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TLC_433t2", 119897)]
         internal static void Grave(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power {
                 LocationActivation = new LocationActivation { Target = LocationTargetKind.Character,
                     Task = ComplexTask.Create(new DamageTask(4, EntityType.TARGET),

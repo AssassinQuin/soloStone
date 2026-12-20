@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             // Rule: R7 copies fresh death-form definitions in death order, retaining duplicates but no entity modifiers.
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {

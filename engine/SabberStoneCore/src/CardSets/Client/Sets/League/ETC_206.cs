@@ -23,7 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new DecisionSpellTask("league/etc-206-infinitize-the-maxitude/v1",
                     InstallIfFinale, new DiscoverThenContinueTask(CardType.SPELL), ToHandAndReduce),

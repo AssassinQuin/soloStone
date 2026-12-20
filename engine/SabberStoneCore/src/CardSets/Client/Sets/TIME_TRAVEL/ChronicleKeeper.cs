@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.PoweredUpWhen(TimeTravelHandConditions.HoldingAnotherDragon);
             card.Power = new Power { PowerTask = EffectContext.Task(ctx => ctx.RunLegacy(ComplexTask.Conditional(new SelfCondition(TimeTravelHandConditions.HoldingAnotherDragon),
                 ComplexTask.Create(new SetGameTagTask(GameTag.TAUNT, 1, EntityType.SOURCE),

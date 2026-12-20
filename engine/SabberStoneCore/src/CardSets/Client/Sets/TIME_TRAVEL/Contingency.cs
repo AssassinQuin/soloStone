@@ -11,7 +11,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 for (int i = 0; i < 2; i++)
                     if (c.DeckZone.IsEmpty) Generic.Draw(c);

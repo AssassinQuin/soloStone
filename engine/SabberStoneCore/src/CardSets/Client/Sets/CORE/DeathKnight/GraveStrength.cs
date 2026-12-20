@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.PoweredUpWhen(CanSpendCorpses);
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 string enchantment = CanSpendCorpses((IPlayable)s) && CorpseRules.TrySpend(c, 5) ? "RLK_707e2" : "RLK_707e";
@@ -23,14 +22,12 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(1)) };
         }
 
         internal static void ConfigureGreaterBuff(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(3)) };
         }
         private static bool CanSpendCorpses(IPlayable source) =>

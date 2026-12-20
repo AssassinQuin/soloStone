@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             ColossalRules.Declare(card, "CATA_432t1", "CATA_432t2", "CATA_432t3", "CATA_432t4");
             card.Power = new Power();
         }
@@ -21,7 +20,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureHead(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             string id = card.Id;
             card.Power = new Power { DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                 var body = ColossalRules.BodyOf((Minion)s);

@@ -67,7 +67,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             })));
 
-        private static void Token(Card card) { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; }
+ private static void Token(Card card) { card.Implemented = true; }
         [StandardCard("BE_009t1",132548)] internal static void Brain(Card card) => Token(card);
         [StandardCard("BE_009t2",132549)] internal static void Madness(Card card) => Token(card);
         [StandardCard("BE_009t3",132550)] internal static void Ascent(Card card) => Token(card);

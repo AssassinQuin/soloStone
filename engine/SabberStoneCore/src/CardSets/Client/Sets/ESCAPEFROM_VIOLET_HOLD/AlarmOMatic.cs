@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_502", 125986)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_START) {
                 SingleTask = new CustomTask((g, c, s, t, stack) => {
                     if (!(s is Minion bot) || bot.Zone != c.BoardZone || bot.IsSilenced || bot.ToBeDestroyed) return;

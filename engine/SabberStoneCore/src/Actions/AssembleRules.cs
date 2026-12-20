@@ -60,7 +60,7 @@ namespace SabberStoneCore.Actions
         public static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
+            Cards.DeclareLegacyPoolExclusion(card);
             string recipe = card.Id;
             int dbfId = card.AssetId;
             var steps = new ISimpleTask[] {

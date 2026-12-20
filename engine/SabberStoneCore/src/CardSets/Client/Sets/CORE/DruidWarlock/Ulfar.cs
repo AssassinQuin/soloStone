@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static readonly OfflinePoolFilter Filter = OfflinePoolFilter.Random(type: CardType.MINION);
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 foreach (var minion in c.BoardZone.GetAll().Where(m => m.Id != s.Id).ToArray())
                     Generic.AddEnchantmentBlock(g, Cards.FromId("CORE_CATA_006e"), (IPlayable)s, minion);

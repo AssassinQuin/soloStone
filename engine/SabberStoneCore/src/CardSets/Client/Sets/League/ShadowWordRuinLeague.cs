@@ -18,7 +18,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(new IncludeTask(EntityType.ALLMINIONS),
                 new FilterStackTask(new SelfCondition(p => ((Minion)p).AttackDamage >= 5)), new DestroyTask(EntityType.STACK)) };
         }

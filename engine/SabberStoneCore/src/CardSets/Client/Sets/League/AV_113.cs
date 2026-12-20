@@ -50,7 +50,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 战吼两次发现、两次施放：写法同熔锻后的泰坦锻造陷阱（TTN_302t），第一次选完施放完才开第二次。
             // 两段都带 DiscoverRealRules.PrepareDiscover：卡面说的是「发现」（Discover 页 Notes：玩家必须从给的牌里选一张），
             // 这两张选完要算一次发现完成——「在你发现一张牌后」的触发（游侠斥候：两张强化的奥秘各给一张复制）才能收到。
@@ -83,7 +82,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureSummonPet(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack)
                 => SummonCompanions(game, controller, source, 1)) };
         }
@@ -110,7 +108,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureImprovedExplosiveTrap(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power
             {
                 Trigger = new Trigger(TriggerType.ATTACK)
@@ -131,7 +128,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureImprovedFreezingTrap(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power
             {
                 Trigger = new Trigger(TriggerType.ATTACK)
@@ -151,7 +147,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureFreezingEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.AddCost(4)) };
         }
 
@@ -164,7 +159,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureImprovedSnakeTrap(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power
             {
                 Trigger = new Trigger(TriggerType.ATTACK)
@@ -181,7 +175,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureSnake(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
 
         // ------------------------------------------------------------------ AV_113t7 强化集群战术
@@ -193,7 +186,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureImprovedPackTactics(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power
             {
                 Trigger = new Trigger(TriggerType.ATTACK)
@@ -230,7 +222,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureImprovedOpenTheCages(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power
             {
                 Trigger = new Trigger(TriggerType.TURN_START)
@@ -254,7 +245,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureImprovedIceTrap(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Counters = CardType.SPELL;
             card.Power = new Power
             {
@@ -281,7 +271,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureMegaFrostyEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.AddCost(2)) };
         }
 

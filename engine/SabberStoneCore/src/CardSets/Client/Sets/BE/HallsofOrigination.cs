@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 129839;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(new CustomTask((g, c, s, t, stack) => {
                 int missiles = (8 + SabberStoneCore.Actions.SpellDamageRules.Bonus((SabberStoneCore.Model.Entities.IPlayable)s))
                     * (int)Math.Pow(2, c.ControllerAuraEffects[GameTag.SPELLPOWER_DOUBLE]);

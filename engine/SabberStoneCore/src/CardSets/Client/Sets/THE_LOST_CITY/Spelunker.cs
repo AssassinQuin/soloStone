@@ -11,7 +11,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var actor = Enchantment.GetInstance(c, (IPlayable)s, c, Cards.FromId("TLC_450e"));
                 CostRules.AddNextTemporaryRule(c, 2, actor.Id);

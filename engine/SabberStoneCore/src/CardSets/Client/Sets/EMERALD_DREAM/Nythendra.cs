@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_818",114307)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Tags[DeathContextRules.CaptureDeath] = 1;
             card.Power = new Power { DeathrattleTask = new CustomTask((g,c,s,t,stack) => {
                 int count = Math.Min(c.BoardZone.FreeSpace, Math.Max(0,DeathContextRules.AttackAtDeath((IPlayable)s)));

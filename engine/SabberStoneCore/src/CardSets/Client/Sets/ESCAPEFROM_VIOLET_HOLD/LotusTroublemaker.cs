@@ -18,7 +18,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Rule: R6 counts own actual two-Mana card plays during this entity's hand/deck residences, excluding its own play; 36.0.3 extends scope to deck.
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, DisplayShots);
             card.Power = new Power { PowerTask = EffectContext.Task(ctx => ctx.RunLegacy(SplitHits.Inline(

@@ -11,7 +11,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             QuestDefinition.Register(new QuestDefinition(117827, 6, QuestRewardKind.CardToHand, "TLC_446t"));
             QuestRules.RegisterTemporaryPlay(117827);
             card.Power = new Power();
@@ -21,7 +20,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Reward(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new SummonTask("TLC_446t1", SummonSide.DEFAULT) };
         }
 
@@ -29,7 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Rift(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
         }
     }

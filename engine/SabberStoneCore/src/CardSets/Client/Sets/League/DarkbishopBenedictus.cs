@@ -27,7 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             StartOfGameRules.Declare(card, source => {
                 var controller = source.Controller;
                 if (!HasOnlyShadowSpells(controller)) return;

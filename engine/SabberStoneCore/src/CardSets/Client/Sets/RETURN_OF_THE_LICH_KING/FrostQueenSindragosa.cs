@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("NX2_037", 87329)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             ColossalRules.Declare(card, "NX2_037t", "NX2_037t2");
             card.Power = new Power { Trigger = new Trigger(TriggerType.FROZEN) {
                 TriggerSource = TriggerSource.OP_MINIONS, FastExecution = true,
@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("NX2_037t2", 94607)]
         internal static void Token(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power();
         }
     }

@@ -24,7 +24,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("league/gift-10-malfurions-gift/v1",
                 // 卡面说「发现」：按发现记挪到 DiscoverThenContinueTask 的准备步骤里（league-discover-event 的
                 // 扫描靠 OfferPreparations 表核对，图里看不见 Offers 自己做的标记）。

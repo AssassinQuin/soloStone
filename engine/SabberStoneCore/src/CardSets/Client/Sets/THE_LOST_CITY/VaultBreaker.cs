@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TLC_483", 120582)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             // Discovered cards cost (1) less: the card declares its own hook on the completion event
             // (Actions/DiscoverRules.AfterDiscover, friendly discovers only). The board-entry activation covers the
             // same set the old hardwire in DiscoverRealRules.Completed looped over: vaults in play, entry order being

@@ -25,7 +25,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new CustomTask(SummonPair("GDB_331t1")) };
         }
 
@@ -33,7 +32,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureBoulder(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new CustomTask(SummonPair("GDB_331t2")) };
         }
 
@@ -41,7 +39,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureFlystone(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new SummonTask("GDB_331t3", 2) };
         }
 

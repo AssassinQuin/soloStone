@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             card.PoweredUpWhen(NoMinionPlayedPreviousTurn);
             // "Last turn" = the controller's previous own turn (as MEND_041); with no previous own turn no minion was played.

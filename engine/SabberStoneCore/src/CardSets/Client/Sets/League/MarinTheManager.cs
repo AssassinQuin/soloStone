@@ -26,7 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("league/vac-702/v1",
                 new DiscoverThenContinueTask("VAC_702t", "VAC_702t2", "VAC_702t3", "VAC_702t4"),
                 new CustomTask(Deliver)) };
@@ -50,7 +49,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static void Token(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
 
         // 扎罗格的王冠（VAC_702t）：发现一张传说随从，召唤它的两个复制。上游的寻宝宝藏 LOOT_998j 是同一张

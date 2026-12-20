@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             var steps = new System.Collections.Generic.List<ISimpleTask>();
             foreach (int attack in new[] {8,6,4})
             {

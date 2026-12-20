@@ -16,7 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             ColossalRules.Declare(card,"CATA_151t","CATA_151t1");
             card.Power = new Power { Aura = new Aura(AuraType.HERO,"CATA_151e") };
         }

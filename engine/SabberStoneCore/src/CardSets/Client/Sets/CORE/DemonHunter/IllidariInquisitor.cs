@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             && (!(defender is Minion minion) || minion.Zone == body.Controller.Opponent.BoardZone && !minion.Untouchable);
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
                 TriggerSource = TriggerSource.HERO,
                 OwnerCondition = new SelfCondition(CanFollow),

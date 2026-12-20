@@ -30,7 +30,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((game, controller, source, target, stack) => {
                     // 满手时进手的牌在路上烧掉（Generic.AddHandPhase 自己处理），所以饼干先造再进。
@@ -43,7 +42,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureBiscuit(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((game, controller, source, target, stack) => {
                     controller.UsedMana = Math.Max(0, controller.UsedMana - 2);

@@ -19,7 +19,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.HEAL_INTENT) {
                 TriggerSource = TriggerSource.ENEMY,
                 Condition = new SelfCondition(target => target.Game.CurrentEventData.EventSource.Controller == target.Controller.Opponent),

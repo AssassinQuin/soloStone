@@ -26,7 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.CAST_SPELL) {
                 TriggerSource = TriggerSource.FRIENDLY,
                 Condition = new SelfCondition(p => p is Spell && (p.Card[GameTag.SPELL_SCHOOL] == 2 || LegacyFireSpells.Contains(p.Card.AssetId))),

@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new DamageTask(2, EntityType.OP_MINIONS, true),
                 Aura = new Aura(AuraType.OP_HAND, "TLC_439e2") {

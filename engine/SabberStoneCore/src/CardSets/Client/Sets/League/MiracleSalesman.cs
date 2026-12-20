@@ -21,14 +21,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new AddCardTo("WW_331t", EntityType.HAND) };
         }
 
         private static void Token(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
 
         // 蛇油（WW_331t）：0 费可交易法术，「造成 $0 点伤害」——基础 0 点，法术伤害加成照常往上加

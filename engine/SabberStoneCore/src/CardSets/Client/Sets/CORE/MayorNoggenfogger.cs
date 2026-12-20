@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CORE_CFM_670", 130320)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TARGET) { SingleTask = SpecificTask.MayorNoggenfogger } };
         }
     }

@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static readonly OfflinePoolFilter Filter = OfflinePoolFilter.Random(type: CardType.MINION, race: Race.DEMON);
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 var context = new EffectContext(g,c.Id,s.Id);
                 foreach (var minion in c.HandZone.OfType<Minion>().ToArray())

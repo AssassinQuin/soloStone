@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // ATTACK is dispatched before combat damage in Attack.OnAttackTrigger.
             card.Power = new Power { Trigger = new Trigger(TriggerType.ATTACK) {
                 TriggerSource = TriggerSource.SELF,

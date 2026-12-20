@@ -15,13 +15,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_876", 119841)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Trigger = TurnStart(TriggerActivation.HAND) };
         }
         [StandardCard("TIME_876e", 119842)]
         internal static void ConfigureRecurrence(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.CopyHandTrigger = true; card.ExpiresOnHandExit = true;
             card.Power = new Power { RetainInHeldForm = true,
                 Enchant = new Enchant(GameTag.SHIFTING_MINION, EffectOperator.SET, 1),

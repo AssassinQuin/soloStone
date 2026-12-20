@@ -27,7 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.DRG
         internal static void ConfigureToken(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

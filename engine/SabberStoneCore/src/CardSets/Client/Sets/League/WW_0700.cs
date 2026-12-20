@@ -42,7 +42,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 // 先上膛：本回合的子弹换到技能位上。
                 SwappingHeroPowerRules.Replace(c, s, Bullets);
@@ -59,7 +58,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureHandcannon(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = SwappingHeroPowerRules.EachTurn(Bullets) };
         }
 
@@ -93,7 +91,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureHolyBuff(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2), Effects.Health_N(2)) };
         }
 
@@ -119,7 +116,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static void Bullet(Card card, ISimpleTask effect)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
             card.Power = new Power { PowerTask = effect, Trigger = SwappingHeroPowerRules.EachTurn(Bullets) };
         }

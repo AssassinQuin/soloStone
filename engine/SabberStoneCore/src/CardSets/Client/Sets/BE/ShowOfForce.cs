@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             card.PoweredUpWhen(GainedArmorThisTurn);
             // Rule: any positive own Armor gain this global turn qualifies, even if lost; positive SET/replacement deltas follow R5.

@@ -23,7 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = StateTaskList.Suspendable("league/etc-532-rewind/v1",
                 new DiscoverThenContinueTask((g, c, s, k) =>
                     s.Game.HistoryFacts.Query.Casts()

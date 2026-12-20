@@ -23,7 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = StateTaskList.Suspendable("league/gift-02-jainas-gift/v1",
                 // 卡面说「发现」（固定的三张也是发现）：选择按发现记，答完发「在你发现一张牌后」
                 // （league-discover-event 的扫描核对；Discover 页 Notes：玩家必须从给的牌里选一张）。

@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Dormant = new DormantDefinition(2, "EDR_979e", "EDR_979e2");
         }
         internal static void ConfigureListener(Card card)

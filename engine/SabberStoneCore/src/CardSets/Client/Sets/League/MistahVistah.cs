@@ -31,7 +31,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((g, c, s, t, k) =>
                     // 脚本位 1 是倒数，脚本位 2 是出牌记录的起点（战吼结算时这张随从已经记在记录里）。
@@ -42,7 +41,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureVista(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_START) {
                 SingleTask = new CustomTask(Replay)
             } };

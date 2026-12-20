@@ -18,7 +18,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             var choose = new DiscoverThenContinueTask((g, c, s, stack) => Adaptations.ChooseNElements(3, g.Random).Select(Cards.FromId).ToArray());
             var remember = new CustomTask((g, c, s, t, stack) => {
                 var chosen = stack.Playables.Single();
@@ -32,7 +31,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Memory(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
             QuestRules.RegisterPlayedMinionEffect(120779, Apply);
         }
@@ -40,7 +38,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void RockyCarapace(Card card)
         {
             AncientStegodon.ConfigureOption(card);
-            card.ExcludeFromLegacyRandomPools = true;
         }
         private static void Apply(Enchantment memory, Minion minion) => Generic.AddEnchantmentBlock(minion.Game,
             Cards.FromId(Cards.FromAssetId(memory.ScriptTag1).Id + "e"), memory, minion);

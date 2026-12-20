@@ -40,7 +40,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 三个技能，照卡面顺序；技能怎么用、怎么代替攻击是 Actions/TitanRules 的事。
             card.TitanAbilities = new[] { Stars, Strike, Heroes };
             // 「随从用了泰坦技能之后，从任意职业发现一张传说随从」：挂在技能之后的触发上；发现照上面的读法
@@ -58,7 +57,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureStars(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 [PlayReq.REQ_TARGET_TO_PLAY] = 0, [PlayReq.REQ_MINION_TARGET] = 0, [PlayReq.REQ_TARGET_IF_AVAILABLE] = 0 });
                 // 「非泰坦随从」：目标里不列泰坦（2772 是 TITAN 的标签号），阿曼苏尔自己也在其内。
@@ -81,7 +79,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureStrike(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 [PlayReq.REQ_TARGET_TO_PLAY] = 0, [PlayReq.REQ_MINION_TARGET] = 0, [PlayReq.REQ_ENEMY_TARGET] = 0 });
             card.TargetingAvailabilityPredicate = (c, _) => c.Opponent.BoardZone.Interactable.Count() >= 2;
@@ -107,7 +104,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureHeroes(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(
                 new RandomMinionTask(GameTag.COST, 6),
                 new CustomTask((g, c, s, t, k) => {

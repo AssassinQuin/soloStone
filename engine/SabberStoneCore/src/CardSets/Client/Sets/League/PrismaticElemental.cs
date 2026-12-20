@@ -31,7 +31,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("league/rlk-547-prismatic/v1",
                 new DiscoverThenContinueTask(SpellPool),
                 new CustomTask((g, c, s, t, k) =>

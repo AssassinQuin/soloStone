@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 114215;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { LocationActivation = new LocationActivation {
                 Target = LocationTargetKind.Minion, RequiresFreeSlot = true,
                 TargetCondition = FriendlyDragon,

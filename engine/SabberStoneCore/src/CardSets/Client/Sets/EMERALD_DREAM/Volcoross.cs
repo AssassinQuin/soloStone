@@ -20,7 +20,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.PoweredUpWhen(CanSpend);
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/FIR_951/v1",
                 new DiscoverThenContinueTask((g, c, s, stack) => new[] { (10, "FIR_951t2"), (20, "FIR_951t3"), (30, "FIR_951t4") }

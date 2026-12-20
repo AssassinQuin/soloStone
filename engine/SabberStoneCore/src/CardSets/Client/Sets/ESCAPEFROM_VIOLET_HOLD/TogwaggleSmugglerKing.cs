@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_852", 126604)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => SwapRules.ShuffleHands(c)) };
         }
     }

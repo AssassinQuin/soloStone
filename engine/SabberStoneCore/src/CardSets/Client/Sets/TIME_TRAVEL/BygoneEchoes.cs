@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("END_005", DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.PoweredUpWhen(CanSpend);
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 bool outcast = OutcastRules.PlayedFromEdge((IPlayable)s);

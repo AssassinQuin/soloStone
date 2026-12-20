@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CORE_RLK_567", 126088)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { HandEntryTask = new CustomTask((g, c, s, t, stack) =>
                 HandProgressRules.EnrollHeldForm((IPlayable)s, "RLK_567e2")) };
         }
@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("RLK_567e2", 86233)]
         internal static void ConfigureRecurrence(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.CopyHandTrigger = true; card.ExpiresOnHandExit = true;
             card.Power = new Power { RetainInHeldForm = true,
                 Enchant = new Enchant(GameTag.SHIFTING_SPELL, EffectOperator.SET, 1),

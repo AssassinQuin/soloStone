@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CORE_LOOT_373", 127471)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => HealingRules.Split((IPlayable)s,12)) };
         }
     }

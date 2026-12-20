@@ -45,7 +45,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static void Token(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
 
         private static void Configure(Card card, params IEffect[] effects)

@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_270", DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = StateTaskList.Suspendable("client/EDR_270/h4-v1",
                 new DiscoverThenContinueTask(B14H4EmeraldPools.Nature()),
                 new CustomTask((g,c,s,t,stack) => {
@@ -27,7 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_270e", 115081)]
         internal static void ConfigureDiscount(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.ReduceCost(2)) };
         }
     }

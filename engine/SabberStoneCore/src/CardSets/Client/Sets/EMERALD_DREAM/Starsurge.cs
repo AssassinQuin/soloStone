@@ -16,7 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Rule: one plus every friendly board death this game, including before creation; enemy deaths and discards excluded (R7).
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, Damage);
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });

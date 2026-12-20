@@ -17,7 +17,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             ColossalRules.Declare(card, "CATA_155t", "CATA_155t1");
             card.Power = new Power();
         }
@@ -26,7 +25,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureWing(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_SUMMON) {
                 TriggerSource = TriggerSource.SELF,
                 SingleTask = new CustomTask((g, c, s, t, stack) => {
@@ -44,14 +42,12 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureScales(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Health_N(0)) { UseScriptTag = true } };
         }
         [StandardCard("CATA_155e2", 129203)]
         internal static void ConfigureBlood(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
         }
     }

@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("client/118555/story-of-umbra/v1",
                 new DiscoverThenContinueTask(OfflinePoolDeclarations.ExpensiveDeathrattleMinion()),
                 new CustomTask((g, c, s, t, stack) => {

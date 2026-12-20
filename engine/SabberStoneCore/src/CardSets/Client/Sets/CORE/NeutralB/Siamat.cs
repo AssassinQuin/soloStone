@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/CORE_ULD_178/v1",
                 new DiscoverThenContinueTask("ULD_178a", "ULD_178a2", "ULD_178a3", "ULD_178a4"),
                 new CustomTask((g, c, s, t, stack) => {

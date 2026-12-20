@@ -23,8 +23,8 @@ namespace SabberStoneCore.Loader
             // 同一张卡的两个版本算一张（#225）：清单里已经有它的另一个版本，就不再加这一个。
             var identities = new HashSet<int>(pinned.Select(m => CardIdentity.OfDbf(m.DbfId)));
             var ids = new HashSet<string>(pinned.Select(m => m.CardId), StringComparer.Ordinal);
-            // ExcludeFromLegacyRandomPools 在这里不当条件：它的意思是“不在冻结的老列表里”（后来才实现、或者用了离线池的卡都带着它），
-            // 不是“不进池”，上游的清单里就有带这个标记的成员。
+            // ExcludeFromLegacyRandomPools 在这里不当条件：它现在只是上游冻结数据自带的排除标记（tag 2936/4445，只读），
+            // 不是“不进池”——联赛后补的卡由 Cards.InLegacyRandomPools 的账本管，卡文件的归属一律按版本派生（StandardSets）。
             // 2026-12-11（batch-18-deathknight）：补进来的卡之间也不许出同一张卡的两个版本
             // （RLK_706 和它的 CORE 重印都在注册表里、都有行为，谁都没被钉住过）；
             // 按资产编号升序走，同一身份留编号最小的那一个。

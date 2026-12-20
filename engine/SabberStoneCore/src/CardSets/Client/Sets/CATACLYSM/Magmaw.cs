@@ -13,14 +13,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_550", 122865)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             ColossalRules.DeclareRefill(card, "CATA_550t", 99);
         }
 
         [StandardCard("CATA_550t", 122866)]
         internal static void ConfigureBody(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                 var candidates = c.BoardZone.Interactable.Where(m => !m.ToBeDestroyed).ToArray();
                 if (candidates.Length == 0) return;
@@ -32,7 +32,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_550e1", 123412)]
         internal static void ConfigureBuff(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2)) };
         }
     }

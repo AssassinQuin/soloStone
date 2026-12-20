@@ -18,7 +18,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new ApplyEffectTask(EntityType.ALLMINIONS_NOSOURCE, Effects.SetMaxHealth(1)),
                 DeathrattleTask = new DamageTask(1, EntityType.ALLMINIONS)

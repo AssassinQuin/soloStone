@@ -34,7 +34,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask(RecipeKey,
                 new DiscoverThenContinueTask(CoreCostPools.Spell(), recipeDbfId: DbfId),
                 new CustomTask((g, c, s, t, stack) => {
@@ -52,7 +51,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Aura = new SabberStoneCore.Auras.Aura(SabberStoneCore.Auras.AuraType.HAND,
                     SabberStoneCore.Enchants.Effects.ReduceCost(1)) {

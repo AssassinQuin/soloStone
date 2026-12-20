@@ -17,7 +17,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { LocationActivation = new LocationActivation {
                 Target = LocationTargetKind.Minion,
                 Task = ComplexTask.Create(new AddEnchantmentTask("REV_290e", EntityType.TARGET), new DrawTask(1)) } };
@@ -27,7 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2), Effects.Health_N(1)) };
         }
     }

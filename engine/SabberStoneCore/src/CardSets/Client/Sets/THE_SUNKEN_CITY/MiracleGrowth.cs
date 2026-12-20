@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_656", 73471)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 new DrawTask(3).Process(g,c,s,t,stack);
                 if (c.BoardZone.IsFull) return;
@@ -27,7 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_656t", 78670)]
         internal static void Plant(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power();
         }
     }

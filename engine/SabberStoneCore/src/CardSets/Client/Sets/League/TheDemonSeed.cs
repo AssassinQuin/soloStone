@@ -48,7 +48,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static void QuestStep(Card card, int nextDbfId, string nextId, QuestRewardKind kind)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             QuestDefinition.Register(new QuestDefinition(card.AssetId, RequiredDamage, kind, nextId));
             SabberStoneCore.Actions.QuestRules.RegisterDamageListener(card.AssetId, DamageStep);
             card.Power = new Power { };
@@ -75,7 +74,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureTamsin(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) =>
                 new EffectContext(g, c.Id, s.Id).AddPlayerEffect("SW_091t5")) };
         }
@@ -88,7 +86,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureRedirect(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.PREDAMAGE) {
                 TriggerSource = TriggerSource.HERO,
                 FastExecution = true,

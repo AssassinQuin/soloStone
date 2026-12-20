@@ -36,7 +36,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = SummonDemons };
         }
 
@@ -61,7 +60,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureFury(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power
             {
                 PowerTask = new CustomTask((g, c, s, t, k) =>
@@ -83,7 +81,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power
             {
                 Trigger = new Trigger(TriggerType.TURN_END)
@@ -109,7 +106,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureFelbat(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

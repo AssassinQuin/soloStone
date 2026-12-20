@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_436", 120544)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { LocationActivation = new LocationActivation {
                 RequiresFreeSlot = true,
                 Task = EffectContext.Task(ctx => {
@@ -38,7 +38,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Future(Card card) => Stage(card, true);
         private static void Stage(Card card, bool future)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { LocationActivation = new LocationActivation {
                 RequiresFreeSlot = true,
                 Task = StateTaskList.Suspendable(future ? "b16.conflux.future.v1" : "b16.conflux.present.v1",

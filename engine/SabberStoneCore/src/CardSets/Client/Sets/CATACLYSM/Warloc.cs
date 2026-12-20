@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var actor = Enchantment.GetInstance(c, (IPlayable)s, c, Cards.FromId("CATA_180e"));
                 CostRules.AddNextCardRule(c, CostPaymentKind.Health, CardType.MINION, Race.MURLOC,

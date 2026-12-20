@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.PoweredUpWhen(ControlsLegendary);
             card.Power = new Power {
                 Aura = new AdaptiveCostEffect(p => 1, EffectOperator.SET, new SelfCondition(ControlsLegendary)),

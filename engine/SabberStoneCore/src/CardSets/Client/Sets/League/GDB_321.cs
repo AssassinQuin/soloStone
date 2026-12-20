@@ -49,7 +49,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new SabberStoneCore.Triggers.Trigger(SabberStoneCore.Enums.TriggerType.TAKE_DAMAGE) {
                 TriggerSource = SabberStoneCore.Enums.TriggerSource.SELF,
                 Condition = new SabberStoneCore.Conditions.SelfCondition(p => p is Minion),

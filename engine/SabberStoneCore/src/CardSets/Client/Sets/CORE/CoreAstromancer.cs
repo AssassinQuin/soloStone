@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CORE_BOT_256", DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 var ctx = new EffectContext(g,c.Id,s.Id,stack: new TaskStack { Number = c.HandZone.Count });
                 if (c.BoardZone.IsFull) return;

@@ -24,7 +24,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask("REV_504e", EntityType.HERO) };
         }
 
@@ -39,7 +38,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchantment(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             DamageCapRules.Declare(card, 1);
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.TURN_START) {

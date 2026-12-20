@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Rewound(Card card) => ConfigureSpell(card);
         private static void ConfigureSpell(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = StateTaskList.Suspendable("event/" + card.Id + "/v1",
                 new DiscoverThenContinueTask((g,c,s,stack) => OfflineCardPools.SampleDistinct(g,
                     s.Card.Id == "TIME_EVENT_999t" ? ClassSpells(c.HeroClass) : AnyClassSpells(), c.HeroClass, s.Card.AssetId), DiscoverRealRules.PrepareDiscover),

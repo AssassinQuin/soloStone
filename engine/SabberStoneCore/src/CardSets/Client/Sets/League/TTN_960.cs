@@ -43,7 +43,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 三个技能，照卡面顺序；技能怎么用、怎么代替攻击是 Actions/TitanRules 的事。
             card.TitanAbilities = new[] { ToTheVoid, Inferno, LegionInvasion };
             // 战吼：打开一扇传送门（召唤满时 SummonTask 自己停）。
@@ -56,7 +55,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigurePortal(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) {
                 SingleTask = new CustomTask((g, c, s, t, k) => SummonFromTheNether(g, c, (Minion)s, Imp, 2))
             } };
@@ -70,7 +68,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureToTheVoid(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 if (FriendlyPortal(c) == null) return;
                 var titan = (Minion)s;
@@ -91,7 +88,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureInferno(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 var portal = FriendlyPortal(c);
                 if (portal == null) return;
@@ -107,7 +103,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureLegionInvasion(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 var portal = FriendlyPortal(c);
                 if (portal == null) return;
@@ -123,7 +118,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureFelFueled(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Health_N(2), new Effect(GameTag.TAUNT, EffectOperator.SET, 1)) };
         }
 
@@ -133,7 +127,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureFelFueledPortal(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant() };
         }
 
@@ -142,7 +135,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureImp(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
 
         // 从扭曲虚空（portal）召唤 amount 个 cardId： SummonTask 自己在满场时停；带 FelFueled 的传送门，

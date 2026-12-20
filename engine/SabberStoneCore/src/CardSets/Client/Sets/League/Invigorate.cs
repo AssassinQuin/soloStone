@@ -19,7 +19,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 抉择牌自己没有效果，效果在两个选项牌上。
             card.Power = new Power();
         }
@@ -27,14 +26,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureCrystal(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new ManaCrystalEmptyTask(1) };
         }
 
         internal static void ConfigureDraw(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DrawTask(1) };
         }
     }

@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_013",119686)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { Trigger=new Trigger(TriggerType.AFTER_CAST) {
                 TriggerSource=TriggerSource.FRIENDLY,
                 SingleTask=new CustomTask((g,c,s,t,stack)=> {

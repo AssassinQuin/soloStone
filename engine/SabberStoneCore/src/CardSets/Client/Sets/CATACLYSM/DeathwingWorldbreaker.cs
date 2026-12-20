@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_190h",DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1,Count);
             var steps = new List<ISimpleTask> { new CustomTask((g,c,s,t,k) => { k.Number = Count((IPlayable)s); k.Number1 = 0; }) };
             for (int i=0;i<4;i++)
@@ -78,13 +78,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_190p",125466)]
         internal static void HeroPower(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask("CATA_190pe",EntityType.HERO) };
         }
         [StandardCard("CATA_190pe",125464)]
         internal static void Attack(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(5)) { IsOneTurnEffect = true } };
         }
         [StandardCard("CATA_190t10",127702)]
@@ -92,6 +92,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_190t12",127700)]
         [StandardCard("CATA_190t13",127701)]
         [StandardCard("CATA_190t14",127703)]
-        internal static void Token(Card card) { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.Power = new Power(); }
+ internal static void Token(Card card) { card.Implemented = true; card.Power = new Power(); }
     }
 }

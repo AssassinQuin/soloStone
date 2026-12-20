@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 bool outcast = OutcastRules.PlayedFromEdge((IPlayable)s);
                 var ctx = new EffectContext(g,c.Id,s.Id);

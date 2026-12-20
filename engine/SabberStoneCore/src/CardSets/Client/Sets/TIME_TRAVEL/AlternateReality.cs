@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_707",122833)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=> {
                 var held=c.HandZone.ToArray(); var deck=c.DeckZone.ToArray();
                 foreach(var old in held.Concat(deck)) {

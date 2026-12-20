@@ -32,7 +32,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("league/tsc-032/v1",
                 new DiscoverThenContinueTask(Offers),
                 new CustomTask(Choose)) };
@@ -62,7 +61,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureMinionCounter(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
 
         // 反制法术（TSC_032t2，dbf 72003）：卡表文本「反制你的对手使用的下一张法术牌。」（「Counter the next spell your
@@ -71,7 +69,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureSpellCounter(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

@@ -28,7 +28,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new AddCardTo(TntId, EntityType.OP_DECK, 3) };
         }
 
@@ -36,7 +35,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureTnt(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 卡表的精简版没带“抽到时施放”这个机制标签，文本里写着；补上，抽到时才算一次“抽到时施放”的施放。
             card.Tags[GameTag.CASTSWHENDRAWN] = 1;
             card.Power = new Power { TopdeckTask = new CustomTask(BlowUp) };

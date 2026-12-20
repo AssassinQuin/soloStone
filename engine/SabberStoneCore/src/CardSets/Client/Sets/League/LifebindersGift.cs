@@ -35,7 +35,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 抉择牌自己没有效果，效果在两个选项牌上。
             card.Power = new Power();
         }
@@ -43,7 +42,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureBloom(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((g, c, s, t, k) => {
                     var context = new EffectContext(g, c.Id, s.Id, t?.Id, k);
@@ -61,7 +59,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureGrowth(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = ComplexTask.Create(
                     new IncludeTask(EntityType.HAND),
@@ -73,7 +70,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureGrowthEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.ReduceCost(1)) };
         }
     }

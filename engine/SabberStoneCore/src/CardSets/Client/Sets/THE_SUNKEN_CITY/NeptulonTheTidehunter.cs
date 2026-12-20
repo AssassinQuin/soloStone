@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TID_712", 75583)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             ColossalRules.Declare(card, "TID_712t", "TID_712t2");
             card.Power = new Power();
         }
@@ -29,7 +29,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TID_712t2", 80016)]
         internal static void Token(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Tags[GameTag.IMMUNE_WHILE_ATTACKING] = 1; card.Power = new Power();
         }
     }

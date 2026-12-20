@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Cat Trick's AFTER_CAST phase follows spell resolution and death processing.
             // Check remaining targets in the task, not pre-cast trigger validation.
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_CAST) {

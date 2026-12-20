@@ -19,14 +19,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_446", 126365)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
                 BasicHeroPowerRules.InstallSecondary(c, s, "JAIL_446hp")) };
         }
         [StandardCard("JAIL_446hp", 126366)]
         internal static void ConfigurePower(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }
             });
@@ -35,7 +35,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_446hpe6", 131005)]
         internal static void ConfigureBuff(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(3)) };
         }
     }

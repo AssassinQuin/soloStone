@@ -38,7 +38,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) =>
                 Generic.AddEnchantmentBlock(game, Cards.FromId(EnchantId), (IPlayable)source, controller.Hero)) };
         }
@@ -77,7 +76,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var creator = (IPlayable)source;
                 for (int i = 0; i < 2 && !controller.BoardZone.IsFull; i++)
@@ -118,7 +116,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var creator = (IPlayable)source;
                 var opponent = controller.Opponent;
@@ -150,7 +147,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask(EnchantId, EntityType.ALLMINIONS) };
         }
 
@@ -176,7 +172,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var weapons = controller.DeckZone.Where(p => p.Card.Type == CardType.WEAPON).ToArray();
                 if (weapons.Length == 0) return;
@@ -203,7 +198,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = StateTaskList.Chain(
                 new AddEnchantmentTask(EnchantId, EntityType.HERO),
                 new CustomTask((game, controller, source, target, stack) => {
@@ -236,7 +230,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { LocationActivation = new LocationActivation {
                 Target = LocationTargetKind.Minion,
                 TargetCondition = (c, t) => t.Controller == c && t is Minion,
@@ -267,7 +260,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var bySchool = controller.DeckZone.Where(p => p.Card.Type == CardType.SPELL && p.Card[GameTag.SPELL_SCHOOL] != 0)
                     .GroupBy(p => p.Card[GameTag.SPELL_SCHOOL]);
@@ -290,7 +282,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             card.Power = new Power { PowerTask = StateTaskList.Chain(
@@ -314,7 +305,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((game, controller, source, target, stack) => {
                 if (!(source is Minion minion)) return;
                 if (!Generic.ReturnToHandBlock(controller, minion)) return;
@@ -338,7 +328,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             card.Power = new Power { PowerTask = StateTaskList.Chain(
@@ -368,7 +357,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var context = new EffectContext(game, controller.Id, source.Id, target?.Id, stack);
                 for (int round = 0; round < 200; round++)
@@ -398,7 +386,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
                 TriggerSource = TriggerSource.HERO,
                 Condition = new SelfCondition(source => source.Game.CurrentEventData?.EventTarget is Minion),
@@ -424,7 +411,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) =>
                 new Trigger(TriggerType.TURN_END) { SingleTask = new DamageTask(3, EntityType.OP_HERO) }
                     .Activate(controller.Hero, asAncillary: controller.Hero.ActivatedTrigger != null)) };
@@ -447,7 +433,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask(EnchantId, EntityType.OP_MINIONS) };
         }
 
@@ -486,7 +471,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var others = controller.BoardZone.Interactable.Where(m => m.Id != source.Id)
                     .Concat(controller.Opponent.BoardZone.Interactable).ToArray();
@@ -517,7 +501,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 if (!(source is Minion minion)) return;
                 var owned = controller.DeckZone.Cast<IPlayable>()
@@ -552,7 +535,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var victim = controller.Opponent;
                 foreach (string plagueId in PlagueIds)
@@ -656,7 +638,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new SummonTask("VAC_514t") };
         }
 
@@ -682,7 +663,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 文本里的（0）是计数：客户端显示同样从历史事实里算。
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, MinionDeaths);
             card.Power = new Power {
@@ -710,7 +690,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DiscoverTask(CardType.WEAPON, CardClass.INVALID,
                 default, ChoiceAction.HAND, new CustomTask((game, controller, source, target, stack) => {
                     if (target == null || !CorpseRules.TrySpend(controller, 3, (IPlayable)source)) return;

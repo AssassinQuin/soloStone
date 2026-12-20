@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             QuestDefinition.Register(new QuestDefinition(DbfId, 12, QuestRewardKind.CardToHand, "TLC_631t"));
             var advance = EffectContext.Task(ctx => { ctx.AdvanceQuest(); return TaskState.COMPLETE; });
             advance.IsTrigger = true;

@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("DINO_137",118505)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;card.ConsumesHistory=true;
+ card.Implemented=true;card.ConsumesHistory=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>{
                 var play=g.HistoryFacts.Query.LatestPlay(s.Id);
                 if(play==null || play.HandPosition<0) return;

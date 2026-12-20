@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_861", 119741)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ConsumesHistory = true;
+ card.Implemented = true; card.ConsumesHistory = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 var tracker = Enchantment.GetInstance(c, (IPlayable)s, c, Cards.FromId("TIME_861e1"));
                 for (int i = 0; i < 3; i++) {
@@ -40,7 +40,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }
         }
         [StandardCard("TIME_861e1", 122364)]
-        internal static void ConfigureTracker(Card card) { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.Power = new Power(); }
+ internal static void ConfigureTracker(Card card) { card.Implemented = true; card.Power = new Power(); }
     }
 }
 namespace SabberStoneCore.CardSets.Client

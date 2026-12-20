@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 // 4028 is the pinned Kindred mechanic tag, distinct from referencedTagLists.
                 var pool = c.DeckZone.Where(p => p.Card[(GameTag)4028] == 1).ToArray();

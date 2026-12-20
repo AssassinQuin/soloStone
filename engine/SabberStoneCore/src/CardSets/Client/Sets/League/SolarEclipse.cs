@@ -21,7 +21,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((g, c, s, t, k) => RepeatRules.Grant(c, (IPlayable)s, "DMF_058e"))
             };
@@ -31,7 +30,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureCharge(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
         }
     }

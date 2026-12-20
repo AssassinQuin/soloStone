@@ -17,7 +17,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Aura = new Aura(AuraType.CONTROLLER, "END_036e"),
                 PowerTask = new DecisionBattlecryTask("client/END_036/v1",
@@ -34,7 +33,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureEnchantment(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant() };
         }
     }

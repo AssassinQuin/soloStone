@@ -35,7 +35,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.OnPlayAdds = new[] { "MIS_307t1" };
             card.Power = new Power { PowerTask = SummonTinyfin };
         }
@@ -45,7 +44,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureGigantic(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = SummonTinyfin };
         }
 
@@ -54,7 +52,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureTinyfin(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

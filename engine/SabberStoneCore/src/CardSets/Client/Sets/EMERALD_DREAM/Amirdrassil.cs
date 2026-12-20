@@ -21,7 +21,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { LocationActivation = new LocationActivation {
                 // A full board skips only the summon; Armor, draw, Mana refresh and the charge are always paid.
                 // The final charge keeps the summoning-location clear, so its slot is free for the last summon (#325).

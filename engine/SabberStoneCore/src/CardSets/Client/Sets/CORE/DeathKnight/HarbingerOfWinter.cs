@@ -19,7 +19,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = ComplexTask.DrawFromDeck(1, SelfCondition.IsSpell,
                 new SelfCondition(p => p.Card[GameTag.SPELL_SCHOOL] == 3 || LegacyFrostSpells.Contains(p.Card.AssetId))) };
         }

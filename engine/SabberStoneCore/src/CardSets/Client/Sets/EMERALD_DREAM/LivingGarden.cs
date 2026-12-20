@@ -16,7 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Lean_ConsumerClauseOrder: imbue-16; pinned export has no EDR_518 enchantment.
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/EDR_518/v1",
                 EffectContext.Task(ctx => { ctx.Imbue(); return TaskState.COMPLETE; }),

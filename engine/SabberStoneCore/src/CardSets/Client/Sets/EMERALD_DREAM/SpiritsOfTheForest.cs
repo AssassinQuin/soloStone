@@ -12,11 +12,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
     {
         [StandardCard("EDR_233", 114369)]
         internal static void Configure(Card card)
-        { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.Power = new Power(); }
+ { card.Implemented = true; card.Power = new Power(); }
         [StandardCard("EDR_233a", 114370)]
         internal static void ConfigureWolves(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 for (int i=0;i<3 && !c.BoardZone.IsFull;i++)
                 {
@@ -31,11 +31,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_233b", 114371)]
         internal static void ConfigureFalcons(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new SummonTask("EDR_233t2",2) };
         }
         [StandardCard("EDR_233t2", 114645)]
         internal static void ConfigureFalcon(Card card)
-        { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; }
+ { card.Implemented = true; }
     }
 }

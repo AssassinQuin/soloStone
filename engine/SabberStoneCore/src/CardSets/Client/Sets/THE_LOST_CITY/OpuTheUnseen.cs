@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TLC_522", 119532)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             var fan = new CustomTask((g,c,s,t,stack) => {
                 var spell = Entity.FromCard(c, Cards.FromId("CORE_EX1_129"), creator: s);
                 new EffectContext(g,c.Id,s.Id,stack: stack).CastSpell(spell.Id, HistoryCastKind.Effect);

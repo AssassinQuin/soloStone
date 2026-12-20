@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TLC_EVENT_400", 120648)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ConsumesHistory = true;
+ card.Implemented = true; card.ConsumesHistory = true;
             QuestDefinition.Register(new QuestDefinition(120648, 3, QuestRewardKind.CardToHand, "ICC_828t"));
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION) {
                 TriggerSource = TriggerSource.FRIENDLY,

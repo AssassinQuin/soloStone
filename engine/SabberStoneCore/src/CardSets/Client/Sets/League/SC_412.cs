@@ -21,7 +21,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Aura = new Aura(AuraType.BOARD_EXCEPT_SOURCE, Servos) };
             card.TransformAfterLaunch = Hellbat;
         }
@@ -32,7 +31,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureHellbat(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Aura = new Aura(AuraType.BOARD_EXCEPT_SOURCE, SmarterServos) };
         }
 
@@ -41,7 +39,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureServos(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(1)) };
         }
 
@@ -50,7 +47,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureSmarterServos(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2), Effects.Rush) };
         }
     }

@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static readonly OfflinePoolFilter Filter = OfflinePoolFilter.Random(type: CardType.SPELL);
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 var pick = new EffectContext(g,c.Id,s.Id).PickAffordableSpell(Filter, recipeDbfId: DbfId);
                 if (pick == null) return;

@@ -27,7 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.PLAY_CARD) {
                 TriggerSource = TriggerSource.FRIENDLY,

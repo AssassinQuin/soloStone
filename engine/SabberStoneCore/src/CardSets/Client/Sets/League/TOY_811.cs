@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.OnPlayAdds = new[] { "TOY_811t" };
         }
 
@@ -23,7 +22,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureMini(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

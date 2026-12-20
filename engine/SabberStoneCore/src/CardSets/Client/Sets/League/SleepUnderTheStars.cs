@@ -27,7 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("league/vac-907-sleep-under-the-stars/v1",
                 Pick(), Cast, Pick(), Cast, Pick(), Cast) };
         }
@@ -44,21 +43,18 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureCat(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DrawTask(2) };
         }
 
         internal static void ConfigureBear(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new ArmorTask(5) };
         }
 
         internal static void ConfigureMoonkin(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((g, c, s, t, k) => new EffectContext(g, c.Id, s.Id, t?.Id, k).RefreshMana(3))
             };

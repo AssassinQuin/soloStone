@@ -28,7 +28,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             FamilyRules.Declare(card, CardFamily.Zerg);
             card.Power = new Power { Aura = new Aura(AuraType.SELF, Effects.Attack_N(3)) {
                 Condition = new SelfCondition(p => p.Controller.BoardZone.GetLocations().Length > 0),

@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 Entity.FromCard(c.Opponent, Cards.FromId("CATA_186t"),
                     new EntityData { [GameTag.DISPLAYED_CREATOR] = s.Id }, zone: c.Opponent.HandZone);

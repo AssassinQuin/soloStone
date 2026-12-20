@@ -32,7 +32,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 抽三张进栈；外环（ PlayedFromEdge，引擎的 Outcast 判定）才给还在手里的三张挂减费附魔——
             // 队列喂 stack 的既有形状（马林/过滤法杖同一条路），不手调 Process。
             card.Power = new Power
@@ -53,7 +52,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.AddCost(-3)) };
         }
     }

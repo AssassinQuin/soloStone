@@ -18,7 +18,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Aura = new AdaptiveCostEffect(p => System.Math.Max(0, p.Controller.HandZone.Count - 1)),
                 PowerTask = new DamageTask(3, EntityType.OP_MINIONS, true) };

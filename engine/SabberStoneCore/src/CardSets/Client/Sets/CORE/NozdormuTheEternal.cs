@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CS3_035", 66870)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             StartOfGameRules.Declare(card, s => {
                 s.Controller[NativeTailRules.NozdormuEnabled] = 1;
                 s.Controller.Opponent[NativeTailRules.NozdormuEnabled] = 1;

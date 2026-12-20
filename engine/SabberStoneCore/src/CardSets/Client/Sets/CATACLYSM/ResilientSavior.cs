@@ -17,7 +17,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.LOSE_DIVINE_SHIELD) {
                 TriggerSource = TriggerSource.SELF,
                 SingleTask = new CustomTask((g,c,s,t,stack) => {
@@ -29,14 +28,12 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureLedger(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
         }
         [StandardCard("MEND_801e2", 123630)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Health_N(1)) };
         }
     }

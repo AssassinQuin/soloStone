@@ -11,7 +11,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             QuestDefinition.Register(new QuestDefinition(DbfId, 2, QuestRewardKind.CardToHand,
                 "END_017t", repeatable: false, handCountChanged: OnHandCountChanged));
             card.Power = new Power();

@@ -31,7 +31,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureDragon(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask("CATA_553e", EntityType.CONTROLLER) };
         }
         [StandardCard("CATA_553e", 122873)]

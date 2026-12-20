@@ -31,7 +31,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             LeagueChoices.AnswerBy(card, Resolve);
             // 开选择（没开成就没有其余效果）；Deliver 挂在链尾：立刻空跑一遍（target 为 null），
             // 玩家回答后再以选中的实体作为 target 跑一遍。

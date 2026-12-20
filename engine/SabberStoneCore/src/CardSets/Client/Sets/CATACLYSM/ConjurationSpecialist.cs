@@ -19,7 +19,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/CATA_979/v1",
                 new SelectEntityThenContinueTask(new SelectorSpec(SelectorSource.Hand, cardType: CardType.SPELL)),
                 EffectContext.Task(context => context.LastChosenEntityId == 0 ? TaskState.COMPLETE :

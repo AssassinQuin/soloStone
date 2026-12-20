@@ -11,7 +11,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(new SummonTask("TSC_076t3"), new SummonTask("TSC_076t2"), new SummonTask("TSC_076t")) };
         }
     }

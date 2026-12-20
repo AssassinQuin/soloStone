@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 new DiscoverThenContinueTask(SecondAbilities), new CustomTask(Finish)) };
         }
         private static bool IsEligible(IPlayable p) => CompositeLocationRules.Eligible(p.Controller);
-        private static void Supported(Card card) { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; }
+ private static void Supported(Card card) { card.Implemented = true; }
         private static Card[] Bases(Game g, Controller c, IEntity s, TaskStack stack)
         {
             stack.Number = stack.Number1 = 0;

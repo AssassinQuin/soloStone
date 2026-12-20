@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) {
                 Condition = new SelfCondition(p => p is Minion m && m.Damage == 0),
                 SingleTask = new AddEnchantmentTask("CATA_305e", EntityType.SOURCE)

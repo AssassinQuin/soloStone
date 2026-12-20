@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             // Rule: count own begun turns, including current and extra turns (design R3).
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, Turns);

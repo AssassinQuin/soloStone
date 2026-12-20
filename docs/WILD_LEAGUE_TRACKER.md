@@ -1067,7 +1067,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 版本维护（负责人 2026-12-20：「对卡使用卡牌池，根据版本来区分标准狂野；通过配置加载当前版本自动维护狂野、标准卡池」；本件在 `exp/card-pool-modes` 分支做）：
 
 - 卡的归属由版本（tag 183 的 CardSet 编号）派生：`facts/league/sets.json`（嵌入资源，`Loader/StandardSets.cs` 闭式读取）列当前标准窗口——现行两年制（2026 萨拉巴之年：CATACLYSM=1980、ESCAPEFROM_VIOLET_HOLD=1988、BE=1994；2025 猛禽之年：EMERALD_DREAM=1946、THE_LOST_CITY=1952、TIME_TRAVEL=1957）+ Core（1637），2026-12-20 按 wiki 核对（Event set 卡表里没有，未列）。`Card.PoolMode`（internal）是派生读法：编号在配置里就是标准，否则狂野。维护：季度上新版本=当年里加一条，年度轮换=移出最老一年（改配置重编，轮换一季度最多一次）。
-- `ExcludeFromLegacyRandomPools`（true/false，2,158 处内联）的退役清扫（引擎读点与 proof 断言改派生口径）另起一批：等在制批次落地后做，等值闸门是 replay proofs 不退步。
+- `ExcludeFromLegacyRandomPools`（true/false，2,209 处内联）的退役清扫在本支完成（负责人 2026-12-20 改口：「这个分支一起实现」）：卡文件内联 true 由 `tools/league/cardgen/retire_pool_flag.py` 脚本删除；Card 上只读保留上游冻结数据的 tag 2936/4445 推导（Zephrys 一类，不再是可写标志）；老式池口径统一走 `Cards.InLegacyRandomPools`（tag 排除 + LeagueFacts 后补账本 + `DeclareLegacyPoolExclusion` 的机制类别声明：VAN_ 重印、活动卡、机制衍生物）。六处读点改口径（DH/DK 活池、Finley 基本技能发现两支、Dungeon Run 宝藏两支）：上游冻结与联赛排除等值，标准窗口新卡按版本派生进池（同死骑 projectStandard 立场）。四个 proof 断言改口径（league-facts 账本、league-pool 的 PoolMode、Sideboard/TOY_330 的 NeverGenerated、REV_313 账本）；league proofs 280/280、工具测试 223。合并时对在制批次新进的卡文件重跑 retire_pool_flag.py 即可。
 - proof：`league-sets`——配置恰好七编号、每个编号都有卡真带着、全表派生口径一致、标准窗口 2,228 张（proof 实测）、七个标准版本各抽一张正例、三个已退环境版本抽卡反例。
 
 ### M2 野猪术本体与全链路（进行中：2026-12-14 样本文件、行为克隆、导出 ONNX 和推理都有了，整条链路跑了一遍；PPO 加 V-trace 没做）

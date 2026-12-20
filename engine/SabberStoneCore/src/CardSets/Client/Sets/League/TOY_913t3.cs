@@ -29,7 +29,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_IF_AVAILABLE, 0 } });
             card.TargetingAvailabilityPredicate = (c, _) => c.Hero.NumAttacksThisTurn > 0;
             card.Power = new Power

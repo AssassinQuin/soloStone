@@ -21,7 +21,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.SUMMON) {
                 TriggerSource = TriggerSource.FRIENDLY,
                 Condition = new SelfCondition(p => p is Minion minion
@@ -34,7 +33,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Health_N(1)) };
         }
     }

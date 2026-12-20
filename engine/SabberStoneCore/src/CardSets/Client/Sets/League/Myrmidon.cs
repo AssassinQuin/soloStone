@@ -19,7 +19,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.AFTER_CAST) {
                     TriggerSource = TriggerSource.FRIENDLY_SPELL_CASTED_ON_THE_OWNER,

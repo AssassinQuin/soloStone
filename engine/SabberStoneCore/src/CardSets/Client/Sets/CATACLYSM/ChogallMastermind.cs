@@ -15,13 +15,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_726", 125432)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             ColossalRules.Declare(card, "CATA_726t", "CATA_726t1");
         }
         [StandardCard("CATA_726t", 125433)]
         internal static void ConfigureArm(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) {
                 SingleTask = new CustomTask((g,c,s,t,stack) => HeraldRules.ConsumeNeighbor((Minion)s))
             } };
@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_726te", 127988)]
         internal static void ConfigureBuff(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(0), Effects.Health_N(0)) { UseScriptTag = true } };
         }
     }

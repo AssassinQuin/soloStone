@@ -24,7 +24,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 ShuffleAndDraw(c, s);
                 if (OutcastRules.PlayedFromEdge((IPlayable)s))   // 流放：对手做出相同行为

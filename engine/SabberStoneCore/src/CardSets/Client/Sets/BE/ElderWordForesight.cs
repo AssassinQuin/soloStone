@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented=true;
-            card.ExcludeFromLegacyRandomPools=true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,k) => {
                 Payload.Process(g,c,s,t,k);
                 RepeatRules.GrantPayload(c,(IPlayable)s,"BE_221e");

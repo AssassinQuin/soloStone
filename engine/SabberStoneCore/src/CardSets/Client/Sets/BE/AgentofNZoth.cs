@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                 var candidates = c.HandZone.GetAll().Where(p => p is Minion && p.HasDeathrattle && !p.Card.IsSameCardAs(s.Card)).ToList();
                 if (candidates.Count == 0 || c.HandZone.IsFull) return;

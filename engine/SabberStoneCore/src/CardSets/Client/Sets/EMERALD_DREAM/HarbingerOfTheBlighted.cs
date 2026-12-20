@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_781",115176)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;card.ConsumesHistory=true;
+ card.Implemented=true;card.ConsumesHistory=true;
             card.Power=new Power { Trigger=new Trigger(TriggerType.ZONE) { TriggerActivation=TriggerActivation.HAND,
                 TriggerSource=TriggerSource.SELF,
                 Condition=new SelfCondition(source=>source.Game.HistoryFacts.Query.LatestHandEntry(source.Id)?.FromZone==Zone.PLAY),

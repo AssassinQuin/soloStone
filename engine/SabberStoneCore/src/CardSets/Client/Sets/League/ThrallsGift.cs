@@ -27,7 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static void Configure(Card card, string recipeKey)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 核心版在联赛定义里降为不可收集：两张是同一张卡的两个版本（引擎按英文名+类型算同一身份），
             // 都实现后随机池会加进两个同身份的成员，league-pool 的检查过不去；池里留本体 GIFT_06 一个成员，
             // 核心版的牌表照常用（行为一样，入牌表不受可收集标记影响）。

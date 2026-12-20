@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("SCH_609", 59450)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 foreach (var minion in c.HandZone.Concat(c.DeckZone).Concat(c.BoardZone.GetAll()).OfType<Minion>().ToArray())
                     Generic.AddEnchantmentBlock(g, Cards.FromId("SCH_609e"), (IPlayable)s, minion);
@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("SCH_609e", 59443)]
         internal static void Enchantment(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(4)) };
         }
     }

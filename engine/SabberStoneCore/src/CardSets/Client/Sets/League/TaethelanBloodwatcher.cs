@@ -32,7 +32,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Aura = new Auras.Aura(AuraType.HAND, Effects.ReduceCost(4)) {
                 Condition = NotStartedInDeck,
                 Restless = true

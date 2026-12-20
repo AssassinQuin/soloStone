@@ -32,7 +32,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static void Configure(Card card, string next)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
             var tasks = new List<ISimpleTask> { ComplexTask.DivineShield(EntityType.TARGET) };
             if (next != null) tasks.Add(new AddCardTo(next, EntityType.HAND));

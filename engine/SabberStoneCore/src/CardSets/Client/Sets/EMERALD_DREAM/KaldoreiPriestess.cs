@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 foreach (var enemy in c.Opponent.BoardZone.GetAll())
                     Generic.AddEnchantmentBlock(g, Cards.FromId("EDR_970e"), (IPlayable)s, enemy);

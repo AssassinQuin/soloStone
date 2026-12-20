@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = EffectContext.Task(ctx => {
                 ctx.DrawWhere(candidate => candidate.Card.IsRace(Race.UNDEAD));
                 // Lean_ imbue-16: a missing/burned draw does not suppress either Imbue.

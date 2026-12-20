@@ -22,7 +22,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var minions = c.Opponent.HandZone.Where(p => p.Card.Type == CardType.MINION).ToArray();
                 if (minions.Length == 0 || c.Opponent.BoardZone.IsFull) return;

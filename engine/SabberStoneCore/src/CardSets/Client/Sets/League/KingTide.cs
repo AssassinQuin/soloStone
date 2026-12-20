@@ -37,7 +37,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = StateTaskList.Chain(
                 new AddEnchantmentTask("VAC_524e", EntityType.CONTROLLER),
                 new AddEnchantmentTask("VAC_524e2", EntityType.OP_CONTROLLER),

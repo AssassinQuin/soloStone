@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_730", DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new DecisionBattlecryTask("client/TIME_730/v1",
                 new DiscoverThenContinueTask(Pool(),recipeDbfId:DbfId),
                 new CustomTask((g,c,s,t,stack)=>{ stack.Number=stack.Playables?.LastOrDefault()?.Id??0; stack.Playables?.Clear(); }),
@@ -34,7 +34,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_730e", 122835)]
         internal static void Buff(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { Enchant=new Enchant(Effects.AttackHealth_N(5)) };
         }
     }

@@ -233,7 +233,7 @@ namespace SabberStoneCore.Actions
             }).ToArray();
             var result = new Card(template.Id, template.AssetId, raw, requirements,
                 template.Entourage.ToArray(), template.RefTags.Select(p => new Tag(p.Key, p.Value)).ToArray(), preserveText: true);
-            result.Implemented = true; result.ExcludeFromLegacyRandomPools = true;
+            result.Implemented = true;
             return result;
         }
     }

@@ -22,7 +22,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((game, controller, source, target, stack) => {
                 var donors = controller.DeckZone
                     .Where(p => p.Card.Type == CardType.MINION && p.Card[GameTag.DEATHRATTLE] != 0 && p.Card.Id != OwnId)

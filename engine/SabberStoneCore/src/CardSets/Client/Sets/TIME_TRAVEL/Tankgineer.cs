@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_017", 119965)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { DeathrattleTask = new SummonTask("GVG_079", SummonSide.DEATHRATTLE) };
         }
     }

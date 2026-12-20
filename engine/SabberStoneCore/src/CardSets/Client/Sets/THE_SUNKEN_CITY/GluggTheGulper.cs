@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_639", 72553)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             ColossalRules.DeclareLayout(card, new[] { 1, 1, 1 }, "TSC_639t", "TSC_639t2", "TSC_639t3");
             card.Power = new Power { Trigger = new Trigger(TriggerType.DEATH) {
                 TriggerSource = TriggerSource.MINIONS_EXCEPT_SELF,
@@ -34,7 +34,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_639t3", 85861)]
         internal static void Token(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power();
         }
 
@@ -42,7 +42,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_639e2", 93063)]
         internal static void Buff(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(ATK.Effect(EffectOperator.ADD, 0), Health.Effect(EffectOperator.ADD, 0)) { UseScriptTag = true } };
         }
     }

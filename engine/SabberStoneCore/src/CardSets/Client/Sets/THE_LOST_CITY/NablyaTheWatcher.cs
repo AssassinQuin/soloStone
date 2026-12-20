@@ -20,7 +20,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var damaged = c.BoardZone.GetAll().Where(m => m.Damage > 0 && !m.IsDead && !m.Untouchable).ToArray();
                 int position = s.Zone == c.BoardZone ? ((IPlayable)s).ZonePosition + 1 : c.BoardZone.SlotCount;

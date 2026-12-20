@@ -23,7 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[GameTag.TAG_SCRIPT_DATA_NUM_1] = 3;
             card.HandProgress = new HandProgressDefinition("TTN_930t", 3, HandProgressMode.OwnerTurnEnds);
             card.Power = new Power { PowerTask = DrawAndArmor(1, 5) };
@@ -34,7 +33,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureBlossom(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = DrawAndArmor(2, 10) };
         }
     }

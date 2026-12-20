@@ -28,7 +28,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 文本里的 (0/10)：客户端显示的计数同样从历史事实里算。
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, BoarDeaths);
             card.Power = new Power {

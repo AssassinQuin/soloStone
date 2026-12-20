@@ -16,7 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.PoweredUpWhen(CanSummonCopy);
             card.Power = new Power { PowerTask = new DecisionSpellTask("client/JAIL_451/v1",
                 new DiscoverThenContinueTask(Filter, recipeDbfId: DbfId),

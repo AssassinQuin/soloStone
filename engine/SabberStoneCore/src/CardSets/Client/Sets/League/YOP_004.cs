@@ -34,7 +34,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 DeathrattleTask = new CustomTask((game, controller, source, target, stack) => {
                     // 九张 Prime 是固定的：不走离线池（清单只收可收集的卡，Prime 是衍生物，池里没有），直接随机取。
@@ -60,7 +59,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureMurgurglePrime(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((game, controller, source, target, stack) => {
                     var context = new EffectContext(game, controller.Id, source.Id, target?.Id, stack);
@@ -84,7 +82,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureSolarianPrime(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Enchant = new Enchant(new Effect(GameTag.SPELLPOWER, EffectOperator.ADD, 1)),
                 PowerTask = new CustomTask((game, controller, source, target, stack) => {
@@ -101,7 +98,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureVashjPrime(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Enchant = new Enchant(new Effect(GameTag.SPELLPOWER, EffectOperator.ADD, 1)),
                 PowerTask = new CustomTask((game, controller, source, target, stack) => {
@@ -123,7 +119,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureKargathPrime(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
                     TriggerSource = TriggerSource.SELF,
@@ -142,7 +137,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureMsshiPrime(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ChooseOne = true;
             card.ChooseOneOptions = new[] { "BT_136ta", "BT_136tb" };
         }
@@ -152,7 +146,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureMsshiProtec(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new SummonTask("BT_136tt", 1) };
         }
 
@@ -161,7 +154,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureMsshiAttac(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new SummonTask("BT_136tt2", 1) };
         }
 
@@ -170,14 +162,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureFungalGuardian(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
 
         [LeagueCard("BT_136tt2", 57987, Version = "6ccfac6bf9cf")]
         internal static void ConfigureFungalBruiser(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
 
         // 圣物守卫 Prime（BT_197t，dbf 57172）：7 费 6/8 传说。「Taunt, Lifesteal. Elusive on your opponent's turn.」
@@ -187,7 +177,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureReliquaryPrime(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Trigger = new MultiTrigger(
                     new Trigger(TriggerType.TURN_END) {
@@ -213,7 +202,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureZixorPrime(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((game, controller, source, target, stack) => {
                     for (int i = 0; i < 3; i++)
@@ -235,7 +223,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureKanrethadPrime(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((game, controller, source, target, stack) => {
                     var context = new EffectContext(game, controller.Id, source.Id, target?.Id, stack);
@@ -262,7 +249,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureAkamaPrime(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
                     TriggerSource = TriggerSource.SELF,

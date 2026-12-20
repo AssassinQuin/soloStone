@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_844", 114849)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ConsumesHistory = true;
+ card.Implemented = true; card.ConsumesHistory = true;
             card.Power = new Power { Aura = new Aura(AuraType.HAND, Effects.SetCost(1)) {
                 Restless = true,
                 Condition = new SelfCondition(p => p.Card.IsRace(Race.DRAGON)

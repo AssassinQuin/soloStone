@@ -29,7 +29,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_005",119432)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true; card.ConsumesHistory=true;
+ card.Implemented=true; card.ConsumesHistory=true;
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1,Progress);
             PoweredUp.Register(card,Ready);
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,k)=> { if(Remaining((IPlayable)s)==0) c.Opponent.Hero.Destroy(); }) };
@@ -37,14 +37,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_005t1",119433)]
         internal static void Tiny(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             var draw=new CustomTask((g,c,s,t,k)=>new EffectContext(g,c.Id,s.Id).DrawWhere(p=>Family(p.Card)));
             card.Power=new Power { PowerTask=draw,DeathrattleTask=draw };
         }
         [StandardCard("TIME_005t2",119434)]
         internal static void Green(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,k)=> {
                 foreach(var rafaam in c.HandZone.Concat(c.BoardZone.Interactable).Where(p=>p.Id!=s.Id && Family(p.Card)).ToArray())
                     Generic.AddEnchantmentBlock(g,Cards.FromId("TIME_005t2e"),(IPlayable)s,rafaam);
@@ -55,7 +55,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_005t3",119441)]
         internal static void Explorer(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new DecisionBattlecryTask("client/TIME_005t3/v1",
                 new DiscoverThenContinueTask((g,c,s,k)=>c.DeckZone.Where(p=>Family(p.Card)).Select(p=>p.Card).Distinct(CardIdentity.Comparer).ToArray().ChooseNElements(3,g.Random)),
                 new CustomTask((g,c,s,t,k)=> {
@@ -66,7 +66,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_005t4",119443)]
         internal static void Warchief(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             PoweredUp.Register(card,HoldingOther);
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,k)=> {
                 using (g.History ? g.PowerHistory.Visual(g,Presentation.VisualPhase.Armor,(IPlayable)s,c.Hero) : null)
@@ -76,7 +76,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_005t5",119444)]
         internal static void Mindflayer(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             PoweredUp.Register(card,HoldingOther);
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,k)=> {
                 if(HoldingOther((IPlayable)s)) new SummonCopyTask(EntityType.SOURCE).Process(g,c,s,t,k);
@@ -85,7 +85,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_005t6",119445)]
         internal static void Calamitous(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,k)=> {
                 var victims=c.BoardZone.Interactable.Concat(c.Opponent.BoardZone.Interactable).Where(p=>!Family(p.Card)&&!p.Untouchable).ToArray();
                 using (g.History ? g.PowerHistory.DamageWave(victims.Length) : null)
@@ -97,14 +97,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_005t7",119446)]
         internal static void Giant(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true; card.ConsumesHistory=true;
+ card.Implemented=true; card.ConsumesHistory=true;
             PoweredUp.Register(card,HasPlayedFamily);
             card.Power=new Power { Aura=new AdaptiveCostEffect(PlayedFamily) };
         }
         [StandardCard("TIME_005t8",119447)]
         internal static void Murloc(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new AddEnchantmentTask("TIME_005t8e",EntityType.CONTROLLER) };
         }
         [StandardCard("TIME_005t8e",119448)]
@@ -120,13 +120,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_005t9",119450)]
         internal static void Archmage(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,k)=> {
                 var ctx=new EffectContext(g,c.Id,s.Id);
                 foreach(var victim in c.BoardZone.Interactable.Concat(c.Opponent.BoardZone.Interactable).Where(p=>!Family(p.Card)&&!p.Untouchable).ToArray()) ctx.Transform(victim.Id,"TIME_005t9t");
             }) };
         }
         [StandardCard("TIME_005t9t",119562)]
-        internal static void Sheep(Card card) { card.Implemented=true; card.ExcludeFromLegacyRandomPools=true; }
+ internal static void Sheep(Card card) { card.Implemented=true; }
     }
 }

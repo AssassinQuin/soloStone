@@ -24,7 +24,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = ComplexTask.Conditional(
                 new SelfCondition(p => p.Controller.Hero.Armor >= 4),
                 new ApplyEffectTask(EntityType.SOURCE, Effects.Attack_N(4), Effects.Health_N(4))) };

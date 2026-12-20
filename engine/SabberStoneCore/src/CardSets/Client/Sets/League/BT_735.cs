@@ -28,7 +28,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 DeathrattleTask = ComplexTask.Conditional(
                     new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull),
@@ -42,7 +41,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureToken(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.TURN_START) {
                     SingleTask = new CustomTask((game, controller, source, target, stack) =>

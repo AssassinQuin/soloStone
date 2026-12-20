@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_093", DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 if (!(s is Minion source) || source.Zone != c.BoardZone) return;
                 var neighbors = source.GetAdjacentMinions();

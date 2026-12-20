@@ -27,7 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         {
             // 对局里它只会以合成后的样子出现（没有模块的牌表，引擎不开局）；不进老随机池。
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
 
         // 递归模块（TOY_330t92）：1 费 1/1。「亡语：将本牌洗入你的牌库。」洗进去的是本随从现在这张牌：亡语由合成后的
@@ -36,7 +35,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureRecursive(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 DeathrattleTask = new CustomTask((g, c, s, t, k) => Generic.ShuffleIntoDeck(c, s, Entity.FromCard(c, s.Card)))
             };
@@ -48,7 +46,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureHaywire(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) {
                 SingleTask = new CustomTask((g, c, s, t, k) => new EffectContext(g, c.Id, s.Id).Damage(c.Hero.Id, 3))
             } };
@@ -59,7 +56,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigurePower(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_START) {
                 SingleTask = new CustomTask((g, c, s, t, k) =>
                     new EffectContext(g, c.Id, s.Id).GiveBuff(s.Id, DoubledAttack))
@@ -72,7 +68,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureDoubled(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(ATK.Effect(EffectOperator.MUL, 2)) };
         }
 
@@ -81,7 +76,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigurePylon(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Aura = new Aura(AuraType.BOARD_EXCEPT_SOURCE, Effects.Attack_N(1)) };
         }
 
@@ -90,7 +84,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureVirus(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
 
         // 复制模块（TOY_330t97）：4 费 3/3。「战吼：召唤一个本随从的复制。」复制的是合成后的随从（数值、关键词一起复制）。
@@ -98,7 +91,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureTwin(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new SummonCopyTask(EntityType.SOURCE) };
         }
 
@@ -108,7 +100,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureTicking(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Aura = new AdaptiveCostEffect(p => p.Controller.BoardZone.CountInteractable()) };
         }
 
@@ -117,7 +108,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigurePerfect(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

@@ -26,7 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static void Configure(Card card, string nextId)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((g, c, s, t, stack) =>
                 {

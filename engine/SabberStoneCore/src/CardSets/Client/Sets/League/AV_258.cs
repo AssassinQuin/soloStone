@@ -57,7 +57,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("league/av-258/v1",
                 // 第一步：四个祈咒里选一个，选中的当场生效。
                 new DiscoverThenContinueTask((g, c, s, k) => Invocations.Select(Cards.FromId).ToArray()),
@@ -101,7 +100,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static void Placeholder(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = SwappingHeroPowerRules.EachTurn(Invocations) };
         }
 
@@ -126,7 +124,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static void Invocation(Card card, ISimpleTask effect)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = effect, Trigger = SwappingHeroPowerRules.EachTurn(Invocations) };
         }
 
@@ -150,7 +147,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static void Spell(Card card, ISimpleTask effect)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = effect };
         }
 
@@ -159,7 +155,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureElemental(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

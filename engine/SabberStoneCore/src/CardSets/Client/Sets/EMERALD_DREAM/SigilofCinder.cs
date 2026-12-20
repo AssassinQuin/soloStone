@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Rule: one next-owner-start trigger; current Spell Damage increases the total number of one-damage missiles.
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_START) {
                 RemoveAfterTriggered = true,

@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_257e", 129976)]
         internal static void ConfigureThaw(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.CopyHandTrigger = true; card.ExpiresOnHandExit = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) {
                 SingleTask = new CustomTask((g, c, s, t, stack) => {
@@ -36,7 +36,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_257e2", 131318)]
         internal static void ConfigureMelting(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.ReduceCost(1)) };
         }
     }

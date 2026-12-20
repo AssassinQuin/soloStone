@@ -29,7 +29,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new MagneticTask(),
                 DeathrattleTask = SummonRandomEight(),
@@ -42,7 +41,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Enchant = new Enchant(Effects.AttackHealth_N(0)) { UseScriptTag = true },
                 DeathrattleTask = SummonRandomEight(),

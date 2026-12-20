@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 129169;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) { SingleTask = ForceAll() } };
         }
         internal static CustomTask ForceAll() => new CustomTask((g, c, s, t, stack) => {

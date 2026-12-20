@@ -25,7 +25,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("league/bg31-bob/v1",
                 new DiscoverThenContinueTask("BG31_BOBt", "BG31_BOBt2", "BG31_BOBt3", "BG31_BOBt4"),
                 new CustomTask(Act)) };
@@ -41,7 +40,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static void Token(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
 
         // 冻结商店（BG31_BOBt）：冻结所有敌方随从（SetGameTagTask 对 FROZEN 走冻结自己的事实和触发）。

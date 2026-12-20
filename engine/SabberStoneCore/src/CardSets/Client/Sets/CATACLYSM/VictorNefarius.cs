@@ -74,7 +74,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_470", 122778)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Entourage = new[] { "CATA_470t1" };
             card.PoweredUpWhen(HoldingDragon);
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/CATA_470/v1",
@@ -105,6 +105,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
             Generic.AddHandPhase(c, result);
         }
         [StandardCard("CATA_470t1", 127644)]
-        internal static void Creation(Card card) { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.UseGeneratedTargeting(); }
+ internal static void Creation(Card card) { card.Implemented = true; card.UseGeneratedTargeting(); }
     }
 }

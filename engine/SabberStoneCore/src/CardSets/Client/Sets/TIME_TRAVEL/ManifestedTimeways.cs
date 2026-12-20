@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_019", 120011)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.PoweredUpWhen(HasAura);
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 if (HasAura((IPlayable)s)) new DamageTask(3, EntityType.ENEMIES).Process(g, c, s, t, stack);

@@ -29,7 +29,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 DeathrattleTask = new CustomTask((game, controller, source, target, stack) => {
                     // 行为要查活卡（快照的 Materialize 只有数值没有 Power）：按 dbf 回注册表拿。

@@ -21,7 +21,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 DeathrattleTask = ComplexTask.Conditional(
                     new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull),
@@ -34,7 +33,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureIgnobleKnight(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

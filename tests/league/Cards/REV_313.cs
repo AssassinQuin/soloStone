@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Loader;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 
@@ -32,7 +33,7 @@ internal static class REV_313Proof
             && card[GameTag.SPELL_SCHOOL] == 4 && card[GameTag.DISCOVER] == 1,
             $"Planted Evidence is a 1 mana Druid nature spell with Discover: cost {card.Cost}, "
             + $"class {card.Class}, school {card[GameTag.SPELL_SCHOOL]}");
-        Check(card.ExcludeFromLegacyRandomPools, "Planted Evidence is out of the legacy random pools");
+        Check(LeagueFacts.IsLeagueAdded(Id), "Planted Evidence is league-added, so it stays out of the legacy random pools");
         var enchant = Cards.FromId(Enchant);
         Check(enchant.Type == CardType.ENCHANTMENT && enchant[GameTag.TAG_ONE_TURN_EFFECT] == 1,
             $"Ripe Spell is the one-turn enchantment: type {enchant.Type}, "

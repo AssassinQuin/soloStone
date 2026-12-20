@@ -42,7 +42,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = ComplexTask.Create(
                     new DrawTask(true, 3),
@@ -68,7 +67,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureFire(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.CopyHandTrigger = true;
             card.ExpiresOnHandExit = true;
             card.Power = new Power {

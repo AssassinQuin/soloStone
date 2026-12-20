@@ -34,7 +34,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_CAST) {
                 TriggerSource = TriggerSource.FRIENDLY,
                 Condition = new SelfCondition(me => me.Card[GameTag.SPELL_SCHOOL] == 4 || LegacyNatureSpells.Contains(me.Card.AssetId)),

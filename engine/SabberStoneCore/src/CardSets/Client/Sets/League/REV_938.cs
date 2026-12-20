@@ -23,7 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[GameTag.TAG_SCRIPT_DATA_NUM_1] = 2;
             card.HandProgress = new HandProgressDefinition(Infused, 2, HandProgressMode.FriendlyDeaths);
             card.Power = new Power { PowerTask = EffectContext.Task(ctx => {
@@ -37,7 +36,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureInfused(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var drawn = new EffectContext(g, c.Id, s.Id, t?.Id, stack).DrawWhere(candidate => candidate.Card.Type == CardType.SPELL);
                 // 没抽到，或者手牌满了抽到的那张被烧掉：没有「它」，不加复制。

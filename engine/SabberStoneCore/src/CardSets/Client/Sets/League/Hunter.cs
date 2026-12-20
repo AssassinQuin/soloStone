@@ -39,7 +39,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 卡面说「发现」：现有实体选择按发现记（LeagueChoices.DiscoverPick），答完发
             // 「在你发现一张牌后」（league-discover-event 的扫描核对）。
             LeagueChoices.AnswerBy(card, Resolve);
@@ -94,7 +93,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { LocationActivation = new LocationActivation {
                 Target = LocationTargetKind.None,
                 Task = new CustomTask((game, controller, source, target, stack) =>
@@ -139,7 +137,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 },
                 { PlayReq.REQ_FRIENDLY_TARGET, 0 }, { PlayReq.REQ_TARGET_WITH_RACE, (int)Race.BEAST } });
@@ -170,7 +167,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
             card.Power = new Power { PowerTask = EffectContext.Task(ctx => {
                 if (ctx.TargetId is int target) ctx.Damage(target, 1, spellDamage: true);
@@ -197,7 +193,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
                 TriggerSource = TriggerSource.HERO,
                 SingleTask = new CustomTask((game, controller, source, target, stack) => {
@@ -232,7 +227,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }, { PlayReq.REQ_ENEMY_TARGET, 0 } });
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
@@ -266,7 +260,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_SUMMON) {
                 TriggerSource = TriggerSource.FRIENDLY,
                 // 触发器的 Condition 拿到的是事件源（被召唤的随从），持有者自己的判断走 OwnerCondition。
@@ -304,7 +297,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 for (int i = 0; i < 3 && !controller.HandZone.IsFull; i++)
                     Generic.AddHandPhase(controller, Entity.FromCard(controller, Cards.FromId(TokenId)));
@@ -330,7 +322,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 for (int i = 0; i < 2 && !controller.BoardZone.IsFull; i++)
                 {
@@ -361,7 +352,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 if (!(source is Minion body)) return;
                 if (controller.DeckZone.GroupBy(p => p.Card.Id).Any(group => group.Count() > 1)) return;
@@ -402,7 +392,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 卡面说「发现」：现有实体选择按发现记（LeagueChoices.DiscoverPick），答完发
             // 「在你发现一张牌后」（league-discover-event 的扫描核对）。
             LeagueChoices.AnswerBy(card, Resolve);
@@ -444,7 +433,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 string cardId = WildseedIds[game.Random.Next(WildseedIds.Length)];
                 if (!controller.BoardZone.IsFull)
@@ -459,7 +447,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureFox(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Dormant = new DormantDefinition(1, null);
         }
 
@@ -467,7 +454,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureBear(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Dormant = new DormantDefinition(2, null);
         }
 
@@ -475,7 +461,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureStag(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Dormant = new DormantDefinition(3, null, onAwaken: new WeaponTask("REV_360t4"));
         }
 
@@ -498,7 +483,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 int first = game.Random.Next(SpiritPoacher.WildseedIds.Length);
                 int second = (first + 1 + game.Random.Next(SpiritPoacher.WildseedIds.Length - 1))
@@ -531,7 +515,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
                 // 触发器的 Condition 拿到的是事件源（对手打出的那张牌）。
                 Condition = new SelfCondition(played => played.Card.Type == CardType.MINION ||
@@ -574,7 +557,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var creator = (IPlayable)source;
                 var enchant = Cards.FromId(EnchantId);
@@ -620,7 +602,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static void ConfigureSecret(Card card, string beeId)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION) {
                 SingleTask = ComplexTask.Create(
                     new ConditionTask(EntityType.EVENT_SOURCE, SelfCondition.IsStillInPlay),
@@ -663,7 +644,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var beasts = controller.HandZone.Where(p => p.Card.IsRace(Race.BEAST)).ToList();
                 for (int i = 0; i < 3 && beasts.Count > 0 && !controller.BoardZone.IsFull; i++)
@@ -703,7 +683,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
@@ -728,7 +707,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 foreach (string cardId in SpiritPoacher.WildseedIds)
                 {
@@ -753,7 +731,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var dead = controller.GraveyardZone.Where(p => p is Minion && p.Card.IsRace(Race.BEAST)
                     && p.Card.Cost >= 5).ToArray();
@@ -780,7 +757,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var spells = controller.DeckZone.Where(p => p.Card.Type == CardType.SPELL && p.Card.Cost == 1).ToArray();
                 if (spells.Length > 0)

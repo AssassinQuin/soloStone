@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             var grant = new CustomTask((g, c, s, t, stack) => {
                 var actor = Enchantment.GetInstance(c, (IPlayable)s, c, Cards.FromId("EDR_847e"));
                 CostRules.AddNextHeroPowerRule(c, setCost: 0, enchantmentId: actor.Id);

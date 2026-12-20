@@ -35,7 +35,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = StateTaskList.Suspendable("league/rlk-546-vast-wisdom/v1",
                 new DiscoverThenContinueTask(SpellPool),
                 new CustomTask((g, c, s, t, k) =>

@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("DEEP_028", 102432)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 int gained = Math.Min(3, Math.Max(0, c[GameTag.MAXRESOURCES] - c.BaseMana));
                 Generic.ChangeManaCrystal(c, gained, false);
@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("DEEP_028t", 102433)]
         internal static void Elemental(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power();
         }
     }

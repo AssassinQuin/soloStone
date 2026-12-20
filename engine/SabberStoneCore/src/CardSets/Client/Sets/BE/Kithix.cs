@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_090", 129824)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.PoweredUpWhen(Ready);
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/BE_090/v1",
                 new ConditionTask(EntityType.SOURCE, new SelfCondition(p => ObjectiveRules.CompletedRituals(p.Controller) > 0)),
@@ -52,10 +52,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Generic.AddEnchantmentBlock(g,Cards.FromId("BE_090e1"),(IPlayable)s,minion);
         }));
         [StandardCard("BE_090e1", 130683)]
-        internal static void Buff(Card card) { card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;
+ internal static void Buff(Card card) { card.Implemented=true;
             card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(6),Effects.Health_N(6)) }; }
         [StandardCard("BE_090e2", 130759)]
-        internal static void Discount(Card card) { card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;
+ internal static void Discount(Card card) { card.Implemented=true;
             card.Power=new Power { Enchant=new Enchant(Effects.SetCost(1)) }; }
     }
 }

@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var friendly = c.BoardZone.GetAll().Select(m => m.Card).ToArray();
                 var enemy = c.Opponent.BoardZone.GetAll().Select(m => m.Card).ToArray();

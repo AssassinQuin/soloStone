@@ -21,7 +21,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((g, c, s, t, k) => {
                     new ReplaceHeroPower(Cards.FromId(Tracking)).Process(g, c, s, t, k);
@@ -34,7 +33,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureTracking(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = StateTaskList.Suspendable("league/gdb-846-tracking/v1",
                     LeagueDiscover.FromDeck(_ => true),

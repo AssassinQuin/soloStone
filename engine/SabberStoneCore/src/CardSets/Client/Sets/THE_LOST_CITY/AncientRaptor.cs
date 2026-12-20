@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = AncientStegodon.Choose("TLC_245", "UNG_999t3", "UNG_999t8", "UNG_999t2") };
         }
         internal static void ConfigureBuff(Card card)

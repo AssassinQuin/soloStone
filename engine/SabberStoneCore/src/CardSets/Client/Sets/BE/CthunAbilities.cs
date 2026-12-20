@@ -4,7 +4,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class CthunAbilities
     {
-        internal static void Configure(Card card) { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; }
+ internal static void Configure(Card card) { card.Implemented = true; }
         internal static void ConfigureDomain(Card card)
         {
             Configure(card);

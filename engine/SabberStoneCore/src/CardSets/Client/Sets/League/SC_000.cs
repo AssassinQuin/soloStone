@@ -26,7 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             FamilyRules.Declare(card, CardFamily.Zerg);
             // 卡页的标签表里有 DEATHRATTLE=1，卡表的行里不带，在这里补。
             card.Tags[GameTag.DEATHRATTLE] = 1;
@@ -41,7 +40,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureRush(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Aura = new Aura(AuraType.BOARD, new Effect(GameTag.RUSH, EffectOperator.SET, 1)) {
                 Condition = new SelfCondition(p => FamilyRules.Is(p, CardFamily.Zerg)) } };
         }

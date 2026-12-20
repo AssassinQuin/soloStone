@@ -23,7 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = StateTaskList.Chain(
                 new CustomTask((g, c, s, t, k) =>
                     k.Number = g.Player1.GraveyardZone.Count + g.Player2.GraveyardZone.Count),

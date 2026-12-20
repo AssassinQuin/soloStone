@@ -37,7 +37,6 @@ namespace SabberStoneCore.CardSets.Client.Adventures
         internal static void Plain(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

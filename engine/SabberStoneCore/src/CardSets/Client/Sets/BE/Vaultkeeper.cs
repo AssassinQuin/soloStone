@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[DeathContextRules.PositionAnchor] = 1;
             var buff = new CustomTask((g, c, s, t, stack) => {
                 var neighbours = s.Zone == c.BoardZone ? ((Minion)s).GetAdjacentMinions() : DeathContextRules.DeathNeighbours(s);
@@ -24,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_151e", 130743)]
         internal static void Buff(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2), Effects.Health_N(2)) };
         }
     }

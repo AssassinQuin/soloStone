@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/JAIL_831/v1",
                 new DiscoverThenContinueTask((g,c,s,k) => DeckbuildingRules.Remaining(c, DeckbuildingRules.Underbelly)
                     .Select(p => p.Card).Distinct(CardIdentity.Comparer).ToArray()),

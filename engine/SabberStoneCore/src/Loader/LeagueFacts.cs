@@ -19,6 +19,12 @@ namespace SabberStoneCore.Loader
         internal static readonly CardFacts.Document Cards = Read("wild.json");
         internal static readonly CardFacts.Document Patch = Read("wild-patch.json");
 
+        // 后补进注册表的联赛卡 id（AddTo 填；CardLoader 在 Cards 静态构建之前调用，时序在池构建之前）。
+        private static readonly HashSet<string> LeagueAddedIds = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>这张卡是联赛后补进注册表的（wild.json 行）：老式随机池不收（口径见 Cards.InLegacyRandomPools）。</summary>
+        internal static bool IsLeagueAdded(string cardId) => LeagueAddedIds.Contains(cardId);
+
         private static CardFacts.Document Read(string file)
         {
             using (Stream stream = typeof(LeagueFacts).Assembly.GetManifestResourceStream(
@@ -46,7 +52,7 @@ namespace SabberStoneCore.Loader
                 if (definition.DbfId <= 0 || !assets.Add(definition.DbfId))
                     throw new InvalidDataException("League card dbfId collision: " + definition.CardId);
                 added[i] = ClientOverlay.CreateCard(definition);
-                added[i].ExcludeFromLegacyRandomPools = true;
+                LeagueAddedIds.Add(definition.CardId);
             }
             var result = new Card[known.Length + added.Length];
             known.CopyTo(result, 0);

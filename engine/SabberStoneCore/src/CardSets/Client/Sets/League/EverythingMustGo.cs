@@ -26,7 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Aura = new AdaptiveCostEffect(p => p.Controller.NumCardsDrawnThisTurn),
                 PowerTask = new CustomTask((game, controller, source, target, stack) => {

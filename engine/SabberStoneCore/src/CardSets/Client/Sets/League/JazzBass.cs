@@ -29,7 +29,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 // FastExecution：事件号（这次过载的结晶数）只在事件现场读得到（上游咒法石同款）。
                 Trigger = new Trigger(TriggerType.OVERLOAD) {
@@ -61,7 +60,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             var aura = new Aura(AuraType.HAND, Effects.ReduceCost(1)) { Condition = SelfCondition.IsSpell };
             aura.RemoveTrigger = (TriggerType.CAST_SPELL, null);
             card.Power = new Power { Aura = aura };

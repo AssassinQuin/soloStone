@@ -21,7 +21,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_IF_AVAILABLE, 0 } });
             KeywordRules.ManathirstTarget(card, 5);
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
@@ -36,7 +35,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureProtector(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 new EffectContext(g, c.Id, s.Id, t?.Id, k).AddToHand("RLK_222t2");
                 if (KeywordRules.Manathirst(c, 8)) new ArmorTask(5).Process(g, c, s, null, k);
@@ -48,7 +46,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureFlamebringer(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => SplitHits.Inline(
                 KeywordRules.Manathirst(c, 10) ? 14 : 7,
                 ComplexTask.DamageRandomTargets(1, EntityType.ENEMIES, 1), deathProcessing: true).Process(g, c, s, t, k)) };

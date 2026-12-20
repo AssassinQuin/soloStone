@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_887", 126497)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power {
                 LocationActivation = new LocationActivation {
                     RequiresFreeSlot = true,
@@ -58,7 +58,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_887t2", 126499)]
         internal static void Zuramat(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) {
                 SingleTask = new CustomTask((g, c, s, t, stack) => {
                     var entries = PayloadRules.Entries(s, Discards);
@@ -72,6 +72,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
             } };
         }
         [StandardCard("JAIL_887t3", 127277)]
-        internal static void Whisper(Card card) { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; }
+ internal static void Whisper(Card card) { card.Implemented = true; }
     }
 }

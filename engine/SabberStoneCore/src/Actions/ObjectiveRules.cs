@@ -31,7 +31,7 @@ namespace SabberStoneCore.Actions
             if (turns < 1 || card.Type != CardType.SPELL || card[(GameTag)2311] != 1)
                 throw new ArgumentException("Objective needs exported identity and positive duration.");
             Definitions.Add(card.AssetId, new Definition { Turns = turns, OwnerEnd = ownerEnd, EveryTick = everyTick, Effect = effect });
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+            card.Implemented = true; Cards.DeclareLegacyPoolExclusion(card);
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => Install((Spell)s)) };
             if (ownerEnd) card.Power.Trigger = new Trigger(TriggerType.TURN_END) {
                 TriggerSource = TriggerSource.ALL,

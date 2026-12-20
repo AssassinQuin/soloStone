@@ -135,7 +135,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DungeonRun
         }
 
         internal static bool IsTomeSecret(Card card) =>
-            card.IsSecret && card.Collectible && card.Implemented && !card.ExcludeFromLegacyRandomPools
+            card.IsSecret && card.Collectible && card.Implemented && Cards.InLegacyRandomPools(card)
             && OfflinePoolPolicy.Load().AllowsCard(card);
 
         private static void MysteriousTome(IPlayable source)

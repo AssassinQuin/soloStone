@@ -28,7 +28,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 卡面说「Discover a card from your deck」：现有实体选择按发现记（LeagueChoices.DiscoverPick），
             // 答完发「在你发现一张牌后」（league-discover-event 的扫描核对）。
             LeagueChoices.DiscoverPick(card);

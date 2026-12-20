@@ -23,7 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((game, controller, source, target, stack) => {
                     new SummonTask("RLK_211t", 2).Process(game, controller, source, null, stack);
@@ -38,7 +37,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureFelfiend(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

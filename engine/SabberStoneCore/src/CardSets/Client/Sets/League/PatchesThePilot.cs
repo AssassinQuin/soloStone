@@ -29,7 +29,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 for (int i = 0; i < 6; i++)
                     Generic.ShuffleIntoDeck(c, (IPlayable)s, Entity.FromCard(c, Cards.FromId(ParachuteId)));
@@ -40,7 +39,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureParachute(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { TopdeckTask = new SummonTask(PirateId) };
         }
     }

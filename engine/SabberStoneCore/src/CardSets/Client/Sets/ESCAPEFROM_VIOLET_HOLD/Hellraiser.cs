@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static bool Empty(IPlayable card) => card.Controller.DeckZone.IsEmpty;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             PoweredUp.Register(card, Empty);
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/JAIL_734/v1",
                 new CustomTask((g, c, s, t, stack) => {

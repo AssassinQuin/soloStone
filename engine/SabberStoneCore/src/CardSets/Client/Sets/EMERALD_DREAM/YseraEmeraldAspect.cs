@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_000", 113321)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             StartOfGameRules.Declare(card,s=>{
                 s.Controller[GameTag.MAXRESOURCES]+=5;
                 s.Controller.Opponent[GameTag.MAXRESOURCES]+=5;

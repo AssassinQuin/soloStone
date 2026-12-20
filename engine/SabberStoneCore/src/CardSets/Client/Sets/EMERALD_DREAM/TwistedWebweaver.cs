@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             // Rule: same exact card ID, prior friendly hand-play; trigger before Battlecry, excluding this occurrence and self.
             card.Power = new Power { Trigger = new Trigger(TriggerType.PLAY_MINION) {

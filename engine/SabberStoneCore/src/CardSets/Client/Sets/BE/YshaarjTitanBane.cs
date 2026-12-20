@@ -32,7 +32,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_784",DbfId)]
         internal static void Configure(Card card) {
             _ = Abilities;
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ConsumesHistory = true;
+ card.Implemented = true; card.ConsumesHistory = true;
             card.PoweredUpWhen(Ready);
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1,Remaining);
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
@@ -65,7 +65,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Token2(Card card) => Token(card);
         [StandardCard("BE_784t4",131855)]
         internal static void Token3(Card card) => Token(card);
-        private static void Token(Card card) { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; }
+ private static void Token(Card card) { card.Implemented = true; }
         [StandardCard("BE_784t2e",131856)]
         internal static void Might(Card card) {
             Token(card); card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(0),Effects.Health_N(0)) { UseScriptTag = true } };

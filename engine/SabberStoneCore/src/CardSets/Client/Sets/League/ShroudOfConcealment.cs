@@ -30,7 +30,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var drawn = stack ?? new TaskStack();
                 new DrawMinionTask(Race.INVALID, 2, addToStack: true).Process(game, controller, source, target, drawn);

@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 126602;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/JAIL_851/v1",
                 new DiscoverThenContinueTask(DiscoverEntitySource.EnemyHand, count: 4),
                 new CustomTask((g, c, s, t, stack) => {

@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.PoweredUpWhen(HeroTookDamageThisTurn);
             card.ConsumesHistory = true;
             // Rule: positive friendly-hero damage this global turn includes armor; payment/Health setting does not (design R5).

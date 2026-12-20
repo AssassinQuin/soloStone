@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask("TIME_024e2", EntityType.SOURCE) };
         }
 
@@ -23,7 +22,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigurePending(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_START) {
                 RemoveAfterTriggered = true,
                 SingleTask = new CustomTask((g, c, s, t, stack) => {
@@ -40,7 +38,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureSetter(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.SetAttack(InfinityRules.Value)) };
         }
     }

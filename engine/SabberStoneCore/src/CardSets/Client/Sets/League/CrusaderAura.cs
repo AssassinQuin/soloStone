@@ -33,7 +33,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Tags[AuraSpellTag] = 1;
             AuraSpellRules.Declare(card);
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Declare 建好的是计时的那个触发；攻击触发和它并在一起，光环在场上时两个都活着。
             card.Power.Trigger = new MultiTrigger(card.Power.Trigger, OnFriendlyMinionAttacks);
         }

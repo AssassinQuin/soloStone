@@ -33,7 +33,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 卡面说「Discover」：现有实体选择按发现记（league-discover-event 的扫描核对）。
             // 回答走 AnswerBySpell：收尾要从开选择的源实体拿发现者（选中的那张在谁的牌库里都判不出发现者——
             // 敌方牌库里的牌也在「它自己主人的牌库」里）。

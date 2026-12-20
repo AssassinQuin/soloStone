@@ -19,7 +19,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.PoweredUpWhen(ImbuedTwice);
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 if (ImbueRules.Count(c) < 2) return;

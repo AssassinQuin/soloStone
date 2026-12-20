@@ -11,7 +11,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = ComplexTask.DamageRandomTargets(1, EntityType.ENEMIES, 2),
                 DeathrattleTask = ComplexTask.DamageRandomTargets(1, EntityType.ENEMIES, 2)

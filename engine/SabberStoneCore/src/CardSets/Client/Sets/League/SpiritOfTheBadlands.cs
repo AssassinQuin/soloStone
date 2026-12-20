@@ -34,7 +34,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(
                 new ConditionTask(EntityType.SOURCE, new SelfCondition(StartedWithNoDuplicates)),
                 new FlagTask(true, new AddCardTo(MirageId, EntityType.HAND))) };
@@ -43,7 +42,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureMirage(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.PlayAvailabilityPredicate = (c, _) => false;
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.TURN_START) {

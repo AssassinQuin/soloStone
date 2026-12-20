@@ -33,7 +33,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 卡面说「Discover an amazing Amulet」：现有实体选择按发现记（LeagueChoices.DiscoverPick），答完发
             // 「在你发现一张牌后」（league-discover-event 的扫描核对）。
             LeagueChoices.AnswerBy(card, Resolve);
@@ -65,7 +64,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureMindControl(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 },
                 { PlayReq.REQ_ENEMY_TARGET, 0 }, { PlayReq.REQ_NUM_MINION_SLOTS, 1 } });
@@ -110,7 +108,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureLegendaries(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask(GiveLegendaries) };
         }
 
@@ -118,7 +115,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureLegendariesPhony(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 GiveLegendaries(g, c, s, t, k);
                 var pool = Cards.RandomPool(g, PoolDestination.Hand, (IPlayable)s).All;
@@ -149,7 +145,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureSummons(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => SummonFourCost(g, c, s, t, k)) };
         }
 
@@ -157,7 +152,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureSummonsPhony(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 var summoned = SummonFourCost(g, c, s, t, k);
                 if (summoned != null)
@@ -191,7 +185,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureDamage(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
             card.Power = new Power { PowerTask = new DamageTask(6, EntityType.TARGET, true) };
         }
@@ -208,7 +201,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureHeal(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new HealTask(12, EntityType.HERO) };
         }
 
@@ -216,7 +208,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureHealPhony(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = ComplexTask.Create(
                     new HealTask(12, EntityType.HERO),
@@ -228,7 +219,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureDraw(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DrawTask(3) };
         }
 
@@ -236,7 +226,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureDrawPhony(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 for (int i = 0; i < 3; i++) Generic.Draw(c);
                 var hand = c.HandZone.ToArray();
@@ -254,7 +243,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureDiscount(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask(ApplyDiscounts(includeSpells: true)) };
         }
 
@@ -262,7 +250,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureDiscountPhony(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask(ApplyDiscounts(includeSpells: false)) };
         }
 

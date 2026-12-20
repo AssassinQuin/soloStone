@@ -17,7 +17,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static void Configure(Card card, bool life, bool death)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = life ? new CopyTask(EntityType.SOURCE, Zone.PLAY) : null,
                 DeathrattleTask = death ? StateTaskList.Chain(new RandomTask(1, EntityType.ENEMIES),

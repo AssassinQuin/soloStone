@@ -16,7 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Rule: base one Armor plus one per currently controlled Wisp of any printing, evaluated at owner end (32.0.3 wording).
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, Armor);
             card.Power = new Power { Aura = new WispDisplay(), Trigger = new Trigger(TriggerType.TURN_END) {

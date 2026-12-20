@@ -24,7 +24,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 法术伤害的写法同大法师卡雷格和星辰平衡（Sets/CATACLYSM、EMERALD_DREAM）：随从自带的附魔。
             card.Power = new Power {
                 Enchant = new Enchant(new Effect(GameTag.SPELLPOWER, EffectOperator.ADD, 1)),

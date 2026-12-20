@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 SummonBeast(g, c, s, stack);
                 new AddCardTo("JAIL_879t", EntityType.DECK, 2).Process(g, c, s, t, stack);

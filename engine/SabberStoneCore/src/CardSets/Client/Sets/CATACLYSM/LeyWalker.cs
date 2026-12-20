@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
                 LeylineRules.Upgrade(c, (IPlayable)s, cost: 1)),
                 // Lean: coordinator D3, fixed closed printed family, not a collection-wide pool.

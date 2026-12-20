@@ -18,7 +18,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[(GameTag)1652] = 1;
             card.Tags[(GameTag)1413] = 56820;
             card.Tags[(GameTag)858] = 56820;

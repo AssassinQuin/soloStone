@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("FIR_959",DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=> {
                 int remaining=15;
                 // Unpinned_Fyrakk: zero rolls are allowed, but a zero-only remainder terminates.

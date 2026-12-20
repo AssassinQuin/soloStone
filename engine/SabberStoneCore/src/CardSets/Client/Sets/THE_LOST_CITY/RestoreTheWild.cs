@@ -9,7 +9,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             QuestDefinition.Register(new QuestDefinition(DbfId, 3, QuestRewardKind.CardToHand,
                 "TLC_239t", countsFullBoardTurns: true));
             card.Power = new Power();

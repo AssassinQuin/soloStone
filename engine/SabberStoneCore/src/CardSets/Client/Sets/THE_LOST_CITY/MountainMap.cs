@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TLC_464", 118225)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ConsumesHistory = true;
+ card.Implemented = true; card.ConsumesHistory = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("b16/mountain-map/v1",
                 new DiscoverThenContinueTask(Offers, DiscoverRealRules.PrepareDiscover)) };
         }

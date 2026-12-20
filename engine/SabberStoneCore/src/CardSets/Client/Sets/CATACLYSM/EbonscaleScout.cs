@@ -18,7 +18,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             ConfigureBattlecry(card);
             card.Power.Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION) {
                 TriggerActivation = TriggerActivation.HAND,

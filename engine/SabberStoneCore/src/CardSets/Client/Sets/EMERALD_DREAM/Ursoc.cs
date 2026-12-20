@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[DeathContextRules.TrackCombatKills] = 1;
             card.Power = new Power { DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                 int position = EffectContext.DeathrattlePosition(c, s);

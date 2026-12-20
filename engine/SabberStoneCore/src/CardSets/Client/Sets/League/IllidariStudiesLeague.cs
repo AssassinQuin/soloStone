@@ -26,7 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask(RecipeKey,
                 // 流放牌池按核心版的配方号声明（OfflinePoolDeclaration "CORE_YOP_001"），照用它。
                 new DiscoverThenContinueTask(CoreCostPools.Outcast(), recipeDbfId: IllidariStudies.DbfId),

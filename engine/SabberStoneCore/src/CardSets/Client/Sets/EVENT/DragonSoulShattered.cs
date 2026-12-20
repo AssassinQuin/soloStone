@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_EVENT_110", 123345)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             StartOfGameRules.Declare(card, Break);
         }
         private static void Break(IPlayable source)
@@ -82,7 +82,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         }
         private static void ConfigureEssence(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = EffectContext.Task(ctx => {
                 switch (card.Id) {
                     case "CATA_EVENT_110t2": if (ctx.TargetId.HasValue) ctx.Damage(ctx.TargetId.Value, 8, true); break;
@@ -104,6 +104,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_EVENT_110t5", 123342)] internal static void Black(Card c) => ConfigureEssence(c);
         [StandardCard("CATA_EVENT_110t6", 123343)] internal static void Green(Card c) => ConfigureEssence(c);
         [StandardCard("CATA_EVENT_110t7", 123349)] internal static void Storm(Card c) => ConfigureEssence(c);
-        [StandardCard("CATA_EVENT_110t6t", 132017)] internal static void Dragon(Card c) { c.Implemented = true; c.ExcludeFromLegacyRandomPools = true; }
+        [StandardCard("CATA_EVENT_110t6t", 132017)] internal static void Dragon(Card c) { c.Implemented = true; Cards.DeclareLegacyPoolExclusion(c); }
     }
 }

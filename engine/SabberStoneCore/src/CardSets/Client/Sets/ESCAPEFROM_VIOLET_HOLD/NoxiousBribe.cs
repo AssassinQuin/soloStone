@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("client/JAIL_861/v1",
                 new DiscoverThenContinueTask(Filter()),
                 new CustomTask((g, c, s, t, stack) => {
@@ -31,7 +30,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureMark(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(new Effect(GameTag.CHOOSE_BOTH, EffectOperator.SET, 1)) };
         }
     }

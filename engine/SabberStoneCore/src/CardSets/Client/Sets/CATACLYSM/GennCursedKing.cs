@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_615", 123396)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power();
         }
         internal static void Refresh(Controller c)
@@ -51,7 +51,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_615t", 123397)]
         internal static void ConfigureWorgen(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var power = c.Hero.HeroPower;
                 if (power.Card.Id == BasicHeroPowerRules.PowerId(c.BaseClass))
@@ -75,19 +75,19 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_615e", 130475)]
         internal static void ConfigureCost(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.SetCost(1)) };
         }
         [StandardCard("HERO_10bp2", 60483)]
         internal static void ConfigureDemonHunter(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(new AddEnchantmentTask("HERO_10bpe", EntityType.HERO), new AddEnchantmentTask("HERO_10bpe", EntityType.HERO)) };
         }
         [StandardCard("HERO_11bp2", 79943)]
         internal static void ConfigureDeathKnight(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_NUM_MINION_SLOTS, 1 } });
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 if (c.BoardZone.IsFull) return;

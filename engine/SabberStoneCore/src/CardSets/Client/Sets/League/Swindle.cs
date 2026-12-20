@@ -20,7 +20,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = DrawOf(CardType.SPELL),
                 ComboTask = StateTaskList.Chain(DrawOf(CardType.SPELL), DrawOf(CardType.MINION))

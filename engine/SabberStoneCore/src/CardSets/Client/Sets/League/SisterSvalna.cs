@@ -25,14 +25,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new AddCardTo("RLK_816t3", EntityType.HAND) };
         }
 
         internal static void ConfigureVision(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[ReturnToHand] = 1;
             card.Power = new Power {
                 PowerTask = new DiscoverTask(CardType.SPELL, CardClass.INVALID,

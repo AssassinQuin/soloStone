@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new System.Collections.Generic.Dictionary<PlayReq, int> { { PlayReq.REQ_HAND_NOT_FULL, 0 } });
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 int n = s[GameTag.TAG_SCRIPT_DATA_NUM_1], remaining = c.RemainingMana;

@@ -34,7 +34,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_619",120183)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true; card.ConsumesHistory=true;
+ card.Implemented=true; card.ConsumesHistory=true;
             var start=new CustomTask((g,c,s,t,k)=> {
                 var ctx=new EffectContext(g,c.Id,s.Id);
                 if(g.HistoryFacts.Query.Deaths().Any(f=>f.ControllerId==c.Id && f.DefinitionKnown && f.Definition.ReadDefinition().Id=="TIME_619t"))
@@ -46,7 +46,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_619t",120187)]
         internal static void Bwonsamdi(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1,DisplayCost);
             card.BoardHistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1,DisplayCost);
             card.Power=new Power { DeathrattleTask=new CustomTask((g,c,s,t,k)=> {
@@ -63,14 +63,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_619t2",120188)]
         internal static void Zandalar(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new DecisionSpellTask("client/TIME_619t2/v1",
                 new ISimpleTask[]{new DamageTask(2,EntityType.ENEMIES,true)}.Concat(Choice()).ToArray()) };
         }
         [StandardCard("TIME_619t3",120184)]
         [StandardCard("TIME_619t4",120185)]
         [StandardCard("TIME_619t5",120186)]
-        internal static void Option(Card card) { card.Implemented=true; card.ExcludeFromLegacyRandomPools=true; }
+ internal static void Option(Card card) { card.Implemented=true; }
         [StandardCard("TIME_619e",120189)]
         [StandardCard("TIME_619e2",120190)]
         [StandardCard("TIME_619e3",120191)]

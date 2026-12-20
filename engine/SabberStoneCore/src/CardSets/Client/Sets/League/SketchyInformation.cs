@@ -21,7 +21,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 IPlayable drawn = new EffectContext(game, controller.Id, source.Id, target?.Id, stack)
                     .DrawWhere(p => p.Card[GameTag.DEATHRATTLE] != 0 && p.Cost <= 4);
