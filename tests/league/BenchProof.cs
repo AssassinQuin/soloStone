@@ -31,6 +31,8 @@ internal static class BenchProof
         foreach (MctsPolicy seat in new[] { first, second })
         {
             Check(seat.Decisions > 0, "the seat searched at least one decision");
+            Check(seat.ReuseCandidates >= 0 && seat.ReuseCandidates <= seat.Decisions,
+                $"tree reuse candidates ({seat.ReuseCandidates}) sit between 0 and the decisions searched ({seat.Decisions})");
             long segments = seat.CloneMs + seat.WorldMs + seat.TreeMs + seat.EncodeMs + seat.EvalMs;
             Check(segments <= seat.TotalMs + seat.Decisions,
                 $"the five segments ({segments} ms) do not exceed the time searched ({seat.TotalMs} ms)");

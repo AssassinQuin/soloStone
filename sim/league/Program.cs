@@ -582,7 +582,8 @@ static void MctsSummary(SeatPolicies seats, TextWriter writer)
          encodeMs = seats.MctsSeats.Sum(m => m.EncodeMs),
          voided = seats.MctsSeats.Sum(m => m.VoidSimulations),
          refused = seats.MctsSeats.Sum(m => m.RefusedLeaves);
-    int worlds = seats.MctsSeats.Sum(m => m.WorldsSampled), redrawn = seats.MctsSeats.Sum(m => m.ProvenanceRedrawn),
+    int worlds = seats.MctsSeats.Sum(m => m.WorldsSampled), reuse = seats.MctsSeats.Sum(m => m.ReuseCandidates),
+        redrawn = seats.MctsSeats.Sum(m => m.ProvenanceRedrawn),
         residual = seats.MctsSeats.Sum(m => m.ResidualKept), shortSlots = seats.MctsSeats.Sum(m => m.KeepShort),
         installFails = seats.MctsSeats.Sum(m => m.InstallFailures),
         cloneFails = seats.MctsSeats.Sum(m => m.CloneFailures), evalFails = seats.MctsSeats.Sum(m => m.EvalFailures),
@@ -599,6 +600,7 @@ static void MctsSummary(SeatPolicies seats, TextWriter writer)
         + $" ({(dec == 0 ? 0 : (double)visits / dec):F1} of {seats.MctsSeats[0].Simulations} per decision),"
         + $" {ms} ms total ({(dec == 0 ? 0 : (double)ms / dec):F1} ms per decision)"
         + $"; segments clone {cloneMs} / world {worldMs} / tree {treeMs} / encode {encodeMs} / eval {evalMs} ms (disjoint)"
+        + $"; tree reuse candidates {reuse} ({Rate(reuse):F1}%)"
         + $"; worlds {worlds} sampled, provenance redrawn {redrawn}, residual kept {residual},"
         + $" keep short {shortSlots}, install failures {installFails}"
         + $"; void simulations {voided} (clone {cloneFails} / eval {evalFails} / install {installFails} / act {actRejects} / root {rootFails})"

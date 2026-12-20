@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -89,6 +90,13 @@ public sealed class MctsPolicy : IValuePolicy
 
     /// <summary>叶子编码的分相耗时累计（Search.EncodeMs）。</summary>
     public long EncodeMs { get; private set; }
+
+    /// <summary>树复用的候选（基准读数）：这个座位上一次搜索到这一次搜索之间，自己的回合号和对手看得见的信息（手牌的实体、
+    /// 牌库张数、奥秘、双方打出的牌数、对手的墓地）都没变的可搜索决定数。世界采样器读的就是这些，没变子树就能接着用
+    /// （设计文档第 1.2 节的 S3；占比不到 30% 不建）。分母是 <see cref="Decisions"/>。</summary>
+    public int ReuseCandidates { get; private set; }
+    private string _lastVisibleInfo;
+    private int _lastTurn = -1;
     /// <summary>叶子评估的分相耗时累计。</summary>
     public long EvalMs { get; private set; }
     /// <summary>作废的模拟数累计（克隆失败、评估失败）。</summary>
@@ -175,6 +183,10 @@ public sealed class MctsPolicy : IValuePolicy
         }
 
         Decisions++;
+        string visible = VisibleInfo(game, player);   // 树复用的候选：同一个回合、对手看得见的信息自上一次搜索以来没变
+        if (game.Turn == _lastTurn && visible == _lastVisibleInfo) ReuseCandidates++;
+        _lastTurn = game.Turn;
+        _lastVisibleInfo = visible;
         LastFallback = null;
         long started = Stopwatch.GetTimestamp();
         double ElapsedMs() => (Stopwatch.GetTimestamp() - started) * 1000.0 / Stopwatch.Frequency;
@@ -260,6 +272,19 @@ public sealed class MctsPolicy : IValuePolicy
         }
         if (game.Turn == _turn) RepeatGuard.Count(game, task, _repeats);
         return task;
+    }
+
+    // 对手看得见的信息的指纹：世界采样器读的那几样（WorldSampler.Sample 读对手的手牌、牌库、奥秘、打出过的牌和墓地）。
+    private static string VisibleInfo(Game game, Controller player)
+    {
+        Controller them = player.Opponent;
+        var text = new StringBuilder();
+        foreach (IPlayable card in them.HandZone) text.Append(card.Id).Append('h');
+        text.Append('|').Append(them.DeckZone.Count).Append('|');
+        foreach (IPlayable secret in them.SecretZone) text.Append(secret.Id).Append('s');
+        text.Append('|').Append(them.PlayHistory.Count).Append('|').Append(player.PlayHistory.Count).Append('|');
+        foreach (IPlayable dead in them.GraveyardZone) text.Append(dead.Id).Append('g');
+        return text.ToString();
     }
 
     /// <summary>换牌和唯一合法动作没有世界：读数归零（决定块的 world 行不写，策略读数也不误导）。</summary>
