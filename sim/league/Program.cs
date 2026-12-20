@@ -17,7 +17,8 @@ using SabberStoneCore.Model;
 //     都不是 / 崩了 / 没打完五格进样本（sim/league/RolloutLabels.cs）；只标轮到这个座位出牌的普通决定，每 --rollout-every 个抽 1 个。
 //     往后模拟的策略只能是线策略（贪心、随机、网络都不参与）；汇总行报标注耗时和打局耗时的比，并给出守住「不超过打局耗时」的 --rollout-every。
 // 策略的名字：greedy、random、line-boarlock（野猪术的线策略，当老师）、neural（要 --model）、mcts（要 --model，可选 --mcts-simulations、--mcts-wave N）。
-// --mcts-wave：mcts 一波攒多少个叶子交一次评估（默认 32；1 = 逐叶）。GPU 要两个环境变量：SOLOSTONE_GPU=1（容器拿得到显卡）、
+// --mcts-wave：mcts 一波攒多少个叶子交一次评估（默认 32；1 = 逐叶）。--profile-search：汇总行多打一行三处 CPU 热路径剖面读数
+// （keys / steps / legal+encode 毫秒），默认关。GPU 要两个环境变量：SOLOSTONE_GPU=1（容器拿得到显卡）、
 // SOLOSTONE_ORT_DEVICE=cuda（评估器挂 CUDA）；汇总行分段 clone / world / tree / encode / eval / memory 和「ms per decision」就是计时对照的读数。
 // --as-deck 配 --as-policy：拿着这副牌表的座位用这种策略，另一个座位照 --policy / --opponent-policy（矩阵里一副牌表两个座位都会坐到）。
 // --advise-record：军师模式（tracker M5 的批量版）。重演一份回放记录（负责人打过的那局），在 --seat 座位的每个决定上

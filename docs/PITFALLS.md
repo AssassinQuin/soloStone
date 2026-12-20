@@ -893,6 +893,12 @@ these kinds.
   simulator's summary lists every kind with its count. A library object does not write the console — with a systematic fault,
   eight lines per decision buried the run. Check: a simulator run prints `search fault:` lines and `search fault kind:` in
   its summary.
+- **A timing segment converted to ms per call loses every sub-millisecond call (2026-12-20).** `Search` called
+  `Ms(encodeStart)` around each leaf's `Observation.Build` and added the few tenths of a millisecond to `_encodeMs` —
+  `Ms` floors to whole ms, so under fast CPU the whole game's `EncodeMs` came out 0 and `league-bench` failed with
+  "leaves were encoded (the encode segment is not 0)" only under load. *Rule:* accumulate `Stopwatch.GetTimestamp()`
+  ticks in the segment fields and convert to ms only when read (`CloneMs`/`TreeMs`/... properties); a proof that checks
+  a segment is non-zero is then stable. Check: `league-bench`.
 
 ## Facts and merging a batch
 

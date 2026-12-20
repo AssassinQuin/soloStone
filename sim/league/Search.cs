@@ -673,8 +673,9 @@ public sealed class Search
             _root.Expanded = true;
             return true;
         }
-        if (slot.ObsBeforeInstall == null
-            || !slot.ObsBeforeInstall.SequenceEqual(Observation.Build(slot.State, slot.CopyPlayer, matched).Bytes()))
+        // 装世界前后的编码核对只在本次搜索第一个装成功的槽上做（其余槽 ObsBeforeInstall 为 null，不核对也不算失败）。
+        if (slot.ObsBeforeInstall != null
+            && !slot.ObsBeforeInstall.SequenceEqual(Observation.Build(slot.State, slot.CopyPlayer, matched).Bytes()))
         {
             _installFailures++;   // 原因记「world install」：编码核对不过，世界和根方看得见的对不上
             _root.Expanded = true;
