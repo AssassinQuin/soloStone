@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using LeagueSim;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -154,6 +155,7 @@ internal static class SamplesProof
         ArchetypePairTracksItsOwnGame();
         InvariantAssertion();
         RecordedPolicyKinds();
+        SampleLogReconciliation();
         Console.WriteLine($"PASS league samples: every decision of two Boarlock mirror games is written once with its result, the labels are"
             + $" legal indices, keep masks or visit counts, the archetype vocabulary rides with each archetype's deck profile and each game"
             + $" block with my deck profile, every decision's state rows and action block read back equal to the decision-time observation"
@@ -366,6 +368,146 @@ internal static class SamplesProof
             }
         }
         finally { LeagueInvariants.Check = wasCheck; }
+    }
+
+    // 不变值⑪：带 --log-dir 录 3 局样本和对局日志（贪心对贪心，两个座位都记）。
+    // 钉住：文件尾的对局数、决定数、没打完的局数和往后模拟的数等于实际读出来的；
+    // 每个座位的样本文件里每一局的决定行数等于那一局对局日志里这个座位的「# decision, … seat N …」块数；
+    // 打完了的局按决定座位算结果格（赢 1、输 0、平 0.5），取值集合 ⊆ {0, 0.5, 1}。
+    private static void SampleLogReconciliation()
+    {
+        var decks = DeckList.AllFromMetaFile(DeckList.FindFile(MetaFile));
+        DeckList boarlock = decks.First(deck => deck.Id == CommandLine.Boarlock);
+        string root = Path.Combine(Path.GetTempPath(), "league-samples-readback-" + Guid.NewGuid().ToString("N"));
+        string sampleDir = Path.Combine(root, "samples");
+        string logDir = Path.Combine(root, "logs");
+        int decisions = 0, rows = 0, outcomes = 0;
+        var outcomeValues = new SortedSet<double>();
+        try
+        {
+            var options = CommandLine.Parse(new[]
+            {
+                "--policy", "greedy", "--opponent-policy", "greedy",
+                "--samples-dir", sampleDir, "--log-dir", logDir, "--check",
+            });
+            var results = new List<GameResult>();
+            using (var seats = SeatPolicies.Open(options, "readback"))
+            {
+                for (int game = 1; game <= 3; game++)
+                {
+                    int seed = 100 + game;
+                    var spec = new GameSpec(boarlock, boarlock, seed, game % 2 == 1 ? 1 : 2);
+                    var log = GameLog.Open(logDir, $"game-{spec.Seed}-first{spec.FirstPlayer}.log", spec,
+                        seats.Description, options.Check,
+                        "dotnet run -c Release --project sim/league/LeagueSim.csproj -- --deck " + boarlock.Id
+                        + " --seed " + spec.Seed + " --games 1 --first " + spec.FirstPlayer);
+                    seats.Log = log;
+                    IPolicy first = seats.Seat(1, boarlock, spec.Seed);
+                    IPolicy second = seats.Seat(2, boarlock, spec.Seed);
+                    GameResult result = Runner.Play(spec, first, second, check: options.Check,
+                        traced: (g, task, step, done) => log.Action(step, g.Turn, done, g));
+                    log.Result(result);
+                    log.Save();
+                    results.Add(result);
+                }
+                seats.Finish(0, 0);   // 关掉最后一局的块再写文件尾（Close 是懒的）
+            }
+            for (int seat = 1; seat <= 2; seat++)
+            {
+                byte[] bytes = File.ReadAllBytes(Path.Combine(sampleDir, $"readback-seat{seat}.ls4"));
+                SampleSet set;
+                using (var stream = new MemoryStream(bytes)) set = SampleSet.Read(stream);
+                var declared = SampleTrailer(bytes);
+                int actualDecisions = set.Games.Sum(game => game.Decisions.Count);
+                int actualRows = set.Games.Sum(game => game.Decisions.Sum(decision => decision.Rows));
+                int actualSteps = set.Games.Sum(game => game.Steps);
+                Check(declared.Games == results.Count && declared.Games == set.Games.Count,
+                    $"seat {seat}: the trailer says {declared.Games} game(s), the file holds {set.Games.Count}");
+                Check(declared.Decisions == actualDecisions && declared.Decisions == actualSteps,
+                    $"seat {seat}: the trailer says {declared.Decisions} decision(s), the file holds {actualDecisions}"
+                    + $" decision rows ({actualRows} state rows) over {actualSteps} steps");
+                Check(declared.Unfinished == set.Games.Count(game => game.Finished == 0)
+                        && declared.Unfinished == set.GamesUnfinished,
+                    $"seat {seat}: the trailer says {declared.Unfinished} unfinished game(s), the file holds"
+                    + $" {set.Games.Count(game => game.Finished == 0)}");
+                Check(declared.Crashed == 0,
+                    $"seat {seat}: the trailer says {declared.Crashed} crashed game(s)");
+                Check(declared.Rollouts == 0 && declared.RolloutCrashed == 0 && declared.RolloutUnfinished == 0
+                        && set.Rollouts == 0 && set.RolloutCrashed == 0 && set.RolloutUnfinished == 0,
+                    $"seat {seat}: the trailer's roll-forward counts are zero for directly recorded games");
+                for (int g = 0; g < set.Games.Count; g++)
+                {
+                    SampleGame game = set.Games[g];
+                    GameResult result = results[g];
+                    Check(game.Index == g && game.Seed == 100 + g + 1 && game.First == (g % 2 == 0 ? 1 : 2),
+                        $"seat {seat}, game {g}: the block's index, seed ({game.Seed}) and first ({game.First})");
+                    Check(game.Finished == (result.Finished ? 1 : 0) && game.Winner == result.Winner,
+                        $"seat {seat}, game {g}: the block's result is the simulator's (winner {result.Winner},"
+                        + $" finished {result.Finished})");
+                    Check(game.Steps == game.Decisions.Count,
+                        $"seat {seat}, game {g}: the block says {game.Steps} steps and holds"
+                        + $" {game.Decisions.Count} decisions");
+                    Check(game.Winner == 0 || game.Winner == 1 || game.Winner == 2,
+                        $"seat {seat}, game {g}: the winner {game.Winner} is 0, 1 or 2");
+                    foreach (SampleDecision decision in game.Decisions)
+                    {
+                        Check(decision.Seat == seat && decision.Rows == Observation.FixedRows
+                                + Observation.ActivationRows + decision.Hand + decision.Mine
+                                + decision.Theirs + decision.Counts,
+                            $"seat {seat}, game {g}, decision {decision.Step}: seat {decision.Seat} and"
+                            + $" {decision.Rows} state rows");
+                        decisions++;
+                        rows += decision.Rows;
+                        if (game.Finished != 1) continue;
+                        double outcome = game.Winner == 0 ? 0.5 : game.Winner == decision.Seat ? 1 : 0;
+                        Check(outcome == 0 || outcome == 0.5 || outcome == 1,
+                            $"seat {seat}, game {g}, decision {decision.Step}: outcome cell {outcome}");
+                        outcomeValues.Add(outcome);
+                        outcomes++;
+                    }
+                    // 非 mcts 座位每个决定在日志里正好一行「# decision, turn …, seat N …」（换牌也一样），
+                    // 录音策略每个决定也正好落一行样本：两个数要相等。
+                    string[] logLines = File.ReadAllLines(Path.Combine(logDir,
+                        $"game-{game.Seed}-first{game.First}.log"));
+                    int blocks = logLines.Count(line => line.StartsWith("# decision,", StringComparison.Ordinal)
+                        && line.Contains($"seat {seat} ", StringComparison.Ordinal));
+                    Check(blocks == game.Decisions.Count,
+                        $"seat {seat}, game {g}: the game log holds {blocks} decision blocks for seat {seat},"
+                        + $" the sample file {game.Decisions.Count}");
+                }
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+        Check(decisions > 100, $"enough decisions were reconciled ({decisions})");
+        Check(outcomes > 0 && outcomeValues.All(value => value == 0 || value == 0.5 || value == 1),
+            $"outcome cells are non-empty and inside 0, 0.5 or 1 ({outcomes} cells, values"
+            + $" {string.Join(", ", outcomeValues)})");
+        Console.WriteLine($"PASS invariant 11 sample reconciliation: 3 games with game logs, {decisions} decisions and"
+            + $" {rows} state rows; the trailer counts equal the rows, each seat's game-log decision blocks equal"
+            + $" its sample decision rows, the {outcomes} outcome cells are inside {{0, 0.5, 1}}");
+    }
+
+    // 样本文件尾（Samples.cs 的 Finish）：最后一局之后 int -1，然后 7 个 int（没打完、抛了、局数、决定数、
+    // 往后模拟、其中崩了、其中没打完）加两个 long（打局毫秒、往后模拟毫秒）；哨兵之后正好 44 个字节。
+    private static (int Unfinished, int Crashed, int Games, int Decisions, int Rollouts, int RolloutCrashed,
+        int RolloutUnfinished, long GameMs, long LabelMs) SampleTrailer(byte[] bytes)
+    {
+        int at = bytes.Length - 44;
+        int ReadInt()
+        {
+            int value = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(at, 4));
+            at += 4;
+            return value;
+        }
+        int unfinished = ReadInt(), crashed = ReadInt(), games = ReadInt(), decisions = ReadInt();
+        int rollouts = ReadInt(), rolloutCrashed = ReadInt(), rolloutUnfinished = ReadInt();
+        long gameMs = BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(at, 8));
+        at += 8;
+        long labelMs = BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(at, 8));
+        return (unfinished, crashed, games, decisions, rollouts, rolloutCrashed, rolloutUnfinished, gameMs, labelMs);
     }
 
     // 记下每次决定拿到的合法清单有多长（给动作行数 = min(合法动作数, 512) 那条对账用），其余照转内层策略。

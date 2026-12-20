@@ -1,0 +1,415 @@
+"""读回 solostone-samples/4（.ls4）样本文件，做自洽对账（不变值⑪）。
+
+格式以 sim/league/Samples.cs 的 SampleWriter / SampleSet 为准；这里只用标准库（struct），不引 numpy。
+parse()/readback() 返回一个 Reconciliation：
+- 头部：每行几个数、卡表词表、原型词表的条数、说明；
+- 每一局：块头、决定列表（每局的决定数、状态行数、动作行数、结果格）；
+- 文件尾的九个数；
+- mismatches：文件尾计数和实际对不上的地方、一局的步数和决定数对不上的地方、非法的赢家/结果格。
+
+结构本身读不下去（魔数不对、截断、状态行块或动作块的行数和头对不上、文件尾不正好结束文件）抛
+FormatError（ValueError 的子类）。
+
+结果格：一局打完了（finished == 1）时，按这个决定的座位算：赢 1、输 0、平（winner == 0）0.5；
+没打完的局没有结果格（None）。
+
+命令行：python tools/league/train/readback.py <path> [<path> ...]
+退出码 0 = 全部对账通过，1 = 有对账不符，2 = 文件结构读不下去。
+"""
+from __future__ import annotations
+
+import argparse
+import struct
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+MAGIC = b"LSAMPLE4"
+WIDTH = 16
+STATS = 8
+PROFILE_LEN = 52
+FIXED_ROWS = 18          # Observation.FixedRows
+ACTIVATION_ROWS = 1      # Observation.ActivationRows
+HEAD_BYTES = 52          # 13 个数：6 个 int、单精度 win 率、6 个 int
+STATE_ROW_BYTES = 12 + 2 * WIDTH     # 卡、第二张卡、原型序号各 4 字节，加 16 个 short
+ACTION_ROW_BYTES = 8 + 2 * WIDTH     # 卡、第二张卡各 4 字节，加 16 个 short（没有原型列）
+TRAILER_FIELDS = ("games_unfinished", "games_crashed", "games", "decisions", "rollouts",
+                  "rollout_crashed", "rollout_unfinished", "game_ms", "label_ms")
+TRAILER_BYTES = 7 * 4 + 2 * 8       # 哨兵 -1 之后的 7 个 int 加两个 long
+
+
+class FormatError(ValueError):
+    """文件不是这个读者认识的 solostone-samples/4 布局，或者被截断了。"""
+
+
+@dataclass
+class Decision:
+    step: int
+    seat: int
+    turn: int
+    kind: int
+    label: int
+    phase: int
+    value: float
+    hand: int
+    mine: int
+    theirs: int
+    counts: int
+    actions: int
+    rollouts: int
+    rows: int
+    action_rows: int
+    visits: list[int] | None = None
+    finish: int = 0
+    threat: int = 0
+    crash: int = 0
+    unfinished: int = 0
+    outcome: float | None = None
+
+    @property
+    def mulligan(self) -> bool:
+        return self.kind == 0
+
+    @property
+    def labelled(self) -> bool:
+        return self.rollouts > 0
+
+    @property
+    def label_valid(self) -> bool:
+        """崩了的加没打完的没超过一半，标签可信（12-16 设计第 3 节）。"""
+        return self.rollouts > 0 and (self.crash + self.unfinished) * 2 <= self.rollouts
+
+
+@dataclass
+class Game:
+    index: int
+    finished: int
+    winner: int
+    turns: int
+    steps: int
+    mine_arch: int
+    their_arch: int
+    mine_profile: list[int]
+    stats: list[int]
+    seed: int
+    first: int
+    mine_deck: str
+    their_deck: str
+    trace: list[tuple[int, int]]
+    decisions: list[Decision] = field(default_factory=list)
+
+    @property
+    def decision_count(self) -> int:
+        return len(self.decisions)
+
+    @property
+    def rows(self) -> int:
+        return sum(decision.rows for decision in self.decisions)
+
+    @property
+    def action_rows(self) -> int:
+        return sum(decision.action_rows for decision in self.decisions)
+
+    @property
+    def outcome_cells(self) -> list[float]:
+        return [decision.outcome for decision in self.decisions if decision.outcome is not None]
+
+
+@dataclass
+class Reconciliation:
+    path: str | None
+    width: int
+    vocab: list[str]
+    archetypes: list[str]          # 原型词表的名字，按文件里的次序
+    tag: str
+    games: list[Game]
+    trailer: dict[str, int]
+    mismatches: list[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return not self.mismatches
+
+    @property
+    def game_count(self) -> int:
+        return len(self.games)
+
+    @property
+    def decision_count(self) -> int:
+        return sum(game.decision_count for game in self.games)
+
+    @property
+    def rows(self) -> int:
+        """所有决定的状态行数（没有动作行）。"""
+        return sum(game.rows for game in self.games)
+
+    @property
+    def action_rows(self) -> int:
+        return sum(game.action_rows for game in self.games)
+
+    @property
+    def per_game_decisions(self) -> list[int]:
+        return [game.decision_count for game in self.games]
+
+    @property
+    def outcome_cells(self) -> list[float]:
+        return [value for game in self.games for value in game.outcome_cells]
+
+    @property
+    def outcome_values(self) -> list[float]:
+        return sorted(set(self.outcome_cells))
+
+    def summary(self) -> str:
+        outcomes = ", ".join(f"{value:g}" for value in self.outcome_values) or "none"
+        return (f"{self.path}: {self.game_count} game(s), {self.decision_count} decision(s), "
+                f"{self.rows} state row(s), {self.action_rows} action row(s), outcomes {{{outcomes}}}")
+
+
+class _Reader:
+    """小端二进制读者，位置越界就报 FormatError（带文件和字节位置）。"""
+
+    def __init__(self, data: bytes, path):
+        self.data = data
+        self.path = path
+        self.at = 0
+
+    @property
+    def remaining(self) -> int:
+        return len(self.data) - self.at
+
+    def take(self, count: int) -> bytes:
+        if count < 0 or self.at + count > len(self.data):
+            raise FormatError(f"{self.path}: the file ends at byte {len(self.data)} where the format expects"
+                              f" {count} more byte(s) at byte {self.at}")
+        chunk = self.data[self.at:self.at + count]
+        self.at += count
+        return chunk
+
+    def skip(self, count: int) -> None:
+        self.take(count)
+
+    def i32(self) -> int:
+        return struct.unpack("<i", self.take(4))[0]
+
+    def i32s(self, count: int) -> list[int]:
+        if count == 0:
+            return []
+        return list(struct.unpack(f"<{count}i", self.take(4 * count)))
+
+    def i16s(self, count: int) -> list[int]:
+        if count == 0:
+            return []
+        return list(struct.unpack(f"<{count}h", self.take(2 * count)))
+
+    def f32(self) -> float:
+        return struct.unpack("<f", self.take(4))[0]
+
+    def string(self) -> str:
+        """.NET BinaryWriter 的串：7 位编码的长度（字节数），然后 UTF-8 内容。"""
+        length = 0
+        shift = 0
+        while True:
+            byte = self.take(1)[0]
+            length |= (byte & 0x7F) << shift
+            if not byte & 0x80:
+                break
+            shift += 7
+            if shift > 28:
+                raise FormatError(f"{self.path}: a string length prefix at byte {self.at} runs past 32 bits")
+        raw = self.take(length)
+        try:
+            return raw.decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise FormatError(f"{self.path}: a string at byte {self.at - length} is not UTF-8 ({error})") from None
+
+
+def parse(data: bytes, path: str | Path = "<bytes>") -> Reconciliation:
+    """照格式 4 读整个字节串，核对结构并返回对账结果；结构读不下去抛 FormatError。"""
+    reader = _Reader(bytes(data), path)
+    if data[:len(MAGIC)] != MAGIC:
+        magic = bytes(data[:8])
+        raise FormatError(f"{path}: not a solostone-samples/4 file (magic {magic!r})")
+    reader.skip(len(MAGIC))
+    width = reader.i32()
+    if width != WIDTH:
+        raise FormatError(f"{path}: {width} numbers per row, this reader knows {WIDTH}")
+    vocab = [reader.string() for _ in range(reader.i32())]
+    archetype_count = reader.i32()
+    archetype_names = []
+    for _ in range(archetype_count):
+        archetype_names.append(reader.string())
+        reader.string()                    # 职业
+        reader.i32()                       # 占比（万分比）
+        reader.i16s(PROFILE_LEN)           # 卡组画像
+    tag = reader.string()
+
+    games: list[Game] = []
+    while True:
+        if reader.remaining == 0:
+            raise FormatError(f"{path}: the file has no trailer; it is cut after {len(games)} game(s)")
+        index = reader.i32()
+        if index == -1:
+            break
+        finished, winner, turns, steps, mine_arch, their_arch = (
+            reader.i32(), reader.i32(), reader.i32(), reader.i32(), reader.i32(), reader.i32())
+        if finished not in (0, 1):
+            raise FormatError(f"{path}: game {index}: finished is {finished}, not 0 or 1")
+        mine_profile = reader.i16s(PROFILE_LEN)
+        stats = reader.i32s(STATS)
+        seed, first = reader.i32(), reader.i32()
+        if first not in (0, 1, 2):
+            raise FormatError(f"{path}: game {index}: the first player is 0 (unknown), 1 or 2, not {first}")
+        mine_deck, their_deck = reader.string(), reader.string()
+        trace_count = reader.i32()
+        if trace_count < 0:
+            raise FormatError(f"{path}: game {index}: negative trace count {trace_count}")
+        trace: list[tuple[int, int]] = []
+        last_card = -1
+        for i in range(trace_count):
+            card, copies = reader.i32(), reader.i32()
+            if copies < 1:
+                raise FormatError(f"{path}: game {index}: trace entry {i} has {copies} copies")
+            if card <= last_card:
+                raise FormatError(f"{path}: game {index}: trace entry {i} (card {card}) does not ascend"
+                                  f" strictly past card {last_card}")
+            last_card = card
+            trace.append((card, copies))
+        decision_count = reader.i32()
+        if decision_count < 0:
+            raise FormatError(f"{path}: game {index}: negative decision count {decision_count}")
+        decisions = [_read_decision(reader, index) for _ in range(decision_count)]
+        games.append(Game(index=index, finished=finished, winner=winner, turns=turns, steps=steps,
+                          mine_arch=mine_arch, their_arch=their_arch, mine_profile=mine_profile,
+                          stats=stats, seed=seed, first=first, mine_deck=mine_deck,
+                          their_deck=their_deck, trace=trace, decisions=decisions))
+
+    if reader.remaining < TRAILER_BYTES:
+        raise FormatError(f"{path}: the trailer is cut (the file ends inside the trailer)")
+    if reader.remaining != TRAILER_BYTES:
+        raise FormatError(f"{path}: the file has {reader.remaining - TRAILER_BYTES} byte(s) after the trailer")
+    values = struct.unpack_from("<7i2q", reader.data, reader.at)
+    reader.skip(TRAILER_BYTES)
+    trailer = dict(zip(TRAILER_FIELDS, values))
+
+    mismatches: list[str] = []
+    for game in games:
+        if game.winner not in (0, 1, 2):
+            mismatches.append(f"game {game.index}: winner {game.winner} is not 0, 1 or 2")
+        if game.steps != game.decision_count:
+            mismatches.append(f"game {game.index}: the block says {game.steps} steps and holds"
+                              f" {game.decision_count} decisions")
+        if game.finished == 1:
+            for decision in game.decisions:
+                if game.winner == 0:
+                    decision.outcome = 0.5
+                elif game.winner == decision.seat:
+                    decision.outcome = 1.0
+                else:
+                    decision.outcome = 0.0
+                if decision.outcome not in (0.0, 0.5, 1.0):
+                    mismatches.append(f"game {game.index}, decision {decision.step}: outcome cell"
+                                      f" {decision.outcome} is not 0, 0.5 or 1")
+
+    actual = {
+        "games_unfinished": sum(1 for game in games if game.finished == 0),
+        "games": len(games),
+        "decisions": sum(game.decision_count for game in games),
+        "rollouts": sum(decision.rollouts for game in games for decision in game.decisions),
+        "rollout_crashed": sum(decision.crash for game in games for decision in game.decisions),
+        "rollout_unfinished": sum(decision.unfinished for game in games for decision in game.decisions),
+    }
+    for name, expected in actual.items():
+        if trailer[name] != expected:
+            mismatches.append(f"trailer says {name} {trailer[name]}, the file holds {expected}")
+    for name in ("games_crashed", "game_ms", "label_ms"):
+        if trailer[name] < 0:
+            mismatches.append(f"trailer {name} is negative ({trailer[name]})")
+
+    return Reconciliation(path=str(path) if path is not None else None, width=width, vocab=vocab,
+                          archetypes=archetype_names, tag=tag, games=games, trailer=trailer,
+                          mismatches=mismatches)
+
+
+def _read_decision(reader: _Reader, game_index: int) -> Decision:
+    """一个决定：52 字节头、状态行块、动作块，以及按头里字段决定的访问次数尾巴和往后模拟尾巴。"""
+    step = reader.i32()
+    seat = reader.i32()
+    turn = reader.i32()
+    kind = reader.i32()
+    label = reader.i32()
+    phase = reader.i32()
+    value = reader.f32()
+    hand = reader.i32()
+    mine = reader.i32()
+    theirs = reader.i32()
+    counts = reader.i32()
+    actions = reader.i32()
+    rollouts = reader.i32()
+    where = f"game {game_index}, decision {step}"
+    if seat not in (1, 2):
+        raise FormatError(f"{reader.path}: {where}: seat is {seat}, not 1 or 2")
+    if kind not in (0, 1):
+        raise FormatError(f"{reader.path}: {where}: kind is {kind}, not 0 (mulligan) or 1 (plain)")
+    if min(hand, mine, theirs, counts, actions, rollouts) < 0:
+        raise FormatError(f"{reader.path}: {where}: a head count is negative")
+    rows = reader.i32()
+    expected_rows = FIXED_ROWS + ACTIVATION_ROWS + hand + mine + theirs + counts
+    if rows != expected_rows:
+        raise FormatError(f"{reader.path}: {where}: the state block says {rows} rows and the head adds up to"
+                          f" {expected_rows}")
+    reader.skip(rows * STATE_ROW_BYTES)
+    action_rows = reader.i32()
+    if action_rows != actions:
+        raise FormatError(f"{reader.path}: {where}: the head says {actions} action rows and the action block"
+                          f" says {action_rows}")
+    reader.skip(action_rows * ACTION_ROW_BYTES)
+    visits = None
+    if label == -2:
+        visit_count = reader.i32()
+        if visit_count < 0:
+            raise FormatError(f"{reader.path}: {where}: negative visit count {visit_count}")
+        visits = reader.i32s(visit_count)
+    finish = threat = crash = unfinished = 0
+    if rollouts > 0:
+        finish, threat, crash, unfinished = reader.i32(), reader.i32(), reader.i32(), reader.i32()
+        if min(finish, threat, crash, unfinished) < 0:
+            raise FormatError(f"{reader.path}: {where}: a roll-forward outcome count is negative")
+        if finish + threat + crash + unfinished > rollouts:
+            raise FormatError(f"{reader.path}: {where}: the four labelled outcomes add up past the"
+                              f" {rollouts} rollouts")
+    return Decision(step=step, seat=seat, turn=turn, kind=kind, label=label, phase=phase, value=value,
+                    hand=hand, mine=mine, theirs=theirs, counts=counts, actions=actions,
+                    rollouts=rollouts, rows=rows, action_rows=action_rows, visits=visits,
+                    finish=finish, threat=threat, crash=crash, unfinished=unfinished)
+
+
+def readback(path: str | Path) -> Reconciliation:
+    """读一份 .ls4 文件并返回对账结果；文件不存在抛 OSError，结构不对抛 FormatError。"""
+    path = Path(path)
+    return parse(path.read_bytes(), path)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Read back solostone-samples/4 (.ls4) sample files and reconcile their trailer counts.")
+    parser.add_argument("paths", nargs="+", help=".ls4 sample files to read back")
+    args = parser.parse_args(argv)
+    status = 0
+    for value in args.paths:
+        try:
+            result = readback(value)
+        except FormatError as error:
+            print(f"error: {error}", file=sys.stderr)
+            status = max(status, 2)
+            continue
+        if result.ok:
+            print(result.summary())
+        else:
+            for mismatch in result.mismatches:
+                print(f"error: {value}: {mismatch}", file=sys.stderr)
+            status = max(status, 1)
+    return status
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
