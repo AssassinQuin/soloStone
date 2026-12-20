@@ -50,6 +50,8 @@ public sealed class CommandLine
     public int MctsSimulations { get; private set; }
     /// <summary>mcts 一波攒多少个叶子交一次评估（--mcts-wave）；0 = 默认 32。1 = 逐叶（第 3 步的行为，量批次用）。</summary>
     public int MctsWave { get; private set; }
+    /// <summary>--profile-search：打开 Search 的三处 CPU 热路径剖面累计（Task 1），汇总行多打一行 profile 读数。</summary>
+    public bool ProfileSearch { get; private set; }
 
     // 往后模拟的标签：--rollouts 配 --rollout-policy（只能是线策略），--rollout-every / --rollout-steps 给抽样的节奏和步数上限。
     public int Rollouts { get; private set; }            // --rollouts K：每个抽中的决定往后模拟几局；0 = 不做
@@ -113,6 +115,7 @@ public sealed class CommandLine
                 case "--temperature": options.Temperature = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--mcts-simulations": options.MctsSimulations = int.Parse(Next()); break;
                 case "--mcts-wave": options.MctsWave = int.Parse(Next()); break;
+                case "--profile-search": options.ProfileSearch = true; break;
                 case "--rollouts": options.Rollouts = int.Parse(Next()); break;
                 case "--rollout-every": options.RolloutEvery = int.Parse(Next()); break;
                 case "--rollout-steps": options.RolloutSteps = int.Parse(Next()); break;

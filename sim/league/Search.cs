@@ -54,13 +54,27 @@ public sealed class Search
     private readonly int _rootPlayerId;
     private readonly Node _root = new() { ActionIndex = -1 };
     private int _attempts, _completed, _voided, _refusedLeaves;
-    private long _cloneMs, _treeMs, _evalMs, _worldMs, _encodeMs;
+    // 五段计时按 Stopwatch 的原始 tick 累计，读数时才换算成毫秒——逐次换算会把每个不足 1 毫秒的叶子编码舍成 0。
+    private long _cloneTicks, _treeTicks, _evalTicks, _worldTicks, _encodeTicks;
+
+    // Task 1 的可选 CPU 热路径剖面（--profile-search 或直接置 Profile）：三处互不重叠的计时累计到进程级读数，
+    // 默认关闭时只多一次布尔判断与一次字段读，不改搜索行为。
+    public static bool Profile;
+    public static long ProfileKeyTicks, ProfileStepTicks, ProfileLegalEncodeTicks;
+
+    public static void ResetProfile()
+    {
+        ProfileKeyTicks = 0;
+        ProfileStepTicks = 0;
+        ProfileLegalEncodeTicks = 0;
+    }
     private int _worldsSampled, _provenanceRedrawn, _residualKept, _keepShort, _installFailures;
     private int _cloneFailures, _evalFailures, _actRejects, _rootEvalFailedSlots, _internalFaults;
     private int _virtualLossLeft;
     private readonly List<string> _faultLog = new();
     private readonly Dictionary<string, (int Count, string First)> _faults = new(StringComparer.Ordinal);
     private int _pathMapHitsThisSearch;          // 见 PathMapHits。
+    private bool _obsCheckPending = true;        // 本次搜索还没有装成功过一个世界（观察核对只在第一个槽上做）
     private readonly List<WorldRecord> _worldLog = new();
     private readonly float[] _rootBelief;        // 构造时那次根评估的 belief 输出（抽原型的分布；可空，采样器自己退占
                                                  // 比）。null 路径没有这一次评估，根评估照旧在第一次模拟里做（第 3 步行为）。
@@ -121,20 +135,20 @@ public sealed class Search
     public int RefusedLeaves => _refusedLeaves;
 
     /// <summary>克隆本身的分相耗时（毫秒，墙钟累计；这一波里抽世界、装世界的毫秒记在 world 段——五段互不重叠）。</summary>
-    public long CloneMs => _cloneMs;
+    public long CloneMs => _cloneTicks * 1000L / Stopwatch.Frequency;
 
     /// <summary>树内下行的分相耗时（毫秒，墙钟累计；不含叶子的评估和编码——五段互不重叠）。</summary>
-    public long TreeMs => _treeMs;
+    public long TreeMs => _treeTicks * 1000L / Stopwatch.Frequency;
 
     /// <summary>叶子评估的分相耗时（毫秒，墙钟累计）。</summary>
-    public long EvalMs => _evalMs;
+    public long EvalMs => _evalTicks * 1000L / Stopwatch.Frequency;
 
     /// <summary>抽世界的分相耗时（毫秒，墙钟累计：抽＋列池＋装）。</summary>
-    public long WorldMs => _worldMs;
+    public long WorldMs => _worldTicks * 1000L / Stopwatch.Frequency;
 
     /// <summary>叶子编码的毫秒（波里的 Observation.Build）。五段互不重叠：clone 只算克隆本身，world 是抽世界加装世界，
     /// tree 是下行加收尾，encode 是叶子的编码，eval 是批评估。</summary>
-    public long EncodeMs => _encodeMs;
+    public long EncodeMs => _encodeTicks * 1000L / Stopwatch.Frequency;
 
     /// <summary>成功装进副本的世界数（累计；作废的不算）。</summary>
     public int WorldsSampled => _worldsSampled;
@@ -281,7 +295,7 @@ public sealed class Search
         public Controller CopyPlayer;
         public readonly Dictionary<int, int> PathMap = new();
         public int PathMapHits;
-        public byte[] ObsBeforeInstall;              // 装世界之前的根方观察编码（根建子时和装后核对）
+        public byte[] ObsBeforeInstall;              // 装世界之前的根方观察编码（只给本次搜索第一个装成功的槽）
         public WorldSample Sample;
         public Node Node;
         public List<PlayerTask> Moves;               // 叶子上的合法清单（叶子评估/建子用）
@@ -298,7 +312,7 @@ public sealed class Search
         if (size < 1) size = 1;
         var slots = new List<WaveSlot>(size);
         long cloneStartAll = Stopwatch.GetTimestamp();
-        long worldBefore = _worldMs;
+        long worldBefore = _worldTicks;
 
         // 1 每个槽：占号 → 克隆 → 抽世界装进副本（失败作废这个槽，虚损失为空、无东西要撤）。
         for (int i = 0; i < size && !Done; i++)
@@ -335,8 +349,12 @@ public sealed class Search
                     // 抽世界读的是真局面（根方三区不动），装的是副本；随机流从 simIndex 派生，和副本对局那条分开。
                     slot.Sample = WorldSampler.Sample(_game, realThem, _rootBelief, _theirTrueList,
                         (ulong)unchecked(_seedBase * WorldSeedC + simIndex * WorldSeedD));
-                    slot.ObsBeforeInstall = Observation.Build(slot.State, slot.CopyPlayer, Runner.Legal(slot.State)).Bytes();
+                    // 装世界前后的观察核对只在本次搜索第一个装成功的槽上做：根只在第一次下行时展开一次，
+                    // null 检查也只在那里被调用；其余 63/64 个槽省掉这份整局编码（Task 4 Step 2）。
+                    if (_obsCheckPending)
+                        slot.ObsBeforeInstall = Observation.Build(slot.State, slot.CopyPlayer, Runner.Legal(slot.State)).Bytes();
                     HiddenZoneRules.Install(slot.State, cloneThem, slot.Sample);
+                    _obsCheckPending = false;
                     AfterClone?.Invoke(slot.State);   // 世界装进副本之后：区域还要自洽
                 }
                 catch (Exception ex)
@@ -345,10 +363,10 @@ public sealed class Search
                     Fault(slot, "world install", ex);   // 校验的哪一条不过，故障日志当场给原因
                     slot.Voided = true;
                     slots.Add(slot);
-                    _worldMs += Ms(worldStart);
+                    _worldTicks += Stopwatch.GetTimestamp() - worldStart;
                     continue;
                 }
-                _worldMs += Ms(worldStart);
+                _worldTicks += Stopwatch.GetTimestamp() - worldStart;
                 _worldsSampled++;
                 _provenanceRedrawn += slot.Sample.ProvenanceRedrawn;
                 _residualKept += slot.Sample.Residual;
@@ -356,12 +374,12 @@ public sealed class Search
             }
             slots.Add(slot);
         }
-        _cloneMs += Math.Max(0, Ms(cloneStartAll) - (_worldMs - worldBefore));   // 只算克隆本身：这一波里抽世界、装世界的毫秒记在 world 段
+        _cloneTicks += Math.Max(0, Stopwatch.GetTimestamp() - cloneStartAll - (_worldTicks - worldBefore));   // 只算克隆本身：这一波里抽世界、装世界的计时记在 world 段
 
         // 2 各槽依次下行到叶子（虚损失占边）。槽内处理是串行的、槽间次序固定——决定性不变量。
         long treeStart = Stopwatch.GetTimestamp();
-        long evalBefore = _evalMs;
-        long encodeBefore = _encodeMs;
+        long evalBefore = _evalTicks;
+        long encodeBefore = _encodeTicks;
         foreach (WaveSlot slot in slots)
         {
             if (slot.Voided) continue;
@@ -390,7 +408,9 @@ public sealed class Search
                 Controller actor = slot.Moves[0].Controller;
                 long encodeStart = Stopwatch.GetTimestamp();
                 observations.Add(Observation.Build(slot.State, actor, slot.Moves));
-                _encodeMs += Ms(encodeStart);
+                long encodeTicks = Stopwatch.GetTimestamp() - encodeStart;
+                _encodeTicks += encodeTicks;
+                if (Profile) ProfileLegalEncodeTicks += encodeTicks;
                 evalSlots.Add(slot);
             }
             catch (Exception ex)
@@ -414,9 +434,9 @@ public sealed class Search
                 _evalFailures++;
             }
         }
-        long evalMs = results != null ? Ms(evalStart) : 0;
-        if (results != null) _evalMs += evalMs;
-        _treeMs += Math.Max(0, Ms(treeStart) - (_evalMs - evalBefore) - (_encodeMs - encodeBefore));   // 下行与收尾：波墙钟减掉这一波里全部评估（批评估＋下行里根建子的单次评估，两者都记在 eval 段）和叶子编码
+        long evalTicks = results != null ? Stopwatch.GetTimestamp() - evalStart : 0;
+        if (results != null) _evalTicks += evalTicks;
+        _treeTicks += Math.Max(0, Stopwatch.GetTimestamp() - treeStart - (_evalTicks - evalBefore) - (_encodeTicks - encodeBefore));   // 下行与收尾：波墙钟减掉这一波里全部评估（批评估＋下行里根建子的单次评估，两者都记在 eval 段）和叶子编码
 
         // 4 收尾各槽：撤虚损失、建子、真值回传；作废的槽只撤虚损失。
         foreach (WaveSlot slot in slots)
@@ -523,7 +543,9 @@ public sealed class Search
                 slot.EndValue = Terminal(state);
                 return;
             }
+            long legalStart = Profile ? Stopwatch.GetTimestamp() : 0;
             List<PlayerTask> moves = Runner.Legal(state);
+            if (Profile) ProfileLegalEncodeTicks += Stopwatch.GetTimestamp() - legalStart;
             if (moves.Count == 0)
             {
                 slot.EndKind = 3;
@@ -555,8 +577,10 @@ public sealed class Search
             }
             int maxBefore = _theirTrueList != null ? MaxEntityId(state) : 0;   // 动作之前的最大实体号（新造的实体靠它认）
             bool acted;
+            long stepStart = Profile ? Stopwatch.GetTimestamp() : 0;
             try { acted = Runner.Act(state, toPlay); }
             catch (Exception) { acted = false; }
+            if (Profile) ProfileStepTicks += Stopwatch.GetTimestamp() - stepStart;
             if (!acted) { slot.Voided = true; _actRejects++; return; }   // 引擎拒绝：这个槽作废
             // 映射登记在【被进入的子】上：子的 Task 是建子那个世界里的原型，toPlay 是这个世界里同一个动作——
             // 两个才是同一个动作的两份实体号（父节点的 Task 是进入父节点的另一个动作，比不上）。
@@ -619,7 +643,7 @@ public sealed class Search
         {
             return false;
         }
-        _evalMs += Ms(evalStart);
+        _evalTicks += Stopwatch.GetTimestamp() - evalStart;
         float[] priors = Priors(result.Logits, matched.Count);
         for (int k = 0; k < matched.Count; k++)
             _root.Children.Add(new Node { Parent = _root, Task = matched[k], ActionIndex = indexes[k], ActorId = matched[k].Controller.PlayerId, Prior = priors[k] });
@@ -700,14 +724,19 @@ public sealed class Search
         }
         // 抽世界的路径：这个世界的每份合法动作算一次身份键（原型空间），清单里靠前的同键动作先占位。
         var byKey = new Dictionary<string, PlayerTask>(moves.Count, StringComparer.Ordinal);
+        long keyStart = Profile ? Stopwatch.GetTimestamp() : 0;
         foreach (PlayerTask t in moves)
         {
             string key = string.Join(":", KeyParts(slot, t));
             if (!byKey.ContainsKey(key)) byKey[key] = t;
         }
+        if (Profile) ProfileKeyTicks += Stopwatch.GetTimestamp() - keyStart;
         foreach (Node child in node.Children)
         {
-            if (!byKey.TryGetValue(string.Join(":", child.KeyParts), out PlayerTask match))
+            long childKeyStart = Profile ? Stopwatch.GetTimestamp() : 0;
+            string childKey = string.Join(":", child.KeyParts);
+            if (Profile) ProfileKeyTicks += Stopwatch.GetTimestamp() - childKeyStart;
+            if (!byKey.TryGetValue(childKey, out PlayerTask match))
                 continue;   // 这一个世界里对不上的动作这一次不选
             double q = child.Visits > 0 ? child.ValueSum / child.Visits : 0.0;
             if (child.ActorId != _rootPlayerId) q = 1.0 - q;
@@ -913,7 +942,6 @@ public sealed class Search
         return priors;
     }
 
-    private static long Ms(long started) => (Stopwatch.GetTimestamp() - started) * 1000L / Stopwatch.Frequency;
 
     /// <summary>记一条内部故障（类型＋消息＋哪个模拟；明细封顶 8 条，种类计数不封顶）。打一行到控制台的事交给
     /// 策略（<see cref="MctsPolicy"/> 按种类去重后经 SeatPolicies 打印）——搜索对象自己不写控制台。
