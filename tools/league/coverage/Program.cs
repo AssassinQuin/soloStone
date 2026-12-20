@@ -158,7 +158,7 @@ if (args.Length > 1)
     lines.AddRange(rows.Values.OrderByDescending(r => r.Games).Select(r =>
         $"{r.Status}\t{r.Id}\t{r.Dbf}\t{r.ZhName}\t{r.EnName}\t{r.Set}\t{r.Type}\t{r.Copies}\t{r.Versions}\t{r.Games}\t{(r.InPrimary ? 1 : 0)}\t{r.Archetypes.Count}\t{(r.HasPower ? 1 : 0)}\t{(r.Excluded ? 1 : 0)}\t{r.Note}\t{(r.InDecklist ? 1 : 0)}"));
     await File.WriteAllLinesAsync(args[1], lines, new UTF8Encoding(false));
-    // 汇总脚本(batches.py)用的环境总局数, 不写死在脚本里: 对手池刷新后跟着变。
+    // 环境总局数（analyze.py 读它）, 不写死在脚本里: 对手池刷新后跟着变。
     var metaPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[1]))!, "meta.tsv");
     await File.WriteAllTextAsync(metaPath, $"total_games\t{totalGames}\n", new UTF8Encoding(false));
 }

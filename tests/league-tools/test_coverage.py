@@ -60,22 +60,3 @@ class CoverageReportTests(LeagueCase):
         self.assertIn("missing=2  BBB_002|CCC_003", report)
         self.assertIn("approximate distinct = 2", report)
         self.assertIn("decks=4 playable=1 blocked=2 approx=1", report)
-
-
-class CoverageBatchTests(LeagueCase):
-    def test_batches_reads_ids_and_total_and_skips_approximate(self):
-        tmp = self.tmp_path
-        (tmp / "cards.tsv").write_text("\n".join([CARDS_HEADER, *CARDS]) + "\n", encoding="utf-8")
-        (tmp / "decks.tsv").write_text("\n".join(DECKS) + "\n", encoding="utf-8")
-        (tmp / "meta.tsv").write_text("total_games\t100000\n", encoding="utf-8")
-        done = subprocess.run([sys.executable, "-I", "-B", str(COVERAGE / "batches.py"), str(tmp)],
-                              capture_output=True, text=True, encoding="utf-8")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        out = done.stdout
-
-        self.assertIn("approx (no deck lists, not planned): 1  Big", out)
-        burn = [line for line in out.splitlines() if line.lstrip().startswith("Burn")]
-        self.assertRegex(burn[0], r"versions=\s*1 .*new_cards=\s*1")
-        self.assertRegex(burn[1], r"versions=\s*2 .*new_cards=\s*2")
-        self.assertIn("arch_games=  5000", out)
-        self.assertIn("C: all 3 listed versions", out)
