@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Enchants;
+using SabberStoneCore.Config;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.Zones;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using SabberStoneCore.Tasks.PlayerTasks;
+using static LeagueSim.ReplayCommon;
+
+namespace LeagueSim;
+
+internal static class ReplayOpening
+{
+    // —— 开局 ——
+
+    internal static string Setup(ReplayRecord record, ReplayReport report, out Game game)
+    {
+        game = null;
+        if (record.FirstPlayer is not (1 or 2)) return $"first_player must be 1 or 2, record says {record.FirstPlayer}";
+        if (record.MulliganOf(1)?.Opening == null || record.MulliganOf(2)?.Opening == null)
+            return "the record has no opening hands";
+        Card filler = DeckScripting.FillerCard();
+        string hero1 = StartingHero(record, 1);
+        string hero2 = StartingHero(record, 2);
+        if (hero1 == null || hero2 == null) return "the record names a hero the engine does not have";
+        long seed = IsEngineRecord(record) ? record.Source.Game : 1;
+        // 记录带着牌表（引擎自己写的记录）：照单建牌，同种子同顺序，重演是确定性的——没有占位卡、没有补种。
+        // 日志写的记录没有牌表，还是开局手牌加占位卡重建。
+        List<Card> deck1 = record.DeckOf(1)?.Cards.Select(Cards.FromId).ToList()
+            ?? DeckScripting.OpeningDeck(record.MulliganOf(1).Opening, filler);
+        List<Card> deck2 = record.DeckOf(2)?.Cards.Select(Cards.FromId).ToList()
+            ?? DeckScripting.OpeningDeck(record.MulliganOf(2).Opening, filler);
+        var sideboards1 = record.DeckOf(1)?.Sideboards ?? DefaultSideboards(deck1, Cards.FromId(hero1).Class, 1, report);
+        var sideboards2 = record.DeckOf(2)?.Sideboards ?? DefaultSideboards(deck2, Cards.FromId(hero2).Class, 2, report);
+        var config = new GameConfig {
+            Player1Name = "Player 1", Player2Name = "Player 2",
+            Player1HeroCard = Cards.FromId(hero1), Player1HeroClass = Cards.FromId(hero1).Class,
+            Player1Deck = deck1,
+            Player2HeroCard = Cards.FromId(hero2), Player2HeroClass = Cards.FromId(hero2).Class,
+            Player2Deck = deck2,
+            Player1Sideboards = sideboards1,
+            Player2Sideboards = sideboards2,
+            FormatType = FormatType.FT_WILD, WildLeague = true,
+            StartPlayer = record.FirstPlayer, Shuffle = false, RandomSeed = seed,
+            SkipMulligan = false, History = false, Logging = false
+        };
+        game = new Game(config);
+        game.StartGame();
+        foreach (int player in new[] { 1, 2 })
+        {
+            var zone = (player == 1 ? game.Player1 : game.Player2).HandZone;
+            var expected = record.MulliganOf(player).Opening;
+            // 开局手牌的次序照记录换过来：引擎发牌的次序和真实对局不一样的地方（带任务的牌，引擎先把任务抽到
+            // 手上、排在最前；日志里它可能排在起手牌中间），只换位置、不换牌。
+            if (!IsEngineRecord(record)) ReorderOpening(zone, expected, player, report);
+            var engine = zone.Select(card => card.Card.Id).ToList();
+            for (int i = 0; i < Math.Max(engine.Count, expected.Count); i++)
+            {
+                string have = i < engine.Count ? engine[i] : null;
+                string want = i < expected.Count ? expected[i] : null;
+                if (want == null) continue;   // 日志没揭晓的那张，什么牌都行
+                // 引擎没有的卡（日志生成的记录里才有）：开局牌里给它占位的是填充卡，放过去，之后在状态里记一笔。
+                if (have != null && (ReplayCapture.SameCard(have, want)
+                    || !IsEngineRecord(record) && ReplayCapture.CardOf(want) == null)) continue;
+                if (have == null || !ReplayCapture.SameCard(have, want))
+                {
+                    game = null;
+                    return $"opening hand mismatch for p{player} at position {i + 1}: engine {have ?? "-"} vs record {want}";
+                }
+            }
+        }
+        return null;
+    }
+
+    // 记录不带牌表，重演的牌表由开局手牌加填充卡拼出来：构筑类卡（乐队经理 ETC_080 这类）在牌里而没有选件时，
+    // 引擎建局就抛「Missing sideboard selections」（12_10_09_03_57-07 那局卡在这上面）。给它配一份能过
+    // DeckbuildingRules.Validate 的默认选件——记录里的真选件看不见，之后走到从选件里拿牌的步按分歧报。
+    // 齐利亚斯取前两个模块（正好两个不同的模块，StartingCard 会把它们合成出场的那张）；其余按卡表顺序取
+    // 头几张合规的卡，避开主牌里已有的（张数上限把选件和主牌合起来算）。
+    private static IReadOnlyDictionary<string, string[]> DefaultSideboards(List<Card> deck, CardClass heroClass, int player, ReplayReport report)
+    {
+        var boards = new Dictionary<string, string[]>();
+        HashSet<string> main = deck.Select(card => card.Id).ToHashSet();
+        foreach (string source in main.Where(DeckbuildingRules.HasSideboard))
+        {
+            string[] picks;
+            if (source == DeckbuildingRules.Zilliax)
+                picks = DeckbuildingRules.ZilliaxModules.Take(2).ToArray();
+            else
+            {
+                int slots = DeckbuildingRules.SlotCount(source);
+                var found = new List<string>(slots);
+                foreach (Card card in Cards.All)
+                {
+                    if (found.Count == slots) break;
+                    if (main.Contains(card.Id) || !DeckbuildingRules.Eligible(source, card, FormatType.FT_WILD)) continue;
+                    if (source == DeckbuildingRules.BandManager && heroClass != CardClass.INVALID
+                        && !CardClassRules.IsAllowedInDeck(card, heroClass)) continue;
+                    found.Add(card.Id);
+                }
+                if (found.Count != slots) continue;   // 凑不齐就不配，让 Validate 原样报缺选件
+                picks = found.ToArray();
+            }
+            boards[source] = picks;
+            report.Notes.Add($"p{player}'s {source} carries a default sideboard [{string.Join(", ", picks)}]"
+                + " (the record has no deck list; the real selection is unknown)");
+        }
+        return boards;
+    }
+
+    // 开局手牌的次序换成记录里的次序：逐个位置看，记录在这一位点名的那张牌引擎手里有、却不在这一位，就换过来。
+    // 引擎手里没有的（记录里是 null、或者引擎没有这张卡）不动。
+    private static void ReorderOpening(HandZone zone, List<string> expected, int player, ReplayReport report)
+    {
+        int moved = 0;
+        for (int i = 0; i < zone.Count && i < expected.Count; i++)
+        {
+            string want = expected[i];
+            if (want == null || ReplayCapture.SameCard(zone[i].Card.Id, want)) continue;
+            IPlayable elsewhere = null;
+            for (int j = 0; j < zone.Count && elsewhere == null; j++)
+                if (j != i && ReplayCapture.SameCard(zone[j].Card.Id, want) && (j >= expected.Count || expected[j] != want))
+                    elsewhere = zone[j];
+            if (elsewhere == null) continue;
+            zone.Swap(zone[i], elsewhere);
+            moved++;
+        }
+        if (moved != 0)
+            report.Notes.Add($"p{player}'s opening hand reordered to the record's order ({moved} swap(s); the engine deals a different order)");
+    }
+
+    // 开局的英雄牌取第一步之前状态里的那张：players 里的 hero 是日志结束时英雄是哪张，对局里打出过英雄牌的
+    // 就不是开局的英雄了。皮肤英雄（HERO_07a）落回基名（HERO_07）；基名引擎没有就试试原样。
+    private static string StartingHero(ReplayRecord record, int player)
+    {
+        string id = record.StartState?.Player(player)?.Hero?.Card ?? record.PlayerOf(player)?.Hero;
+        if (id == null) return null;
+        string baseId = ReplayCapture.BaseHeroId(id);
+        if (ReplayCapture.CardOf(baseId) != null) return baseId;
+        return ReplayCapture.CardOf(id) != null ? id : null;
+    }
+
+    // 记录里玩家现在的英雄技能引擎里认得（有行为），引擎里现在的却是另一张：照记录换过来。皮肤技能引擎里没有行为
+    // （记录里的 CS2_056_H1 和引擎里的 HERO_07bp 是同一个技能），这样的不比。真实对局里技能被换过（对手牌库里的
+    // SW_448 对战开始时换成心灵尖刺）：记录里没有牌表，引擎那边这张牌不在牌库里，换技能是在引擎外面补的，记一笔。
+    // 画/装饰变体 ID 的装载翻译：记录里所有点名的卡（换牌/抽牌/打出/拾取/牌库底/牌库离开、手牌/场上/
+    // 英雄技能/武器）都过一遍 ReplayCapture.Cosmetic。记录对象是本次重演私有的，就地改写。
+    internal static void TranslateCosmetics(ReplayRecord record)
+    {
+        if (record == null) return;
+        foreach (var mull in record.Mulligan?.Values ?? Enumerable.Empty<MulliganInfo>())
+        {
+            if (mull.Opening != null) mull.Opening = mull.Opening.Select(Cosm).ToList();
+            if (mull.Keep != null) mull.Keep = mull.Keep.Select(Cosm).ToList();
+            if (mull.Draws != null) mull.Draws = mull.Draws.Select(d => d.Card == null ? d : new DrawEntry(d.Player, Cosm(d.Card), d.Tag)).ToList();
+        }
+        foreach (var step in record.Steps ?? new List<StepInfo>())
+        {
+            if (step.Source?.Card != null) step.Source.Card = Cosm(step.Source.Card);
+            if (step.Target?.Card != null) step.Target.Card = Cosm(step.Target.Card);
+            if (step.Pick != null) step.Pick = step.Pick.Select(Cosm).ToList();
+            if (step.Draws != null) step.Draws = step.Draws.Select(d => d.Card == null ? d : new DrawEntry(d.Player, Cosm(d.Card), d.Tag)).ToList();
+            if (step.DeckBottom != null) step.DeckBottom = step.DeckBottom.ToDictionary(kv => kv.Key, kv => kv.Value.Select(Cosm).ToList());
+            if (step.DeckOut != null) step.DeckOut = step.DeckOut.ToDictionary(kv => kv.Key, kv => kv.Value.Select(Cosm).ToList());
+            TranslateState(step.State);
+        }
+        TranslateState(record.Final);
+    }
+
+    private static void TranslateState(StateInfo state)
+    {
+        if (state == null) return;
+        foreach (int p in new[] { 1, 2 })
+        {
+            var pl = state.Player(p);
+            if (pl == null) continue;
+            if (pl.Hand != null) pl.Hand = pl.Hand.Select(Cosm).ToList();
+            if (pl.Board != null) foreach (var m in pl.Board) m.Card = Cosm(m.Card);
+            if (pl.Power?.Card != null) pl.Power.Card = Cosm(pl.Power.Card);
+            if (pl.Weapon?.Card != null) pl.Weapon.Card = Cosm(pl.Weapon.Card);
+        }
+    }
+
+    private static string Cosm(string id) => ReplayCapture.Cosmetic(id);
+}

@@ -1,0 +1,323 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Enchants;
+using SabberStoneCore.Config;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.Zones;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using SabberStoneCore.Tasks.PlayerTasks;
+using static LeagueSim.ReplayCommon;
+
+namespace LeagueSim;
+
+internal static class ReplayResync
+{
+    // 接着比时照记录校正引擎的可见状态，让下一步从记录里的状态出发：之后还对不上，就是那一步自己的事，不是上一处的后遗症。
+    // 校正的是英雄（血、护甲、攻击力、冰冻、免疫）、法力、牌库张数、英雄技能用没用过、手牌（张数；本地方逐张点名，
+    // 连费用）、战场（哪些随从、攻、血、旗标）和武器。推不出来的只有奥秘是哪几张（记录只有张数）：引擎里多了的拿走，
+    // 少了的补不上，那一项这一局里不再比。
+    internal static void Resync(Game game, StateInfo expected, ReplayRecord record, ReplayReport report, StepInfo done, int afterStep)
+    {
+        if (expected == null) return;
+        bool logRecord = !IsEngineRecord(record);
+        UnscriptDraws(game, done);
+        foreach (int p in new[] { 1, 2 })
+        {
+            var want = expected.Player(p);
+            var player = Player(game, p);
+            if (want == null) continue;
+            var hero = player.Hero;
+            if (want.Hero != null)
+            {
+                // 血量是底血减去已受的伤：降就加伤，升就抬底血（已有的伤不动）。
+                if (hero.Health != want.Hero.Health)
+                {
+                    if (hero.BaseHealth >= want.Hero.Health) hero.Damage = hero.BaseHealth - want.Hero.Health;
+                    else hero.BaseHealth = want.Hero.Health + hero.Damage;
+                }
+                hero.Armor = want.Hero.Armor;
+                hero[GameTag.FROZEN] = want.Hero.Frozen ? 1 : 0;
+                hero[GameTag.IMMUNE] = want.Hero.Immune ? 1 : 0;
+            }
+            if (player.DeckZone.Count != want.Deck) DeckScripting.Resize(game, player, want.Deck);
+            ResyncWeapon(player, want.Weapon, logRecord, report);
+            if (want.Hero != null)
+            {
+                // 英雄的攻击力读出来是自己的一路加上武器的（轮到他时）：先照记录写一次，读出来多出的就是武器那一路，
+                // 再从写进去的数里把它减掉，读出来才是记录的数。
+                hero.AttackDamage = want.Hero.Attack;
+                int excess = hero.AttackDamage - want.Hero.Attack;
+                if (excess != 0) hero.AttackDamage = want.Hero.Attack - excess;
+            }
+            ResyncHand(player, want, p == record.LocalPlayer, report);
+            ResyncBoard(player, p, want.Board, report, record, afterStep);
+            ResyncSecrets(player, want.Secrets, $"p{p}.secrets", report);
+            if (want.Power != null && hero.HeroPower != null)
+                hero.HeroPower[GameTag.EXHAUSTED] = want.Power.Used ? 1 : 0;
+            player[GameTag.TEMP_RESOURCES] = 0;
+            // 水晶可以超过 10（owner 2026-12-20 的裁决）：贴记录的法力时把上限也抬到不低于它，不然回合
+            // 开始长水晶又把总水晶压回引擎的 10，下一步照旧对不上（AdoptHiddenMana 同一条路）。
+            if (want.Mana > player[GameTag.MAXRESOURCES]) player[GameTag.MAXRESOURCES] = want.Mana;
+            player[GameTag.RESOURCES] = want.Mana;
+            player[GameTag.RESOURCES_USED] = Math.Max(0, want.Mana - want.ManaLeft);
+        }
+    }
+
+    // 手牌照记录摆，整只手按记录的次序重排。对手的手记录里只有张数（没揭晓）：原来的牌各就各位，多的收到一旁，
+    // 少的补填充卡。本地方的手逐张点名：点名的位置放那张牌——这一格已经是它就不动，不然从没点名的位置上挪一张过来
+    // （带着自己的费用），再没有就另起一张（引擎没有的卡用填充卡占着，记进 MissingCards）；没点名的位置留原来在那儿的牌，
+    // 或者多出来的牌。费用照记录里有的。进出手牌走手牌区自己的 Add / Remove。
+    internal static void ResyncHand(Controller player, PlayerState want, bool named, ReplayReport report)
+    {
+        var names = want.Hand ?? new List<string>();
+        var pool = player.HandZone.Select(card => (IPlayable)card).ToList();
+        bool Fits(IPlayable slot, string id)
+        {
+            Card card = ReplayCapture.CardOf(id);
+            return card == null ? DeckScripting.IsFillerId(slot.Card.Id) : ReplayCapture.SameCard(slot.Card.Id, id);
+        }
+        var target = new List<IPlayable>();
+        var used = new HashSet<int>();
+        for (int i = 0; i < names.Count; i++)
+        {
+            IPlayable pick = null;
+            // 记录点名的牌（哪一方都一样：对手被亮过的手牌日志里也有名字）就种那张——owner 2026-12-18 的
+            // 规矩：后续出现过的卡就是那一张。named 只在名字解析不出来时决定要不要记 MissingCards。
+            if (names[i] != null)
+                pick = pool.Where(card => !used.Contains(card.Id) && Fits(card, names[i]))
+                    // 这儿本来就有的先留用；其次是没点名位置上的；最后是放错了位置的（它那一格要的是别的牌）。
+                    .OrderBy(card => card.ZonePosition == i ? 0
+                        : names.Count > card.ZonePosition && names[card.ZonePosition] != null && Fits(card, names[card.ZonePosition]) ? 2 : 1)
+                    .ThenBy(card => card.ZonePosition)
+                    .FirstOrDefault();
+            // 点名的槽位只收点名的那张（上面没找到就 882 另起一张种进去）；没点名的槽位才从现有的牌里按次序坐。
+            if (pick == null && names[i] == null)
+                pick = pool.Where(card => !used.Contains(card.Id))
+                    .OrderBy(card => card.ZonePosition == i ? 0 : DeckScripting.IsFillerId(card.Card.Id) ? 1 : 2)
+                    .ThenBy(card => card.ZonePosition)
+                    .FirstOrDefault();
+            if (pick == null)
+            {
+                Card card = names[i] != null ? ReplayCapture.CardOf(names[i]) : null;
+                if (card == null)
+                {
+                    if (names[i] != null) report?.MissingCards.Add(names[i]);
+                    card = DeckScripting.FillerCard();
+                }
+                pick = Entity.FromCard(player, card);
+            }
+            used.Add(pick.Id);
+            target.Add(pick);
+        }
+        foreach (var card in pool)
+            if (!used.Contains(card.Id))
+            {
+                player.HandZone.Remove(card);
+                player.SetasideZone.Add(card);
+            }
+        foreach (var card in target)
+            if (card.Zone != null) player.HandZone.Remove(card);
+        for (int i = 0; i < target.Count; i++) player.HandZone.Add(target[i], i);
+        var costs = want.Costs;
+        if (!named || costs == null) return;
+        for (int i = 0; i < names.Count && i < costs.Count; i++)
+            if (names[i] != null && costs[i] is int cost && ReplayCapture.CardOf(names[i]) != null && player.HandZone[i].Cost != cost)
+                player.HandZone[i].Cost = cost;
+    }
+
+    // 战场照记录摆：位置上一一对得上（卡、是不是地标）时只改攻、血和旗标；对不上就把引擎里的都撤到一旁，按记录的次序
+    // 逐个放进去。进场走战场区自己的 Add：光环照常生效，召唤和进场触发不跑。摆进去的随从没有原来的附魔和触发，
+    // 往下靠的是这里写上的数字。补插进来的随从照记录醒来（RecordShowsAttack）：记录里它这一回合还发起过攻击的，
+    // EXHAUSTED 那一行不可信——不叫醒的话引擎把它当这回合召唤的，攻击那一步就做不了。
+    private static void ResyncBoard(Controller player, int playerNumber, List<MinionState> want, ReplayReport report,
+        ReplayRecord record, int afterStep)
+    {
+        want ??= new List<MinionState>();
+        var have = player.BoardZone.Slots.ToList();
+        bool alike = have.Count == want.Count;
+        for (int i = 0; alike && i < want.Count; i++)
+            alike = ReplayCapture.SameCard(have[i].Card.Id, want[i].Card) && (have[i] is BoardObject) == (want[i].Kind == "LOCATION");
+        if (!alike)
+        {
+            foreach (var entity in have)
+            {
+                ((IZone)player.BoardZone).Remove(entity);
+                player.SetasideZone.Add(entity);
+            }
+            for (int i = 0; i < want.Count; i++)
+            {
+                Card card = ReplayCapture.CardOf(want[i].Card);
+                if (card == null)
+                {
+                    card = DeckScripting.FillerCard();
+                    report?.MissingCards.Add(want[i].Card);
+                }
+                var entity = Entity.FromCard(player, card);
+                if (entity is BoardObject location) player.BoardZone.Add(location, i);
+                else player.BoardZone.Add((Minion)entity, i);
+            }
+            have = player.BoardZone.Slots.ToList();
+        }
+        for (int i = 0; i < want.Count; i++) Fit(have[i], want[i]);
+        if (!alike)
+            for (int i = 0; i < want.Count; i++)
+                if (have[i] is Minion planted && planted.IsExhausted && want[i]?.Card != null
+                    && RecordShowsAttack(record, afterStep, playerNumber, i + 1, want[i].Card))
+                {
+                    planted.IsExhausted = false;
+                    NoteOnce(report, $"planted awake p{playerNumber} {i + 1} {want[i].Card}",
+                        $"p{playerNumber}'s board[{i + 1}] ({want[i].Card}) was planted by the resync and the record shows it"
+                        + " attacking this turn, so it was planted awake (the record's exhausted row is not trustworthy there)");
+                }
+    }
+
+    // 补插进来的随从醒不醒的硬凭据（F2）：记录在 afterStep 之后、还是同一个回合的步里，p{player} 棋盘第 pos 格
+    // （1 基）上那张 card 有没有发起过攻击（来源是那张随从、带目标的动作步）。攻击只打对面：目标属于行动方
+    // 自己一方的行不是攻击（古神激活那类——来源 MINION、目标己方，那是激活打开的选择要问的目标）——算成攻击
+    // 会把刚补插的随从错误叫醒。没有就不动：失调照记录。
+    private static bool RecordShowsAttack(ReplayRecord record, int afterStep, int player, int pos, string card)
+    {
+        if (record == null || afterStep < 0 || afterStep + 1 >= record.Steps.Count) return false;
+        int turn = record.Steps[afterStep + 1].Turn;
+        for (int i = afterStep + 1; i < record.Steps.Count && record.Steps[i].Turn == turn; i++)
+        {
+            var src = record.Steps[i].Source;
+            if (record.Steps[i].Actor != player || record.Steps[i].Target == null
+                || record.Steps[i].Target.Player is not int owner || owner == player
+                || src?.Kind != "MINION" || src.Pos != pos || !ReplayCapture.SameCard(src.Card, card)) continue;
+            return true;
+        }
+        return false;
+    }
+
+    // 强制换卡/补插的随从醒来（F2，ResyncBoard 同一条路）：记录里它这一回合还发起过攻击就把召唤失调摘掉
+    // （EXHAUSTED 那一行对补插的随从不可信，攻击行才是硬凭据）。记录没有攻击行就不动：失调照记录。
+    internal static void WakePlantedMinion(BoardZone board, ReplayRecord record, int afterStep, int player, int slot,
+        MinionState wantMinion)
+    {
+        if (wantMinion == null || board.GetSlot(slot) is not Minion planted || !planted.IsExhausted
+            || !RecordShowsAttack(record, afterStep, player, slot + 1, wantMinion.Card)) return;
+        planted.IsExhausted = false;
+    }
+
+    // 一个场上实体照记录改：攻、血（降就加伤，升就抬底血）、旗标、这回合还能不能动。
+    internal static void Fit(IPlayable entity, MinionState want)
+    {
+        if (entity is BoardObject location)
+        {
+            location[GameTag.DAMAGE] = location[GameTag.HEALTH] - want.Health;
+        }
+        else if (entity is Minion minion)
+        {
+            // 攻击力读出来带着光环：先照记录写一次，读出来多出的就是光环那一路，再从写进去的数里减掉。
+            minion.AttackDamage = want.Attack;
+            int excess = minion.AttackDamage - want.Attack;
+            if (excess != 0) minion.AttackDamage = want.Attack - excess;
+            if (minion.BaseHealth >= want.Health) minion.Damage = minion.BaseHealth - want.Health;
+            else minion.BaseHealth = want.Health + minion.Damage;
+            minion.HasTaunt = want.Taunt;
+            minion.HasDivineShield = want.Shield;
+            minion.HasStealth = want.Stealth;
+            minion.IsFrozen = want.Frozen;
+            minion.IsSilenced = want.Silenced;
+            minion.IsImmune = want.Immune;
+            minion.HasWindfury = want.Windfury;
+            minion[GameTag.REBORN] = want.Reborn ? 1 : 0;
+            minion.ToBeDestroyed = false;
+        }
+        if (entity is Character figure)
+            figure.NumAttacksThisTurn = want.Exhausted ? CombatRules.AttackLimit(figure) : 0;
+        entity.IsExhausted = want.Exhausted;
+    }
+
+    // 重演第一次照记录摆这把武器时的耐久底数：日志生成的记录没有耐久的基数，记的是用掉几点（不大于 0 的差，
+    // CompareWeapon），剩余 = 首见底数 + 差。底数记在武器实体自己的内部标签上（克隆带着它走，照
+    // DiscoverRealRules 那批内部标签的写法；32420 无人用）——之前拿「现在的底数」加差，每摆一次底数被蚀掉
+    // 一层（引擎 1、记录 -3、再 0 那类），首见的底数才是稳定的基数。
+    private const GameTag DurabilityBase = (GameTag)32420;
+
+    // 武器照记录摆：记录里没有就卸掉，有就对上卡、攻击力、耐久。换武器走英雄自己的装备和卸下（Hero.AddWeapon /
+    // RemoveWeapon）。日志记录的剩余写成 DAMAGE（Durability 读出来是 DURABILITY - DAMAGE），底数不再动。
+    private static void ResyncWeapon(Controller player, WeaponState want, bool logRecord, ReplayReport report)
+    {
+        var hero = player.Hero;
+        Weapon weapon = hero.Weapon;
+        if (want == null)
+        {
+            if (weapon != null) hero.RemoveWeapon();
+            return;
+        }
+        if (weapon == null || !ReplayCapture.SameCard(weapon.Card.Id, want.Card))
+        {
+            Card card = ReplayCapture.CardOf(want.Card);
+            if (weapon != null) hero.RemoveWeapon();
+            if (card == null)
+            {
+                report?.MissingCards.Add(want.Card);
+                return;
+            }
+            if (Entity.FromCard(player, card) is Weapon forged) hero.AddWeapon(forged);
+            if ((weapon = hero.Weapon) == null) return;
+        }
+        weapon.AttackDamage = want.Attack;
+        if (logRecord && want.Durability <= 0)
+        {
+            if (weapon[DurabilityBase] == 0) weapon[DurabilityBase] = weapon[GameTag.DURABILITY];
+            int left = weapon[DurabilityBase] + want.Durability;
+            weapon[GameTag.DAMAGE] = weapon[GameTag.DURABILITY] - left;
+            weapon.ToBeDestroyed = false;
+            return;
+        }
+        weapon[GameTag.DAMAGE] = 0;
+        weapon.Durability = want.Durability;
+        weapon[DurabilityBase] = 0;
+        weapon.ToBeDestroyed = false;
+    }
+
+    // 校正之前：done 那一步抽掉的牌原先摆在牌库顶等着（ScriptDecks 先摆牌库、后找动作），引擎没把它们抽走时
+    // （那一步做不了，或者引擎里的那张卡不抽），它们还在顶上。从顶上拿掉：不拿的话它们占着位置，往后摆上来的抽牌
+    // 都压在它们上面，牌库见底时就没有填充卡可换了。只看顶上那几格（张数是那一步抽的张数），别处的同名牌不动。
+    private static void UnscriptDraws(Game game, StepInfo done)
+    {
+        if (done?.Draws == null) return;
+        foreach (int p in new[] { 1, 2 })
+        {
+            var drawn = Multiset(done.DrawsOf(p).Where(entry => entry.Tag == null && entry.Card != null).Select(entry => entry.Card));
+            if (drawn.Count == 0) continue;
+            var player = Player(game, p);
+            var deck = player.DeckZone;
+            int depth = drawn.Values.Sum();
+            for (int i = deck.Count - 1; i >= 0 && depth > 0; i--, depth--)
+            {
+                var card = deck[i];
+                string known = drawn.Keys.FirstOrDefault(id => ReplayCapture.SameCard(card.Card.Id, id));
+                if (known == null || drawn[known] == 0) continue;
+                drawn[known]--;
+                deck.Remove(card);
+                player.SetasideZone.Add(card);
+            }
+        }
+    }
+
+    // 奥秘记录里只有张数：引擎里多了的从最后一个起拿走；拿不够（任务、任务线也占着位）或者少了的补不上，
+    // 那一项这一局里不再比（CompareState 看 Ignored），只记一笔。
+    private static void ResyncSecrets(Controller player, int want, string field, ReplayReport report)
+    {
+        // 真爱永恒（ETC_335）也算一枚（CompareState 同一把尺子）：它不在奥秘区，摘不走，数进来就行。
+        int extra = player.AppliedEnchantments?.Any(enchantment =>
+            ReplayCapture.SameCard(enchantment.Card.Id, "ETC_335e")) == true ? 1 : 0;
+        while (player.SecretZone.OccupiedSecretSlots + extra > want && player.SecretZone.LastOrDefault() is Spell secret)
+        {
+            player.SecretZone.Remove(secret);
+            player.SetasideZone.Add(secret);
+        }
+        if (player.SecretZone.OccupiedSecretSlots + extra == want || report == null || !report.Ignored.Add(field)) return;
+        report.Notes.Add($"{field}: engine {player.SecretZone.OccupiedSecretSlots + extra} where the record says {want}; the record carries"
+            + " only the number of secrets, so the state was reset without them and this count is not compared again");
+    }
+}

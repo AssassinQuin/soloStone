@@ -1,0 +1,276 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Enchants;
+using SabberStoneCore.Config;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.Zones;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using SabberStoneCore.Tasks.PlayerTasks;
+using static LeagueSim.ReplayCommon;
+using static LeagueSim.ReplayResync;
+
+namespace LeagueSim;
+
+internal static class ReplaySubstitute
+{
+    // 记录里这只随从的出场状态：从这一步之后的状态起找打出去的那只（卡名 = 记录点名的 ID），最后落到 final。
+    private static MinionState RecordedMinion(ReplayRecord record, int s, int actor, string id)
+    {
+        for (int i = s + 1; i < record.Steps.Count; i++)
+        {
+            var hit = record.Steps[i].State?.Player(actor)?.Board?.FirstOrDefault(m => m.Card == id);
+            if (hit != null) return hit;
+        }
+        return record.Final?.Player(actor)?.Board?.FirstOrDefault(m => m.Card == id);
+    }
+
+    // 对手打出的手牌，日志到打出时才揭晓。重演时引擎手里那张可能是随机生成的另一张（发现、随机给牌），
+    // 或者引擎根本没生成出来。记录说此刻手里有它而引擎手里没有：照记录换进来，换掉一张记录里没揭晓的牌，
+    // 手牌张数不变。这是重放时照记录补的，记一笔发现，不算对不上。
+    internal static string EnsureHandCard(Game game, ReplayRecord record, int s, ReplayReport report)
+    {
+        var step = record.Steps[s];
+        if (step.Kind == "choice" || step.Actor == record.LocalPlayer || step.Source?.Zone != "HAND" || step.Source.Card == null)
+            return null;
+        var actor = Player(game, step.Actor);
+        string want = step.Source.Card;
+        if (actor.HandZone.Any(card => ReplayCapture.SameCard(card.Card.Id, want))) return null;
+        Card card = ReplayCapture.CardOf(want);
+        if (card == null) return $"cannot replay step {s + 1} (turn {step.Turn}): p{step.Actor} plays {want}: the engine does not have this card";
+        var known = Multiset((step.State?.Player(step.Actor)?.Hand ?? new List<string>()).Where(id => id != null));
+        var engineCounts = Multiset(actor.HandZone.Select(item => item.Card.Id));
+        // 替身的人选：记录没点名的槽位（null）照旧让；点名的 ID 引擎里多出来的那份也可以让——那是重演方自己
+        // 生成的替身，记录点名的份数别的副本已经满足了（2026-12-18：对手手里全是引擎生成的牌、没有「没揭晓的
+        // 槽位」可换的那一类）。同分时先填充卡、先引擎生成的牌，起手发到的真牌最后；记录说的那个手牌位置上的
+        // 永远最优先（打了另一张，之后的手牌次序就对不上）。
+        IPlayable victim = null;
+        int bestScore = int.MaxValue;
+        foreach (var held in actor.HandZone)
+        {
+            string id = held.Card.Id;
+            bool named = known.TryGetValue(id, out int wanted) && wanted > 0;
+            if (named && (!engineCounts.TryGetValue(id, out int copies) || copies <= wanted)) continue;
+            if (step.Source.Pos == held.ZonePosition + 1) { victim = held; break; }
+            int score = (named ? 4 : 0)
+                + (DeckScripting.IsFillerId(id) ? 0
+                    : HiddenZoneRules.ProvenanceOf(held).Kind == ProvenanceKind.Opening ? 2 : 1);
+            if (score < bestScore) { bestScore = score; victim = held; }
+        }
+        // 手里的牌记录都点名了、也没有多余副本：没有能换的。不补，照常去找合法的决定，找不到就在那儿报。
+        if (victim == null) return null;
+        int index = victim.ZonePosition;
+        actor.HandZone.Remove(victim);
+        actor.SetasideZone.Add(victim);
+        // 记录点名奇利亚斯画框（组装体的实体 id 就是画法框，比卡时按 TOY_330 认，ReplayCapture.EngineId）：
+        // 从记录的攻血（和嘲讽）拟合模块对，走引擎自己的合成装上真正的组装卡——Pylon 的「其他随从 +1 攻击」
+        // 光环、Ticking 的按随从降费这些异能跟着模块一起回来（卡表的画框行是 0/0 占位，数值全在实体标签里，
+        // 2026-12-19 的 game-2026_12_14_22_03_28-01 就是它）。拟合不中（状态没出现、八模块两两都齐不上的）
+        // 照旧落画框架、把攻血写上——那一版残余的差异由状态对齐和法力采纳兜着。
+        Card build = card;
+        MinionState zilliax = null;
+        if (DeckbuildingRules.IsZilliaxArt(want))
+        {
+            zilliax = RecordedMinion(record, s, step.Actor, want);
+            if (zilliax != null)
+            {
+                Card fitted = FitZilliax(zilliax);
+                if (fitted != null)
+                {
+                    build = fitted;
+                    report?.Notes.Add($"step {s + 1}: {want} is an assembled Zilliax; the module pair is fitted from the"
+                        + $" record's board ({zilliax.Attack}/{zilliax.Health}{(zilliax.Taunt ? ", taunt" : "")})"
+                        + " and built through the engine's own composition (the modules' behaviours come with it)");
+                    zilliax = null;
+                }
+            }
+        }
+        var created = Entity.FromCard(actor, build);
+        if (zilliax != null)
+        {
+            // 画框架本身 0/0：记录的攻血（和嘲讽）在进手时写上（AV_130 同一条路：手牌标签随进场带入），
+            // 不然框架当场死。
+            created[GameTag.ATK] = zilliax.Attack;
+            created[GameTag.HEALTH] = zilliax.Health;
+            if (zilliax.Taunt) created[GameTag.TAUNT] = 1;
+            report?.Notes.Add($"step {s + 1}: {want} is a Zilliax art frame; its module stats come from the record's board"
+                + $" ({zilliax.Attack}/{zilliax.Health}{(zilliax.Taunt ? ", taunt" : "")}), adopted onto the stand-in");
+        }
+        actor.HandZone.Add(created, index);
+        report?.Notes.Add($"step {s + 1}: p{step.Actor} plays {want}: the replay's hand did not hold it (it was generated at random),"
+            + $" put in place of {victim.Card.Id}");
+        // 换进来的牌带着引擎默认的费用；这一下出不起时（记录里出得起，费用被重演看不见的效果降过——
+        // 发现降费那类），把费用设成现在剩的法力。带费用光环的牌（组装奇利亚斯的上发条模块按随从降费
+        // 那类，2026-12-19 的 game-2026_12_14_22_03_28-01）：直接写的费用会在光环下一次重算时被顶回去，
+        // 再补一枚永久的 SUB 修正把差值压住（CostRules.AddModifier 的标量留在实体上，随光环重算一起生效）。
+        // 设多了还是出不起、设少了之后法力对不上，都会报在那一步。
+        if (created.Cost > actor.RemainingMana)
+        {
+            int had = created.Cost;
+            int gap = had - Math.Max(0, actor.RemainingMana);
+            created.Cost = Math.Max(0, actor.RemainingMana);
+            CostRules.AddModifier((Playable)created, EffectOperator.SUB, gap);
+            report?.Notes.Add($"step {s + 1}: {want}'s cost set from {had} to {created.Cost}"
+                + " (the record plays it with less mana than the engine's price; the reduction came from an effect"
+                + " the replay cannot see; a permanent cost modifier holds it there)");
+        }
+        return null;
+    }
+
+    // 从记录的出场数值拟合奇利亚斯的模块对：八个模块两两合成，攻血都对上、嘲讽一致的候选里，
+    // 先取合成卡没有触发器的那对（2026-12-19 的 game-2026_12_14_22_03_28-01：3/5 有两对——
+    // 能量+避雷针和上发条+避雷针，两对都带避雷针的光环分不出；能量模块「回合开始翻倍攻击」的
+    // 触发器会把攻翻到 6，记录里它一直是 3，所以排除带触发的），再取带光环的（避雷针的
+    // 「你的其他随从 +1 攻击」是状态里看得见的那条异能）。分不出就取第一个候选（模块按卡表序）。
+    // 装错了差异照常报。
+    private static Card FitZilliax(MinionState played)
+    {
+        var modules = DeckbuildingRules.ZilliaxModules
+            .Select(id => ReplayCapture.CardOf(id))
+            .Where(m => m != null)
+            .ToList();
+        Card best = null;
+        int Rank(Card c)
+        {
+            if (c.Power?.Trigger != null) return 0;   // 有触发器（回合开始翻倍那类）：最不可信
+            if (c.Power?.Aura != null) return 2;      // 无触发带光环（避雷针的 +1 攻击是状态里看得见的）
+            return 1;                                 // 无触发无光环
+        }
+        for (int i = 0; i < modules.Count; i++)
+            for (int j = i + 1; j < modules.Count; j++)
+            {
+                Card composed;
+                try { composed = GeneratedDefinitionRules.Deluxe(modules[i], modules[j]); }
+                catch (Exception caught) when (caught is OverflowException or ArgumentException) { continue; }
+                if (composed.ATK != played.Attack || composed.Health != played.Health) continue;
+                if (played.Taunt && composed[GameTag.TAUNT] != 1) continue;
+                if (best == null || Rank(composed) > Rank(best)) best = composed;
+            }
+        return best;
+    }
+
+    // 手牌/牌库按原下标换实体（和 PlaceCard 的换实体同一条路），别的区（被施放、被弃、候选区）
+    // ChangeEntityBlock 原位换卡。张数不动；引擎没有点名的卡时调用方在答之前已经照旧报了。
+    // 这张实体要是已经出了区（无处可寻）：记一笔，等记录再点名它的时候 EnsureHandCard 会补。
+    internal static string AdoptPickedEntity(Game game, Controller actor, int offerEntityId, string want, ReplayReport report, int number)
+    {
+        Card card = ReplayCapture.CardOf(want);
+        if (card == null) return null;
+        // 泰坦技能的衍生物（TTN_429t 那类）不是任何区里的实体：技能牌不建实体、不进任何区域
+        // （Actions/TitanRules），把答掉的选项换成它只会污染局面（换出来的牌哪儿都不在，真技能也没用上）。
+        // 技能声明（Card.TitanAbilities）在引擎内部、重演这边够不着，照卡面认（IsTitanAbilityToken）。
+        if (IsTitanAbilityToken(card))
+        {
+            NoteOnce(report, $"token {want}", $"step {number}: the record's pick {want} is a titan ability token and is no"
+                + " entity in any zone; the answered offer stays as it is and no card is swapped in");
+            return null;
+        }
+        IPlayable entity = game.IdEntityDic.TryGetValue(offerEntityId, out var found) ? found : null;
+        if (entity == null || entity.Zone == null)
+        {
+            NoteOnce(report, $"adopt pick {want}", $"step {number}: the answered offer is gone; {want} is only planted"
+                + " when the record names it again");
+            return null;
+        }
+        if (entity.Zone == actor.HandZone)
+        {
+            int index = entity.ZonePosition;
+            actor.HandZone.Remove(entity);
+            actor.SetasideZone.Add(entity);
+            actor.HandZone.Add(Entity.FromCard(actor, card), index);
+        }
+        else if (entity.Zone == actor.DeckZone)
+        {
+            int index = entity.ZonePosition;
+            actor.DeckZone.Remove(entity);
+            actor.SetasideZone.Add(entity);
+            Generic.InsertIntoDeck(actor, Entity.FromCard(actor, card), index);
+        }
+        else
+        {
+            Generic.ChangeEntityBlock(actor, entity, card, true);
+        }
+        // 发现/挖底的干系实体（DiscoverRealRules.BoundEntity）：替身选项身上系着牌库里的真身，效果结算读的
+        // 是真身（挖底抽上来那张、IgneousLavagorger 的护甲读真身的费用那类）。只换替身不换真身，读到的还是
+        // 替身牌库里的那张：真身也换成点名的牌（BoundEntity 还指着同一个实体号，往后读就是点名的牌）。
+        int boundId = entity[DiscoverRealRules.BoundEntity];
+        if (boundId != 0 && game.IdEntityDic.TryGetValue(boundId, out var bound) && bound?.Zone == actor.DeckZone)
+            Generic.ChangeEntityBlock(actor, bound, card, true);
+        return null;
+    }
+
+    // 泰坦技能牌照卡面认（TTN_429t、TTN_429t2、YOG_516t 那类）：0 费法术、ID 是「去掉尾巴 t/t 数字之后还在
+    // 引擎里的另一张牌」。头牌不是泰坦也认不出（引擎的技能声明内部够不着），这一条没有更硬的凭据——认错的
+    // 代价只是一次换牌被跳过、记一笔发现。
+    private static bool IsTitanAbilityToken(Card card)
+    {
+        if (card == null || card.Type != CardType.SPELL || card.Cost != 0) return false;
+        string id = card.Id;
+        int cut = id.Length;
+        while (cut > 0 && id[cut - 1] >= '0' && id[cut - 1] <= '9') cut--;
+        if (cut == 0 || id[cut - 1] != 't') return false;
+        string head = id.Substring(0, cut - 1);
+        if (head.Length == 0) return false;
+        Card headCard = ReplayCapture.CardOf(head);
+        return headCard != null && !ReferenceEquals(headCard, card);
+    }
+
+    // 选择答掉之后，点名的牌落到了实机把它放下的地方，而引擎在同一格上落的是别的。两种来历：替身答的发现
+    // （选项实体在召唤落地时被吃掉，AdoptPickedEntity 无处可换，棋盘上留的是替身召唤的那张）；pick 就在
+    // 选项里、答得也对，但召唤随后落到格子上的随机结果是引擎自己的牌而不是点名的（YOP_004 的格子落成了
+    // GDB_862 那类）。只要 pick 在下一步的状态里作为棋盘随从落在具体的格子上、引擎那一格不是它，就照可见
+    // 结果把那一格换成点名的牌（ChangeEntityBlock + Fit，TryForcedSummon 同一条路）。其余门槛照旧：记录
+    // 下一状态的棋盘数目和引擎一致（只许换、不许插不许删）、点名的牌最多落在四个格子上；引擎棋盘上已经有
+    // 同名的随从、又不在点名的格子上就不再换（两张重名把真身挤掉）；换完还有别的差异就照常走下一步的比较
+    // ——真正的引擎错不许被它盖住。
+    internal static void AdoptPickOutcome(Game game, ReplayRecord record, int s, ReplayReport report)
+    {
+        if (IsEngineRecord(record) || report == null) return;
+        var step = record.Steps[s];
+        if (step.Kind != "choice") return;
+        string pick = step.PickedCard;
+        if (pick == null || ReplayCapture.CardOf(pick) == null) return;
+        var next = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+        if (next == null) return;
+        var wantBoard = next.Player(step.Actor)?.Board;
+        if (wantBoard == null) return;
+        var slots = new List<int>();
+        for (int i = 0; i < wantBoard.Count; i++)
+            if (wantBoard[i]?.Card != null && ReplayCapture.SameCard(wantBoard[i].Card, pick))
+                slots.Add(i);
+        if (slots.Count == 0 || slots.Count > 4) return;
+        var actor = Player(game, step.Actor);
+        if (actor.BoardZone.Count != wantBoard.Count) return;   // 数目不一致：那是召唤数目的事，不许在这里换
+        var named = new HashSet<int>(slots);
+        foreach (int i in slots)
+        {
+            var want = wantBoard[i];
+            var have = actor.BoardZone[i];
+            if (ReplayCapture.SameCard(have.Card.Id, want.Card)) continue;
+            Card card = ReplayCapture.CardOf(want.Card);
+            if (card == null) return;
+            // 引擎棋盘上已经有同名的随从、又不在记录点名的格子上：再换就是两张重名、把真身挤掉
+            // （BT_703 换上、恩佐斯被顶到尾后那类）。这一格不动，记一笔，让后面的状态校正（Resync）去贴。
+            bool duplicate = false;
+            for (int j = 0; j < actor.BoardZone.Count && !duplicate; j++)
+                if (j != i && !named.Contains(j)
+                    && ReplayCapture.SameCard(actor.BoardZone[j].Card.Id, want.Card)) duplicate = true;
+            if (duplicate)
+            {
+                NoteOnce(report, $"pick outcome skip {pick}@{s}", $"step {s + 1}: the record's pick {pick} would be re-skinned onto"
+                    + $" p{step.Actor}'s board slot {i + 1}, but the engine already holds a {want.Card} elsewhere on the board;"
+                    + " the slot is left for the state resync to settle");
+                continue;
+            }
+            Generic.ChangeEntityBlock(actor, have, card, true);
+            Fit(have, want);
+            NoteOnce(report, $"pick outcome {pick}@{s}",
+                $"step {s + 1}: the record's pick {pick} is adopted by its visible outcome at p{step.Actor}'s"
+                + $" board slot {i + 1} (the answered offer was consumed by the summon)");
+        }
+    }
+}
