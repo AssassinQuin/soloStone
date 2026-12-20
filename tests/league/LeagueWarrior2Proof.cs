@@ -11,6 +11,7 @@ using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.PlayerTasks;
 using SabberStoneCore.Tasks.SimpleTasks;
+using static ProofScaffold;
 
 // 战士（第 2 批）14 张联赛新卡的行为，登记在 Sets/League/LeagueCards.cs。
 // 每张卡按文本钉住数值、目标和触发时机；最后是一段冒烟局：双方用“这一批加填充牌”的牌表贪心对贪心打若干局。
@@ -65,46 +66,11 @@ internal static class LeagueWarrior2Proof
 
     // ------------------------------------------------------------------ 帮助函数
 
-    private static void Check(bool value, string message) => Proof.Check(value, message);
-
-    private static IEnumerable<Card> Copies(string id, int count) => Enumerable.Repeat(Cards.FromId(id), count);
-
-    private static string[] HandIds(Controller player) => player.HandZone.Select(c => c.Card.Id).ToArray();
-
-    private static IPlayable InHand(Controller player, string id) => player.HandZone.First(c => c.Card.Id == id);
-
-    // entity 身上挂着的卡牌 ID 为 id 的附魔张数。身上一个附魔都没有时 AppliedEnchantments 是空的引用（null）。
-    private static int Enchantments(IEntity entity, string id) =>
-        entity.AppliedEnchantments?.Count(e => e.Card.Id == id) ?? 0;
-
     // 两边都是战士英雄（HERO_01）的联赛对局，其余同 LeagueCardsProof.NewGame：固定种子、不洗牌、跳过换牌，
     // 到一号玩家第一回合（game.Turn 为 1）的行动阶段。
     private static Game NewGame(IEnumerable<Card> deck1 = null, IEnumerable<Card> deck2 = null,
-        IEnumerable<string> hand1 = null, IEnumerable<string> hand2 = null)
-    {
-        var warrior = Cards.FromId("HERO_01");
-        var deck = Copies("CS2_168", 10).ToList();
-        var game = new Game(new GameConfig {
-            RandomSeed = 1, StartPlayer = 1, Shuffle = false, SkipMulligan = true, Logging = false,
-            FormatType = FormatType.FT_WILD, WildLeague = true,
-            Player1HeroCard = warrior, Player1HeroClass = CardClass.WARRIOR,
-            Player2HeroCard = warrior, Player2HeroClass = CardClass.WARRIOR,
-            Player1StartingHand = hand1?.ToList(), Player1Deck = (deck1 ?? deck).ToList(),
-            Player2StartingHand = hand2?.ToList(), Player2Deck = (deck2 ?? deck).ToList() });
-        game.StartGame();
-        return game;
-    }
-
-    // 从 player 的手里打出 id；target 是目标实体的编号，-1 表示无目标。法力顶满 10。
-    private static void Play(Game game, Controller player, string id, int target = -1)
-    {
-        var source = InHand(player, id);
-        player.BaseMana = 10; player.UsedMana = 0; player.TemporaryMana = 0;
-        var task = player.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD
-            && t.Source?.Id == source.Id && (target < 0 ? t.Target == null : t.Target?.Id == target));
-        Check(task != null, "legal play missing: " + id);
-        Check(game.Process(task), "legal play rejected: " + id);
-    }
+        IEnumerable<string> hand1 = null, IEnumerable<string> hand2 = null) =>
+        ProofScaffold.NewGame(CardClass.WARRIOR, "HERO_01", deck1, deck2, hand1, hand2);
 
     // 打出 id 时引擎必须给不出这个目标（或整张牌打不出）。
     private static void PlayMissing(Game game, Controller player, string id, int target)
@@ -114,18 +80,6 @@ internal static class LeagueWarrior2Proof
         var task = player.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD
             && t.Source?.Id == source.Id && t.Target?.Id == target);
         Check(task == null, "play with this target must not be legal: " + id);
-    }
-
-    private static Minion Summon(Controller owner, string id) => LeagueCardsProof.Summon(owner, id);
-
-    private static void Pass(Game game, Controller player) =>
-        Check(game.Process(EndTurnTask.Any(player)), "end turn is accepted");
-
-    // 给 player 的英雄加 amount 点护甲（ArmorTask），随后照引擎的流程刷新一次光环。
-    private static void GainArmor(Game game, Controller player, int amount, bool opponent = false)
-    {
-        new ArmorTask(amount, opponent).Process(game, player, player.Hero, null, new TaskStack());
-        game.DeathProcessingAndAuraUpdate();
     }
 
     // 造成 amount 点伤害（不毒），随后照引擎的流程结算一次死亡。
@@ -144,15 +98,6 @@ internal static class LeagueWarrior2Proof
         Check(task != null, "legal attack missing: " + attacker.Card.Id);
         Check(game.Process(task), "legal attack rejected: " + attacker.Card.Id);
         game.DeathProcessingAndAuraUpdate();
-    }
-
-    // 牌库只剩给的那几张（从上往下）：原来的牌挪到搁置区，再把这几张放到牌库底。
-    private static void DeckOfOnly(Controller player, params string[] idsUpperToBottom)
-    {
-        foreach (var card in player.DeckZone.ToArray())
-            player.SetasideZone.Add(player.DeckZone.Remove(card));
-        foreach (var id in idsUpperToBottom)
-            player.DeckZone.Add(Entity.FromCard(player, Cards.FromId(id)), 0);
     }
 
     // ------------------------------------------------------------------ 登记
@@ -176,7 +121,7 @@ internal static class LeagueWarrior2Proof
         var game = NewGame(hand1: new[] { "CS3_008", "CS2_106", "CS2_120" });
         var player = game.Player1;
         // 引擎里的炽炎战斧（CS2_106，削弱前的奥金斧）按削弱后的 3 费 3/2 记；牌库再放一把，用来验证便宜只给一张。
-        DeckOfOnly(player, "CS2_106");
+        DeckOfOnlyBottomUp(player, "CS2_106");
         Check(InHand(player, "CS2_106").Cost == 3, "Fiery War Axe costs 3 before the Battlecry");
         Play(game, player, "CS3_008");
         Check(InHand(player, "CS2_106").Cost == 2, $"the weapon costs 2 now: {InHand(player, "CS2_106").Cost}");
@@ -195,7 +140,7 @@ internal static class LeagueWarrior2Proof
         // 手里没有武器时战吼也没事：之后抽上来的武器是减过的。
         game = NewGame(hand1: new[] { "CS3_008" });
         player = game.Player1;
-        DeckOfOnly(player, "CS2_106");
+        DeckOfOnlyBottomUp(player, "CS2_106");
         Play(game, player, "CS3_008");
         drawn = Generic.Draw(player);
         game.DeathProcessingAndAuraUpdate();
@@ -214,7 +159,7 @@ internal static class LeagueWarrior2Proof
         var beast = Summon(player, "CS2_171");
         var murloc = Summon(player, "CS2_168");
         LeagueCardsProof.SetHand(game, player, "ETC_372");
-        DeckOfOnly(player, "CS2_029", "CS2_120", "CS2_179");
+        DeckOfOnlyBottomUp(player, "CS2_029", "CS2_120", "CS2_179");
         int health = player.Hero.Health;
         Play(game, player, "ETC_372");
         Check(player.HandZone.Count == 3 && player.DeckZone.IsEmpty,
@@ -227,7 +172,7 @@ internal static class LeagueWarrior2Proof
         Summon(player, "CS2_171");
         Summon(player, "CS2_171");
         LeagueCardsProof.SetHand(game, player, "ETC_372");
-        DeckOfOnly(player, "CS2_029", "CS2_120");
+        DeckOfOnlyBottomUp(player, "CS2_029", "CS2_120");
         Play(game, player, "ETC_372");
         Check(player.HandZone.Count == 2 && player.DeckZone.IsEmpty,
             $"two Beasts of one type mean 2 draws: hand {player.HandZone.Count}");
@@ -236,7 +181,7 @@ internal static class LeagueWarrior2Proof
         game = NewGame(hand1: new[] { "ETC_372" });
         player = game.Player1;
         LeagueCardsProof.SetHand(game, player, "ETC_372");
-        DeckOfOnly(player, "CS2_029");
+        DeckOfOnlyBottomUp(player, "CS2_029");
         Play(game, player, "ETC_372");
         Check(player.HandZone.Count == 1 && player.DeckZone.IsEmpty,
             $"an empty board means 1 draw: hand {player.HandZone.Count}");
@@ -250,7 +195,7 @@ internal static class LeagueWarrior2Proof
         var game = NewGame(hand1: new[] { "BT_124" });
         var player = game.Player1;
         // 牌库底从上往下：火球、奥金斧（CS2_106 是 3/2 武器）、冰霜狼 grunt。武器夹在中间也可以被找到。
-        DeckOfOnly(player, "CS2_029", "CS2_106", "CS2_121");
+        DeckOfOnlyBottomUp(player, "CS2_029", "CS2_106", "CS2_121");
         int health = player.Hero.Health;
         Play(game, player, "BT_124");
         var weapon = (Weapon)InHand(player, "CS2_106");
@@ -266,7 +211,7 @@ internal static class LeagueWarrior2Proof
         game = NewGame(hand1: new[] { "BT_124" });
         player = game.Player1;
         LeagueCardsProof.SetHand(game, player, "BT_124");
-        DeckOfOnly(player, "CS2_029", "CS2_120");
+        DeckOfOnlyBottomUp(player, "CS2_029", "CS2_120");
         health = player.Hero.Health;
         Play(game, player, "BT_124");
         Check(player.HandZone.IsEmpty && player.DeckZone.Count == 2 && player.Hero.Health == health
@@ -342,7 +287,7 @@ internal static class LeagueWarrior2Proof
         var player = game.Player1;
         var extractor = Summon(player, "REV_332");                  // 1/4
         LeagueCardsProof.SetHand(game, player, "CS2_171");          // 手里只剩野猪，随机的目标可钉
-        DeckOfOnly(player);
+        DeckOfOnlyBottomUp(player);
         var croc = InHand(player, "CS2_171");                       // 手里唯一的随从牌
         Check(extractor.AttackDamage == 1 && extractor.Health == 4, "Anima Extractor is a 1/4");
         Damage(game, extractor, 1);
@@ -430,7 +375,7 @@ internal static class LeagueWarrior2Proof
     {
         var game = NewGame(hand1: new[] { "SW_029" });
         var player = game.Player1;
-        DeckOfOnly(player, "CS2_029", "NEW1_018", "CS2_120");       // 火球、海盗（血帆袭击者 2/3）、野兽
+        DeckOfOnlyBottomUp(player, "CS2_029", "NEW1_018", "CS2_120");       // 火球、海盗（血帆袭击者 2/3）、野兽
         int health = player.Hero.Health;
         Play(game, player, "SW_029");
         var scamp = player.BoardZone.Single(m => m.Card.Id == "SW_029");
@@ -444,7 +389,7 @@ internal static class LeagueWarrior2Proof
         game = NewGame(hand1: new[] { "SW_029" });
         player = game.Player1;
         LeagueCardsProof.SetHand(game, player, "SW_029");           // 手里只留匪徒（开局补的抽牌挪回牌库）
-        DeckOfOnly(player, "CS2_029", "CS2_120");
+        DeckOfOnlyBottomUp(player, "CS2_029", "CS2_120");
         health = player.Hero.Health;
         Play(game, player, "SW_029");
         Check(player.HandZone.IsEmpty && player.DeckZone.Count == 2 && player.Hero.Health == health
@@ -604,7 +549,7 @@ internal static class LeagueWarrior2Proof
     {
         var game = NewGame(hand1: new[] { "ETC_417" });
         var player = game.Player1;
-        DeckOfOnly(player, "CS2_120", "CS2_179", "CS2_029");        // 2 费 2/3、4 费 3/5、火球
+        DeckOfOnlyBottomUp(player, "CS2_120", "CS2_179", "CS2_029");        // 2 费 2/3、4 费 3/5、火球
         Play(game, player, "ETC_417");
         var croc = player.DeckZone.First(p => p.Card.Id == "CS2_120");
         var senjin = player.DeckZone.First(p => p.Card.Id == "CS2_179");
@@ -628,7 +573,7 @@ internal static class LeagueWarrior2Proof
         game = NewGame(hand1: new[] { "ETC_417" });
         player = game.Player1;
         LeagueCardsProof.SetHand(game, player, "ETC_417");
-        DeckOfOnly(player, "CS2_029");
+        DeckOfOnlyBottomUp(player, "CS2_029");
         Play(game, player, "ETC_417");
         Check(player.DeckZone.Count == 1 && player.HandZone.IsEmpty, "no minions in the deck leaves everything as it is");
     }
@@ -657,29 +602,10 @@ internal static class LeagueWarrior2Proof
         Check(deck.Cards.Count == 30 && Batch.All(id => deck.Cards.Any(card => card.Id == id)),
             "the smoke deck enters the simulator with 30 cards and every card of the batch");
 
-        var played = new Dictionary<string, int>();
-        var clock = Stopwatch.StartNew();
-        int[] outcome = new int[3];   // 下标是赢家（1、2），平局记在 0
         int games = 40;
-        for (int seed = 1; seed <= games; seed++)
-        {
-            var spec = new GameSpec(deck, deck, Seed: seed, FirstPlayer: seed % 2 == 1 ? 1 : 2);
-            var result = Runner.Play(spec, Policies.Create("greedy", seed * 2), Policies.Create("greedy", seed * 2 + 1),
-                (game, task, step) => {
-                    if (task.PlayerTaskType == PlayerTaskType.PLAY_CARD)
-                        played[task.Source.Card.Id] = played.GetValueOrDefault(task.Source.Card.Id) + 1;
-                },
-                check: true);
-            Check(result.Finished, $"warrior-2 smoke, seed {seed} did not finish: {result.Error}");
-            Check(result.Tied || result.Winner == 1 || result.Winner == 2,
-                $"warrior-2 smoke, seed {seed} finished without a result: {result.Error}");
-            outcome[result.Winner]++;
-        }
-        clock.Stop();
+        var played = GreedyMirrorSmoke("warrior-2 smoke", deck, games, null);
         var never = Batch.Where(id => !played.ContainsKey(id)).ToList();
         Check(never.Count == 0, $"never played in {games} smoke games: {string.Join(", ", never)}");
-        Console.WriteLine($"  warrior-2 smoke, {games} greedy games in {clock.Elapsed.TotalSeconds:F1} s:"
-            + $" player 1 won {outcome[1]}, player 2 won {outcome[2]}, tied {outcome[0]}");
         Console.WriteLine("  every card of the batch was played: "
             + string.Join(", ", Batch.Select(id => $"{id} {played.GetValueOrDefault(id)}")));
     }

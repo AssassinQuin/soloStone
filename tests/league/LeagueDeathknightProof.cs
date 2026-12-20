@@ -8,6 +8,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
+using static ProofScaffold;
 
 // 死亡骑士这一批（batch-18-deathknight，21 张卡）的行为，清单是 .superpowers/survey/batch-18-deathknight.tsv。
 // 21 张都写了行为；残骸相关的检查在对局里开 EnableCorpses（冒烟局走模拟器的 Runner，不开残骸，花残骸的那一段照
@@ -61,30 +62,9 @@ internal static class LeagueDeathknightProof
             + " games with the invariants holding and every card played");
     }
 
-    private static void Scenario(string name, Action body)
-    {
-        try { body(); }
-        catch (Exception error) when (error is not OutOfMemoryException)
-        {
-            // 断言抛的是裸 Exception；别的异常是跑出来的，带上出事的那几帧，好找。
-            bool assertion = error.GetType() == typeof(Exception);
-            Failures.Add(name + ": " + error.Message + (assertion ? "" : " @ " + Where(error)));
-        }
-    }
-
-    private static string Where(Exception error) => string.Join(" <- ", (error.StackTrace ?? "").Split('\n')
-        .Select(line => line.Trim()).Where(line => line.StartsWith("at ", StringComparison.Ordinal))
-        .Select(line => line.Length > 120 ? line.Substring(0, 120) : line).Take(6));
-
-    private static void Check(bool value, string message) => Proof.Check(value, message);
+    private static void Scenario(string name, Action body) => ProofScaffold.Scenario(Failures, name, body);
 
     // ---------------------------------------------------------------- 帮助函数
-
-    private static IEnumerable<Card> Copies(string id, int count) => Enumerable.Repeat(Cards.FromId(id), count);
-
-    private static string[] HandIds(Controller player) => player.HandZone.Select(c => c.Card.Id).ToArray();
-
-    private static IPlayable InHand(Controller player, string id) => player.HandZone.First(c => c.Card.Id == id);
 
     // 和 LeagueCardsProof 的对局一样：固定种子、不洗牌、狂野格式、联赛卡；这一批的检查另开残骸（EnableCorpses）。
     private static Game NewGame(IEnumerable<Card> deck1, IEnumerable<Card> deck2,
@@ -99,67 +79,18 @@ internal static class LeagueDeathknightProof
         return game;
     }
 
-    // 把 player 的手牌换成 ids（从左到右）。原来手里的牌（开局发到的）挪到牌库底，牌库顶的顺序不变。
-    private static void SetHand(Game game, Controller player, params string[] ids)
-    {
-        foreach (var card in player.HandZone.ToArray())
-            player.DeckZone.Add(player.HandZone.Remove(card), 0);
-        foreach (var id in ids)
-            Generic.AddHandPhase(player, Entity.FromCard(player, Cards.FromId(id)));
-    }
-
-    // 往 player 的牌库顶上依次放 ids：先放的在下面，最后放的在最上面（下一次抽牌抽到它）。
-    private static void PutOnTop(Controller player, params string[] idsBottomUp)
-    {
-        foreach (var id in idsBottomUp)
-            Entity.FromCard(player, Cards.FromId(id), new EntityData { [GameTag.ZONE] = (int)Zone.DECK }, player.DeckZone);
-    }
-
     // 直接放进某一方玩家的战场，写法同 LeagueCardsProof.Summon。
     private static Minion Summon(Game game, string id) => Summon(game.Player1, id);
 
-    private static Minion Summon(Controller owner, string id)
-    {
-        var game = owner.Game;
-        var minion = (Minion)Entity.FromCard(owner, Cards.FromId(id));
-        Generic.SummonBlock(game, minion, -1, null);
-        game.DeathProcessingAndAuraUpdate();
-        return minion;
-    }
+    private static Minion Summon(Controller owner, string id) => ProofScaffold.Summon(owner, id);
 
     // 杀法和引擎一样：标 ToBeDestroyed，走完整的死亡结算（亡语、残骸、复生都照发）。
     private static void Kill(Minion minion) => Kill(minion.Game, minion);
 
-    private static void Kill(Game game, Minion minion)
-    {
-        minion.ToBeDestroyed = true;
-        game.DeathProcessingAndAuraUpdate();
-    }
+    private static void Kill(Game game, Minion minion) => ProofScaffold.Kill(game, minion);
 
     // 从一号玩家手里打出 id；target 是目标实体的编号，-1 表示无目标。法力照 LeagueCardsProof.Play 顶满。
-    private static void Play(Game game, string id, int target = -1)
-    {
-        var player = game.Player1;
-        var source = player.HandZone.First(c => c.Card.Id == id);
-        player.BaseMana = 10; player.UsedMana = 0; player.TemporaryMana = 0;
-        var task = player.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD
-            && t.Source?.Id == source.Id && (target < 0 ? t.Target == null : t.Target?.Id == target));
-        Check(task != null, "legal play missing: " + id);
-        Check(game.Process(task), "legal play rejected: " + id);
-    }
-
-    // 激活一个地标，法力先顶满（激活有花费，照打出的做法）。
-    private static void Activate(Controller player, BoardObject location, IPlayable target = null)
-    {
-        player.BaseMana = 10; player.UsedMana = 0; player.TemporaryMana = 0;
-        Check(player.Game.Process(new ActivateLocationTask(player, location, target)),
-            "activating the location is accepted");
-    }
-
-    private static void EndTurn(Game game, Controller player)
-    {
-        Check(game.Process(EndTurnTask.Any(player)), "end turn is accepted");
-    }
+    private static void Play(Game game, string id, int target = -1) => ProofScaffold.Play(game, game.Player1, id, target);
 
     // ---------------------------------------------------------------- 各卡检查
 
@@ -653,13 +584,8 @@ internal static class LeagueDeathknightProof
     // ---------------------------------------------------------------- 冒烟局
 
     // 两副牌表：这一批能打出的 21 张卡加填充牌凑满 30 张，死骑英雄（HERO_11，dbf 78065）。
-    private static DeckList SmokeDeck(string id, params string[] cards)
-    {
-        var deck = new Deck { HeroDbfId = DeathKnightHero, Format = FormatType.FT_WILD };
-        foreach (string cardId in cards)
-            deck.CardDbfIds[Cards.FromId(cardId).AssetId] = deck.CardDbfIds.TryGetValue(Cards.FromId(cardId).AssetId, out int count) ? count + 1 : 1;
-        return DeckList.FromCode(DeckSerializer.Serialize(deck, false), id, id);
-    }
+    private static DeckList SmokeDeck(string id, params string[] cards) =>
+        ProofScaffold.SmokeDeck(DeathKnightHero, id, cards);
 
     private static void Smoke()
     {
@@ -680,25 +606,6 @@ internal static class LeagueDeathknightProof
         Check(deck1.Cards.Concat(deck2.Cards).All(card => card.Implemented && (Behaved.Contains(card.Id) || Fillers.Contains(card.Id))),
             "every card of the smoke decks has a behaviour and is either from this batch or a filler");
 
-        var played = new Dictionary<string, int>();
-        int games = 0;
-        foreach (var (mine, theirs) in new[] { (deck1, deck2), (deck2, deck1), (deck1, deck1), (deck2, deck2) })
-            for (int seed = 1; seed <= 10; seed++)
-            {
-                var spec = new GameSpec(mine, theirs, Seed: seed, FirstPlayer: seed % 2 == 1 ? 1 : 2);
-                var result = Runner.Play(spec, Policies.Create("greedy", seed * 2), Policies.Create("greedy", seed * 2 + 1),
-                    (game, task, step) =>
-                    {
-                        if (task.PlayerTaskType == PlayerTaskType.PLAY_CARD) played[task.Source.Card.Id] = played.GetValueOrDefault(task.Source.Card.Id) + 1;
-                    },
-                    check: true);
-                games++;
-                Check(result.Finished, $"smoke game {mine.Id} vs {theirs.Id}, seed {seed} did not finish: {result.Error}");
-                Check(result.Tied || result.Winner == 1 || result.Winner == 2,
-                    $"smoke game {mine.Id} vs {theirs.Id}, seed {seed} finished without a result: {result.Error}");
-            }
-        var never = Behaved.Where(id => !played.ContainsKey(id)).ToList();
-        Check(never.Count == 0, $"never played in {games} smoke games: {string.Join(", ", never)}");
-        Console.WriteLine($"  {games} smoke games, every card of the batch played; the least played one was played {Behaved.Where(id => played.ContainsKey(id)).Min(id => played[id])} times");
+        SmokePairings(deck1, deck2, Behaved);
     }
 }

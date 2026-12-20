@@ -8,6 +8,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
+using static ProofScaffold;
 
 // 猎人这一批（batch-19-hunter）的行为，清单是 .superpowers/survey/batch-19-hunter.tsv。
 // 清单 26 张：ULD_156 的联赛行为另一路已经做了，不在这里重复登记；GDB_841（拉达里侦察兵）跳过——
@@ -70,30 +71,9 @@ internal static class LeagueHunterProof
             + " holding and every card played");
     }
 
-    private static void Scenario(string name, Action body)
-    {
-        try { body(); }
-        catch (Exception error) when (error is not OutOfMemoryException)
-        {
-            // 断言抛的是裸 Exception；别的异常是跑出来的，带上出事的那几帧，好找。
-            bool assertion = error.GetType() == typeof(Exception);
-            Failures.Add(name + ": " + error.Message + (assertion ? "" : " @ " + Where(error)));
-        }
-    }
-
-    private static string Where(Exception error) => string.Join(" <- ", (error.StackTrace ?? "").Split('\n')
-        .Select(line => line.Trim()).Where(line => line.StartsWith("at ", StringComparison.Ordinal))
-        .Select(line => line.Length > 120 ? line.Substring(0, 120) : line).Take(6));
-
-    private static void Check(bool value, string message) => Proof.Check(value, message);
+    private static void Scenario(string name, Action body) => ProofScaffold.Scenario(Failures, name, body);
 
     // ---------------------------------------------------------------- 帮助函数
-
-    private static IEnumerable<Card> Copies(string id, int count) => Enumerable.Repeat(Cards.FromId(id), count);
-
-    private static string[] HandIds(Controller player) => player.HandZone.Select(c => c.Card.Id).ToArray();
-
-    private static int HandCount(Controller player, string id) => player.HandZone.Count(c => c.Card.Id == id);
 
     // 和 LeagueCardsProof 的对局一样：固定种子、不洗牌、狂野格式、联赛卡。
     // 开局引擎总会先发 3/4 张随机牌，hand1/hand2 在开局后用 SetHand 落位：把发到的随机牌扫回牌库，
@@ -111,58 +91,6 @@ internal static class LeagueHunterProof
         return game;
     }
 
-    // 把 player 的手牌换成 ids（从左到右）。原来手里的牌（开局发到的）挪到牌库底，牌库顶的顺序不变。
-    private static void SetHand(Controller player, params string[] ids)
-    {
-        foreach (var card in player.HandZone.ToArray())
-            player.DeckZone.Add(player.HandZone.Remove(card), 0);
-        foreach (string id in ids)
-            Generic.AddHandPhase(player, Entity.FromCard(player, Cards.FromId(id)));
-    }
-
-    // 往 player 的牌库顶上依次放 ids：先放的在下面，最后放的在最上面（下一次抽牌抽到它）。
-    private static void PutOnTop(Controller player, params string[] idsBottomUp)
-    {
-        foreach (string id in idsBottomUp)
-            Entity.FromCard(player, Cards.FromId(id), new EntityData { [GameTag.ZONE] = (int)Zone.DECK }, player.DeckZone);
-    }
-
-    // 直接放进某一方玩家的战场，写法同 LeagueCardsProof.Summon。
-    private static Minion Summon(Controller owner, string id)
-    {
-        var game = owner.Game;
-        var minion = (Minion)Entity.FromCard(owner, Cards.FromId(id));
-        Generic.SummonBlock(game, minion, -1, null);
-        game.DeathProcessingAndAuraUpdate();
-        return minion;
-    }
-
-    // 杀法和引擎一样：标 ToBeDestroyed，走完整的死亡结算。
-    private static void Kill(Game game, Minion minion)
-    {
-        minion.ToBeDestroyed = true;
-        game.DeathProcessingAndAuraUpdate();
-    }
-
-    // 从 player 手里打出 id；target 是目标实体的编号，-1 表示无目标。法力照 LeagueCardsProof.Play 顶满。
-    private static void Play(Controller player, string id, int target = -1)
-    {
-        player.BaseMana = 10; player.UsedMana = 0; player.TemporaryMana = 0;
-        var source = player.HandZone.First(c => c.Card.Id == id);
-        var task = player.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD
-            && t.Source?.Id == source.Id && (target < 0 ? t.Target == null : t.Target?.Id == target));
-        Check(task != null, "legal play missing: " + id);
-        Check(player.Game.Process(task), "legal play rejected: " + id);
-    }
-
-    // 激活一个地标，法力先顶满（激活有花费，照打出的做法）。
-    private static void Activate(Controller player, BoardObject location)
-    {
-        player.BaseMana = 10; player.UsedMana = 0; player.TemporaryMana = 0;
-        Check(player.Game.Process(new ActivateLocationTask(player, location)),
-            "activating the location is accepted");
-    }
-
     // 回答挂起的一般选择（LeagueChoices 的选择在 Options() 里是 ChooseTask，Process 就答得了）。
     private static void Answer(Controller player, IPlayable chosen)
     {
@@ -173,11 +101,6 @@ internal static class LeagueHunterProof
 
     private static void HeroAttack(Game game, Controller player, ICharacter target) =>
         Check(game.Process(HeroAttackTask.Any(player, target)), "the hero attacks");
-
-    private static void EndTurn(Game game, Controller player)
-    {
-        Check(game.Process(EndTurnTask.Any(player)), "end turn is accepted");
-    }
 
     // ---------------------------------------------------------------- 各卡检查
 
@@ -200,7 +123,7 @@ internal static class LeagueHunterProof
             listener.Remove();
             Check(listener.Raised == 1 && listener.LastSenderId == copy.Id,
                 $"the pick raises the after-Discover event once with the picked card: {listener.Raised}, sender {listener.LastSenderId}");
-            Check(HandCount(game.Player1, "CS2_168") == 1, "a copy of the chosen card joins the hand");
+            Check(CountIn(game.Player1, "CS2_168") == 1, "a copy of the chosen card joins the hand");
             foreach (var murloc in game.Player1.DeckZone.Where(p => p.Card.Id == "CS2_168"))
                 Check(murloc[GameTag.ATK] == 4 && murloc[GameTag.HEALTH] == 2,
                     "every copy in the deck is buffed to 4/2");
@@ -408,7 +331,7 @@ internal static class LeagueHunterProof
                 && game.IdEntityDic[task.Choices[0]].Card.Id == "EX1_531",
                 "the discovery offers exactly the beast card of the deck");
             Answer(game.Player1, game.IdEntityDic[task.Choices[0]]);
-            Check(HandCount(game.Player1, "EX1_531") == 1
+            Check(CountIn(game.Player1, "EX1_531") == 1
                 && game.Player1.DeckZone.Count(p => p.Card.Id == "EX1_531") == 1,
                 "a copy of the beast joins the hand and the original stays in the deck");
         });
@@ -466,13 +389,13 @@ internal static class LeagueHunterProof
             SetHand(game.Player2, "CS2_146");
             Play(game.Player2, "CS2_146");
             Check(game.Player1.SecretZone.Count == 0, "the secret reveals itself and leaves");
-            Check(HandCount(game.Player1, "CS2_024") == 1 && HandCount(game.Player1, "CS2_106") == 1,
+            Check(CountIn(game.Player1, "CS2_024") == 1 && CountIn(game.Player1, "CS2_106") == 1,
                 "a spell and a weapon are drawn, one of each of the other two types");
             EndTurn(game, game.Player2);
             EndTurn(game, game.Player1);
             SetHand(game.Player2, "CS2_121");
             Play(game.Player2, "CS2_121");
-            Check(HandCount(game.Player1, "CS2_024") == 1 && HandCount(game.Player1, "CS2_106") == 1,
+            Check(CountIn(game.Player1, "CS2_024") == 1 && CountIn(game.Player1, "CS2_106") == 1,
                 "a second minion of the same type draws nothing once the secret is spent");
         });
     }
@@ -486,7 +409,7 @@ internal static class LeagueHunterProof
             Play(game.Player1, "TOY_353");
             string[] companions = { "NEW1_032", "NEW1_033", "NEW1_034" };
             foreach (string id in companions)
-                Check(HandCount(game.Player1, id) == 1
+                Check(CountIn(game.Player1, id) == 1
                     && game.Player1.HandZone.First(p => p.Card.Id == id).Cost == 2,
                     $"{id} joins the hand costing 2 instead of 3");
         });
@@ -630,7 +553,7 @@ internal static class LeagueHunterProof
             var game = NewGame(deck, deck, hand1: new[] { "NX2_014" });
             PutOnTop(game.Player1, "AT_004");
             Play(game.Player1, "NX2_014");
-            Check(HandCount(game.Player1, "AT_004") == 1, "a 1-Cost spell is drawn");
+            Check(CountIn(game.Player1, "AT_004") == 1, "a 1-Cost spell is drawn");
         });
     }
 
@@ -669,20 +592,15 @@ internal static class LeagueHunterProof
                 && game.IdEntityDic[task.Choices[0]].Card.Id == "EX1_531",
                 "the league reprint offers exactly the beast card of the deck");
             Answer(game.Player1, (IPlayable)game.IdEntityDic[task.Choices[0]]);
-            Check(HandCount(game.Player1, "EX1_531") == 1, "the discovered copy joins the hand");
+            Check(CountIn(game.Player1, "EX1_531") == 1, "the discovered copy joins the hand");
         });
     }
 
     // ---------------------------------------------------------------- 冒烟局
 
     // 两副牌表：这一批能打出的 25 个证件加填充牌凑满 30 张，猎人英雄（HERO_05，dbf 31）。
-    private static DeckList SmokeDeck(string id, params string[] cards)
-    {
-        var deck = new Deck { HeroDbfId = HunterHero, Format = FormatType.FT_WILD };
-        foreach (string cardId in cards)
-            deck.CardDbfIds[Cards.FromId(cardId).AssetId] = deck.CardDbfIds.TryGetValue(Cards.FromId(cardId).AssetId, out int count) ? count + 1 : 1;
-        return DeckList.FromCode(DeckSerializer.Serialize(deck, false), id, id);
-    }
+    private static DeckList SmokeDeck(string id, params string[] cards) =>
+        ProofScaffold.SmokeDeck(HunterHero, id, cards);
 
     private static void Smoke()
     {
@@ -705,25 +623,6 @@ internal static class LeagueHunterProof
         Check(deck1.Cards.Concat(deck2.Cards).All(card => card.Implemented && (Behaved.Contains(card.Id) || Fillers.Contains(card.Id))),
             "every card of the smoke decks has a behaviour and is either from this batch or a filler");
 
-        var played = new Dictionary<string, int>();
-        int games = 0;
-        foreach (var (mine, theirs) in new[] { (deck1, deck2), (deck2, deck1), (deck1, deck1), (deck2, deck2) })
-            for (int seed = 1; seed <= 10; seed++)
-            {
-                var spec = new GameSpec(mine, theirs, Seed: seed, FirstPlayer: seed % 2 == 1 ? 1 : 2);
-                var result = Runner.Play(spec, Policies.Create("greedy", seed * 2), Policies.Create("greedy", seed * 2 + 1),
-                    (game, task, step) =>
-                    {
-                        if (task.PlayerTaskType == PlayerTaskType.PLAY_CARD) played[task.Source.Card.Id] = played.GetValueOrDefault(task.Source.Card.Id) + 1;
-                    },
-                    check: true);
-                games++;
-                Check(result.Finished, $"smoke game {mine.Id} vs {theirs.Id}, seed {seed} did not finish: {result.Error}");
-                Check(result.Tied || result.Winner == 1 || result.Winner == 2,
-                    $"smoke game {mine.Id} vs {theirs.Id}, seed {seed} finished without a result: {result.Error}");
-            }
-        var never = Behaved.Where(id => !played.ContainsKey(id)).ToList();
-        Check(never.Count == 0, $"never played in {games} smoke games: {string.Join(", ", never)}");
-        Console.WriteLine($"  {games} smoke games, every card of the batch played; the least played one was played {Behaved.Where(id => played.ContainsKey(id)).Min(id => played[id])} times");
+        SmokePairings(deck1, deck2, Behaved);
     }
 }

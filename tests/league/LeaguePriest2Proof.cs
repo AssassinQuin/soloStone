@@ -11,6 +11,7 @@ using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.PlayerTasks;
 using SabberStoneCore.Tasks.SimpleTasks;
+using static ProofScaffold;
 
 // 牧师（第 2 批）16 张卡的行为（清单 batch-10）。登记在 Sets/League/LeagueCards.cs。
 // 对局里双方都是牧师英雄（HERO_09），英雄技能费用 2。测试牌都取自基础卡表：
@@ -28,8 +29,6 @@ internal static class LeaguePriest2Proof
     };
 
     private const int SmokeSeeds = 20;   // 冒烟局的局数：种子 1..SmokeSeeds，先手轮流
-
-    private static void Check(bool value, string message) => Proof.Check(value, message);
 
     [GroupProof("league-priest-2")]
     internal static void Run()
@@ -70,57 +69,12 @@ internal static class LeaguePriest2Proof
 
     // ---- 帮助函数 ----
 
-    private static IEnumerable<Card> Copies(string id, int count) => Enumerable.Repeat(Cards.FromId(id), count);
-
-    private static string[] HandIds(Controller player) => player.HandZone.Select(c => c.Card.Id).ToArray();
-
     private static string[] BoardIds(Controller player) => player.BoardZone.Select(m => m.Card.Id).ToArray();
 
-    private static IPlayable InHand(Controller player, string id) => player.HandZone.First(c => c.Card.Id == id);
-
-    private static int CountIn(Controller player, string id, bool deck = false) => deck
-        ? player.DeckZone.Count(c => c.Card.Id == id)
-        : player.HandZone.Count(c => c.Card.Id == id);
-
-    // 这一批的对局：固定种子、不洗牌、狂野联赛、跳过换牌，开到一号玩家第一回合的行动阶段；双方都是牧师英雄。
+    // 这一批的对局：固定种子、不洗牌、狂野联赛、跳过换牌，开到一号玩家第一回合的行动阶段；双方都是牧师英雄（HERO_09），英雄技能费用 2。
     // 牌表默认各是 10 张 CS2_168。要盯「牌表里有本批卡才打开复制标记」的场景，就把那张卡放进牌表。
-    private static Game NewGame(IEnumerable<Card> deck1 = null, IEnumerable<Card> deck2 = null)
-    {
-        var deck = Copies("CS2_168", 10).ToList();
-        var game = new Game(new GameConfig {
-            RandomSeed = 1, StartPlayer = 1, Shuffle = false, SkipMulligan = true, Logging = false,
-            FormatType = FormatType.FT_WILD, WildLeague = true,
-            Player1HeroClass = CardClass.PRIEST, Player2HeroClass = CardClass.PRIEST,
-            Player1Deck = (deck1 ?? deck).ToList(), Player2Deck = (deck2 ?? deck).ToList() });
-        game.StartGame();
-        return game;
-    }
-
-    private static IEnumerable<Card> DeckOf(params string[] idsTopDown) => idsTopDown.Select(Cards.FromId);
-
-    private static Minion Summon(Controller owner, string id) => LeagueCardsProof.Summon(owner, id);
-
-    private static void SetHand(Game game, Controller player, params string[] ids) => LeagueCardsProof.SetHand(game, player, ids);
-
-    // 牌库只剩 idsTopDown（第一张在牌库顶）：原来的牌挪到搁置区，再从下往上放进去。
-    private static void DeckOfOnly(Controller player, params string[] idsTopDown)
-    {
-        foreach (var card in player.DeckZone.ToArray())
-            player.SetasideZone.Add(player.DeckZone.Remove(card));
-        for (int i = idsTopDown.Length - 1; i >= 0; i--)
-            Entity.FromCard(player, Cards.FromId(idsTopDown[i]), new EntityData { [GameTag.ZONE] = (int)Zone.DECK }, player.DeckZone);
-    }
-
-    // 从 player 的手里打出 id；target 是目标实体的编号，-1 表示无目标。法力顶满（照 LeagueCardsProof.Play）。
-    private static void Play(Controller player, string id, int target = -1)
-    {
-        var source = player.HandZone.First(c => c.Card.Id == id);
-        player.BaseMana = 10; player.UsedMana = 0; player.TemporaryMana = 0;
-        var task = player.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD
-            && t.Source?.Id == source.Id && (target < 0 ? t.Target == null : t.Target?.Id == target));
-        Check(task != null, "legal play missing: " + id);
-        Check(player.Game.Process(task), "legal play rejected: " + id);
-    }
+    private static Game NewGame(IEnumerable<Card> deck1 = null, IEnumerable<Card> deck2 = null) =>
+        ProofScaffold.NewGame(CardClass.PRIEST, null, deck1, deck2);
 
     // 从 player 的手里打出「指定的那张实体」（手里可能有同名的两张：复制测试里必须打复制的那张）。
     private static void PlayCopy(Controller player, IPlayable source)
@@ -228,7 +182,7 @@ internal static class LeaguePriest2Proof
         var opponent = game.Player2;
         SetHand(game, player, "REV_253");
         SetHand(game, opponent, "CS2_186");
-        DeckOfOnly(opponent, "CS2_172", "CS2_120");
+        DeckOfOnlyTopDown(opponent, "CS2_172", "CS2_120");
         Play(player, "REV_253");
         var offers = Offers(player);
         Check(player.Choice != null && offers.Length == 3
@@ -479,36 +433,10 @@ internal static class LeaguePriest2Proof
             Check(deck.Cards.Count == 30 && deck.Cards.All(card => card.Implemented),
                 $"the deck list {deck.Id} holds 30 cards, each with a behaviour: {deck.Cards.Count} cards");
 
-        var played = new Dictionary<string, int>();
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        int[] outcome = new int[3];   // 下标是赢家（1、2），平局记在 0
-        for (int seed = 1; seed <= SmokeSeeds; seed++)
-        {
-            var spec = new GameSpec(all, copies, Seed: seed, FirstPlayer: seed % 2 == 1 ? 1 : 2);
-            var result = Runner.Play(spec, Policies.Create("greedy", seed * 2), Policies.Create("greedy", seed * 2 + 1),
-                (game, task, step) =>
-                {
-                    if (task.PlayerTaskType == PlayerTaskType.PLAY_CARD)
-                        played[task.Source.Card.Id] = played.GetValueOrDefault(task.Source.Card.Id) + 1;
-                },
-                check: true);
-            Check(result.Finished, $"greedy smoke game, seed {seed} did not finish: {result.Error}");
-            Check(result.Tied || result.Winner == 1 || result.Winner == 2, $"greedy smoke game, seed {seed} finished without a result: {result.Error}");
-            outcome[result.Winner]++;
-        }
-        clock.Stop();
-        Console.WriteLine($"  {SmokeSeeds} smoke games (all cards vs the copy half) in {clock.Elapsed.TotalSeconds:F1} s:"
-            + $" player 1 won {outcome[1]}, player 2 won {outcome[2]}, tied {outcome[0]}");
-        var never = BatchCards.Where(id => !played.ContainsKey(id)).ToList();
-        Check(never.Count == 0, $"never played in {SmokeSeeds} smoke games: {string.Join(", ", never)}");
-        Console.WriteLine($"  every card of the batch was played; the least played one was played {BatchCards.Min(id => played[id])} times");
+        GreedySmokePair(all, copies, SmokeSeeds, "all cards vs the copy half", BatchCards);
     }
 
     // 用引擎自带的 DeckSerializer 拼一副牌表字符串（和游戏里复制出来的一样），再照模拟器的入口读回 DeckList。
-    private static LeagueSim.DeckList SmokeDeck(string id, params (string Card, int Count)[] cards)
-    {
-        var deck = new Deck { HeroDbfId = Cards.FromId("HERO_09").AssetId, Format = FormatType.FT_WILD };
-        foreach (var (card, count) in cards) deck.CardDbfIds[Cards.FromId(card).AssetId] = count;
-        return LeagueSim.DeckList.FromCode(DeckSerializer.Serialize(deck, false), id, id);
-    }
+    private static LeagueSim.DeckList SmokeDeck(string id, params (string Card, int Count)[] cards) =>
+        ProofScaffold.SmokeDeck("HERO_09", id, cards);
 }

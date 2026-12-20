@@ -11,6 +11,7 @@ using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.PlayerTasks;
 using SabberStoneCore.Tasks.SimpleTasks;
+using static ProofScaffold;
 
 // 萨满（第 3 批）28 张卡的行为（清单 batch-17）。登记在 Sets/League/LeagueCards.cs。
 // 对局里双方都是萨满英雄（英雄技能：图腾召唤，费用 2）。测试牌都取自基础卡表：
@@ -32,8 +33,6 @@ internal static class LeagueShamanProof
     };
 
     private const int SmokeSeeds = 16;   // 冒烟局的局数：种子 1..SmokeSeeds，先手轮流
-
-    private static void Check(bool value, string message) => Proof.Check(value, message);
 
     [GroupProof("league-shaman")]
     internal static void Run()
@@ -91,55 +90,10 @@ internal static class LeagueShamanProof
 
     // ---- 帮助函数 ----
 
-    private static IEnumerable<Card> Copies(string id, int count) => Enumerable.Repeat(Cards.FromId(id), count);
-
-    private static string[] HandIds(Controller player) => player.HandZone.Select(c => c.Card.Id).ToArray();
-
-    private static IPlayable InHand(Controller player, string id) => player.HandZone.First(c => c.Card.Id == id);
-
-    private static int CountIn(Controller player, string id, bool deck = false) => deck
-        ? player.DeckZone.Count(c => c.Card.Id == id)
-        : player.HandZone.Count(c => c.Card.Id == id);
-
     // 这一批的对局：固定种子、不洗牌、狂野联赛、跳过换牌，开到一号玩家第一回合的行动阶段；双方都是萨满英雄。
     // 牌表默认各是 10 张 CS2_168。
-    private static Game NewGame(IEnumerable<Card> deck1 = null, IEnumerable<Card> deck2 = null)
-    {
-        var deck = Copies("CS2_168", 10).ToList();
-        var game = new Game(new GameConfig {
-            RandomSeed = 1, StartPlayer = 1, Shuffle = false, SkipMulligan = true, Logging = false,
-            FormatType = FormatType.FT_WILD, WildLeague = true,
-            Player1HeroClass = CardClass.SHAMAN, Player2HeroClass = CardClass.SHAMAN,
-            Player1Deck = (deck1 ?? deck).ToList(), Player2Deck = (deck2 ?? deck).ToList() });
-        game.StartGame();
-        return game;
-    }
-
-    private static IEnumerable<Card> DeckOf(params string[] idsTopDown) => idsTopDown.Select(Cards.FromId);
-
-    private static Minion Summon(Controller owner, string id) => LeagueCardsProof.Summon(owner, id);
-
-    private static void SetHand(Game game, Controller player, params string[] ids) => LeagueCardsProof.SetHand(game, player, ids);
-
-    // 牌库只剩 idsTopDown（第一张在牌库顶）：原来的牌挪到搁置区，再从下往上放进去。
-    private static void DeckOfOnly(Controller player, params string[] idsTopDown)
-    {
-        foreach (var card in player.DeckZone.ToArray())
-            player.SetasideZone.Add(player.DeckZone.Remove(card));
-        for (int i = idsTopDown.Length - 1; i >= 0; i--)
-            Entity.FromCard(player, Cards.FromId(idsTopDown[i]), new EntityData { [GameTag.ZONE] = (int)Zone.DECK }, player.DeckZone);
-    }
-
-    // 从 player 的手里打出 id；target 是目标实体的编号，-1 表示无目标。法力顶满（照 LeagueCardsProof.Play）。
-    private static void Play(Controller player, string id, int target = -1)
-    {
-        var source = player.HandZone.First(c => c.Card.Id == id);
-        player.BaseMana = 10; player.UsedMana = 0; player.TemporaryMana = 0;
-        var task = player.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD
-            && t.Source?.Id == source.Id && (target < 0 ? t.Target == null : t.Target?.Id == target));
-        Check(task != null, "legal play missing: " + id);
-        Check(player.Game.Process(task), "legal play rejected: " + id);
-    }
+    private static Game NewGame(IEnumerable<Card> deck1 = null, IEnumerable<Card> deck2 = null) =>
+        ProofScaffold.NewGame(CardClass.SHAMAN, null, deck1, deck2);
 
     // 回答挂起的选择：选项就是选项实体自己的编号（发现的选项是搁置区里的展示实体，选择的选项是原实体），
     // 一律走引擎的 TryAnswer（模拟器的 Runner.Act 也是这条路）。
@@ -183,7 +137,7 @@ internal static class LeagueShamanProof
         var opponent = game.Player2;
         var enemy = Summon(opponent, "CS2_172");          // 3/2：三杯正好打死
         SetHand(game, player, "VAC_323", "CS2_168");
-        DeckOfOnly(player, "CS2_168");
+        DeckOfOnlyTopDown(player, "CS2_168");
         Play(player, "VAC_323");
         Check(enemy.Damage == 1 && opponent.Hero.Health == opponent.Hero.BaseHealth - 1,
             "Malted Magma dealt 1 to every enemy (minion and hero)");
@@ -233,7 +187,7 @@ internal static class LeagueShamanProof
         var player = game.Player1;
         var minion = Summon(game.Player2, "CS2_120");
         SetHand(game, player, "NX2_009", "CS2_168");
-        DeckOfOnly(player, "CS2_168");
+        DeckOfOnlyTopDown(player, "CS2_168");
         Play(player, "NX2_009", minion.Id);
         Check(minion[GameTag.FROZEN] == 1, "Cold Storage froze the minion");
         Check(CountIn(player, "CS2_120") == 1, "a copy of the frozen minion was added to hand");
@@ -290,7 +244,7 @@ internal static class LeagueShamanProof
         var game = NewGame();
         var player = game.Player1;
         SetHand(game, player, "EX1_015", "DED_509", "CS2_168");
-        DeckOfOnly(player, "CS2_168", "CS2_120");
+        DeckOfOnlyTopDown(player, "CS2_168", "CS2_120");
         Play(player, "EX1_015");
         Check(CountIn(player, "CS2_168") == 2, "Novice Engineer's battlecry drew a card (hand's copy plus the drawn one)");
         Play(player, "DED_509");
@@ -304,7 +258,7 @@ internal static class LeagueShamanProof
         var game = NewGame();
         var player = game.Player1;
         SetHand(game, player, "SW_115", "EX1_015", "EX1_015", "CS2_168");
-        DeckOfOnly(player, "CS2_168", "CS2_120", "CS2_179", "CS2_182");
+        DeckOfOnlyTopDown(player, "CS2_168", "CS2_120", "CS2_179", "CS2_182");
         Play(player, "SW_115");
         Check(player.DeckZone.Count == 4, "playing Bolner (no battlecry) repeats nothing");
         Play(player, "EX1_015");
@@ -319,12 +273,12 @@ internal static class LeagueShamanProof
         var game = NewGame();
         var player = game.Player1;
         SetHand(game, player, "WC_005", "CS2_168");
-        DeckOfOnly(player, "CS2_029", "CS2_033");     // 火球（火焰）在上：只抽法术
+        DeckOfOnlyTopDown(player, "CS2_029", "CS2_033");     // 火球（火焰）在上：只抽法术
         Play(player, "WC_005");
         Check(CountIn(player, "CS2_029") == 1 && CountIn(player, "CS2_033") == 0,
             "a non-Nature spell drew no Elemental");
         SetHand(game, player, "WC_005", "CS2_168");
-        DeckOfOnly(player, "EX1_259", "CS2_033");     // 闪电风暴（自然）在上：再抽元素
+        DeckOfOnlyTopDown(player, "EX1_259", "CS2_033");     // 闪电风暴（自然）在上：再抽元素
         Play(player, "WC_005");
         Check(CountIn(player, "EX1_259") == 1 && CountIn(player, "CS2_033") == 1,
             "a Nature spell also drew the Elemental");
@@ -337,7 +291,7 @@ internal static class LeagueShamanProof
         var player = game.Player1;
         var board = Summon(player, "EX1_015");
         SetHand(game, player, "WORK_013", "EX1_015", "CS2_172");
-        DeckOfOnly(player, "EX1_015");
+        DeckOfOnlyTopDown(player, "EX1_015");
         Play(player, "WORK_013");
         Check(InHand(player, "EX1_015")[GameTag.ATK] == 2 && InHand(player, "EX1_015")[GameTag.HEALTH] == 2,
             "the Battlecry minion in hand got +1/+1");
@@ -385,7 +339,7 @@ internal static class LeagueShamanProof
         var game = NewGame();
         var player = game.Player1;
         SetHand(game, player, "WON_090", "CS2_168");   // 手上不放过载牌，抽的那张只来自牌库
-        DeckOfOnly(player, "WW_382");
+        DeckOfOnlyTopDown(player, "WW_382");
         Play(player, "WON_090");
         Check(CountIn(player, "WW_382") == 1, "Pebbly Page drew the Overload card from the deck");
         Play(player, "WW_382");
@@ -403,7 +357,7 @@ internal static class LeagueShamanProof
         var player = game.Player1;
         var minion = Summon(game.Player2, "CS2_172");
         SetHand(game, player, "AV_266");
-        DeckOfOnly(player, "CS2_168");
+        DeckOfOnlyTopDown(player, "CS2_168");
         Play(player, "AV_266", minion.Id);
         Check(minion[GameTag.FROZEN] == 1, "Windchill froze the minion");
         Check(CountIn(player, "CS2_168") == 1, "Windchill drew a card");
@@ -436,7 +390,7 @@ internal static class LeagueShamanProof
         var game = NewGame();
         var player = game.Player1;
         SetHand(game, player, "GDB_451", "CS2_168");
-        DeckOfOnly(player, "CS2_023", "CS2_029");
+        DeckOfOnlyTopDown(player, "CS2_023", "CS2_029");
         Play(player, "GDB_451");
         var offers = Offers(player);
         Check(player.Choice != null && offers.Length == 2 && offers.All(p => p.Card.Type == CardType.SPELL),
@@ -457,7 +411,7 @@ internal static class LeagueShamanProof
         var game = NewGame();
         var player = game.Player1;
         SetHand(game, player, "SW_025", "EX1_015", "CS2_168");
-        DeckOfOnly(player, "CS2_168");
+        DeckOfOnlyTopDown(player, "CS2_168");
         Play(player, "SW_025");
         Check(InHand(player, "EX1_015").Cost == 2, "the Battlecry minion starts at its printed cost");
         HeroAttack(player, game.Player2.Hero);
@@ -470,7 +424,7 @@ internal static class LeagueShamanProof
         var game = NewGame();
         var player = game.Player1;
         SetHand(game, player, "TOY_507", "CS2_168");
-        DeckOfOnly(player, "EX1_015", "CS2_168");
+        DeckOfOnlyTopDown(player, "EX1_015", "CS2_168");
         Play(player, "TOY_507");
         var location = player.BoardZone.GetLocations().Single(l => l.Card.Id == "TOY_507");
         Check(game.Process(new ActivateLocationTask(player, location)), "activating the location is accepted");
@@ -485,7 +439,7 @@ internal static class LeagueShamanProof
         var player = game.Player1;
         var minion = Summon(game.Player2, "CS2_168");    // 2/1
         SetHand(game, player, "TSC_637", "CS2_168");
-        DeckOfOnly(player, "CS2_168", "CS2_120", "CS2_179");
+        DeckOfOnlyTopDown(player, "CS2_168", "CS2_120", "CS2_179");
         Play(player, "TSC_637", minion.Id);
         Check(minion.Damage == 2, "Scalding Geyser dealt 2 to the minion");
         var offers = Offers(player);
@@ -556,7 +510,7 @@ internal static class LeagueShamanProof
         var player = game.Player1;
         var opponent = game.Player2;
         SetHand(game, player, "ETC_813", "WW_382", "CS2_029", "CS2_023");
-        DeckOfOnly(player, "CS2_168");
+        DeckOfOnlyTopDown(player, "CS2_168");
         Play(player, "ETC_813");                        // 装备 3/2 武器
         Play(player, "WW_382");                         // 装备期间过载 2
         Check(player.OverloadOwed == 2, "the overload while equipped was owed");
@@ -604,7 +558,7 @@ internal static class LeagueShamanProof
         var game = NewGame();
         var player = game.Player1;
         SetHand(game, player, "SW_095", "CS2_168");
-        DeckOfOnly(player, "CS2_168", "TOY_500");    // 顶上先是一张非过载牌
+        DeckOfOnlyTopDown(player, "CS2_168", "TOY_500");    // 顶上先是一张非过载牌
         Play(player, "SW_095");
         Check(CountIn(player, "TOY_500") == 1,
             "Investment Opportunity drew the Overload card past the non-Overload one on top of it");
@@ -617,7 +571,7 @@ internal static class LeagueShamanProof
         var player = game.Player1;
         var board = Summon(player, "CS2_172");
         SetHand(game, player, "TOY_877", "CS2_172", "CS2_120");
-        DeckOfOnly(player, "CS2_172");
+        DeckOfOnlyTopDown(player, "CS2_172");
         Play(player, "TOY_877");
         Check(InHand(player, "CS2_172")[GameTag.ATK] == 5 && InHand(player, "CS2_172")[GameTag.HEALTH] == 5,
             "the minion in hand got +2/+3 (3/2 to 5/5)");
@@ -657,36 +611,10 @@ internal static class LeagueShamanProof
             Check(deck.Cards.Count == 30 && deck.Cards.All(card => card.Implemented),
                 $"the deck list {deck.Id} holds 30 cards, each with a behaviour: {deck.Cards.Count} cards");
 
-        var played = new Dictionary<string, int>();
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        int[] outcome = new int[3];   // 下标是赢家（1、2），平局记在 0
-        for (int seed = 1; seed <= SmokeSeeds; seed++)
-        {
-            var spec = new GameSpec(all, all, Seed: seed, FirstPlayer: seed % 2 == 1 ? 1 : 2);
-            var result = Runner.Play(spec, Policies.Create("greedy", seed * 2), Policies.Create("greedy", seed * 2 + 1),
-                (game, task, step) =>
-                {
-                    if (task.PlayerTaskType == PlayerTaskType.PLAY_CARD)
-                        played[task.Source.Card.Id] = played.GetValueOrDefault(task.Source.Card.Id) + 1;
-                },
-                check: true);
-            Check(result.Finished, $"greedy smoke game, seed {seed} did not finish: {result.Error}");
-            Check(result.Tied || result.Winner == 1 || result.Winner == 2, $"greedy smoke game, seed {seed} finished without a result: {result.Error}");
-            outcome[result.Winner]++;
-        }
-        clock.Stop();
-        Console.WriteLine($"  {SmokeSeeds} smoke games (batch deck mirror) in {clock.Elapsed.TotalSeconds:F1} s:"
-            + $" player 1 won {outcome[1]}, player 2 won {outcome[2]}, tied {outcome[0]}");
-        var never = BatchCards.Where(id => !played.ContainsKey(id)).ToList();
-        Check(never.Count == 0, $"never played in {SmokeSeeds} smoke games: {string.Join(", ", never)}");
-        Console.WriteLine($"  every card of the batch was played; the least played one was played {BatchCards.Min(id => played[id])} times");
+        GreedySmokePair(all, all, SmokeSeeds, "batch deck mirror", BatchCards);
     }
 
     // 用引擎自带的 DeckSerializer 拼一副牌表字符串（和游戏里复制出来的一样），再照模拟器的入口读回 DeckList。
-    private static LeagueSim.DeckList SmokeDeck(string id, params (string Card, int Count)[] cards)
-    {
-        var deck = new Deck { HeroDbfId = Cards.FromId("HERO_02").AssetId, Format = FormatType.FT_WILD };
-        foreach (var (card, count) in cards) deck.CardDbfIds[Cards.FromId(card).AssetId] = count;
-        return LeagueSim.DeckList.FromCode(DeckSerializer.Serialize(deck, false), id, id);
-    }
+    private static LeagueSim.DeckList SmokeDeck(string id, params (string Card, int Count)[] cards) =>
+        ProofScaffold.SmokeDeck("HERO_02", id, cards);
 }
