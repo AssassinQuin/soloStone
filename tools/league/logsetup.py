@@ -24,12 +24,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CONF = Path(__file__).resolve().parent / "logging.conf"
 
-DOMAINS = ("container", "replay", "train", "gauge")
+
 
 
 def _conf() -> dict[str, str]:
     """logging.conf 的 KEY=VALUE（# 开头的行跳过）。文件不存在时给默认值。"""
-    values = {"SOLOSTONE_LOGS_DIR": "private/logs", "SOLOSTONE_LOG_DAYS": "14"}
+    values = {"SOLOSTONE_LOGS_DIR": "private/logs", "SOLOSTONE_LOG_DAYS": "14",
+              "SOLOSTONE_LOG_DOMAINS": "container,replay,train,gauge"}
     try:
         for line in CONF.read_text(encoding="utf-8").splitlines():
             line = line.strip()
@@ -41,6 +42,12 @@ def _conf() -> dict[str, str]:
         pass
     return values
 
+def domains() -> tuple[str, ...]:
+    """日志域：配置文件的 SOLOSTONE_LOG_DOMAINS（不硬编码）。"""
+    return tuple(d.strip() for d in _conf()["SOLOSTONE_LOG_DOMAINS"].split(",") if d.strip())
+
+
+DOMAINS = domains()
 
 def log_root() -> Path:
     """统一日志根：环境变量优先，conf 兜底。"""

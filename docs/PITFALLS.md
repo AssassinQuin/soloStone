@@ -971,12 +971,18 @@ these kinds.
   (about 61 minutes) hit it twice before the cause was found. *Rule:* a call expected to run past 25 minutes gets
   `CONTAINER_TIMEOUT=<seconds>` on the call, and its output streams to a file without a `tail` pipe so partial
   output survives.
-- **Proofs can run a stale engine dll (2026-12-19).** MSBuild's up-to-date check can pass on a project whose
+- **Proofs can run a stale engine dll (2026-12-19, FIXED 2026-12-20).** MSBuild's up-to-date check can pass on a project whose
   sources just changed when earlier failed builds left same-second timestamps in `obj/`, so a proof runs against the
   previous binary — the session burned five fix rounds "fixing" a loader that was already correct, because every run
-  kept the same failure. *Rule:* when a fix that cannot possibly miss still fails identically, delete the project's
-  `obj/` and `bin/` before the next run (one container call: `rm -rf <project>/obj <project>/bin && dotnet run …`),
-  and only then conclude the code is wrong. The same applies to a debug `Console.WriteLine` that never prints.
+  kept the same failure. The root of the whole class (the owner asked for the general fix on 2026-12-20): bind mounts
+  and tar round-trips carry untrustworthy mtimes (documented Docker limitation) and MSBuild's incremental check keys on
+  timestamps. **The fix: `tools/league/build_gate.sh` — every `container.sh` and `resident.sh exec/detach` call now
+  runs it first.** Each project's `obj/.solo-sourcehash` holds a content hash of its `.cs`/`.csproj` sources; the gate
+  recomputes and, on mismatch, rebuilds with `--no-incremental` (a full rebuild, but only when content actually
+  changed). Fresh calls pay ~2 s of hashing; staleness can no longer execute. `SOLOSTONE_NO_GATE=1` skips it, and
+  raw `docker exec` calls bypass it — chain `bash tools/league/build_gate.sh` yourself in those. *Rule:* when a run
+  shows the same failure after a verified fix, suspect the gate was bypassed first; `rm -rf obj bin` remains the
+  sledgehammer. The same applies to a debug `Console.WriteLine` that never prints.
 - The full league proof suite takes about 23 seconds when the lock is free. While iterating, name one proof:
   `dotnet run -c Release --project tests/league/LeagueProof.csproj -- --<name>-only`.
 - Python runs as `python -I -B`. Printing Chinese in this console raises `UnicodeEncodeError` unless the script calls
@@ -1513,6 +1519,18 @@ under `private/replay-store` is local and never committed.
 - **牌库顶脚本会把自己的替身池用干：一局回退 +N 先数替身账。** 重演器给「牌库顶是记录点名的牌」补替身（`DeckScripting` 的 filler）；前面步的采纳/重排一变，后面要的替身数量跟着变——round10 里 12_10_50_39-10 净 +2 就是两条 `cannot script: no filler left in p1's deck for DMF_060/DRG_315`（2026-12-20）。*Rule:* 看见 `no filler left` 别去查那张卡，数这一局已经吃掉多少替身、哪一步的新采纳多吃了一份；替身池的账对不上是上游位移的症状，不是牌的问题。
 
 - **盯长跑的 watcher 必须在容器没了时也退。** until 循环里 `docker exec <容器> test -f <标记>` 探完成：容器一停 `docker exec` 永远失败，条件永远不满足，循环空转（2026-12-20 泄漏了一个 30 秒一圈的 spinner 到容器停后还在跑）。*Rule:* 探测命令失败就 break（`|| break`），或者先探容器在不在。已固化：`tools/league/wait_job.sh`（探测 0=完成/1=未完/≥2=探针坏即退、`--alive` 探活、`--max-wait` 兜底、`--log` 收尾 tail）——长跑守候用它，别再手写 until 循环。
+
+- **proof 场景从手里连打随从必须数战场格（上限 7）**：第 8 张起 `Options` 直接不给这张牌（GetPlayCardTasks 对满场 `return`，报「legal play missing」、目标列表为空——2026-12-20，ULD_291 的九连弓箭手）。*Rule:* 连打随从的场景先算格子，必要时用 `MechanicProof.Damage` 清场腾位。
+
+- **伤害事件量自 2026-12-20 起 = 掉血＋掉甲**（Character.TakeDamage 把 `EventNumber` 写成 dealt——wiki Armor 页「护甲吸收也算受到伤害」同口径，2026-12-20 引擎修正）。卡实现读 `EventNumber` 时不要再自己折甲（CFM_756 阿尔玛斯军械匠同文同修）。
+
+- **`SetHand` 补牌在任务流外，费用/Restless 光环断言前要自己过一次 `game.AuraUpdate()`。** 任务流外的补牌不发生结算，Restless 税光环（REV_378）在补牌后还没扫上手牌——断言读价 6 而非 7（2026-12-20）。真实抽牌路径的结算本就自带冲刷，只有 proof 的补牌要手动过一次。
+
+- **装备中的英雄技能，其 HERO_POWER 任务不带 Source。** `Controller.Options` 对装备中的技能生成任务时 `heroPowerId=0`、任务 `Source` 按设计为 null——proof 按 Source 匹配找任务会拿到 null、`Process(null)` 在 ProcessCore NRE（2026-12-20，ULD_291）。*Rule:* 按任务类型从 `Options()` 取（执行的就是 `Hero.HeroPower`），先断言任务存在。
+
+- **原子任务链里连开多次玩家选择开不出来。** `StateTaskList.Chain` 把几段一口气跑完：第二段的 `CreateChoice` 被「已有未决选择」挡下**静默返回 false**（2026-12-20，规划狂人 VAC_444 的三连选）。*Rule:* 战吼里要多轮选择，只开第一次，后续用 `Choice.AppendNext` 排进当前回答的收尾（Kazakus 配方同一条路：ChoicePick 先跑 AfterChooseTask 再 TryPopNextChoice），新选择的 AfterChooseTask 接回自己的 Deliver。
+
+- **老式任务退场不许走 `SecretZone.Remove`。** 没有 QuestDefinition 行的任务（手工任务）只住在 `SecretZone.Quest` 槽、不进 LimitedZone 基础数组；`Remove(quest)` 按旧 ZonePosition 压实数组找不到就 `entities[_count]` 下标 -1 抛越界（2026-12-20，腐化水源 ULD_291）。*Rule:* 照 `QuestProgressTask` 的官方收尾——置 REVEALED、`Quest = null`、任务实体进墓地。现代任务线（登记过 QuestDefinition）住在 `SecretZone.ModernQuests`，proof 读槽别读错（SW_031 首稿红在错槽上）。
 
 - **批量扫日志只许扫统一根。** `private/` 下历史逐局 trace 攒了 4.9 万个文件（boarlock-run/exact-run/train-run 的 `*-trace`，2026-12-20 清掉），`find /src/private -name '*.log'` 一遍要分钟级——console 尾随循环第一版扫全树，9 秒窗口全耗在种子上、一行没出。*Rule:* 统一日志根是 `private/logs/`（logging.conf/logsetup.py 唯一定义），任何扫描、尾随、清理只对着这个根；新的长跑日志也只写进这个根。
 
