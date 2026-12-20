@@ -477,10 +477,11 @@ these kinds.
 - **An objective's tick draws into its owner's hand (2026-12-13).** Famine (`BE_090t1`, the sample objective) draws five cards for its
   owner on each tick, and the turn's own draw comes after the choice, so a hand count taken before the turn starts is wrong by five.
   *Rule:* capture the count while the choice is pending and compare after the answer. Check: `turn-start-choice`.
-- **Engine code names card ids (measured 2026-12-13).** Outside the card definitions the engine names a card id 1456 times on 1181
-  lines (256 of them `==` or `case` branches). *Rule:* a card tells the engine what it is through a declaration in its own file; the
-  `engine-ids` proof holds the count at 1456, a new site fails it, and a cleanup lowers the number in the proof and says so in the
-  commit. The classification and the order of work are in the tracker's G list. Check: `engine-ids`.
+- **Engine code names card ids (measured 2026-12-13, 1456; baseline 1402 on 2026-12-20).** Outside the card definitions the
+  engine names a card id 1456 times on 1181 lines (256 of them `==` or `case` branches). *Rule:* a card tells the engine what
+  it is through a declaration in its own file; the `engine-ids` proof holds the count at 1402, a new site fails it, and a
+  cleanup lowers the number in the proof and says so in the commit. The classification and the order of work are in the
+  tracker's G list. Check: `engine-ids`.
 
 - **A card taken out of the setaside zone is removed by the taker (2026-12-13).** `Generic.AddHandPhase(controller, card)` adds a card
   to the hand and leaves it listed in the setaside zone: the engine's `Add` and `MoveTo` never detach a card from its old zone. Marin the
@@ -968,8 +969,6 @@ these kinds.
   own numbers; the engine maps them. *Rule:* take numbers through the engine (`card.Rarity`, `card.Class`,
   `card[GameTag.ATK]`) or `python tools/league/carddb.py show <ID>`, and copy a card's Chinese text from `cards.zh.json`
   instead of paraphrasing it. Check: `card-TSC_908`.
-
-- Batch commits all touch `LeagueCards.cs`, `tokens.txt`, `wild.json`, `LeagueFactsProof.cs` and the tracker: union the
 
 ## Building and proving on this machine
 
