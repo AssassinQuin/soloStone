@@ -241,7 +241,10 @@ namespace SabberStoneCore.Config
 			void AddCard(int? dbfId = null, int count = 1)
 			{
 				dbfId = dbfId ?? (int)Read();
-				deck.CardDbfIds[dbfId.Value] = count;
+				// 牌表代码里同一张牌可能出现在多段（HSMonk 导出的单张区就出现过同一 dbfId 两次），按张数累加而不是覆盖；
+				// 覆盖会让 30 张的牌表少一张，DeckList 和构筑检查看到 29 张。
+				deck.CardDbfIds.TryGetValue(dbfId.Value, out int existing);
+				deck.CardDbfIds[dbfId.Value] = existing + count;
 			}
 
 			int numSingleCards = (int)Read();
