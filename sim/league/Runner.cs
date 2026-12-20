@@ -62,6 +62,7 @@ public static class Runner
             SkipMulligan = false, History = false, Logging = false
         });
         game.StartGame();
+        LeagueInvariants.Seats(game);
         return game;
     }
 

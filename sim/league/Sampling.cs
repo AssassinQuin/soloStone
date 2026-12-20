@@ -123,10 +123,10 @@ public sealed class SeatPolicies : IDisposable
                 (game, player, task, stats) => seats.Watch(number, game, player, task, stats),
                 // 座位号就是 Controller.PlayerId（1、2）；Controller.Id 是实体的号（2、3），别拿它当座位。
                 (game, player) => (Archetypes.IndexOf(seats.DeckArchetype(player.PlayerId)),
-                    Archetypes.IndexOf(seats.DeckArchetype(3 - player.PlayerId))),
+                    Archetypes.IndexOf(seats.DeckArchetype(LeagueInvariants.Other(player.PlayerId)))),
                 // 文件尾带两个座位的牌表号；抽中的合格决定往后模拟出标签（五格，sim/league/RolloutLabels.cs）。
-                // _decks 按座位存（下标 0、1）：对手座位是 2 - number，不是 3 - number（那是上面 PlayerId 的算法）。
-                decks: (game, player) => (DeckId(seats._decks[number - 1]), DeckId(seats._decks[2 - number])),
+                // _decks 按座位存（下标是座位号 - 1）：对手座位的下标是 Other(number) - 1（先换座位，再减 1 变成下标）。
+                decks: (game, player) => (DeckId(seats._decks[number - 1]), DeckId(seats._decks[LeagueInvariants.Other(number) - 1])),
                 rollout: options.Rollouts > 0 ? (game, player, decision) => seats.Rollout(number, game, player, decision) : null);
         }
         return seats;

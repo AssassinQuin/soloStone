@@ -117,7 +117,7 @@ for (int game = 1; game <= options.Games; game++)
         deck2 = DeckList.Resolve(meta, options.Opponent, seed, 2);
     }
     // 先手轮流来，内战才公平。
-    var spec = new GameSpec(deck1, deck2, seed, game % 2 == 1 ? options.First : 3 - options.First);
+    var spec = new GameSpec(deck1, deck2, seed, game % 2 == 1 ? options.First : LeagueInvariants.Other(options.First));
     if (options.RecordDir != null) spec = spec with { Shuffled = false };
     // 对局日志：建策略之前把这一局的日志指给座位（Seat 把每个决定包进去），打完落盘（记录模式的记录就是机器日志，不重复写）。
     GameLog log = options.RecordDir == null && options.LogDir != null
@@ -265,7 +265,7 @@ static int DumpModel(CommandLine options, string meta)
     for (int game = 1; game <= options.Games; game++)
     {
         int seed = options.Seed + game - 1;
-        Runner.Play(new GameSpec(deck1, deck2, seed, game % 2 == 1 ? options.First : 3 - options.First), neural,
+        Runner.Play(new GameSpec(deck1, deck2, seed, game % 2 == 1 ? options.First : LeagueInvariants.Other(options.First)), neural,
             Policies.Create(options.OpponentPolicy ?? options.Policy, seed * 7919 + 2, options.Settings), check: options.Check);
     }
     File.WriteAllLines(options.DumpModel, lines);

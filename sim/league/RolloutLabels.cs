@@ -24,7 +24,8 @@ public sealed class RolloutLabel
     public static RolloutOutcome Classify(int winner, int turnSeat, int mySeat)
     {
         if (winner == mySeat && turnSeat == mySeat) return RolloutOutcome.Finish;
-        if (winner == 3 - mySeat && turnSeat == 3 - mySeat) return RolloutOutcome.Threat;
+        int other = LeagueInvariants.Other(mySeat);
+        if (winner == other && turnSeat == other) return RolloutOutcome.Threat;
         return RolloutOutcome.Other;
     }
     public override string ToString() => $"{Finish}/{Threat}/{Other}/{Crash}/{Unfinished} of {K}";

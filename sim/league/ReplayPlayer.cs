@@ -1564,7 +1564,7 @@ public static class ReplayPlayer
         {
             var after = CompareState(trial, record.Steps[s].State, record.LocalPlayer, report, log);
             if (after.Count != 0) return null;
-            report?.Notes.Add($"step {s + 1}: p{3 - record.LocalPlayer} spent 1 mana on a trade before this step (a trade is a DECK_ACTION"
+            report?.Notes.Add($"step {s + 1}: p{LeagueInvariants.Other(record.LocalPlayer)} spent 1 mana on a trade before this step (a trade is a DECK_ACTION"
                 + " block in the log and leaves no step); replayed as a trade of an unrevealed card");
             diffs = after;
             return trial;
@@ -1582,7 +1582,7 @@ public static class ReplayPlayer
     private static Game BridgeHiddenTrade(Game game, ReplayRecord record, int s, List<string> diffs)
     {
         if (IsEngineRecord(record) || diffs.Count == 0) return null;
-        int opponent = 3 - record.LocalPlayer;
+        int opponent = LeagueInvariants.Other(record.LocalPlayer);
         string prefix = $"p{opponent}.mana_left engine ";
         foreach (string diff in diffs)
         {
@@ -1702,7 +1702,7 @@ public static class ReplayPlayer
     private static bool AdoptHiddenMana(Game game, ReplayRecord record, int s, List<string> diffs, ReplayReport report)
     {
         if (IsEngineRecord(record) || s <= 0 || diffs.Count == 0) return false;
-        int hidden = 3 - record.LocalPlayer;
+        int hidden = LeagueInvariants.Other(record.LocalPlayer);
         var state = record.Steps[s].State;
         var previous = record.Steps[s - 1].State;
         var want = state?.Player(hidden);
