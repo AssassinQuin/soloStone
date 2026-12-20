@@ -253,7 +253,8 @@ def stale(p: dict) -> list:
     """[{id, file, pinned, now}]: 文件里的指纹和卡牌定义里的对不上的, 或卡牌定义里根本没有这张卡的。"""
     now = fact_versions(p)
     return [{"id": cid, "file": path, "pinned": pinned, "now": now.get(cid, "")}
-            for cid, pins in sorted(read_pins(p["sets"]).items()) for path, pinned in pins if pinned != now.get(cid)]
+            for cid, pins in sorted(read_pins(p["sets"]).items()) for path, pinned in pins
+            if pinned != now.get(cid, "")]
 
 
 def bump(p: dict, ids: list) -> list:

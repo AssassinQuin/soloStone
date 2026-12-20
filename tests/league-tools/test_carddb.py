@@ -229,6 +229,14 @@ class PinTests(LeagueCase):
                          [("A_001", "000000000000", "abc"), ("A_002", "ffffffffffff", "")])
         self.assertEqual(fact_versions(p), {"A_001": "abc", "A_003": "abc"})
 
+    def test_a_base_row_card_with_no_version_and_no_definition_row_is_not_stale(self):
+        root = self.tmp_path / "repo-base"
+        sets = carddb.paths(root)["sets"]
+        sets.mkdir(parents=True)
+        (sets / "A_004.cs").write_text('[LeagueCard("A_004", 7)]\n', encoding="utf-8")
+        facts(carddb.paths(root)["facts"][0], [{"id": "A_001", "fp": "abc"}])
+        self.assertEqual(stale(carddb.paths(root)), [])
+
     def test_bump_rewrites_only_the_named_cards(self):
         p = carddb.paths(self._root())
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:

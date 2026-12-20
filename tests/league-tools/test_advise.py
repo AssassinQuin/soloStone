@@ -178,7 +178,8 @@ class RecordTest(unittest.TestCase):
         self.assertNotIn("\\", line)                       # 容器里只认正斜杠
 
     def test_src_slot_falls_back_outside_the_repo(self):
-        self.assertEqual(advise._slot(Path("C:/elsewhere/r.json"), "/src"), str(Path("C:/elsewhere/r.json")))
+        outside = advise.ROOT.parent / "elsewhere-r.json"
+        self.assertEqual(advise._slot(outside, "/src"), str(outside))
 
 
 if __name__ == "__main__":
