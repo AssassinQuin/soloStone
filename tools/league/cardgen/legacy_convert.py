@@ -171,10 +171,17 @@ def main() -> int:
                     + _reindent(method_block.strip("\n")) + "\n"
                     + helpers
                     + "    }\n")
-            usings = [l for l in bodies[path].splitlines()[:10] if l.startswith("using ")]
-            ns = next((l for l in bodies[path].splitlines() if l.startswith("namespace ")),
-                      "namespace SabberStoneCore.CardSets.Client.Sets.League")
-            new_files[league / f"{cid}.cs"] = "\n".join(usings) + "\n\n" + ns + "\n{\n" + body + "}\n"
+            # usings 取源文件完整的头部 using 块（不止前 10 行）；命名空间一律 Sets.League——
+            # LeagueCardAttribute 只在这个命名空间里，照抄源命名空间（CORE 等）会让它解析不到。
+            usings = []
+            for l in bodies[path].splitlines():
+                if l.startswith("using "):
+                    usings.append(l)
+                elif usings:
+                    break
+            new_files[league / f"{cid}.cs"] = ("\n".join(usings) + "\n\n"
+                                               + "namespace SabberStoneCore.CardSets.Client.Sets.League"
+                                               + "\n{\n" + body + "}\n")
             edits.setdefault(path, []).append((cs + m.start("head"), cs + main_close))
             for name, (s, e) in picked_m.items():
                 if name != method:
