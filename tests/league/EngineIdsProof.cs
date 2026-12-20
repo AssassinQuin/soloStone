@@ -15,7 +15,9 @@ internal static class EngineIdsProof
     // 同一夜（类 D、E、C 那一批）又少了三处，都在 Actions（630 → 627），所以是 1452（1177 行）：伤害上限改成了卡侧的声明
     // （Actions/DamageCapRules.cs），CombatRules 里写死的活化铠甲和博尔夫·碎盾两处删掉；宝库闯入者「发现之后」的触发改由
     // 卡自己的文件声明，DiscoverRealRules 里扫全场找它的那一处删掉。
-    private const int Baseline = 1452;
+    // 2026-12-20 的清理又少了 50 处（Actions 9、Loader 40、Model 1；627→618、482→442、147→146），
+    // 总数 1402（1152 行）：按实测把基线降到这里。
+    private const int Baseline = 1402;
 
     // 双引号里的卡牌 ID：SW_075、LOOT_017、CORE_LOE_011、GAME_005，带衍生牌和附魔的后缀（SW_075t、WW_0700p4e1、FP1_030e）。
     private static readonly Regex IdLiteral = new Regex(
@@ -47,10 +49,10 @@ internal static class EngineIdsProof
                 lines.Add($"{relative.Substring("engine/SabberStoneCore/src/".Length)}:{number} x{count}");
             }
         }
-        Console.WriteLine($"engine code names a card id {total} times on {lines.Count} lines outside the card definitions; the baseline of 2026-12-13 is {Baseline}"
+        Console.WriteLine($"engine code names a card id {total} times on {lines.Count} lines outside the card definitions; the baseline of 2026-12-20 is {Baseline}"
             + (byDirectory.Count == 0 ? "" : ": " + string.Join(", ", byDirectory.Select(pair => pair.Key + " " + pair.Value))));
         Proof.Check(lines.Count > 0, "the engine's sources were found under " + root);
-        Proof.Check(total <= Baseline, total - Baseline + " more card ids are named in engine code than on 2026-12-13. A card tells the engine what it is " +
+        Proof.Check(total <= Baseline, total - Baseline + " more card ids are named in engine code than the baseline. A card tells the engine what it is " +
             "through a declaration in its own file; the engine does not learn its id. The directories above show where to look; " +
             "a count that went down is good news: lower the baseline here and say so in the commit.");
     }

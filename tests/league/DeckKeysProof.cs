@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using LeagueSim;
 using SabberStoneCore.Actions;
+using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 
 // 池里牌表的隐形不变值（优化计划 2026-12-19，Task 5、10；设计 docs/superpowers/specs/2026-12-19-optimization-slimming-invariants-design.md
@@ -28,6 +29,7 @@ internal static class DeckKeysProof
     {
         KeysAreUnique();
         EveryCodedListIsValid();
+        TruncatedCodesThrow();
         Console.WriteLine("PASS league deck keys: every deck list in the pool has a unique 12-hex key;"
             + " every coded deck list passes DeckbuildingRules.Validate and its deck-size and copy limits");
     }
@@ -106,5 +108,40 @@ internal static class DeckKeysProof
             .GroupBy(deck => deck.Cards.Count).OrderBy(group => group.Key)
             .Select(group => $"{group.Key} cards x{group.Count()}"));
         Console.WriteLine($"  deck validity: {checkedCount} coded deck lists pass Validate; sizes: {sizes}");
+    }
+
+    // 截断的牌表代码必须抛 ArgumentException：否则边界检查放过读取尾部的空切片，残缺牌表会被静默解出来。
+    // 合法的牌表代码仍要照常解出英雄和主牌张数。
+    private static void TruncatedCodesThrow()
+    {
+        var decks = DeckList.AllFromMetaFile(DeckList.FindFile(MetaFile));
+        Check(decks.Count > 0, "the meta file lists coded deck lists");
+        var undecoded = new List<string>();
+        foreach (DeckList deck in decks)
+        {
+            var decoded = DeckSerializer.Deserialize(deck.Code);
+            if (decoded?.GetHero() == null || decoded.CardDbfIds.Values.Sum() != deck.Cards.Count)
+                undecoded.Add(Describe(deck));
+        }
+        Check(undecoded.Count == 0, "every valid deck code still decodes: " + string.Join("; ", undecoded.Take(8)));
+
+        // 用引擎自己序列化出的规范代码（尾部没有牌表里省略的多余段）测每一个前缀：
+        // 少任何一字节都必须是 ArgumentException，不能静默解出残缺牌表。
+        Deck sample = DeckSerializer.Deserialize(decks[0].Code);
+        byte[] bytes = Convert.FromBase64String(DeckSerializer.Serialize(sample, false));
+        var accepted = new List<string>();
+        for (int keep = 1; keep < bytes.Length; keep++)
+        {
+            try
+            {
+                DeckSerializer.Deserialize(Convert.ToBase64String(bytes, 0, keep));
+                accepted.Add($"{keep}/{bytes.Length} bytes");
+            }
+            catch (ArgumentException)
+            {
+                // 预期的结果：截断的牌表代码不完整。
+            }
+        }
+        Check(accepted.Count == 0, "a truncated deck code throws ArgumentException: " + string.Join(", ", accepted.Take(8)));
     }
 }

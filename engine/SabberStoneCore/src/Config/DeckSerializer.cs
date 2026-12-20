@@ -215,12 +215,14 @@ namespace SabberStoneCore.Config
 			{
 				throw new ArgumentException("Input is not a valid deck string.", e);
 			}
+			if (bytes.Length == 0)
+				throw new ArgumentException("Input is not a valid deck string.");
 			int offset = 0;
 			ulong Read()
 			{
-				if (offset > bytes.Length)
+				if (offset >= bytes.Length)
 					throw new ArgumentException("Input is not a valid deck string.");
-				ulong value = VarInt.ReadNext(bytes.Skip(offset).ToArray(), out int length);
+				ulong value = VarInt.ReadNext(bytes, offset, out int length);
 				offset += length;
 				return value;
 			}
@@ -293,20 +295,22 @@ namespace SabberStoneCore.Config
 			}
 		}
 
-		public static ulong ReadNext(byte[] bytes, out int length)
+		public static ulong ReadNext(byte[] bytes, out int length) => ReadNext(bytes, 0, out length);
+
+		public static ulong ReadNext(byte[] bytes, int start, out int length)
 		{
 			length = 0;
 			ulong result = 0;
-			foreach (byte b in bytes)
+			for (int i = start; i < bytes.Length; i++)
 			{
+				byte b = bytes[i];
 				ulong value = (ulong)b & 0x7f;
 				result |= value << length * 7;
-				if ((b & 0x80) != 0x80)
-					break;
 				length++;
+				if ((b & 0x80) != 0x80)
+					return result;
 			}
-			length++;
-			return result;
+			throw new ArgumentException("Input is not a valid deck string.");
 		}
 
 	}
