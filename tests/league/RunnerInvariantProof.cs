@@ -25,9 +25,11 @@ internal static class RunnerInvariantProof
     {
         ADeadMinionWaitingForAChoice();
         ACardListedWhereItIsNotIsReported();
+        HandCostsStayAtOrAboveTheFloor();
         ZoneInvariantsSurviveGamesClonesAndSnapshots();
         Console.WriteLine("PASS runner invariant: a dead minion that waits for a choice is left alone, one that waits for nothing is reported;"
             + " a card a deck or hand lists while it is elsewhere is reported;"
+            + " hand costs stay at or above zero and the current cost floor (Razorscale's floor is read from the engine, and a cost under the floor or below zero is reported);"
             + " zone invariants hold after every step of seeded Boarlock games, and clones and snapshot round-trips keep the same"
             + " zone membership and stay valid for the decisions that follow");
     }
@@ -73,6 +75,45 @@ internal static class RunnerInvariantProof
         Check(problems.Count == 1 && problems[0].Contains("keeps CS2_120 on the board at 0 health"),
             "a minion at 0 health with nothing pending is still reported: " + string.Join("; ", problems));
         game.DeathProcessingAndAuraUpdate();
+    }
+
+    // ⑬ 手牌实际费用不低于 0、不低于费用下限。锋鳞（TTN_924）在场时双方手牌里的 0 费牌都是 2；
+    // 下限读自引擎的 CostFloor（模拟器这边按属性名读 internal 属性）。引擎在实际费用的出口就夹住了下限，
+    // 正常对局里造不出费用穿底的实体，违例的两种情形直接喂给检查函数。
+    private static void HandCostsStayAtOrAboveTheFloor()
+    {
+        var game = MechanicProof.NewGame();
+        Controller player = game.Player1, foe = game.Player2;
+        MechanicProof.SetHand(player, "TTN_924", MechanicProof.Coin, MechanicProof.Wisp);
+        MechanicProof.Mana(player, 10);
+        IPlayable coin = MechanicProof.InHand(player, MechanicProof.Coin);
+        IPlayable wisp = MechanicProof.InHand(player, MechanicProof.Wisp);
+        Check(Invariants.Check(game).Count == 0, "a fresh hand has no cost problem: " + string.Join("; ", Invariants.Check(game)));
+        Check(LeagueInvariants.HandCostFloor(coin) == 0 && coin.Cost == 0 && wisp.Cost == 0,
+            $"without a floor the 0-cost cards cost 0 (floor {LeagueInvariants.HandCostFloor(coin)}, cost {coin.Cost}/{wisp.Cost})");
+
+        var razorscale = (Minion)player.HandZone.First(card => card.Card.Id == "TTN_924");
+        MechanicProof.Play(player, razorscale);
+        game.DeathProcessingAndAuraUpdate();
+        Check(razorscale.Zone == player.BoardZone, "Razorscale is in play");
+        Check(LeagueInvariants.HandCostFloor(coin) == 2 && LeagueInvariants.HandCostFloor(wisp) == 2,
+            $"Razorscale holds the floor at 2 over both hand cards ({LeagueInvariants.HandCostFloor(coin)}/{LeagueInvariants.HandCostFloor(wisp)})");
+        Check(coin.Cost == 2 && wisp.Cost == 2, $"with the floor the 0-cost cards cost 2 ({coin.Cost}/{wisp.Cost})");
+        Check(Invariants.Check(game).Count == 0,
+            "the hand costs pass the check with the floor at 2: " + string.Join("; ", Invariants.Check(game)));
+
+        MechanicProof.SetHand(foe, MechanicProof.Coin, MechanicProof.Wisp);
+        game.DeathProcessingAndAuraUpdate();
+        Check(LeagueInvariants.HandCostFloor(MechanicProof.InHand(foe, MechanicProof.Wisp)) == 2 && Invariants.Check(game).Count == 0,
+            "the opponent's hand is held at the same floor and passes the check");
+
+        string belowFloor = LeagueInvariants.HandCostProblem("player 1", coin, 1, 2);
+        Check(belowFloor != null && belowFloor.Contains("below the floor 2"),
+            "the check reports a cost under the floor: " + (belowFloor ?? "<none>"));
+        string belowZero = LeagueInvariants.HandCostProblem("player 1", coin, -1, 0);
+        Check(belowZero != null && belowZero.Contains("below zero"),
+            "the check reports a negative cost: " + (belowZero ?? "<none>"));
+        Check(LeagueInvariants.HandCostProblem("player 1", coin, 2, 2) == null, "a cost equal to the floor is accepted");
     }
 
     // 区域不变量做成属性测试（2026-12-20）：固定种子的野猪术贪心镜像局，每做一步检查一边 Invariants.Check 和下面的

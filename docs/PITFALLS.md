@@ -312,7 +312,7 @@ these kinds.
 
 - **GIL_203 (Rebuke) applied its tax one phase early.** The upstream aura taxed immediately and wore off at the caster's
   turn end; the real game (three of the owner's logs) taxes only during the victim's next turn. Fixed in
-  `Sets/League/Rebuke.cs` (registered in LeagueCards.cs without the attribute - the card has no corrected row), with
+  `Sets/League/GIL_203.cs` (registered in LeagueCards.cs without the attribute - the card has no corrected row), with
   `Aura.RenewAll` learning `AuraType.OP_HAND` (restless auras re-evaluate on every update; the switch threw before).
   Check: `card-GIL_203`.
 
@@ -1553,7 +1553,7 @@ under `private/replay-store` is local and never committed.
 
 - **引擎实体持有的定义实例不一定是登记实例。** `Entity.FromCard` 过 `MatchDefinitions.Resolve`（联赛的校正卡换校正克隆、经典模式换作用域卡），实体的 `Card` 是同 ID 的另一份——按引用收声明（`HashSet<Card>`）永远不中。*Rule:* 卡牌声明类机制（`ActivatableRules.Declare`、`CthunRules.DeclareDiscountHolder` 这类）的声明表按卡牌 ID 存；定义级标签（`card.Tags[...]`）随克隆走，可以用。2026-12-19 的 `summon-sickness` 证明红在一处 `Is(registry)=True, Is(entity)=False` 就是它。
 
-- **注册表一动，两只 fixture ONNX 的词表一起红。** `tiny-evaluator.onnx`/`tiny-policy.onnx` 的元数据词表是装载时对出来的；别名并卡、注册表增删都让 `league-evaluator`/`league-neural-policy`/`league-search`/`game-log`/`league-advise` 五条 proof 一起红（2026-12-19 别名 +25 后）。*Rule:* `sim --dump-vocab <前缀>`，再 `python tools/league/train/fixture.py tests/league-tools/data/<哪只>.onnx --card-vocab <前缀>-cards.txt --arch-vocab <前缀>-archs.txt`（训练 venv 里有 onnx），两个 fixture 都重造。
+- **注册表一动，两只 fixture ONNX 的词表一起红。** `tiny-evaluator.onnx`/`tiny-policy.onnx` 的元数据词表是装载时对出来的；别名并卡、注册表增删都让 `league-evaluator`/`league-neural-policy`/`league-search`/`game-log`/`league-advise` 五条 proof 一起红（2026-12-19 别名 +25 后）。*Rule:* `sim --dump-vocab <前缀>`，再 `python tools/league/train/fixture.py tests/league-tools/data/<哪只>.onnx --card-vocab <前缀>-cards.txt --arch-vocab <前缀>-archs.txt`（训练 venv 里有 onnx），两个 fixture 都重造。 故意错词表的夹具 `tests/league-tools/data/tiny-evaluator-wrong-vocab.onnx`（2026-12-20，词表闸的不变量 ⑧）不能拿这两只正常词表直接造：从 `tiny-evaluator.onnx` 的 `card_vocab` 元数据导出两行对调后的文件（前两行 `ART_BOT_Bundle_001`/`AT_001` 互换），再照上面 `fixture.py` 命令传 `--card-vocab`/`--arch-vocab`（同一次导出的原型表）造出来；`league-evaluator` 的 `WrongVocabularyIsRefused` 钉住消息里出现 `card vocab`、`at 0` 和两个 ID。
 
 - **引擎召唤语义的修正会翻转「召唤后即打」的老断言。** BoardZone.Add 给对手回合的召唤记召唤失调（2026-12-19）后，titan 证明里「刚召唤的对手泰坦被强制攻击」的 `!IsExhausted` 断言前置态变了——动作预算还在（`NumAttacksThisTurn==0`），失调本身就是零售真值。*Rule:* 这类红先问断言的前置态是不是被引擎修复改对了，改断言、不回退修复。
 

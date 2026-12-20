@@ -10,6 +10,10 @@ namespace LeagueSim;
 /// <summary>一次完成的模拟的只读世界记录（proof 和对局日志读）：第几个模拟、抽到的原型和版本、残差的实体号。</summary>
 public sealed record WorldRecord(int SimIndex, int ArchetypeIndex, int VersionIndex, IReadOnlyList<int> ResidualEntityIds);
 
+/// <summary>根子节点的只读视图（proof 重算 PUCT 选择公式读）：对传入合法清单的下标、访问数、价值累计、先验、行动方。
+/// 建子次序和根展开时的合法清单同序；根还没展开时列表为空。</summary>
+public sealed record RootChildView(int ActionIndex, int Visits, double ValueSum, float Prior, int ActorId);
+
 /// <summary>
 /// 一次蒙特卡洛树搜索，是一个对象（value-network V2 第 3 步对象化；第 5 步抽世界；2026-12-18 改成波次批评估，
 /// 负责人的 GPU 路线：<see cref="RunBatch"/> 一次推进 k 个模拟——k 个副本各自下行到叶子（虚损失占住走过的边，
@@ -35,6 +39,9 @@ public sealed class Search
 {
     /// <summary>一次模拟里至多走这么多步（旧 rollout 的截断线沿用）：只防停不下来，不改变正常路径。</summary>
     public const int MaxDescentSteps = 400;
+
+    /// <summary>克隆之后（以及装世界之后）的观察钩子（默认 null；proof 用，查区域不变量）。null 时调用不分配。</summary>
+    public static Action<Game> AfterClone;
 
     /// <summary>抽世界随机流的派生常数（搜索种子, 模拟序号 → 独立一条流，和副本对局的克隆种子分开；取值只要稳定）。</summary>
     private const long WorldSeedC = 2862933555777941757L, WorldSeedD = 3037000493L;
@@ -213,6 +220,30 @@ public sealed class Search
         }
     }
 
+    /// <summary>根的子节点的只读视图（建子次序；根还没展开时为空）。</summary>
+    public IReadOnlyList<RootChildView> RootChildren
+    {
+        get
+        {
+            var views = new List<RootChildView>(_root.Children.Count);
+            foreach (Node child in _root.Children)
+                views.Add(new RootChildView(child.ActionIndex, child.Visits, child.ValueSum, child.Prior, child.ActorId));
+            return views;
+        }
+    }
+
+    /// <summary>根上已建好的子的先验和。不抽世界时每个合法动作都建子，先验和是 1；抽世界时对不上的根动作
+    /// 没有子、也不重归一，和可能小于 1（已知偏差）。根还没展开时是 0。</summary>
+    public double RootPriorSum
+    {
+        get
+        {
+            double sum = 0;
+            foreach (Node child in _root.Children) sum += child.Prior;
+            return sum;
+        }
+    }
+
     /// <summary>根的均值（根方视角）；没有产出是 NaN。</summary>
     public float RootValue => _root.Visits > 0 ? (float)(_root.ValueSum / _root.Visits) : float.NaN;
 
@@ -284,6 +315,7 @@ public sealed class Search
             try
             {
                 slot.State = _game.CloneForSimulation(unchecked(_seedBase * 6364136223846793005L + simIndex * 1442695040888963407L));
+                AfterClone?.Invoke(slot.State);   // 克隆刚完成、还没装世界：不变量在这里就该成立
             }
             catch (Exception)
             {
@@ -305,6 +337,7 @@ public sealed class Search
                         (ulong)unchecked(_seedBase * WorldSeedC + simIndex * WorldSeedD));
                     slot.ObsBeforeInstall = Observation.Build(slot.State, slot.CopyPlayer, Runner.Legal(slot.State)).Bytes();
                     HiddenZoneRules.Install(slot.State, cloneThem, slot.Sample);
+                    AfterClone?.Invoke(slot.State);   // 世界装进副本之后：区域还要自洽
                 }
                 catch (Exception ex)
                 {

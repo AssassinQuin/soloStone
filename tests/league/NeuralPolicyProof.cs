@@ -52,6 +52,7 @@ internal static class NeuralPolicyProof
         DeckList other = decks.First(deck => deck.Id != boarlock.Id && deck.Archetype.Contains("Warrior", StringComparison.OrdinalIgnoreCase) && deck.Cards.All(card => card.Implemented));
         (int decisions, int fallbacks, int unfinished) = SameModelPlaysTheSameGame(boarlock, other, model);
         TooManyActionsAreTruncated(model);
+        MctsOverflowDecisionsCounted(model);
         RepeatGuard(model);
         UnseenSwitch(model, boarlock, other);
         BatchEqualsSingle(model, boarlock, other);
@@ -59,7 +60,7 @@ internal static class NeuralPolicyProof
         Console.WriteLine($"PASS league neural policy: the inputs are packed in the format 3 tensors (171 state rows, 512 action rows,"
             + $" nine deck profiles) through the evaluator and the outputs the model's metadata lists are read so that only action rows are picked, a mulligan becomes one keep decision,"
             + $" a missing model is refused, the model's vocabulary is checked against the engine's and a mismatch names the first differing position,"
-            + $" more legal actions than the cap are truncated and counted, not refused,"
+            + $" more legal actions than the cap are truncated and counted, not refused (the mcts policy counts them too),"
             + $" an action the model keeps picking is taken away after {NeuralPolicy.RepeatLimit} times in a turn,"
             + $" the same model with the same seeds plays the same games whether or not unseen cards are refused,"
             + $" and one batched evaluation equals the decisions evaluated one at a time;"
@@ -144,17 +145,52 @@ internal static class NeuralPolicyProof
     }
 
     // 合法动作超过上限（512）：截断是诊断、不是门（格式 3 的规矩）——决定照答，挑的是编进去的那一段里的一个，
-    // 诊断位记下 ActionLimit，模型的胜率照报，不算退回。
+    // 诊断位记下 ActionLimit，模型的胜率照报，不算退回。动作清单照 league-evaluator 的「200 个动作」摆法
+    // （过回合、投降交替）放大到 512 以上，选中的下标必须还在编进去的前 512 行里，且 legal[index] 就是交回的任务；
+    // 截断的决定数记在 OverflowDecisions。
     private static void TooManyActionsAreTruncated(string model)
     {
         var game = LeagueCardsProof.NewGame(true, "CS2_200");
         var policy = new NeuralPolicy(model, 1);
-        List<PlayerTask> many = Enumerable.Range(0, Observation.MaxActions + 30).Select(_ => (PlayerTask)EndTurnTask.Any(game.Player1)).ToList();
+        List<PlayerTask> many = Enumerable.Range(0, Observation.MaxActions + 30)
+            .Select(i => i % 2 == 0 ? (PlayerTask)EndTurnTask.Any(game.Player1) : ConcedeTask.Any(game.Player1)).ToList();
         PlayerTask task = policy.Choose(game, game.Player1, many);
-        Check(task is EndTurnTask && many.Contains(task), "more legal actions than the cap are answered with one of the packed actions");
+        Check(task != null && (task is EndTurnTask || task is ConcedeTask) && many.Contains(task),
+            "more legal actions than the cap are answered with one of the legal actions");
+        int index = many.FindIndex(option => ReferenceEquals(option, task));
+        Check(index >= 0 && index < Observation.MaxActions,
+            $"the chosen index stays inside the {Observation.MaxActions} packed action rows ({index} of {many.Count})");
+        Check(index >= 0 && ReferenceEquals(many[index], task), "legal[index] is the task the policy returned");
         Check(!policy.LastWasFallback && policy.Fallbacks == 0, "a truncated action list is not a fallback");
+        Check(policy.Decisions == 1 && policy.OverflowDecisions == 1,
+            $"the truncated decision is counted ({policy.OverflowDecisions} of {policy.Decisions})");
         Check((policy.LastOverflowReasons & ObservationOverflow.ActionLimit) != 0, "the truncation is counted as a diagnostic");
         Check(policy.LastValue > 0f && policy.LastValue < 1f, "a truncated decision still reports the model's value (" + policy.LastValue + ")");
+
+        var quiet = new NeuralPolicy(model, 1);
+        var small = LeagueCardsProof.NewGame(true, "CS2_200");
+        quiet.Choose(small, small.Player1, new List<PlayerTask> { EndTurnTask.Any(small.Player1), ConcedeTask.Any(small.Player1) });
+        Check(quiet.Decisions == 1 && quiet.OverflowDecisions == 0, "an action list inside the cap is not counted as truncated");
+    }
+
+    // mcts 策略的 OverflowDecisions 和 NeuralPolicy 同一条条件（搜索的根观察用过滤后的合法清单建，
+    // 动作多过 512 就记一次）；选中的动作仍是合法清单里的一项。
+    private static void MctsOverflowDecisionsCounted(string model)
+    {
+        var game = LeagueCardsProof.NewGame(true, "CS2_200");
+        using var evaluator = new OnnxEvaluator(model);
+        var policy = new MctsPolicy(evaluator, 1, 1);
+        List<PlayerTask> many = Enumerable.Range(0, Observation.MaxActions + 1)
+            .Select(i => i % 2 == 0 ? (PlayerTask)EndTurnTask.Any(game.Player1) : ConcedeTask.Any(game.Player1)).ToList();
+        PlayerTask task = policy.Choose(game, game.Player1, many);
+        Check(task != null && many.Contains(task), "the mcts policy answers a truncated list with a legal action");
+        Check(policy.Decisions == 1 && policy.OverflowDecisions == 1,
+            $"the mcts policy counts the truncated decision ({policy.OverflowDecisions} of {policy.Decisions})");
+        var other = LeagueCardsProof.NewGame(true, "CS2_200");
+        PlayerTask ordinary = policy.Choose(other, other.Player1,
+            new List<PlayerTask> { EndTurnTask.Any(other.Player1), ConcedeTask.Any(other.Player1) });
+        Check(ordinary != null && policy.Decisions == 2 && policy.OverflowDecisions == 1,
+            "an action list inside the cap does not add to the mcts overflow count");
     }
 
     // 护栏：同一个回合里，一种动作挑够了 RepeatLimit 次就不再给它挑，换另一种；只剩这一种（挂着的选择）时照原样给；换一局重新数。

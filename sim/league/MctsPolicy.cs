@@ -75,6 +75,8 @@ public sealed class MctsPolicy : IValuePolicy
     // 聚合计数（SeatPolicies 收集实例、Program 汇总打印）：回答「搜索是否真的在跑」。
     /// <summary>真正跑过搜索的决定数（换牌和唯一合法动作不计）。</summary>
     public int Decisions { get; private set; }
+    /// <summary>观察的动作段被截断（合法动作多过 <see cref="Observation.MaxActions"/>）的决定数。</summary>
+    public int OverflowDecisions { get; private set; }
     /// <summary>退回的决定数：全部模拟作废，或搜索没有产出。</summary>
     public int Fallbacks { get; private set; }
     /// <summary>树选出动作的决定数（有真实的访问分布，不是退化）。</summary>
@@ -195,6 +197,9 @@ public sealed class MctsPolicy : IValuePolicy
 
         // 回合内护栏：这一回合做得太多的那几种动作先拿走，过滤后的清单进搜索（和 NeuralPolicy 同一条规则）。
         IReadOnlyList<PlayerTask> allowed = Allowed(game, legal);
+        // ⑭：搜索的根观察用 allowed 建（Search 构造器），Observation.Overflow 只看动作数是否超过 MaxActions，
+        // 这里按同一个条件计数；换牌和唯一合法动作不会超过上限。
+        if (allowed.Count > Observation.MaxActions) OverflowDecisions++;
         var search = new Search(game, player, allowed, _evaluator, _seedBase, Simulations, _theirTrueList ?? TheirTrueList)
         {
             Exploration = Exploration,

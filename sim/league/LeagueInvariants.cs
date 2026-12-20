@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
 namespace LeagueSim;
@@ -32,5 +34,27 @@ public static class LeagueInvariants
         if (!Check) return;
         if (index < 0 || index >= legal.Count || !ReferenceEquals(legal[index], task))
             throw new InvalidOperationException($"sample answer {index} does not point at the chosen task (legal count {legal.Count})");
+    }
+
+    // 引擎只把费用下限放在 internal 的 Playable.CostFloor 上（CostRules.AtLeast 同样是 internal，
+    // InternalsVisibleTo 只给了 LeagueProof），模拟器这边按属性名读同一个值，不重新算一遍光环。
+    private static readonly PropertyInfo CostFloorProperty =
+        typeof(Playable).GetProperty("CostFloor", BindingFlags.Instance | BindingFlags.NonPublic)
+        ?? throw new MissingMemberException(nameof(Playable), "CostFloor");
+
+    /// <summary>一张手牌此刻的费用下限（锋鳞这类「卡牌不能少于 (N)」光环挂上来的 FLOOR 运算符；没有是 0）。
+    /// 不是 Playable 的手牌实体（附魔）没有费用管理器，下限就是 0。</summary>
+    public static int HandCostFloor(IPlayable card)
+        => card is Playable playable ? (int)CostFloorProperty.GetValue(playable) : 0;
+
+    /// <summary>⑬：手牌的实际费用（调用方传 <c>card.Cost</c>，不是定义上的 <c>card.Card.Cost</c>）不能低于 0，
+    /// 也不能低于费用下限；合格返回 null，违例返回英文问题描述（单独抽出来，proof 直接喂违例值）。</summary>
+    public static string HandCostProblem(string who, IPlayable card, int cost, int floor)
+    {
+        if (cost < 0)
+            return $"{who}'s hand {card.Card.Id}#{card.Id} costs {cost}, below zero";
+        if (cost < floor)
+            return $"{who}'s hand {card.Card.Id}#{card.Id} costs {cost}, below the floor {floor}";
+        return null;
     }
 }

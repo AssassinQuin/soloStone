@@ -53,6 +53,8 @@ public sealed class NeuralPolicy : IValuePolicy
     /// <summary>退回第一项的次数；<see cref="Decisions"/> 是做过的决定数。</summary>
     public int Fallbacks { get; private set; }
     public int Decisions { get; private set; }
+    /// <summary>观察的动作段被截断（合法动作多过 <see cref="ActionRows"/>）的决定数。</summary>
+    public int OverflowDecisions { get; private set; }
     /// <summary>上一个决定是不是退回了第一项。</summary>
     public bool LastWasFallback { get; private set; }
     /// <summary>上一次输入被截断时的具体原因；没有截断则为 None。截断是诊断，不改变决定（动作的截断不退回）。</summary>
@@ -76,14 +78,14 @@ public sealed class NeuralPolicy : IValuePolicy
     /// <summary>护栏起作用的决定数（那一次有动作因为这一回合做得太多被拿走了）。</summary>
     public int Guarded { get; private set; }
 
-    /// <summary>整个进程里的合计（矩阵的一份是一个进程，策略一局一局地建，只能记在这儿）：决定数、退回第一项的次数、护栏起作用的决定数。</summary>
-    public static int AllDecisions, AllFallbacks, AllGuarded;
+    /// <summary>整个进程里的合计（矩阵的一份是一个进程，策略一局一局地建，只能记在这儿）：决定数、退回第一项的次数、护栏起作用的决定数、动作段被截断的决定数。</summary>
+    public static int AllDecisions, AllFallbacks, AllGuarded, AllOverflowDecisions;
 
     private static bool _noLogitsSaid;   // 「模型没有策略头」只说一次（V 模型的每个决定都退回，不能每个决定吵一行）
 
-    /// <summary>一轮跑完以后的一行：网络策略决定了多少次、多少次退回了第一项、多少次护栏拿走了动作。没用网络策略时是空串。</summary>
+    /// <summary>一轮跑完以后的一行：网络策略决定了多少次、多少次退回了第一项、多少次护栏拿走了动作、多少次动作被截断。没用网络策略时是空串。</summary>
     public static string Summary() => AllDecisions == 0 ? ""
-        : $"neural policy: {AllDecisions} decisions, {AllFallbacks} fell back to the first legal action, {AllGuarded} lost an action to the repeat guard ({RepeatLimit} of one action a turn)";
+        : $"neural policy: {AllDecisions} decisions, {AllFallbacks} fell back to the first legal action, {AllGuarded} lost an action to the repeat guard ({RepeatLimit} of one action a turn), {AllOverflowDecisions} had more than {ActionRows} legal actions (truncated, not refused)";
 
     public NeuralPolicy(string model, int seed, double temperature = 0)
     {
@@ -103,6 +105,7 @@ public sealed class NeuralPolicy : IValuePolicy
         IReadOnlyList<PlayerTask> allowed = player.Choice?.ChoiceType == ChoiceType.MULLIGAN ? legal : Allowed(game, legal);
         Observation observation = Observation.Build(game, player, allowed);
         LastOverflowReasons = observation.OverflowReasons;
+        if (observation.Overflow) { OverflowDecisions++; AllOverflowDecisions++; }
         OnnxEvaluator.PackDecks(observation, LastDeckNum, 0, LastDeckValid, 0);
         EvaluatorResult result = _evaluator.Evaluate(new[] { observation })[0];
         OnOutput?.Invoke(observation, result);

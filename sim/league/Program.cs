@@ -576,6 +576,7 @@ static IEnumerable<string> ReadCardIds(string path) => File.ReadLines(path)
 static void MctsSummary(SeatPolicies seats, TextWriter writer)
 {
     long dec = seats.MctsSeats.Sum(m => m.Decisions), fb = seats.MctsSeats.Sum(m => m.Fallbacks),
+         overflow = seats.MctsSeats.Sum(m => m.OverflowDecisions),
          built = seats.MctsSeats.Sum(m => m.SearchBuilt), visits = seats.MctsSeats.Sum(m => m.SumRootVisits),
          ms = seats.MctsSeats.Sum(m => m.TotalMs),
          cloneMs = seats.MctsSeats.Sum(m => m.CloneMs), treeMs = seats.MctsSeats.Sum(m => m.TreeMs),
@@ -605,7 +606,8 @@ static void MctsSummary(SeatPolicies seats, TextWriter writer)
         + $"; worlds {worlds} sampled, provenance redrawn {redrawn}, residual kept {residual},"
         + $" keep short {shortSlots}, install failures {installFails}"
         + $"; void simulations {voided} (clone {cloneFails} / eval {evalFails} / install {installFails} / act {actRejects} / root {rootFails})"
-        + $"; refused leaves {refused}; wave size {seats.MctsSeats[0].WaveSize}; internal faults {internalFaults} in {faultKinds.Count} kinds");
+        + $"; refused leaves {refused}; wave size {seats.MctsSeats[0].WaveSize}; overflow decisions {overflow}"
+        + $"; internal faults {internalFaults} in {faultKinds.Count} kinds");
     foreach (KeyValuePair<string, int> fault in faultKinds.OrderByDescending(pair => pair.Value).Take(8))
         writer.WriteLine($"search fault kind: {fault.Value}x {fault.Key}");
     writer.WriteLine(MemoryReport.Read("at the end of the run"));

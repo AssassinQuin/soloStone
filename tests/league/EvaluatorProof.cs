@@ -15,7 +15,8 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // lose_soon、belief、route）逐一精确相等，logits 的长度各随各的清单的动作数；200 个动作（过了旧接口的动作段）
 // 一次照样全打分，fixture 的分是动作的种类码，END_TURN/CONCEDE 两种值交替、次序对上；keep/belief/route 三个
 // 向量都在（10/8/按元数据的 4），三个状态值是有限数；候选一份都没有时（候选行抹成空，deck_valid 第 1 到 8 份全 0）
-// belief 输出全 0——和真实网络一致（softmax 全掩后乘上全 0 的掩码）。检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
+// belief 输出全 0——和真实网络一致（softmax 全掩后乘上全 0 的掩码）；词表闸——词表前两行对调的 fixture
+// 在装载时被拒绝，异常消息说出第一处不同的位置；检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class EvaluatorProof
 {
     private const string MetaFile = "data/league/wild-meta-2026-12.json";
@@ -40,13 +41,15 @@ internal static class EvaluatorProof
         ManyActionsAreStillScored(evaluator);
         StateOutputsAreThere(evaluator);
         NoCandidatesReportZeroBelief(evaluator);
+        WrongVocabularyIsRefused();
         Console.WriteLine("PASS league evaluator: the evaluator packs the format 3 tensors for a batch and reads the outputs"
             + " the model's metadata lists (no hard-coded output table),"
             + " the five state outputs (value, win_now, lose_soon, belief, route) come out of the state rows alone"
             + " (two action lists on one position give the same five, the logits match each list's action count),"
             + " 200 actions are scored in one pass with a score that alternates with the action kind,"
             + " keep (10), belief (8) and route (the metadata's route_classes) come back for every decision,"
-            + " and an observation whose candidate rows are all blank packs deck_valid all zero and reports an all-zero belief");
+            + " an observation whose candidate rows are all blank packs deck_valid all zero and reports an all-zero belief,"
+            + " and a model whose card vocabulary puts the first two rows in the wrong order is refused at load with the first differing position named");
     }
 
     // 元数据三件套：outputs 列出这次导出的输出（fixture 是 v2 的八个，次序照训练器 model.py 的 OUTPUTS）、
@@ -139,5 +142,28 @@ internal static class EvaluatorProof
         EvaluatorResult zeros = evaluator.Evaluate(new[] { blank })[0];
         Check(zeros.Belief.All(value => value == 0f),
             $"an observation whose candidate rows are all blank reports an all-zero belief ({string.Join("/", zeros.Belief)})");
+    }
+
+    // 词表闸（不变量 ⑧）：fixture 和 tiny-evaluator.onnx 只差卡牌词表前两行的对调，装载必须抛
+    // InvalidOperationException，消息点出第一处不同的位置（位置 0）和两边各自的卡牌 ID。
+    private static void WrongVocabularyIsRefused()
+    {
+        string root = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(DeckList.FindFile(MetaFile))));
+        string wrong = Path.Combine(root, "tests", "league-tools", "data", "tiny-evaluator-wrong-vocab.onnx");
+        Check(File.Exists(wrong), "the wrong-vocabulary fixture is in the tree (" + wrong + ")");
+        string message = null;
+        try
+        {
+            using var evaluator = new OnnxEvaluator(wrong);
+        }
+        catch (InvalidOperationException ex)
+        {
+            message = ex.Message;
+        }
+        Check(message != null, "a model whose card vocabulary is off by one is refused at load");
+        Check(message != null && message.Contains("card vocab") && message.Contains("at 0"),
+            "the refusal names the first differing position (position 0): " + message);
+        Check(message != null && message.Contains("AT_001") && message.Contains("ART_BOT_Bundle_001"),
+            "the refusal names both vocabularies' ids at position 0: " + message);
     }
 }
