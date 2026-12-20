@@ -68,6 +68,7 @@ you finish; 2.3 is history and is read only where a question points into it.
     On the GPU: `SOLOSTONE_GPU=1 SOLOSTONE_ORT_DEVICE=cuda bash tools/league/container.sh …` and the run prints
     `ort: CUDA execution provider enabled`. Proofs do not need the GPU; `--fast` cannot see `private/`, so a model kept there
     is run in tree mode.
+- Benchmark (the gauge for the speed and memory steps, `docs/superpowers/specs/2026-12-19-optimization-slimming-invariants-design.md`): `SOLOSTONE_GPU=1 bash tools/league/resident.sh start` first (the container needs the GPU at creation), then `bash tools/league/resident.sh exec 'bash tools/league/bench.sh'` — a fixed 20-game set, a 1/3/5/6-process concurrency sweep and a memory-map breakdown; logs under `private/bench/<stamp>/`, about 12 minutes.
 - Resident container (long runs — sampling, training rounds): `bash tools/league/resident.sh start|exec|detach|status|stop`
     starts a non-exiting `solostone-dev` holding the same lock as `container.sh` (which then waits); the repository is at
     `/src` (it sees `private/`), commands run with no per-call time cap, `detach` backgrounds them. Since 2026-12-20 (owner:
