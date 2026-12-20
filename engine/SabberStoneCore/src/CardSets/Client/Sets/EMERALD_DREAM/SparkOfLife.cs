@@ -19,6 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
+            card.ChooseOneOptions = new[] { "EDR_872A", "EDR_872B" };
             card.Power = new Power { PowerTask = ComplexTask.Create(Discover(CardClass.MAGE), Discover(CardClass.DRUID)) };
         }
         internal static void ConfigureMage(Card card)

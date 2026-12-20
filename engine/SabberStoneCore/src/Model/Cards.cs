@@ -124,6 +124,8 @@ namespace SabberStoneCore.Model
                     card[GameTag.TAG_SCRIPT_DATA_NUM_1] != card.HandProgress.Initial))
                     throw new InvalidOperationException("Invalid exported hand progress declaration.");
             }
+            // 注能、腐化的快速开关按卡定义算一次，不再由 HandProgressDefinition 构造函数改写静态状态。
+            Actions.HandProgressRules.UseDeclarations(cards);
 
             // Frozen compatibility inputs retain definition order and historical class-pool quirks.
             AllStandard = LegacyGenerationV1.Get("AllStandard");
@@ -162,8 +164,9 @@ namespace SabberStoneCore.Model
             Wild[CardClass.DEATHKNIGHT] = deathKnightCards.ToList().AsReadOnly();
 
 			// Temporary fix for Lotus Assassin
-			Data.Cards["CFM_634"].Stealth = true;
-			Data.Cards["CFM_634"].Tags.Add(GameTag.STEALTH, 1);
+			var lotusAssassin = Data.Cards["CFM_634"];
+			lotusAssassin.Stealth = true;
+			lotusAssassin.Tags[GameTag.STEALTH] = 1;
 
 			// Basic Totems
             BasicTotems = LegacyGenerationV1.Get("BasicTotems");

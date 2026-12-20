@@ -18,6 +18,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
+            card.ChooseOneOptions = new[] { "EX1_160a", "EX1_160b" };
+            card.PrivateChooseOneOffer = true;
         }
         [StandardCard("EX1_160a", 60)]
         internal static void Configure0(Card card) => card.Implemented = true;

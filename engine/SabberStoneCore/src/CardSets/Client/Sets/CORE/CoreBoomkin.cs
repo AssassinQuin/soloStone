@@ -19,6 +19,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
             card.Implemented = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_IF_AVAILABLE, 0 } });
+            card.ChooseOneOptions = new[] { "ONY_018t", "ONY_018t2" };
+            card.PrivateChooseOneOffer = true;
         }
         [StandardCard("ONY_018t", 71264)]
         internal static void ConfigureHeal(Card card)

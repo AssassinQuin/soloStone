@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>
     /// 生命缚誓者的礼物（TTN_955）：「抉择：随机获取2张自然法术牌；或者使你手牌中法术牌的法力值消耗减少（1）点。」
     /// 抉择的两个选项是衍生法术 TTN_955A（自然法术）和 TTN_955B（减费），编号是卡表里的（大写 A、B）；
-    /// 引擎的约定是 &lt;ID&gt;a、&lt;ID&gt;b，卡表里没有，所以在 Loader/ChooseOneOptions.Resolve 里为这张卡登记了实际的选项牌。
+    /// 引擎的约定是 &lt;ID&gt;a、&lt;ID&gt;b，卡表里没有，所以这张牌在自己的 Configure 里声明实际的选项牌。
     /// 「随机获取自然法术」从对局的随机池里抽（OfflinePoolDeclarations.NatureSpell：任意职业的自然法术），
     /// 池按 OfflinePool 特性为这张选项牌登记；联赛对局里这个池是整个狂野池里有行为的可收集自然法术。
     /// 减费用衍生附魔 TTN_955Be，只落在手牌里的法术牌上。
@@ -37,8 +37,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            // 抉择牌自己没有效果，效果在两个选项牌上。
+            // 抉择牌自己没有效果，效果在两个选项牌上；选项牌照卡面的顺序声明。
             card.Power = new Power();
+            card.ChooseOneOptions = new[] { "TTN_955A", "TTN_955B" };
         }
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 d74ef1db5865）。

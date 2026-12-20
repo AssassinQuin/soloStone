@@ -33,12 +33,12 @@ internal static class ChooseOneOptionsProof
                 $"{id} is a 2 mana spell: {Cards.FromId(id).Text.Replace("\n", " ")}");
     }
 
-    // 还没搬到声明上的上游卡照旧走旧表（顺序也照旧；以后搬的时候这一条守住顺序）。
+    // 从旧表搬过来的卡照旧按原来的顺序给出选项（这一条守住搬到声明后的顺序）。
     private static void TheTableStillAnswersForTheCardsNotMoved()
     {
-        var legacy = Cards.FromId("TRL_343");
-        Check(legacy != null && legacy.ChooseOneOptions == null, "TRL_343 is still answered by the table: no declaration on the card");
-        Check(ChooseOneOptions.Resolve(legacy).Select(card => card.Id).SequenceEqual(new[] { "TRL_343at1", "TRL_343ct1", "TRL_343dt1", "TRL_343bt1" }),
+        var declared = Cards.FromId("TRL_343");
+        Check(declared != null && declared.ChooseOneOptions != null, "TRL_343 declares its options on the card (no longer answered by the table)");
+        Check(ChooseOneOptions.Resolve(declared).Select(card => card.Id).SequenceEqual(new[] { "TRL_343at1", "TRL_343ct1", "TRL_343dt1", "TRL_343bt1" }),
             "and its four options come out in the order the table held them");
     }
 

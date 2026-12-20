@@ -15,13 +15,18 @@ namespace SabberStoneCore.Actions
         public const GameTag Elusive = (GameTag)1211;
         public const GameTag Keyword1 = (GameTag)4161;
         public const GameTag Keyword2 = (GameTag)4162;
-        public static IReadOnlyList<GameTag> Pool { get; } = Array.AsReadOnly(new[] {
-            GameTag.TAUNT, GameTag.WINDFURY, GameTag.DIVINE_SHIELD, GameTag.POISONOUS,
-            Elusive, GameTag.RUSH, GameTag.LIFESTEAL, GameTag.REBORN });
-        private static readonly string[] Actors = { "TTN_719e1", "TTN_719e3", "TTN_719e", "TTN_719e4",
-            "TTN_719e5", "TTN_719e2", "TTN_719e7", "TTN_719e6" };
+        private static readonly (GameTag Keyword, string Actor)[] KeywordActors = {
+            (GameTag.TAUNT, "TTN_719e1"), (GameTag.WINDFURY, "TTN_719e3"),
+            (GameTag.DIVINE_SHIELD, "TTN_719e"), (GameTag.POISONOUS, "TTN_719e4"),
+            (Elusive, "TTN_719e5"), (GameTag.RUSH, "TTN_719e2"),
+            (GameTag.LIFESTEAL, "TTN_719e7"), (GameTag.REBORN, "TTN_719e6") };
+        public static IReadOnlyList<GameTag> Pool { get; } = Array.AsReadOnly(KeywordActors.Select(entry => entry.Keyword).ToArray());
+        private static readonly Dictionary<GameTag, string> ActorsByKeyword =
+            KeywordActors.ToDictionary(entry => entry.Keyword, entry => entry.Actor);
+        private static readonly Dictionary<string, GameTag> KeywordsByActor =
+            KeywordActors.ToDictionary(entry => entry.Actor, entry => entry.Keyword, StringComparer.Ordinal);
 
-        internal static bool RetainActor(Card card) => Actors.Contains(card.Id)
+        internal static bool RetainActor(Card card) => KeywordsByActor.ContainsKey(card.Id)
             || card.Id == "BE_996e" || card.Id == "JAIL_101e" || card.Id == "TLC_465e";
         internal static bool HasState(Minion minion) => minion[State] != 0 || minion.Card.Id == "CATA_206";
 
@@ -49,18 +54,19 @@ namespace SabberStoneCore.Actions
         private static void Give(Minion target, IPlayable source, GameTag keyword)
         {
             target[State] = 1;
-            Generic.AddEnchantmentBlock(target.Game, Cards.FromId(Actors[Pool.ToList().IndexOf(keyword)]), source, target);
+            if (!ActorsByKeyword.TryGetValue(keyword, out string actor))
+                throw new ArgumentException("Unknown Bonus Effect keyword.", nameof(keyword));
+            Generic.AddEnchantmentBlock(target.Game, Cards.FromId(actor), source, target);
             target.AppliedEnchantments.Last()[State] = 1;
             if (keyword == GameTag.REBORN) target[GameTag.HAS_BEEN_REBORN] = 0;
         }
 
         public static void ConfigureEnchantment(Card card)
         {
-            int index = Array.IndexOf(Actors, card.Id);
-            if (index < 0) throw new ArgumentException("Unknown Bonus Effect enchantment.");
+            if (!KeywordsByActor.TryGetValue(card.Id, out var keyword))
+                throw new ArgumentException("Unknown Bonus Effect enchantment.");
             card.Implemented = true;
             Cards.DeclareLegacyPoolExclusion(card);
-            var keyword = Pool[index];
             card.Power = new Power { Enchant = keyword == Elusive
                 ? new Enchant(Effects.CantBeTargetedBySpellsAndHeroPowers)
                 : new Enchant(keyword, EffectOperator.SET, 1) };

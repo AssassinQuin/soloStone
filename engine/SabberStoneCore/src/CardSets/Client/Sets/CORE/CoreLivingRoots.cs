@@ -19,6 +19,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
             card.Implemented = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_IF_AVAILABLE, 0 } });
+            card.ChooseOneOptions = new[] { "AT_037a", "AT_037b" };
+            card.PrivateChooseOneOffer = true;
         }
         [StandardCard("AT_037a", 2789)]
         internal static void Configure0(Card card) => card.Implemented = true;

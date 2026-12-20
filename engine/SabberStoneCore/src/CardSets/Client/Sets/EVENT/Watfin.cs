@@ -72,6 +72,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             var custom = new Card("JAIL_EVENT_100t",133446,raw,new Dictionary<PlayReq,int>(original.PlayRequirements),
                 original.Entourage.ToArray(),original.RefTags.Select(x=>new Tag(x.Key,x.Value)).ToArray(),preserveText:true);
             custom.Implemented = true; custom.UseBehaviourFrom(original);
+            custom.ModularPartIsDefinition = true;
             offers[suspicious] = custom;
             return offers;
         }

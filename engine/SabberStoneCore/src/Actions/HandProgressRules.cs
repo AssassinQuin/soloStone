@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
@@ -25,8 +26,6 @@ namespace SabberStoneCore.Actions
             if (initial <= 0 || string.IsNullOrEmpty(targetId) || !Enum.IsDefined(typeof(HandProgressMode), mode))
                 throw new ArgumentException("Invalid hand progress definition.");
             TargetId = targetId; Initial = initial; Mode = mode;
-            if (mode == HandProgressMode.FriendlyDeaths) HandProgressRules.HasFriendlyDeaths = true;
-            if (mode == HandProgressMode.HigherCostPlayed) HandProgressRules.HasHigherCostPlayed = true;
         }
     }
 
@@ -37,8 +36,20 @@ namespace SabberStoneCore.Actions
         private const GameTag LastEnd = (GameTag)31142;
         internal const GameTag HeldForm = (GameTag)31143;
         // 有卡用这两种进度（注能、腐化）：没有就什么都不做，死亡结算和每次打出之后都会走到这里。
-        internal static bool HasFriendlyDeaths;
-        internal static bool HasHigherCostPlayed;
+        internal static bool HasFriendlyDeaths { get; private set; }
+        internal static bool HasHigherCostPlayed { get; private set; }
+        // 卡表加载后按卡上的 HandProgress 声明算一次，结果确定且不依赖配置构造顺序。
+        internal static void UseDeclarations(IEnumerable<Card> cards)
+        {
+            HasFriendlyDeaths = false;
+            HasHigherCostPlayed = false;
+            foreach (var card in cards)
+            {
+                if (card.HandProgress == null) continue;
+                if (card.HandProgress.Mode == HandProgressMode.FriendlyDeaths) HasFriendlyDeaths = true;
+                else if (card.HandProgress.Mode == HandProgressMode.HigherCostPlayed) HasHigherCostPlayed = true;
+            }
+        }
         public static bool IsInternalTag(GameTag tag) => (int)tag >= 31140 && (int)tag <= 31143;
         private static bool InHand(IPlayable card) => card != null && card.Zone == card.Controller.HandZone &&
             card.Game.IdEntityDic.TryGetValue(card.Id, out var actual) && ReferenceEquals(actual, card);

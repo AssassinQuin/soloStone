@@ -181,7 +181,10 @@ namespace SabberStoneCore.CardSets.Standard
 			// - ELITE = 1
 			// - CHOOSE_ONE = 1
 			// --------------------------------------------------------
-			cards.Add("TRL_343", new CardDef(new Power { PowerTask = new TransformTask("TRL_343et1", EntityType.SOURCE) }));
+			cards.Add("TRL_343", new CardDef(new Power { PowerTask = new TransformTask("TRL_343et1", EntityType.SOURCE) })
+			{
+				Configure = card => card.ChooseOneOptions = new[] { "TRL_343at1", "TRL_343ct1", "TRL_343dt1", "TRL_343bt1" }
+			});
 
 			// ------------------------------------------ SPELL - DRUID
 			// [TRL_243] Pounce - COST:0

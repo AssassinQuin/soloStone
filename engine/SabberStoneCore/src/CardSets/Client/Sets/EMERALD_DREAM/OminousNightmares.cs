@@ -14,6 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Implemented = true;
             // Choose Both keeps the area damage playable when no buff target exists.
             SetTargeting(card, PlayReq.REQ_TARGET_IF_AVAILABLE);
+            card.ChooseOneOptions = new[] { "EDR_570A", "EDR_570B" };
         }
         private static void SetTargeting(Card card, PlayReq requirement)
         {

@@ -52,8 +52,12 @@ namespace SabberStoneCore.Actions
         {
             if (definition.Id == "CATA_470t1" || definition.Id == "JAIL_EVENT_100t") StoreCard(c, GeneratedDecision, definition, 0);
         }
-        internal static Card DecisionDefinition(Controller c, int dbfId) => dbfId == 127644 || dbfId == 133446
-            ? Entries(c, GeneratedDecision).LastOrDefault()?.Card : Cards.FromAssetId(dbfId);
+        internal static Card DecisionDefinition(Controller c, int dbfId)
+        {
+            // 生成定义存进条目时保留自己的 AssetId；只有它和待续的 dbfId 相符才用生成定义。
+            var generated = Entries(c, GeneratedDecision).LastOrDefault()?.Card;
+            return generated?.AssetId == dbfId ? generated : Cards.FromAssetId(dbfId);
+        }
         internal static void ClearGeneratedDecision(Controller c)
         {
             foreach (var entry in Entries(c, GeneratedDecision)) Remove(entry);

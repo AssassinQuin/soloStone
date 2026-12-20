@@ -18,6 +18,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
+            card.ChooseOneOptions = new[] { "TSC_650a", "TSC_650d" };
+            card.PrivateChooseOneOffer = true;
         }
         [StandardCard("TSC_650a", 74953)]
         internal static void ConfigureOrca(Card card)

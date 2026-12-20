@@ -906,8 +906,16 @@ namespace SabberStoneCore.Model
 		internal CardType? Counters { get; set; }
 
 		// 抉择的选项牌（卡表里选项那张牌的卡牌 ID），照卡面上的顺序；不是抉择就是 null。卡在 Configure 里声明这一行，
-		// 引擎 Loader/ChooseOneOptions.Resolve 先看它；那里的 ID 表只留给还没搬过来的上游卡（追踪表 G 组 ③）。
+		// 引擎 Loader/ChooseOneOptions.Resolve 先看它，没有声明才按 <ID>a、<ID>b 的约定取。
 		internal string[] ChooseOneOptions { get; set; }
+
+		// 这张牌的抉择选项是一个私密报价（Loader/ChooseOneOptions.OptionData 给选项打 PrivateDecisionOfferTag）。
+		// 卡在 Configure 里声明这一行；上游遗留的 7 张核心抉择牌需要它，默认 false。
+		internal bool PrivateChooseOneOffer { get; set; }
+
+		// 这张自定义牌把真正的定义编号放在 MODULAR_ENTITY_PART_1 里（沃特芬 Watfin 的候选牌 JAIL_EVENT_100t）：
+		// Loader/ChooseOneOptions 按那个定义找选项和选项元数据。一般的合体牌（Zilliax、地标）的 PART_1 是组件，不是定义。
+		internal bool ModularPartIsDefinition { get; set; }
 
 		// 「你的英雄每次只会受到 N 点伤害」（脱罪力证、活化铠甲这一类）：随从在场上未沉默、或附魔挂在英雄身上时，
 		// 英雄的每一次伤害结算最多 N 点（Actions/DamageCapRules）。卡在自己的文件里声明这一行；没有声明就是 0。
