@@ -112,17 +112,22 @@ you finish; 2.3 is history and is read only where a question points into it.
   `facts/league/wild-patch.json` from it; the output must match the committed files byte for byte.
 - `facts/violet-hold-2026-09.json` is the engine's base card file. It is never edited by hand.
 - A card's stats come from `facts/`; its behaviour is written in `engine/SabberStoneCore/src/CardSets/Client/Sets/`.
-  How to write one is in the tracker's section 5. A behaviour that belongs to the Wild league registers in
-  `Sets/League/LeagueCards.cs`, or, for a card written from 2026-12-12 on, in a file of its own: `Sets/League/<ID>.cs`
-  with `[LeagueCard("ID", dbfId, Version = "<fp>", Corrected = …)]` on `static void Configure(Card)`, and its proof in
-  `tests/league/Cards/<ID>.cs` (`card-<ID>`). `Version` is the row's `fp`; `league-versions` lists the files whose
-  fingerprint is stale. A corrected card (one in `wild-patch.json`) sets `Corrected = true`.
+  How to write one is in the tracker's section 5. Every Wild league behaviour lives in its own file:
+  `Sets/League/<ID>.cs` with `[LeagueCard("ID", dbfId, Version = "<fp>", Corrected = …)]` on `static void Configure(Card)`,
+  and its proof in `tests/league/Cards/<ID>.cs` (`card-<ID>`). Registration is automatic: `LeagueCardAttribute.Apply`
+  reflects every static `[LeagueCard]` method (there is no central registry file; `LeagueCards.cs` is gone). `Version`
+  is the row's `fp`; `league-versions` lists the files whose fingerprint is stale. A corrected card (one in
+  `wild-patch.json`) sets `Corrected = true`. A base-file card with no definition row (see below) writes
+  `[LeagueCard("ID", dbfId)]` without `Version`.
 - From 2026-12-14 (the owner's rule) a change to an existing card's behaviour is made on the card in the standard form:
   its own file with `[LeagueCard("ID", dbfId, Version = "<fp>", Corrected = ...)]` and its own proof
-  `tests/league/Cards/<ID>.cs`. An old registration (`LeagueCards.cs`, a multi-card class file, an upstream
-  `*CardsGen.cs`) is not patched in place. An engine-level fault is fixed in `Actions/<Mechanic>Rules.cs` with a proof
-  and no card file changes. The split of the fingerprint into a behaviour one and a numbers one is decided (tracker
-  section 9) and not built.
+  `tests/league/Cards/<ID>.cs`. An upstream `*CardsGen.cs` registration is not patched in place. An engine-level fault
+  is fixed in `Actions/<Mechanic>Rules.cs` with a proof and no card file changes. Mechanical normalization of old card
+  files (attribute injection, base-row attributes, unused registration constants, single-card file naming) runs
+  through the Roslyn tool `tools/league/cardgen/LegacyConvert` (`dotnet run --project tools/league/cardgen/LegacyConvert
+  -- /src` in the resident container; modes `--base-rows`, `--prune-consts`, `--rename-single`, `--dry-run`; idempotent).
+  Do not edit mechanical card-file shapes by hand or with ad-hoc text surgery. The split of the fingerprint into a
+  behaviour one and a numbers one is decided (tracker section 9) and not built.
 - A minion's Spellburst is `Trigger = SpellburstRules.Trigger(task)` (`Actions/SpellburstRules.cs`); the rules it encodes
   and where the engine already provides them are in that file's comment. "After you cast a spell" fires for spells played
   from hand only, which is the retail rule.
@@ -154,9 +159,10 @@ you finish; 2.3 is history and is read only where a question points into it.
   the `Runner` reports a card that a hand or deck lists while it is elsewhere. Check: `league-base-cards`, `runner-invariant`.
 - A collectible card outside the opponent pool gets its definition row by being listed in `facts/league/tokens.txt` (the generator's
   only extra list) together with its tokens; regenerate, then take `fp` from the new row. A card whose definition is already in the
-  engine's base file with the card table's values gets no row, so there is no fingerprint to pin: it cannot carry `[LeagueCard]`
-  (`Version` is required; `league-versions` reports "no definition row"); its file holds the class and `Configure` without the
-  attribute and one `register(...)` line goes into `LeagueCards.cs`. Check: `card-ULD_208`, `card-ULD_177`.
+  engine's base file with the card table's values gets no row, so there is no fingerprint to pin: its file carries
+  `[LeagueCard("ID", dbfId)]` without `Version` (`LeagueCardAttribute.Apply` rejects a missing `Version` only when
+  `LeagueFacts.HasCardTableRow` finds a row; `league-versions` counts the 28 base-row files separately, while a
+  versioned file with no row still reports "no definition row"). Check: `card-ULD_208`, `card-ULD_177`.
 - A decision Battlecry's run that leaves a choice open (a cast spell with a plain Discover) holds the next runs until it is answered
   (`DecisionBattlecry.WaitsForChoice`). Check: `decision-play-wait`.
 - A counter is `Actions/CounterRules.cs`: an effect arms a card in play (`CounterRules.Arm(holder, CardType)`), a Secret is one by
@@ -218,7 +224,7 @@ you finish; 2.3 is history and is read only where a question points into it.
   such card is played; "this turn" is the enchantment's `TAG_ONE_TURN_EFFECT`. Check: `family`.
 - Engine code outside a card's own definition never names a card id: a card declares what it is in its own file (`card.<Property>`, a tag,
   `Rules.Declare`), and a rule only one card has is a declared mechanic (`Actions/<Mechanic>Rules.cs`). The `engine-ids` proof holds the
-  count of named ids at 1452: a new site fails it; a cleanup lowers the number and says so in the commit. The classification
+  count of named ids at 1402: a new site fails it; a cleanup lowers the number and says so in the commit. The classification
   is in the tracker's G list.
 
 ## Pitfalls

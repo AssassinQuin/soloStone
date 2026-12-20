@@ -279,10 +279,12 @@ these kinds.
   (`BE_017t3`) held 69 of 111 Warlock and neutral Deathrattle minions of cost 5 or more; 37 of the 42 missing had no row at all,
   because `gen_league_facts.py` emits rows for the opponent pool and for `--ids` (default `tokens.txt`) only. Khartut Defender
   `ULD_208` and Octosari `ULD_177` are in the base file with values equal to the card table, so the generator emits nothing for
-  them; `[LeagueCard]` needs a non-blank `Version`, and `league-versions` reports "no definition row" for a file without one.
-  *Rule:* list the card and its tokens in `tokens.txt`, regenerate, take `fp` from the new row. A base-file card without a row goes
-  in `Sets/League/<ID>.cs` with the class and `Configure`, and one `register(...)` line goes into `LeagueCards.cs`, as `DRG_056`
-  does. Check: `card-ULD_208`, `card-ULD_177`.
+  them; a versioned `[LeagueCard]` needs a non-blank `Version`, and `league-versions` reports "no definition row" for such a
+  file. A base-row card (no card-table row) instead writes `[LeagueCard("ID", dbfId)]` without `Version`;
+  `LeagueCardAttribute.Apply` allows a blank `Version` only when `LeagueFacts.HasCardTableRow` finds no row, and
+  `league-versions` checks the 28 base-row files separately. *Rule:* list the card and its tokens in `tokens.txt`, regenerate,
+  take `fp` from the new row; a base-file card without a row goes in `Sets/League/<ID>.cs` with `[LeagueCard("ID", dbfId)]`,
+  as `DRG_056` does (registration is attribute-driven; there is no `LeagueCards.cs`). Check: `card-ULD_208`, `card-ULD_177`.
 - **A Deathrattle that summons (2026-12-14).** The engine removes the dying minion before its Deathrattle (`Game.GraveYard`:
   `Zone.Remove`, then `ActivateTask(DEATHRATTLE)`), as the wiki's Deathrattle page says the real game does ("…destroyed and removed
   from the board"), so on a full board the slot it left is free and the token fits. `SummonSide.DEFAULT` puts the token on the right
@@ -312,7 +314,8 @@ these kinds.
 
 - **GIL_203 (Rebuke) applied its tax one phase early.** The upstream aura taxed immediately and wore off at the caster's
   turn end; the real game (three of the owner's logs) taxes only during the victim's next turn. Fixed in
-  `Sets/League/GIL_203.cs` (registered in LeagueCards.cs without the attribute - the card has no corrected row), with
+  `Sets/League/GIL_203.cs` (base-row registration: `[LeagueCard("GIL_203", dbfId)]` without `Version` - the card has no
+  corrected row), with
   `Aura.RenewAll` learning `AuraType.OP_HAND` (restless auras re-evaluate on every update; the switch threw before).
   Check: `card-GIL_203`.
 
@@ -892,8 +895,8 @@ these kinds.
 
 ## Facts and merging a batch
 
-- Every batch commit touches the same files, so each merge conflicts by design. `LeagueCards.cs` and
-  `facts/league/tokens*.txt` resolve by union. `facts/league/wild.json` is generated: take either side and run
+- Every batch commit touches the same files, so each merge conflicts by design. `LeagueCards.cs` is gone (2026-12-20,
+  registration is attribute-driven); `facts/league/tokens*.txt` resolves by union, card files by union of distinct files. `facts/league/wild.json` is generated: take either side and run
   `python -B tools/gen_league_facts.py`. `tests/league/LeagueFactsProof.cs` pins the overlay's card count, which is ours
   plus what the batch added, never one side's number. The tracker keeps both sides' sections.
 - After `cherry-pick --continue` the regenerated `wild.json` is left staged on `main`. Commit it before pushing, or the
@@ -935,8 +938,8 @@ these kinds.
   "your local changes would be overwritten by cherry-pick", and the script counted that as a conflict. *Rule:* commit a
   generated file in the step that generates it, and tell a conflict (exit 1) from a refused pick (exit 128).
 
-- **Recurring conflicts belong to a script.** `LeagueCards.cs`, `tokens.txt`, `wild.json`, `LeagueFactsProof.cs` and the
-  tracker conflict on every batch. The git-ignored `resolve_union.py` next to `dev.sh` now unions the first two, regenerates
+- **Recurring conflicts belong to a script.** `tokens.txt`, `wild.json`, `LeagueFactsProof.cs` and the
+  tracker conflict on every batch (and `LeagueCards.cs` did before 2026-12-20). The git-ignored `resolve_union.py` next to `dev.sh` now unions the first two, regenerates
   the facts, writes the card count, keeps both tracker sides and turns a duplicate registration into a comment, so no agent
   is asked.
 
@@ -1300,8 +1303,13 @@ For whoever writes the next dynamic workflow here.
   at 80 symbol-resolution errors only a compiler can see (2026-12-20). *Rule:* anything that carves, moves or
   re-attributes C# members runs on the Roslyn syntax tree (`tools/league/cardgen/LegacyConvert` — parse, locate
   nodes, inject/remove with exact spans). And do it IN PLACE: moving classes between files/namespaces breaks
-  cross-references no local tool sees (the whole-class-move variant: 3,932 errors). *Check:* one compile gate
-  after a run — not a compile-iterate loop per regex patch.
+  cross-references no local tool sees (the whole-class-move variant: 3,932 errors). *Rule (2026-12-20):* mechanical card-file
+  shapes — `[LeagueCard]` injection/removal, base-row attributes (`--base-rows`), registration-only constant pruning
+  (`--prune-consts`), single-card file renaming (`--rename-single`) — go through `LegacyConvert` modes, never through a
+  one-off script or hand edits. An ad-hoc Python const-pruning script that used `s.index('=', m.end(2))` with
+  `m.end(2)` already past the `=` swallowed method bodies up to the next semicolon in 42 League files; recovery restored
+  each file from HEAD and re-ran the tool. The tool uses Roslyn node spans, is idempotent, and supports `--dry-run`.
+  *Check:* one compile gate after a run — not a compile-iterate loop per regex patch.
 
 ## Training, samples and the evaluator
 
