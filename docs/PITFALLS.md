@@ -1512,7 +1512,7 @@ under `private/replay-store` is local and never committed.
 
 - **牌库顶脚本会把自己的替身池用干：一局回退 +N 先数替身账。** 重演器给「牌库顶是记录点名的牌」补替身（`DeckScripting` 的 filler）；前面步的采纳/重排一变，后面要的替身数量跟着变——round10 里 12_10_50_39-10 净 +2 就是两条 `cannot script: no filler left in p1's deck for DMF_060/DRG_315`（2026-12-20）。*Rule:* 看见 `no filler left` 别去查那张卡，数这一局已经吃掉多少替身、哪一步的新采纳多吃了一份；替身池的账对不上是上游位移的症状，不是牌的问题。
 
-- **盯长跑的 watcher 必须在容器没了时也退。** until 循环里 `docker exec <容器> test -f <标记>` 探完成：容器一停 `docker exec` 永远失败，条件永远不满足，循环空转（2026-12-20 泄漏了一个 30 秒一圈的 spinner 到容器停后还在跑）。*Rule:* 探测命令失败就 break（`|| break`），或者先探容器在不在。
+- **盯长跑的 watcher 必须在容器没了时也退。** until 循环里 `docker exec <容器> test -f <标记>` 探完成：容器一停 `docker exec` 永远失败，条件永远不满足，循环空转（2026-12-20 泄漏了一个 30 秒一圈的 spinner 到容器停后还在跑）。*Rule:* 探测命令失败就 break（`|| break`），或者先探容器在不在。已固化：`tools/league/wait_job.sh`（探测 0=完成/1=未完/≥2=探针坏即退、`--alive` 探活、`--max-wait` 兜底、`--log` 收尾 tail）——长跑守候用它，别再手写 until 循环。
 
 - **批量扫日志只许扫统一根。** `private/` 下历史逐局 trace 攒了 4.9 万个文件（boarlock-run/exact-run/train-run 的 `*-trace`，2026-12-20 清掉），`find /src/private -name '*.log'` 一遍要分钟级——console 尾随循环第一版扫全树，9 秒窗口全耗在种子上、一行没出。*Rule:* 统一日志根是 `private/logs/`（logging.conf/logsetup.py 唯一定义），任何扫描、尾随、清理只对着这个根；新的长跑日志也只写进这个根。
 
