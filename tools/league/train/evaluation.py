@@ -1,0 +1,495 @@
+"""评估表：留出决定上的读数、基线、各头的报表、验收线和打印。"""
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+from . import batches as B
+from . import samples as S
+from .batches import (PHASES, Targets, agreement_rows, is_mulligan, log_loss, mulligan_row, predict, stage_of,
+                      targets)
+from .heads import acceptance_eligible
+
+STAGES = ("mulligan", "turns 1-4", "turns 5-8", "turn 9+")   # 阶段：换牌，然后按对局计数器的回合分三段
+FEW = 200                        # 一组（一档）的局数不到这个数就不下结论，表里标出来
+BASE_MIN_GAMES = 20              # 固定胜率基线：一组里训练的局不到这个数就退到粗一层的组
+NAMES_FILE = Path(__file__).resolve().parents[3] / "facts" / "league" / "source" / "cards.zh.json"
+MY_RESOURCE, THEIR_RESOURCE, MY_HERO, MY_WEAPON, THEIR_HERO, THEIR_WEAPON = 1, 2, 3, 5, 6, 8   # 固定块里的行号
+
+# ---- 每局的线统计 ---------------------------------------------------------------------------
+
+def seat_games(s: S.Samples, seat: int) -> np.ndarray:
+    """这个座位做过决定的局。"""
+    return np.unique(s.game[s.seat == seat])
+
+
+def line_stats(s: S.Samples, games, seat: int) -> dict:
+    """一个座位在一些局里的线统计：恩佐斯上过场、出过剑的局各占多少，平均激活几次，第一次激活在第几回合。"""
+    games = np.asarray(games, dtype=np.int64)
+    if len(games) == 0:
+        return {"games": 0}
+    stats = s.stats[games]
+    finished = s.finished[games] == 1
+    mine = np.isin(s.game, games) & (s.seat == seat)
+    # 策略报过胜率的（网络策略）才量：它只在退回时不报。
+    fallback = float(np.isnan(s.value[mine]).mean()) if np.isfinite(s.value[mine]).any() else None
+    return {
+        "games": int(len(games)),
+        "finished": int(finished.sum()),
+        "won": float((s.winner[games][finished] == seat).mean()) if finished.any() else float("nan"),
+        "BE_017 on the board": float((stats[:, 3] == 1).mean()),
+        "saw the sword": float((stats[:, 2] == 1).mean()),
+        "activations per game": float(stats[:, 0].mean()),
+        "first activation turn (games that activated)": float(stats[:, 4][stats[:, 4] > 0].mean()) if (stats[:, 4] > 0).any() else float("nan"),
+        "discarded BE_017": float((stats[:, 6] == 1).mean()),
+        "fell back": fallback,
+    }
+
+
+def owner_sources(tag: str) -> list[int]:
+    """tag 带 owner-replay 的文件（负责人真实对局转出来的样本）在 load 顺序里的序号；没有就空表。"""
+    return [i for i, part in enumerate(tag.split("; ")) if "owner-replay" in part]
+
+# ---- 评估表 ---------------------------------------------------------------------------------
+
+def auc(score, positive) -> float:
+    """排序能力（Mann-Whitney）：分数相同的取平均名次。正例或负例一方为空时是 nan。"""
+    score = np.asarray(score, dtype=np.float64)
+    positive = np.asarray(positive, dtype=bool)
+    n_pos, n_neg = int(positive.sum()), int((~positive).sum())
+    if not n_pos or not n_neg:
+        return float("nan")
+    _, inverse, counts = np.unique(score, return_inverse=True, return_counts=True)
+    ends = np.cumsum(counts)
+    ranks = ((ends - counts + 1 + ends) / 2.0)[inverse]
+    return float((ranks[positive].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg))
+
+
+def calibration(prediction, outcome, records=None, bins: int = 10) -> tuple[list, float]:
+    """校准十档：每档的决定数、预测的平均值、实际的胜率（给了局号就算每档的局数）；
+    总体的校准误差 ECE 是各档 |预测均值 − 实际| 按决定数加权。"""
+    prediction = np.asarray(prediction, dtype=np.float64)
+    outcome = np.asarray(outcome, dtype=np.float64)
+    index = np.minimum((prediction * bins).astype(int), bins - 1)
+    rows, ece = [], 0.0
+    for b in range(bins):
+        chosen = index == b
+        n = int(chosen.sum())
+        predicted = float(prediction[chosen].mean()) if n else float("nan")
+        actual = float(outcome[chosen].mean()) if n else float("nan")
+        if n:
+            ece += n / max(len(prediction), 1) * abs(predicted - actual)
+        rows.append({"bin": f"{b / bins:.1f}-{(b + 1) / bins:.1f}", "decisions": n,
+                     "records": int(len(np.unique(records[chosen]))) if records is not None else n,
+                     "predicted": predicted, "actual": actual})
+    return rows, float(ece)
+
+
+def damage_controls(s: S.Samples, kinds: np.ndarray, idx) -> dict:
+    """只看伤害的对照（12-16 第 6 节第 4 条）：终结 = 我方场面攻击力 + 英雄攻击力 − 对方英雄（血 + 甲），
+    威胁 = 对方的对我。英雄行的第 3 格在自己的回合含武器、别人的回合不含，所以英雄攻击力取英雄行和武器行的较大者；
+    场面攻击力是我的随从行第 3 格的和。分段算，内存里不放全表。"""
+    out = {"win_now": np.zeros(len(idx), dtype=np.float64), "lose_soon": np.zeros(len(idx), dtype=np.float64)}
+    for lo in range(0, len(idx), S.KIND_CHUNK):
+        part = np.asarray(idx[lo:lo + S.KIND_CHUNK], dtype=np.int64)
+        state, start = s.lengths()[part], s.start[part]
+        kind = B._take(kinds, start, state, B.STATE_ROWS, -1)
+        attack = B._take(s.num[:, 3], start, state, B.STATE_ROWS, 0).astype(np.float64)
+        health = B._take(s.num[:, 4], start, state, B.STATE_ROWS, 0).astype(np.float64)
+        armor = B._take(s.num[:, 0], start, state, B.STATE_ROWS, 0).astype(np.float64)
+        out["win_now"][lo:lo + len(part)] = (attack * (kind == 8)).sum(1) + np.maximum(attack[:, MY_HERO], attack[:, MY_WEAPON]) \
+            - health[:, THEIR_HERO] - armor[:, THEIR_RESOURCE]
+        out["lose_soon"][lo:lo + len(part)] = (attack * (kind == 9)).sum(1) + np.maximum(attack[:, THEIR_HERO], attack[:, THEIR_WEAPON]) \
+            - health[:, MY_HERO] - armor[:, MY_RESOURCE]
+    return out
+
+
+def card_names(path=None) -> dict:
+    """卡牌 ID → 官方名（facts/league/source/cards.zh.json，只拿来显示）；文件不在就只有卡号。"""
+    path = Path(path) if path else NAMES_FILE
+    if not path.is_file():
+        return {}
+    return {row["id"]: row["name"] for row in json.loads(path.read_text(encoding="utf-8"))}
+
+
+def named(card: str, names: dict) -> str:
+    return f"{card} {names[card]}" if card in names else card
+
+
+class FixedWinRate:
+    """固定胜率基线（12-16 第 6 节第 1 条）：按分组求训练种子上的实际胜率，给留出的局查表。
+    换牌的决定按（我的牌表、对方职业、先后手）分组——换牌时模型不知道对方的原型，只看得见职业；
+    之后按（我的牌表、对方原型、先后手）。训练集里局数不到 BASE_MIN_GAMES 的组退到粗一层的组，最后退到总体胜率。
+    平局算 0.5。"""
+
+    def __init__(self, s: S.Samples, records):
+        records = np.asarray(records, dtype=np.int64)
+        records = records[s.finished[records] == 1]
+        won = (s.winner[records] == s.record_seat()[records]).astype(np.float64)
+        won[s.winner[records] == 0] = 0.5
+        self.tables = {"mulligan": defaultdict(lambda: [0.0, 0]), "play": defaultdict(lambda: [0.0, 0])}
+        self.total = [float(won.sum()), float(len(won))]
+        for when in self.tables:
+            for key, value in zip(self._keys(s, records, when), won):
+                for part in self._backoff(*key):
+                    table = self.tables[when][part]
+                    table[0] += value
+                    table[1] += 1
+
+    @staticmethod
+    def _backoff(deck: str, opp: str, first) -> tuple:
+        return ((deck, opp, first), (deck, first), (deck, opp), (deck,), (opp, first), (opp,), (first,))
+
+    @staticmethod
+    def _keys(s: S.Samples, records, when: str) -> list:
+        deck = [key if key else "" for key in s.my_deck[records].tolist()]
+        if when == "mulligan":
+            opp = [s.arch_classes[a] if 0 <= a < len(s.arch_classes) else "?" for a in s.their_arch[records].tolist()]
+        else:
+            opp = [s.arch_names[a] if 0 <= a < len(s.arch_names) else "?" for a in s.their_arch[records].tolist()]
+        return [(d, o, int(f)) for d, o, f in zip(deck, opp, s.first[records] == s.record_seat()[records])]
+
+    def __call__(self, s: S.Samples, idx) -> np.ndarray:
+        """这些决定的基线胜率。"""
+        idx = np.asarray(idx, dtype=np.int64)
+        out = np.zeros(len(idx), dtype=np.float64)
+        stage = stage_of(s, idx)
+        base = self.total[0] / max(self.total[1], 1)
+        for when, chosen in (("mulligan", stage == 0), ("play", stage != 0)):
+            if not chosen.any():
+                continue
+            places = np.nonzero(chosen)[0]
+            for place, key in zip(places, self._keys(s, s.game[idx][chosen], when)):
+                table = self.tables[when]
+                out[place] = next((table[part][0] / table[part][1] for part in self._backoff(*key)
+                                   if part in table and table[part][1] >= BASE_MIN_GAMES), base)
+        return out
+
+
+def evaluation_groups(stage: np.ndarray, archetypes) -> list:
+    """评估表的分组：全部、四个阶段、每个对手原型（全部阶段）。"""
+    groups = [("all decisions", np.ones(len(stage), dtype=bool))]
+    groups += [(name, stage == i) for i, name in enumerate(STAGES)]
+    groups += [(f"opponent {name}", archetypes == name) for name in sorted(set(archetypes.tolist()))]
+    return groups
+
+
+def _value_scores(prediction, outcome) -> dict:
+    if not len(prediction):
+        return {"decisions": 0, "mean": float("nan"), "brier": float("nan"), "log loss": float("nan")}
+    return {"decisions": int(len(prediction)), "mean": float(prediction.mean()),
+            "brier": float(((prediction - outcome) ** 2).mean()), "log loss": log_loss(prediction, outcome)}
+
+
+def _terminal(prediction, target, has, control) -> dict:
+    """终结或威胁：标签纯为 0 或纯为 1 的决定上的 AUC（模型的、只看伤害的对照的）和「预测不低于 0.8 的里面有多少真是」；
+    另给全部有标签的决定上的 Brier。"""
+    prediction, target, has, control = (np.asarray(x) for x in (prediction, target, has, control))
+    pure = has & ((target <= 0) | (target >= 1))
+    positive = target[pure] >= 1
+    high = prediction[pure] >= 0.8
+    return {"decisions": int(pure.sum()), "positives": int(positive.sum()),
+            "auc": auc(prediction[pure], positive), "control auc": auc(control[pure], positive),
+            "at least 0.8": {"decisions": int(high.sum()), "right": int(positive[high].sum())},
+            "brier": float(((prediction[has] - target[has]) ** 2).mean()) if has.any() else float("nan"),
+            "labelled": int(has.sum())}
+
+
+def _softmax(logits: np.ndarray) -> np.ndarray:
+    e = np.exp(logits - logits.max(1, keepdims=True))
+    return e / e.sum(1, keepdims=True)
+
+
+def _route(logits, s: S.Samples, t: Targets, idx, stage, routes: S.Routes, names: dict) -> dict:
+    """路线：赢了的留出记录上的分类准确率（一条记录按它的全部决定的平均概率来判），每一类几局、判对多少、
+    拿哪几张卡称呼（卡号加官方名，后面是比这副牌表赢了的局的平均多打出几张）；另给逐个决定的准确率（分阶段）。"""
+    has = t.has_route[idx]
+    if not has.any():
+        return {"records": 0}
+    raw = np.asarray(logits[has], dtype=np.float64)
+    probabilities = _softmax(raw)
+    games, classes, keys = s.game[idx][has], t.route_class[idx][has], s.route_keys()[s.game[idx][has]]
+    order = np.argsort(games, kind="stable")
+    games, classes, keys, probabilities, raw = games[order], classes[order], keys[order], probabilities[order], raw[order]
+    starts = np.concatenate([[0], np.flatnonzero(np.diff(games)) + 1])
+    counts = np.diff(np.concatenate([starts, [len(games)]]))
+    predicted = (np.add.reduceat(probabilities, starts) / counts[:, None]).argmax(1)
+    truth, decks = classes[starts], keys[starts]
+    picked, stages = raw.argmax(1), np.asarray(stage)[has][order]      # stage 已经是 idx 这些决定的
+    out = {"records": int(len(starts)), "accuracy": float((predicted == truth).mean()), "by stage": {}, "classes": []}
+    for i, name in enumerate(STAGES):
+        chosen = stages == i
+        out["by stage"][name] = {"decisions": int(chosen.sum()),
+                                 "accuracy": float((picked[chosen] == classes[chosen]).mean()) if chosen.any() else float("nan")}
+    representatives = routes.representatives(s.vocab)
+    for key, c in sorted(set(zip(decks.tolist(), truth.tolist()))):
+        mine = (decks == key) & (truth == c)
+        rep = representatives.get(key, [])
+        out["classes"].append({"deck": key, "class": c, "records": int(mine.sum()),
+                               "predicted right": float((predicted[mine] == c).mean()),
+                               "mean turns": rep[c]["turns"] if c < len(rep) else None,
+                               "cards": [f"{named(card, names)} +{weight}" for card, weight in (rep[c]["cards"] if c < len(rep) else [])]})
+    return out
+
+
+def _belief(probability, s: S.Samples, t: Targets, idx, stage, archetypes) -> dict:
+    """信念（12-17 第 7 节）：首选命中率和对数损失，分阶段、分对方的原型；基线是「按占比猜」——在候选行里挑占比最大的
+    原型。锁定：首选概率不低于 0.9 的决定里对的占多少、这样的决定占多少。"""
+    has = t.has_belief[idx]
+    if not has.any():
+        return {}
+    probability = np.asarray(probability, dtype=np.float64)
+    candidates = t.candidate[idx]
+    shares = np.asarray(s.arch_shares, dtype=np.float64) if len(s.arch_shares) else np.ones(max(len(s.arch_names), 1))
+    prior = np.where(candidates >= 0, shares[np.clip(candidates, 0, max(len(shares) - 1, 0))], 0.0)
+    prior = prior / np.maximum(prior.sum(1, keepdims=True), 1e-12)
+    top, top_prob, truth = probability.argmax(1), probability.max(1), t.belief_row[idx]
+    rows = np.arange(len(truth))
+    loss = -np.log(np.clip(probability[rows, truth], 1e-12, None))
+    base_loss = -np.log(np.clip(prior[rows, truth], 1e-12, None))
+
+    def row(mask):
+        mask = np.asarray(mask, dtype=bool) & has
+        if not mask.any():
+            return None
+        locked = mask & (top_prob >= 0.9)
+        return {"decisions": int(mask.sum()), "top-1": float((top[mask] == truth[mask]).mean()),
+                "baseline top-1": float((prior[mask].argmax(1) == truth[mask]).mean()),
+                "log loss": float(loss[mask].mean()), "baseline log loss": float(base_loss[mask].mean()),
+                "locked share": float(locked.sum() / mask.sum()),
+                "locked right": float((top[locked] == truth[locked]).mean()) if locked.any() else float("nan")}
+
+    return {"all": row(np.ones(len(idx), dtype=bool)),
+            "by stage": {name: row(stage == i) for i, name in enumerate(STAGES)},
+            "by archetype": {name: row(archetypes == name) for name in sorted(set(archetypes.tolist()))}}
+
+
+def _policy(p: dict, s: S.Samples, idx, stage) -> dict:
+    """策略：和老师吻合的比例，分阶段、分 phase；换牌整手留对的比例。只在带着答案的普通决定上比动作。"""
+    labelled = s.label[idx] >= 0
+    mulligan = labelled & is_mulligan(s, idx)
+    plain = labelled & ~is_mulligan(s, idx)
+    out = {"agreement": agreement_rows(p["logits"], s, idx, plain), "by stage": {}, "by phase": {}}
+    for i, name in enumerate(STAGES):
+        out["by stage"][name] = (mulligan_row(p["keep"], s, idx, mulligan) if i == 0 and "keep" in p
+                                 else None if i == 0 else agreement_rows(p["logits"], s, idx, plain & (stage == i)))
+    for phase, name in PHASES.items():
+        out["by phase"][name] = agreement_rows(p["logits"], s, idx, plain & (s.phase[idx] == phase))
+    if "keep" in p:
+        out["mulligan"] = mulligan_row(p["keep"], s, idx, mulligan)
+    return out
+
+
+def _unseen(counts, archetypes) -> dict:
+    """输入里带着训练时没见过的卡的决定占多少（评估器设计第 8 节），按对方的原型分。"""
+    counts = np.asarray(counts)
+    by = {name: float((counts[archetypes == name] > 0).mean()) for name in sorted(set(archetypes.tolist())) if (archetypes == name).any()}
+    return {"share": float((counts > 0).mean()) if len(counts) else float("nan"), "decisions": int((counts > 0).sum()), "by archetype": by}
+
+
+def evaluate_models(s: S.Samples, kinds: np.ndarray, idx, t: Targets, base: np.ndarray, controls: dict, models: list, device,
+                    routes: S.Routes | None = None, names: dict | None = None, batch: int = 512) -> dict:
+    """几个模型在留出的决定上的评估表。models 是 [{label, head_set, model}]；回的字典按节分（value、calibration、
+    terminal、route、belief、policy、unseen）。"""
+    idx = np.asarray(idx, dtype=np.int64)
+    games, stage = s.game[idx], stage_of(s, idx)
+    archetypes = np.array([s.arch_names[a] if 0 <= a < len(s.arch_names) else "unknown" for a in s.their_arch[games].tolist()], dtype=object)
+    known, y = t.has_outcome[idx], t.outcome[idx]
+    table = []
+    for title, chosen in evaluation_groups(stage, archetypes):
+        records = int(len(np.unique(games[chosen])))
+        picked = chosen & known
+        table.append({"name": title, "records": records, "few": records < FEW, "decisions": int(picked.sum()),
+                      "actual": float(y[picked].mean()) if picked.any() else float("nan"),
+                      "sources": {"constant 0.5": _value_scores(np.full(int(picked.sum()), 0.5), y[picked]),
+                                  "fixed win rate": _value_scores(base[picked], y[picked])}})
+    result = {"value": table, "models": [], "calibration": {}, "terminal": {}, "route": {}, "belief": {}, "policy": {}, "unseen": {}}
+    for entry in models:
+        label = entry["label"]
+        p = predict(entry["model"], s, kinds, idx, device, batch, t)
+        result["models"].append({"label": label, "head_set": entry["head_set"], "outputs": list(p)})
+        if "value" in p:
+            for row, (_, chosen) in zip(table, evaluation_groups(stage, archetypes)):
+                picked = chosen & known
+                row["sources"][label] = _value_scores(p["value"][picked], y[picked])
+            bins, ece = calibration(p["value"][known], y[known], games[known])
+            by = {}
+            for name in sorted(set(archetypes.tolist())):
+                take = (archetypes == name) & known
+                if take.any():
+                    by[name] = dict(zip(("bins", "ece"), calibration(p["value"][take], y[take], games[take])))
+            result["calibration"][label] = {"bins": bins, "ece": ece, "by archetype": by}
+        result["terminal"][label] = {head: _terminal(p[head], getattr(t, head)[idx], t.has_roll[idx], controls[head])
+                                     for head in ("win_now", "lose_soon") if head in p}
+        if "route" in p and routes is not None:
+            result["route"][label] = _route(p["route"], s, t, idx, stage, routes, names or {})
+        if "belief" in p:
+            result["belief"][label] = _belief(p["belief"], s, t, idx, stage, archetypes)
+        if "logits" in p:
+            result["policy"][label] = _policy(p, s, idx, stage)
+        result["unseen"][label] = _unseen(p["unseen"], archetypes)
+    return result
+
+
+def acceptance(result: dict) -> dict:
+    """12-16 第 8 节的五条，给每个 v2 模型（包括摘了路线头的显式六头：头集表里带价值、终结、威胁的）算一遍过没过。
+    第二条是分组的表本身：局数不足的组、比基线差的组各列出来，不判过没过（passed 是 None）；第五条要 V 和现状两个模型
+    在同一张表里才有。"""
+    out = {}
+    labels = [model["label"] for model in result["models"]]
+    sets = {model["label"]: model["head_set"] for model in result["models"]}
+    by_name = {row["name"]: row for row in result["value"]}
+    for label in labels:
+        if not acceptance_eligible(sets[label]) or label not in result["calibration"]:
+            continue
+        lines = {}
+        stages = {}
+        for name in ("all decisions", *STAGES):
+            sources = by_name[name]["sources"]
+            if label in sources:
+                gap = sources["fixed win rate"]["brier"] - sources[label]["brier"]
+                stages[name] = {"brier below the baseline": gap, "passed": bool(gap >= 0.01)}
+        lines["1 beats the fixed win-rate baseline by 0.01"] = {
+            "passed": bool(stages) and all(line["passed"] for line in stages.values()), "by stage": stages}
+        groups = [row for row in result["value"] if row["name"].startswith("opponent ")]
+        lines["2 per opponent archetype"] = {
+            "groups": len(groups), "fewer than 200 records": [row["name"] for row in groups if row["few"]],
+            "worse than the baseline": [row["name"] for row in groups if label in row["sources"]
+                                        and row["sources"][label]["brier"] > row["sources"]["fixed win rate"]["brier"]]}
+        calibration_of = result["calibration"][label]
+        counted = [b for b in calibration_of["bins"] if b["records"] >= FEW]
+        worst = max((abs(b["predicted"] - b["actual"]) for b in counted), default=float("nan"))
+        lines["3 calibration"] = {"passed": bool(len(counted) and worst < 0.05 and calibration_of["ece"] < 0.03), "worst bin gap": worst,
+                                  "ece": calibration_of["ece"], "bins counted": len(counted),
+                                  "bins under 200 records": [b["bin"] for b in calibration_of["bins"] if b["records"] < FEW]}
+        lines["4 terminal and threat beat the damage-only control"] = {
+            head: {"auc": row["auc"], "control auc": row["control auc"], "passed": bool(row["auc"] > row["control auc"])}
+            for head, row in result["terminal"].get(label, {}).items()}
+        others = [other for other in labels if other != label and sets[other] in ("value", "v1")]
+        if others:
+            above = {other: by_name["all decisions"]["sources"][label]["brier"] - by_name["all decisions"]["sources"][other]["brier"]
+                     for other in others}
+            lines["5 auxiliary heads do not hurt the value head"] = {"passed": all(gap <= 0.005 for gap in above.values()), "brier above": above}
+        out[label] = lines
+    return out
+
+
+def _num(value, digits: int = 4, width: int = 7) -> str:
+    if value is None or value != value:
+        return " " * (width - 3) + "nan"
+    return f"{value:{width}.{digits}f}"
+
+
+def _pct(value) -> str:
+    return "   nan " if value is None or value != value else f"{value:6.1%}"
+
+
+def print_evaluation(result: dict) -> None:
+    """把评估表打成能读的文本（数字都在 RESULT 那一行的 JSON 里）。"""
+    held = result["held out"]
+    print(f"held out: {held['records']} records from {held['seeds']} seeds, {held['decisions']} usable decisions;"
+          f" the other {held['train records']} records ({held['train seeds']} seeds) trained on;"
+          f" split rule: seed mod {result['split']['mod']} < {result['split']['below']}"
+          + ("" if result["split"]["from checkpoints"] else " (no checkpoint carried it: the default)"), flush=True)
+    for model in result["models"]:
+        print(f"model {model['label']}: head set {model['head_set']}, outputs {', '.join(model['outputs'])}")
+    dropped = result["dropped"]
+    print(f"held-out decisions that do not fit the network: {dropped['over 512 actions']} with more than 512 actions,"
+          f" {dropped['over 171 rows']} with more than 171 state rows", flush=True)
+    labels = [model["label"] for model in result["models"]]
+    sources = ["constant 0.5", "fixed win rate", *labels]
+    width = max(15, *(len(name) for name in sources)) + 2
+
+    def cell(scores, kind=None):
+        if not scores:
+            return " " * (width - 2)
+        return (f"{_num(scores['brier'])}/{_num(scores['log loss'])}" if kind is None else _num(scores[kind])).rjust(width - 1) + " "
+
+    print("\nvalue (价值) by stage: Brier / log loss on held-out decisions with an outcome")
+    print(f"{'stage':<16}{'decisions':>9} {'actual':>6} " + "".join(f"{name:>{width - 1}} " for name in sources))
+    for row in result["value"][:1 + len(STAGES)]:
+        print(f"{row['name']:<16}{row['decisions']:>9} {_num(row['actual']):>6} "
+              + "".join(cell(row["sources"].get(name)) for name in sources))
+    print("\nvalue by opponent archetype: records, actual win rate, mean predicted and Brier per source; * marks fewer than"
+          f" {FEW} records (no conclusion)")
+    print(f"{'archetype':<28}{'records':>8} {'actual':>6} " + " ".join(f"{'mean ' + name:>{width - 2}}" for name in labels)
+          + " | " + " ".join(f"{name:>{width - 2}}" for name in sources))
+    for row in result["value"][1 + len(STAGES):]:
+        scores = row["sources"]
+        means = " ".join((f"{scores[name]['mean']:{width - 2}.3f}" if name in scores else f"{'-':>{width - 2}}") for name in labels)
+        briers = " ".join((f"{scores[name]['brier']:{width - 2}.4f}" if name in scores else f"{'-':>{width - 2}}") for name in sources)
+        print(f"{(row['name'][9:] + (' *' if row['few'] else '')):<28}{row['records']:>8} {_num(row['actual']):>6} {means} | {briers}")
+    for label, table in result["calibration"].items():
+        print(f"\ncalibration (校准) {label}: ECE {table['ece']:.4f} (line 3 wants under 0.03);"
+              f" bins with fewer than {FEW} records are marked * and not judged")
+        print(f"{'bin':<8}{'decisions':>9}{'records':>8}{'predicted':>10}{'actual':>8}{'gap':>8}")
+        for b in table["bins"]:
+            print(f"{b['bin']:<8}{b['decisions']:>9}{b['records']:>8}{_num(b['predicted']):>10}{_num(b['actual']):>8}"
+                  f"{_num(b['predicted'] - b['actual']):>8}{' *' if b['records'] < FEW else ''}")
+        if len(table["by archetype"]) > 1:
+            print("ECE by opponent archetype: " + ", ".join(f"{name} {part['ece']:.4f}" for name, part in table["by archetype"].items()))
+    for label, heads in result["terminal"].items():
+        if not heads:
+            continue
+        print(f"\nterminal (终结 win_now) and threat (威胁 lose_soon) {label}: AUC on decisions whose rollouts were all-or-nothing,"
+              " against the damage-only control")
+        print(f"{'head':<10}{'decisions':>9}{'positives':>10}{'auc':>8}{'control':>8}{'brier':>8}{'>=0.8':>8}{'right':>7}{'share':>8}")
+        for head, row in heads.items():
+            high = row["at least 0.8"]
+            share = high["right"] / high["decisions"] if high["decisions"] else float("nan")
+            print(f"{head:<10}{row['decisions']:>9}{row['positives']:>10}{_num(row['auc']):>8}{_num(row['control auc']):>8}"
+                  f"{_num(row['brier']):>8}{high['decisions']:>8}{high['right']:>7}{_pct(share):>8}")
+    for label, route in result["route"].items():
+        if not route.get("records"):
+            print(f"\nroute (路线) {label}: no won held-out record carries a route class")
+            continue
+        print(f"\nroute (路线) {label}: accuracy on won held-out records, deciding each record by the mean probability over its decisions;"
+              " per decision by stage: " + ", ".join(f"{name} {_num(part['accuracy'])} ({part['decisions']})" for name, part in route["by stage"].items()))
+        print(f"{route['records']:>8}{_num(route['accuracy']):>9}   by class (records, predicted right, mean turns, representative cards):")
+        for c in route["classes"]:
+            print(f"{'':<17}class {c['class']} of {c['deck']}: {c['records']} records, predicted right {_pct(c['predicted right']).strip()},"
+                  f" mean turns {c['mean turns']}; cards: {', '.join(c['cards']) or '-'}")
+    for label, belief in result["belief"].items():
+        print(f"\nbelief (信念) {label}: top-1 hit rate and log loss; baseline = guess the archetype with the largest share among the candidates;"
+              " locked = top-1 probability at least 0.9")
+        print(f"{'group':<26}{'decisions':>9}{'top-1':>8}{'baseline':>9}{'log loss':>9}{'baseline':>9}{'locked':>8}{'right':>8}")
+        for title, row in [("all decisions", belief["all"]), *belief["by stage"].items(),
+                           *[(f"opponent {name}", part) for name, part in belief["by archetype"].items()]]:
+            if row:
+                print(f"{title:<26}{row['decisions']:>9}{_pct(row['top-1']):>8}{_pct(row['baseline top-1']):>9}{_num(row['log loss']):>9}"
+                      f"{_num(row['baseline log loss']):>9}{_pct(row['locked share']):>8}{_pct(row['locked right']):>8}")
+    for label, policy in result["policy"].items():
+        print(f"\npolicy (策略) {label}: agreement with the teacher {_num(policy['agreement']['agreement'], 3)}"
+              f" ({policy['agreement']['decisions']} labelled ordinary decisions); by stage:")
+        for name, part in policy["by stage"].items():
+            if part:
+                print(f"  {name:<12}" + (f"mulligan exact {_num(part['exact'], 3)}, per card {_num(part['per card'], 3)} ({part['decisions']})"
+                                         if "exact" in part else f"agreement {_num(part['agreement'], 3)} ({part['decisions']})"))
+        print("  by phase: " + ", ".join(f"{name} {_num(part['agreement'], 3)} ({part['decisions']})" for name, part in policy["by phase"].items()))
+    print("\nunseen cards (没见过的卡): held-out decisions whose input carries a card never seen in training")
+    for label, unseen in result["unseen"].items():
+        print(f"  {label}: {_pct(unseen['share']).strip()} ({unseen['decisions']} decisions); by opponent archetype: "
+              + ", ".join(f"{name} {share:.1%}" for name, share in unseen["by archetype"].items()))
+    for label, lines in result["acceptance"].items():
+        print(f"\nacceptance (12-16 第 8 节) {label}:")
+        for title, line in lines.items():
+            if title.startswith("1 "):
+                detail = ", ".join(f"{name}: {part['brier below the baseline']:+.4f} {'ok' if part['passed'] else 'FAIL'}"
+                                   for name, part in line["by stage"].items())
+            elif title.startswith("2 "):
+                detail = (f"{line['groups']} groups; fewer than 200 records: {', '.join(line['fewer than 200 records']) or 'none'};"
+                          f" worse than the baseline: {', '.join(line['worse than the baseline']) or 'none'}")
+            elif title.startswith("3 "):
+                detail = (f"worst gap among counted bins {_num(line['worst bin gap'])} ({line['bins counted']} counted,"
+                          f" {len(line['bins under 200 records'])} under {FEW}), ECE {_num(line['ece'])}")
+            elif title.startswith("4 "):
+                detail = ", ".join(f"{head}: {_num(part['auc'])} against control {_num(part['control auc'])} {'ok' if part['passed'] else 'FAIL'}"
+                                   for head, part in line.items())
+            else:
+                detail = ", ".join(f"{other} {gap:+.4f}" for other, gap in line["brier above"].items()) + " (limit +0.005)"
+            verdict = "not judged" if line.get("passed") is None else ("PASS" if line["passed"] else "FAIL")
+            print(f"  {title:<52} {verdict:<10} {detail}")
+    print(flush=True)

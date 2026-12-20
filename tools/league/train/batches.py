@@ -1,0 +1,489 @@
+"""一批决定、标签、损失和打分：样本的切分（按种子留出）、Targets、取批（Batch / 分桶 / 预取）和每个头的损失。"""
+from __future__ import annotations
+
+from . import vc_runtime  # noqa: F401   必须在 torch 之前：见那个文件的说明
+
+import queue
+import threading
+from collections import defaultdict
+from fractions import Fraction
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from . import model as M
+from . import samples as S
+from .heads import HEAD_OUTPUTS, HEADS
+from .model import HAND_ROWS, Net
+
+STATE_ROWS = S.MAX_ROWS          # Observation.MaxRows：状态行补空到这个数
+ACTION_ROWS = S.MAX_ACTIONS      # Observation.MaxActions：动作行补空到这个数
+if (M.STATE_ROWS, M.ACTION_ROWS, M.HAND_OFFSET, M.DECK_SLOTS, M.CANDIDATE_START) != \
+        (STATE_ROWS, ACTION_ROWS, S.FIXED_ROWS, 9, S.CANDIDATE_START):
+    raise RuntimeError("model.py and samples.py disagree on the row layout")
+if (S.FIXED_KINDS[1], S.FIXED_KINDS[2], S.FIXED_KINDS[3], S.FIXED_KINDS[5], S.FIXED_KINDS[6], S.FIXED_KINDS[8]) != \
+        (S.MY_RESOURCE_KIND, S.THEIR_RESOURCE_KIND, 1, 3, 4, 6):
+    raise RuntimeError("the damage control reads fixed rows 1, 2, 3, 5, 6, 8 by kind; Observation.FixedRows changed")
+PHASES = {2: "ordinary", 3: "discard", 4: "feed", 5: "setup", 6: "loop"}
+HOLDOUT_FRACTION = 0.1           # 留出多少（按种子）
+BUCKET_BATCHES = 64               # 按长度分桶：每这么多批的决定为一段
+BUCKET_ROWS = 8                   # 状态行每这么多行一条带（带内保持随机次序）；动作行按 2 的幂分带
+TRIM_BATCHES = 256                # 内存映射的样本：每这么多批把行表的页从进程的工作集里放出去一次
+LABEL_CHUNK = 128_000             # 标签和见过的卡按这么多决定一段地读行表，读完一段放一次页
+PREFETCH_DEPTH = 2                # 预取：队列里最多攒几批
+
+# ---- 留出的切分 -----------------------------------------------------------------------------
+
+def split_rule(fraction: float) -> tuple[int, int]:
+    """留出比例写成最简分数 N/D：种子 mod D 小于 N 的局留出。0.1 是 (10, 1)：种子个位是 0 的局。"""
+    ratio = Fraction(fraction).limit_denominator(100)
+    if ratio <= 0 or ratio >= 1:
+        raise ValueError(f"the holdout fraction must be between 0 and 1, got {fraction}")
+    return ratio.denominator, ratio.numerator
+
+
+def holdout_mask(seeds, mod: int, below: int) -> np.ndarray:
+    """留出的规则，只此一处（fit 写进检查点，evaluate、parity 从检查点读回来）：种子 mod mod 小于 below 的局留出。
+    同一个种子的所有记录——两个座位、先后手——种子相同，所以在同一边。"""
+    return (np.asarray(seeds, dtype=np.int64) % mod) < below
+
+
+# ---- 标签 -----------------------------------------------------------------------------------
+
+class Targets:
+    """每个决定各个头的标签和「有没有标签」（numpy，[决定]）。标签不进输入张量。"""
+
+    def __init__(self, s: S.Samples, routes: S.Routes | None = None):
+        self.outcome = np.nan_to_num(s.outcome(), nan=0.0).astype(np.float32)     # 1 赢 0 输 0.5 平局；没打完的没有标签
+        self.has_outcome = np.isfinite(s.outcome())
+        valid = s.label_valid()
+        self.win_now = np.where(valid, s.roll_finish / np.maximum(s.roll_k, 1), 0.0).astype(np.float32)
+        self.lose_soon = np.where(valid, s.roll_threat / np.maximum(s.roll_k, 1), 0.0).astype(np.float32)
+        self.has_roll = valid
+        # 路线只在赢了的局上训练；牌表没有聚类的局没有标签。
+        classes = routes.label(s) if routes is not None else np.full(s.games, -1, dtype=np.int16)
+        self.route_class = classes[s.game].astype(np.int64)   # 每个决定：它那一局的类号
+        self.has_route = (s.won() & (classes >= 0))[s.game]
+        # 信念：对方的原型在候选 8 行里是第几行（没有候选行带着它就没有标签）。候选行在状态行表里，一段一段地取、取完一段
+        # 把页放出去：整份的表有几 GB，一次全取工作集一下涨到 4.4 GB（2026-12-19 在第 0 轮上量的）。
+        fixed = np.arange(S.CANDIDATE_START, S.CANDIDATE_START + 8)
+        candidate = np.empty((s.decisions, 8), dtype=np.int64)
+        for lo in range(0, s.decisions, LABEL_CHUNK):
+            hi = min(lo + LABEL_CHUNK, s.decisions)
+            candidate[lo:hi] = s.deck[np.minimum(s.start[lo:hi, None] + fixed[None, :], s.rows - 1)]
+            s.release()
+        candidate[fixed[None, :] >= s.lengths()[:, None]] = -1
+        hit = (candidate >= 0) & (candidate == s.their_arch[s.game][:, None])
+        self.belief_row = hit.argmax(1).astype(np.int64)
+        self.has_belief = hit.any(1)
+        self.candidate = candidate                            # [决定, 8]：评估表按它把首选的行换回原型
+
+    def take(self, idx: np.ndarray) -> dict:
+        """一批决定的标签（torch，float / bool / long）。"""
+        return {name: torch.from_numpy(np.asarray(getattr(self, name)[idx])) for name in (
+            "outcome", "has_outcome", "win_now", "lose_soon", "has_roll", "route_class", "has_route", "belief_row", "has_belief")}
+
+
+def targets(s: S.Samples, routes: S.Routes | None = None) -> Targets:
+    return Targets(s, routes)
+
+# ---- 一批决定 -------------------------------------------------------------------------------
+
+def _take(source: np.ndarray, start: np.ndarray, length: np.ndarray, limit: int, fill) -> np.ndarray:
+    """按决定取行：source 是 [行] 或 [行, 宽]；start [批] 是每个决定的行从第几行起、length [批] 是几行。
+    回 [批, limit] 或 [批, limit, 宽]：超出自己行数的位置补 fill。一次 numpy，不逐个决定循环。"""
+    position = np.arange(limit)
+    inside = position[None, :] < length[:, None]
+    index = start[:, None] + np.minimum(position[None, :], np.maximum(length[:, None] - 1, 0))
+    out = source[index]
+    out[~inside] = fill
+    return out
+
+
+def _to_device(host: torch.Tensor, device: torch.device, pinned: list) -> torch.Tensor:
+    """主机上的张量送到设备上。设备是 CUDA 时先拷进一块锁页内存，再不阻塞地拷过去——从可以换出的内存拷是同步的，会把发出
+    拷贝的线程卡到拷完，后台线程的预取就叠不到 GPU 正在算的那一批上。锁页的那一块记在 pinned 里，这一批还在它就在
+    （拷贝没完成以前不能放）。设备是 CPU 就原样送。"""
+    if device.type != "cuda":
+        return host.to(device)
+    pin = torch.empty(host.shape, dtype=host.dtype, pin_memory=True)
+    pin.copy_(host)
+    pinned.append(pin)
+    return pin.to(device, non_blocking=True)
+
+
+class Batch:
+    """一批决定：状态行、动作行各自补到这一批里最多的行数（不超过 STATE_ROWS / ACTION_ROWS），卡组画像 9 份，已经送到设备上。
+    训练和打分只送到那么长：补满 171 / 512 比这慢四倍、显存多两倍（M 档一批 512 个决定：657 毫秒、6.97 GiB 对 150 毫秒、
+    2.4 GiB），而算出来的数一模一样——补的空行在注意力里本来就是被掩掉的。导出的 ONNX 和对拍照旧是满形状（C# 那边补满）。
+    logits 与动作张量一一对齐，答案（合法清单里的下标）就是动作块里的下标；
+    action_mask 就是动作段的 is_action，策略的损失在它上面对不上就掩掉。valid 照模拟器的摆法：
+    候选行没有原型（deck 是 -1）时也是 0，网络不读那一行。t（Targets）不给就不带路线标签。
+    输入张量只有 model.INPUTS 那 13 个名字（self.tensors）；标签挂在批次对象上。"""
+
+    def __init__(self, s: S.Samples, kinds: np.ndarray, idx, device, t: Targets | None = None, trim: bool = True):
+        t = t if t is not None else targets(s)
+        device = torch.device(device)
+        idx = np.asarray(idx, dtype=np.int64)
+        # 每个决定几行：只看这一批的（lengths() 是全表的差分，每批算一遍全表是白算）。
+        state, actions = s.start[idx + 1] - s.start[idx], s.astart[idx + 1] - s.astart[idx]
+        # 状态行至少要有固定 18 行加手牌 10 行（换牌头读手牌那 10 行）；动作行至少 1 行。trim 为假时补满（对拍 ONNX 要满形状）。
+        rows = int(min(STATE_ROWS, max(S.FIXED_ROWS + HAND_ROWS, int(state.max()) if len(state) else 0))) if trim else STATE_ROWS
+        acts = int(min(ACTION_ROWS, max(1, int(actions.max()) if len(actions) else 0))) if trim else ACTION_ROWS
+        self.rows, self.acts = rows, acts
+        start, astart = s.start[idx], s.astart[idx]
+        card = _take(s.card, start, state, rows, -1)
+        card2 = _take(s.card2, start, state, rows, -1)
+        deck = _take(s.deck, start, state, rows, -1)
+        num = _take(s.num, start, state, rows, 0)
+        kind = _take(kinds, start, state, rows, 0)
+        valid = (np.arange(rows)[None, :] < state[:, None]).astype(np.float32)
+        valid[(kind == S.CANDIDATE_KIND) & (deck < 0)] = 0
+        a_card = _take(s.acard, astart, actions, acts, -1)
+        a_card2 = _take(s.acard2, astart, actions, acts, -1)
+        a_num = _take(s.anum, astart, actions, acts, 0)
+        action = (np.arange(acts)[None, :] < actions[:, None]).astype(np.float32)
+        # 卡组画像：第 0 份是我的牌表（永远有效），1–8 份按候选行次序取候选行的原型的画像；不是候选的行全 0、无效。
+        mine = s.mine_profile[s.game[idx]].astype(np.float32)
+        candidate = deck[:, S.CANDIDATE_START:S.CANDIDATE_START + 8]
+        has = (candidate >= 0)[:, :, None]
+        if len(s.arch_profiles):
+            profiles = s.arch_profiles[np.clip(candidate, 0, len(s.arch_profiles) - 1)].astype(np.float32) * has
+        else:
+            profiles = np.zeros((len(idx), 8, S.PROFILE_LEN), dtype=np.float32)
+        deck_num = np.concatenate([mine[:, None, :], profiles], axis=1)
+        deck_valid = np.concatenate([np.ones((len(idx), 1), dtype=np.float32), has[:, :, 0].astype(np.float32)], axis=1)
+        self.tensors = {
+            "card": card.astype(np.int64), "card2": card2.astype(np.int64), "deck": deck.astype(np.int64),
+            "num": num.astype(np.float32), "kind": kind.astype(np.int64), "valid": valid,
+            "a_card": a_card.astype(np.int64), "a_card2": a_card2.astype(np.int64), "a_num": a_num.astype(np.float32),
+            "a_valid": action.copy(), "is_action": action, "deck_num": deck_num, "deck_valid": deck_valid}
+        self.pinned = []                                                # 锁页的中转内存（_to_device）
+        self.tensors = dict(zip(self.tensors, (_to_device(torch.from_numpy(value), device, self.pinned)
+                                                for value in self.tensors.values())))
+        self.idx = idx
+        self.label = _to_device(torch.from_numpy(s.label[idx].astype(np.int64)), device, self.pinned)
+        self.phase = _to_device(torch.from_numpy(s.phase[idx].astype(np.int64)), device, self.pinned)
+        self.mulligan = _to_device(torch.from_numpy((s.kind[idx] == 0).astype(np.float32)), device, self.pinned)
+        self.hand = _to_device(torch.from_numpy(s.hand[idx].astype(np.int64)), device, self.pinned)
+        for key, value in t.take(idx).items():
+            setattr(self, {"route_class": "route", "belief_row": "belief"}.get(key, key), _to_device(value, device, self.pinned))
+        self.action_mask = self.tensors["is_action"]
+        # 答案是访问次数的决定（-2）：目标分布是归一后的访问次数，和合法清单同序。
+        counted = np.nonzero(s.label[idx] == -2)[0]
+        self.visit_target = None
+        if len(counted):
+            dense = np.zeros((len(idx), acts), dtype=np.float32)
+            for row in counted:
+                visits = np.asarray(s.visits[idx[row]], dtype=np.float64)
+                dense[row, :min(len(visits), acts)] = visits[:acts] / max(visits.sum(), 1.0)
+            self.visit_target = _to_device(torch.from_numpy(dense), device, self.pinned)
+
+
+def bucketed(order, lengths, action_lengths, size: int) -> list:
+    """按长度分桶的一个 epoch 的批次（下标数组，次序还没打乱）。order 是打乱过的决定，每 BUCKET_BATCHES × size 个为一段，段里：
+    换牌的决定（动作行数 0）按段里的整批数均分，每批 k 个、前几批多一个——换牌头每一步都有梯度，和不分桶时一样（挨着排序
+    它们会挤成几批纯换牌的，一轮只有几步在训换牌头：2026-12-19 在分片上量到整手留对 1.000 掉到 0.295）；
+    其余的决定按（状态行带、动作行带）稳定排序，状态行每 BUCKET_ROWS 行一条带、动作行按 2 的幂——同一条带里保持进来的随机
+    次序，一批是这条带里随机的一份；按长短细排再切的话一批里多是同一局挨着的决定（纯一批一种动作数的决定也不利于各个头：
+    同一次量到留出的 Brier 0.2045 变 0.2097、吻合 0.818 变 0.791）。再切成连续的一批、每批补到 size 个。每段剩下的那几个并进
+    下一段，所以一轮下来只有最后一批可能不满，一批的数目和不分桶一样，每个决定恰好在一批里。"""
+    order = np.asarray(order, dtype=np.int64)
+    out, carry, chunk = [], order[:0], max(1, BUCKET_BATCHES) * size
+    for at in range(0, len(order), chunk):
+        pool = np.concatenate([carry, order[at:at + chunk]])
+        counted = action_lengths[pool] > 0
+        plain, mulligan = pool[counted], pool[~counted]
+        band = (np.maximum(lengths[plain], S.FIXED_ROWS + HAND_ROWS) - S.FIXED_ROWS - HAND_ROWS) // BUCKET_ROWS
+        key = band * 64 + np.floor(np.log2(action_lengths[plain])).astype(np.int64)
+        plain = plain[np.argsort(key, kind="stable")]
+        whole = len(pool) // size
+        if whole:
+            share = min(size, len(mulligan) // whole)                      # 每批几个换牌的
+            counts = share + (np.arange(whole) < min(size - share, len(mulligan) - share * whole))   # 前 extra 批多一个
+            bounds = np.concatenate([[0], np.cumsum(size - counts)])
+            spread = np.concatenate([[0], np.cumsum(counts)])
+            out += [np.concatenate([plain[bounds[i]:bounds[i + 1]], mulligan[spread[i]:spread[i + 1]]]) for i in range(whole)]
+            carry = np.concatenate([plain[bounds[-1]:], mulligan[spread[-1]:]])
+        else:
+            carry = pool
+    if len(carry):
+        out.append(carry)
+    return out
+
+
+def batch_indices(order, lengths, action_lengths, size: int, bucket: bool = True, seed=None):
+    """iterate 的批次下标。bucket 为假：把 order 切成连续的 size 个（最后一批可能不满）——一直以来的做法。为真：
+    bucketed 的批次再打乱次序（seed 给了才打乱；fit 传 [种子, 轮数]）。"""
+    order = np.asarray(order, dtype=np.int64)
+    if not bucket:
+        for at in range(0, len(order), size):
+            yield order[at:at + size]
+        return
+    parts = bucketed(order, lengths, action_lengths, size)
+    if seed is not None and len(parts) > 1:
+        parts = [parts[i] for i in np.random.default_rng(list(seed) if hasattr(seed, "__iter__") else seed).permutation(len(parts))]
+    yield from parts
+
+
+def iterate(s: S.Samples, kinds: np.ndarray, idx, batch: int, device, t: Targets | None = None, trim: bool = True,
+            bucket: bool = False, seed=None):
+    """一批一批地出 Batch：idx 的次序（fit 给的是打乱过的）切成 batch 个一批，bucket 为真按长度分桶（batch_indices）。
+    内存映射来的样本每 TRIM_BATCHES 批把行表的页从工作集里放出去一次（Samples.release），第一批之前也放一次：
+    加载、算标签时碰过的页不带进训练里。"""
+    idx = np.asarray(idx, dtype=np.int64)
+    lengths, action_lengths = s.start[1:] - s.start[:-1], s.astart[1:] - s.astart[:-1]
+    for count, part in enumerate(batch_indices(idx, lengths, action_lengths, batch, bucket, seed), 1):
+        if count == 1 or (count - 1) % TRIM_BATCHES == 0:
+            s.release()
+        yield Batch(s, kinds, part, device, t, trim)
+
+
+def prefetch(batches, device, depth: int = 2):
+    """后台线程先建后面几批（行从内存映射里取、送到设备上），队列里最多 depth 批：主线程算第 i 批时它在建第 i+1 批，
+    读文件的时间和 GPU 的时间叠在一起。depth 是 0 就不开线程，一批接一批当场建。线程里出的错在主线程原样再抛一遍。"""
+    if depth <= 0:
+        yield from batches
+        return
+    line, closed = queue.Queue(maxsize=depth), threading.Event()
+
+    def run() -> None:
+        try:
+            for batch in batches:
+                while not closed.is_set():
+                    try:
+                        line.put(batch, timeout=0.5)
+                        break
+                    except queue.Full:
+                        continue
+                if closed.is_set():
+                    return
+            line.put(None)
+        except BaseException as error:                 # noqa: BLE001 — 交给主线程
+            line.put(error)
+
+    threading.Thread(target=run, name="batch-prefetch", daemon=True).start()
+    try:
+        while True:
+            item = line.get()
+            if item is None:
+                return
+            if isinstance(item, BaseException):
+                raise item
+            yield item
+    finally:
+        closed.set()
+
+
+def usable(s: S.Samples) -> np.ndarray:
+    """能进网络的决定：状态行不超过 STATE_ROWS、动作不超过 ACTION_ROWS；换牌的都行，其余的至少要有一个动作。"""
+    return np.nonzero((s.lengths() <= STATE_ROWS) & (s.action_lengths() <= ACTION_ROWS)
+                      & ((s.kind == 0) | (s.actions > 0)))[0]
+
+
+def training_cards(s: S.Samples, idx: np.ndarray) -> torch.Tensor:
+    """要学的那几个决定的行上出现过的卡（状态行的 card/card2 和动作行的 acard/acard2）：
+    模型见过哪些卡，只按要学的决定算，留出的局不算。一段决定一段决定地取，取完一段把内存映射的页放出去（整份的状态行表
+    有几 GB，一次全取工作集跟着涨到 4 GB）；结果和一次全取一样。"""
+    chosen = np.zeros(s.decisions, dtype=bool)
+    chosen[idx] = True
+    lengths, action_lengths = s.lengths(), s.action_lengths()
+    seen = []
+    for lo in range(0, s.decisions, LABEL_CHUNK):
+        hi = min(lo + LABEL_CHUNK, s.decisions)
+        if not chosen[lo:hi].any():
+            continue
+        rows, arows = np.repeat(chosen[lo:hi], lengths[lo:hi]), np.repeat(chosen[lo:hi], action_lengths[lo:hi])
+        state, action = slice(int(s.start[lo]), int(s.start[hi])), slice(int(s.astart[lo]), int(s.astart[hi]))
+        part = np.concatenate([s.card[state][rows], s.card2[state][rows], s.acard[action][arows], s.acard2[action][arows]])
+        seen.append(np.unique(part.astype(np.int64)))
+        s.release()
+    cards = np.unique(np.concatenate(seen)) if seen else np.empty(0, dtype=np.int64)
+    return torch.from_numpy(cards)
+
+# ---- 损失、打分 -----------------------------------------------------------------------------
+
+def _masked_mean(values: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+    return (values * mask).sum() / mask.sum().clamp(min=1)
+
+
+def _value_loss(out, batch):
+    return _masked_mean(F.binary_cross_entropy(out[HEAD_OUTPUTS["value"]], batch.outcome, reduction="none"),
+                        batch.has_outcome.float())
+
+
+def _policy_loss(out, batch):
+    plain = ((batch.label >= 0) & (batch.mulligan == 0)).float()
+    counted = (batch.label == -2).float()
+    scores = F.log_softmax(out[HEAD_OUTPUTS["policy"]].masked_fill(batch.action_mask == 0, -1.0e9), dim=1)
+    # 答案就是动作块里的下标。换牌的答案是留牌的位掩码、没有答案的是 -1：都不进这一项，它们取下标 0 只为 gather 不越界
+    # （一批的动作列只补到这一批最多的动作数，位掩码可以比它大）。
+    index = torch.where(plain > 0, batch.label, torch.zeros_like(batch.label))
+    picked = scores.gather(1, index.unsqueeze(1)).squeeze(1)
+    total = -(picked * plain)
+    if batch.visit_target is not None:
+        total = total - (scores * batch.visit_target).sum(1)
+    return total.sum() / (plain + counted).sum().clamp(min=1)
+
+
+def _keep_loss(out, batch):
+    rows = torch.arange(HAND_ROWS, device=batch.hand.device)
+    in_hand = (rows[None, :] < batch.hand[:, None]).float()
+    target = ((batch.label[:, None] >> rows[None, :]) & 1).float() * in_hand
+    mask = in_hand * batch.mulligan[:, None] * (batch.label[:, None] >= 0).float()
+    return _masked_mean(F.binary_cross_entropy_with_logits(out[HEAD_OUTPUTS["keep"]], target, reduction="none"), mask)
+
+
+def _belief_loss(out, batch):
+    # belief 回的是概率（合法候选行上的 softmax）：交叉熵就是目标那一行的概率取负对数。
+    picked = out[HEAD_OUTPUTS["belief"]].gather(1, batch.belief[:, None]).squeeze(1)
+    return _masked_mean(-torch.log(picked.clamp(min=1e-8)), batch.has_belief.float())
+
+
+def _terminal_loss(name):
+    def loss(out, batch):
+        return _masked_mean(F.binary_cross_entropy(out[HEAD_OUTPUTS[name]], getattr(batch, name), reduction="none"),
+                            batch.has_roll.float())
+    return loss
+
+
+def _route_loss(out, batch):
+    # 没有标签的行类号是 -1（输了的局、没聚类的牌表）：夹到 0，它们被掩码乘掉，不进损失。
+    return _masked_mean(F.cross_entropy(out[HEAD_OUTPUTS["route"]], batch.route.clamp(min=0), reduction="none"),
+                        batch.has_route.float())
+
+
+_LOSSES = {"value": _value_loss, "policy": _policy_loss, "keep": _keep_loss, "belief": _belief_loss,
+           "win_now": _terminal_loss("win_now"), "lose_soon": _terminal_loss("lose_soon"), "route": _route_loss}
+if set(_LOSSES) != set(HEADS):
+    raise RuntimeError("batches.py: every head in the head-set table needs a loss")
+
+
+def loss_of(model: Net, batch: Batch, weights: dict, numbers: bool = True) -> tuple[torch.Tensor, dict]:
+    """各头的损失按权重相加。没有标签的决定不进对应那一项（掩码乘掉、分母只数有标签的）。
+    模型的头集里没有的头、权重是 0 的头都不算；头名和输出名照头集表（heads.py）。回（总损失，各头没乘权重的损失）。
+    numbers 为假时各头的损失回张量（已经 detach），调用方晚一点再读——fit 预取时这么用，主线程不用等这一步算完就能排
+    下一步的核。"""
+    out = dict(zip(model.output_names, model(**batch.tensors)))
+    losses = {}
+    for name in HEADS:
+        if HEAD_OUTPUTS[name] in out and weights.get(name, 0) > 0:
+            losses[name] = _LOSSES[name](out, batch)
+    total = sum(weights[name] * value for name, value in losses.items())
+    each = {name: value.detach() for name, value in losses.items()}
+    return total, ({name: float(value) for name, value in each.items()} if numbers else each)
+
+
+@torch.no_grad()
+def predict(model: Net, s: S.Samples, kinds: np.ndarray, idx, device, batch: int = 512, t: Targets | None = None) -> dict:
+    """模型在这些决定上的每个输出（numpy，按 output_names 拼起来）。"""
+    model.eval()
+    out = defaultdict(list)
+    for part in prefetch(iterate(s, kinds, idx, batch, device, t), device):
+        for name, value in zip(model.output_names, model(**part.tensors)):
+            out[name].append(value.float().cpu().numpy())
+    result = {}
+    for name, parts in out.items():
+        if parts[0].ndim == 2 and len({part.shape[1] for part in parts}) > 1:
+            # 每批的动作数不一样多（只补到这一批最多的动作）：接起来时补到最宽的，补的位置是 -1e9，和模型给不是动作的位置一样。
+            result[name] = np.full((sum(len(part) for part in parts), max(part.shape[1] for part in parts)), -1.0e9, dtype=parts[0].dtype)
+            at = 0
+            for part in parts:
+                result[name][at:at + len(part), :part.shape[1]] = part
+                at += len(part)
+        else:
+            result[name] = np.concatenate(parts)
+    return result
+
+
+def log_loss(prediction, outcome) -> float:
+    prediction = np.clip(np.asarray(prediction, dtype=np.float64), 1e-6, 1 - 1e-6)
+    outcome = np.asarray(outcome, dtype=np.float64)
+    return float(-(outcome * np.log(prediction) + (1 - outcome) * np.log(1 - prediction)).mean())
+
+
+def agreement_rows(logits, s: S.Samples, idx, mask) -> dict:
+    """策略在一个子集上的吻合率：逐个决定比网络挑的和老师标的是不是同一个动作。"""
+    chosen = np.asarray(mask, dtype=bool)
+    if not chosen.any():
+        return {"agreement": float("nan"), "decisions": 0}
+    picked = logits[chosen].argmax(1)
+    return {"agreement": float((picked == s.label[idx][chosen]).mean()), "decisions": int(chosen.sum())}
+
+
+def mulligan_row(keep, s: S.Samples, idx, mask) -> dict:
+    """换牌：整手留对的比例和每一张留对的比例。"""
+    chosen = np.asarray(mask, dtype=bool)
+    if not chosen.any():
+        return {"exact": float("nan"), "per card": float("nan"), "decisions": 0}
+    rows = np.arange(HAND_ROWS)
+    in_hand = rows[None, :] < s.hand[idx][chosen][:, None]
+    truth = ((s.label[idx][chosen][:, None] >> rows[None, :]) & 1).astype(bool)
+    same = (keep[chosen] > 0) == truth
+    return {"exact": float((same | ~in_hand).all(1).mean()), "per card": float(same[in_hand].mean()) if in_hand.any() else float("nan"),
+            "decisions": int(chosen.sum())}
+
+
+@torch.no_grad()
+def score(model: Net, s: S.Samples, kinds: np.ndarray, idx, device, batch: int = 512, t: Targets | None = None) -> dict:
+    """留出（或训练）决定上的读数，每一轮末打一行、早停看的就是它的 brier：
+    Brier 和对数损失、吻合率（总体、分阶段）、换牌整手留对的比例、辅助头的读数（有那个头才出）。"""
+    t = t if t is not None else targets(s)
+    idx = np.asarray(idx, dtype=np.int64)
+    p = predict(model, s, kinds, idx, device, batch, t)
+    out = {}
+    if "value" in p:
+        known = t.has_outcome[idx]
+        out["brier"] = float(((p["value"][known] - t.outcome[idx][known]) ** 2).mean()) if known.any() else float("nan")
+        out["log loss"] = log_loss(p["value"][known], t.outcome[idx][known]) if known.any() else float("nan")
+    if "logits" in p:
+        plain = (s.label[idx] >= 0) & ~is_mulligan(s, idx)          # 普通决定（不是换牌）才比动作
+        out.update(agreement_rows(p["logits"], s, idx, plain))
+        for phase, name in PHASES.items():
+            out[name] = agreement_rows(p["logits"], s, idx, plain & (s.phase[idx] == phase))
+    if "keep" in p:
+        out["mulligan"] = mulligan_row(p["keep"], s, idx, (s.label[idx] >= 0) & is_mulligan(s, idx))
+    for name in ("win_now", "lose_soon"):
+        if name in p:
+            has = t.has_roll[idx]
+            out[name] = {"brier": float(((p[name][has] - getattr(t, name)[idx][has]) ** 2).mean()) if has.any() else float("nan"),
+                         "decisions": int(has.sum())}
+    if "route" in p:
+        has = t.has_route[idx]
+        out["route"] = {"accuracy": float((p["route"][has].argmax(1) == t.route_class[idx][has]).mean()) if has.any() else float("nan"),
+                        "decisions": int(has.sum())}
+    if "belief" in p:
+        has = t.has_belief[idx]
+        out["belief"] = {"top-1": float((p["belief"][has].argmax(1) == t.belief_row[idx][has]).mean()) if has.any() else float("nan"),
+                         "decisions": int(has.sum())}
+    return out
+
+
+def brief(result: dict) -> str:
+    """每一轮末那一行的留出读数。"""
+    parts = [f"brier {result['brier']:.4f}" if "brier" in result else "no value head"]
+    if "agreement" in result:
+        parts.append(f"agreement {result['agreement']:.3f}")
+    if "mulligan" in result:
+        parts.append(f"mulligan exact {result['mulligan']['exact']:.3f}")
+    for name in ("win_now", "lose_soon"):
+        if name in result:
+            parts.append(f"{name} brier {result[name]['brier']:.3f}")
+    if "belief" in result:
+        parts.append(f"belief top-1 {result['belief']['top-1']:.3f}")
+    if "route" in result:
+        parts.append(f"route {result['route']['accuracy']:.3f}")
+    return ", ".join(parts)
+
+# ---- 评估用的样本索引 -----------------------------------------------------------------------
+
+def is_mulligan(s: S.Samples, idx) -> np.ndarray:
+    """这些决定里哪些是换牌决定（种类 0；其余的种类是 1，普通决定）。"""
+    return np.asarray(s.kind[idx]) == 0
+
+
+def stage_of(s: S.Samples, idx) -> np.ndarray:
+    """每个决定的阶段（0 到 3，照 STAGES 的次序）：换牌；然后按对局计数器的回合分 1–4、5–8、9 以后。"""
+    turn = s.turn[idx].astype(np.int32)
+    return np.where(is_mulligan(s, idx), 0, np.where(turn <= 4, 1, np.where(turn <= 8, 2, 3))).astype(np.int8)

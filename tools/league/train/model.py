@@ -25,7 +25,8 @@ deck_num [批, 9, 52] 是卡组画像：第 0 份是我的牌表，1–8 份按�
   unseen  不学：数输入里训练时没见过的卡（seen 缓冲记着）。
 
 头集（HEAD_SETS，12-16 第 6 节三个并排训练的网络）：value = 只有价值（V）、v1 = 今天的三个头（价值、策略、换牌）、
-v2 = 七个头。Net(head_set=…) 的模型永远建着七个头的参数（检查点的张量齐全，换了头集也能接着训），forward 只算
+v2 = 七个头。三套头的名字、各头默认损失权重和导出的输出次序都定义在 heads.py 的一张表里（HEAD_TABLE）。
+Net(head_set=…) 的模型永远建着七个头的参数（检查点的张量齐全，换了头集也能接着训），forward 只算
 和导出当前头集里的头（set_heads）；一个头的损失权重是 0 时训练器把它从头集里拿掉，导出的 ONNX 就没有那个输出
 （路线头可以整体摘掉，靠的是这个）。
 
@@ -51,13 +52,11 @@ import math
 import torch
 from torch import nn
 
+from .heads import (ACCEPTANCE_HEADS, DEFAULT_WEIGHTS, HEAD_OUTPUTS, HEAD_SETS, HEADS, HEAD_TABLE, OUTPUTS,
+                    acceptance_eligible, head_set_arg, head_set_name, outputs_for)
+
 INPUTS = ("card", "card2", "deck", "num", "kind", "valid", "a_card", "a_card2", "a_num", "a_valid", "is_action",
           "deck_num", "deck_valid")
-OUTPUTS = ("logits", "value", "win_now", "lose_soon", "keep", "belief", "route", "unseen")
-HEAD_OUTPUTS = {"policy": "logits", "value": "value", "win_now": "win_now", "lose_soon": "lose_soon", "keep": "keep",
-                "belief": "belief", "route": "route"}
-HEAD_SETS = {"value": ("value",), "v1": ("value", "policy", "keep"),
-             "v2": ("value", "policy", "keep", "win_now", "lose_soon", "route", "belief")}
 STATE_ROWS = 171     # Observation.MaxRows：FixedRows 18 + 手 10 + 场面 14 + 激活 1 + 计数 128
 ACTION_ROWS = 512    # Observation.MaxActions
 FIXED_ROWS = 18      # Observation.FixedRows：全局 0、资源 1–2、英雄技能武器 3–8、我的卡组 9、候选 10–17
@@ -74,28 +73,6 @@ ACTION_KIND = 11     # 动作行在种类嵌入里的序号（状态行不再有
 # 离首尾连线最远的一点在 4 类（knee）；四类读得出来：短局靠剑、恩佐斯站场不长打、两种长局。8 是第 3 步的占位值。
 ROUTE_CLASSES = 4
 SIZES = {"S": (96, 3, 4), "M": (128, 4, 4), "L": (192, 6, 8)}   # (dim, layers, heads)
-
-
-def head_set_arg(text: str) -> tuple:
-    """--heads 的写法：头集的名字（value、v1、v2），或者加号隔开的头名（value+belief 这样的组合）。"""
-    if text in HEAD_SETS:
-        return HEAD_SETS[text]
-    names = tuple(part.strip() for part in text.split("+") if part.strip())
-    unknown = [name for name in names if name not in HEAD_OUTPUTS]
-    if not names or unknown:
-        raise ValueError(f"unknown heads {text!r}: a head set is one of {', '.join(HEAD_SETS)}, or head names joined by '+'"
-                         f" out of {', '.join(HEAD_OUTPUTS)}")
-    return names
-
-
-def head_set_name(heads) -> str:
-    """一套头的名字：HEAD_SETS 里的那一个（value、v1、v2）；不是其中任何一个（比如摘掉了路线头的 v2）就是头名加号相连。
-    检查点的 head_set、ONNX 元数据的 head_set 和评估表里的 head_set 都是它——五条验收线靠它认哪个模型是 v2。"""
-    wanted = frozenset(heads)
-    for name, members in HEAD_SETS.items():
-        if frozenset(members) == wanted:
-            return name
-    return "+".join(sorted(wanted))
 
 
 def squashed(num: torch.Tensor) -> torch.Tensor:
@@ -194,8 +171,8 @@ class Net(nn.Module):
 
     @property
     def output_names(self) -> tuple:
-        """forward 回的输出，次序照 OUTPUTS：头集里的头的输出加 unseen。导出的 ONNX 也是这些。"""
-        return tuple(name for name in OUTPUTS if name == "unseen" or name in {HEAD_OUTPUTS[head] for head in self.heads})
+        """forward 回的输出，次序照头集表里的 outputs 顺序：头集里的头的输出加 unseen。导出的 ONNX 也是这些。"""
+        return outputs_for(self.heads)
 
     def decay_parameters(self) -> tuple[list, list]:
         """(衰减的参数, 不衰减的参数)：卡牌身份嵌入和原型嵌入两张表不衰减（它们的初值本来就小，衰减只会把没训过的行

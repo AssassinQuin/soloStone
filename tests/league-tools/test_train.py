@@ -43,6 +43,7 @@ else:
 if torch is not None:
     from league.train import samples as S
     from league.train import train as T
+    from league.train import batches as B
     from league.train import winloss as W
     from league.train import model as M
     from league.train.model import HEAD_SETS, INPUTS, OUTPUTS, SIZES, Net, export
@@ -327,14 +328,14 @@ def traced(winner, turns, trace, deck="deck-A", their=2, seed=1, first=1):
 
 @contextmanager
 def small_rows(state=40, actions=8):
-    """学习类的测试把补空的行数调小（T.STATE_ROWS / T.ACTION_ROWS 是模块常量，Batch 构造时读）：
+    """学习类的测试把补空的行数调小（B.STATE_ROWS / B.ACTION_ROWS 是模块常量，Batch 构造时读）：
     序列短了快几个数量级。网络对输入的形状是中性的，导出和对拍的测试仍用真的 171 / 512。"""
-    saved = T.STATE_ROWS, T.ACTION_ROWS
-    T.STATE_ROWS, T.ACTION_ROWS = state, actions
+    saved = B.STATE_ROWS, B.ACTION_ROWS
+    B.STATE_ROWS, B.ACTION_ROWS = state, actions
     try:
         yield
     finally:
-        T.STATE_ROWS, T.ACTION_ROWS = saved
+        B.STATE_ROWS, B.ACTION_ROWS = saved
 
 
 @contextmanager
@@ -1209,15 +1210,15 @@ class SampleCache(LeagueCase):
         candidate[np.arange(S.CANDIDATE_START, S.CANDIDATE_START + 8)[None, :] >= s.lengths()[:, None]] = -1
         self.assertGreaterEqual(len(whole), 4)                                  # 不是空话：有卡、有候选行
         self.assertTrue((candidate >= 0).any())
-        saved = T.LABEL_CHUNK
+        saved = B.LABEL_CHUNK
         for chunk in (1, 3, 10 ** 6):                                          # 一段一个决定、一段三个、一段全装下
-            T.LABEL_CHUNK = chunk
+            B.LABEL_CHUNK = chunk
             try:
                 self.assertTrue(np.array_equal(T.targets(s).candidate, candidate), chunk)
                 self.assertTrue(torch.equal(T.training_cards(s, idx), torch.from_numpy(whole)), chunk)
                 self.assertEqual(T.training_cards(s, np.array([], dtype=np.int64)).tolist(), [], chunk)
             finally:
-                T.LABEL_CHUNK = saved
+                B.LABEL_CHUNK = saved
         plain = S.load(S.files_in(self.tmp_path / "pieces"), cache=False)
         self.assertTrue(torch.equal(T.training_cards(plain, idx), torch.from_numpy(whole)))   # 解码进内存的那份也一样
 
@@ -1303,12 +1304,12 @@ class Sampling(LeagueCase):
 
     def test_every_decision_is_in_exactly_one_batch_of_the_right_sizes(self):
         for size, chunk in ((64, 64), (7, 1), (48, 2), (333, 64)):          # 段的大小从 7 个决定到 64 批都试
-            saved = T.BUCKET_BATCHES
-            T.BUCKET_BATCHES = chunk
+            saved = B.BUCKET_BATCHES
+            B.BUCKET_BATCHES = chunk
             try:
                 parts = self.cut(size, bucket=True, seed=[1, 2])
             finally:
-                T.BUCKET_BATCHES = saved
+                B.BUCKET_BATCHES = saved
             joined = np.concatenate(parts)
             self.assertEqual(sorted(joined.tolist()), list(range(1000)), size)
             self.assertEqual(len(parts), math.ceil(1000 / size))
@@ -1733,6 +1734,26 @@ class Evaluation(LeagueCase):
         self.assertEqual((flat[self.LINES[0]]["passed"], flat[self.LINES[4]]["passed"]), (False, False))   # 只比基线低 0.001；比 V 高 0.009
         self.assertTrue(T.acceptance(self.table(0.235, others=(0.3, 0.3)))["v2"][self.LINES[4]]["passed"])
         self.assertEqual(list(T.acceptance(self.table(0.235))), ["v2"])    # V 和现状两个模型不判这五条
+
+    def test_an_explicit_head_set_gets_its_acceptance_lines(self):
+        """摘了路线头的六头是显式头集（头名加号相连）：五条验收线照表照样判（tracker 2.1 的待修项）。"""
+        explicit = M.head_set_name(tuple(head for head in T.HEADS if head != "route"))
+        self.assertEqual(explicit, "belief+keep+lose_soon+policy+value+win_now")
+        table = self.table(0.235)
+        table["models"].append({"label": "six", "head_set": explicit})
+        for row in table["value"]:
+            row["sources"]["six"] = dict(row["sources"]["v2"])
+        table["calibration"]["six"] = copy.deepcopy(table["calibration"]["v2"])
+        table["terminal"]["six"] = copy.deepcopy(table["terminal"]["v2"])
+        lines = T.acceptance(table)
+        self.assertEqual(list(lines), ["v2", "six"])                      # V 和 v1 照旧不判
+        self.assertEqual(list(lines["six"]), self.LINES)
+        self.assertTrue(lines["six"][self.LINES[0]]["passed"])
+        self.assertNotIn("passed", lines["six"][self.LINES[1]])
+        self.assertTrue(lines["six"][self.LINES[2]]["passed"])
+        self.assertEqual({head: row["passed"] for head, row in lines["six"][self.LINES[3]].items()},
+                         {"win_now": True, "lose_soon": False})
+        self.assertTrue(lines["six"][self.LINES[4]]["passed"])
 
     def test_the_table_holds_every_section_side_by_side(self):
         s = synthetic(240, games=12)

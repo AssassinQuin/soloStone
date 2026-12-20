@@ -596,31 +596,22 @@ def load(paths, seats=None, cache=True) -> Samples:
 
 
 def decode(paths, seats=None) -> Samples:
-    """整份解码进内存：先量尺寸、按尺寸分配一次，再一份一份直接写进去——内存里任何时刻只有最终的列和正在读的那一份文件。
-    词表并集和缓存构建同一条路（_union_of）：词表不同的文件按卡牌 ID 换到并集下标，不再拒收。"""
+    """整份解码进内存：先量尺寸（座位筛选之后）、按尺寸分配一次，再一份一份经 _decode_files 解码直接写进去——内存里
+    任何时刻只有最终的列和正在读的那一份文件。词表并集和缓存构建同一条解码路（_decode_files）：词表不同的文件按卡牌 ID
+    换到并集下标，不再拒收。"""
     paths = [paths] if isinstance(paths, (str, Path)) else list(paths)
-    plans = [measure(path) for path in paths]
+    seats = [int(x) for x in seats] if seats else None
+    plans = [measure(path, seats) for path in paths]
     union = _union_of(plans)
-    luts = union["luts"]
     plan = {key: sum(piece[key] for piece in plans) for key in ("games", "decisions", "rows", "arows")}
     into, place = _empty(plan), _place()
-    vocab: list = []
-    arch: dict = {}
     tags, runs = [], []
-    for source, path in enumerate(paths):
-        before = dict(place)
-        table, tag, _, run = read(path, vocab, arch, source, into, place)
-        if luts[source] is not None:                                  # 这一份的下标换到并集（写完就换，块界在 place 里）
-            span = dict(rows=before["rows"], rows_next=place["rows"], arows=before["arows"], arows_next=place["arows"])
-            _remap_into(into, luts[source], span)
+    for _, path, tag, run, columns in _decode_files(paths, seats, union):
+        _append_columns(into, columns, place)
         tags.append(f"{Path(path).name}:{tag}")
         runs.append(run)
-    if seats:
-        into = _only_seats(into, [int(x) for x in seats])
-    if union["mixed"]:
-        vocab[:] = union["vocab"]
-        arch.clear()
-        arch.update(union["arch"])
+        del columns
+    vocab, arch = _vocab_and_arch(plans, union)
     names, classes, shares, profiles = (arch.get(key, []) for key in ("names", "classes", "shares", "profiles"))
     return Samples(
         vocab=vocab, tag="; ".join(tags),
@@ -628,6 +619,61 @@ def decode(paths, seats=None) -> Samples:
         visits=into["visits"], mine_profile=into["mine_profile"], stats=into["stats"], my_deck=into["my_deck"],
         their_deck=into["their_deck"], trace=into["trace"], arch_names=list(names), arch_classes=list(classes),
         arch_shares=list(shares), arch_profiles=np.array(profiles, dtype=np.int16).reshape(-1, PROFILE_LEN), run=runs)
+
+
+def _decode_files(paths, seats, union):
+    """一条解码路径（缓存构建 _build 和内存解码 decode 共用）：一份文件一份文件地解码，按 seats 只留这些座位，
+    词表不同的按卡牌 ID 换到并集下标（union 是 _union_of 的结果）。yield (source, path, tag, run, columns)：
+    columns 是这一份文件的全部列；调用方写完一份就放掉它，内存里任何时刻只有一份文件解码出来的列。"""
+    luts = union["luts"]
+    for source, path in enumerate(paths):
+        _, tag, columns, run = read(path, source=source)
+        if seats:
+            columns = _only_seats(columns, seats)
+        if luts[source] is not None:
+            card_lut, arch_lut = luts[source]
+            for key in ("card", "card2", "acard", "acard2"):
+                columns[key] = _apply_lut(card_lut, columns[key])
+            if arch_lut is not None:
+                columns["deck"] = _apply_lut(arch_lut, columns["deck"])
+        yield source, path, tag, run, columns
+
+
+def _vocab_and_arch(plans, union) -> tuple[list, dict]:
+    """合并后的卡牌词表和原型表：词表都一样就用第一份的（数组照旧），有差异就是用并集。"""
+    if union["mixed"]:
+        return list(union["vocab"]), union["arch"]
+    return list(plans[0]["vocab"]), plans[0]["arch"]
+
+
+def _append_columns(into: dict, c: dict, place: dict) -> None:
+    """把一份解码出来的列（c）接着写进内存里合并的列（into）：局号和起止行都挪到它前面那些文件之后。
+    和缓存构建的 _append 做的是同一件事，只是写到内存里分开的列。"""
+    d, g, r, a = len(c["label"]), len(c["winner"]), len(c["card"]), len(c["acard"])
+    if d:
+        at, rows, arows = place["decisions"], place["rows"], place["arows"]
+        into["start"][at:at + d + 1] = c["start"] + rows
+        into["astart"][at:at + d + 1] = c["astart"] + arows
+        for key in DECISION_TYPES:
+            into[key][at:at + d] = c[key]
+        into["game"][at:at + d] = c["game"] + place["games"]
+        into["visits"][at:at + d] = c["visits"]
+        for key in ROW_COLUMNS:
+            into[key][rows:rows + r] = c[key]
+        into["num"][rows:rows + r] = c["num"]
+        for key in ACTION_COLUMNS:
+            into[key][arows:arows + a] = c[key]
+        into["anum"][arows:arows + a] = c["anum"]
+    if g:
+        at = place["games"]
+        for key in GAME_TYPES:
+            into[key][at:at + g] = c[key]
+        into["mine_profile"][at:at + g] = c["mine_profile"]
+        into["stats"][at:at + g] = c["stats"]
+        into["my_deck"][at:at + g] = c["my_deck"]
+        into["their_deck"][at:at + g] = c["their_deck"]
+        into["trace"][at:at + g] = c["trace"]
+    place.update(rows=place["rows"] + r, arows=place["arows"] + a, decisions=place["decisions"] + d, games=place["games"] + g)
 
 
 def _only_seats(into: dict, seats: list) -> dict:
@@ -872,17 +918,6 @@ def _union_of(plans: list) -> dict:
     return dict(vocab=union_vocab, arch=mixed_arch, mixed=mixed, luts=luts)
 
 
-def _remap_into(into: dict, lut_pair, span: dict) -> None:
-    """把刚写进 into 的这一份文件的块（span 是各列的起点和终点）换到并集下标。"""
-    card_lut, arch_lut = lut_pair
-    if card_lut is not None:
-        for key in ("card", "card2", "acard", "acard2"):
-            into[key][span["rows"]:span["rows_next"]] = _apply_lut(card_lut, into[key][span["rows"]:span["rows_next"]])
-            into[key][span["arows"]:span["arows_next"]] = _apply_lut(card_lut, into[key][span["arows"]:span["arows_next"]])
-    if arch_lut is not None:
-        into["deck"][span["rows"]:span["rows_next"]] = _apply_lut(arch_lut, into["deck"][span["rows"]:span["rows_next"]])
-
-
 def _build(directory, paths, seats, digest, files) -> None:
     """流式地建一份缓存：先只走头量出尺寸（座位筛选之后的），按尺寸用 open_memmap 建好各个 .npy，再一份文件一份文件地
     解码，把这个文件的块写进去就放掉——内存里任何时刻只有一份文件解码出来的列。建在旁边的临时目录里，好了改名；
@@ -911,17 +946,7 @@ def _build(directory, paths, seats, digest, files) -> None:
                                                 shape=(max(shape[0], 1), *shape[1:]))      # 空的数组也占一项：空文件映射不了
                  for key, shape in shapes.items()}
         place, tags, runs, decks, traces = dict(rows=0, arows=0, decisions=0, games=0, visits=0), [], [], [], []
-        luts = union["luts"]
-        for source, path in enumerate(paths):
-            _, tag, columns, run = read(path, source=source)          # 这一份文件解码出来的全部列
-            if seats:
-                columns = _only_seats(columns, seats)
-            if luts[source] is not None:                              # 词表并集：这一份的下标换到并集的下标
-                card_lut, arch_lut = luts[source]
-                for key in ("card", "card2", "acard", "acard2"):
-                    columns[key] = _apply_lut(card_lut, columns[key])
-                if arch_lut is not None:
-                    columns["deck"] = _apply_lut(arch_lut, columns["deck"])
+        for _, path, tag, run, columns in _decode_files(paths, seats, union):
             _append(store, columns, place)
             tags.append(f"{Path(path).name}:{tag}")
             runs.append(run)
@@ -935,8 +960,8 @@ def _build(directory, paths, seats, digest, files) -> None:
             store[key].flush()
         sizes = {f"{key}.npy": (building / f"{key}.npy").stat().st_size for key in shapes}
         del store
-        meta = dict(vocab=union["vocab"] if union["mixed"] else plans[0]["vocab"],
-                    arch=union["arch"] if union["mixed"] else plans[0]["arch"], tag="; ".join(tags), run=runs, plan=plan, seats=seats,
+        vocab, arch = _vocab_and_arch(plans, union)
+        meta = dict(vocab=vocab, arch=arch, tag="; ".join(tags), run=runs, plan=plan, seats=seats,
                     my_deck=[d for pair in decks for d in pair[0]], their_deck=[d for pair in decks for d in pair[1]],
                     trace=[t for piece in traces for t in piece], shapes={key: list(shape) for key, shape in shapes.items()})
         (building / "meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
