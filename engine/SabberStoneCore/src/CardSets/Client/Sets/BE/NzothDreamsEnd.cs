@@ -32,8 +32,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 OldGodRules.Power((g,c,s,t,stack) => {
                     var chosen = stack.Playables.LastOrDefault();
                     if (chosen == null) return;
+                    var ability = g.IdEntityDic[stack.Number2];
                     c.SetasideZone.Remove(chosen);
-                    if (!c.BoardZone.IsFull) Generic.SummonBlock(g,(Minion)chosen,-1,g.IdEntityDic[stack.Number2]);
+                    // 召唤落在恩佐斯（s，激活的本体）身旁的右侧一格，不是场尾（零售；重演库两局独立复现：
+                    // 16_19_43_12-28 第 28 步、14_19_14_53-17 第 29 步——恩佐斯在格 N、被召唤的亡语随从在 N+1）。
+                    // C'ThunRules 的狂热者同一条 beside 路，这里单只、不越过本体位。summoner 仍是技能实体
+                    //（Number2，其余分支的既有口径），位置读的是本体。
+                    int position = s is Minion body && body.Zone == c.BoardZone ? body.ZonePosition + 1 : -1;
+                    if (!c.BoardZone.IsFull) Generic.SummonBlock(g,(Minion)chosen,Math.Min(position,c.BoardZone.SlotCount),ability);
                     else chosen[GameTag.ZONE] = (int)Zone.REMOVEDFROMGAME;
                 })),
             OldGodRules.Branch("engine/old-god/nzoth/army/v1",1,

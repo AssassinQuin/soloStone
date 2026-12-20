@@ -880,6 +880,11 @@ namespace SabberStoneCore.Model
 		// 判定见 Actions/HonorableKillRules（伤害结算处），卡在 Configure 里声明这一行；没有就是 null。
 		internal Tasks.ISimpleTask HonorableKillTask { get; set; }
 
+		// 「你的随从拥有"荣誉消灭：…"」的授予（E34，空军指挥官穆维里克这一类）：授予者的卡在 Configure 里声明
+		// 授给每个友方随从的那个荣誉击杀任务；判定见 Actions/HonorableKillRules.TaskOf（伤害结算处问，授予者在场
+		// 未沉默才有效）。授予的关键词标签走光环（HONORABLE_KILL）；这里只挂任务，没有声明就是 null。
+		internal Tasks.ISimpleTask HonorableKillGrantTask { get; set; }
+
 		// 可交易的「在你交易此牌后」（"After you Trade this"）：这张牌被交易（回了牌库）以后跑的这个任务，
 		// 以它为来源、它的控制者为执行者，这时它在牌库里。判定见 Actions/TradeRules（交易动作的结尾），
 		// 卡在 Configure 里声明这一行；没有就是 null。

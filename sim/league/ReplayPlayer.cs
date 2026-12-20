@@ -569,7 +569,7 @@ public static class ReplayPlayer
                     // 接着比：这一处记下来，照记录把引擎的可见状态整个校正过来（Resync），下一步从记录里的状态出发：
                     // 后面再对不上就是那一步自己的事。回合数追不上的这一步做不了，照做不了记。
                     string line = MismatchLine(record, s, diffs);
-                    Resync(game, step.State, record, report, s > 0 ? record.Steps[s - 1] : null);
+                    Resync(game, step.State, record, report, s > 0 ? record.Steps[s - 1] : null, s - 1);
                     bool inTurn = game.Turn == step.State.Turn;
                     if (!inTurn) line += $" — step not replayed: the engine could not get to turn {step.State.Turn}";
                     report.Mismatches.Add(line);
@@ -641,7 +641,7 @@ public static class ReplayPlayer
                 {
                     if (next?.Kind != "choice") Unstick(game);
                     CatchUp(game, nextState.Turn);
-                    Resync(game, nextState, record, report, step);
+                    Resync(game, nextState, record, report, step, s);
                     IgnoreLeftovers(game, nextState, record, report, number);
                 }
                 continue;
@@ -841,7 +841,7 @@ public static class ReplayPlayer
     // 校正的是英雄（血、护甲、攻击力、冰冻、免疫）、法力、牌库张数、英雄技能用没用过、手牌（张数；本地方逐张点名，
     // 连费用）、战场（哪些随从、攻、血、旗标）和武器。推不出来的只有奥秘是哪几张（记录只有张数）：引擎里多了的拿走，
     // 少了的补不上，那一项这一局里不再比。
-    private static void Resync(Game game, StateInfo expected, ReplayRecord record, ReplayReport report, StepInfo done)
+    private static void Resync(Game game, StateInfo expected, ReplayRecord record, ReplayReport report, StepInfo done, int afterStep)
     {
         if (expected == null) return;
         bool logRecord = !IsEngineRecord(record);
@@ -875,7 +875,7 @@ public static class ReplayPlayer
                 if (excess != 0) hero.AttackDamage = want.Hero.Attack - excess;
             }
             ResyncHand(player, want, p == record.LocalPlayer, report);
-            ResyncBoard(player, want.Board, report);
+            ResyncBoard(player, p, want.Board, report, record, afterStep);
             ResyncSecrets(player, want.Secrets, $"p{p}.secrets", report);
             if (want.Power != null && hero.HeroPower != null)
                 hero.HeroPower[GameTag.EXHAUSTED] = want.Power.Used ? 1 : 0;
@@ -948,8 +948,10 @@ public static class ReplayPlayer
     }
     // 战场照记录摆：位置上一一对得上（卡、是不是地标）时只改攻、血和旗标；对不上就把引擎里的都撤到一旁，按记录的次序
     // 逐个放进去。进场走战场区自己的 Add：光环照常生效，召唤和进场触发不跑。摆进去的随从没有原来的附魔和触发，
-    // 往下靠的是这里写上的数字。
-    private static void ResyncBoard(Controller player, List<MinionState> want, ReplayReport report)
+    // 往下靠的是这里写上的数字。补插进来的随从照记录醒来（RecordShowsAttack）：记录里它这一回合还发起过攻击的，
+    // EXHAUSTED 那一行不可信——不叫醒的话引擎把它当这回合召唤的，攻击那一步就做不了。
+    private static void ResyncBoard(Controller player, int playerNumber, List<MinionState> want, ReplayReport report,
+        ReplayRecord record, int afterStep)
     {
         want ??= new List<MinionState>();
         var have = player.BoardZone.Slots.ToList();
@@ -978,6 +980,42 @@ public static class ReplayPlayer
             have = player.BoardZone.Slots.ToList();
         }
         for (int i = 0; i < want.Count; i++) Fit(have[i], want[i]);
+        if (!alike)
+            for (int i = 0; i < want.Count; i++)
+                if (have[i] is Minion planted && planted.IsExhausted && want[i]?.Card != null
+                    && RecordShowsAttack(record, afterStep, playerNumber, i + 1, want[i].Card))
+                {
+                    planted.IsExhausted = false;
+                    NoteOnce(report, $"planted awake p{playerNumber} {i + 1} {want[i].Card}",
+                        $"p{playerNumber}'s board[{i + 1}] ({want[i].Card}) was planted by the resync and the record shows it"
+                        + " attacking this turn, so it was planted awake (the record's exhausted row is not trustworthy there)");
+                }
+    }
+
+    // 补插进来的随从醒不醒的硬凭据（F2）：记录在 afterStep 之后、还是同一个回合的步里，p{player} 棋盘第 pos 格
+    // （1 基）上那张 card 有没有发起过攻击（来源是那张随从、带目标的动作步）。没有就不动：失调照记录。
+    private static bool RecordShowsAttack(ReplayRecord record, int afterStep, int player, int pos, string card)
+    {
+        if (record == null || afterStep < 0 || afterStep + 1 >= record.Steps.Count) return false;
+        int turn = record.Steps[afterStep + 1].Turn;
+        for (int i = afterStep + 1; i < record.Steps.Count && record.Steps[i].Turn == turn; i++)
+        {
+            var src = record.Steps[i].Source;
+            if (record.Steps[i].Actor != player || record.Steps[i].Target == null
+                || src?.Kind != "MINION" || src.Pos != pos || !ReplayCapture.SameCard(src.Card, card)) continue;
+            return true;
+        }
+        return false;
+    }
+
+    // 强制换卡/补插的随从醒来（F2，ResyncBoard 同一条路）：记录里它这一回合还发起过攻击就把召唤失调摘掉
+    // （EXHAUSTED 那一行对补插的随从不可信，攻击行才是硬凭据）。记录没有攻击行就不动：失调照记录。
+    private static void WakePlantedMinion(BoardZone board, ReplayRecord record, int afterStep, int player, int slot,
+        MinionState wantMinion)
+    {
+        if (wantMinion == null || board.GetSlot(slot) is not Minion planted || !planted.IsExhausted
+            || !RecordShowsAttack(record, afterStep, player, slot + 1, wantMinion.Card)) return;
+        planted.IsExhausted = false;
     }
 
     // 一个场上实体照记录改：攻、血（降就加伤，升就抬底血）、旗标、这回合还能不能动。
@@ -1010,8 +1048,14 @@ public static class ReplayPlayer
         entity.IsExhausted = want.Exhausted;
     }
 
+    // 重演第一次照记录摆这把武器时的耐久底数：日志生成的记录没有耐久的基数，记的是用掉几点（不大于 0 的差，
+    // CompareWeapon），剩余 = 首见底数 + 差。底数记在武器实体自己的内部标签上（克隆带着它走，照
+    // DiscoverRealRules 那批内部标签的写法；32420 无人用）——之前拿「现在的底数」加差，每摆一次底数被蚀掉
+    // 一层（引擎 1、记录 -3、再 0 那类），首见的底数才是稳定的基数。
+    private const GameTag DurabilityBase = (GameTag)32420;
+
     // 武器照记录摆：记录里没有就卸掉，有就对上卡、攻击力、耐久。换武器走英雄自己的装备和卸下（Hero.AddWeapon /
-    // RemoveWeapon）。日志生成的记录没有耐久的基数，记的是用掉了几点（不大于 0，CompareWeapon）：换算成剩的点数再写。
+    // RemoveWeapon）。日志记录的剩余写成 DAMAGE（Durability 读出来是 DURABILITY - DAMAGE），底数不再动。
     private static void ResyncWeapon(Controller player, WeaponState want, bool logRecord, ReplayReport report)
     {
         var hero = player.Hero;
@@ -1034,9 +1078,17 @@ public static class ReplayPlayer
             if ((weapon = hero.Weapon) == null) return;
         }
         weapon.AttackDamage = want.Attack;
-        int left = !logRecord || want.Durability > 0 ? want.Durability : weapon[GameTag.DURABILITY] + want.Durability;
+        if (logRecord && want.Durability <= 0)
+        {
+            if (weapon[DurabilityBase] == 0) weapon[DurabilityBase] = weapon[GameTag.DURABILITY];
+            int left = weapon[DurabilityBase] + want.Durability;
+            weapon[GameTag.DAMAGE] = weapon[GameTag.DURABILITY] - left;
+            weapon.ToBeDestroyed = false;
+            return;
+        }
         weapon[GameTag.DAMAGE] = 0;
-        weapon.Durability = left;
+        weapon.Durability = want.Durability;
+        weapon[DurabilityBase] = 0;
         weapon.ToBeDestroyed = false;
     }
 
@@ -1083,13 +1135,16 @@ public static class ReplayPlayer
     // 那一项这一局里不再比（CompareState 看 Ignored），只记一笔。
     private static void ResyncSecrets(Controller player, int want, string field, ReplayReport report)
     {
-        while (player.SecretZone.OccupiedSecretSlots > want && player.SecretZone.LastOrDefault() is Spell secret)
+        // 真爱永恒（ETC_335）也算一枚（CompareState 同一把尺子）：它不在奥秘区，摘不走，数进来就行。
+        int extra = player.AppliedEnchantments?.Any(enchantment =>
+            ReplayCapture.SameCard(enchantment.Card.Id, "ETC_335e")) == true ? 1 : 0;
+        while (player.SecretZone.OccupiedSecretSlots + extra > want && player.SecretZone.LastOrDefault() is Spell secret)
         {
             player.SecretZone.Remove(secret);
             player.SetasideZone.Add(secret);
         }
-        if (player.SecretZone.OccupiedSecretSlots == want || report == null || !report.Ignored.Add(field)) return;
-        report.Notes.Add($"{field}: engine {player.SecretZone.OccupiedSecretSlots} where the record says {want}; the record carries"
+        if (player.SecretZone.OccupiedSecretSlots + extra == want || report == null || !report.Ignored.Add(field)) return;
+        report.Notes.Add($"{field}: engine {player.SecretZone.OccupiedSecretSlots + extra} where the record says {want}; the record carries"
             + " only the number of secrets, so the state was reset without them and this count is not compared again");
     }
 
@@ -1339,6 +1394,7 @@ public static class ReplayPlayer
                     // （owner 2026-12-18 的裁决 #2：攻血、旗标、失调以记录为准，下面的发现行注明）。
                     Generic.ChangeEntityBlock(controller, victim, definition, true);
                     if (wantMinion != null && board.GetSlot(key.Item2) != null) Fit(board.GetSlot(key.Item2), wantMinion);
+                    WakePlantedMinion(board, record, s, key.Item1, key.Item2, wantMinion);
                 }
                 else
                 {
@@ -1348,6 +1404,7 @@ public static class ReplayPlayer
                     if (entity is BoardObject location) controller.BoardZone.Add(location, key.Item2);
                     else controller.BoardZone.Add((Minion)entity, key.Item2);
                     if (wantMinion != null && board.GetSlot(key.Item2) != null) Fit(board.GetSlot(key.Item2), wantMinion);
+                    WakePlantedMinion(board, record, s, key.Item1, key.Item2, wantMinion);
                 }
             }
             if (!shaped) continue;
@@ -1716,17 +1773,37 @@ public static class ReplayPlayer
                     string CardOfOffer(ChooseTask offer) => offer.Choices.Count != 0 && game.IdEntityDic.ContainsKey(offer.Choices[0])
                         ? game.IdEntityDic[offer.Choices[0]].Card.Id : "?";
                     // 第一轮照记录答：分支激活用 branch（日志 SendOption 的 selectedSubOption），普通选择用
-                    // pick；后续轮是分支带的目标选择那一段，照记录的目标牌挑（没有目标就照旧第一项）。
+                    // pick。后续轮（分支带的目标选择那一段）：本地玩家只答 TARGET 型里记录点名的目标牌
+                    // （B2/B3），答不了留给它自己的 choice 步；对手照记录的目标牌挑，没有目标就 blind 答重试
+                    // 那一项——对手的选择日志里多半没揭晓，也没有自己的 choice 步。
                     string want = round == 0
                         ? (ownHand ? step.Target.Card : (step.Branch ?? step.PickedCard))
                         : step.Target?.Card;
                     bool swapped = false;
                     int offerEntity = 0;
                     ChooseTask chosen;
-                    if (want == null)
+                    if (round > 0 && step.Actor == record.LocalPlayer)
+                    {
+                        // 本地玩家的后续轮（恩佐斯那类分支激活：分支选择答完还挂着第二轮的目标选择）：
+                        // 只答 TARGET 型、且记录的目标牌就在选项里的；发现那类的 GENERAL 选择不动——它
+                        // 有自己的 choice 步，blind 答第一项会把那一步偷走。答不了就把挂着的选择留给它。
+                        string targetCard = step.Target?.Card;
+                        if (Player(game, step.Actor).Choice?.ChoiceType != ChoiceType.TARGET || targetCard == null
+                            || offers.All(offer => !ReplayCapture.SameCard(CardOfOffer(offer), targetCard)))
+                        {
+                            NoteOnce(report, $"fold round {round} p{step.Actor}@{number}",
+                                $"step {number}: round {round + 1} of the choices this action opened is left pending;"
+                                + " the record's own choice step answers it");
+                            break;
+                        }
+                        chosen = offers.First(offer => ReplayCapture.SameCard(CardOfOffer(offer), targetCard));
+                    }
+                    else if (want == null)
                     {
                         // altAnswer：TryAlternateAnswer 的换答重试。记录没有这一下的答案（对手的私有选择，
                         // 感知宝珠那类），默认照第一项答；真实对局答的是别的项——重试路上换一项再走。
+                        // 对手没有自己的 choice 步（日志里选择都记在动作块上）：后续轮记录多半没揭晓，
+                        // blind 答是唯一往前走的路。
                         chosen = offers[Math.Min(altAnswer, offers.Count - 1)];
                     }
                     else
@@ -1734,6 +1811,16 @@ public static class ReplayPlayer
                         chosen = offers.FirstOrDefault(offer => ReplayCapture.SameCard(CardOfOffer(offer), want));
                         if (chosen == null)
                         {
+                            // 记录的 branch 不是这轮挂起的选择的答案（泰坦激活那类：branch 是技能号，技能的
+                            // 效果随后自己开选择）：不占位、不换牌——blind 答第一项再把技能牌换上去只会污染
+                            // 局面（技能牌不是任何区里的实体），记录自己的 choice 步会来答，留着不动。
+                            if (round == 0 && !ownHand && step.Branch != null)
+                            {
+                                NoteOnce(report, $"branch {want}", $"step {number}: the record's branch {want} is not among"
+                                    + $" the engine's offers [{string.Join(", ", offers.Select(CardOfOffer))}]; the pending"
+                                    + " choice is left for the record's own choice step to answer");
+                                break;
+                            }
                             // 这一步的抽牌记录说是从牌库里挑走的（DeckPick）：不换——这一步的效果读的是牌库
                             // 内容（从牌库里发现、从牌库里施放那类），占位牌库喂不出过滤的候选，后面的选择
                             // 就开不出来（2026-12-19 的 game-2026_12_12_10_50_39-11：三连从牌库里发现）。照旧
@@ -1773,7 +1860,6 @@ public static class ReplayPlayer
                             + " (the replay's stand-in answered); answered with a stand-in offer and put"
                             + $" {want} in its place");
                     }
-                    if (step.Actor == record.LocalPlayer) break;
                 }
             }
             return null;
@@ -1816,7 +1902,11 @@ public static class ReplayPlayer
             CompareBoard(x, a, e, diffs, logRecord && p != localPlayer);
             CompareHand(x, a, e, p == localPlayer, diffs, report, logRecord);
             if (!skipHiddenStart && a.Deck != e.Deck) diffs.Add($"{x}.deck engine {a.Deck} vs record {e.Deck}");
-            if (a.Secrets != e.Secrets) diffs.Add($"{x}.secrets engine {a.Secrets} vs record {e.Secrets}");
+            // 真爱永恒（ETC_335）客户端数成一枚奥秘（英雄旁边的 Objective），引擎里是控制者身上的 ETC_335e
+            // 附魔、不在奥秘区（LoveEverlasting 的注释）：挂着就给引擎这边加一（ResyncSecrets 同一把尺子）。
+            int secrets = a.Secrets + (Player(game, p).AppliedEnchantments?.Any(enchantment =>
+                ReplayCapture.SameCard(enchantment.Card.Id, "ETC_335e")) == true ? 1 : 0);
+            if (secrets != e.Secrets) diffs.Add($"{x}.secrets engine {a.Secrets} vs record {e.Secrets}");
             if (a.Power != null && e.Power != null && a.Power.Used != e.Power.Used)
                 diffs.Add($"{x}.power.used engine {a.Power.Used} vs record {e.Power.Used}");
             Weapon weapon = Player(game, p).Hero.Weapon;
@@ -2048,6 +2138,8 @@ public static class ReplayPlayer
 
     // 手牌的费用对齐：记录里费用已知（本地的全知道；对手的是日志里带出来的那些）而引擎里不同，就把引擎的
     // 改成记录里的（对不上多半是换进来的牌带着基础价，或者费用被重演看不见的效果动过）。只动费用，不动牌。
+    // 随机费用的那张（AdaptiveCostEffect）光环每次刷新都把费用重算回去，写多少都被它盖掉（费用 0 vs 9 那类）：
+    // 先把它身上的自适应光环摘掉再写——记录的费用就是实机的费用，记一笔。
     private static void AlignHandCosts(Game game, int player, List<int?> costs, ReplayReport report)
     {
         if (costs == null) return;
@@ -2056,6 +2148,12 @@ public static class ReplayPlayer
         {
             if (!costs[i].HasValue || hand[i].Cost == costs[i].Value) continue;
             int had = hand[i].Cost;
+            if (hand[i].OngoingEffect is SabberStoneCore.Auras.AdaptiveCostEffect adaptive)
+            {
+                adaptive.Remove();
+                report?.Notes.Add($"p{player}'s hand[{i + 1}] ({hand[i].Card.Id}) adaptive cost effect removed so the"
+                    + $" record's cost sticks (it kept re-computing the cost over the pinned value)");
+            }
             hand[i].Cost = costs[i].Value;
             report?.Notes.Add($"p{player}'s hand[{i + 1}] ({hand[i].Card.Id}) cost set from {had} to {costs[i].Value} as the record says");
         }
@@ -2297,6 +2395,15 @@ public static class ReplayPlayer
     {
         Card card = ReplayCapture.CardOf(want);
         if (card == null) return null;
+        // 泰坦技能的衍生物（TTN_429t 那类）不是任何区里的实体：技能牌不建实体、不进任何区域
+        // （Actions/TitanRules），把答掉的选项换成它只会污染局面（换出来的牌哪儿都不在，真技能也没用上）。
+        // 技能声明（Card.TitanAbilities）在引擎内部、重演这边够不着，照卡面认（IsTitanAbilityToken）。
+        if (IsTitanAbilityToken(card))
+        {
+            NoteOnce(report, $"token {want}", $"step {number}: the record's pick {want} is a titan ability token and is no"
+                + " entity in any zone; the answered offer stays as it is and no card is swapped in");
+            return null;
+        }
         IPlayable entity = game.IdEntityDic.TryGetValue(offerEntityId, out var found) ? found : null;
         if (entity == null || entity.Zone == null)
         {
@@ -2322,7 +2429,29 @@ public static class ReplayPlayer
         {
             Generic.ChangeEntityBlock(actor, entity, card, true);
         }
+        // 发现/挖底的干系实体（DiscoverRealRules.BoundEntity）：替身选项身上系着牌库里的真身，效果结算读的
+        // 是真身（挖底抽上来那张、IgneousLavagorger 的护甲读真身的费用那类）。只换替身不换真身，读到的还是
+        // 替身牌库里的那张：真身也换成点名的牌（BoundEntity 还指着同一个实体号，往后读就是点名的牌）。
+        int boundId = entity[DiscoverRealRules.BoundEntity];
+        if (boundId != 0 && game.IdEntityDic.TryGetValue(boundId, out var bound) && bound?.Zone == actor.DeckZone)
+            Generic.ChangeEntityBlock(actor, bound, card, true);
         return null;
+    }
+
+    // 泰坦技能牌照卡面认（TTN_429t、TTN_429t2、YOG_516t 那类）：0 费法术、ID 是「去掉尾巴 t/t 数字之后还在
+    // 引擎里的另一张牌」。头牌不是泰坦也认不出（引擎的技能声明内部够不着），这一条没有更硬的凭据——认错的
+    // 代价只是一次换牌被跳过、记一笔发现。
+    private static bool IsTitanAbilityToken(Card card)
+    {
+        if (card == null || card.Type != CardType.SPELL || card.Cost != 0) return false;
+        string id = card.Id;
+        int cut = id.Length;
+        while (cut > 0 && id[cut - 1] >= '0' && id[cut - 1] <= '9') cut--;
+        if (cut == 0 || id[cut - 1] != 't') return false;
+        string head = id.Substring(0, cut - 1);
+        if (head.Length == 0) return false;
+        Card headCard = ReplayCapture.CardOf(head);
+        return headCard != null && !ReferenceEquals(headCard, card);
     }
 
     // 替身被答掉之后，点名的牌落到了实机把它放下的地方，而替身的去向实体已经不在（发现然后召唤这一类：
@@ -2348,6 +2477,7 @@ public static class ReplayPlayer
         if (slots.Count == 0 || slots.Count > 4) return;
         var actor = Player(game, step.Actor);
         if (actor.BoardZone.Count != wantBoard.Count) return;   // 数目不一致：那是召唤数目的事，不许在这里换
+        var named = new HashSet<int>(slots);
         foreach (int i in slots)
         {
             var want = wantBoard[i];
@@ -2355,6 +2485,19 @@ public static class ReplayPlayer
             if (ReplayCapture.SameCard(have.Card.Id, want.Card)) continue;
             Card card = ReplayCapture.CardOf(want.Card);
             if (card == null) return;
+            // 引擎棋盘上已经有同名的随从、又不在记录点名的格子上：再换就是两张重名、把真身挤掉
+            // （BT_703 换上、恩佐斯被顶到尾后那类）。这一格不动，记一笔，让后面的状态校正（Resync）去贴。
+            bool duplicate = false;
+            for (int j = 0; j < actor.BoardZone.Count && !duplicate; j++)
+                if (j != i && !named.Contains(j)
+                    && ReplayCapture.SameCard(actor.BoardZone[j].Card.Id, want.Card)) duplicate = true;
+            if (duplicate)
+            {
+                NoteOnce(report, $"pick outcome skip {pick}@{s}", $"step {s + 1}: the record's pick {pick} would be re-skinned onto"
+                    + $" p{step.Actor}'s board slot {i + 1}, but the engine already holds a {want.Card} elsewhere on the board;"
+                    + " the slot is left for the state resync to settle");
+                continue;
+            }
             Generic.ChangeEntityBlock(actor, have, card, true);
             Fit(have, want);
             NoteOnce(report, $"pick outcome {pick}@{s}",
@@ -2518,6 +2661,23 @@ public static class ReplayPlayer
                 .FirstOrDefault();
             // 目标是自己手里的一张牌：引擎不在打出的时候指它，打出之后开一个选择来问（Actions/DecisionBattlecry.cs 那一类）。
             // 引擎给得出带目标的打法就用它；给不出就认不带目标的那种，那张牌在 ExecuteStep 里答选择时给出。
+            // 抉择打出（CFM_308 这类）：branch 是选中的分支牌（SendOption 的 selectedSubOption），同一张牌
+            // 的打出任务按分支各有一份（ChooseOne 指着分支实体）。分支对得上就照它认；对不上（branch 不是
+            // 这张牌的哪一支）就不动，照旧走上面的排序和后面的兜底。
+            if (step.Branch != null && ReplayCapture.CardOf(src.Card)?.ChooseOne == true)
+            {
+                var byBranch = legal.OfType<PlayCardTask>()
+                    .Where(t => t.Controller == actor && t.Source != null && ReplayCapture.SameCard(t.Source.Card.Id, src.Card)
+                        && t.ChooseOne != 0 && game.IdEntityDic.TryGetValue(t.ChooseOne, out var option)
+                        && ReplayCapture.SameCard(option.Card.Id, step.Branch))
+                    .ToList();
+                var picked = byBranch.FirstOrDefault(t => t.ActionTarget == target) ?? byBranch.FirstOrDefault();
+                if (picked != null && (!wantsTarget || picked.ActionTarget == target || picked.ActionTarget == null))
+                {
+                    found = picked;
+                    if (picked.ActionTarget == null) wantsTarget = false;
+                }
+            }
             if ((found == null || wantsTarget && found.ActionTarget != target) && TargetsOwnHand(step))
             {
                 wantsTarget = false;
@@ -2536,12 +2696,22 @@ public static class ReplayPlayer
                 source = actor.BoardZone.Slots.FirstOrDefault(card => ReplayCapture.SameCard(card.Card.Id, src.Card));
             if (source == null)
                 return $"cannot replay step {number} (turn {step.Turn}): p{step.Actor} has no {src.Kind} {src.Card} on the board";
-            found = legal.Where(t => t.Controller == actor && t.Source == source)
-                // 有目标就是攻击，没有目标才是它自己的激活（古神、地标那类）。泰坦的 pick 说的是哪个技能，排在最前。
+            var sameSource = legal.Where(t => t.Controller == actor && t.Source == source).ToList();
+            found = sameSource
+                // 有目标就是攻击，没有目标才是它自己的激活（古神、地标那类）。泰坦的 pick 说的是哪个技能，
+                // 排在最前；日志把技能号记在 branch 上（pick 是空的），两处都看。
                 .OrderByDescending(t => wantsTarget ? t.ActionTarget == target : t is not MinionAttackTask)
-                .ThenByDescending(t => t is TitanTask titanUse && step.PickedCard != null
-                    && ReplayCapture.SameCard(titanUse.Ability.Id, step.PickedCard))
+                .ThenByDescending(t => t is TitanTask titanUse && (step.PickedCard ?? step.Branch) != null
+                    && ReplayCapture.SameCard(titanUse.Ability.Id, step.PickedCard ?? step.Branch))
                 .FirstOrDefault();
+            if (found == null || wantsTarget && found.ActionTarget != target)
+            {
+                // 分支激活（BE_017 这类）：记录带 branch 和目标，目标其实是激活打开的选择要问的，不是动作
+                // 自己的（引擎的激活任务不带目标，照记录的目标找就报 cannot replay）。来源上认得到不带目标
+                // 的激活任务就用它，不再要目标——目标由 ExecuteStep 的分支轮答。
+                var activation = sameSource.FirstOrDefault(t => t is not MinionAttackTask && t.ActionTarget == null);
+                if (step.Branch != null && activation != null) { found = activation; wantsTarget = false; }
+            }
             if (found == null || wantsTarget && found.ActionTarget != target) return NoMatch(game, legal, step, number);
             return null;
         }

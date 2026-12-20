@@ -62,7 +62,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(Rheastrasza.NestDbfId, "WW_824t", Rheastrasza.ConfigureNest);
             register(Rheastrasza.HatchedDbfId, "WW_824e", Rheastrasza.ConfigureHatched);
             // 战士（第 1 批）。
-            register(IgneousLavagorger.DbfId, "TID_714", IgneousLavagorger.Configure);
             register(Aftershocks.DbfId, "DEEP_010", Aftershocks.Configure);
             register(ShieldShatter.DbfId, "AV_108", ShieldShatter.Configure);
             register(FromTheDepths.DbfId, "TSC_940", FromTheDepths.Configure);

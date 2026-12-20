@@ -56,6 +56,7 @@ namespace SabberStoneCore.Enchants
 		// 7 : Lifesteal
 		// 8 : Rush
 		// 9 : CantAttack
+		// 11 : HonorableKill（MinionLength+3，随用随长——E34 的「你的随从拥有荣誉消灭」光环标签落这里）
 		internal int[] _data;
         internal Game Game;
         internal long HealthCostAppliedAt;
@@ -325,6 +326,8 @@ namespace SabberStoneCore.Enchants
                         return Type == CardType.MINION && _data.Length > MinionLength + 2 ? _data[MinionLength + 2] : 0;
                     case GameTag.IMMUNE:
 						return Immune;
+                    case GameTag.HONORABLE_KILL:
+                        return Type == CardType.MINION && _data.Length > MinionLength + 3 ? _data[MinionLength + 3] : 0;
                     case GameTag.LIFESTEAL when Type == CardType.MINION:
                         return Lifesteal ? 1 : 0;
 					//case GameTag.CANT_ATTACK:
@@ -380,6 +383,12 @@ namespace SabberStoneCore.Enchants
                     case GameTag.IMMUNE:
 						Immune = value;
 						return;
+                    case GameTag.HONORABLE_KILL:
+                        if (Type != CardType.MINION) return;
+                        // Old snapshot arrays have no slot; grow only when used (the Poisonous shape).
+                        if (_data.Length <= MinionLength + 3) Array.Resize(ref _data, MinionLength + 4);
+                        _data[MinionLength + 3] = value;
+                        return;
                     case GameTag.LIFESTEAL:
                         _data[7] = value;
                         return;
@@ -427,6 +436,8 @@ namespace SabberStoneCore.Enchants
                 hash.Append(";combat:").Append(data[legacyLength]).Append(',').Append(data[legacyLength + 1]);
             if (Type == CardType.MINION && data.Length > MinionLength + 2 && data[MinionLength + 2] != 0)
                 hash.Append(";poison:").Append(data[MinionLength + 2]);
+            if (Type == CardType.MINION && data.Length > MinionLength + 3 && data[MinionLength + 3] != 0)
+                hash.Append(";hk:").Append(data[MinionLength + 3]);
             HashSets(hash, _setEffects);
 			hash.Append("]");
 			return hash.ToString();

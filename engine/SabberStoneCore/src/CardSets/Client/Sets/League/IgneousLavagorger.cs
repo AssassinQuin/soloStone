@@ -22,6 +22,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>探底、护甲、放回牌库顶这三步的挂起配方键，模块名带版本。</summary>
         private const string RecipeKey = "league/tid-714/v1";
 
+        // 2026-12-20 起转标准单卡指纹登记（行 fp ede88d5a635f；原在 LeagueCards.cs 的旧表里，无指纹钉）。
+        [LeagueCard("TID_714", DbfId, Version = "ede88d5a635f")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

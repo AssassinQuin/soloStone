@@ -518,7 +518,7 @@ namespace SabberStoneCore.Model.Entities
 			if (Actions.HonorableKillRules.Matches(source, this, game.CurrentPlayer, healthBefore > 0))
 			{
 				game.Log(LogLevel.VERBOSE, BlockType.TRIGGER, "TakeDamage", !_logging ? "" : $"{source}' Honorable Kill is triggered.");
-				game.TaskQueue.Enqueue(source.Card.HonorableKillTask, source.Controller, source, this);
+				game.TaskQueue.Enqueue(Actions.HonorableKillRules.TaskOf(source), source.Controller, source, this);
 			}
 
 			game.ProcessTasks();
