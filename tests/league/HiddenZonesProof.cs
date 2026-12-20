@@ -87,6 +87,7 @@ internal static class HiddenZonesProof
     internal static void Run()
     {
         MarksAndProvenanceSurviveClone();
+        MarksSurviveASimulationClone();
         MarkingRules();
         InstallRebuildsTheWorld();
         InstallThrowsOnBadSamples();
@@ -147,6 +148,77 @@ internal static class HiddenZonesProof
         IPlayable loadedUnmarked = loaded.IdEntityDic[unmarked.Id];
         Check(!HiddenZoneRules.KnownToOpponent(loadedUnmarked) && !HiddenZoneRules.PositionKnownToOpponent(loadedUnmarked)
             && HiddenZoneRules.ProvenanceOf(loadedUnmarked).IsOpening, "an unmarked card stays unmarked after the round-trip");
+    }
+
+    // ⑩ 隐藏区的两种标记和来路，连同实体的区域、区里位置和 OrderOfPlay，都熬过一次模拟克隆：
+    // 按实体号逐个比对原局和副本，设了标记的四张（场上、手牌、牌库、奥秘）一个没变，没设的对照也没变。
+    private static void MarksSurviveASimulationClone()
+    {
+        Game game = LeagueCardsProof.NewGame(true, Copies("CS2_168", 30), Copies("CS2_168", 30));
+        Controller me = game.Player1;
+        Minion board = LeagueCardsProof.Summon(game, "CS2_168");
+        LeagueCardsProof.SetHand(game, me, "CS2_168", "CS2_168", "DMF_236");
+        LeagueCardsProof.Play(game, "DMF_236");
+        IPlayable hand = me.HandZone[0];
+        IPlayable control = me.HandZone[1];
+        IPlayable deckCard = me.DeckZone[0];
+        IPlayable secret = me.SecretZone[0];
+        Check(board.Zone.Type == Zone.PLAY && hand.Zone.Type == Zone.HAND && deckCard.Zone.Type == Zone.DECK
+            && secret.Zone.Type == Zone.SECRET, "the setup puts one entity in each of the four zones");
+
+        var marked = new (string Name, IPlayable Card, Provenance Provenance)[]
+        {
+            ("board", board, new Provenance(ProvenanceKind.Summon, 0, 0, 0)),
+            ("hand", hand, new Provenance(ProvenanceKind.RandomCard, 12345, 7, 9)),
+            ("deck", deckCard, new Provenance(ProvenanceKind.Discover, 42, 3, 4)),
+            ("secret", secret, new Provenance(ProvenanceKind.Fixed, secret.Card.AssetId)),
+        };
+        foreach (var (_, card, provenance) in marked)
+        {
+            HiddenZoneRules.SetKnownToOpponent(card);
+            HiddenZoneRules.SetPositionKnownToOpponent(card);
+            HiddenZoneRules.SetProvenance(card, provenance);
+        }
+        Check(marked.All(m => HiddenZoneRules.KnownToOpponent(m.Card) && HiddenZoneRules.PositionKnownToOpponent(m.Card)
+                && !HiddenZoneRules.ProvenanceOf(m.Card).IsOpening),
+            "all three marks are set on every marked entity before the clone");
+        Check(board.OrderOfPlay != secret.OrderOfPlay,
+            "the setup gives the board minion and the secret distinct OrderOfPlay values");
+        Check(!HiddenZoneRules.KnownToOpponent(control) && !HiddenZoneRules.PositionKnownToOpponent(control)
+            && HiddenZoneRules.ProvenanceOf(control).IsOpening, "the control entity carries no marks");
+
+        var tracked = new List<(string Name, IPlayable Card)> { ("control", control) };
+        tracked.AddRange(marked.Select(m => (m.Name, m.Card)));
+        var before = tracked.Select(t => (
+            Name: t.Name,
+            Id: t.Card.Id,
+            Known: HiddenZoneRules.KnownToOpponent(t.Card),
+            PositionKnown: HiddenZoneRules.PositionKnownToOpponent(t.Card),
+            Provenance: HiddenZoneRules.ProvenanceOf(t.Card),
+            OrderOfPlay: t.Card.OrderOfPlay,
+            ZonePosition: t.Card.ZonePosition,
+            Zone: t.Card.Zone.Type)).ToArray();
+
+        Game clone = game.CloneForSimulation(12345);
+        foreach (var expected in before)
+        {
+            IPlayable cloned = clone.IdEntityDic[expected.Id];
+            Check(HiddenZoneRules.KnownToOpponent(cloned) == expected.Known,
+                $"{expected.Name} ({expected.Id}): the identity mark matches the original in the clone");
+            Check(HiddenZoneRules.PositionKnownToOpponent(cloned) == expected.PositionKnown,
+                $"{expected.Name} ({expected.Id}): the position mark matches the original in the clone");
+            Provenance actual = HiddenZoneRules.ProvenanceOf(cloned);
+            Check(actual.Kind == expected.Provenance.Kind && actual.P1 == expected.Provenance.P1
+                && actual.P2 == expected.Provenance.P2 && actual.P3 == expected.Provenance.P3,
+                $"{expected.Name} ({expected.Id}): the provenance matches the original in the clone"
+                + $" ({actual.Kind}/{actual.P1}/{actual.P2}/{actual.P3} vs {expected.Provenance.Kind}/{expected.Provenance.P1}/{expected.Provenance.P2}/{expected.Provenance.P3})");
+            Check(cloned.OrderOfPlay == expected.OrderOfPlay,
+                $"{expected.Name} ({expected.Id}): OrderOfPlay is {cloned.OrderOfPlay} in the clone, expected {expected.OrderOfPlay}");
+            Check(cloned.ZonePosition == expected.ZonePosition,
+                $"{expected.Name} ({expected.Id}): ZonePosition is {cloned.ZonePosition} in the clone, expected {expected.ZonePosition}");
+            Check(cloned.Zone.Type == expected.Zone,
+                $"{expected.Name} ({expected.Id}): the zone is {cloned.Zone.Type} in the clone, expected {expected.Zone}");
+        }
     }
 
     // 三条设标记规则各一例。布点写在生成和移动的路径上（Generic.cs，组 B）：规则 1 落在移回手牌块，
