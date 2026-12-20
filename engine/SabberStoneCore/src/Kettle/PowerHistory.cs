@@ -247,7 +247,8 @@ namespace SabberStoneCore.Kettle
             Card registered;
             try { registered = Cards.FromId(playable.Card.Id); }
             catch (KeyNotFoundException) { return; }
-            if (ReferenceEquals(playable.Card, registered)) return;
+            // 构造定义（注册表里没有的 ID，FromId 回 null 而不抛）没有行可比：按无行放行（VAC_925t 构造代币同一条路）。
+            if (registered == null || ReferenceEquals(playable.Card, registered)) return;
             // Scoped printings must survive reset without falling back to legacy races.
             foreach (var tag in Card.AdditionalRaceTags.Keys.Concat(new[] { GameTag.CARDRACE }))
                 if (playable.Card[tag] != registered[tag]) tags[tag] = playable[tag];

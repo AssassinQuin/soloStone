@@ -51,10 +51,17 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         });
 
         // 回答的收尾：选中的那张抽上来；有法术伤害就再把一张它的复制加进手牌（手牌满照原路烧掉）。
+        // 入口守卫：本回调有两条路进来——ChoicePick 交来的真答案（牌库原实体），和效果施放
+        // （灰贤鹦鹉的重复、魔法智慧之球，走 LeagueMageCasts）挂进 Power 链尾的 Deliver：无目标法术
+        // 也会被 RandomLegalTarget 派一个敌方角色当「目标」（TargetingRequirements 对谁都真），英雄
+        // 不在任何区域里（入局只写 ZONE 标签，Zone 引用是 null），Deliver 的空判拦不住它，到这里
+        // chosen.Zone.Type 就空引用了（2026-12-20 冒烟局 NRE）。只有还在牌库里的原实体才是本选择
+        // 的答案；别的（英雄 Zone null、敌方随从在对方战场）一律原路退回，不抽也不复制。
         private static void Resolve(IPlayable chosen)
         {
             var controller = chosen.Controller;
-            if (chosen.Zone.Type == Zone.DECK) Generic.Draw(controller, chosen);
+            if (chosen.Zone != controller.DeckZone) return;
+            Generic.Draw(controller, chosen);
             if (controller.CurrentSpellPower > 0)
                 Generic.AddHandPhase(controller, Entity.FromCard(controller, chosen.Card));
         }

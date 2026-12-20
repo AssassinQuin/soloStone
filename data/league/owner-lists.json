@@ -1,0 +1,58 @@
+{
+  "schema": "solostone-owner-lists/1",
+  "stamp": "2026-12-20",
+  "note": "负责人自带的成型牌表（HSMonk 上拿不到真实牌表的原型，2026-12-20 给）：整池重建时由 tools/league/metapool.apply_owner_lists 合并进对手池——deleted_slugs 里的原型整个移除，archetypes 原样追加成新原型（versions 由代码解码补齐），versions 追加进已有原型。games 记 0：引擎侧 @原型名 抽版本时全零权重走均匀抽。",
+  "deleted_slugs": [
+    "big-shaman"
+  ],
+  "archetypes": [
+    {
+      "slug": "xl-sou-quest-shaman",
+      "name": "XL Sou Quest Shaman",
+      "card_class": "Shaman",
+      "code": "AAEBAaoIHvUE+g68FLmyAva9ApfBAt/EAqvnAu/3AuGlA+GoA6beA5LkA4b6A+WwBMeyBLjZBOnZBJfvBKjvBP3EBffKBaXRBY31BeWVBpyeBp2iBq3hBqn1BtuXBwXTgAS5kQTooQanpQbQwAYAAQOm7wP9xAXpowX9xAXipAX9xAUAAA=="
+    },
+    {
+      "slug": "questline-shaman",
+      "name": "Questline Shaman",
+      "card_class": "Shaman",
+      "code": "AAEBAaoIBKbLA8L2A/jiBtDbBw35A9YP0hPnuwKe/QLNzgPw1AOK5AOF+gOkwAaglgfK2wee/wcAAA=="
+    },
+    {
+      "slug": "cthun-demon-hunter",
+      "name": "C'Thun Demon Hunter",
+      "card_class": "Demon Hunter",
+      "code": "AAEBAea5AwbEuAaQwQaKqgeSqgeTqgfziQgM8+MD1cEG3v8G/oMHtpcH4rEHkr8Hlb8H1+kHqf0HvoEI+4kIAAA="
+    },
+    {
+      "slug": "void-cthun-dh",
+      "name": "虚空克苏恩瞎",
+      "card_class": "Demon Hunter",
+      "code": "AAECAea5AwaongbDgweD2gfX6Qen9wfziQgM4fgF0J4G3v8G/oMHqocHtpcHzpsHm7AHlb8Ht+EHvoEI+4kIAAA="
+    },
+    {
+      "slug": "pirate-dh",
+      "name": "海盗瞎",
+      "card_class": "Demon Hunter",
+      "code": "AAEBAea5AwqRvAK6tgPUyAOHiwTltgTu7QSVqgXWwAb8wAax6wYK+w/psAPyyQP51QOl4gSr4gT8qAbYwAb2wAatxQYAAA=="
+    },
+    {
+      "slug": "blackrock-warrior",
+      "name": "40-宇宙黑石战",
+      "card_class": "Warrior",
+      "code": "AAEBAQco2ALJrwK5sgL5wgOPzgOT0APlsASMtwSwxwTvzgS42QSB3ASI3wSX7wTvogXipAW2xAX9xAWO+wWFggaLlAb3lwacngafngbHpAaRqAavqAbQsAa6wQb6yQbzygaPzwaq6gap9QbHhwfAjwfblwey2AeU2Qfd8QcAAAEG2AL9xAX21gP9xAXvzgT9xAX1swbHpAb3swbHpAbo3gbHpAYAAA=="
+    }
+  ],
+  "versions": [
+    {
+      "slug": "highlander-dh",
+      "name": "宇宙瞎",
+      "code": "AAEBAea5Ax78owPyyQOL1QP51QPz4wP36AOHiwTHsgSl4gTG4gT9xAWt6QXI+AXcggaFjgaPkAbtnwbHpAb2wAbe/wa2lweKqgeSqgeTqgeD2geq+ge+gQj0gQjziQj7iQgAAAEG+7AD/cQF8bMGx6QG8rMGx6QG6N4Gx6QGvoEI/cQF9IEI/cQFAAA="
+    },
+    {
+      "slug": "xl-hl-igneous-warrior",
+      "name": "40-宇宙火成战",
+      "code": "AAEBAQcoS/8HwxbfxAL2zwLP5wL8owP5wgOPzgOT0AP21gP5jASWlQTlsASMtgSMtwTvzgS42QSX7wTipAX9xAWLlAb3lwafngaHoAbHpAaRqAavqAbQsAaOvwaq6gap9QbDgwfqpwf8rwe5wweU2Qec4geE6QeP9wcAAAEG38QC/cQFw+oC/cQF9bMGx6QG97MGx6QG6N4Gx6QG6e0G/cQFAAA="
+    }
+  ]
+}

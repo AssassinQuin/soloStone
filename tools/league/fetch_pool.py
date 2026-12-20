@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -26,6 +27,11 @@ def main() -> int:
     ap.add_argument("--per-class", type=int, default=3, help="每个职业取对局数最多的几个原型(默认 3)")
     ap.add_argument("--pages", type=int, default=metapool.PAGES, help="牌表库每档筛选取几页(匿名上限 5)")
     ap.add_argument("--cards", default=str(ROOT / "facts" / "league" / "source" / "cards.zh.json"), help="卡表路径")
+    ap.add_argument("--owner-file", default=str(ROOT / "data" / "league" / "owner-lists.json"),
+                    help="负责人牌表文件(构建收尾合并; --apply-owner-only 时不重抓)")
+    ap.add_argument("--apply-owner-only", action="store_true",
+                    help="不重抓 HSMonk: 把负责人牌表合并进 --out 指向的现成池文件")
+    ap.add_argument("--no-owner", action="store_true", help="这一次不合并负责人牌表")
     ap.add_argument("--cache-dir", default=None, help="页面缓存目录(仅调试解析用; 缓存会过期, 正式重建不要带)")
     args = ap.parse_args()
 
@@ -33,9 +39,22 @@ def main() -> int:
     if not len(carddb):
         print(f"卡表不存在或为空: {args.cards} —— 先跑 python tools/league/fetch_cards.py", file=sys.stderr)
         return 2
+    owner = metapool.load_owner_lists(args.owner_file) if not args.no_owner else None
+
+    if args.apply_owner_only:
+        pool_path = Path(args.out) if args.out else sorted(
+            (ROOT / "data" / "league").glob("wild-meta-*.json"), key=lambda p: p.stat().st_mtime)[-1]
+        pool = json.loads(pool_path.read_text(encoding="utf-8"))
+        metapool.apply_owner_lists(pool, owner or {"deleted_slugs": [], "archetypes": [], "versions": []}, carddb)
+        metapool.write_pool(pool, pool_path)
+        metapool.print_summary(pool)
+        print(f"负责人牌表已合并进 {pool_path}")
+        return 1 if pool["unmapped"] else 0
+
     pool = metapool.build_pool(carddb, per_class=args.per_class, pages=args.pages,
                                http_get=metapool.cached_get(args.cache_dir) if args.cache_dir
-                               else metapool.http_get)
+                               else metapool.http_get,
+                               owner=owner)
     out = Path(args.out) if args.out else ROOT / "data" / "league" / f"wild-meta-{pool['fetched_at'][:7]}.json"
     metapool.write_pool(pool, out)
     metapool.print_summary(pool)

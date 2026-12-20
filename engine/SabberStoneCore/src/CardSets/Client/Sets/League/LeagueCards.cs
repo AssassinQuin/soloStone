@@ -614,6 +614,17 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             register(HyenaAlpha.HyenaDbfId, "ULD_154t", card => card.Implemented = true);   // 2/2 的土狼，白板
             register(Armagedillo.DbfId, "ULD_258", Armagedillo.Configure);
             register(Armagedillo.EnchantDbfId, "ULD_258e", Armagedillo.ConfigureEnchant);
+
+            // 2026-12-20 负责人牌表批次（owner-lists 六新原型）的三个衍生，Configure 在各自父卡的文件里：
+            register(WorgenRoadie.CaseDbfId, "ETC_098t", WorgenRoadie.ConfigureCase);
+            register(Framester.FramedDbfId, "MAW_005t", Framester.ConfigureFramed);
+            register(ForensicDuster.TaxDbfId, "REV_378e", ForensicDuster.ConfigureTax);
+
+            // 组 A（2026-12-20）的两张按 ULD_208 形态（基础行无联赛指纹，register 登记）：
+            register(PlagueOfMurlocs.DbfId, "ULD_172", PlagueOfMurlocs.Configure);
+            register(CorruptTheWaters.DbfId, "ULD_291", CorruptTheWaters.Configure);
+            register(CorruptTheWaters.HeartPowerDbfId, CorruptTheWaters.HeartPowerId, CorruptTheWaters.ConfigureHeartPower);
+            register(CorruptTheWaters.EnchantDbfId, CorruptTheWaters.EnchantId, CorruptTheWaters.ConfigureEnchant);
         }
     }
 }

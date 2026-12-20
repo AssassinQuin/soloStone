@@ -498,6 +498,18 @@ namespace SabberStoneCore.Model.Entities
             Actions.NativeTailRules.DamageResolved(this, dealt);
             Actions.StatDamageRules.Resolved(source, dealt);
 
+			// 【引擎修正，2026-12-20，米诺陶牛头人（TTN_466）的 proof 撞出来的】伤害触发
+			// （TAKE_DAMAGE／DEAL_DAMAGE）读的伤害量，从「掉血量」改成这一笔实际打出的 dealt（掉血 + 掉甲）。
+			// 此前 CurrentEventData 里装的是上面按护甲折过的 amount：对有护甲的英雄打 5、护甲全额吃下时
+			// EventNumber 是 0，「每当该随从造成伤害，获得等量护甲值」一族（阿尔玛斯军械匠、米诺陶牛头人，
+			// 同一段卡面文本）就一分护甲都拿不到——实体游戏里护甲吸收也算造成/受到的伤害。
+			// 只在这里改数值：predamage 的回写通道（触发把 EventNumber 改写成折过的血量、上面读回去结血）
+			// 早已用完；随从目标没有护甲，dealt == amount，数值一字不变。
+			// 事件上下文外来的伤害（proof 的直调、无事件的结算路径）没有 CurrentEventData 可写：跳过，
+			// 不影响在事件里走到的正常路径（2026-12-20 的法师冒烟 NRE 就是这条没守）。
+			if (game.CurrentEventData != null)
+				game.CurrentEventData.EventNumber = dealt;
+
 			// on-damage triggers
 			Events.Raise(new TakeDamageEvent(this));
 			game.TriggerManager.OnDamageTrigger(this);
@@ -528,8 +540,12 @@ namespace SabberStoneCore.Model.Entities
             if (source.HasLifeSteal || lightcaller)
                 Actions.HealingRules.Lifesteal(source, dealt, lightcaller);
 
+			// 「本回合受到的伤害」记的是这一击的总量（护甲吃掉的那份也算），不是只记打到生命上的那部分。
+			// Hearthstone Wiki 的 Armor 页 Notes（2026-12-20 读过原页）：「Damage taken while protected by Armor
+			// still counts as taking damage for game purposes.」（水元素冻住只掉护甲的英雄、Floating Watcher
+			// 只掉护甲也点亮）。dealt 在上面的伤害触发之前就钉住了：护甲损失 + 生命损失。
 			if (hero != null)
-				hero.DamageTakenThisTurn = Actions.DamageArithmetic.Add(hero.DamageTakenThisTurn, amount);
+				hero.DamageTakenThisTurn = Actions.DamageArithmetic.Add(hero.DamageTakenThisTurn, dealt);
 
 			if (source.Card.Type == CardType.HERO_POWER)
 				source.Controller.NumHeroPowerDamageThisGame = Actions.DamageArithmetic.Add(source.Controller.NumHeroPowerDamageThisGame, amount);

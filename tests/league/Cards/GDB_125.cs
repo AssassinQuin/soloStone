@@ -147,14 +147,14 @@ internal static class HealthstoneProof
         MechanicProof.SetHand(player, Id, Id);
         MechanicProof.Armor(player, 10);
         MechanicProof.Damage(game, hero, 5);
-        Check(hero.Armor == 5 && hero.Damage == 0 && hero.DamageTakenThisTurn == 0,
-            $"the armor took all of it: armor {hero.Armor}, damage {hero.Damage}, counter {hero.DamageTakenThisTurn}");
+        Check(hero.Armor == 5 && hero.Damage == 0 && hero.DamageTakenThisTurn == 5,
+            $"the armor absorbed it and it still counts (wiki Armor page): armor {hero.Armor}, damage {hero.Damage}, counter {hero.DamageTakenThisTurn}");
         MechanicProof.Play(player, player.HandZone.First(c => c.Card.Id == Id));
         Check(hero.Armor == 5 && hero.Damage == 0 && hero.Health == 30,
             $"absorbed damage restores nothing: health {hero.Health}, armor {hero.Armor}");
         MechanicProof.Damage(game, hero, 8);
-        Check(hero.Armor == 0 && hero.Damage == 3 && hero.DamageTakenThisTurn == 3,
-            $"what gets through is counted: armor {hero.Armor}, damage {hero.Damage}, counter {hero.DamageTakenThisTurn}");
+        Check(hero.Armor == 0 && hero.Damage == 3 && hero.DamageTakenThisTurn == 13,
+            $"what gets through is counted and the absorbed hit stays counted: armor {hero.Armor}, damage {hero.Damage}, counter {hero.DamageTakenThisTurn}");
         MechanicProof.Mana(player, 10);
         MechanicProof.Play(player, player.HandZone.First(c => c.Card.Id == Id));
         Check(hero.Damage == 0 && hero.Health == 30 && hero.Armor == 0,

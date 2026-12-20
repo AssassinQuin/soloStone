@@ -281,12 +281,14 @@ def _add_ids(card_ids: list[str], ids) -> None:
 # ---------- 组装对手池 ----------
 
 def build_pool(carddb: CardDB, *, per_class: int = 3, pages: int = PAGES,
-               http_get=http_get, now: datetime | None = None) -> dict:
+               http_get=http_get, now: datetime | None = None,
+               owner: dict | None = None) -> dict:
     """抓取并组装 → 对手池 dict(可直接 json.dumps)。
 
     per_class: 每个职业取对局数最多的几个原型。weight 口径: 原型权重 = 占全场比例;
     版本权重 = 该版本对局 / 原型对局(只有默认榜的版本可比, 其余 share=None)。
     任何 dbfId 映射不到卡表都汇总在顶层 unmapped —— 通常是卡表太旧, 应先刷新卡表。
+    owner: 负责人牌表(load_owner_lists 的返回), 非空时收尾合并(apply_owner_lists)。
     """
     now = now or datetime.now().astimezone()
     meta = parse_meta(http_get(META_URL))
@@ -351,7 +353,7 @@ def build_pool(carddb: CardDB, *, per_class: int = 3, pages: int = PAGES,
             "coverage": round(listed / a["games"], 3) if listed else None,
             "versions": versions, "card_ids": card_ids,
             "approx_source": approx_source, "approx_unresolved": unresolved})
-    return {"schema": SCHEMA, "fetched_at": now.isoformat(timespec="seconds"),
+    pool = {"schema": SCHEMA, "fetched_at": now.isoformat(timespec="seconds"),
             "generated_by": "league.metapool",
             "source": {"site": "HSMonk", "data_from": "Firestone", "meta_url": META_URL,
                        "listing_url": LIST_URL, "meta_updated": meta["updated"],
@@ -360,6 +362,69 @@ def build_pool(carddb: CardDB, *, per_class: int = 3, pages: int = PAGES,
                        "filters": [label for _q, label in LISTING_FILTERS], "pages": pages},
             "per_class": per_class, "archetypes": archetypes,
             "unmapped": sorted(unmapped)}
+    if owner:
+        apply_owner_lists(pool, owner, carddb)
+    return pool
+
+
+def load_owner_lists(path: str | Path) -> dict | None:
+    """读负责人牌表文件(data/league/owner-lists.json); 没有就返回 None。形状见那个文件的 note。"""
+    p = Path(path)
+    if not p.exists():
+        return None
+    owner = json.loads(p.read_text(encoding="utf-8"))
+    if owner.get("schema") != "solostone-owner-lists/1":
+        raise ValueError(f"owner lists schema 不认识: {owner.get('schema')}")
+    return owner
+
+
+def apply_owner_lists(pool: dict, owner: dict, carddb: CardDB) -> None:
+    """把负责人牌表合并进对手池(原地): 删原型、加新原型、往已有原型追加版本。
+
+    2026-12-20 起 build_pool 收尾调它(重建不再冲掉手加的表, tokens.txt 的同一条路);
+    对现成的池文件也可以单独跑这一步(fetch_pool 的 --owner-file 不重抓)。
+    games 记 0: 引擎侧 @原型名 抽版本时全零权重走均匀抽; filter 记 owner。
+    """
+    deleted = set(owner.get("deleted_slugs") or [])
+    pool["archetypes"] = [a for a in pool["archetypes"] if a["slug"] not in deleted]
+
+    def _version(entry: dict) -> dict:
+        deck = decode_deck_code(entry["code"], carddb)
+        unmapped = deck.pop("unmapped")
+        if unmapped:
+            pool.setdefault("unmapped", [])
+            pool["unmapped"] = sorted(set(pool["unmapped"]) | set(unmapped))
+        deck_id = hashlib.sha1(entry["code"].encode("utf-8")).hexdigest()[:12]
+        return {"deck_id": deck_id, "name": entry["name"], "base_name": entry.get("base_name") or entry["name"],
+                "games": 0, "share": None, "win_rate": None, "filter": "owner", "url": None,
+                "code": entry["code"], **deck}
+
+    for entry in owner.get("archetypes") or []:
+        version = _version(entry)
+        card_ids: list[str] = []
+        _add_ids(card_ids, [c["id"] for c in version["cards"]])
+        for slots in version["sideboard"].values():
+            _add_ids(card_ids, [c["id"] for c in slots])
+        if any(a["slug"] == entry["slug"] for a in pool["archetypes"]):
+            raise ValueError(f"owner archetype 已在池里(要用 versions 追加, 不要整条重加): {entry['slug']}")
+        pool["archetypes"].append({
+            "slug": entry["slug"], "name": entry["name"], "card_class": entry["card_class"],
+            "games": 0, "share_all": None, "share_class": None, "win_rate": None,
+            "listed_games": None, "coverage": None,
+            "versions": [version], "card_ids": card_ids,
+            "approx_source": None, "approx_unresolved": []})
+
+    for entry in owner.get("versions") or []:
+        version = _version(entry)
+        target = next((a for a in pool["archetypes"] if a["slug"] == entry["slug"]), None)
+        if target is None:
+            raise ValueError(f"owner version 的原型不在池里: {entry['slug']}")
+        if any(v["code"] == version["code"] for v in target["versions"]):
+            continue    # 同代码已在: 重跑合并要幂等。
+        target["versions"].append(version)
+        _add_ids(target["card_ids"], [c["id"] for c in version["cards"]])
+        for slots in version["sideboard"].values():
+            _add_ids(target["card_ids"], [c["id"] for c in slots])
 
 
 def write_pool(pool: dict, out: str | Path) -> Path:
@@ -380,6 +445,8 @@ def print_summary(pool: dict) -> None:
         ver = a["versions"]
         if a["coverage"] is not None:
             cov = f"成型牌表 {len(ver)} 套, 覆盖 {a['coverage']:.0%}"
+        elif ver and any(v["filter"] == "owner" for v in ver):
+            cov = f"负责人牌表 {len(ver)} 套"
         elif ver:
             cov = f"仅补档牌表 {len(ver)} 套(传说段位/近 20 天, 无覆盖率)"
         else:

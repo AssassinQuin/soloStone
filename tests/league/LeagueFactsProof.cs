@@ -81,7 +81,12 @@ internal static class LeagueFactsProof
         // BT_011+附魔+公正裁决、希望圣契 BT_024+守卫、灰舌战主、真言术：盾改+附魔、侧翼指挥官穆维里克+附魔
         // +双足飞龙（行为等 E34 的引擎钩子）、菲里克·飞刺等四张无行卡不走行、希亚克·茨奇+11 张第一版池卡、
         // 攀岩伙伴、阿努巴拉克+蛛魔、掘墓人、农场帮工、电车难题+电车、玉莲魔像四档，共 33 行，加组 2 的八行（暗月彩票 DMF_057+o、 DMF_733、GDB_141、REV_377、RLK_659+e、TID_080），再加玉莲魔像四档（JAIL_504tt01/04/07/20，vanilla 行），所以是 870。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 874, "874 league cards in the file");
+        // 874 之后（2026-12-20）：负责人的 8 份成型牌表进池（data/league/owner-lists.json，metapool 合并），
+        // 新池卡的行 +26；大萨满（big-shaman）按裁定从池里删除，其近似卡池吊着行的六张注册卡转进
+        // tokens.txt（+6）＝900。同日 28 张无行为卡（六新原型+两并版的牌表卡）按 A 类实现（+32 行，
+        // 其中 8 行是四组卡代理挂账的衍生：ETC_098t、MAW_005t、REV_378e、VAC_927e、REV_316t、REV_934e、
+        // RLK_593e、TTN_753t）＋组 A 的 8 行（SW_031t/t2/t7/t7e/t8、SCH_270e、YOP_024t、SCH_301e）。所以是 916。
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 916, "916 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、
