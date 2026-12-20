@@ -225,7 +225,7 @@ def main() -> int:
 def _members(class_text: str):
     """类里的全部 static 成员：方法（名字 → 字符跨度，含闭括号）与 const / static readonly 字段（名字 → 整行）。"""
     methods = {}
-    for mm in re.finditer(r'(?:internal|public|private)\s+static\s+[^;{\n]*\b(?P<name>\w+)\s*\([^;{]*\)\s*\{', class_text):
+    for mm in re.finditer(r'(?:internal|public|private)\s+static\s+[^;{\n=]*\b(?P<name>\w+)\s*\([^;{]*\)\s*\{', class_text):
         try:
             methods[mm.group("name")] = (mm.start(), close_brace(class_text, class_text.index("{", mm.end() - 1)))
         except ValueError:
