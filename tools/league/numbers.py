@@ -26,6 +26,10 @@ PROOF_COMMAND = "dotnet run -c Release --project tests/league/LeagueProof.csproj
 GAUGE_COMMAND = ("dotnet run -c Release --project tools/league/coverage/cardcov.csproj -- "
                  + META + " /tmp/numbers-cards.tsv /tmp/numbers-decks.tsv 2>&1")
 
+# 各处的源码行数(瘦身量具, 2026-12-19 起): .cs 和 .py, 不算 obj/ 和 bin/ 里的。
+LINE_AREAS = {"sim/league": "sim/league", "tools/league": "tools/league", "tests/league": "tests/league",
+              "tests/league-tools": "tests/league-tools", "engine": "engine/SabberStoneCore/src"}
+
 
 def git_bash():
     """Git Bash 的 bash.exe。Windows 上 PATH 里的 bash 可能是 WSL 的 (那边没有 docker), 所以按 git 装在哪找。"""
@@ -51,6 +55,17 @@ def _tail(text, n=6):
 def count_definitions(text):
     """和 grep -c '"id": ' facts/league/wild.json 一个数: 数的是含这个写法的行, 不是出现的次数。"""
     return sum(1 for line in text.splitlines() if '"id": ' in line)
+
+
+def count_lines(folder: Path, suffixes=(".cs", ".py")) -> int:
+    """一个目录下的源码总行数; 末尾没有换行的最后一行也算。"""
+    total = 0
+    for path in folder.rglob("*"):
+        if not path.is_file() or path.suffix not in suffixes or {"obj", "bin"} & set(path.parts):
+            continue
+        with path.open(encoding="utf-8", errors="replace") as fh:
+            total += sum(1 for _ in fh)
+    return total
 
 
 def parse_proofs(text):
@@ -105,6 +120,8 @@ def main(argv=None):
 
     got["definitions"] = count_definitions(FACTS.read_text(encoding="utf-8"))
     print(f"definitions\t{got['definitions']}")
+    got["lines"] = {name: count_lines(ROOT / rel) for name, rel in LINE_AREAS.items()}
+    print("lines\t" + "; ".join(f"{name} {n}" for name, n in got["lines"].items()))
 
     if not args.no_container:
         def step(label, command, parse):

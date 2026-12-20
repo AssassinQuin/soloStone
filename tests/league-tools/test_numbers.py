@@ -19,6 +19,16 @@ GAUGE = ("ARCH\tBig Shaman\t307\t0.0010\t0\t0\t\n"
 
 
 class Definitions(LeagueCase):
+    def test_count_lines_counts_source_files_only(self):
+        """各处行数(瘦身量具): 只数 .cs 和 .py, 不数 obj/ 和 bin/ 里的生成文件; 末尾没有换行的最后一行也算。"""
+        folder = self.tmp_path / "sim"
+        (folder / "obj").mkdir(parents=True)
+        (folder / "a.cs").write_text("x\ny\n", encoding="utf-8")
+        (folder / "b.py").write_text("z", encoding="utf-8")
+        (folder / "notes.txt").write_text("not code\n", encoding="utf-8")
+        (folder / "obj" / "g.cs").write_text("generated\n", encoding="utf-8")
+        assert numbers.count_lines(folder) == 3
+
     def test_counts_lines_like_grep_c(self):
         self.assertEqual(numbers.count_definitions('{"id": "A"}\n{"id": "B"}\n{"x": 1}\n'), 2)
 
