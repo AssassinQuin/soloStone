@@ -105,6 +105,12 @@ def main() -> int:
     used_names: set[str] = set(existing_names)
     converted, fixed_dbf, skipped = [], [], []
 
+    # 一条 register 一个转换单位；服务多条 register 的类（卡+衍生物的纠缠家族）整族跳过——
+    # 按方法硬拆会在共享成员上出错（NX2_013/Hunter 一类），留给人拆。
+    targets_per_class: dict[str, int] = {}
+    for t in targets:
+        targets_per_class[t[4]] = targets_per_class.get(t[4], 0) + 1
+
     for lineno, cid, dbf_expr, cls, method in targets:
         try:
             row = wild.get(cid)
@@ -113,6 +119,9 @@ def main() -> int:
                 continue
             if cls not in class_span:
                 skipped.append((cid, f"class {cls} not found under CardSets"))
+                continue
+            if targets_per_class.get(cls, 0) > 1:
+                skipped.append((cid, f"class {cls} serves {targets_per_class[cls]} register lines; needs a human split"))
                 continue
             if any(cls + "." in line for line in kept_lines_text):
                 # 留册的 lambda 行还引用这个类的成员（常量或兄弟方法）：整类一起留给人工拆，
@@ -193,6 +202,11 @@ def main() -> int:
                     + _reindent(method_block.strip("\n")) + "\n"
                     + helpers
                     + "    }\n")
+            # 自平衡闸：产物花括号不平衡就整张不转（宁可进人工名单，不写坏文件）。
+            if body.count("{") != body.count("}"):
+                skipped.append((cid, f"carve came out brace-unbalanced "
+                                     f"({body.count('{')} open / {body.count('}')} close); needs a human look"))
+                continue
             # usings 取源文件完整的头部 using 块（不止前 10 行）；命名空间一律 Sets.League——
             # LeagueCardAttribute 只在这个命名空间里，照抄源命名空间（CORE 等）会让它解析不到。
             usings = []
