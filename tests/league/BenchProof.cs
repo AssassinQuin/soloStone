@@ -36,6 +36,9 @@ internal static class BenchProof
                 $"the five segments ({segments} ms) do not exceed the time searched ({seat.TotalMs} ms)");
         }
         Check(first.EncodeMs > 0 || second.EncodeMs > 0, "leaves were encoded (the encode segment is not 0)");
+        string memory = MemoryReport.Read("proof");
+        Check(memory.Contains("working set") && memory.Contains("private") && memory.Contains("managed heap"),
+            "the memory line carries the working set, the private bytes and the managed heap: " + memory);
         Console.WriteLine("PASS league bench: clone, world, tree, encode and eval are disjoint segments of the time searched; the encode segment is measured");
     }
 }

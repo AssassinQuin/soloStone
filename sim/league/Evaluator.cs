@@ -159,6 +159,7 @@ public sealed class OnnxEvaluator : IEvaluator
                     Console.WriteLine($"ort: CUDA provider unavailable ({ex.GetType().Name}: {ex.Message}); falling back to CPU");
                 }
             }
+            Console.WriteLine(MemoryReport.Read("before the evaluator session"));
             session = new InferenceSession(path, options);
             try
             {
@@ -183,6 +184,7 @@ public sealed class OnnxEvaluator : IEvaluator
                 throw;
             }
             Sessions.Add(path, session);
+            Console.WriteLine(MemoryReport.Read("after the evaluator session"));
             return session;
         }
     }

@@ -605,4 +605,5 @@ static void MctsSummary(SeatPolicies seats, TextWriter writer)
         + $"; refused leaves {refused}; wave size {seats.MctsSeats[0].WaveSize}; internal faults {internalFaults} in {faultKinds.Count} kinds");
     foreach (KeyValuePair<string, int> fault in faultKinds.OrderByDescending(pair => pair.Value).Take(8))
         writer.WriteLine($"search fault kind: {fault.Value}x {fault.Key}");
+    writer.WriteLine(MemoryReport.Read("at the end of the run"));
 }
