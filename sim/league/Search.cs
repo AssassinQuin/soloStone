@@ -510,11 +510,12 @@ public sealed class Search
                         for (int i = 0; i < slot.Moves.Count; i++)
                         {
                             PlayerTask move = slot.Moves[i];
+                            string[] parts = keyed ? KeyParts(slot, move) : null;
                             slot.Node.Children.Add(new Node
                             {
                                 Parent = slot.Node, Task = move, ActionIndex = -1,
                                 ActorId = move.Controller.PlayerId, Prior = priors[i],
-                                KeyParts = keyed ? KeyParts(slot, move) : null,
+                                KeyParts = parts, Key = parts != null ? string.Join(":", parts) : null,
                             });
                         }
                         slot.Node.Expanded = true;
@@ -682,11 +683,15 @@ public sealed class Search
         // 先验从构造器那一次根评估出：softmax 铺满整份 legal，再按匹配上的下标取（对不上的动作没有子）。
         float[] full = Priors(_rootLogits, _legal.Count);
         for (int k = 0; k < matched.Count; k++)
+        {
+            string[] parts = KeyParts(slot, matched[k]);
             _root.Children.Add(new Node
             {
                 Parent = _root, Task = matched[k], ActionIndex = indexes[k],
-                ActorId = matched[k].Controller.PlayerId, Prior = full[indexes[k]], KeyParts = KeyParts(slot, matched[k]),
+                ActorId = matched[k].Controller.PlayerId, Prior = full[indexes[k]],
+                KeyParts = parts, Key = string.Join(":", parts),
             });
+        }
         _root.Expanded = true;
         return true;
     }
@@ -733,10 +738,7 @@ public sealed class Search
         if (Profile) ProfileKeyTicks += Stopwatch.GetTimestamp() - keyStart;
         foreach (Node child in node.Children)
         {
-            long childKeyStart = Profile ? Stopwatch.GetTimestamp() : 0;
-            string childKey = string.Join(":", child.KeyParts);
-            if (Profile) ProfileKeyTicks += Stopwatch.GetTimestamp() - childKeyStart;
-            if (!byKey.TryGetValue(childKey, out PlayerTask match))
+            if (!byKey.TryGetValue(child.Key, out PlayerTask match))
                 continue;   // 这一个世界里对不上的动作这一次不选
             double q = child.Visits > 0 ? child.ValueSum / child.Visits : 0.0;
             if (child.ActorId != _rootPlayerId) q = 1.0 - q;
@@ -973,6 +975,8 @@ public sealed class Search
         public double ValueSum;
         public bool Expanded;
         public string[] KeyParts;
+        /// <summary>KeyParts 用冒号拼好的身份键（建子时算一次；SelectForSlot 不再每次下行重拼）。</summary>
+        public string Key;
         public int[] CreatedIds;
     }
 }
