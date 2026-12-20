@@ -531,6 +531,9 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
         {
             (PlayerTask answer, phase) = _label(game, player, legal);
             label = answer != null && legal.Contains(answer) ? KeepOrIndex(observation, answer, legal) : -1;
+            // 不变值④：普通决定的答案下标要落回同一批实例的合法清单；换牌的答案是手牌各行的留位掩码，不是下标。
+            if (LeagueInvariants.Check && !observation.Mulligan && answer != null)
+                LeagueInvariants.AnswerPointsAtTask(legal, answer, label);
         }
         if (_writer != null)
         {

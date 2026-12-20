@@ -131,6 +131,8 @@ public sealed class MctsPolicy : IValuePolicy
     public int RootEvalFailedSlots { get; private set; }
     /// <summary>搜索内部抛了异常的槽数累计（下行或编码）——不是搜索语义的作废，是要查的故障。</summary>
     public int InternalFaults { get; private set; }
+    /// <summary>虚拟损失守恒的反例累计（从各次 Search 累加；正常恒为 0）。</summary>
+    public int VirtualLossLeft { get; private set; }
 
     private readonly Dictionary<string, int> _faultKinds = new(StringComparer.Ordinal);
 
@@ -217,6 +219,7 @@ public sealed class MctsPolicy : IValuePolicy
         ActRejects += search.ActRejects;
         RootEvalFailedSlots += search.RootEvalFailedSlots;
         InternalFaults += search.InternalFaults;
+        VirtualLossLeft += search.VirtualLossLeft;
         foreach (KeyValuePair<string, (int Count, string First)> fault in search.Faults)
         {
             if (_faultKinds.TryGetValue(fault.Key, out int seen)) _faultKinds[fault.Key] = seen + fault.Value.Count;

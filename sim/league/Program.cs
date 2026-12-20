@@ -40,6 +40,7 @@ using SabberStoneCore.Model;
 // 军师模式（--advise-record）先岔出去：它的旗子 CommandLine 不认识（Advise 自己解析，需要的表自己装载）。
 if (Advise.Requested(args)) return Advise.Run(args);
 var options = CommandLine.Parse(args);
+LeagueInvariants.Check = options.Check;
 string meta = DeckList.FindFile("data/league/wild-meta-2026-12.json");
 // 原型表：候选卡组行（Observation）和样本文件的原型词表都要用。一个职业的原型多于 3 个在这里就报错，不进对局。
 Archetypes.Load(meta);

@@ -50,6 +50,7 @@ public sealed class Search
     private long _cloneMs, _treeMs, _evalMs, _worldMs, _encodeMs;
     private int _worldsSampled, _provenanceRedrawn, _residualKept, _keepShort, _installFailures;
     private int _cloneFailures, _evalFailures, _actRejects, _rootEvalFailedSlots, _internalFaults;
+    private int _virtualLossLeft;
     private readonly List<string> _faultLog = new();
     private readonly Dictionary<string, (int Count, string First)> _faults = new(StringComparer.Ordinal);
     private int _pathMapHitsThisSearch;          // 见 PathMapHits。
@@ -161,6 +162,9 @@ public sealed class Search
 
     /// <summary>引擎在波内部抛了异常（下行或编码）的槽数——不是搜索语义的作废，是要查的故障。</summary>
     public int InternalFaults => _internalFaults;
+
+    /// <summary>虚拟损失守恒的反例累计：每波收尾后还占着边的槽留下的虚拟损失数（正常恒为 0）。</summary>
+    public int VirtualLossLeft => _virtualLossLeft;
 
     /// <summary>最近几条内部故障（诊断日志：异常类型＋消息＋哪个模拟；封顶 8 条，训练跑起来直接看原因）。</summary>
     public IReadOnlyList<string> FaultLog => _faultLog;
@@ -396,6 +400,18 @@ public sealed class Search
                 Fault(slot, "finish", ex);
             }
         }
+        // ③ 虚拟损失守恒：这一波的每个槽到收尾时都不该还占着边（占一次撤一次，作废和故障的槽也走撤销）。
+        foreach (WaveSlot slot in slots)
+            if (slot.VirtualLosses.Count != 0)
+            {
+                _virtualLossLeft += slot.VirtualLosses.Count;
+                // 残留在哪条边上：RemoveVirtualLoss 要还原的就是这两个量（Visits、ValueSum），累加进故障行。
+                int visits = 0;
+                double valueSum = 0;
+                foreach (Node edge in slot.VirtualLosses) { visits += edge.Visits; valueSum += edge.ValueSum; }
+                Fault(slot, $"virtual loss edges={slot.VirtualLosses.Count} visits={visits} valueSum={valueSum.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+                    new InvalidOperationException(slot.VirtualLosses.Count + " virtual losses were never removed"));
+            }
         _pathMapHitsThisSearch += slots.Sum(s => s.PathMapHits);
     }
 

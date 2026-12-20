@@ -152,12 +152,15 @@ internal static class SamplesProof
         VisitsAnswerRoundtrip();
         OldMagicIsRefused();
         ArchetypePairTracksItsOwnGame();
+        InvariantAssertion();
+        RecordedPolicyKinds();
         Console.WriteLine($"PASS league samples: every decision of two Boarlock mirror games is written once with its result, the labels are"
             + $" legal indices, keep masks or visit counts, the archetype vocabulary rides with each archetype's deck profile and each game"
             + $" block with my deck profile, every decision's state rows and action block read back equal to the decision-time observation"
             + $" cell for cell, the same seeds write the same bytes and the file reads the same from disk;"
             + $" {decisions} decisions, {first.Bytes[0].Length + first.Bytes[1].Length} bytes, vocabulary {CardIndex.Count} cards"
-            + $", archetype vocabulary {Archetypes.Table.Count}");
+            + $", archetype vocabulary {Archetypes.Table.Count}; with the answer-index invariant on, line, greedy, neural and mcts fixtures"
+            + $" record three games each on both seats, every plain answer sits inside its action rows and every keep mask inside the hand rows");
     }
 
     // 两局野猪术内战，贪心对贪心，两个座位都记。标答案的一方：换牌全留（阶段 1），其余指第一个合法动作（阶段 3）。
@@ -183,15 +186,21 @@ internal static class SamplesProof
                 // 镜像局两边都是野猪术：真实接线（SeatPolicies 从牌表到原型序号）在对拍里过，这里钉的是这个对写进一局的两格。
                 (game, player) => (Archetypes.IndexOf("Boarlock"), Archetypes.IndexOf("Boarlock")));
         }
-        for (int seed = 1; seed <= 2; seed++)
+        bool wasCheck = LeagueInvariants.Check;
+        LeagueInvariants.Check = true;
+        try
         {
-            choices[0].Add(0);
-            choices[1].Add(0);
-            var spec = new GameSpec(boarlock, boarlock, seed, seed);
-            tapes.Seeds.Add(spec.Seed);
-            tapes.Firsts.Add(spec.FirstPlayer);
-            tapes.Results.Add(Runner.Play(spec, recorders[0], recorders[1], check: true));
+            for (int seed = 1; seed <= 2; seed++)
+            {
+                choices[0].Add(0);
+                choices[1].Add(0);
+                var spec = new GameSpec(boarlock, boarlock, seed, seed);
+                tapes.Seeds.Add(spec.Seed);
+                tapes.Firsts.Add(spec.FirstPlayer);
+                tapes.Results.Add(Runner.Play(spec, recorders[0], recorders[1], check: true));
+            }
         }
+        finally { LeagueInvariants.Check = wasCheck; }
         for (int seat = 0; seat < 2; seat++)
         {
             recorders[seat].Dispose();
@@ -230,6 +239,149 @@ internal static class SamplesProof
             $"the first game's block names the pair read when it started ({table[0].Item1}, {table[0].Item2})");
         Check(set.Games[1].MineArch == table[1].Item1 && set.Games[1].TheirArch == table[1].Item2,
             $"the second game's block names the pair read when it started ({table[1].Item1}, {table[1].Item2})");
+    }
+
+    // 不变值④的断言本身：开着 Check 时下标越界或指着另一个任务实例就抛，关着时只有一次字段读、不查。
+    private static void InvariantAssertion()
+    {
+        var decks = DeckList.AllFromMetaFile(DeckList.FindFile(MetaFile));
+        DeckList boarlock = decks.First(deck => deck.Id == CommandLine.Boarlock);
+        Game game = Runner.NewGame(new GameSpec(boarlock, boarlock, Seed: 7, FirstPlayer: 1));
+        IReadOnlyList<PlayerTask> legal = Runner.Legal(game);
+        Check(legal.Count >= 2, $"a fresh game offers at least two choices ({legal.Count})");
+        bool wasCheck = LeagueInvariants.Check;
+        try
+        {
+            LeagueInvariants.Check = true;
+            LeagueInvariants.AnswerPointsAtTask(legal, legal[0], 0);
+            Check(Throws<InvalidOperationException>(() => LeagueInvariants.AnswerPointsAtTask(legal, legal[0], legal.Count)),
+                "an answer index past the legal list throws");
+            Check(Throws<InvalidOperationException>(() => LeagueInvariants.AnswerPointsAtTask(legal, legal[0], 1)),
+                "an answer index pointing at another task instance throws");
+            LeagueInvariants.Check = false;
+            LeagueInvariants.AnswerPointsAtTask(legal, legal[0], legal.Count);
+        }
+        finally { LeagueInvariants.Check = wasCheck; }
+    }
+
+    // 不变值④（设计第 3 节）：--check 下录音策略在每个决定上查答案下标指回策略交回来的任务实例。
+    // 四种策略各三局、两个座位都录：line（自己会判，答案就是 Last）、greedy、neural fixture、mcts fixture（后三种请线策略标答案）。
+    // 样本读回来的每个普通决定答案在动作行内，每个换牌掩码不超过手牌行数、每一位是 0 或 1；动作行数 = min(合法动作数, 512)（换牌是 0）。
+    private static void RecordedPolicyKinds()
+    {
+        var decks = DeckList.AllFromMetaFile(DeckList.FindFile(MetaFile));
+        DeckList priest = decks.First(deck => deck.Id == "953d43b55ac7");
+        DeckList boarlock = decks.First(deck => deck.Id == "067cbecd0b99");
+        int arch1 = Archetypes.IndexOf(priest.Archetype), arch2 = Archetypes.IndexOf(boarlock.Archetype);
+        string root = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(DeckList.FindFile(MetaFile))));
+        string model = Path.Combine(root, "tests", "league-tools", "data", "tiny-evaluator.onnx");
+        var kinds = new (string Name, Func<int, IPolicy> Make)[]
+        {
+            ("line", seed => new BoarlockLinePolicy(new GreedyPolicy(seed))),
+            ("greedy", seed => new GreedyPolicy(seed)),
+            ("neural", seed => new NeuralPolicy(model, seed)),
+            ("mcts", seed => new MctsPolicy(new OnnxEvaluator(model), seed, 8) { WaveSize = 8 }),
+        };
+        bool wasCheck = LeagueInvariants.Check;
+        LeagueInvariants.Check = true;
+        try
+        {
+            foreach (var kind in kinds)
+            {
+                var streams = new[] { new MemoryStream(), new MemoryStream() };
+                var acting = new[] { new Switchable(), new Switchable() };
+                var teachers = new[] { new Switchable(), new Switchable() };
+                var judges = new BoarlockLinePolicy[2];
+                var legalCounts = new[] { new List<int>(), new List<int>() };
+                var recorders = new RecordingPolicy[2];
+                for (int seat = 0; seat < 2; seat++)
+                {
+                    int number = seat;
+                    recorders[seat] = new RecordingPolicy(seat + 1, acting[seat], new SampleWriter(streams[seat], "proof-" + kind.Name),
+                        (game, player, legal) => judges[number] != null
+                            ? judges[number].Last
+                            : ((BoarlockLinePolicy)teachers[number].Inner).Judge(game, player, legal),
+                        null,
+                        (game, player) => player.PlayerId == 1 ? (arch1, arch2) : (arch2, arch1));
+                }
+                int kindDecisions = 0;
+                for (int game = 1; game <= 3; game++)
+                {
+                    int seed = 60001 + game - 1;
+                    for (int seat = 0; seat < 2; seat++)
+                    {
+                        IPolicy policy = kind.Make(seed * 7919 + seat + 1);
+                        judges[seat] = policy as BoarlockLinePolicy;
+                        acting[seat].Inner = new Probe(policy, legalCounts[seat]);
+                        teachers[seat].Inner = new BoarlockLinePolicy(new GreedyPolicy(seed * 7919 + 10 + seat));
+                    }
+                    Runner.Play(new GameSpec(priest, boarlock, Seed: seed, FirstPlayer: game % 2 == 1 ? 1 : 2),
+                        recorders[0], recorders[1], check: true);
+                }
+                for (int seat = 0; seat < 2; seat++)
+                {
+                    recorders[seat].Dispose();
+                    Check(recorders[seat].Skipped == 0, $"{kind.Name}, seat {seat + 1}: no decision was skipped ({recorders[seat].Skipped})");
+                    SampleSet set;
+                    using (var stream = new MemoryStream(streams[seat].ToArray())) set = SampleSet.Read(stream);
+                    Check(set.Games.Count == 3, $"{kind.Name}, seat {seat + 1}: three game blocks were written ({set.Games.Count})");
+                    int at = 0;
+                    foreach (SampleGame game in set.Games)
+                    {
+                        int mine = seat == 0 ? arch1 : arch2, theirs = seat == 0 ? arch2 : arch1;
+                        Check(game.MineArch == mine && game.TheirArch == theirs,
+                            $"{kind.Name}, seat {seat + 1}, game {game.Index}: the block names both seats' archetypes ({game.MineArch}, {game.TheirArch})");
+                        foreach (SampleDecision decision in game.Decisions)
+                        {
+                            int legalCount = legalCounts[seat][at++];
+                            Check(decision.Actions <= Observation.MaxActions
+                                && decision.Actions == (decision.Mulligan ? 0 : Math.Min(legalCount, Observation.MaxActions)),
+                                $"{kind.Name}, seat {seat + 1}, game {game.Index}, decision {decision.Step}:"
+                                + $" {decision.Actions} action rows for {legalCount} legal actions");
+                            if (decision.Mulligan)
+                            {
+                                Check(decision.Label >= 0 && (decision.Label >> decision.Hand) == 0,
+                                    $"{kind.Name}, seat {seat + 1}, game {game.Index}, decision {decision.Step}:"
+                                    + $" the keep mask sits inside the {decision.Hand} hand rows");
+                                for (int row = 0; row < decision.Hand; row++)
+                                {
+                                    int bit = (decision.Label >> row) & 1;
+                                    Check(bit == 0 || bit == 1,
+                                        $"{kind.Name}, seat {seat + 1}, game {game.Index}, decision {decision.Step}: keep mask bit {row} is {bit}");
+                                }
+                            }
+                            else
+                            {
+                                Check(decision.Actions >= 1 && decision.Label >= 0 && decision.Label < decision.Actions,
+                                    $"{kind.Name}, seat {seat + 1}, game {game.Index}, decision {decision.Step}:"
+                                    + $" answer {decision.Label} points inside the {decision.Actions} action rows");
+                            }
+                            kindDecisions++;
+                        }
+                    }
+                    Check(at == legalCounts[seat].Count,
+                        $"{kind.Name}, seat {seat + 1}: one legal count per recorded decision ({at} / {legalCounts[seat].Count})");
+                }
+                Check(kindDecisions > 0, $"{kind.Name}: decisions were recorded on both seats ({kindDecisions})");
+            }
+        }
+        finally { LeagueInvariants.Check = wasCheck; }
+    }
+
+    // 记下每次决定拿到的合法清单有多长（给动作行数 = min(合法动作数, 512) 那条对账用），其余照转内层策略。
+    private sealed class Probe : IValuePolicy
+    {
+        private readonly IPolicy _inner;
+        private readonly List<int> _legalCounts;
+        public Probe(IPolicy inner, List<int> legalCounts) { _inner = inner; _legalCounts = legalCounts; }
+        public string Name => _inner.Name;
+        public float LastValue => _inner is IValuePolicy valued ? valued.LastValue : float.NaN;
+
+        public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
+        {
+            _legalCounts.Add(legal.Count);
+            return _inner.Choose(game, player, legal);
+        }
     }
 
     // 数一个策略做决定的次数，按局分开；每开一局先在 perGame 末尾放一个 0。
