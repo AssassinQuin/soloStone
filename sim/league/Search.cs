@@ -47,7 +47,7 @@ public sealed class Search
     private readonly int _rootPlayerId;
     private readonly Node _root = new() { ActionIndex = -1 };
     private int _attempts, _completed, _voided, _refusedLeaves;
-    private long _cloneMs, _treeMs, _evalMs, _worldMs;
+    private long _cloneMs, _treeMs, _evalMs, _worldMs, _encodeMs;
     private int _worldsSampled, _provenanceRedrawn, _residualKept, _keepShort, _installFailures;
     private int _cloneFailures, _evalFailures, _actRejects, _rootEvalFailedSlots, _internalFaults;
     private readonly List<string> _faultLog = new();
@@ -112,10 +112,10 @@ public sealed class Search
     /// <summary>拒答的叶子数（评估器报了「没见过的卡」而拒答开关开着，值按 0.5 回传的那几个）。</summary>
     public int RefusedLeaves => _refusedLeaves;
 
-    /// <summary>克隆的分相耗时（毫秒，墙钟累计）。</summary>
+    /// <summary>克隆本身的分相耗时（毫秒，墙钟累计；这一波里抽世界、装世界的毫秒记在 world 段——五段互不重叠）。</summary>
     public long CloneMs => _cloneMs;
 
-    /// <summary>树内下行的分相耗时（毫秒，墙钟累计，不含叶子的评估）。</summary>
+    /// <summary>树内下行的分相耗时（毫秒，墙钟累计；不含叶子的评估和编码——五段互不重叠）。</summary>
     public long TreeMs => _treeMs;
 
     /// <summary>叶子评估的分相耗时（毫秒，墙钟累计）。</summary>
@@ -123,6 +123,10 @@ public sealed class Search
 
     /// <summary>抽世界的分相耗时（毫秒，墙钟累计：抽＋列池＋装）。</summary>
     public long WorldMs => _worldMs;
+
+    /// <summary>叶子编码的毫秒（波里的 Observation.Build）。五段互不重叠：clone 只算克隆本身，world 是抽世界加装世界，
+    /// tree 是下行加收尾，encode 是叶子的编码，eval 是批评估。</summary>
+    public long EncodeMs => _encodeMs;
 
     /// <summary>成功装进副本的世界数（累计；作废的不算）。</summary>
     public int WorldsSampled => _worldsSampled;
@@ -259,6 +263,7 @@ public sealed class Search
         if (size < 1) size = 1;
         var slots = new List<WaveSlot>(size);
         long cloneStartAll = Stopwatch.GetTimestamp();
+        long worldBefore = _worldMs;
 
         // 1 每个槽：占号 → 克隆 → 抽世界装进副本（失败作废这个槽，虚损失为空、无东西要撤）。
         for (int i = 0; i < size && !Done; i++)
@@ -314,11 +319,12 @@ public sealed class Search
             }
             slots.Add(slot);
         }
-        _cloneMs += Math.Max(0, Ms(cloneStartAll));
+        _cloneMs += Math.Max(0, Ms(cloneStartAll) - (_worldMs - worldBefore));   // 只算克隆本身：这一波里抽世界、装世界的毫秒记在 world 段
 
         // 2 各槽依次下行到叶子（虚损失占边）。槽内处理是串行的、槽间次序固定——决定性不变量。
         long treeStart = Stopwatch.GetTimestamp();
         long evalBefore = _evalMs;
+        long encodeBefore = _encodeMs;
         foreach (WaveSlot slot in slots)
         {
             if (slot.Voided) continue;
@@ -345,7 +351,9 @@ public sealed class Search
             try
             {
                 Controller actor = slot.Moves[0].Controller;
+                long encodeStart = Stopwatch.GetTimestamp();
                 observations.Add(Observation.Build(slot.State, actor, slot.Moves));
+                _encodeMs += Ms(encodeStart);
                 evalSlots.Add(slot);
             }
             catch (Exception ex)
@@ -371,7 +379,7 @@ public sealed class Search
         }
         long evalMs = results != null ? Ms(evalStart) : 0;
         if (results != null) _evalMs += evalMs;
-        _treeMs += Math.Max(0, Ms(treeStart) - evalMs);   // 下行纯耗时：波墙钟减掉这次批评估的墙钟
+        _treeMs += Math.Max(0, Ms(treeStart) - (_evalMs - evalBefore) - (_encodeMs - encodeBefore));   // 下行与收尾：波墙钟减掉这一波里全部评估（批评估＋下行里根建子的单次评估，两者都记在 eval 段）和叶子编码
 
         // 4 收尾各槽：撤虚损失、建子、真值回传；作废的槽只撤虚损失。
         foreach (WaveSlot slot in slots)

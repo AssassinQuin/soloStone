@@ -18,7 +18,7 @@ using SabberStoneCore.Model;
 //     往后模拟的策略只能是线策略（贪心、随机、网络都不参与）；汇总行报标注耗时和打局耗时的比，并给出守住「不超过打局耗时」的 --rollout-every。
 // 策略的名字：greedy、random、line-boarlock（野猪术的线策略，当老师）、neural（要 --model）、mcts（要 --model，可选 --mcts-simulations、--mcts-wave N）。
 // --mcts-wave：mcts 一波攒多少个叶子交一次评估（默认 32；1 = 逐叶）。GPU 要两个环境变量：SOLOSTONE_GPU=1（容器拿得到显卡）、
-// SOLOSTONE_ORT_DEVICE=cuda（评估器挂 CUDA）；汇总行分段 clone / tree / eval / world 和「ms per decision」就是计时对照的读数。
+// SOLOSTONE_ORT_DEVICE=cuda（评估器挂 CUDA）；汇总行分段 clone / world / tree / encode / eval / memory 和「ms per decision」就是计时对照的读数。
 // --as-deck 配 --as-policy：拿着这副牌表的座位用这种策略，另一个座位照 --policy / --opponent-policy（矩阵里一副牌表两个座位都会坐到）。
 // --advise-record：军师模式（tracker M5 的批量版）。重演一份回放记录（负责人打过的那局），在 --seat 座位的每个决定上
 //     问 --model：换牌按换牌头（手牌每行的「留」分）、普通决定按策略头给前三个候选（置信度是合法动作上的 softmax），
@@ -195,36 +195,7 @@ Console.WriteLine($"time {clock.Elapsed.TotalSeconds:F1} s, {(results.Count == 0
 Console.WriteLine(BlankSummary(results.Sum(r => r.BlankPlays), results.SelectMany(r => r.BlankCards)));
 if (seats.MctsSeats.Count != 0)
 {
-    long dec = seats.MctsSeats.Sum(m => m.Decisions), fb = seats.MctsSeats.Sum(m => m.Fallbacks),
-         built = seats.MctsSeats.Sum(m => m.SearchBuilt), visits = seats.MctsSeats.Sum(m => m.SumRootVisits),
-         ms = seats.MctsSeats.Sum(m => m.TotalMs),
-         cloneMs = seats.MctsSeats.Sum(m => m.CloneMs), treeMs = seats.MctsSeats.Sum(m => m.TreeMs),
-         evalMs = seats.MctsSeats.Sum(m => m.EvalMs), worldMs = seats.MctsSeats.Sum(m => m.WorldMs),
-         voided = seats.MctsSeats.Sum(m => m.VoidSimulations),
-         refused = seats.MctsSeats.Sum(m => m.RefusedLeaves);
-    int worlds = seats.MctsSeats.Sum(m => m.WorldsSampled), redrawn = seats.MctsSeats.Sum(m => m.ProvenanceRedrawn),
-        residual = seats.MctsSeats.Sum(m => m.ResidualKept), shortSlots = seats.MctsSeats.Sum(m => m.KeepShort),
-        installFails = seats.MctsSeats.Sum(m => m.InstallFailures),
-        cloneFails = seats.MctsSeats.Sum(m => m.CloneFailures), evalFails = seats.MctsSeats.Sum(m => m.EvalFailures),
-        actRejects = seats.MctsSeats.Sum(m => m.ActRejects), rootFails = seats.MctsSeats.Sum(m => m.RootEvalFailedSlots);
-    // 搜索内部故障按种类汇总（键 = 哪一步 + 异常类型 + 最顶一帧）：系统性的故障在这里一眼看出是哪一步。
-    var faultKinds = new Dictionary<string, int>(StringComparer.Ordinal);
-    foreach (MctsPolicy m in seats.MctsSeats)
-        foreach (KeyValuePair<string, int> fault in m.FaultKinds)
-            faultKinds[fault.Key] = faultKinds.TryGetValue(fault.Key, out int seen) ? seen + fault.Value : fault.Value;
-    long internalFaults = faultKinds.Values.Sum();
-    double Rate(long part) => dec == 0 ? 0 : 100.0 * part / dec;
-    Console.WriteLine($"mcts: {dec} searchable decisions, {fb} fell back to the first legal action ({Rate(fb):F1}%),"
-        + $" the tree picked in {built} ({Rate(built):F1}%), root visits {visits} overall"
-        + $" ({(dec == 0 ? 0 : (double)visits / dec):F1} of {seats.MctsSeats[0].Simulations} per decision),"
-        + $" {ms} ms total ({(dec == 0 ? 0 : (double)ms / dec):F1} ms per decision)"
-        + $"; segments clone {cloneMs} / tree {treeMs} / eval {evalMs} / world {worldMs} ms"
-        + $"; worlds {worlds} sampled, provenance redrawn {redrawn}, residual kept {residual},"
-        + $" keep short {shortSlots}, install failures {installFails}"
-        + $"; void simulations {voided} (clone {cloneFails} / eval {evalFails} / install {installFails} / act {actRejects} / root {rootFails})"
-        + $"; refused leaves {refused}; wave size {seats.MctsSeats[0].WaveSize}; internal faults {internalFaults} in {faultKinds.Count} kinds");
-    foreach (KeyValuePair<string, int> fault in faultKinds.OrderByDescending(pair => pair.Value).Take(8))
-        Console.WriteLine($"search fault kind: {fault.Value}x {fault.Key}");
+    MctsSummary(seats, Console.Out);
     // 每 1,000 局的墙钟预估：整轮的每局耗时 × 1,000（不是 mcts 自己的耗时）；一局没打就不预估。
     if (results.Count != 0)
         Console.WriteLine($"at this rate 1,000 games ≈ {clock.Elapsed.TotalMilliseconds / results.Count * 1000 / 60000:F1} min"
@@ -410,6 +381,7 @@ static int Matrix(CommandLine options, string meta)
     summary.WriteLine($"games {played}, finished {finishedGames}, not finished {played - finishedGames}; time {clock.Elapsed.TotalSeconds:F1} s,"
         + $" {(played == 0 ? 0 : clock.Elapsed.TotalMilliseconds / played):F1} ms per game{(options.Check ? ", invariants checked after every action" : "")}");
     if (NeuralPolicy.Summary() != "") summary.WriteLine("  " + NeuralPolicy.Summary());
+    if (seats.MctsSeats.Count != 0) MctsSummary(seats, summary);
     foreach (var pair in perPair.OrderBy(pair => pair.Key, StringComparer.Ordinal))
     {
         int[] c = pair.Value;
@@ -597,3 +569,40 @@ static void WriteReplayReport(string path, List<(string File, ReplayReport Repor
 static IEnumerable<string> ReadCardIds(string path) => File.ReadLines(path)
     .SelectMany(line => line.Split(new[] { ' ', '\t', ',' }, StringSplitOptions.RemoveEmptyEntries))
     .Where(id => id.Length != 0 && !id.StartsWith('#')).Distinct();
+
+// mcts 的汇总（--policy mcts 的普通对局和 --matrix 共用）：决定数、回退、根访问、每决定的毫秒、互不重叠的五段耗时、
+// 世界和作废的读数、故障种类。写到 writer：普通对局是 Console.Out，矩阵是它自己的汇总流（--out 的 tsv 不能混标准输出）。
+static void MctsSummary(SeatPolicies seats, TextWriter writer)
+{
+    long dec = seats.MctsSeats.Sum(m => m.Decisions), fb = seats.MctsSeats.Sum(m => m.Fallbacks),
+         built = seats.MctsSeats.Sum(m => m.SearchBuilt), visits = seats.MctsSeats.Sum(m => m.SumRootVisits),
+         ms = seats.MctsSeats.Sum(m => m.TotalMs),
+         cloneMs = seats.MctsSeats.Sum(m => m.CloneMs), treeMs = seats.MctsSeats.Sum(m => m.TreeMs),
+         evalMs = seats.MctsSeats.Sum(m => m.EvalMs), worldMs = seats.MctsSeats.Sum(m => m.WorldMs),
+         encodeMs = seats.MctsSeats.Sum(m => m.EncodeMs),
+         voided = seats.MctsSeats.Sum(m => m.VoidSimulations),
+         refused = seats.MctsSeats.Sum(m => m.RefusedLeaves);
+    int worlds = seats.MctsSeats.Sum(m => m.WorldsSampled), redrawn = seats.MctsSeats.Sum(m => m.ProvenanceRedrawn),
+        residual = seats.MctsSeats.Sum(m => m.ResidualKept), shortSlots = seats.MctsSeats.Sum(m => m.KeepShort),
+        installFails = seats.MctsSeats.Sum(m => m.InstallFailures),
+        cloneFails = seats.MctsSeats.Sum(m => m.CloneFailures), evalFails = seats.MctsSeats.Sum(m => m.EvalFailures),
+        actRejects = seats.MctsSeats.Sum(m => m.ActRejects), rootFails = seats.MctsSeats.Sum(m => m.RootEvalFailedSlots);
+    // 搜索内部故障按种类汇总（键 = 哪一步 + 异常类型 + 最顶一帧）：系统性的故障在这里一眼看出是哪一步。
+    var faultKinds = new Dictionary<string, int>(StringComparer.Ordinal);
+    foreach (MctsPolicy m in seats.MctsSeats)
+        foreach (KeyValuePair<string, int> fault in m.FaultKinds)
+            faultKinds[fault.Key] = faultKinds.TryGetValue(fault.Key, out int seen) ? seen + fault.Value : fault.Value;
+    long internalFaults = faultKinds.Values.Sum();
+    double Rate(long part) => dec == 0 ? 0 : 100.0 * part / dec;
+    writer.WriteLine($"mcts: {dec} searchable decisions, {fb} fell back to the first legal action ({Rate(fb):F1}%),"
+        + $" the tree picked in {built} ({Rate(built):F1}%), root visits {visits} overall"
+        + $" ({(dec == 0 ? 0 : (double)visits / dec):F1} of {seats.MctsSeats[0].Simulations} per decision),"
+        + $" {ms} ms total ({(dec == 0 ? 0 : (double)ms / dec):F1} ms per decision)"
+        + $"; segments clone {cloneMs} / world {worldMs} / tree {treeMs} / encode {encodeMs} / eval {evalMs} ms (disjoint)"
+        + $"; worlds {worlds} sampled, provenance redrawn {redrawn}, residual kept {residual},"
+        + $" keep short {shortSlots}, install failures {installFails}"
+        + $"; void simulations {voided} (clone {cloneFails} / eval {evalFails} / install {installFails} / act {actRejects} / root {rootFails})"
+        + $"; refused leaves {refused}; wave size {seats.MctsSeats[0].WaveSize}; internal faults {internalFaults} in {faultKinds.Count} kinds");
+    foreach (KeyValuePair<string, int> fault in faultKinds.OrderByDescending(pair => pair.Value).Take(8))
+        writer.WriteLine($"search fault kind: {fault.Value}x {fault.Key}");
+}

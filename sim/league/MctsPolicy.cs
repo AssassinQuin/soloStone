@@ -86,6 +86,9 @@ public sealed class MctsPolicy : IValuePolicy
     public long CloneMs { get; private set; }
     /// <summary>树内下行的分相耗时累计。</summary>
     public long TreeMs { get; private set; }
+
+    /// <summary>叶子编码的分相耗时累计（Search.EncodeMs）。</summary>
+    public long EncodeMs { get; private set; }
     /// <summary>叶子评估的分相耗时累计。</summary>
     public long EvalMs { get; private set; }
     /// <summary>作废的模拟数累计（克隆失败、评估失败）。</summary>
@@ -187,6 +190,7 @@ public sealed class MctsPolicy : IValuePolicy
 
         CloneMs += search.CloneMs;
         TreeMs += search.TreeMs;
+        EncodeMs += search.EncodeMs;
         EvalMs += search.EvalMs;
         VoidSimulations += search.Voided;
         RefusedLeaves += search.RefusedLeaves;
