@@ -231,8 +231,19 @@ def _members(class_text: str):
         except ValueError:
             pass
     fields = {}
-    for fm in re.finditer(r'(?:internal|public|private)?\s*(?:const|static readonly)\s+[^\n=;{]+\s(?P<name>\w+)\s*=[^;\n]+;', class_text):
-        fields[fm.group("name")] = fm.group(0).strip()
+    for fm in re.finditer(r'(?:internal|public|private)?\s*(?:const|static readonly)\s+[^\n=;{]+\s(?P<name>\w+)\s*=', class_text):
+        # 字段初始化可以跨行（= new Trigger(...) { ... };）：从匹配末尾按括号深度扫到深度 0 的分号。
+        i, depth = fm.end(), 0
+        while i < len(class_text):
+            ch = class_text[i]
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+            elif ch == ";" and depth <= 0:
+                break
+            i += 1
+        fields[fm.group("name")] = class_text[fm.start():i + 1].strip()
     return methods, fields
 
 
