@@ -880,6 +880,9 @@ public static class ReplayPlayer
             if (want.Power != null && hero.HeroPower != null)
                 hero.HeroPower[GameTag.EXHAUSTED] = want.Power.Used ? 1 : 0;
             player[GameTag.TEMP_RESOURCES] = 0;
+            // 水晶可以超过 10（owner 2026-12-20 的裁决）：贴记录的法力时把上限也抬到不低于它，不然回合
+            // 开始长水晶又把总水晶压回引擎的 10，下一步照旧对不上（AdoptHiddenMana 同一条路）。
+            if (want.Mana > player[GameTag.MAXRESOURCES]) player[GameTag.MAXRESOURCES] = want.Mana;
             player[GameTag.RESOURCES] = want.Mana;
             player[GameTag.RESOURCES_USED] = Math.Max(0, want.Mana - want.ManaLeft);
         }
@@ -993,7 +996,9 @@ public static class ReplayPlayer
     }
 
     // 补插进来的随从醒不醒的硬凭据（F2）：记录在 afterStep 之后、还是同一个回合的步里，p{player} 棋盘第 pos 格
-    // （1 基）上那张 card 有没有发起过攻击（来源是那张随从、带目标的动作步）。没有就不动：失调照记录。
+    // （1 基）上那张 card 有没有发起过攻击（来源是那张随从、带目标的动作步）。攻击只打对面：目标属于行动方
+    // 自己一方的行不是攻击（古神激活那类——来源 MINION、目标己方，那是激活打开的选择要问的目标）——算成攻击
+    // 会把刚补插的随从错误叫醒。没有就不动：失调照记录。
     private static bool RecordShowsAttack(ReplayRecord record, int afterStep, int player, int pos, string card)
     {
         if (record == null || afterStep < 0 || afterStep + 1 >= record.Steps.Count) return false;
@@ -1002,6 +1007,7 @@ public static class ReplayPlayer
         {
             var src = record.Steps[i].Source;
             if (record.Steps[i].Actor != player || record.Steps[i].Target == null
+                || record.Steps[i].Target.Player is not int owner || owner == player
                 || src?.Kind != "MINION" || src.Pos != pos || !ReplayCapture.SameCard(src.Card, card)) continue;
             return true;
         }
@@ -1564,6 +1570,7 @@ public static class ReplayPlayer
             return trial;
         }
         if (AdoptHiddenPrice(game, record, s, diffs, report)) diffs.Clear();
+        if (diffs.Count != 0 && AdoptHiddenMana(game, record, s, diffs, report)) diffs.Clear();
         return null;
     }
 
@@ -1680,6 +1687,55 @@ public static class ReplayPlayer
                     + " (the price came from an effect the replay cannot see)");
             }
         }
+        return true;
+    }
+
+    // 隐对手的法力轨迹采纳（owner 2026-12-20 的裁决：水晶可以超过 10；来源卡未揭晓的对手段落照记录贴状态）。
+    // 证据 game-2026_12_19_15_50_05-20：对手的法力从第 ~97 步起 11→12→13→14→15——每个对手回合开始 +1，
+    // 越过引擎 10 的上限；提上限的是哪张卡，对手的牌库没揭晓，记录里看不出来。引擎的长水晶（ChangeManaCrystal、
+    // 回合开始的 MainRessources）都在 MAXRESOURCES 上封顶，这些数引擎表示不出来，之后这一方的 mana/mana_left
+    // 比较一步不落全对不上。重演这边把隐座位（对手）的法力照记录贴上（写 MAXRESOURCES 和 RESOURCES）：
+    // 只贴隐座位（本地方照旧大声报）；只贴引擎比记录低的方向；整座位的法力行要能解释成「上限+水晶状态」
+    // ——记录的水晶超过 10（不提上限表示不出来），或者差异在回合边界首次出现（上一段状态的总水晶引擎还
+    // 对得上、这一段 turn 涨了、记录正好 +1：回合开始长一颗被上限压住的水晶的样子）。混着别的真差异不贴
+    // （SettleCounts 的诚实规则同款）；一条法力行都不沾（只有张数）也不贴。
+    private static bool AdoptHiddenMana(Game game, ReplayRecord record, int s, List<string> diffs, ReplayReport report)
+    {
+        if (IsEngineRecord(record) || s <= 0 || diffs.Count == 0) return false;
+        int hidden = 3 - record.LocalPlayer;
+        var state = record.Steps[s].State;
+        var previous = record.Steps[s - 1].State;
+        var want = state?.Player(hidden);
+        if (want == null) return false;
+        var player = Player(game, hidden);
+        if (player == null) return false;
+        int hadMana = player.BaseMana + player.TemporaryMana;
+        int hadLeft = player.RemainingMana;
+        // 两条凭据占一条（整座位一起判：上限差和剩余差是同一件事的两行）。
+        bool capRaise = want.Mana > 10;
+        bool turnBoundary = !capRaise && previous != null && state.Turn > previous.Turn
+            && previous.Player(hidden)?.Mana == hadMana && want.Mana == previous.Player(hidden)?.Mana + 1;
+        if (!capRaise && !turnBoundary) return false;
+        bool anyMana = false;
+        foreach (string diff in diffs)
+        {
+            if (Reconcilable(diff)) continue;    // 张数那一路：SettleCounts 自己贴，不挡
+            if (!IsManaRow(diff)) return false;  // 混着真差异：不贴，照旧大声报
+            var match = Regex.Match(diff, @"^p(\d)\.(mana|mana_left) engine (\d+) vs record (\d+)$");
+            anyMana = true;
+            if (int.Parse(match.Groups[1].Value) != hidden
+                || int.Parse(match.Groups[3].Value) >= int.Parse(match.Groups[4].Value))
+                return false;   // 本地方的法力行、或引擎不比记录低：不贴（照旧大声报）
+        }
+        if (!anyMana) return false;
+        player[GameTag.TEMP_RESOURCES] = 0;
+        // 上限跟着抬（只抬不压）：回合开始长水晶以它为顶，下一次 +1 引擎自己就长得出来。
+        if (want.Mana > player[GameTag.MAXRESOURCES]) player[GameTag.MAXRESOURCES] = want.Mana;
+        player[GameTag.RESOURCES] = want.Mana;
+        player[GameTag.RESOURCES_USED] = Math.Max(0, want.Mana - want.ManaLeft);
+        NoteOnce(report, $"hidden mana p{hidden}@{s}", $"step {s + 1}: p{hidden}'s mana set from {hadMana}/{hadLeft} to"
+            + $" the record's {want.Mana}/{want.ManaLeft} (the owner's ruling: mana crystals may exceed 10; the hidden"
+            + " seat's cap-raising card was never revealed, so its mana trajectory is adopted from the record)");
         return true;
     }
 
@@ -2454,18 +2510,21 @@ public static class ReplayPlayer
         return headCard != null && !ReferenceEquals(headCard, card);
     }
 
-    // 替身被答掉之后，点名的牌落到了实机把它放下的地方，而替身的去向实体已经不在（发现然后召唤这一类：
-    // 选项实体在召唤落地时被吃掉，AdoptPickedEntity 无处可换，棋盘上留的是替身召唤的那张）。照下一步的
-    // 状态把点名的棋盘格子换成记录的牌（ChangeEntityBlock + Fit，TryForcedSummon 同一条路）。门槛收紧：
-    // 这一步的 pick 确实是替身答的（NoteOnce 的 key 在）、记录下一状态的棋盘数目和引擎一致（只许换、
-    // 不许插不许删）、点名的牌最多落在四个格子上；换完还有别的差异就照常走下一步的比较——真正的引擎错
-    // 不许被它盖住。
+    // 选择答掉之后，点名的牌落到了实机把它放下的地方，而引擎在同一格上落的是别的。两种来历：替身答的发现
+    // （选项实体在召唤落地时被吃掉，AdoptPickedEntity 无处可换，棋盘上留的是替身召唤的那张）；pick 就在
+    // 选项里、答得也对，但召唤随后落到格子上的随机结果是引擎自己的牌而不是点名的（YOP_004 的格子落成了
+    // GDB_862 那类）。只要 pick 在下一步的状态里作为棋盘随从落在具体的格子上、引擎那一格不是它，就照可见
+    // 结果把那一格换成点名的牌（ChangeEntityBlock + Fit，TryForcedSummon 同一条路）。其余门槛照旧：记录
+    // 下一状态的棋盘数目和引擎一致（只许换、不许插不许删）、点名的牌最多落在四个格子上；引擎棋盘上已经有
+    // 同名的随从、又不在点名的格子上就不再换（两张重名把真身挤掉）；换完还有别的差异就照常走下一步的比较
+    // ——真正的引擎错不许被它盖住。
     private static void AdoptPickOutcome(Game game, ReplayRecord record, int s, ReplayReport report)
     {
         if (IsEngineRecord(record) || report == null) return;
         var step = record.Steps[s];
+        if (step.Kind != "choice") return;
         string pick = step.PickedCard;
-        if (pick == null || ReplayCapture.CardOf(pick) == null || !report.Noted.Contains($"pick {pick}")) return;
+        if (pick == null || ReplayCapture.CardOf(pick) == null) return;
         var next = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
         if (next == null) return;
         var wantBoard = next.Player(step.Actor)?.Board;
@@ -2709,8 +2768,17 @@ public static class ReplayPlayer
                 // 分支激活（BE_017 这类）：记录带 branch 和目标，目标其实是激活打开的选择要问的，不是动作
                 // 自己的（引擎的激活任务不带目标，照记录的目标找就报 cannot replay）。来源上认得到不带目标
                 // 的激活任务就用它，不再要目标——目标由 ExecuteStep 的分支轮答。
+                // 不带 branch 的激活也一样（古神在场上、BE_017/BE_013 开 GENERAL 选择那类）：记录把选择
+                // 第二轮选中的目标写在了激活步上，branch 是空的。同源的合法任务里没有攻击、只有这种不带
+                // 目标的激活（ACTIVATE）时直接认它；有攻击在就照旧——那时目标对不上是真差异，要大声报。
                 var activation = sameSource.FirstOrDefault(t => t is not MinionAttackTask && t.ActionTarget == null);
-                if (step.Branch != null && activation != null) { found = activation; wantsTarget = false; }
+                bool activationOnly = activation != null && !sameSource.Any(t => t is MinionAttackTask)
+                    && activation is (ActivateLocationTask or ActivateOldGodTask);
+                if (activation != null && (step.Branch != null || activationOnly))
+                {
+                    found = activation;
+                    wantsTarget = false;
+                }
             }
             if (found == null || wantsTarget && found.ActionTarget != target) return NoMatch(game, legal, step, number);
             return null;

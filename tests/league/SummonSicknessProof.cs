@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using LeagueSim;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model.Entities;
@@ -8,7 +9,9 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 2026-12-19 的重演库诊断：BoardZone.Add 只给「当前玩家的召唤」失调，对手回合被召唤到对方盘面的随从
 // （食物大战 VAC_533 派到对面的主菜、肮脏的老鼠 CORE_CFM_790 拽出来的恐龙统领）引擎里一直是醒着的，
 // 实机日志里它们是失调的。修法：Add 的当前玩家分支加 else 支，对手回合的召唤同样失调；冲锋照旧进场
-// 即醒；突进的「只许打随从」只限进场的那一个回合——对手回合里本来就打不了，不记 AttackableByRush。
+// 即醒；突进不落失调（2026-12-20 的重演库 game-2026_12_19_15_50_05-20 第 21 步：p2 的回合里老鼠拽出
+// 来的假面狂欢者 REV_015 在回合结束的盘面上是醒着的，p1 下一回合直接攻击了那只老鼠），也不记
+// AttackableByRush（它的主人下回合可以正常攻击）。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class SummonSicknessProof
 {
@@ -18,10 +21,11 @@ internal static class SummonSicknessProof
         OwnTurnSummonIsSick();
         OpponentTurnSummonIsSick();
         OpponentTurnChargeSummonIsAwake();
-        OpponentTurnRushSummonCarriesNoFaceRestriction();
+        OpponentTurnRushSummonIsAwakeAndCarriesNoFaceRestriction();
         ActivatableMinionIsAwake();
         Console.WriteLine("PASS summon sickness: own-turn and opponent-turn summons are exhausted;"
-            + " charge wakes at once; a rush minion summoned on the opponent's turn carries no AttackableByRush into its controller's turn;"
+            + " charge wakes at once; a rush minion summoned on the opponent's turn is awake (game-2026_12_19_15_50_05-20 step 21)"
+            + " and carries no AttackableByRush into its controller's turn;"
             + " an ACTIVATABLE_MINION (N'Zoth, Dream's End) is never summoning-sick");
     }
 
@@ -65,19 +69,33 @@ internal static class SummonSicknessProof
         Check(!minion.IsExhausted, "a charge minion summoned on the opponent's turn is never summoning-sick");
     }
 
-    private static void OpponentTurnRushSummonCarriesNoFaceRestriction()
+    // 对手回合被拽进场的突进随从：进场即醒（game-2026_12_19_15_50_05-20 第 21 步的盘面：p2 的第 9 回合里
+    // 肮脏的老鼠 CORE_CFM_790 把 p1 手牌里的假面狂欢者 REV_015 拽进场，回合结束的实机状态 EXHAUSTED=0），
+    // 主人的下回合直接攻击了拽它进场的那只老鼠（实机第 23 步）；不记 AttackableByRush，「只许打随从」
+    // 不会被带进主人的回合。
+    private static void OpponentTurnRushSummonIsAwakeAndCarriesNoFaceRestriction()
     {
         var game = MechanicProof.NewGame();
         var minion = LeagueCardsProof.Summon(game.Player2, "REV_015");   // 假面狂欢者 REV_015，突进（联赛已注册）
         Check(game.CurrentPlayer == game.Player1, "the summon happens on p1's turn");
-        Check(minion.IsExhausted, "a rush minion summoned on the opponent's turn is exhausted like any other");
+        Check(!minion.IsExhausted, "a rush minion summoned on the opponent's turn is awake (retail: no summoning sickness for Rush)");
         Check(!minion.AttackableByRush && !game.RushMinions.Contains(minion.Id),
             "the rush restriction is not armed on the opponent's turn (it would leak into the controller's own turn)");
         game.Process(EndTurnTask.Any(game.Player1));
-        game.Process(EndTurnTask.Any(game.Player2));
-        Check(game.CurrentPlayer == game.Player1, "back to p1's turn after one full round");
+        Check(game.CurrentPlayer == game.Player2, "the controller's own turn begins");
         Check(!minion.IsExhausted && !minion.AttackableByRush,
-            "the rush minion wakes into a fully attackable state on its controller's turn");
+            "the rush minion is fully attackable on its controller's turn without a wake-up pass");
+        // 实机第 23 步的形状：醒着的突进随从攻击了一只敌方随从（老鼠）。给对面一只随从再走一遍攻击提交，
+        // 断言引擎接受这只突进随从的攻击（它在被拽进场的下一回合就能打）。
+        var rat = LeagueCardsProof.Summon(game.Player1, "CORE_CFM_790");
+        var task = game.Player2.Options().FirstOrDefault(t =>
+            t.PlayerTaskType == PlayerTaskType.MINION_ATTACK && t.Target?.Id == rat.Id && t.Source?.Id == minion.Id);
+        Check(task != null, "the attack against the pulling minion is offered");
+        Check(game.Process(task), "the rush minion summoned on the opponent's turn attacks on its controller's turn");
+        Check(minion.IsExhausted, "the attack itself exhausts the minion (retail step 24)");
+        game.Process(EndTurnTask.Any(game.Player2));
+        game.Process(EndTurnTask.Any(game.Player1));
+        Check(game.CurrentPlayer == game.Player2, "back to p2's turn after one full round");
     }
 
     private static void Check(bool condition, string message)

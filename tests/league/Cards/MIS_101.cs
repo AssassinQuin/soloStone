@@ -11,11 +11,13 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 英雄攻击时，消耗3份残骸以获得+1耐久度。」
 // 一张牌一组断言：卡表数值；开残骸的对局里攻击花 3 份残骸 +1 耐久、没残骸只磨损；1 点耐久、恰好 3 份时
 // 先加耐久再扣攻击的那一次（斧头不碎）、0 份时打完就碎；残骸没开的对局花不掉（Gain 无效、TrySpend 失败）；
-// 末尾冒烟（Runner 不开残骸，对局照常打完）。
+// 凯瑞甘（SC_004 多职业英雄牌）打出之后的英雄装斧照样养（负责人实机 game-2026_12_10_09_03_57-07 第
+// 91/101/116 步的形状：英雄牌换了英雄，斧头靠每击 3 份残骸长期停在 1 耐久）；末尾冒烟（Runner 不开残骸，
+// 对局照常打完）。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class FoamrenderProof
 {
-    private const string Id = "MIS_101";
+    private const string Id = "MIS_101", Kerrigan = "SC_004";
 
     [GroupProof("card-MIS_101")]
     internal static void Run()
@@ -23,6 +25,7 @@ internal static class FoamrenderProof
         MechanicProof.Registered(Id);
         Numbers();
         SpendsCorpsesForDurability();
+        SustainsUnderTheKerriganHero();
         WithoutCorpsesTheAxeJustWears();
         Smoke();
     }
@@ -92,6 +95,39 @@ internal static class FoamrenderProof
         AttackFace(game, p, o);
         Check(p.Hero.Weapon == null,
             $"with no Corpses to spend the wear breaks the axe: {p.Hero.Weapon?.Card.Id ?? "none"}");
+    }
+
+    // 凯瑞甘（SC_004，多职业英雄牌）打出之后装斧：换英雄、职业保持死骑；英雄攻击的触发（TriggerSource.HERO）
+    // 对换上来的英雄照发，每击花 3 份残骸把 1 耐久养回来——负责人实机那局（2026-12-10，重演库
+    // game-2026_12_10_09_03_57-07 第 91/101/116 步）斧头就这样一直活着。残骸账目今天的引擎里只有
+    // GameConfig.EnableCorpses 这一条开关，零售那局的账是凯瑞甘带来的（重演时开关没开，斧头断掉——
+    // 引擎侧「卡文件声明残骸账随英雄来」的路子待办，见对局报告），这里先用开关把这张形状钉住。
+    private static void SustainsUnderTheKerriganHero()
+    {
+        var game = NewCorpseGame();
+        var p = game.Player1;
+        var o = game.Player2;
+        MechanicProof.SetHand(p, Id, Kerrigan);
+        MechanicProof.Mana(p, 10);
+        MechanicProof.Play(p, MechanicProof.InHand(p, Kerrigan));
+        game.DeathProcessingAndAuraUpdate();
+        Check(p.Hero.Card.Id == Kerrigan && p.HeroClass == CardClass.DEATHKNIGHT,
+            $"Kerrigan is the hero and the multi-class hero keeps the Death Knight class: {p.Hero.Card.Id}, {p.HeroClass}");
+        MechanicProof.Mana(p, 10);
+        MechanicProof.Play(p, MechanicProof.InHand(p, Id));
+        var weapon = p.Hero.Weapon;
+        Check(weapon != null && weapon.AttackDamage == 5 && weapon.Durability == 1,
+            $"Foamrender is equipped under Kerrigan at 5/1: {weapon?.AttackDamage}/{weapon?.Durability}");
+        MechanicProof.Armor(o, 100);
+        for (int attack = 1; attack <= 3; attack++)
+        {
+            CorpseRules.Gain(p, 3);
+            AttackFace(game, p, o);
+            Check(weapon.Durability == 1 && CorpseRules.Available(p) == 0 && p.Hero.Weapon == weapon,
+                $"attack {attack} under Kerrigan spent 3 Corpses for +1 Durability, the wear left it at 1: {weapon.Durability} left, "
+                + $"{CorpseRules.Available(p)} corpses");
+            if (attack < 3) NextOwnTurn(p);
+        }
     }
 
     // 残骸没开的对局：Gain 记不上账、TrySpend 失败，攻击只磨损（打完就碎）。

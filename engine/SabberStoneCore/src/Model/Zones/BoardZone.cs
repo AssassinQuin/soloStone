@@ -243,10 +243,15 @@ namespace SabberStoneCore.Model.Zones
 				// 对手回合召唤进场的随从同样召唤失调（零售：本轮不能攻击，它的主人下回合开始时醒来；
 				// 2026-12-19 的重演库 game-2026_12_16_19_43_12-26 第 10 步、game-2026_12_14_22_03_28-03
 				// 第 39 步：食物大战派到对面的主菜、肮脏的老鼠拽出来的恐龙统领，实机日志里都是失调的）。
-				// 冲锋照旧进场即醒；突进的「只许打随从」只限进场的那一个回合——对手回合里本来就打不了，
-				// 不记 AttackableByRush（记了会被带进它主人自己的回合）。带 ACTIVATABLE_MINION 关键字的
+				// 冲锋照旧进场即醒；突进也一样不失调——召唤失调从不落到突进随从身上（2026-12-20 的重演库
+				// game-2026_12_19_15_50_05-20 第 21 步：p2 的第 9 回合里肮脏的老鼠 CORE_CFM_790 战吼把 p1 手牌
+				// 里的假面狂欢者 REV_015（突进）拽进场，回合结束时实机是醒着的（EXHAUSTED=0），p1 的第 10
+				// 回合它直接攻击了那只拽它进场的老鼠——Rush 页（2026-12-20 读过）只写了「同回合可打随从」的
+				// 一般情形，没有对手回合的特例，实机记录说了算）。醒着进场的这一手对局面上没有窗口：主人在
+				// 对手的回合里操作不了；不记 AttackableByRush（记了会把「只许打随从」带进它主人自己的回合，
+				// 实机第 10 回合的账里没有这个限制）。带 ACTIVATABLE_MINION 关键字的
 				// （Actions/ActivatableRules）照实机即醒（同形状的老鼠对照，证据见那条的注释）。
-				if (!entity.HasCharge && !Actions.ActivatableRules.Is(entity.Card))
+				if (!entity.HasCharge && !entity.IsRush && !Actions.ActivatableRules.Is(entity.Card))
 					entity.IsExhausted = true;
 			}
 

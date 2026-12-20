@@ -15,10 +15,15 @@ namespace SabberStoneCore.Actions
         public static int Available(Controller controller) =>
             Math.Max(0, checked(controller[GameTag.CORPSES] - controller[GameTag.CORPSES_SPENT_THIS_GAME]));
 
+        // 残骸账开账判定：全局开关，或当前英雄的卡自己声明（SC_004 凯瑞甘一类自带残骸的英雄——
+        // 2026-12-20 的实机记录 game-2026_12_10_09_03_57-07：非死骑英雄的残骸消耗照走）。
+        private static bool CorpsesOn(Controller controller) =>
+            controller.Game.EnableCorpses || controller.Hero?.Card?.GrantsCorpses == true;
+
         public static void Gain(Controller controller, int amount)
         {
             if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
-            if (amount == 0 || !controller.Game.EnableCorpses) return;
+            if (amount == 0 || !CorpsesOn(controller)) return;
             // Dying sources are excluded for the entire batch, including before their removal.
             if (controller.BoardZone.Any(m => m.Card.Id == "CORE_EDR_003" && !m.IsSilenced && !m.Untouchable && !m.ToBeDestroyed))
                 amount = checked(amount * 2);
@@ -29,7 +34,7 @@ namespace SabberStoneCore.Actions
         {
             if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
             if (amount == 0) return true;
-            if (!controller.Game.EnableCorpses || Available(controller) < amount) return false;
+            if (!CorpsesOn(controller) || Available(controller) < amount) return false;
             controller[GameTag.CORPSES_SPENT_THIS_GAME] = checked(controller[GameTag.CORPSES_SPENT_THIS_GAME] + amount);
             controller.Game.Facts.CorpsesSpent(controller,amount,source);
             QuestRules.CorpsesSpent(controller, amount);
@@ -75,7 +80,7 @@ namespace SabberStoneCore.Actions
         /// <summary>Called once by death creation, before graveyard cleanup and queued reactions.</summary>
         public static void RecordDeath(Minion minion)
         {
-            if (minion.Game.EnableCorpses && minion[NoCorpse] == 0) Gain(minion.Controller, 1);
+            if (CorpsesOn(minion.Controller) && minion[NoCorpse] == 0) Gain(minion.Controller, 1);
         }
     }
 }

@@ -906,6 +906,11 @@ namespace SabberStoneCore.Model
 		// 英雄的每一次伤害结算最多 N 点（Actions/DamageCapRules）。卡在自己的文件里声明这一行；没有声明就是 0。
 		internal int HeroDamageCap { get; set; }
 
+		// 「这个英雄自带残骸账」（SC_004 凯瑞甘一类多职业异虫英雄）：英雄卡在 Configure 里声明这一行，
+		// 残骸账的三道门（Actions/CorpseRules：Gain/TrySpend/RecordDeath）改问「全局开关或英雄声明」，
+		// 重演/模拟的 GameConfig 就不必按英雄特判。没有声明就是 false。
+		internal bool GrantsCorpses { get; set; }
+
 		// 「Secrets can't be revealed」（无语的证人）：这张随从在场的时候，双方的奥秘都不激活、不翻开（持续的，同它的
 		// AURA 标签）。闸门在哪里、规则出处见 Actions/SecretRevealRules；卡在 Configure 里声明这一行；沉默了就不算。
 		internal bool SecretsCantBeRevealed { get; set; }

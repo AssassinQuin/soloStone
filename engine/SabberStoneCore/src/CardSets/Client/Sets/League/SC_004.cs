@@ -35,6 +35,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
+            // 凯瑞甘自带残骸账（异虫英雄）：声明后残骸三道门按英雄走，不再依赖 GameConfig 的死骑开关
+            // （实机记录 game-2026_12_10_09_03_57-07 第 91/101/116 步：海绵斧的残骸耐久照常养）。
+            card.GrantsCorpses = true;
             card.ExcludeFromLegacyRandomPools = true;
             FamilyRules.Declare(card, CardFamily.Zerg);
             card.Power = new Power { PowerTask = ComplexTask.Create(
