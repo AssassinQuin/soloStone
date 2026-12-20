@@ -128,8 +128,24 @@ def main() -> int:
             if m is None:
                 skipped.append((cid, f"method {cls}.{method}(Card) not found"))
                 continue
-            open_idx = class_text.index("{", m.end())
-            main_close = close_brace(class_text, open_idx)
+            after = class_text[m.end():]
+            if after.lstrip().startswith("=>"):
+                # 表达式体的主方法（ConfigureImproved(...) => ConfigureSecret(...)）：
+                # 跨度到深度 0 的分号——往后找 { 会把下一个成员整个吞进来。
+                i, depth = m.end(), 0
+                while i < len(class_text):
+                    ch = class_text[i]
+                    if ch in "([{":
+                        depth += 1
+                    elif ch in ")]}":
+                        depth -= 1
+                    elif ch == ";" and depth == 0:
+                        break
+                    i += 1
+                main_close = i + 1
+            else:
+                open_idx = class_text.index("{", m.end())
+                main_close = close_brace(class_text, open_idx)
             method_block = class_text[m.start("head"):main_close]
             # 成员闭包：方法体引用的同类成员（私有方法、const、static readonly 字段）随卡搬走，传递闭包；
             # 引用了类外符号的由编译闸兜底。
