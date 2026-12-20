@@ -148,14 +148,20 @@ def main() -> int:
             prow = patch.get(cid)
             version = prow["fp"] if prow else row["fp"]
             base = pascal(en_names.get(cid, "")) or "Card" + re.sub(r"[^A-Za-z0-9]", "", cid)
+            digits = re.sub(r"[^0-9]", "", cid) or "X"
+            # 旧类壳会存活的（留册 lambda 行还引用它的常量，如 BoombossThogrun.TntId）：
+            # 新类不能与它同名（CS0101），追加卡号后缀区分。
+            shell_survives = any(cls + "." in text for text, _ in kept)
             name = base
-            while name in used_names and name != cls:
+            if (name == cls and shell_survives) or (name in used_names and name != cls):
+                name = base + digits
+            while name in used_names:
                 name += "X"
             used_names.add(name)
             consts = {c.group(2): (c.group(1), c.group(3)) for c in CONST.finditer(class_text)}
             fields_text = "".join("        " + fline + "\n" for fline in picked_f.values())
             helpers = "".join(_reindent(class_text[s:e].strip("\n")) + "\n"
-                              for name, (s, e) in picked_m.items() if name != method)
+                              for hname, (s, e) in picked_m.items() if hname != method)
             attr = f'[LeagueCard("{cid}", {row["dbf"]}, Version = "{version}"' + (", Corrected = true" if prow else "") + ")]"
             body = ("    internal static class " + name + "\n    {\n"
                     + "        // 2026-12-20 tools/league/cardgen/legacy_convert.py 从旧式登记转标准单卡文件"
