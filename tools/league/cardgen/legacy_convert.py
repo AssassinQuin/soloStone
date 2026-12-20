@@ -123,11 +123,25 @@ def main() -> int:
                 skipped.append((cid, f"method {cls}.{method}(Card) not found"))
                 continue
             open_idx = class_text.index("{", m.end())
-            method_block = class_text[m.start("head"):close_brace(class_text, open_idx)]
-            siblings = {mm.group("name") for mm in METHOD.finditer(class_text)} - {method}
-            if any(re.search(rf"\b{s}\s*\(", method_block) for s in siblings):
-                skipped.append((cid, f"{cls}.{method} calls sibling methods; needs a human split"))
-                continue
+            main_close = close_brace(class_text, open_idx)
+            method_block = class_text[m.start("head"):main_close]
+            # 成员闭包：方法体引用的同类成员（私有方法、const、static readonly 字段）随卡搬走，传递闭包；
+            # 引用了类外符号的由编译闸兜底。
+            all_methods, all_fields = _members(class_text)
+            picked_m, picked_f, acc = {method: all_methods[method]}, {}, method_block
+            changed = True
+            while changed:
+                changed = False
+                for mname, (ms, me) in all_methods.items():
+                    if mname not in picked_m and re.search(rf"\b{mname}\b", acc):
+                        picked_m[mname] = (ms, me)
+                        acc += class_text[ms:me] + "\n"
+                        changed = True
+                for fname, fline in all_fields.items():
+                    if fname not in picked_f and re.search(rf"\b{fname}\b", acc):
+                        picked_f[fname] = fline
+                        acc += fline + "\n"
+                        changed = True
             old_dbf = resolve_dbf(dbf_expr, class_text)
             if old_dbf is not None and old_dbf != row["dbf"]:
                 fixed_dbf.append((cid, old_dbf, row["dbf"]))
@@ -139,20 +153,26 @@ def main() -> int:
                 name += "X"
             used_names.add(name)
             consts = {c.group(2): (c.group(1), c.group(3)) for c in CONST.finditer(class_text)}
-            used = "".join(f"        internal const {kind} {k} = {v};\n"
-                           for k, (kind, v) in consts.items() if re.search(rf"\b{k}\b", method_block))
+            fields_text = "".join("        " + fline + "\n" for fline in picked_f.values())
+            helpers = "".join(_reindent(class_text[s:e].strip("\n")) + "\n"
+                              for name, (s, e) in picked_m.items() if name != method)
             attr = f'[LeagueCard("{cid}", {row["dbf"]}, Version = "{version}"' + (", Corrected = true" if prow else "") + ")]"
             body = ("    internal static class " + name + "\n    {\n"
                     + "        // 2026-12-20 tools/league/cardgen/legacy_convert.py 从旧式登记转标准单卡文件"
                       f"（行为原样，指纹钉 {version}）。\n"
-                    + used
+                    + fields_text
                     + "        " + attr + "\n"
-                    + _reindent(method_block.strip("\n")) + "\n    }\n")
+                    + _reindent(method_block.strip("\n")) + "\n"
+                    + helpers
+                    + "    }\n")
             usings = [l for l in bodies[path].splitlines()[:10] if l.startswith("using ")]
             ns = next((l for l in bodies[path].splitlines() if l.startswith("namespace ")),
                       "namespace SabberStoneCore.CardSets.Client.Sets.League")
             new_files[league / f"{cid}.cs"] = "\n".join(usings) + "\n\n" + ns + "\n{\n" + body + "}\n"
-            edits.setdefault(path, []).append((cs + m.start("head"), cs + m.end()))
+            edits.setdefault(path, []).append((cs + m.start("head"), cs + main_close))
+            for name, (s, e) in picked_m.items():
+                if name != method:
+                    edits.setdefault(path, []).append((cs + s, cs + e))
             remove_card_lines.add(lineno)
             converted.append((cid, f"{path.name}:{cls}"))
         except Exception as error:   # 单张失败不拖全局：原因进跳过清单，人工看。
@@ -186,7 +206,7 @@ def main() -> int:
         bodies[path] = text
     cl = [l for i, l in enumerate(lines) if i not in remove_card_lines]
     if not dry:
-        cards_path.write_text("\n".join(_collapse(cl)) + "\n", encoding="utf-8", newline="\n")
+        cards_path.write_text(_collapse(cl), encoding="utf-8", newline="\n")
     for path, body in new_files.items():
         if not dry:
             path.write_text(body, encoding="utf-8", newline="\n")
@@ -200,6 +220,20 @@ def main() -> int:
     for cid, why in skipped:
         print(f"  ! {cid}: {why}")
     return 0
+
+
+def _members(class_text: str):
+    """类里的全部 static 成员：方法（名字 → 字符跨度，含闭括号）与 const / static readonly 字段（名字 → 整行）。"""
+    methods = {}
+    for mm in re.finditer(r'(?:internal|public|private)\s+static\s+[^;{\n]*\b(?P<name>\w+)\s*\([^;{]*\)\s*\{', class_text):
+        try:
+            methods[mm.group("name")] = (mm.start(), close_brace(class_text, class_text.index("{", mm.end() - 1)))
+        except ValueError:
+            pass
+    fields = {}
+    for fm in re.finditer(r'(?:internal|public|private)?\s*(?:const|static readonly)\s+[^\n=;{]+\s(?P<name>\w+)\s*=[^;\n]+;', class_text):
+        fields[fm.group("name")] = fm.group(0).strip()
+    return methods, fields
 
 
 def _reindent(block: str) -> str:
