@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Darkscale Broodmother already refreshes Mana through RESOURCES_USED.
             card.Power = new Power { Trigger = new Trigger(TriggerType.ATTACK) {
                 TriggerSource = TriggerSource.SELF,

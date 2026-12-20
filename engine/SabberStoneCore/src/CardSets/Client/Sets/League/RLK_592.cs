@@ -25,7 +25,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             ISimpleTask Buff() => new CustomTask((game, controller, source, target, stack) => {
                 var candidates = controller.BoardZone.Where(m => m != source && m.IsRace(Race.UNDEAD)).ToArray();
                 if (candidates.Length == 0) return;
@@ -41,7 +40,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(5), Effects.Health_N(5), Effects.TauntEff) };
         }
     }

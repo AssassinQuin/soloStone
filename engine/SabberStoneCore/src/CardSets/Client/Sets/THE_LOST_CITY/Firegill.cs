@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = SabberStoneCore.Actions.KindredRules.Clause(
                 new ApplyEffectTask(EntityType.MINIONS_NOSOURCE, Effects.Rush)) };
         }

@@ -212,7 +212,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static void ConfigureRewindDependency(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new SabberStoneCore.Enchants.Power();
         }
     }

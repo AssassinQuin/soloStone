@@ -41,7 +41,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ForgeTarget = "TTN_302t";
             card.Power = new Power { PowerTask = new DecisionSpellTask("league/ttn-302-titanforged-traps/v1",
                 // 卡面说「发现」：选择按发现记，答完发「在你发现一张牌后」（league-discover-event 的扫描核对）。
@@ -53,7 +52,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureForged(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("league/ttn-302t-titanforged-traps-forged/v1",
                 new DiscoverThenContinueTask(SecretOffers(ForgedDbfId), DiscoverRealRules.PrepareDiscover), CastChosen,
                 new DiscoverThenContinueTask(SecretOffers(ForgedDbfId), DiscoverRealRules.PrepareDiscover), CastChosen) };

@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 120962;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 foreach (var target in c.HandZone.Concat(c.Opponent.HandZone).Cast<Playable>().ToArray())
                 {

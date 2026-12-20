@@ -52,7 +52,7 @@ namespace SabberStoneCore.Actions
         public static void ConfigureGrant(Card card, ISimpleTask payload)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
+            Cards.DeclareLegacyPoolExclusion(card);
             card.CopyHandTrigger = true;
             card.Power = new Enchants.Power { Trigger = AfterPlay(payload) };
         }

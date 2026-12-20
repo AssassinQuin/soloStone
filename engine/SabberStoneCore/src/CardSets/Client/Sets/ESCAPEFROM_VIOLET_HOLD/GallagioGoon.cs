@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Same AFTER_PLAY_MINION condition as Rumbling Elemental (LOE_016).
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION) {
                 TriggerSource = TriggerSource.FRIENDLY,

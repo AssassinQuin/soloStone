@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -24,10 +24,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int NestDbfId = 101056;
         internal const int HatchedDbfId = 109375;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c55012be0849）。
+        [LeagueCard("WW_824", 101055, Version = "c55012be0849")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((g, c, s, t, k) => {
                     if (StartedWithNoDuplicates(c))
@@ -39,10 +40,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 开局的牌表里没有两张是同一张牌：DeckbuildingRules.StartedWithNoDuplicates。
         private static bool StartedWithNoDuplicates(Controller controller) => DeckbuildingRules.StartedWithNoDuplicates(controller);
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 eaaa4dab405d）。
+        [LeagueCard("WW_824t", 101056, Version = "eaaa4dab405d")]
         internal static void ConfigureNest(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.TURN_START) {
                     SingleTask = new DiscoverTask(DiscoverType.DRAGON, Hatch)
@@ -56,10 +58,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 Generic.AddEnchantmentBlock(g, Cards.FromId("WW_824e"), (IPlayable)s, t);
         });
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e4b2bffe608b）。
+        [LeagueCard("WW_824e", 109375, Version = "e4b2bffe608b")]
         internal static void ConfigureHatched(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.ReduceCost(4)) };
         }
     }

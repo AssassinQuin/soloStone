@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
@@ -33,10 +33,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             return (p.Card.Cost % 2 == 1) == odd;
         });
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b24a88c478bd）。
+        [LeagueCard("NX2_033", 86722, Version = "b24a88c478bd")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Aura = new Aura(AuraType.HAND, Effects.ReduceCost(2)) {
                     Restless = true,

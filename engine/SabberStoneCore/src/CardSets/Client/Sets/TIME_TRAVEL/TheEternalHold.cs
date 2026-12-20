@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_446",120999)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { LocationActivation=new LocationActivation { Task=new CustomTask(Resolve) } };
         }
         private static void Resolve(Game g,Controller c,IEntity s,IPlayable target,TaskStack stack)
@@ -29,6 +29,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
             CostRules.AddNextCardRule(c,cardType:CardType.MINION,setCost:1,enchantmentId:actor.Id);
         }
         [StandardCard("TIME_446e",121048)]
-        internal static void ConfigureRule(Card card) { card.Implemented=true; card.ExcludeFromLegacyRandomPools=true; card.Power=new Power(); }
+ internal static void ConfigureRule(Card card) { card.Implemented=true; card.Power=new Power(); }
     }
 }

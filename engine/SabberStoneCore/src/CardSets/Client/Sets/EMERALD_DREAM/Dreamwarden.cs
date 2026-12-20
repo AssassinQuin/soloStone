@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_256", 116674)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.PoweredUpWhen(HasNonoriginal);
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var eligible = Eligible((IPlayable)s);

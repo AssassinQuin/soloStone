@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_200", DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ConsumesHistory = true;
+ card.Implemented = true; card.ConsumesHistory = true;
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, Bucket);
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 var ctx = new EffectContext(g,c.Id,s.Id,stack:new TaskStack { Number=Bucket((IPlayable)s) });

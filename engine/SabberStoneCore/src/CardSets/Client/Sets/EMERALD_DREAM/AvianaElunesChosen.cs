@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Rule: third subsequent owner start grants a permanent player-bound set-cost aura, surviving Aviana's death.
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
                 Generic.AddEnchantmentBlock(g, Cards.FromId("EDR_895t"), (IPlayable)s, c, 3)) };

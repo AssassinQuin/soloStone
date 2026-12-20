@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(new ArmorTask(4), EffectContext.Task(ctx => {
                 var chosen = ctx.PickRandomCard(CoreCostPools.FourCostMinion(), recipeDbfId: DbfId);
                 if (chosen != null) ctx.Summon(chosen.Id);

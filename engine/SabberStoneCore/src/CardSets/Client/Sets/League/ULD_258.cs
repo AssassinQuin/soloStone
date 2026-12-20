@@ -27,7 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.TURN_END) {
                     SingleTask = new CustomTask((game, controller, source, target, stack) => {
@@ -44,7 +43,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2), Effects.Health_N(2)) };
         }
     }

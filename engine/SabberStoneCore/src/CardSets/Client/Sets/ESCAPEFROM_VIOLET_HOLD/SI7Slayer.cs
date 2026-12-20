@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Attack.OnAttackTrigger runs before AttackPhase clears Stealth.
             card.Power = new Power { Trigger = new Trigger(TriggerType.ATTACK) {
                 TriggerSource = TriggerSource.MINIONS,

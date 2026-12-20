@@ -11,7 +11,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             // Rule: own direct spell damage this global turn includes every victim, armor and uncapped overkill (R5).
             card.Power = new Power {

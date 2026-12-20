@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -20,13 +20,16 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 63062;
         internal const int EnchantmentDbfId = 63063;   // BAR_546e 英雄技能伤害 +1（可以叠，每次施放各挂一张）
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 3586e5e3f816）。
+        [LeagueCard("BAR_546", 63062, Version = "3586e5e3f816")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask("BAR_546e", EntityType.HERO) };
         }
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 3d3e532fc9d9）。
+        [LeagueCard("BAR_546e", 63063, Version = "3d3e532fc9d9")]
         internal static void ConfigureEnchantment(Card card)
         {
             card.Implemented = true;

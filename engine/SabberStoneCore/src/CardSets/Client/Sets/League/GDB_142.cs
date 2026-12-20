@@ -27,7 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Aura = new AdaptiveCostEffect(Discount),
                 PowerTask = new DestroyTask(EntityType.ALLMINIONS_NOSOURCE)

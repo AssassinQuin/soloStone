@@ -17,14 +17,12 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
         }
         [StandardCard("CAP_800e", 134669)]
         internal static void ConfigureGrant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(new Effect(GameTag.REBORN, EffectOperator.SET, 1)) };
         }
     }

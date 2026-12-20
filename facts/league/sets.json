@@ -1,0 +1,22 @@
+{
+  "comment": "标准轮换配置（负责人 2026-12-20：「对卡使用卡牌池，根据版本来区分标准狂野；通过配置加载当前版本自动维护狂野、标准卡池」）。现行标准含当前+上一年（两年制，2026-12-20 按 hearthstone.wiki.gg/wiki/Standard_format 核对；Event set 卡表里没有，未列）。id 是 tag 183 的 CardSet 编号，与 tools/gen_league_facts.py 同源：hearthstone 包 CardSet（CATACLYSM=1980、EMERALD_DREAM=1946、THE_LOST_CITY=1952、TIME_TRAVEL=1957、CORE=1637；引擎枚举把 1637 叫 CORE_MODERN）+ SET_FALLBACK（BE=1994、ESCAPEFROM_VIOLET_HOLD=1988）。维护：季度上新版本=当年 years 里加一条；年度轮换=移出最老一年。引擎只读 id 清单（Loader/StandardSets.cs 闭式解析），code/name 是给人看的。",
+  "years": [
+    {
+      "name": "Year of the Scarab (2026)",
+      "sets": [
+        { "id": 1980, "code": "CATACLYSM", "name": "CATACLYSM (2026-03-17)" },
+        { "id": 1988, "code": "ESCAPEFROM_VIOLET_HOLD", "name": "Escape from Violet Hold (2026-07-07)" },
+        { "id": 1994, "code": "BE", "name": "Reign of the Black Empire (2026-10-20)" }
+      ]
+    },
+    {
+      "name": "Year of the Raptor (2025)",
+      "sets": [
+        { "id": 1946, "code": "EMERALD_DREAM", "name": "Into the Emerald Dream (2025-03-25)" },
+        { "id": 1952, "code": "THE_LOST_CITY", "name": "The Lost City of Un'Goro (2025-07-08)" },
+        { "id": 1957, "code": "TIME_TRAVEL", "name": "Across the Timeways (2025-11-04)" }
+      ]
+    }
+  ],
+  "core": { "id": 1637, "code": "CORE", "name": "Core" }
+}

@@ -1,4 +1,4 @@
-using SabberStoneCore.Model.Entities;
+﻿using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Conditions;
@@ -26,10 +26,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>装备期间过载过的结晶数（武器自己的私有计数标签）。</summary>
         private const GameTag OverloadedWhileEquipped = (GameTag)32325;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 2c28d8cb7c8f）。
+        [LeagueCard("ETC_813", 90781, Version = "2c28d8cb7c8f")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 // FastExecution：事件号（这次过载的结晶数）只在事件现场读得到（上游咒法石同款）。
                 Trigger = new Trigger(TriggerType.OVERLOAD) {
@@ -61,7 +62,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             var aura = new Aura(AuraType.HAND, Effects.ReduceCost(1)) { Condition = SelfCondition.IsSpell };
             aura.RemoveTrigger = (TriggerType.CAST_SPELL, null);
             card.Power = new Power { Aura = aura };

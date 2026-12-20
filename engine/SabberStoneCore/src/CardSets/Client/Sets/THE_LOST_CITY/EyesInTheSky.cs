@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TLC_521", DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/TLC_521/v1",
                 new DiscoverThenContinueTask((g,c,s,stack)=> {
                     using var scope = g.Facts.ChoiceOffers();

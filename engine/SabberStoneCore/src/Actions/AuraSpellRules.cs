@@ -40,7 +40,7 @@ namespace SabberStoneCore.Actions
                 throw new ArgumentException("Timed Aura needs a positive clock and exported Aura spell identity.");
             Definitions.Add(card.AssetId, new Definition { Ticks = ticks, Clock = clock, Effect = effect, HolyCast = holyCast });
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
+            Cards.DeclareLegacyPoolExclusion(card);
             card.Power = new Power {
                 PowerTask = new CustomTask((g, c, s, t, stack) => Install((Spell)s)),
                 Aura = aura,

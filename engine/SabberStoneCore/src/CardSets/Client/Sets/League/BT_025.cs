@@ -24,7 +24,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             FamilyRules.Declare(card, CardFamily.Libram);     // 圣契：标签 1546，卡表的行里不带，在这里申报（E21）
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
@@ -36,7 +35,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Enchant = new Enchant(Effects.Attack_N(1), Effects.Health_N(1)),
                 DeathrattleTask = new AddCardTo("BT_025", EntityType.HAND)

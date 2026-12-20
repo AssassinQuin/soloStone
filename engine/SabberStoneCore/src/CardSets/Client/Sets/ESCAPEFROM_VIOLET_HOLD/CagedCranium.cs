@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 if (c.HandZone.Count > 0)
                     Generic.AddEnchantmentBlock(g, Cards.FromId("JAIL_513e"), (IPlayable)s, (IPlayable)s, c.HandZone.Count);

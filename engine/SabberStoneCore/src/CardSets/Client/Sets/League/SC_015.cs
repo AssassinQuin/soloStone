@@ -26,7 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             FamilyRules.Declare(card, CardFamily.Zerg);
             card.Power = new Power { PowerTask = EffectContext.Task(ctx => {
                 for (int i = 0; i < 2; i++)
@@ -43,7 +42,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.ReduceCost(1)) };
         }
     }

@@ -22,7 +22,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("league/etc-080/v1",
                 // 卡面说「Discover」：选择按发现记，答完发「在你发现一张牌后」（league-discover-event 的扫描核对）。
                 new DiscoverThenContinueTask((g, c, s, k) => DeckbuildingRules.Remaining(c, DeckbuildingRules.BandManager)

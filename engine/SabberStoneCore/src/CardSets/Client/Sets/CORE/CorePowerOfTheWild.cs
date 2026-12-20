@@ -18,7 +18,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
         [StandardCard("EX1_160a", 60)]
         internal static void Configure0(Card card) => card.Implemented = true;

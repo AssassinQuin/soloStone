@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // The client OVERLOAD tag is a boolean marker; Generic.OverloadBlock reads this amount.
             card.Overload = 3;
             card.Power = new Power { DeathrattleTask = ComplexTask.Create(

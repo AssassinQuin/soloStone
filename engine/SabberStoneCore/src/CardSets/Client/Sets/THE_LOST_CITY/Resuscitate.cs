@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 // Burned/discarded minions have no death marker; each actual death is one pool entry.
                 var dead = c.GraveyardZone.OfType<Minion>().Where(m => m.ToBeDestroyed).Select(m => m.Card).ToArray();

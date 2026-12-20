@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             var acquisition = new CustomTask((g, c, s, t, stack) => {
                 var chosen = new EffectContext(g, c.Id, s.Id).PickRandomCard(TheLostCityPools.OtherClassWeapon(), recipeDbfId: DbfId);
                 if (chosen == null) return;

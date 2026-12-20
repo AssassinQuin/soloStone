@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static bool Ready(IPlayable source) => source.Controller.DeckCards.Any(c => c.Id == "BE_013");
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.PoweredUpWhen(Ready);
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/BE_014/v1",
                 new ConditionTask(EntityType.SOURCE,new SelfCondition(Ready)),

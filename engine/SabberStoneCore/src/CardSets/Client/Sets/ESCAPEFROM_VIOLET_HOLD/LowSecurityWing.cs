@@ -16,7 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { LocationActivation = new LocationActivation {
                 Target = LocationTargetKind.None,
                 Task = new CustomTask((g, c, s, t, stack) => {
@@ -30,7 +29,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureLock(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
         }
     }

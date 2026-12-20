@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 120988;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((g, c, s, t, stack) => {
                     // untouchable-ok: Eternal Imprisonment (TIME_442e) is a Dormant enchant the card applies and reads back; Dormant is the card's own state

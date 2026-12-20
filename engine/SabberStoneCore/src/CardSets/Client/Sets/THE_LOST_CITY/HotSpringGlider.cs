@@ -16,7 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
                 Generic.AddEnchantmentBlock(g, Cards.FromId("TLC_428e"), (IPlayable)s, c,
                     KindredRules.BeginMatchedClause((IPlayable)s) > 0 ? 1 : 0)) };

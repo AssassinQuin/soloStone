@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_EVENT_997", 123416)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.PlayAvailabilityPredicate = (c, _) => LocationRules.ReopenTargets(c).Length != 0;
             card.Power = new Power { BattlecryLocationTarget = LocationTargetKind.Location,
                 PowerTask = new CustomTask((g,c,s,t,stack) => {
@@ -33,7 +33,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_EVENT_997e", 123417)]
         internal static void Enchantment(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((g,c,s,t,stack) => {
                 if (c.BoardZone.IsFull) return;
                 var picked = OfflineCardPools.Pick(g, Pool(), c.HeroClass, 123416, PoolDestination.Summon);

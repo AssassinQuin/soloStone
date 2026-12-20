@@ -11,7 +11,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             // Rule: completed own Player/Repeat Fel casts count; countered, Effect and Drawn casts do not (R1).
             card.Power = new Power { Aura = new AdaptiveCostEffect(p => p.Game.HistoryFacts.Query.Casts()

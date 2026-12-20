@@ -34,7 +34,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 
         private static void ConfigureForm(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
                 TriggerSource = TriggerSource.HERO,
                 SingleTask = AfterAttackRules.Register(card.AssetId,

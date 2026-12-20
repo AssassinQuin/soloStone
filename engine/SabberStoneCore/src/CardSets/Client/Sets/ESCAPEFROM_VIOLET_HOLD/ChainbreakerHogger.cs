@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_384", 126002)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power();
             StartOfGameRules.Declare(card,s=>{
                 var c=s.Controller; var g=c.Game;

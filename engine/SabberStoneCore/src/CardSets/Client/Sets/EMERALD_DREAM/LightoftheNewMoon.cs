@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             ConfigureBuffSpell(card);
-            card.ExcludeFromLegacyRandomPools = true;
             card.HandProgress = new HandProgressDefinition("FIR_918t", 3, HandProgressMode.OwnerSpells);
         }
 

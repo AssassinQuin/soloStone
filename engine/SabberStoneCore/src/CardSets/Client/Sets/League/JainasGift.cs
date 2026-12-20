@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
@@ -20,10 +20,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 103655;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 8f81d2bb7189）。
+        [LeagueCard("GIFT_02", 103655, Version = "8f81d2bb7189")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = StateTaskList.Suspendable("league/gift-02-jainas-gift/v1",
                 // 卡面说「发现」（固定的三张也是发现）：选择按发现记，答完发「在你发现一张牌后」
                 // （league-discover-event 的扫描核对；Discover 页 Notes：玩家必须从给的牌里选一张）。

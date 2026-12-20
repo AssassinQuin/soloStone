@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             ConfigureFullMoon(card);
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power.Trigger = new Trigger(TriggerType.CAST_SPELL) {
                 TriggerActivation = TriggerActivation.HAND,
                 TriggerSource = TriggerSource.FRIENDLY,

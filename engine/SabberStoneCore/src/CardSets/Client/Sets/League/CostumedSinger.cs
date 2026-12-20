@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -19,10 +19,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 95336;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 662c7e788097）。
+        [LeagueCard("JAM_001", 95336, Version = "662c7e788097")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) {
                 TriggerSource = TriggerSource.FRIENDLY,
                 SingleTask = new CustomTask((g, c, s, t, k) =>

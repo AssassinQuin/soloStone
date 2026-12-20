@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.LOSE_DIVINE_SHIELD) {
                 TriggerSource = TriggerSource.MINIONS,
                 // Silence queues shield loss before removing this trigger.

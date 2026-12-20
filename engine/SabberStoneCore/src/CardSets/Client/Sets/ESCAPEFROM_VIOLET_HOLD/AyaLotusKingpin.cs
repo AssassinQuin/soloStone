@@ -94,6 +94,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CFM_621_m4", 42071)]
         [StandardCard("CFM_621e", 42058)]
         internal static void Dependency(Card card) => Mark(card);
-        private static void Mark(Card card) { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; }
+ private static void Mark(Card card) { card.Implemented = true; }
     }
 }

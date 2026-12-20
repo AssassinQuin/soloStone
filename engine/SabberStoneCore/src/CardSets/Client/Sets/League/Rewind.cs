@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
@@ -20,10 +20,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 90592;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 f5bbd05463f2）。
+        [LeagueCard("ETC_532", 90592, Version = "f5bbd05463f2")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = StateTaskList.Suspendable("league/etc-532-rewind/v1",
                 new DiscoverThenContinueTask((g, c, s, k) =>
                     s.Game.HistoryFacts.Query.Casts()

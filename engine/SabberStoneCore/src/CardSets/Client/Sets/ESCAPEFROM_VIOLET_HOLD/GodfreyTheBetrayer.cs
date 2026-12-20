@@ -10,7 +10,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
             StartOfGameRules.Declare(card, source => {
                 // The Start of Game effect is Godfrey's first authored sub-spell; his CardDef has no trigger slot to play.

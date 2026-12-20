@@ -34,7 +34,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 三个技能，照卡面顺序；技能怎么用、怎么代替攻击是 Actions/TitanRules 的事。
             card.TitanAbilities = new[] { Oceans, Skies, Wrath };
             // 「你每个回合的第一张法术牌的法力值消耗减少（3）点」：真爱永恒同款的切换光环（打到手上和手里新抽的都算，
@@ -52,7 +51,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureOceans(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(
                 new DamageTask(3, EntityType.ENEMIES),
                 new HealTask(6, EntityType.FRIENDS)) };
@@ -64,7 +62,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureSkies(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 [PlayReq.REQ_TARGET_TO_PLAY] = 0, [PlayReq.REQ_MINION_TARGET] = 0, [PlayReq.REQ_NONSELF_TARGET] = 0 });
                 card.SourceTargetingPredicate = (source, target) => !ReferenceEquals(source, target);
@@ -81,7 +78,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureWrath(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 for (int i = 0; i < 3; i++)
                     if (LeagueDraw.First(c, p => p.Card[GameTag.OVERLOAD] > 0) == null) break;

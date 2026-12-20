@@ -37,7 +37,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         });
         private static void ConfigureFamily(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Shatter = new ShatterDefinition("CATA_479", "CATA_479t", "CATA_479t2");
         }
     }

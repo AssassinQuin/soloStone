@@ -41,7 +41,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) =>
             {
                 // 战吼：每个施放过的学派各随机重放一个当年的法术；目标候选是敌方角色（「尽可能以敌人为目标」）。
@@ -65,7 +64,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureArcaneBurst(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new System.Collections.Generic.Dictionary<PlayReq, int>
                 { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
             card.Power = new Power

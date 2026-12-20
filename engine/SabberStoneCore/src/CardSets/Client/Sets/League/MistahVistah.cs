@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -28,10 +28,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 「3回合后」：自己回合开始时倒数。
         private const int Turns = 3;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 9bd183fff7f3）。
+        [LeagueCard("VAC_519", 105893, Version = "9bd183fff7f3")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((g, c, s, t, k) =>
                     // 脚本位 1 是倒数，脚本位 2 是出牌记录的起点（战吼结算时这张随从已经记在记录里）。
@@ -39,10 +40,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             };
         }
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 6a4d692f0691）。
+        [LeagueCard("VAC_519t3", 107900, Version = "6a4d692f0691")]
         internal static void ConfigureVista(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_START) {
                 SingleTask = new CustomTask(Replay)
             } };

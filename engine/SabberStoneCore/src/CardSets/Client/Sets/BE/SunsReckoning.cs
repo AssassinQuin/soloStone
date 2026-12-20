@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(
                 new DamageTask(1, EntityType.OP_MINIONS, true),
                 new CustomTask((g, c, s, t, stack) => Generic.ShuffleIntoDeck(c, s,

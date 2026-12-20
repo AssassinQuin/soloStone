@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 foreach (var target in c.HandZone.Concat(c.DeckZone).ToArray())
                     if (target.Card.Type == CardType.MINION || target.Card.Type == CardType.SPELL)

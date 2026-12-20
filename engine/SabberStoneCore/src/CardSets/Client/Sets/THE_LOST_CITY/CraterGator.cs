@@ -15,14 +15,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TLC_250", 118247)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) =>
                 Generic.AddEnchantmentBlock(g,Cards.FromId("TLC_250e"),(IPlayable)s,c)) };
         }
         [StandardCard("TLC_250e", 118248)]
         internal static void ConfigureEnchantment(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_START) {
                 TriggerSource = TriggerSource.FRIENDLY, RemoveAfterTriggered = true,
                 SingleTask = RemoveEnchantmentTask.Task

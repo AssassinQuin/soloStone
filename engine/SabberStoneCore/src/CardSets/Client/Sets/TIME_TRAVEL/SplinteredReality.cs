@@ -16,7 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             // Rule: friendly deaths count the frozen death-form Treant tag 2831, including repeat deaths (design R7).
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, TreantDeaths);

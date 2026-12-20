@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 // PlayCard.cs increments after payment; Game.cs clears the tag at turn cleanup.
                 Aura = new AdaptiveCostEffect(p => p.Controller.NumCardsPlayedThisTurn),

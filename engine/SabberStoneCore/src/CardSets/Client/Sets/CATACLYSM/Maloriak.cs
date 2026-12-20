@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.DISCARD) {
                 TriggerSource = TriggerSource.FRIENDLY,
                 Condition = new SelfCondition(p => p is Minion),

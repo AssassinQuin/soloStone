@@ -404,7 +404,6 @@ namespace SabberStoneCore.Model
 			#endregion
 
 			Tags = tagDict;
-			ExcludeFromLegacyRandomPools = this[(GameTag)2936] != 0 || this[(GameTag)4445] != 0;
 			Races = Array.AsReadOnly(DecodeRaces().ToArray());
 			RefTags = refTagDict;
 			// spell damage information add ... 
@@ -785,6 +784,12 @@ namespace SabberStoneCore.Model
 		public CardSet Set => (CardSet)this[GameTag.CARD_SET];
 
 		/// <summary>
+		/// 卡池归属（负责人 2026-12-20 的版本维护）：版本在标准轮换配置 facts/league/sets.json 里就是标准，
+		/// 否则狂野；配置与解析见 <see cref="Loader.StandardSets"/>。由版本派生，卡上没有可写的归属标志。
+		/// </summary>
+		internal Loader.CardPoolMode PoolMode => Loader.StandardSets.PoolMode(this);
+
+		/// <summary>
 		/// Original mana-cost of this card.
 		/// </summary>
 		public int Cost { get; private set; }
@@ -856,7 +861,9 @@ namespace SabberStoneCore.Model
 		public bool Implemented { get; set; }
 
 		// New explicit-deck printings can preserve the accepted legacy random-generation corpus.
-		internal bool ExcludeFromLegacyRandomPools { get; set; }
+		// 上游冻结快照里自带「不进老随机池」的卡（定义行 tag 2936/4445）——只读数据事实，不是可写的归属标志：
+		// 卡文件的归属一律按版本派生（Loader.StandardSets / Card.PoolMode）；老式池的口径在 Cards.InLegacyRandomPools。
+		internal bool ExcludeFromLegacyRandomPools => this[(GameTag)2936] != 0 || this[(GameTag)4445] != 0;
 
 		// 版本指纹：定义来自 facts 里带 fp 的行时，是这张卡在卡表里的版本（tools/league/carddb.py 的 card_version）；自带的卡没有。
 		// 卡文件里 [LeagueCard(Version = "…")] 记的是行为写成时对照的那一版，league-versions 这个 proof 拿两者比。
@@ -1296,7 +1303,7 @@ namespace SabberStoneCore.Model
                     new Tag(GameTag.CARDNAME, "Zombeast"), new Tag(GameTag.CARDTEXT, result.Text) }).ToArray();
                 var beast = new Card("ICC_828t", 46119, raw, new Dictionary<PlayReq,int>(result.PlayRequirements),
                     result.Entourage, result.RefTags.Select(x => new Tag(x.Key,x.Value)).ToArray(), preserveText:true);
-                beast.Power = result.Power; beast.Implemented = true; beast.ExcludeFromLegacyRandomPools = true;
+                beast.Power = result.Power; beast.Implemented = true;
                 beast.Dormant = result.Dormant; // Unpinned (owner ruling 2026-11-18, #181): Creation carries a Dormant part's definition.
                 beast.UseGeneratedTargeting();
                 return beast;

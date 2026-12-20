@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -20,10 +20,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 62583;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 37733b9dc009）。
+        [LeagueCard("BAR_074", 62583, Version = "37733b9dc009")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.DRAW) {
                 TriggerSource = TriggerSource.ENEMY,
                 SingleTask = new CustomTask((g, c, s, t, k) => {
@@ -33,6 +34,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 被发现了！（BAR_074e）：这张牌的费用 +1。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 88ba38a1642e）。
+        [LeagueCard("BAR_074e", 65555, Version = "88ba38a1642e")]
         internal static void ConfigureTax(Card card)
         {
             card.Implemented = true;

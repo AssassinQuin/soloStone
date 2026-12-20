@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using System.Collections.Generic;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -19,10 +19,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 98417;
         internal const int EchoEnchantDbfId = 98418;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 efc15f119b06）。
+        [LeagueCard("JAM_031", 98417, Version = "efc15f119b06")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             card.Power = new Power { PowerTask = ComplexTask.Create(
@@ -37,10 +38,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 98418;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 9c79e3924156）。
+        [LeagueCard("JAM_031e", 98418, Version = "9c79e3924156")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TAKE_DAMAGE) {
                 TriggerSource = TriggerSource.ENCHANTMENT_TARGET,
                 SingleTask = new DestroyTask(EntityType.TARGET) } };

@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_614", DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power {
                 HandEntryTask = new CustomTask((g, c, s, t, stack) => {
                     if (s[GameTag.TAG_SCRIPT_DATA_NUM_1] == 0) Reroll(g, s);

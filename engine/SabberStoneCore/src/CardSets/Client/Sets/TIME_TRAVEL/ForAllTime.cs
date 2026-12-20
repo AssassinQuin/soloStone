@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Export tag marks Overload as a keyword, while the text specifies its amount.
             card.Overload = 2;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {

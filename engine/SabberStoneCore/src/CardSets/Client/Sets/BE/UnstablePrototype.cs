@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Game.ResolveReborns creates the fresh one-Health entity after deathrattle resolution.
             card.Power = new Power { DeathrattleTask = ComplexTask.Create(
                 new IncludeTask(EntityType.HAND),

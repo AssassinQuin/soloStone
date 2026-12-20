@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
@@ -29,10 +29,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         [OfflinePool("VAC_522", 106373)]
         internal static PoolRequirement[] Pools() => new[] { new PoolRequirement("cheap-spell", SpellPool, new[] { "MAGE" }) };
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4462bc3744f1）。
+        [LeagueCard("VAC_522", 106373, Version = "4462bc3744f1")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 LocationActivation = new LocationActivation {
                     Target = LocationTargetKind.None,

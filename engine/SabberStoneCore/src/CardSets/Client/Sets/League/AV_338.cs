@@ -29,7 +29,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             card.Power = new Power {
@@ -45,7 +44,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2), Effects.Health_N(1)) };
         }
 
@@ -55,7 +53,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureLifestealEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[GameTag.TAG_ONE_TURN_EFFECT] = 1;   // 卡表行自带（mechanics 里），这里点亮一次不依赖行
             // 引擎惯例（WW_815e 的注）：TAG_ONE_TURN_EFFECT 之外再挂自己的回合结束触发兜底，保证附魔
             // 在回合结束撤掉（只撤施法者自己的回合结束——「直到回合结束」是施法者的回合）。

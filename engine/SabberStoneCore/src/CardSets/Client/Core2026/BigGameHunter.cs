@@ -8,7 +8,6 @@ namespace SabberStoneCore.CardSets.Client.Core2026
         internal static void Configure(Card card)
         {
             // Battlecry is unchanged; client tags supply current stats and Tradeable.
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

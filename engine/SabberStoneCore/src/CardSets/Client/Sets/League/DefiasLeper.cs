@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using System.Collections.Generic;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -15,10 +15,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 65677;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 d4455f5a726f）。
+        [LeagueCard("DED_513", 65677, Version = "d4455f5a726f")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
             {
                 if (!c.HandZone.Any(p => LeagueSpellSchool.IsShadow(p))) return;

@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.PoweredUpWhen(CanFundDamage);
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_IF_AVAILABLE, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             card.TargetingAvailabilityPredicate = (c, _) => c.ChooseBoth && HasDamageBranch(c);
@@ -29,7 +28,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureAnts(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_NUM_MINION_SLOTS, 1 } });
             card.Power = new Power { PowerTask = new SummonTask("EDR_813at", 2) };
         }
@@ -37,7 +35,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureDamage(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             card.PlayAvailabilityPredicate = (c, _) => c.Game.EnableCorpses && CorpseRules.Available(c) >= 2;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
@@ -48,7 +45,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureToken(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
         }
     }

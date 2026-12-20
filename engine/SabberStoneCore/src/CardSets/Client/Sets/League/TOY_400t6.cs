@@ -47,7 +47,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask(Metamorphose) };
         }
 
@@ -57,7 +56,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureBlast(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[UsesLeft] = 2;
             // 邪能冲击要目标（敌方角色）：生成的 overlay 行不带需求标签，这里声明，Options 才会逐目标列任务。
             card.SetPlayRequirements(new Dictionary<PlayReq, int>
@@ -72,7 +70,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureBlastLast(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[UsesLeft] = 1;
             card.SetPlayRequirements(new Dictionary<PlayReq, int>
             {

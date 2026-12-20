@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                 var right = c.HandZone.LastOrDefault();
                 if (right != null) new ApplyEffectTask(EntityType.TARGET, Effects.ReduceCost(2)).Process(g, c, s, right, stack);

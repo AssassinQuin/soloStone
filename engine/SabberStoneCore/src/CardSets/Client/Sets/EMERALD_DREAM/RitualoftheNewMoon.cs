@@ -11,7 +11,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 114300;
         internal static void Configure(Card card)
         {
-            card.ExcludeFromLegacyRandomPools = true;
             card.HandProgress = new HandProgressDefinition("EDR_461t", 3, HandProgressMode.OwnerSpells);
             ConfigureSummons(card, EmeraldDreamPools.ThreeCostMinion());
         }

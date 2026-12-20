@@ -11,7 +11,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
             card.Implemented = true;
             card.Power = new Power();
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

@@ -17,7 +17,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 if (c.AppliedEnchantments?.Any(e => e.Card.Id == "TIME_618e") == true) return;
                 Enchantment.GetInstance(c, (IPlayable)s, c, Cards.FromId("TIME_618e"));
@@ -32,21 +31,18 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureGrant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
         }
         [StandardCard("TIME_618t", 123094)]
         internal static void ConfigureToken(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
         }
         [StandardCard("TIME_618e2", 121002)]
         internal static void ConfigureResurrection(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
         }
     }

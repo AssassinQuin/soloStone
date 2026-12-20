@@ -16,7 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static void ConfigureStage(Card card, int stage, string next)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { LocationActivation = new LocationActivation {
                 Target = LocationTargetKind.Minion,
                 Task = EffectContext.Task(context => {
@@ -31,13 +30,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2), Effects.Health_N(1)) };
         }
         internal static void ConfigureDeathrattle(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new DamageTask(2, EntityType.OP_HERO) };
         }
     }

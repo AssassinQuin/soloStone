@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.PoweredUpWhen(EmeraldDreamConditions.HoldingExpensiveSpell);
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_IF_AVAILABLE, 0 } });
             card.TargetingAvailabilityPredicate = (c, definition) => EmeraldDreamConditions.HoldingExpensiveSpell(c);

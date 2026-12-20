@@ -26,7 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             card.PoweredUpWhen(PlayedAnotherCopy);
             // Rule: R1 counts earlier committed own hand-plays, even countered; automatic/repeated casts do not add plays.

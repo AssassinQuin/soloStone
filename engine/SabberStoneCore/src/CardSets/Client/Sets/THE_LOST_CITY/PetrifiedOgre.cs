@@ -16,7 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Dormant = new DormantDefinition(null, "TLC_253e", "TLC_253e1");
             card.Power = new Power();
         }

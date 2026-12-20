@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 int repeats = KindredRules.BeginMatchedClause((IPlayable)s);
                 for (int i = 0; i < (repeats > 0 ? repeats : 1); i++)

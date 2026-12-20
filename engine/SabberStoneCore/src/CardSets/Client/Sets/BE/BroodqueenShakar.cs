@@ -27,7 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, Left);
             card.PoweredUpWhen(IsReady);
             card.Power = new Power { PowerTask = EffectContext.Task(ctx =>

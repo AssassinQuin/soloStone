@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 if (OutcastRules.PlayedFromEdge((IPlayable)s))
                     Generic.AddEnchantmentBlock(g, Cards.FromId("BE_784e"), (IPlayable)s, c.Hero);
@@ -25,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_784e", 132912)]
         internal static void ConfigureImmunity(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power {
                 Aura = new Aura(AuraType.ATTACHED, new Effect(GameTag.IMMUNE, EffectOperator.ADD, 1)),
                 Trigger = new Trigger(TriggerType.TURN_START) {

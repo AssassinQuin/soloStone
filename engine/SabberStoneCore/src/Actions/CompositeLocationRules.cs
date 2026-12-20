@@ -60,7 +60,7 @@ namespace SabberStoneCore.Actions
 
         public static void ConfigureBase(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+            card.Implemented = true; Cards.DeclareLegacyPoolExclusion(card);
             card.Power = new Power {
                 LocationActivation = new LocationActivation {
                     TargetCondition = FriendlyTarget,

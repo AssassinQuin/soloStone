@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Aura = new MultiAura(
                 // Left- and right-most skip Untouchable minions, as Flash Flood and Diabolus Rex do (owner ruling 2026-11-18; no retail source found).
                 new Aura(AuraType.BOARD, new Effect(GameTag.RUSH, EffectOperator.SET, 1)) {

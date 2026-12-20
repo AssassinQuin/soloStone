@@ -23,7 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             FamilyRules.Declare(card, CardFamily.Protoss);
             card.Power = new Power { PowerTask = new AddEnchantmentTask(Enchant, EntityType.CONTROLLER) };
         }
@@ -33,7 +32,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[GameTag.TAG_ONE_TURN_EFFECT] = 1;
             card.Power = new Power {
                 Aura = FamilyRules.CostLess(CardFamily.Protoss, 2, null, AuraType.HAND),

@@ -11,7 +11,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 new AddEnchantmentTask("BE_855e", EntityType.HERO, useScriptTag: true).Process(g, c, s, null,
                     new TaskStack { Number = ((Minion)s).AttackDamage });

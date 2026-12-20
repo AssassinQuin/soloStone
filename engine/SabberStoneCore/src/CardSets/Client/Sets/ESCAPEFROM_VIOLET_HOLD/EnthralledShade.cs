@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_434",126127)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((g,c,s,t,stack) => {
                 foreach (var held in c.HandZone.Where(PayloadRules.CopiedFromOpponent).ToArray())
                     CostRules.AddModifier((Playable)held, EffectOperator.SUB, 1);

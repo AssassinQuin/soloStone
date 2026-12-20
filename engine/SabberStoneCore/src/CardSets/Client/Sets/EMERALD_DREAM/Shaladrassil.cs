@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_846",115090)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.PoweredUpWhen(CostRules.QualifiedHeldDreams);
             var dreams = new[]{"DREAM_01","DREAM_02","DREAM_03","DREAM_04","DREAM_05"}
                 .Select(SabberStoneCore.Loader.ClientOverlay.Snapshot).ToArray();

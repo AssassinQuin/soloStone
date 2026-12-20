@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = SabberStoneCore.Actions.KindredRules.Clause(new AddEnchantmentTask("TLC_903e", EntityType.HERO)) };
         }
 

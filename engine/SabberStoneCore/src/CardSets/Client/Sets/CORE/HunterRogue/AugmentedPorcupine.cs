@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                 int missiles = ((Minion)s).AttackDamage;
                 var missile = ComplexTask.DamageRandomTargets(1, EntityType.ENEMIES, 1);

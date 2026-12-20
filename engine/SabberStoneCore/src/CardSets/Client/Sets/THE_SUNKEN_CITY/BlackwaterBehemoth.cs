@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_216", 72488)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             ColossalRules.DeclareLayout(card, new[] { 1 }, "TSC_216t");
             card.Power = new Power();
         }
@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_216t", 72489)]
         internal static void Token(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) {
                 SingleTask = new CustomTask((g,c,s,t,k) => {
                     var body = c.BoardZone.Interactable.Where(m => m.Card.Id == "TSC_216" && !m.IsDead).OrderBy(m => m.OrderOfPlay).FirstOrDefault();

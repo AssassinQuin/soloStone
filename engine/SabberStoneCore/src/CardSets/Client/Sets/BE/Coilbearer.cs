@@ -16,7 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/BE_150/v1",
                 new DiscoverThenContinueTask(B14K3BEPools.Spell(), recipeDbfId: DbfId),
                 new CustomTask((g, c, s, t, stack) => {

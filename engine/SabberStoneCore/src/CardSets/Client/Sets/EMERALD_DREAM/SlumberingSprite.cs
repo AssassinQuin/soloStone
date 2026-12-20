@@ -9,7 +9,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Starts Dormant is printed separately from the runtime DORMANT tag.
             card.Tags.Remove(GameTag.DORMANT);
             card.Tags[(GameTag)1652] = 1;

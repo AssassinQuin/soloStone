@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 ArrivalRules.Resolve(g, c, (IPlayable)s, CardType.MINION, 5, "BE_EVENT_100e");
             }) };
@@ -22,7 +21,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureWatch(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
         }
     }

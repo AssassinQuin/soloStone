@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_660", 74894)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             ColossalRules.DeclareLayout(card, new[] { 1 }, "TSC_660t");
             var steps = new List<ISimpleTask> { new CustomTask((g,c,s,t,k) => {
                 k.Number = ColossalRules.AppendagesOf((Minion)s).FirstOrDefault(m => m.Card.Id == "TSC_660t")?.Id ?? 0;
@@ -39,7 +39,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_660t", 74895)]
         internal static void Token(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((g,c,s,t,k) => {
                 foreach (var crew in PayloadRules.Entries(s, Crew)) {
                     var pirate = (Playable)Entity.FromCard(c, crew.Card, new EntityData { [GameTag.CREATOR] = s.Id, [GameTag.DISPLAYED_CREATOR] = s.Id });
@@ -52,14 +52,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_660e", 76901)]
         internal static void Fee(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(new Effect(GameTag.COST, EffectOperator.SET, 1)) };
         }
 
         [StandardCard("TSC_660e2", 79606)]
         internal static void Annotation(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power();
         }
         internal const int Crew = 74894;

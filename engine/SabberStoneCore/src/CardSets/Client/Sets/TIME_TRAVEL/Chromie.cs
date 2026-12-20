@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_103",DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1,Count);
             card.BoardHistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1,Count);
             card.Power = new Power { DeathrattleTask = new CustomTask((g,c,s,t,stack) => {

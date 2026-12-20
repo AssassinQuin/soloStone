@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Conditions;
@@ -34,10 +34,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static readonly SelfCondition ExpireAtMyNextTurnEnd = new SelfCondition(me =>
             me.Controller == me.Game.CurrentPlayer && me[CastTurn] != me.Game.Turn);
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b2b0b2e78b0a）。
+        [LeagueCard("VAC_524", 106375, Version = "b2b0b2e78b0a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = StateTaskList.Chain(
                 new AddEnchantmentTask("VAC_524e", EntityType.CONTROLLER),
                 new AddEnchantmentTask("VAC_524e2", EntityType.OP_CONTROLLER),
@@ -53,6 +54,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                         enchantment[CastTurn] = g.Turn;
         }
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 a40390302d8e）。
+        [LeagueCard("VAC_524e", 106376, Version = "a40390302d8e")]
         internal static void ConfigureHandEnchantment(Card card)
         {
             card.Implemented = true;
@@ -62,6 +65,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             } };
         }
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 a40390302d8e）。
+        [LeagueCard("VAC_524e2", 109149, Version = "a40390302d8e")]
         internal static void ConfigureOpponentHandEnchantment(Card card)
         {
             card.Implemented = true;

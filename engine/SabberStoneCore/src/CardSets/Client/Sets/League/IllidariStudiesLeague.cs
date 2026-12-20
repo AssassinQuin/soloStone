@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -23,10 +23,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>发现选择的挂起配方键，模块名带版本（与核心版分开）。</summary>
         private const string RecipeKey = "league/yop-001/v1";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5245bba1de1a）。
+        [LeagueCard("YOP_001", 61939, Version = "5245bba1de1a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask(RecipeKey,
                 // 流放牌池按核心版的配方号声明（OfflinePoolDeclaration "CORE_YOP_001"），照用它。
                 new DiscoverThenContinueTask(CoreCostPools.Outcast(), recipeDbfId: IllidariStudies.DbfId),

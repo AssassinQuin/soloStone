@@ -11,7 +11,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask("BE_042e", EntityType.HERO) };
         }
         internal static void ConfigureBuff(Card card)

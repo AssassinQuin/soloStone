@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 120784;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/TIME_041/v1",
                 new DiscoverThenContinueTask(DiscoverEntitySource.EnemyHandGuess, fallback: TimeTravelPools.GuessFallback(), recipeDbfId: DbfId),
                 new CustomTask((g, c, s, t, stack) => {

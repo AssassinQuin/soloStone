@@ -1,4 +1,4 @@
-using SabberStoneCore.Enums;
+﻿using SabberStoneCore.Enums;
 using System.Linq;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Actions;
@@ -21,13 +21,16 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int CoreDbfId = 110085;
 
         // 挂起配方键一张卡一个（同一配方登记两次整张卡表起不来），行为一样。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 be3a30349a17）。
+        [LeagueCard("GIFT_06", 103659, Version = "be3a30349a17")]
         internal static void Configure(Card card) => Configure(card, "league/gift-06/v1");
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 be3a30349a17）。
+        [LeagueCard("CORE_GIFT_06", 110085, Version = "be3a30349a17")]
         internal static void ConfigureCore(Card card) => Configure(card, "league/core-gift-06/v1");
 
         private static void Configure(Card card, string recipeKey)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 核心版在联赛定义里降为不可收集：两张是同一张卡的两个版本（引擎按英文名+类型算同一身份），
             // 都实现后随机池会加进两个同身份的成员，league-pool 的检查过不去；池里留本体 GIFT_06 一个成员，
             // 核心版的牌表照常用（行为一样，入牌表不受可收集标记影响）。

@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Conditions;
@@ -27,10 +27,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int EnchantDbfId = 90960;
         internal const string EnchantmentId = "ETC_335e";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 f694da9795f9）。
+        [LeagueCard("ETC_335", 90959, Version = "f694da9795f9")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((g, c, s, t, stack) => {
                     if (c.AppliedEnchantments?.Any(e => e.Card.Id == EnchantmentId) == true) return;
@@ -42,7 +43,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchantment(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Aura = new SwitchingAura(AuraType.HAND, SelfCondition.SpellsPlayedThisTurn(0), TriggerType.CAST_SPELL,
                         Effects.ReduceCost(2)) { Condition = SelfCondition.IsSpell },

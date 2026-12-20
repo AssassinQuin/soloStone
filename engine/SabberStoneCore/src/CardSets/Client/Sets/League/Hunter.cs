@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Actions;
@@ -36,10 +36,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int EnchantDbfId = 114951;    // VAC_408e
         private const string EnchantId = "VAC_408e";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 180fa5a3c468）。
+        [LeagueCard("VAC_408", 106574, Version = "180fa5a3c468")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 卡面说「发现」：现有实体选择按发现记（LeagueChoices.DiscoverPick），答完发
             // 「在你发现一张牌后」（league-discover-event 的扫描核对）。
             LeagueChoices.AnswerBy(card, Resolve);
@@ -66,6 +67,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // VAC_408e：+2/+1。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1854e9a53de5）。
+        [LeagueCard("VAC_408e", 114951, Version = "1854e9a53de5")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
@@ -91,10 +94,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static readonly SelfCondition BattlecryMinionCard =
             new SelfCondition(p => p.Card.Type == CardType.MINION && p.Card[GameTag.BATTLECRY] == 1);
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5790dea253e4）。
+        [LeagueCard("VAC_409", 106576, Version = "5790dea253e4")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { LocationActivation = new LocationActivation {
                 Target = LocationTargetKind.None,
                 Task = new CustomTask((game, controller, source, target, stack) =>
@@ -104,6 +108,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // VAC_409e：手牌里的战吼随从牌 -1 费；自己打出战吼随从后撤掉并把地标重新开启。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c8b8c465dfdf）。
+        [LeagueCard("VAC_409e", 114950, Version = "c8b8c465dfdf")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
@@ -136,10 +142,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int EnchantDbfId = 63692;     // WC_007e
         private const string EnchantId = "WC_007e";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 ea829a011c57）。
+        [LeagueCard("WC_007", 63334, Version = "ea829a011c57")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 },
                 { PlayReq.REQ_FRIENDLY_TARGET, 0 }, { PlayReq.REQ_TARGET_WITH_RACE, (int)Race.BEAST } });
@@ -147,6 +154,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // WC_007e：剧毒。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 761e3bf05162）。
+        [LeagueCard("WC_007e", 63692, Version = "761e3bf05162")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
@@ -170,7 +179,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
             card.Power = new Power { PowerTask = EffectContext.Task(ctx => {
                 if (ctx.TargetId is int target) ctx.Damage(target, 1, spellDamage: true);
@@ -194,10 +202,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int EnchantDbfId = 84401;     // RLK_828e
         private const string EnchantId = "RLK_828e";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 52193da1590d）。
+        [LeagueCard("RLK_828", 84400, Version = "52193da1590d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
                 TriggerSource = TriggerSource.HERO,
                 SingleTask = new CustomTask((game, controller, source, target, stack) => {
@@ -210,6 +219,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // RLK_828e：+1/+1。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 168d8728063d）。
+        [LeagueCard("RLK_828e", 84401, Version = "168d8728063d")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
@@ -229,10 +240,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 65044;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4570de7f691a）。
+        [LeagueCard("SW_460", 65044, Version = "4570de7f691a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }, { PlayReq.REQ_ENEMY_TARGET, 0 } });
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
@@ -263,10 +275,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int EnchantDbfId = 97048;     // TTN_078e
         private const string EnchantId = "TTN_078e";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 ea9f726c0a42）。
+        [LeagueCard("TTN_078", 97047, Version = "ea9f726c0a42")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_SUMMON) {
                 TriggerSource = TriggerSource.FRIENDLY,
                 // 触发器的 Condition 拿到的是事件源（被召唤的随从），持有者自己的判断走 OwnerCondition。
@@ -282,6 +295,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // TTN_078e：+1 攻击力。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 16ac3a763e7a）。
+        [LeagueCard("TTN_078e", 97048, Version = "16ac3a763e7a")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
@@ -301,10 +316,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int TokenDbfId = 97097;       // TTN_081t
         private const string TokenId = "TTN_081t";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b1b78a3f7921）。
+        [LeagueCard("TTN_081", 97096, Version = "b1b78a3f7921")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 for (int i = 0; i < 3 && !controller.HandZone.IsFull; i++)
                     Generic.AddHandPhase(controller, Entity.FromCard(controller, Cards.FromId(TokenId)));
@@ -312,6 +328,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // TTN_081t：4/1 费用 1 的冰虫，白板（数值来自定义）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 f084f9abf925）。
+        [LeagueCard("TTN_081t", 97097, Version = "f084f9abf925")]
         internal static void ConfigureToken(Card card) => card.Implemented = true;
     }
 
@@ -327,10 +345,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int TokenDbfId = 100185;      // WW_806t
         private const string TokenId = "WW_806t";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 9e009f29ff1b）。
+        [LeagueCard("WW_806", 100171, Version = "9e009f29ff1b")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 for (int i = 0; i < 2 && !controller.BoardZone.IsFull; i++)
                 {
@@ -341,6 +360,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // WW_806t：1/1 潜行的蛇，白板（潜行来自定义）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 a6769e3ca08e）。
+        [LeagueCard("WW_806t", 100185, Version = "a6769e3ca08e")]
         internal static void ConfigureToken(Card card) => card.Implemented = true;
     }
 
@@ -358,10 +379,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int EnchantDbfId = 103446;    // WW_815e
         private const string EnchantId = "WW_815e";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 d8bbdad06d4c）。
+        [LeagueCard("WW_815", 100180, Version = "d8bbdad06d4c")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 if (!(source is Minion body)) return;
                 if (controller.DeckZone.GroupBy(p => p.Card.Id).Any(group => group.Count() > 1)) return;
@@ -379,6 +401,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // WW_815e：本回合免疫。卡表带 TAG_ONE_TURN_EFFECT，这里再挂一个自己的回合结束触发兜底
         // （写法同冻感舞步），保证附魔在回合结束撤掉。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 997a94ef8a66）。
+        [LeagueCard("WW_815e", 103446, Version = "997a94ef8a66")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
@@ -399,16 +423,20 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 62698;            // CS3_015
         internal const int LegDbfId = 113351;        // LEG_CS3_015
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c266af0d05b4）。
+        [LeagueCard("CS3_015", 62698, Version = "c266af0d05b4")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 卡面说「发现」：现有实体选择按发现记（LeagueChoices.DiscoverPick），答完发
             // 「在你发现一张牌后」（league-discover-event 的扫描核对）。
             LeagueChoices.AnswerBy(card, Resolve);
             LeagueChoices.DiscoverPick(card);
             card.Power = new Power { PowerTask = StateTaskList.Chain(OpenChoice, LeagueChoices.Deliver) };
         }
+        // LEG_CS3_015 与上一张卡共用行为：转发包装，指纹钉 c266af0d05b4。
+        [LeagueCard("LEG_CS3_015", 113351, Version = "c266af0d05b4")]
+        internal static void Configure_LEGCS3015(Card card) => Configure(card);
 
         // 牌库里每张不同的野兽牌出一个选项；没有野兽就没有选择、什么也不发生。
         private static readonly ISimpleTask OpenChoice = new CustomTask((g, c, s, t, k) =>
@@ -441,10 +469,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int WildbowDbfId = 78502;     // REV_360t4
         internal static readonly string[] WildseedIds = { "REV_360t", "REV_360t1", "REV_360t2" };
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 0956e0b8ab9a）。
+        [LeagueCard("REV_360", 78412, Version = "0956e0b8ab9a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 string cardId = WildseedIds[game.Random.Next(WildseedIds.Length)];
                 if (!controller.BoardZone.IsFull)
@@ -454,32 +483,40 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 }
             }) };
         }
+        // CORE_REV_360 与上一张卡共用行为：转发包装，指纹钉 0956e0b8ab9a。
+        [LeagueCard("CORE_REV_360", 118095, Version = "0956e0b8ab9a")]
+        internal static void Configure_COREREV360(Card card) => Configure(card);
 
         // REV_360t 狐狸灵种：休眠 1 回合，突袭（来自定义）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 55c231a78bf6）。
+        [LeagueCard("REV_360t", 78406, Version = "55c231a78bf6")]
         internal static void ConfigureFox(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Dormant = new DormantDefinition(1, null);
         }
 
         // REV_360t1 熊灵种：休眠 2 回合，嘲讽（来自定义）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 59d5df2ee6b5）。
+        [LeagueCard("REV_360t1", 78408, Version = "59d5df2ee6b5")]
         internal static void ConfigureBear(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Dormant = new DormantDefinition(2, null);
         }
 
         // REV_360t2 鹿灵种：休眠 3 回合；唤醒时装备一把 4/2 的鹿角灵弓（REV_360t4）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5379a980d895）。
+        [LeagueCard("REV_360t2", 78410, Version = "5379a980d895")]
         internal static void ConfigureStag(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Dormant = new DormantDefinition(3, null, onAwaken: new WeaponTask("REV_360t4"));
         }
 
         // REV_360t4 鹿点巨弓：4/2 武器，白板（数值来自定义）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 8e3e4990410e）。
+        [LeagueCard("REV_360t4", 78502, Version = "8e3e4990410e")]
         internal static void ConfigureWildbow(Card card) => card.Implemented = true;
     }
 
@@ -495,10 +532,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 78416;            // REV_361
         internal const int CoreDbfId = 118096;       // CORE_REV_361
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 bb82c87e4b22）。
+        [LeagueCard("REV_361", 78416, Version = "bb82c87e4b22")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 int first = game.Random.Next(SpiritPoacher.WildseedIds.Length);
                 int second = (first + 1 + game.Random.Next(SpiritPoacher.WildseedIds.Length - 1))
@@ -514,6 +552,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     DormantRules.Accelerate(seed, 1);
             }) };
         }
+        // CORE_REV_361 与上一张卡共用行为：转发包装，指纹钉 bb82c87e4b22。
+        [LeagueCard("CORE_REV_361", 118096, Version = "bb82c87e4b22")]
+        internal static void Configure_COREREV361(Card card) => Configure(card);
     }
 
     // ------------------------------------------------------------------ MIS_105 折价篓
@@ -528,10 +569,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 105564;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4de8ccc1466b）。
+        [LeagueCard("MIS_105", 105564, Version = "4de8ccc1466b")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
                 // 触发器的 Condition 拿到的是事件源（对手打出的那张牌）。
                 Condition = new SelfCondition(played => played.Card.Type == CardType.MINION ||
@@ -571,10 +613,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const string EnchantId = "TOY_353e";
         internal static readonly string[] CompanionIds = { "NEW1_032", "NEW1_033", "NEW1_034" };
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4ea003ee27cf）。
+        [LeagueCard("TOY_353", 103153, Version = "4ea003ee27cf")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var creator = (IPlayable)source;
                 var enchant = Cards.FromId(EnchantId);
@@ -590,6 +633,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // TOY_353e：费用减少（1）点。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 d734bd3c52f2）。
+        [LeagueCard("TOY_353e", 103651, Version = "d734bd3c52f2")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
@@ -612,15 +657,18 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int BeeDbfId = 87277;         // NX2_013t
         internal const int BigBeeDbfId = 87911;      // NX2_013t3
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b078ba92c774）。
+        [LeagueCard("NX2_013", 86567, Version = "b078ba92c774")]
         internal static void Configure(Card card) => ConfigureSecret(card, "NX2_013t");
 
         // NX2_013t2 强化版：同一段行为，蜂是 2/2 的 NX2_013t3。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 51a9363e330e）。
+        [LeagueCard("NX2_013t2", 87910, Version = "51a9363e330e")]
         internal static void ConfigureImproved(Card card) => ConfigureSecret(card, "NX2_013t3");
 
         private static void ConfigureSecret(Card card, string beeId)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION) {
                 SingleTask = ComplexTask.Create(
                     new ConditionTask(EntityType.EVENT_SOURCE, SelfCondition.IsStillInPlay),
@@ -647,7 +695,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         });
 
         // NX2_013t：1/1 尸蜂，白板。NX2_013t3：2/2 尸蜂，白板。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 2ffda6ca639e）。
+        [LeagueCard("NX2_013t", 87277, Version = "2ffda6ca639e")]
         internal static void ConfigureBee(Card card) => card.Implemented = true;
+        // NX2_013t3 与上一张卡共用行为：转发包装，指纹钉 a26538be389e。
+        [LeagueCard("NX2_013t3", 87911, Version = "a26538be389e")]
+        internal static void Configure_NX2013t3(Card card) => ConfigureBee(card);
     }
 
     // ------------------------------------------------------------------ BT_214 兽王莱欧洛克斯
@@ -660,10 +713,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 56758;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 a7da28bde426）。
+        [LeagueCard("BT_214", 56758, Version = "a7da28bde426")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var beasts = controller.HandZone.Where(p => p.Card.IsRace(Race.BEAST)).ToList();
                 for (int i = 0; i < 3 && beasts.Count > 0 && !controller.BoardZone.IsFull; i++)
@@ -700,10 +754,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             new Effect(GameTag.RUSH, EffectOperator.SET, 1).ApplyTo(minions[game.Random.Next(minions.Length)]);
         });
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 f7bfb03e3859）。
+        [LeagueCard("CORE_DED_009", 102192, Version = "f7bfb03e3859")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
@@ -725,10 +780,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 118098;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 395763c25f09）。
+        [LeagueCard("CORE_REV_363", 118098, Version = "395763c25f09")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 foreach (string cardId in SpiritPoacher.WildseedIds)
                 {
@@ -750,10 +806,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 97363;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5c5d47e7da10）。
+        [LeagueCard("ETC_208", 97363, Version = "5c5d47e7da10")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var dead = controller.GraveyardZone.Where(p => p is Minion && p.Card.IsRace(Race.BEAST)
                     && p.Card.Cost >= 5).ToArray();
@@ -777,10 +834,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 86570;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 a279c705a2f7）。
+        [LeagueCard("NX2_014", 86570, Version = "a279c705a2f7")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 var spells = controller.DeckZone.Where(p => p.Card.Type == CardType.SPELL && p.Card.Cost == 1).ToArray();
                 if (spells.Length > 0)

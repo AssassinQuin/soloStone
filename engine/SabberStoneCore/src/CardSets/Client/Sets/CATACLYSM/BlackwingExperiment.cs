@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[DeathContextRules.CaptureDeath] = 1;
             card.Power = new Power { DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                 var spell = Entity.FromCard(c, Cards.FromId("CATA_464t"), new EntityData {
@@ -25,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_464t", 122754)]
         internal static void Breath(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 if (t is ICharacter victim) Generic.DamageCharFunc((IPlayable)s, victim, s[GameTag.TAG_SCRIPT_DATA_NUM_1], true);
             }) };

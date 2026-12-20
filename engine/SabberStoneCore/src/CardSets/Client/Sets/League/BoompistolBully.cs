@@ -1,4 +1,4 @@
-using SabberStoneCore.Auras;
+﻿using SabberStoneCore.Auras;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -24,10 +24,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>记在对手身上的回合号：卡牌私有的标签。</summary>
         private const GameTag NextEnemyTurn = (GameTag)32610;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4bce98bf0c1d）。
+        [LeagueCard("YOD_033", 56131, Version = "4bce98bf0c1d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((g, c, s, t, k) => c.Opponent[NextEnemyTurn] = g.Turn + 1),
                 Aura = new Aura(AuraType.OP_HAND, Effects.AddCost(5)) {

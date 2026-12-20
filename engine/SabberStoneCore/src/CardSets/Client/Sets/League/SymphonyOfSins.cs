@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
@@ -28,10 +28,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static readonly string[] Movements = {
             "ETC_085t", "ETC_085t2", "ETC_085t3", "ETC_085t4", "ETC_085t6", "ETC_085t7", "ETC_085t8" };
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4dae0ccc45d9）。
+        [LeagueCard("ETC_085", 91001, Version = "4dae0ccc45d9")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask(RecipeKey,
                 // 卡面说「发现」：按发现记挪到 DiscoverThenContinueTask 的准备步骤里（league-discover-event 的
                 // 扫描靠 OfferPreparations 表核对，图里看不见 Offers 自己做的标记）。
@@ -62,10 +63,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 91963;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 23a6a1de120a）。
+        [LeagueCard("ETC_085t", 91963, Version = "23a6a1de120a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) =>
                 LeagueDeckTop.DestroyTopOfDeck(c.Opponent, 6)) };
         }
@@ -79,10 +81,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 91964;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 7604cc0ddf22）。
+        [LeagueCard("ETC_085t2", 91964, Version = "7604cc0ddf22")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) =>
             {
                 var minions = c.DeckZone.Where(p => p.Card.Type == CardType.MINION).ToArray();
@@ -100,10 +103,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 91965;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5c93ebbe2278）。
+        [LeagueCard("ETC_085t3", 91965, Version = "5c93ebbe2278")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DamageTask(6, EntityType.ALL, true) };
         }
     }
@@ -117,10 +121,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 94743;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5454c348f87d）。
+        [LeagueCard("ETC_085t4", 94743, Version = "5454c348f87d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) =>
             {
                 var minions = c.HandZone.Where(p => p.Card.Type == CardType.MINION)
@@ -137,10 +142,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 92042;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 ca98431ceea2）。
+        [LeagueCard("ETC_085t6", 92042, Version = "ca98431ceea2")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DamageTask(6, EntityType.OP_HERO, true) };
         }
     }
@@ -150,10 +156,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 94744;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 226c36ee67f1）。
+        [LeagueCard("ETC_085t7", 94744, Version = "226c36ee67f1")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DrawTask(6) };
         }
     }
@@ -163,10 +170,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 94745;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5b63f626d220）。
+        [LeagueCard("ETC_085t8", 94745, Version = "5b63f626d220")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new SummonTask("ETC_t8t") };
         }
     }
@@ -176,10 +184,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 91002;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5680a059be09）。
+        [LeagueCard("ETC_085e", 91002, Version = "5680a059be09")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.ReduceCost(6)) };
         }
     }
@@ -189,10 +198,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 94382;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 8c6011359e2d）。
+        [LeagueCard("ETC_085e2", 94382, Version = "8c6011359e2d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(6)) };
         }
     }
@@ -202,10 +212,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 94746;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c68351c31d51）。
+        [LeagueCard("ETC_t8t", 94746, Version = "c68351c31d51")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

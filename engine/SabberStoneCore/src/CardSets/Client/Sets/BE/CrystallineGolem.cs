@@ -10,7 +10,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Game.ResolveReborns restores a fresh one-Health copy after deathrattles.
             card.Power = new Power { DeathrattleTask = new HealTask(3, EntityType.HERO) };
         }

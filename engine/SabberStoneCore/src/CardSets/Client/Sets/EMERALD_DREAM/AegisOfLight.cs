@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_264", 116675)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = EffectContext.Task(ctx => {
                 var chosen = ctx.PickRandomCard(Pool(), recipeDbfId: 116675);
                 int summoned = chosen == null ? 0 : ctx.Summon(chosen.Id);

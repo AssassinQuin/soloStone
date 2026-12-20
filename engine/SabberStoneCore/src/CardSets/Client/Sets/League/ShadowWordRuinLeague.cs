@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Model;
@@ -15,10 +15,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 60070;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 f637cfc9d4aa）。
+        [LeagueCard("EX1_197", 60070, Version = "f637cfc9d4aa")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(new IncludeTask(EntityType.ALLMINIONS),
                 new FilterStackTask(new SelfCondition(p => ((Minion)p).AttackDamage >= 5)), new DestroyTask(EntityType.STACK)) };
         }

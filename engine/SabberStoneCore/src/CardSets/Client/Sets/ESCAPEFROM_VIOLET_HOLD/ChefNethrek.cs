@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_860",126045)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;card.Power=new Power();
+ card.Implemented=true;card.Power=new Power();
             StartOfGameRules.Declare(card,s=>{
                 var owner=s.Controller;
                 if(owner.AppliedEnchantments?.Any(e=>e.Card.Id=="JAIL_860e")==true) return;
@@ -26,7 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_860e",126046)]
         internal static void Timer(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { Trigger=new Trigger(TriggerType.TURN_END) {
                 SingleTask=new CustomTask((g,c,s,t,stack)=>{
                     if(!TurnQueueRules.Tick(s,atEnd:true)) return;

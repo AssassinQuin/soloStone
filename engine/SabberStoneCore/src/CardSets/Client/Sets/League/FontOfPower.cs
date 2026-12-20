@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Actions;
@@ -26,10 +26,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static readonly OfflinePoolFilter MageMinionPool =
             new OfflinePoolFilter(classMode: PoolClassMode.Exact, exactClass: CardClass.MAGE, type: CardType.MINION);
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 dba77fc799e8）。
+        [LeagueCard("BT_021", 56460, Version = "dba77fc799e8")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = StateTaskList.Suspendable("league/bt-021-font-of-power/v1",
                 // 卡面说「发现」：选择按发现记，答完发「在你发现一张牌后」（league-discover-event 的扫描核对）。
                 new DiscoverThenContinueTask((g, c, s, k) =>

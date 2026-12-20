@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
             // Finish the spell text before death processing (Advanced rulebook, "Playing a spell"):
             // https://hearthstone.wiki.gg/wiki/Advanced_rulebook#Playing_a_spell

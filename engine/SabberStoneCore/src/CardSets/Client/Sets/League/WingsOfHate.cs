@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -20,10 +20,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 71239;
         internal const string FelwingId = "BT_922t";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c61ccc92efd2）。
+        [LeagueCard("ONY_016", 71239, Version = "c61ccc92efd2")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 // 等级 1/2/3 → 两只/三只/四只。
                 int rank = c.BaseMana >= 10 ? 3 : c.BaseMana >= 5 ? 2 : 1;

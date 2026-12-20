@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new MultiTrigger(Grow(TriggerActivation.PLAY), Grow(TriggerActivation.HAND), Grow(TriggerActivation.DECK)) };
         }
 

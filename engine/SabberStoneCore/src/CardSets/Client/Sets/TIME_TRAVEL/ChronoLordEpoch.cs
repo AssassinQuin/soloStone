@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             // Rule: destroy live incarnations from opponent's last begun turn's plays, on either side; new bodies do not inherit plays (design R3).
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {

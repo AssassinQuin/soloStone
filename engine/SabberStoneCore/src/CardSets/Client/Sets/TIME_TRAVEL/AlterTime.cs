@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_857",119633)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             var discover=new DiscoverThenContinueTask((g,c,s,stack)=>TimeTravelPastPools.Offers(g,c,s,"TIME_857","arcane"), DiscoverRealRules.PrepareDiscover);
             var collect=new CustomTask((g,c,s,t,stack)=> {
                 foreach(var chosen in stack.Playables) {

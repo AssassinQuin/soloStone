@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             // Rule: latest successful entry this global turn qualifies; steal left-to-right, burning overflow via normal hand admission (history-facts R8).
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) {

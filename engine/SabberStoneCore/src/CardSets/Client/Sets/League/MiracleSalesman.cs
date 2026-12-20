@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
@@ -18,21 +18,23 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 100101;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 525660caabd6）。
+        [LeagueCard("WW_331", 100101, Version = "525660caabd6")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new AddCardTo("WW_331t", EntityType.HAND) };
         }
 
         private static void Token(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
 
         // 蛇油（WW_331t）：0 费可交易法术，「造成 $0 点伤害」——基础 0 点，法术伤害加成照常往上加
         // （SpellDamageRules.Amount 读的是施法者的法术伤害）。需要目标。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 cb1c0348de51）。
+        [LeagueCard("WW_331t", 100102, Version = "cb1c0348de51")]
         internal static void ConfigureSnakeOil(Card card)
         {
             Token(card);

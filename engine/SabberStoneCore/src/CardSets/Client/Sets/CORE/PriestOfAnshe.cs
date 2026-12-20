@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CORE_BAR_313",129172)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;card.ConsumesHistory=true;
+ card.Implemented=true;card.ConsumesHistory=true;
             card.PoweredUpWhen(Condition);
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>{
                 if(Condition((IPlayable)s)) Generic.AddEnchantmentBlock(g,Cards.FromId("BAR_313e"),(IPlayable)s,s);

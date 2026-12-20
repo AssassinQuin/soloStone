@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_EVENT_100", 129959)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask(StateTaskList.Suspendable("event/watfin/v1",
                 new DiscoverThenContinueTask(Offers, DiscoverRealRules.PrepareDiscover), new CustomTask(Chosen))) };
         }
@@ -71,7 +71,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 new Tag(GameTag.CARDNAME,name), new Tag(GameTag.CARDTEXT,original.Text) }).ToArray();
             var custom = new Card("JAIL_EVENT_100t",133446,raw,new Dictionary<PlayReq,int>(original.PlayRequirements),
                 original.Entourage.ToArray(),original.RefTags.Select(x=>new Tag(x.Key,x.Value)).ToArray(),preserveText:true);
-            custom.Implemented = true; custom.ExcludeFromLegacyRandomPools = true; custom.UseBehaviourFrom(original);
+            custom.Implemented = true; custom.UseBehaviourFrom(original);
             offers[suspicious] = custom;
             return offers;
         }
@@ -100,11 +100,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
             Generic.AddHandPhase(c, c.SetasideZone.Remove(chosen));
         }
         [StandardCard("JAIL_EVENT_100e", 132769)] internal static void Buff(Card c) {
-            c.Implemented = true; c.ExcludeFromLegacyRandomPools = true;
+            c.Implemented = true; Cards.DeclareLegacyPoolExclusion(c);
             c.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(1)) };
         }
         [StandardCard("JAIL_EVENT_100t", 133446)] internal static void Token(Card c) {
-            c.Implemented = true; c.ExcludeFromLegacyRandomPools = true;
+            c.Implemented = true; Cards.DeclareLegacyPoolExclusion(c);
         }
     }
 }

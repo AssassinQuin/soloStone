@@ -21,7 +21,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 DeathrattleTask = new CustomTask((game, controller, source, target, stack) =>
                     controller.DeckZone.PutOnBottom(Entity.FromCard(controller, Cards.FromId(Token))))
@@ -33,7 +32,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureToken(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TLC_515", 117697)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ConsumesHistory = true;
+ card.Implemented = true; card.ConsumesHistory = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("b16/cultist-map/v1",
                 new DiscoverThenContinueTask(DiscoverEntitySource.Deck, DiscoverEntityAction.Draw)) };
         }
@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureWatch(Card card) => ConfigureMapWatch(card);
         internal static void ConfigureMapWatch(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = StateTaskList.Suspendable("b16/" + card.Id + "/follow-up",
                 new DiscoverThenContinueTask(DiscoverRealRules.RetainedOffers, DiscoverRealRules.PrepareRetained),
                 new CustomTask(DiscoverRealRules.DeliverRetained)) };

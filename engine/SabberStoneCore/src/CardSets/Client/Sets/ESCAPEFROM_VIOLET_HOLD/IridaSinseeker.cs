@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 126211;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var deck = c.DeckZone.Reverse().ToArray(); if (deck.Length <= 1) return;
                 var survivor = deck[g.Random.Next(deck.Length)]; g.OnRandomHappened(true);

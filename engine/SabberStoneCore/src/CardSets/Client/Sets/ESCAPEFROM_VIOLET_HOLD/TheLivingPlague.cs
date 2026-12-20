@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_443", 126259)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true; card.Power=new Power();
+ card.Implemented=true; card.Power=new Power();
         }
         internal static bool Replace(IPlayable source, Hero hero, int damage)
         {
@@ -34,7 +34,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_443t", 129675)]
         internal static void Blight(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new DamageTask(2,EntityType.HERO), TopdeckTask=new CustomTask((g,c,s,t,stack)=>{
                 Generic.DamageCharFunc((IPlayable)s,c.Hero,2,false);
                 c.GraveyardZone.Add(c.SetasideZone.Remove((IPlayable)s));

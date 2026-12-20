@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_026", 71712)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             ColossalRules.DeclareLayout(card, new[] { 1 }, "TSC_026t");
             card.Power = new Power { Aura = new AdaptiveEffect(new SelfCondition(p =>
                 p.Controller.BoardZone.AnyInteractable(m => m.Card.Id == "TSC_026t" && !m.IsDead)), GameTag.IMMUNE) };
@@ -29,7 +29,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_026t", 71828)]
         internal static void Token(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { DeathrattleTask = new ArmorTask(8) };
         }
     }

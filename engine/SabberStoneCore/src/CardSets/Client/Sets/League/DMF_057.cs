@@ -30,7 +30,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             card.Power = new Power {
@@ -45,7 +44,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureDiscount(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[GameTag.TAG_ONE_TURN_EFFECT] = 1;
             card.Power = new Power {
                 Aura = new Aura(AuraType.HAND, Effects.ReduceCost(2)) {

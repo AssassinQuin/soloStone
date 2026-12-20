@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("client/MEND_307/v1",
                 new CustomTask((g, c, s, t, stack) => CompanionRules.Upgrade(c, s, 2, DbfId)),
                 DiscoverThenContinueTask.CompanionRoster(),

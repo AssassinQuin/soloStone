@@ -23,7 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/ULD_003/v1",
                 new ConditionTask(EntityType.SOURCE, SelfCondition.IsNoDupeInDeck),
                 new FlagTask(false, EffectContext.Task(ctx => TaskState.STOP)),

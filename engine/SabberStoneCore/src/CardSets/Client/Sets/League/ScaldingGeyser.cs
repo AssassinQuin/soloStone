@@ -1,4 +1,4 @@
-using SabberStoneCore.Tasks;
+﻿using SabberStoneCore.Tasks;
 using SabberStoneCore.Enchants;
 using System.Collections.Generic;
 using SabberStoneCore.Actions;
@@ -17,10 +17,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 72508;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 9134f69645c9）。
+        [LeagueCard("TSC_637", 72508, Version = "9134f69645c9")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             // 探底是挂起选择（continuation-aware），照照亮 TSC_210 的写法走 DecisionSpellTask 配方；

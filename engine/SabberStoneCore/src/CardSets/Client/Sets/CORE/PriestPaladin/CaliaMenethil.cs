@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 126888;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ConsumesHistory = true;
+ card.Implemented = true; card.ConsumesHistory = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 if (c.BoardZone.IsFull) return;
                 var deaths = g.HistoryFacts.Query.Deaths().Where(f => f.ControllerId == c.Id).ToArray();

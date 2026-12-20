@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                 int healing = HealingRules.Amount((IPlayable)s, 3, c);
                 int excess = c.RestoreToDamage ? 0 : Math.Max(0, healing - c.Hero.Damage);

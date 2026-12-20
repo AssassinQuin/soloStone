@@ -396,7 +396,7 @@ internal static class SideboardProof
     {
         var pool = OfflinePoolManifest.League.Standard.Concat(OfflinePoolManifest.League.Past).Select(m => m.CardId).ToArray();
         Check(!pool.Contains(Zilliax) && !LeaguePools.Extras(OfflinePoolPolicy.Load().BuildManifest()).Any(c => c.Id == Zilliax)
-            && Cards.FromId(Zilliax).ExcludeFromLegacyRandomPools, "Zilliax is in no random or discover pool");
+            && DeckbuildingRules.NeverGenerated(Zilliax), "Zilliax is in no random or discover pool");
         Check(pool.Contains(Manager), "the band manager is an ordinary card of the pool");
     }
 

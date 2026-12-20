@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_130",122966)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { Trigger=new Trigger(TriggerType.LAST_MANA_SPENT) {
                 TriggerSource=TriggerSource.FRIENDLY, SingleTask=new AddEnchantmentTask("CATA_130e",EntityType.SOURCE) } };
         }

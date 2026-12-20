@@ -40,7 +40,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_781t19", 132708)]
         internal static void ConfigureForm(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.SetPlayRequirements(new Dictionary<PlayReq,int>());
             int blood=card[GameTag.COST_BLOOD],frost=card[GameTag.COST_FROST],unholy=card[GameTag.COST_UNHOLY];
             var steps=new List<ISimpleTask>();

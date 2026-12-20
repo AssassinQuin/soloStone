@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CAP_405",127067)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new DecisionBattlecryTask("client/CAP_405/v1",
                 new DiscoverThenContinueTask(FirstOffers),
                 new CustomTask((g,c,s,t,stack) => stack.Number1=stack.Playables.Last().Card.AssetId),
@@ -58,7 +58,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }
         });
         [StandardCard("CAP_405tb1",132829)]
-        internal static void Rushed(Card card) { card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;card.Power=new Power { PowerTask=Payload }; }
+ internal static void Rushed(Card card) { card.Implemented=true;card.Power=new Power { PowerTask=Payload }; }
         [StandardCard("CAP_405tb2",132830)]
         internal static void Grueling(Card card) => ObjectiveRules.Declare(card,1,Payload);
         [StandardCard("CAP_405tb3",132831)]
@@ -66,7 +66,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CAP_405tb1b",132873)]
         [StandardCard("CAP_405tb2b",132874)]
         [StandardCard("CAP_405tb3b",132875)]
-        internal static void Length(Card card) { card.Implemented=true;card.ExcludeFromLegacyRandomPools=true; }
+ internal static void Length(Card card) { card.Implemented=true; }
         [StandardCard("CAP_405t1",132837)]
         internal static void Destruction(Card card) => ConfigurePart(card,new CustomTask(ForceAll));
         [StandardCard("CAP_405t2",132849)]
@@ -111,10 +111,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CAP_405t9",132848)]
         internal static void Tonic(Card card) => ConfigurePart(card,new SummonTask("CORE_LOOT_368"));
         [StandardCard("CAP_405t5e",132846)]
-        internal static void Buff(Card card) { card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(3),Effects.Health_N(3)) }; }
+ internal static void Buff(Card card) { card.Implemented=true;card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(3),Effects.Health_N(3)) }; }
         [StandardCard("CAP_405t7e",132855)]
-        internal static void Discount(Card card) { card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;card.Power=new Power { Enchant=new Enchant(Effects.ReduceCost(2)) }; }
-        private static void ConfigurePart(Card card,ISimpleTask task) { card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;card.Power=new Power { PowerTask=task }; }
+ internal static void Discount(Card card) { card.Implemented=true;card.Power=new Power { Enchant=new Enchant(Effects.ReduceCost(2)) }; }
+ private static void ConfigurePart(Card card,ISimpleTask task) { card.Implemented=true;card.Power=new Power { PowerTask=task }; }
         private static void ForceAll(Game g,Controller c,IEntity s,IPlayable t,TaskStack stack)
         {
             var queue=g.Player1.BoardZone.Interactable.Concat(g.Player2.BoardZone.Interactable).Where(m=>!m.Untouchable && !m.IsDead)

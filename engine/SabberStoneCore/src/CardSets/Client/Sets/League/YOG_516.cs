@@ -39,7 +39,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 三个技能，照卡面顺序；技能怎么用、怎么代替攻击是 Actions/TitanRules 的事。
             card.TitanAbilities = new[] { Reign, Insanity, Swarm };
             // 「随从用了泰坦技能之后，施放两个随机法术」：挂在技能之后的触发上，一个随机施放任务放两次
@@ -57,7 +56,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureReign(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 [PlayReq.REQ_TARGET_TO_PLAY] = 0, [PlayReq.REQ_MINION_TARGET] = 0, [PlayReq.REQ_ENEMY_TARGET] = 0 });
             card.Power = new Power { PowerTask = new ControlTask(EntityType.TARGET) };
@@ -70,7 +68,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureInsanity(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 foreach (var enemy in c.Opponent.BoardZone.Interactable.ToArray())
                 {
@@ -90,7 +87,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureSwarm(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 while (!c.HandZone.IsFull && g.State != State.COMPLETE)
                     if (!Generic.AddHandPhase(c, Entity.FromCard(c, Cards.FromId(Tendril)))) break;

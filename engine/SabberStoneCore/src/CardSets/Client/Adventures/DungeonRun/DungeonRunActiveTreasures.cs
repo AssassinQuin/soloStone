@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DungeonRun
     {
         internal static bool IsForgeWeapon(Card card) =>
             card.Type == CardType.WEAPON && card.Rarity == Rarity.LEGENDARY && card.Collectible && card.Implemented
-            && !card.ExcludeFromLegacyRandomPools && OfflinePoolPolicy.Load().AllowsCard(card);
+            && Cards.InLegacyRandomPools(card) && OfflinePoolPolicy.Load().AllowsCard(card);
 
         internal static void Apply(Action<int, string, Action<Card>> register)
         {

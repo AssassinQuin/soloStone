@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Model;
 using SabberStoneCore.Tasks.SimpleTasks;
 
@@ -16,25 +16,28 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int CrystalDbfId = 102994;
         internal const int DrawDbfId = 102996;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 993b3e43233e）。
+        [LeagueCard("WON_014", 102537, Version = "993b3e43233e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 抉择牌自己没有效果，效果在两个选项牌上。
             card.Power = new Power();
         }
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 766a89c26b35）。
+        [LeagueCard("WON_014s", 102994, Version = "766a89c26b35")]
         internal static void ConfigureCrystal(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new ManaCrystalEmptyTask(1) };
         }
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 83abf62f66b3）。
+        [LeagueCard("WON_014s2", 102996, Version = "83abf62f66b3")]
         internal static void ConfigureDraw(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DrawTask(1) };
         }
     }

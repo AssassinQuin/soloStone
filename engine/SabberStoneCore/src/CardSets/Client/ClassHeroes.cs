@@ -16,19 +16,16 @@ namespace SabberStoneCore.CardSets.Client
         {
             register(78065, "HERO_11", card => {
                 card.Implemented = true;
-                card.ExcludeFromLegacyRandomPools = true;
             });
             register(78162, "HERO_11bp", card => {
                 card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_NUM_MINION_SLOTS, 1 } });
                 // Default summon appends using BoardZone's mixed minion/location slot count.
                 card.Power = new Power { PowerTask = new SummonTask("HERO_11bpt") };
                 card.Implemented = true;
-                card.ExcludeFromLegacyRandomPools = true;
             });
             register(56550, "HERO_10", card => {
                 card.Implemented = true;
                 // Explicit hero selection must not expand legacy basic-power Discover.
-                card.ExcludeFromLegacyRandomPools = true;
             });
             register(60224, "HERO_10bp", card => {
                 card.Power = new Power { PowerTask = new AddEnchantmentTask("HERO_10bpe", EntityType.HERO) };

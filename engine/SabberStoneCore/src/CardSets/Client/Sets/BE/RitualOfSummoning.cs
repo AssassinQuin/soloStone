@@ -19,6 +19,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 for (int i=0;i<2;i++) new SummonTask("BE_085t").Process(g,c,s,t,stack);
             }));
         [StandardCard("BE_085t", 129795)]
-        internal static void Token(Card card) { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; }
+ internal static void Token(Card card) { card.Implemented = true; }
     }
 }

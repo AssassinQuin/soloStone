@@ -30,7 +30,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power
             {
                 // 「你的随从拥有」：光环把 AV_293e 的标签挂在每个友方随从上（含他自己），进出场、沉默都由
@@ -50,7 +49,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureGrant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power
             {
                 Enchant = new Enchant(new Effect(GameTag.HONORABLE_KILL, EffectOperator.SET, 1)),
@@ -63,7 +61,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureWyvern(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

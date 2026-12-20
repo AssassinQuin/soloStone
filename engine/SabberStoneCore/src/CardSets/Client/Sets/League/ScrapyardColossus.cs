@@ -1,4 +1,4 @@
-using SabberStoneCore.Tasks;
+﻿using SabberStoneCore.Tasks;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Model;
@@ -15,10 +15,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 56819;
         internal const int FelcrackedDbfId = 59820;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 064d1e2f3c02）。
+        [LeagueCard("BT_155", 56819, Version = "064d1e2f3c02")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 场满就不召唤（SummonTask 的 STOP 会堵死死亡结算的队列）。
             card.Power = new Power {
                 DeathrattleTask = ComplexTask.Conditional(
@@ -28,6 +29,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 邪爆巨像（BT_155t）：白板，嘲讽在定义里。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 75a71cf64209）。
+        [LeagueCard("BT_155t", 59820, Version = "75a71cf64209")]
         internal static void ConfigureFelcracked(Card card)
         {
             card.Implemented = true;

@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_009", 119918)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 foreach (var aura in c.DeckZone.OfType<Spell>().Where(a => a.IsAura)
                     .GroupBy(a => a.Card.Identity).Select(group => group.First()).Take(c.SecretZone.FreeSpace).ToArray())

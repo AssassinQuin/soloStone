@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_455", 127260)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 for (int wave = 0; wave < 2 && g.State != State.COMPLETE; wave++)
                 {
@@ -28,6 +28,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_455a", 130024)]
         [StandardCard("JAIL_455b", 130025)]
         internal static void Side(Card card)
-        { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.Power = new Power(); }
+ { card.Implemented = true; card.Power = new Power(); }
     }
 }

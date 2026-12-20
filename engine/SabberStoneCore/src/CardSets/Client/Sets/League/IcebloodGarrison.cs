@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -25,10 +25,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>持续几个回合（自己回合结束的次数）。</summary>
         private const int Turns = 3;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b1b6b731d64b）。
+        [LeagueCard("AV_660", 72460, Version = "b1b6b731d64b")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = Install,
                 Trigger = new Trigger(TriggerType.TURN_END) {

@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("MEND_802", 123622)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 for (int i = 0; i < 2 && !c.BoardZone.IsFull; i++)
                 {

@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("client/TIME_770/v1",
                 new DrawAndCaptureTask(2),
                 new SelectEntityThenContinueTask(new SelectorSpec(SelectorSource.CapturedEntities)),

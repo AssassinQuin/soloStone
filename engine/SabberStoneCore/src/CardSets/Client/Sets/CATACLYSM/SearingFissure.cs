@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(
                 new DamageTask(1, EntityType.ALLMINIONS, true),
                 new AddEnchantmentTask("CATA_582e", EntityType.HERO)) };

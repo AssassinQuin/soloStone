@@ -23,7 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var work = new TaskStack();
                 foreach (var minion in c.BoardZone.Interactable)
@@ -52,7 +51,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureReturn(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = ComplexTask.Create(GetCapturedCardTask.Task,
                 new SummonTask(SummonSide.DEATHRATTLE)) };
         }

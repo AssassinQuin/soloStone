@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CAP_806",127068)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;card.ConsumesHistory=true;
+ card.Implemented=true;card.ConsumesHistory=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>{
                 var entries=g.HistoryFacts.Query.Reborns().Where(f=>f.ControllerId==c.Id).ToArray();
                 var raised=new List<Minion>();

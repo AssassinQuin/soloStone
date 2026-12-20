@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
                 CostRules.GrantOpponentHealth((IPlayable)s)) };
         }
@@ -21,7 +20,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureGrant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
         }
     }

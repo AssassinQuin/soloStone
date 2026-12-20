@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_036", 120534)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("b14-h2/royal-informant/v1",
                 new DiscoverThenContinueTask((g,c,s,stack) => {
                     PayloadRules.Clear(s); var original = c.Opponent.HandZone.LastOrDefault();

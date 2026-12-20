@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Rule: two owner-end ticks beginning on the casting turn; delayed damage uses the original spell and current Spell Damage.
             card.Power = new Power { PowerTask = ComplexTask.Create(new HealTask(12, EntityType.HERO),
                 new CustomTask((g, c, s, t, stack) => Generic.AddEnchantmentBlock(g, Cards.FromId("EDR_482e"), (IPlayable)s, c, 2))) };

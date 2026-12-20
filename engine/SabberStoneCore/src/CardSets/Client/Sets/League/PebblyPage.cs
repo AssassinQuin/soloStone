@@ -1,4 +1,4 @@
-using SabberStoneCore.Model.Entities;
+﻿using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
@@ -21,10 +21,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int EnchantDbfId = 102900;   // WON_090e「Pebbled」
         internal const string EnchantId = "WON_090e";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5983dd83ba90）。
+        [LeagueCard("WON_090", 102632, Version = "5983dd83ba90")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
             {
                 LeagueDraw.First(c, p => p.Card[GameTag.OVERLOAD] > 0);
@@ -43,7 +44,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 卡表给这张附魔带了 TAG_ONE_TURN_EFFECT（回合末被引擎整个撤走），可它的活儿在
             // 自己人的下回合开始才算（那时才把欠的过载转成锁着的）：把这个标签清掉，
             // 让附魔活到那一刻，触发完自己 Remove。

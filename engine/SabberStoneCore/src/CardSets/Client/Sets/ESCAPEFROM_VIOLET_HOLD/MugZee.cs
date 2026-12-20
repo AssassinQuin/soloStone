@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_800", 126416)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ConsumesHistory = true;
+ card.Implemented = true; card.ConsumesHistory = true;
             card.Power = new Power();
             StartOfGameRules.Declare(card, source => {
                 var c = source.Controller;
@@ -32,7 +32,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_800e", 126417)]
         internal static void Discount(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ConsumesHistory = true;
+ card.Implemented = true; card.ConsumesHistory = true;
             card.Power = new Power { Aura = new Aura(AuraType.HAND, Effects.ReduceCost(2)) {
                 Restless = true, Condition = new SelfCondition(p => p is Minion
                     && p.Controller.HeroPowers.Any(h => h.Card.Id == "JAIL_800hp1")
@@ -43,14 +43,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_800hp1", 127468)]
         internal static void Mug(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ConsumesHistory = true;
+ card.Implemented = true; card.ConsumesHistory = true;
             card.Power = new Power();
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, MugRemaining);
         }
         [StandardCard("JAIL_800hp2", 127476)]
         internal static void Zee(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ConsumesHistory = true;
+ card.Implemented = true; card.ConsumesHistory = true;
             card.Power = new Power();
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, ZeeProgress);
         }

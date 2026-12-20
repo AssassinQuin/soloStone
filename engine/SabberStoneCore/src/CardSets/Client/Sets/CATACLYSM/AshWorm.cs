@@ -10,7 +10,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Dormant = new DormantDefinition(null, "MEND_040e2", awakenCondition: SelfCondition.IsBoardFull);
             card.Power = new Power();
         }
@@ -18,7 +17,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureCondition(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
         }
     }

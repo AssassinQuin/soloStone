@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 // The export has no CATA_160e: Rush is the Soldier's own RUSH tag, which Silence clears.
                 var ctx = new EffectContext(g, c.Id, s.Id, stack: stack);

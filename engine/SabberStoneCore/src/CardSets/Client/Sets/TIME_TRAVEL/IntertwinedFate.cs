@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_432", 120477)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("b18/intertwined-fate/v1",
                 new DiscoverThenContinueTask(DiscoverEntitySource.Deck), new CustomTask(Copy),
                 new DiscoverThenContinueTask(DiscoverEntitySource.EnemyDeck), new CustomTask(Copy)) };

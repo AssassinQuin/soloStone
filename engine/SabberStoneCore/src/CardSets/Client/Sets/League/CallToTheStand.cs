@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -19,10 +19,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 79770;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 8ae9bc4b5520）。
+        [LeagueCard("MAW_027", 79770, Version = "8ae9bc4b5520")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var minions = c.Opponent.HandZone.Where(p => p.Card.Type == CardType.MINION).ToArray();
                 if (minions.Length == 0 || c.Opponent.BoardZone.IsFull) return;

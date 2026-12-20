@@ -133,7 +133,7 @@ internal static class LeagueFactsProof
             var card = Cards.FromId(definition.CardId);
             Proof.Check(card != null && card.AssetId == definition.DbfId && card.Name == definition.Name,
                 "league card is in the registry under its own id: " + definition.CardId);
-            Proof.Check(card.ExcludeFromLegacyRandomPools, "league card stays out of the random pools: " + definition.CardId);
+            Proof.Check(LeagueFacts.IsLeagueAdded(definition.CardId), "league card stays out of the legacy pools via the added-id ledger: " + definition.CardId);
             // 有登记行为的联赛卡才标成已实现：校正卡的行为经 RegisterId 记的是 id，联赛新卡和代币经 Register 记的是 dbfId。
             bool registered = EffectModules.LeagueByCardId.Contains(definition.CardId) || EffectModules.ByDbfId.ContainsKey(definition.DbfId);
             Proof.Check(card.Implemented == registered, "a league card is implemented exactly when a behaviour is registered: " + definition.CardId);

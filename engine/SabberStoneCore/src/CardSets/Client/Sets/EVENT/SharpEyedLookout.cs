@@ -18,7 +18,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_6, Preview);
             card.HistoryDisplay((GameTag)955, PreviewText);
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
@@ -33,7 +32,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_950e", 122548)]
         internal static void Discount(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.Power = new Power();
+ card.Implemented = true; card.Power = new Power();
         }
     }
 }

@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("END_027",121190)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>
                 new EffectContext(g,c.Id,s.Id,stack:stack).DiscoverWithDarkGift(TimeTravelPastPools.Offers(g,c,s,"END_027","dragon"))) };
         }

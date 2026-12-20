@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("EDR_529", DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             TransformRules.Register(card.Id, (source, intended) => {
                 int cost = intended.Cost >= 10 ? intended.Cost : Math.Min(10, intended.Cost + 2);
                 return new EffectContext(source.Game, source.Controller.Id, source.Id, stack: new TaskStack { Number = cost })

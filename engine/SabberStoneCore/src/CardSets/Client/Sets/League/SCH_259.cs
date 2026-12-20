@@ -32,7 +32,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_START) {
                 SingleTask = new SuspendableTask("league/sch-259-look-at-the-top-card/v1", new ISimpleTask[] {
                     // 两个选项：正常要抽的那张牌在前，新的命运在后。
@@ -57,7 +56,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureNewFate(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

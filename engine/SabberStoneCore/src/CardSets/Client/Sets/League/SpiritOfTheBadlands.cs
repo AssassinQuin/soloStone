@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
@@ -31,10 +31,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int MirageDbfId = 101422;
         internal const string MirageId = "WW_337t";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 ea0bfd8bc0fc）。
+        [LeagueCard("WW_337", 100124, Version = "ea0bfd8bc0fc")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(
                 new ConditionTask(EntityType.SOURCE, new SelfCondition(StartedWithNoDuplicates)),
                 new FlagTask(true, new AddCardTo(MirageId, EntityType.HAND))) };
@@ -43,7 +44,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureMirage(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.PlayAvailabilityPredicate = (c, _) => false;
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.TURN_START) {

@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TLC_632", 117874)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => BasicHeroPowerRules.SwapForTwoUses(c, s)) };
         }
         [StandardCard("TLC_632t2", 119640)]
@@ -27,7 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TLC_632t", 119639)]
         internal static void ConfigurePower(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = ComplexTask.DamageRandomTargets(1, EntityType.ENEMIES, 8) };
         }
     }

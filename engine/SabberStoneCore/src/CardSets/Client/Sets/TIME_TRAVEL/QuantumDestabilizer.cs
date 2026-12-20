@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Character.TakeDamage reads EventNumber again after the PREDAMAGE tasks.
             card.Power = new Power { Trigger = new Trigger(TriggerType.PREDAMAGE) {
                 TriggerSource = TriggerSource.SELF,

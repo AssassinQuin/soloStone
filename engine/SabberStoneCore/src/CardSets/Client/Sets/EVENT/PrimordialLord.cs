@@ -18,7 +18,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var chosen = new EffectContext(g, c.Id, s.Id).PickRandomCard(EventCardPools.PastColossal(), recipeDbfId: 126698);
                 if (chosen != null) new EffectContext(g, c.Id, s.Id).AddToHand(chosen.Id);
@@ -28,7 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_EVENT_000e", 126699)]
         internal static void Annotation(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.Power = new Power();
+ card.Implemented = true; card.Power = new Power();
         }
     }
 }

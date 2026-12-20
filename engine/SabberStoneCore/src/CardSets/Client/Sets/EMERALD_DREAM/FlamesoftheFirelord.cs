@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.PoweredUpWhen(HoldingEightCostCard);
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 int damage = HoldingEightCostCard((IPlayable)s) ? 8 : 4;

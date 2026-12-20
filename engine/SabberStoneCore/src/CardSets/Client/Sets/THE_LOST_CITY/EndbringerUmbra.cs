@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TLC_106", 117877)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ConsumesHistory = true;
+ card.Implemented = true; card.ConsumesHistory = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 var ctx = new EffectContext(g,c.Id,s.Id,stack:stack);
                 var tickets = ctx.History.Deaths().Where(f => f.ControllerId == c.Id

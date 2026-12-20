@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_432",126122)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.PoweredUpWhen(PayloadRules.HeldOpponentCopy);
             card.Power = new Power {
                 HandEntryTask = new CustomTask((g,c,s,t,stack) => s[PayloadRules.HeldCopyPlayed] = 0),

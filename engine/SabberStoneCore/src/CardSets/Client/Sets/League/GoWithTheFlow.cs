@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
@@ -21,10 +21,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 107776;
         internal const int EnchantmentDbfId = 116919;   // VAC_428e 法术伤害+1
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1815933399b3）。
+        [LeagueCard("VAC_428", 107776, Version = "1815933399b3")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) =>
@@ -35,6 +36,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             }) };
         }
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 34d7cfc6cd0b）。
+        [LeagueCard("VAC_428e", 116919, Version = "34d7cfc6cd0b")]
         internal static void ConfigureEnchantment(Card card)
         {
             card.Implemented = true;

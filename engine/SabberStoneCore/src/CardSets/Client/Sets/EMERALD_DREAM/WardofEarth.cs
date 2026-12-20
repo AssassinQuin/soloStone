@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = EffectContext.Task(ctx => {
                 ctx.RunLegacy(new ArmorTask(5));
                 var chosen = ctx.PickRandomCard(EmeraldDreamPools.FiveCostMinion(), recipeDbfId: DbfId);

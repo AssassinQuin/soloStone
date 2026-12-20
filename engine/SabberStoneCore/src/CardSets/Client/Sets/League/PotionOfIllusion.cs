@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -21,10 +21,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int StatBuffDbfId = 59846;   // SCH_352e：1/1
         internal const int CostBuffDbfId = 66896;   // SCH_352e2：费用 1
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 caea07762b00）。
+        [LeagueCard("SCH_352", 59621, Version = "caea07762b00")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask(Illusion) };
         }
 
@@ -43,18 +44,20 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // SCH_352e：1/1。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 141522bfb3b0）。
+        [LeagueCard("SCH_352e", 59846, Version = "141522bfb3b0")]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.SetAttack(1), Effects.SetMaxHealth(1)) };
         }
 
         // SCH_352e2：法力值消耗为（1）点。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 eed5833e014f）。
+        [LeagueCard("SCH_352e2", 66896, Version = "eed5833e014f")]
         internal static void ConfigureCostBuff(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.SetCost(1)) };
         }
     }

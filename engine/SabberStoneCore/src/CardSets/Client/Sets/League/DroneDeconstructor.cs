@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -28,10 +28,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             97630, 97631, 97632, 97633, 97634, 97635, 97636, 97637
         };
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 0582fb9cfa6c）。
+        [LeagueCard("TTN_860", 98105, Version = "0582fb9cfa6c")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((g, c, s, t, k) => {
                     Card sparkbot = Cards.FromId(Sparkbots[g.Random.Next(Sparkbots.Length)]);

@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 69507;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
         }
     }
 }

@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_500", 125983)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.ConsumesHistory = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var cards = g.HistoryFacts.Query.Plays().Where(f => f.ControllerId == c.Id && f.Turn == g.Turn

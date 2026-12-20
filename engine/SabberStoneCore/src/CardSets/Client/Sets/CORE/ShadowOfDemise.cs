@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -10,10 +10,12 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ShadowOfDemise
     {
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 63b3a31b0656）。
+        [SabberStoneCore.CardSets.Client.Sets.League.LeagueCard("RLK_567", 86092, Version = "63b3a31b0656")]
         [StandardCard("CORE_RLK_567", 126088)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { HandEntryTask = new CustomTask((g, c, s, t, stack) =>
                 HandProgressRules.EnrollHeldForm((IPlayable)s, "RLK_567e2")) };
         }
@@ -21,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("RLK_567e2", 86233)]
         internal static void ConfigureRecurrence(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.CopyHandTrigger = true; card.ExpiresOnHandExit = true;
             card.Power = new Power { RetainInHeldForm = true,
                 Enchant = new Enchant(GameTag.SHIFTING_SPELL, EffectOperator.SET, 1),

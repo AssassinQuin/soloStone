@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 118620;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                 var ctx = new EffectContext(g, c.Id, s.Id); var created = new List<int>();
                 int position = EffectContext.DeathrattlePosition(c, s);

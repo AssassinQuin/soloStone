@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
@@ -25,10 +25,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>记在自己身上的「手里施放过法术」：卡牌私有的标签。</summary>
         private const GameTag CastedWhileHeld = (GameTag)32611;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 06885939d7f5）。
+        [LeagueCard("TOY_054", 102472, Version = "06885939d7f5")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 卡面说「Discover a card from your deck」：现有实体选择按发现记（LeagueChoices.DiscoverPick），
             // 答完发「在你发现一张牌后」（league-discover-event 的扫描核对）。
             LeagueChoices.DiscoverPick(card);

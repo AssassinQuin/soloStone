@@ -19,7 +19,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[GameTag.TAG_SCRIPT_DATA_NUM_1] = 1;
             card.HandProgress = new HandProgressDefinition("DMF_118t", 1, HandProgressMode.HigherCostPlayed);
             card.Power = new Power { PowerTask = RemoveTop(true) };
@@ -30,7 +29,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureCorrupted(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = RemoveTop(false) };
         }
 

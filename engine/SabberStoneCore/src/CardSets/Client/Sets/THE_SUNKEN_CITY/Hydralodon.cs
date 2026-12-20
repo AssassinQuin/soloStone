@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_950", 72935)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             ColossalRules.Declare(card, "TSC_950t", "TSC_950t2");
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,k) => {
                 foreach (var head in c.BoardZone.Interactable.Where(IsHead)) Effects.Rush.ApplyTo(head);
@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TSC_950t2", 85857)]
         internal static void Token(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((g,c,s,t,k) => {
                 if (!c.BoardZone.Interactable.Any(m => m.Card.Id == "TSC_950" && !m.IsDead)) return;
                 for (int i = 0; i < 2 && !c.BoardZone.IsFull; i++)

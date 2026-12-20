@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -25,10 +25,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>这一回合法术里最多重复多少次；随从生命有限，正常情况远用不到。</summary>
         private const int Limit = 10000;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e51cff0ab677）。
+        [LeagueCard("BT_117", 56504, Version = "e51cff0ab677")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask(RepeatUntilOneDies) };
         }
 

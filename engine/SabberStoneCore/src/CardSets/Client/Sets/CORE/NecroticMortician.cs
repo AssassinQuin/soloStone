@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CORE_RLK_116",111328)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;card.ConsumesHistory=true;
+ card.Implemented=true;card.ConsumesHistory=true;
             card.PoweredUpWhen(Condition);
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>{
                 if(Condition((IPlayable)s)) new EffectContext(g,c.Id,s.Id,stack:stack).Discover(CoreHistoryExtPools.Unholy(),recipeDbfId:111328);

@@ -25,7 +25,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 new AddCardTo("CAP_400t2t", EntityType.OP_DECK, 2).Process(g, c, s, t, stack);
                 // 税随施法挂上（不再等对手回合开始的触发）；撤的时机在附魔自己的 RemoveTrigger 里。

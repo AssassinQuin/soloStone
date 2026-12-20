@@ -19,7 +19,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, Display);
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var candidates = c.Opponent.HandZone.Where(p => p[GameTag.CANT_PLAY] == 0).ToList();
@@ -37,7 +36,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureLock(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = PlayLockRules.Expiry() };
         }
     }

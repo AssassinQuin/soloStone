@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
                 TriggerSource = TriggerSource.HERO,
                 OwnerCondition = new SelfCondition(owner => owner.Controller.BoardZone.AnyInteractable(m => m.Card.Id == "CAP_107t" && !m.IsSilenced && !m.IsDead)),

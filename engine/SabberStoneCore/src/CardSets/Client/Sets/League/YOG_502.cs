@@ -27,7 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ForgeTarget = "YOG_502t";
             card.Power = new Power { PowerTask = ArmorDamage(false) };
         }
@@ -37,7 +36,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureForged(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = ArmorDamage(true) };
         }
     }

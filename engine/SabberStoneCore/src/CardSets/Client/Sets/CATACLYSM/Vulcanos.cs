@@ -16,7 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             ColossalRules.Declare(card, "CATA_488t", "CATA_488t2");
             card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) {
                 SingleTask = new DamageTask(3, EntityType.ALLMINIONS_NOSOURCE)

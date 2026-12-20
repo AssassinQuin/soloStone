@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
@@ -17,10 +17,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         private static readonly Enchant PlusOnePlusOne = new Enchant(Effects.Attack_N(1), Effects.Health_N(1));
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 344126b409c3）。
+        [LeagueCard("WORK_002", 110751, Version = "344126b409c3")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 foreach (Minion minion in c.BoardZone.Interactable)
                     if (minion.AttackDamage == 1) PlusOnePlusOne.ActivateTo(minion);

@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("DINO_430", DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power {
                 PowerTask = new DecisionBattlecryTask("client/DINO_430/v1",
                     new DiscoverThenContinueTask((g,c,s,stack) => OfflineCardPools.Candidates(g,c.HeroClass,Filter(),DbfId, PoolDestination.Summon)
@@ -44,7 +44,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("DINO_430e",123511)]
         internal static void Buff(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(0),Effects.Health_N(0)) { UseScriptTag = true } };
         }
     }

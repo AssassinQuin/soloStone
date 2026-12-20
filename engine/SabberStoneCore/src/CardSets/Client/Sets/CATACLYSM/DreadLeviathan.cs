@@ -16,7 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             var choose = new SelectEntityThenContinueTask(new SelectorSpec(SelectorSource.Board,
                 SelectorSide.Enemy, cardType: CardType.MINION));
             var steal = EffectContext.Task(ctx => {

@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 bool kindred = SelfCondition.Kindred.Eval((IPlayable)s);
                 var candidates = c.DeckZone.Where(p => p is Minion && p.HasDeathrattle && p.Cost <= 3).ToArray();

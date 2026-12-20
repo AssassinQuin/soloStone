@@ -23,7 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new System.Collections.Generic.Dictionary<PlayReq, int> { { PlayReq.REQ_NUM_MINION_SLOTS, 1 } });
             card.PoweredUpWhen(CanSpend);
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {

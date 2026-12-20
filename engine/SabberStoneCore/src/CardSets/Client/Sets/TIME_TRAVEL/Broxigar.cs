@@ -19,13 +19,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_020",120074)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             StartOfGameRules.Declare(card,FabledRules.Vanish,neverOpening:true);
         }
         [StandardCard("TIME_020t1",120082)]
         internal static void Axe(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { Trigger=new Trigger(TriggerType.AFTER_ATTACK) {
                 TriggerSource=TriggerSource.HERO,
                 Condition=new SelfCondition(p=>p.Game.CurrentEventData?.EventTarget is Minion victim && victim.ToBeDestroyed),
@@ -39,7 +39,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_020t5",120168)]
         internal static void Portal(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             string demon=card.Id+"t";
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,k)=> {
                 if(c.Opponent.BoardZone.IsFull) return;
@@ -53,7 +53,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_020t5t",120169)]
         internal static void Demon(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.SetPrintedDeathrattle(); // The export omits 217 on all four printed Deathrattle Demons.
             int stage=card.Id[9]-'0';
             card.Power=new Power { DeathrattleTask=new CustomTask((g,c,s,t,k)=> {

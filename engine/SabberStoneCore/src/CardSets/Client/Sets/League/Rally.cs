@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using System;
 using System.Linq;
@@ -24,10 +24,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         private static readonly int[] Costs = { 1, 2, 3 };
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 23612fc16618）。
+        [LeagueCard("YOP_009", 61947, Version = "23612fc16618")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((game, controller, source, target, stack) => {
                     var graveyard = controller.GraveyardZone.OfType<Minion>()

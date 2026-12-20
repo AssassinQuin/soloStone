@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Aura = new Aura(AuraType.HERO, new Effect(GameTag.CANNOT_ATTACK_HEROES, EffectOperator.SET, 1)),
                 PowerTask = new CustomTask((g, c, s, t, stack) => InfinityRules.GrantWeapon((Weapon)s))
@@ -23,6 +22,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
 
         [StandardCard("END_012e", 121152)]
         internal static void ConfigureSetter(Card card)
-        { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.Power = new Power(); }
+ { card.Implemented = true; card.Power = new Power(); }
     }
 }

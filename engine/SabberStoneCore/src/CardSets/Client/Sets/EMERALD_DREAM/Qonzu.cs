@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/EDR_517/v1",
                 new DiscoverThenContinueTask(EmeraldDreamPools.QonzuSpell(), recipeDbfId: DbfId),
                 EffectContext.Task(ctx => ctx.LastChosenCardId == null ? TaskState.STOP : TaskState.COMPLETE),

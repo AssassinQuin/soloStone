@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using System.Linq;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enums;
@@ -19,10 +19,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 97614;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 519d72d3e1ee）。
+        [LeagueCard("TTN_462", 97614, Version = "519d72d3e1ee")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Aura = new AdaptiveCostEffect(p =>
                 p.Game.HistoryFacts.Query.Damage().Where(f => f.VictimType == CardType.HERO
                     && f.VictimControllerId == p.Controller.Id

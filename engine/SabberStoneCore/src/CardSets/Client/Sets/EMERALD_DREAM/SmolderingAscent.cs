@@ -11,7 +11,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Rule: Smoldering Strength's owner-end hand timer; damage is 1/2/3 plus current Spell Damage.
             SmolderingStrength.Display(card);
             card.Power = new Power { Trigger = SmolderingStrength.Expiry(), PowerTask = new CustomTask((g, c, s, t, stack) =>

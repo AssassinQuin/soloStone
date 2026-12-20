@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -30,10 +30,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             CostRules.AddModifier((Playable)spells[g.Random.Next(spells.Length)], EffectOperator.SUB, 1);
         });
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 f2cfdea323be）。
+        [LeagueCard("DED_004", 65597, Version = "f2cfdea323be")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.AfterTradeTask = ReduceASpell;
         }
     }

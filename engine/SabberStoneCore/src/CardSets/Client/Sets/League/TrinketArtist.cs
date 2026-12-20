@@ -1,4 +1,4 @@
-using SabberStoneCore.EffectSystem;
+﻿using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model.Entities;
@@ -18,10 +18,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 104870;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 257c7469f100）。
+        [LeagueCard("TOY_882", 104870, Version = "257c7469f100")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = EffectContext.Task(ctx => {
                 ctx.DrawWhere(p => p is Minion && p.Card[GameTag.DIVINE_SHIELD] == 1);
                 ctx.DrawWhere(p => p.Card[GameTag.AURA] == 1);

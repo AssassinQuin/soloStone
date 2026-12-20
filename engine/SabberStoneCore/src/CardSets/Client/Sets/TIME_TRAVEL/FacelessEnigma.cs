@@ -17,7 +17,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/TIME_860/v1",
                 new DiscoverThenContinueTask((g, c, s, stack) => {
                     var ctx = new EffectContext(g, c.Id, s.Id);

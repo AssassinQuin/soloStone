@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_421", 125803)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             SwapRules.DeclareDamageSummon(card, 4);
         }
     }

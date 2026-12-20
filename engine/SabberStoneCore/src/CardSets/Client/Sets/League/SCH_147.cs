@@ -30,7 +30,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 DeathrattleTask = new SummonTask(SpiderId, 2, SummonSide.DEATHRATTLE),
                 Trigger = new Trigger(TriggerType.DISCARD) {
@@ -46,7 +45,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         {
             // 白板衍生物：数值由定义行来，没有行为。
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

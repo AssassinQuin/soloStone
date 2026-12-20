@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -24,10 +24,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static bool HasOnlyShadowSpells(Controller controller) =>
             !controller.DeckZone.Any(p => p.Card.Type == CardType.SPELL && !LeagueSpellSchool.IsShadow(p));
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 9f3a158c16ca）。
+        [LeagueCard("SW_448", 64443, Version = "9f3a158c16ca")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             StartOfGameRules.Declare(card, source => {
                 var controller = source.Controller;
                 if (!HasOnlyShadowSpells(controller)) return;

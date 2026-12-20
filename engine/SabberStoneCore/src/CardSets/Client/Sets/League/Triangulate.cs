@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using System.Collections.Generic;
 using SabberStoneCore.Enums;
 using System.Linq;
@@ -21,10 +21,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 110968;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 15ad00b2a603）。
+        [LeagueCard("GDB_451", 110968, Version = "15ad00b2a603")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 卡面说「发现」：现有实体选择按发现记（LeagueChoices.DiscoverPick），答完发
             // 「在你发现一张牌后」（league-discover-event 的扫描核对）。
             LeagueChoices.AnswerBy(card, Resolve);

@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // Rule: copy each actual draw result, including burns (official 32.0 notes); fatigue supplies no card.
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var draws = new[] { Generic.Draw(c.Opponent), Generic.Draw(c.Opponent) };

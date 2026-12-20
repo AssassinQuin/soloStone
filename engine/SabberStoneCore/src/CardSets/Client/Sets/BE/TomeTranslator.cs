@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_327",129235)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power {
                 HandEntryTask=new CustomTask((g,c,s,t,stack)=>{
                     s[Selected]=Cards.FromId(Forms[g.Random.Next(Forms.Length)]).AssetId;
@@ -53,7 +53,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_327t",129236)]
         internal static void Summons(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>{
                 var context=new EffectContext(g,c.Id,s.Id);
                 for(int i=0;i<2;i++)
@@ -66,21 +66,21 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_327t1",131120)]
         internal static void Discount(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>
                 Generic.AddEnchantmentBlock(g,Cards.FromId("BE_327te"),(IPlayable)s,c)) };
         }
         [StandardCard("BE_327te",134937)]
         internal static void DiscountActor(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { Aura=new Aura(AuraType.HAND,Effects.ReduceCost(4)) {
                 Condition=SelfCondition.IsSpell, RemoveTrigger=(TriggerType.CAST_SPELL,null) } };
         }
         [StandardCard("BE_327t2",129237)]
         internal static void Missiles(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>{
                 for(int i=0;i<6;i++)
                 {
@@ -94,7 +94,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_327t3",131121)]
         internal static void Stats(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>{
                 var targets=c.BoardZone.Interactable.Where(m=>m.Id!=s.Id && !m.Untouchable && System.Math.Abs(m.ZonePosition-((IPlayable)s).ZonePosition)==1).ToArray();
                 if(targets.Length==0) return;
@@ -105,7 +105,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_327te2",134938)]
         internal static void StatsActor(Card card)
         {
-            card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(0),Effects.Health_N(0)){UseScriptTag=true} };
         }
     }

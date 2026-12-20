@@ -32,7 +32,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 三个技能，照卡面顺序；技能怎么用、怎么代替攻击是 Actions/TitanRules 的事。
             card.TitanAbilities = new[] { Growth, Harvest, Flourish };
             // 「随从用了泰坦技能之后，召唤一条 5/5 的、具有嘲讽的古树」：挂在技能之后的触发上。
@@ -45,7 +44,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureGrowth(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 while (!c.HandZone.IsFull && !c.DeckZone.IsEmpty)
                     Generic.Draw(c);
@@ -57,7 +55,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureHarvest(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new HealFullTask(EntityType.HERO) };
         }
 
@@ -67,7 +64,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureFlourish(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 new EffectContext(g, c.Id, s.Id).RefreshMana(c.UsedMana);
             }) };
@@ -78,7 +74,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureAncient(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

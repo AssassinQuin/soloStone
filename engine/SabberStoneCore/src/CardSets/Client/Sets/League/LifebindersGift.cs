@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.EffectSystem;
@@ -32,18 +32,20 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static PoolRequirement[] BloomPool() =>
             new[] { new PoolRequirement("nature-spell", OfflinePoolDeclarations.NatureSpell(), new[] { "DRUID" }) };
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 96146c8df2b3）。
+        [LeagueCard("TTN_955", 100093, Version = "96146c8df2b3")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 抉择牌自己没有效果，效果在两个选项牌上。
             card.Power = new Power();
         }
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 d74ef1db5865）。
+        [LeagueCard("TTN_955A", 100094, Version = "d74ef1db5865")]
         internal static void ConfigureBloom(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((g, c, s, t, k) => {
                     var context = new EffectContext(g, c.Id, s.Id, t?.Id, k);
@@ -58,10 +60,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             };
         }
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 2a77d28f3f92）。
+        [LeagueCard("TTN_955B", 100095, Version = "2a77d28f3f92")]
         internal static void ConfigureGrowth(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = ComplexTask.Create(
                     new IncludeTask(EntityType.HAND),
@@ -70,10 +73,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             };
         }
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b58a6ce608b1）。
+        [LeagueCard("TTN_955Be", 101995, Version = "b58a6ce608b1")]
         internal static void ConfigureGrowthEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.ReduceCost(1)) };
         }
     }

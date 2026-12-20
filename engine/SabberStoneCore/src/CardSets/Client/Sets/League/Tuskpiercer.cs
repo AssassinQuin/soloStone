@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -16,10 +16,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 63229;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b66957ecf703）。
+        [LeagueCard("BAR_330", 63229, Version = "b66957ecf703")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = EffectContext.Task(ctx => {
                 ctx.DrawWhere(p => p.Card.Type == CardType.MINION && p.Card[GameTag.DEATHRATTLE] != 0);
                 return TaskState.COMPLETE;

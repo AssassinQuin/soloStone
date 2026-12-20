@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Actions;
 using System.Collections.Generic;
 using SabberStoneCore.Enums;
@@ -23,10 +23,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int TwoDrinksDbfId = 111600;
         internal const int LastDrinkDbfId = 111601;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5104973c6377）。
+        [LeagueCard("VAC_951", 107923, Version = "5104973c6377")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             card.Power = new Power {
@@ -34,6 +35,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     new DamageTask(3, EntityType.TARGET, true),
                     new CustomTask(Refill)) };
         }
+        // VAC_951t 与上一张卡共用行为：转发包装，指纹钉 dbb723acddbf。
+        [LeagueCard("VAC_951t", 111600, Version = "dbb723acddbf")]
+        internal static void Configure_VAC951t(Card card) => Configure(card);
+        // VAC_951t2 与上一张卡共用行为：转发包装，指纹钉 386fbb6919f6。
+        [LeagueCard("VAC_951t2", 111601, Version = "386fbb6919f6")]
+        internal static void Configure_VAC951t2(Card card) => Configure(card);
 
         // 剩下的杯数：按打出的那张决定下一杯是哪张；最后一杯没有下一杯。
         private static string NextDrink(string id) =>

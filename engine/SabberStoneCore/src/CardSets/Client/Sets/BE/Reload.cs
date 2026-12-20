@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 129823;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("client/BE_555/v1",
                 new DiscoverThenContinueTask(BEPools.ReloadSpell(), recipeDbfId: DbfId, reductionBudget: 8, discount: "BE_555e")) };
         }

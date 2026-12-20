@@ -19,7 +19,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(Discover(CardClass.MAGE), Discover(CardClass.DRUID)) };
         }
         internal static void ConfigureMage(Card card)

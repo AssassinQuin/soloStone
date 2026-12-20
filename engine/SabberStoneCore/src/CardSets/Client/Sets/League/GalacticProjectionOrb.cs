@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
@@ -25,10 +25,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// 真实对局里这种自指循环由服务器在循环过深时终止；引擎里按层数截断。</summary>
         private const GameTag Resolving = (GameTag)32562;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 688c066eafb8）。
+        [LeagueCard("TOY_378", 103354, Version = "688c066eafb8")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) =>
             {
                 if (c[Resolving] > 0) return;

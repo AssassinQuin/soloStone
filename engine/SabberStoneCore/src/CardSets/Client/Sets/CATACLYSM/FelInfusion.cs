@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, source, target, stack) => {
                 new EffectContext(g, c.Id, source.Id, stack: stack).Herald();
                 var enchantment = Enchantment.GetInstance(c, (IPlayable)source, c.Hero, Cards.FromId("CATA_530e"));

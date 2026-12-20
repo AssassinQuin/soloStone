@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.EffectSystem;
@@ -33,10 +33,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static readonly SelectorSpec Direction = new SelectorSpec(
             SelectorSource.CapturedBoard, SelectorSide.Both, cardType: CardType.MINION);
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 764e9c2f8ad4）。
+        [LeagueCard("MIS_027", 104853, Version = "764e9c2f8ad4")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 需要一个随从目标才打得出去。
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });

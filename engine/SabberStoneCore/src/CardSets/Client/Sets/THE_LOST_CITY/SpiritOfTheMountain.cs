@@ -20,7 +20,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             QuestDefinition.Register(new QuestDefinition(117538, 6, QuestRewardKind.CardToHand, "TLC_229t14"));
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION) {

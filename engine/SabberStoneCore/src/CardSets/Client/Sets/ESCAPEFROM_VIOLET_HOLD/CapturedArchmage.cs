@@ -17,7 +17,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Trigger = new ProgressTrigger(Progress(TriggerActivation.HAND), Progress(TriggerActivation.DECK), Progress(TriggerActivation.PLAY)),
                 DeathrattleTask = new CustomTask((g, c, s, t, stack) => {

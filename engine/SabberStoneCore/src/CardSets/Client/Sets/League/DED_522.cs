@@ -20,7 +20,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new WeaponTask("DED_522t") };
         }
 
@@ -30,7 +29,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureRod(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

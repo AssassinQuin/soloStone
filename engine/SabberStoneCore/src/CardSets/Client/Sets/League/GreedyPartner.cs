@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Tasks;
 using System.Linq;
 using SabberStoneCore.Conditions;
@@ -19,10 +19,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static readonly SelfCondition HoldingAnotherTwoCost = new SelfCondition(p =>
             p.Controller.HandZone.Any(other => other != p && other.Cost == 2));
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 3c0d93ff562d）。
+        [LeagueCard("WW_901", 98704, Version = "3c0d93ff562d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = ComplexTask.Conditional(HoldingAnotherTwoCost,
                     new AddCardTo(Cards.FromId("GAME_005"), EntityType.HAND))

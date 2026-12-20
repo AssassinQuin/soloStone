@@ -339,7 +339,9 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					if (pool.Legacy)
 						return new[]
 						{
-							Cards.HeroCards().Where(hero => !hero.ExcludeFromLegacyRandomPools && hero != controller.Hero.Card)
+							// DH/DK 的英雄（ClassHeroes）不进老式基本技能发现：老录像的池子不扩容；现代分支在下面显式接它们。
+							Cards.HeroCards().Where(hero => !Cards.InLegacyRandomPools(hero) && hero.Class != CardClass.DEMONHUNTER
+								&& hero.Class != CardClass.DEATHKNIGHT && hero != controller.Hero.Card)
 								.Select(hero => Cards.FromAssetId(hero[GameTag.HERO_POWER])).ToArray()
 						};
 
@@ -350,7 +352,9 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					{
 						// Retail also offers the Demon Hunter (Demon Claws) and Death Knight (Ghoul Charge) basic powers
 						// (hearthstone.wiki.gg, Sir Finley Mrrgglton: patches 17.0 and 25.0 made them Discoverable); appended after the nine.
-						Cards.HeroCards().Where(p => !p.ExcludeFromLegacyRandomPools && p.Class != CardClass.NEUTRAL && p.Class != CardClass.INVALID)
+						// 九个老职业走分组扫描；DH/DK 的基本技能由下一行显式补，不进扫描（免得和显式条目重复）。
+						Cards.HeroCards().Where(p => !Cards.InLegacyRandomPools(p) && p.Class != CardClass.NEUTRAL && p.Class != CardClass.INVALID
+							&& p.Class != CardClass.DEMONHUNTER && p.Class != CardClass.DEATHKNIGHT)
 							.GroupBy(p => p.Class).Select(group => group.OrderBy(p => p.Id, StringComparer.Ordinal).First())
 							.Concat(new[] { Cards.FromId("HERO_10"), Cards.FromId("HERO_11") }.Where(h => h != null))
 							.Select(p => Cards.FromAssetId(p[GameTag.HERO_POWER])).Where(power => power.Class != heldClass).ToArray()

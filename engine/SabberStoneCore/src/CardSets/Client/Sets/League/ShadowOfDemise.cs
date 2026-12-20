@@ -19,7 +19,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { HandEntryTask = new CustomTask((g, c, s, t, stack) =>
                 HandProgressRules.EnrollHeldForm((IPlayable)s, "RLK_567e2")) };
         }

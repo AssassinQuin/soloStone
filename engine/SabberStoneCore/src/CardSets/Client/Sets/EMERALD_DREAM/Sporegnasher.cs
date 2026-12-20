@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                 stack = stack ?? new TaskStack();
                 if (RandomTask.Harmful(1, EntityType.OP_MINIONS).Process(g, c, s, t, stack) == TaskState.STOP) return;

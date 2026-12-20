@@ -27,7 +27,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     ///   count the original Cost of cards, instead of the Cost actually paid for the card.」费用的读法用引擎在
     ///   CostRules.CommitPayment 记下的实付费用（TAG_LAST_KNOWN_COST_IN_HAND，打出的那张牌身上带着，
     ///   NirioftheCrater、Blasphemy 读的同一处）。
-    ///   Questline 页 Notes：「Questlines cannot be randomly generated.」——五张都 ExcludeFromLegacyRandomPools；
+    ///   Questline 页 Notes：「Questlines cannot be randomly generated.」（wiki Notes；归属标志退役后，
+    ///   池子的排除按 QUEST 过滤与引擎账本，不再依赖卡文件手写的标志）；
     ///   「Over-achieved progressions are not carried to the next questline's steps.」——每段从 0 起，凑满用的
     ///   超出部分不结转（引擎侧：下一段实体是新实体，费用位图从 0 开始，完成的那一事件也数不进它，见下）。
     /// 换段（2026-12-13 起引擎照 Questline 页 lead 走：「Right after the player completes a condition, the
@@ -87,7 +88,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static void QuestStep(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 前两段把下一段装进任务位（2026-12-13 起的线上读法）；最后一段的奖励圣徒泽瑞拉进手牌。
             var kind = card.AssetId == StageThreeDbfId ? QuestRewardKind.CardToHand : QuestRewardKind.NextStepIntoPlay;
             QuestDefinition.Register(new QuestDefinition(card.AssetId, RequiredCosts[card.AssetId].Length,
@@ -172,7 +172,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureXyrella(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) =>
                 Generic.ShuffleIntoDeck(c, s, Entity.FromCard(c, Cards.FromId(ShardId)))) };
         }
@@ -185,7 +184,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureShard(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DestroyTask(EntityType.OP_HERO) };
         }
     }

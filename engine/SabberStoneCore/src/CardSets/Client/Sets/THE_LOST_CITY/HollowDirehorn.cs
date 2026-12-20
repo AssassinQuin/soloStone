@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.DEATH) {
                 TriggerSource = TriggerSource.MINIONS,
                 SingleTask = new CustomTask((g, c, s, t, stack) => {

@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_711",120793)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=> {
                 var ctx=new EffectContext(g,c.Id,s.Id,stack:stack);
                 for(int i=0;i<2;i++) {
@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("TIME_711e",122828)]
         internal static void ConfigureBuff(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(1)) };
         }
     }

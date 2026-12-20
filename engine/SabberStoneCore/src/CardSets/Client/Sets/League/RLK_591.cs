@@ -36,7 +36,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 DeathrattleTask = new CustomTask((game, controller, source, target, stack) => {
                     var curse = Enchantment.GetInstance(controller, (IPlayable)source, controller.Hero, Cards.FromId("RLK_591e"));
@@ -55,7 +54,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureCounter(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Trigger = new MultiTrigger(
                     // 自己的回合开始：把减费附魔挂上手里每张没有的牌。
@@ -91,7 +89,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureDiscount(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.ReduceCost(99)) };
         }
 
@@ -100,7 +97,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureCurse(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power();
         }
 

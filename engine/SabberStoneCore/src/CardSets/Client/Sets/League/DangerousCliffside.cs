@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Model;
@@ -22,10 +22,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 近似：代币缺席，用 1/1 突袭海盗顶替 1/1 冲锋海盗（同 PatchesThePilot）。
         internal const string PirateId = PatchesThePilot.PirateId;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 a7fa0ef06544）。
+        [LeagueCard("VAC_929", 106614, Version = "a7fa0ef06544")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 LocationActivation = new LocationActivation {
                     Target = LocationTargetKind.None,

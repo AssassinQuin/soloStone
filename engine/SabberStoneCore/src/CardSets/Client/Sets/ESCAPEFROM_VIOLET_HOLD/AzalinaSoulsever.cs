@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_430",126055)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 while (g.State == State.RUNNING && c.Hero.Health > 0 && c.Opponent.Hero.Health > 0 && !c.HandZone.IsFull && !c.DeckZone.IsEmpty)
                     Generic.Draw(c);

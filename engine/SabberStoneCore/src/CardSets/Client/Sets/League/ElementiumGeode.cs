@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Tasks;
@@ -18,10 +18,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             new DrawTask(1),
             new DamageTask(2, EntityType.HERO));
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c0b095c7b9b0）。
+        [LeagueCard("DEEP_030", 102435, Version = "c0b095c7b9b0")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = Pulse, DeathrattleTask = Pulse };
         }
     }

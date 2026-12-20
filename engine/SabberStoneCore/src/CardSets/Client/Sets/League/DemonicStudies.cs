@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Conditions;
@@ -27,10 +27,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>发现的离线池：可收集的恶魔随从。登记见文件尾部的 LeagueWarlockPools。</summary>
         internal static OfflinePoolFilter DemonPool() => OfflinePoolFilter.Random(type: CardType.MINION, race: Race.DEMON);
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 09ba0268d2e8）。
+        [LeagueCard("SCH_158", 59628, Version = "09ba0268d2e8")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask(RecipeKey,
                 new DiscoverThenContinueTask(DemonPool(), recipeDbfId: DbfId),
                 TakeChosen) };
@@ -46,20 +47,22 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         });
 
         // SCH_158e「你的下一张恶魔牌法力值消耗减少（1）点」：手牌光环，挂减费附魔；打出恶魔时撤掉。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 bcc21eed6f2e）。
+        [LeagueCard("SCH_158e", 60182, Version = "bcc21eed6f2e")]
         internal static void ConfigureAura(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Aura = new Aura(AuraType.HAND, "SCH_158e2") {
                 Condition = new SelfCondition(p => p.Card.IsRace(Race.DEMON)),
                 RemoveTrigger = (TriggerType.PLAY_MINION, new SelfCondition(p => p.Card.IsRace(Race.DEMON))) } };
         }
 
         // SCH_158e2「Costs (1) less.」：被光环带到恶魔牌上的减费附魔。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 0176f6969c5d）。
+        [LeagueCard("SCH_158e2", 60185, Version = "0176f6969c5d")]
         internal static void ConfigureReduce(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.ReduceCost(1)) };
         }
     }

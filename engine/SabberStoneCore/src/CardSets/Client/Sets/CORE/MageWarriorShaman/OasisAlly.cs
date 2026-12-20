@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.ATTACK) {
                 TriggerSource = TriggerSource.ALL,
                 OwnerCondition = new SelfCondition(secret => secret.Controller != secret.Game.CurrentPlayer

@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_527", 122772)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power {
                 LocationActivation = new LocationActivation { Target = LocationTargetKind.Character,
                     Task = ComplexTask.Create(new DamageTask(1, EntityType.TARGET),
@@ -41,7 +41,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_527t2", 122845)]
         internal static void Unshackled(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { Trigger = Fel(new CustomTask((g, c, s, t, stack) => {
                 var pool = OfflineCardPools.Candidates(g, c.HeroClass, Pool(), 122845)
                     .Where(candidate => candidate[(GameTag)2247] <= 0 &&

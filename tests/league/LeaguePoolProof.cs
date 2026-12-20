@@ -74,8 +74,9 @@ internal static class LeaguePoolProof
             Check(extras.Contains(id), "an implemented Wild card joins the pool: " + id);
         var memberIds = league.Standard.Concat(league.Past).Select(m => m.CardId).ToHashSet(StringComparer.Ordinal);
         // 清单里已经有它的另一个版本（比如标准池里的重印），就不再加这一个。
-        Check(extras.Contains("ULD_003") && Cards.FromId("ULD_003").Implemented && Cards.FromId("ULD_003").ExcludeFromLegacyRandomPools,
-            "a card outside the frozen legacy lists still joins: ULD_003");
+        Check(extras.Contains("ULD_003") && Cards.FromId("ULD_003").Implemented
+            && StandardSets.PoolMode(Cards.FromId("ULD_003")) == CardPoolMode.Wild,
+            "a wild card outside the standard window still joins: ULD_003");
         Check(!extras.Contains("CS2_029") && memberIds.Any(id => Cards.FromId(id).Identity == Cards.FromId("CS2_029").Identity),
             "the original printing of a Core reprint is not added: CS2_029");
         Check(!NeverInThePool.Any(memberIds.Contains), KeptOut);

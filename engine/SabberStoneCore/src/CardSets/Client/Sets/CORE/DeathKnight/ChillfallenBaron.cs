@@ -14,7 +14,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             var draw = ComplexTask.Create(new CustomTask((game, controller, source, target, stack) => {
                 // Both impacts need a typed target before draw SHOW; Baron stays typed in GRAVEYARD.
                 if (game.History) game.PowerHistory.Add(new PowerHistoryMetaData {

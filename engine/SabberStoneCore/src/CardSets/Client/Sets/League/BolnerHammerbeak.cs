@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -24,10 +24,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>本回合第一个战吼的卡牌资产号。</summary>
         private const GameTag FirstBattlecryAsset = (GameTag)32323;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 836691a4d5ea）。
+        [LeagueCard("SW_115", 64774, Version = "836691a4d5ea")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION) {
                     TriggerSource = TriggerSource.FRIENDLY,

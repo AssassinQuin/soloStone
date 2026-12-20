@@ -22,7 +22,7 @@ internal static class TOY_330Proof
         Check(card.Cost == 0 && card[GameTag.ATK] == 0 && card[GameTag.HEALTH] == 0 && card.Collectible && card[GameTag.RARITY] == (int)Rarity.LEGENDARY
             && card.IsRace(Race.MECHANICAL) && DeckbuildingRules.ZilliaxModules.Length == 8,
             "the collectible card is a 0 mana 0/0 legendary Mech that takes two of eight modules");
-        Check(!LeaguePools.Extras(OfflinePoolPolicy.Load().BuildManifest()).Any(c => c.Id == Id) && card.ExcludeFromLegacyRandomPools,
+        Check(!LeaguePools.Extras(OfflinePoolPolicy.Load().BuildManifest()).Any(c => c.Id == Id) && DeckbuildingRules.NeverGenerated(Id),
             "the game never generates it");
 
         Module(SideboardProof.Recursive, 1, 1, 1, c => c.Deathrattle && c.Power.DeathrattleTask != null, "Deathrattle: Shuffle this into your deck");

@@ -12,7 +12,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("client/TIME_612/v1",
                 new DiscoverThenContinueTask(TimeTravelCostPools.Spell(), recipeDbfId: DbfId),
                 new CustomTask((g, c, s, t, stack) => {

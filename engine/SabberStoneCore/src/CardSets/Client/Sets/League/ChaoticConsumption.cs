@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using System;
 using System.Collections.Generic;
 using SabberStoneCore.Enums;
@@ -27,10 +27,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>私有标签：打出时指定的敌方随从，记在本法术实体上。</summary>
         private const GameTag EnemyTarget = (GameTag)33100;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 bac7aa3b60fb）。
+        [LeagueCard("TTN_932", 98030, Version = "bac7aa3b60fb")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }, { PlayReq.REQ_ENEMY_TARGET, 0 } });
             LeagueChoices.AnswerBySpell(card, Resolve);

@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var matches = c.DeckZone.Where(e => e.Card[GameTag.CORPSE_SPENDER] != 0).ToArray();
                 if (matches.Length == 0) return;

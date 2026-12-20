@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CATA_EVENT_001", 126700)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("event/phoenix/v1",
                 new CustomTask((g,c,s,t,stack) => g.Resolution.CurrentEffect.CapturedCandidateIds = c.HandZone.Where(p => !HandTimelineRules.IsBurning(p)).Select(p => p.Id).ToArray()),
                 new SelectEntityThenContinueTask(new SelectorSpec(SelectorSource.CapturedEntities)),
@@ -24,6 +24,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         }
         [StandardCard("CATA_EVENT_001e", 130827)]
         internal static void Fire(Card card)
-        { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; card.ExpiresOnHandExit = true; card.Power = new Power(); }
+ { card.Implemented = true; card.ExpiresOnHandExit = true; card.Power = new Power(); }
     }
 }

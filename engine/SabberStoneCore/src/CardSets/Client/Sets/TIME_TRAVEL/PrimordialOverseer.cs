@@ -16,7 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.PoweredUpWhen(CastNatureWhileHolding);
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.CAST_SPELL) {

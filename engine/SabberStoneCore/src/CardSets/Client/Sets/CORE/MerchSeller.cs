@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("CORE_ETC_111", DbfId)]
         internal static void Configure(Card card)
         {
-            card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
+ card.Implemented=true;
             card.Power=new Power { Trigger=new Trigger(TriggerType.TURN_END) {
                 SingleTask=new CustomTask((g,c,s,t,stack)=>{
                     if(c.Opponent.DeckZone.IsFull) return;

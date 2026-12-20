@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(new CustomTask((g, c, s, t, stack) => {
                 // Authored draw impact must target the already revealed source, not a deck actor.
                 if (g.History) g.PowerHistory.Add(new PowerHistoryMetaData {

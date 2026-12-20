@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
@@ -24,10 +24,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int EnchantDbfId = 78187;
         internal const string EnchantId = "REV_507e";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4a7b0fa3a181）。
+        [LeagueCard("REV_507", 78117, Version = "4a7b0fa3a181")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             LeagueChoices.AnswerBy(card, Resolve);
             card.Power = new Power { PowerTask = StateTaskList.Chain(
                 new AddEnchantmentTask(EnchantId, EntityType.HERO), OpenChoice, LeagueChoices.Deliver) };
@@ -37,7 +38,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Enchant = new Enchant(Effects.Attack_N(3)),
                 Trigger = new Trigger(TriggerType.TURN_END) {

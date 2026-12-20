@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using System.Collections.Generic;
 using System.Linq;
@@ -19,10 +19,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 70020;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 7e12bc8b8dff）。
+        [LeagueCard("AV_324", 70020, Version = "7e12bc8b8dff")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }
             });
@@ -43,18 +44,20 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         /// <summary>被选中那张的加生命附魔：脚本数值 1 是偷到的总量。</summary>
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 018aa0b98f57）。
+        [LeagueCard("AV_324e2", 76050, Version = "018aa0b98f57")]
         internal static void ConfigureSuperior(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = SabberStoneCore.Enchants.Enchants.AddHealthScriptTag };
         }
 
         /// <summary>其他随从的减生命附魔：固定减 1。</summary>
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 74160f1d869f）。
+        [LeagueCard("AV_324e3", 76057, Version = "74160f1d869f")]
         internal static void ConfigureInferior(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Health_N(-1)) };
         }
     }

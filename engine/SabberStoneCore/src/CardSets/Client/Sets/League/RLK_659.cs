@@ -37,7 +37,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = ComplexTask.Create(
                     new ArmorTask(5),
@@ -59,7 +58,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureCharge(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[GameTag.TAG_ONE_TURN_EFFECT] = 1;
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION) {

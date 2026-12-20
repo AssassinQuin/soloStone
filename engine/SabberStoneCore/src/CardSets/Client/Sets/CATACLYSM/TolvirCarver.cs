@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 122961;
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/CATA_566/v1",
                 new SelectEntityThenContinueTask(),
                 SabberStoneCore.EffectSystem.EffectContext.Task(ctx => {

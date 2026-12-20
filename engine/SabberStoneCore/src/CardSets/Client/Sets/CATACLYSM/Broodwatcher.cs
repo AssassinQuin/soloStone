@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.ConsumesHistory = true;
             card.PoweredUpWhen(IsReady);
             // Rule: R6 counts this hand residence's Mana, excluding own play; copies/bounces reset, ready overflow summons are lost.

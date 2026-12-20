@@ -15,7 +15,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
             card.Implemented = true;
             card.ConsumesHistory = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                 if (c.BoardZone.IsFull) return;
                 var pool = g.HistoryFacts.Query.FriendlyDeaths(c.Id).Where(death =>

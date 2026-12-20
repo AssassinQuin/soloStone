@@ -288,7 +288,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Helper15(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(5)) }; }
         [StandardCard("TTN_415te",98627)]
         internal static void Helper16(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.AttackHealth_N(2)) }; }
-        private static void Token(Card card) { card.Implemented=true; card.ExcludeFromLegacyRandomPools=true; card.Power=new Power(); }
+ private static void Token(Card card) { card.Implemented=true; card.Power=new Power(); }
     }
 }
 

@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class LostCityQuestRewards
     {
-        private static void Supported(Card card) { card.Implemented = true; card.ExcludeFromLegacyRandomPools = true; }
+ private static void Supported(Card card) { card.Implemented = true; }
         [StandardCard("UNG_028t", 41167)]
         internal static void TimeWarp(Card card)
         {

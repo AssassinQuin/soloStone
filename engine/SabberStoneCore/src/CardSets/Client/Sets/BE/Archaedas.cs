@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_055", 129245)]
         internal static void Configure(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/BE_055/v1",
                 new DiscoverThenContinueTask(SpellPool(), recipeDbfId: 129245),
                 new CustomTask((g, c, s, t, stack) => {
@@ -39,7 +39,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_055t", 132338)]
         internal static void ConfigureWeapon(Card card)
         {
-            card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
+ card.Implemented = true;
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, PayloadRules.WeaponSpellReference);
             card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
                 TriggerSource = TriggerSource.HERO,
