@@ -79,6 +79,12 @@ fi
 IMAGE=${IMAGE:-solostone-dev}
 CACHE=${CACHE:-solostone-work}
 ROOT=$(git rev-parse --show-toplevel)
+# 统一日志的默认值（tools/league/logging.conf 是唯一配置处；环境变量已设的优先于 conf）。
+if [[ -f "$ROOT/tools/league/logging.conf" ]]; then
+  while IFS='=' read -r key value; do
+    [[ $key =~ ^[A-Z_]+$ && -z ${!key:-} ]] && export "$key=$value"
+  done < <(grep -E '^[A-Za-z_]+=' "$ROOT/tools/league/logging.conf" 2>/dev/null || true)
+fi
 # 锁用主仓库的 git 目录：在工作树（worktree）里跑时 --absolute-git-dir 是 .git/worktrees/<名字>，锁会落到各自的目录下，
 # 「同一时间只跑一个」就不成立了（2026-12-13）；主检出里两个路径是同一个。
 GIT_DIR=$(git rev-parse --path-format=absolute --git-common-dir)
@@ -180,9 +186,22 @@ set +euo pipefail
 EOF
 )
 
+# 每次调用的输出照负责人 2026-12-18/20 的规矩落进统一日志根（private/logs/container/，<UTC戳>-call.log，
+# 首行标准头）；tee 在宿主机这边跑，PIPESTATUS 保留 docker run 的退出码（含 timeout 的 124）。fast/head
+# 两种模式容器里看不到仓库，日志只能由宿主机侧写——两种模式都走这一条。
+run_logged() {
+  local stamp; stamp=$(date -u +%Y%m%dT%H%M%SZ)
+  local logdir="$ROOT/${SOLOSTONE_LOGS_DIR:-private/logs}/container"   # 根的默认值来自 logging.conf（顶部已 source）
+  mkdir -p "$logdir"
+  printf '# %s | container-call (%s) | %s\n' "$(date -u +%FT%TZ)" "$MODE" "$*" >> "$logdir/call-$stamp.log"
+  set -o pipefail
+  "$@" 2>&1 | tee -a "$logdir/call-$stamp.log"
+  return "${PIPESTATUS[0]}"
+}
+
 case $MODE in
   tree)
-    timeout "$CAP" docker run --rm -v "$ROOT_WIN:/src" -v "$CACHE:/cache" -w /src \
+    run_logged timeout "$CAP" docker run --rm -v "$ROOT_WIN:/src" -v "$CACHE:/cache" -w /src \
       ${SOLOSTONE_GPU:+--gpus all} \
       ${SOLOSTONE_ORT_DEVICE:+-e SOLOSTONE_ORT_DEVICE="$SOLOSTONE_ORT_DEVICE"} \
       -e NUGET_PACKAGES=/cache/.nuget/packages "$IMAGE" bash -c "$*"
@@ -209,7 +228,7 @@ case $MODE in
     ;;
 esac
 if [[ $MODE != tree ]]; then
-  timeout "$CAP" docker run --rm -i -v "$CACHE:/cache" \
+  run_logged timeout "$CAP" docker run --rm -i -v "$CACHE:/cache" \
     ${SOLOSTONE_GPU:+--gpus all} \
     ${SOLOSTONE_ORT_DEVICE:+-e SOLOSTONE_ORT_DEVICE="$SOLOSTONE_ORT_DEVICE"} \
     -e NUGET_PACKAGES=/cache/.nuget/packages -e SOLOSTONE_DIR="$DIR" -e SOLOSTONE_HEAD="$(git rev-parse HEAD)" \

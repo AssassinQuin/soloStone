@@ -64,6 +64,25 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+try:
+    # 官方进度条（负责人 2026-12-20：训练日志用 tqdm 这类官方进度条，不手搓）。disable=False 常开：
+    # 终端上是真进度条，重定向进日志文件时 tqdm 自己降级成定期的进度行——日志里也看得到训练在走。
+    from tqdm import tqdm
+except ImportError:  # requirements 里有 tqdm；没有它的环境退化为直通，不画条。
+    class tqdm:  # noqa: SameName
+        def __init__(self, iterable, **kwargs):
+            self.it = iterable
+        def __iter__(self):
+            return iter(self.it)
+        def set_postfix_str(self, *args, **kwargs):
+            pass
+        def close(self):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            pass
+
 from . import samples as S
 from . import winloss
 from . import model as M
@@ -1213,7 +1232,8 @@ def fit(args) -> int:
           f" prefetch {'on' if args.prefetch else 'off'};"
           f" samples {'memory-mapped from ' + s.cache if s.cache else 'decoded into memory'}", flush=True)
     best, best_state, best_epoch, stale, history = None, None, 0, 0, []
-    for epoch in range(1, args.epochs + 1):
+    epochs_bar = tqdm(range(1, args.epochs + 1), desc="fit", unit="epoch", disable=False, mininterval=2.0)
+    for epoch in epochs_bar:
         model.train()
         order = np.random.default_rng(args.seed + epoch).permutation(train_idx)
         totals, parts, clock, steps = 0.0, defaultdict(float), time.time(), 0
@@ -1221,23 +1241,28 @@ def fit(args) -> int:
         # 预取开着时这一步的损失推迟到下一步开头再 .item()：主线程不用等这一步的 GPU 算完就能排下一步的核，GPU 不空等
         # 主线程发指令；读到的数和当场读一模一样。预取关着就和以前一样当场读。
         late, pending = bool(args.prefetch), None
-        for steps, batch in enumerate(prefetch(source, device, PREFETCH_DEPTH if args.prefetch else 0), 1):
-            if pending is not None:
-                totals += pending[0].item()
-                for key, value in pending[1].items():
-                    parts[key] += value.item()
-            loss, each = loss_of(model, batch, weights, numbers=not late)
-            optimiser.zero_grad()
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), args.clip)
-            optimiser.step()
-            schedule.step()
-            if late:
-                pending = (loss.detach(), each)
-            else:
-                totals += loss.item()
-                for key, value in each.items():
-                    parts[key] += value
+        with tqdm(prefetch(source, device, PREFETCH_DEPTH if args.prefetch else 0), total=per_epoch,
+                  desc=f"epoch {epoch}/{args.epochs}", unit="batch", leave=False, disable=False,
+                  mininterval=2.0) as batches_bar:
+            for steps, batch in enumerate(batches_bar, 1):
+                if pending is not None:
+                    totals += pending[0].item()
+                    for key, value in pending[1].items():
+                        parts[key] += value.item()
+                loss, each = loss_of(model, batch, weights, numbers=not late)
+                optimiser.zero_grad()
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(model.parameters(), args.clip)
+                optimiser.step()
+                schedule.step()
+                if late:
+                    pending = (loss.detach(), each)
+                else:
+                    totals += loss.item()
+                    for key, value in each.items():
+                        parts[key] += value
+                if steps % 16 == 0:
+                    batches_bar.set_postfix_str(f"loss {totals / steps:.4f}")
         if pending is not None:
             totals += pending[0].item()
             for key, value in pending[1].items():
@@ -1252,6 +1277,7 @@ def fit(args) -> int:
         print(f"epoch {epoch}/{args.epochs}: loss {result['train loss']:.4f}"
               f" ({', '.join(f'{key} {value:.4f}' for key, value in result['train losses'].items())}); held out: {brief(result)};"
               f" {result['train seconds']} s train, {result['evaluate seconds']} s evaluate", flush=True)
+        epochs_bar.set_postfix_str(f"loss {result['train loss']:.4f}, held out {brief(result)}")
         if best is None or result["brier"] < best["brier"] - 1e-6:
             best, best_epoch, stale = result, epoch, 0
             best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
@@ -1672,6 +1698,12 @@ def main(argv=None) -> int:
     mark.add_argument("--runs", type=int, default=200, help="timed runs per measurement, after 10 warmups")
     mark.set_defaults(work=bench)
     args = parser.parse_args(argv)
+    if getattr(args, "work", None) is fit:
+        # 统一日志（tools/league/logsetup.py 是唯一定义处）：fit 这类长跑自己落一份 train 域的任务日志，
+        # stdout/stderr（tqdm 的进度条在内）同时镜像进去；stdout 照旧流向调用方，重定向不重定向都有一份。
+        from .. import logsetup
+        path = logsetup.attach("train", "fit", "train_league.py fit")
+        print(f"job log: {path}", flush=True)
     return args.work(args)
 
 

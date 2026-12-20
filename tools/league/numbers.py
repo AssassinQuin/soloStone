@@ -6,7 +6,7 @@
 
 proof 和量具在容器里跑 (tools/league/container.sh --fast, Linux 卷)。每样一行, 五样都取到了再给一行照 tracker 的写法。
 哪一样取不到数字就不编: 报出那段输出的最后几行, 退出码 1。
-进容器的那两步把整份输出落到 private/container-logs/numbers-<时刻>/ (负责人 2026-12-18: docker 里跑的所有内容都要有日志)。
+进容器的那两步把整份输出落到 private/logs/gauge/numbers-<时刻>/ (负责人 2026-12-18: docker 里跑的所有内容都要有日志; 2026-12-20 起统一在 private/logs/ 下)。
 """
 import argparse
 import os
@@ -20,7 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 FACTS = ROOT / "facts" / "league" / "wild.json"
 META = "data/league/wild-meta-2026-12.json"
 # 进容器的步 (proof、量具) 的整份输出落在这里, 一次运行一个目录; private/ 不提交。
-RUN_LOGS = ROOT / "private" / "container-logs" / ("numbers-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
+# 2026-12-20 起统一日志根是 private/logs/（负责人：日志统一放、统一格式），量具的输出在 gauge/ 域下。
+RUN_LOGS = ROOT / "private" / "logs" / "gauge" / ("numbers-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
 PROOF_COMMAND = "dotnet run -c Release --project tests/league/LeagueProof.csproj 2>&1"
 GAUGE_COMMAND = ("dotnet run -c Release --project tools/league/coverage/cardcov.csproj -- "
                  + META + " /tmp/numbers-cards.tsv /tmp/numbers-decks.tsv 2>&1")

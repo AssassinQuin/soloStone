@@ -48,7 +48,7 @@ you finish; 2.3 is history and is read only where a question points into it.
 - League proofs: `dotnet run -c Release --project tests/league/LeagueProof.csproj` runs all of them in a few seconds and
     reports every failure; add `-- --<name>-only` for one (several names are allowed). A proof that crashes prints its stack.
 - League tools: `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`.
-- The numbers a commit records (proofs, definitions, tool tests, the gauge's three): `python -I -B tools/league/numbers.py --gauge` prints them; none is copied by hand, and the output of its two container steps (proofs, gauge) lands in `private/container-logs/numbers-<stamp>/`. On macOS run it with `COPYFILE_DISABLE=1` exported: numbers.py starts its own container.sh calls (a prefix on your call does not reach them), and bsdtar without it writes `._` companions for files with extended attributes into the sync — the volume build then fails on `._X.cs` (CS2015); delete them inside the container (`find /cache/tree-* -name "._*" -delete`) and rerun.
+- The numbers a commit records (proofs, definitions, tool tests, the gauge's three): `python -I -B tools/league/numbers.py --gauge` prints them; none is copied by hand, and the output of its two container steps (proofs, gauge) lands in `private/logs/gauge/numbers-<stamp>/` (the unified log root, 2026-12-20). On macOS run it with `COPYFILE_DISABLE=1` exported: numbers.py starts its own container.sh calls (a prefix on your call does not reach them), and bsdtar without it writes `._` companions for files with extended attributes into the sync — the volume build then fails on `._X.cs` (CS2015); delete them inside the container (`find /cache/tree-* -name "._*" -delete`) and rerun.
 - Simulator: `dotnet run -c Release --project sim/league/LeagueSim.csproj` plays 20 Boarlock mirror games; the options are
     listed at the top of `sim/league/Program.cs`, the interface is in the tracker's section 6. With `--policy mcts` the summary
     line carries the search's diagnostics (ms per decision, the clone / tree / eval / world segments, voided simulations by
@@ -61,11 +61,16 @@ you finish; 2.3 is history and is read only where a question points into it.
     is run in tree mode.
 - Resident container (long runs — sampling, training rounds): `bash tools/league/resident.sh start|exec|detach|status|stop`
     starts a non-exiting `solostone-dev` holding the same lock as `container.sh` (which then waits); the repository is at
-    `/src` (it sees `private/`), commands run with no per-call time cap, `detach` backgrounds them. Its own `docker logs`
-    stays empty by design (the main process is `sleep infinity`): every command's output goes to log files instead —
-    `exec` streams and tees to `private/container-logs/exec-<时刻>.log`, `detach` wraps the command so its output appends
-    to `detach-<时刻>.log` inside the container; long jobs redirect to their own files (the round-0 shards write
-    `private/train-run/round0/shard<i>.log`). Rule (owner, 2026-12-18): everything run inside docker leaves a log file —
+    `/src` (it sees `private/`), commands run with no per-call time cap, `detach` backgrounds them. Since 2026-12-20 (owner:
+    「容器运行需要输出日志；日志统一放统一格式；过期日志定期删除」) the unified log root is `private/logs/` — defined once in
+    `tools/league/logging.conf` (bash sources it, Python reads the same file) and served by `tools/league/logsetup.py`
+    (domains `container/replay/train/gauge`, `<UTC戳>-<任务>.log`, standard `# ` header, retention `SOLOSTONE_LOG_DAYS` = 14
+    days, `--prune`). The resident's main process (`tools/league/resident_console.sh`) streams every `*.log` under that root
+    into stdout, so **`docker logs -f` shows what runs inside**; the files remain the history. `exec` tees to
+    `private/logs/container/exec-<时刻>.log`, `detach` appends to `detach-<时刻>.log` in the same domain; long jobs redirect
+    to their own files under the root (training fits write `private/logs/train/` through `logsetup.attach`, the trainer's
+    progress bars are official tqdm and print into the job log). Rule (owner, 2026-12-18): everything run inside docker
+    leaves a log file —
     never let a container command's output go nowhere. Stop the resident when done — it blocks every other container call.
 - Trainer: `python -I -B tools/train_league.py fit|evaluate|parity|winloss …` (`tools/league/train`) reads sample files only and
     never touches the engine. It needs torch, onnx and onnxruntime, which are in a virtual environment under `private/`
