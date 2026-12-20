@@ -22,8 +22,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class ShroudOfConcealment
     {
         internal const int DbfId = 63358;
-        internal const int WatchDbfId = 63698;       // WC_016e
-        internal const int StealthDbfId = 71680;     // WC_016e2
+       // WC_016e
+     // WC_016e2
         private const string WatchId = "WC_016e";
         private const string StealthId = "WC_016e2";
 

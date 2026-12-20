@@ -16,6 +16,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 69515;
         internal const string Id = "CORE_CS2_039";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 f1fa63c9dd1d）。
+        [LeagueCard("CORE_CS2_039", 69515, Version = "f1fa63c9dd1d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -34,6 +36,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 69517;
         internal const string Id = "CORE_CS2_045";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4f93e373b538）。
+        [LeagueCard("CORE_CS2_045", 69517, Version = "4f93e373b538")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

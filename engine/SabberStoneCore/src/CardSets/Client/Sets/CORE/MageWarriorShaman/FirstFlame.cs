@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -10,6 +10,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class FirstFlame
     {
         internal const int DbfId = 126227;
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 76a2b97eaa93）。
+        [SabberStoneCore.CardSets.Client.Sets.League.LeagueCard("SW_108", 64430, Version = "76a2b97eaa93")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

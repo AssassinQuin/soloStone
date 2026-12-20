@@ -1,4 +1,4 @@
-using SabberStoneCore.Auras;
+﻿using SabberStoneCore.Auras;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -21,18 +21,19 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class Rebuke
     {
-        internal const int RebukeDbfId = 46621;
         internal const int EnchantDbfId = 49205;
 
         // 附魔的主人是当前玩家：光环只在被施法者的回合生效，移除条件也在那个回合结束才满足（IsCurrentPlayer）。
         private static readonly SelfCondition OwnersTurn = SelfCondition.IsCurrentPlayer;
 
+        [LeagueCard("GIL_203", 46621)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask("GIL_203e", EntityType.OP_CONTROLLER) };
         }
 
+        [LeagueCard("GIL_203e", 49205)]
         internal static void ConfigureEnchantment(Card card)
         {
             card.Implemented = true;

@@ -16,7 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class SolarEclipse
     {
         internal const int DbfId = 61450;
-        internal const int ChargeDbfId = 61458;
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c5abece60458）。
         [LeagueCard("DMF_058", 61450, Version = "c5abece60458")]

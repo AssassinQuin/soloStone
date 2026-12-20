@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class PuzzlemasterKhadgar
     {
         internal const int DbfId = 108515;
-        internal const int WisdomballDbfId = 103271;   // TOY_373t 0/6 魔法智慧之球
+   // TOY_373t 0/6 魔法智慧之球
 
         /// <summary>智慧之球会施放的法师法术（近似清单）。</summary>
         internal static readonly string[] HelpfulSpells = { "CS2_023", "CS2_025", "CS2_029", "CS2_024" };

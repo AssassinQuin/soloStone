@@ -15,8 +15,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 规则出处（实战重演，2026-12-18 库 game-2026_12_14_22_03_28-04 第 40 步；Hearthstone Wiki 的 Harsh
     /// Sentence 页，诊断代理下载原页读过）：税在打出的当刻就挂上（记录里施法者的回合内对手手牌已是加税后的
     /// 费用），到对手回合结束撤——原来的登记把 +2 挂在对手回合开始的触发上，记录的窗口对不上。两张卡的定义
-    /// 都在自带的卡牌文件里、和卡表一致，联赛没有带指纹的行，挂不了 [LeagueCard]，照 ULD_208 的做法在
-    /// LeagueCards.cs 登记（旧的登记在 ESCAPEFROM_VIOLET_HOLD/HarshSentence.cs，已删）。
+    /// 都在自带的卡牌文件里、和卡表一致，联赛没有带指纹的行，挂不了 [LeagueCard]。池目录把这张卡钉成
+    /// standard-module（StandardSets.Record 在 ESCAPEFROM_VIOLET_HOLD 模块里做），所以 register 行留在
+    /// ESCAPEFROM_VIOLET_HOLD/EscapeFromVioletHoldCards.cs，行为指向本文件（旧的登记在 HarshSentence.cs，已删）。
     /// </summary>
     internal static class HarshSentence
     {

@@ -35,6 +35,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 衍生附魔：你的战吼会触发两次。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 ffa1586fa9f9）。
+        [LeagueCard("DEEP_020e", 104529, Version = "ffa1586fa9f9")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

@@ -25,6 +25,16 @@ namespace SabberStoneCore.Loader
         /// <summary>这张卡是联赛后补进注册表的（wild.json 行）：老式随机池不收（口径见 Cards.InLegacyRandomPools）。</summary>
         internal static bool IsLeagueAdded(string cardId) => LeagueAddedIds.Contains(cardId);
 
+        /// <summary>这张卡在联赛的卡表文件里有一行（新卡 wild.json 或校正行 wild-patch.json）。</summary>
+        internal static bool HasCardTableRow(string cardId)
+        {
+            for (int i = 0; i < Cards.Overlay.Cards.Length; i++)
+                if (Cards.Overlay.Cards[i].CardId == cardId) return true;
+            for (int i = 0; i < Patch.Overlay.Cards.Length; i++)
+                if (Patch.Overlay.Cards[i].CardId == cardId) return true;
+            return false;
+        }
+
         private static CardFacts.Document Read(string file)
         {
             using (Stream stream = typeof(LeagueFacts).Assembly.GetManifestResourceStream(

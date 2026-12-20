@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -23,6 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 113184;
         internal static readonly string[] DreamIds = { "DREAM_01", "DREAM_02", "DREAM_03", "DREAM_04", "DREAM_05" };
 
+        [LeagueCard("LEG_CS3_033", 113184)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

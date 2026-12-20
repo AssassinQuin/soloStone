@@ -17,16 +17,24 @@ internal static class LeagueVersionsProof
         Proof.Check(Cards.All.Any() && EffectModules.LeagueVersions.Count > 0,
             "the league card registry is built: " + EffectModules.LeagueVersions.Count + " card files registered");
         var stale = new List<string>();
+        int baseRows = 0;
         foreach (var (id, version) in EffectModules.LeagueVersions.OrderBy(entry => entry.Id, StringComparer.Ordinal))
         {
             Card card = LeagueFacts.TryGetCorrected(id, out Card corrected) ? corrected : Cards.FromId(id);
-            if (card.FactsVersion == null)
+            if (version == null)
+            {
+                // 基础定义卡：没有卡表行、没有指纹可钉；有卡表行的卡（新卡或校正卡）FactsVersion 不为空，说明它必须带 Version。
+                baseRows++;
+                if (card.FactsVersion != null)
+                    stale.Add($"{id} (base-row registration on a card with a card-table row)");
+            }
+            else if (card.FactsVersion == null)
                 stale.Add(id + " (no definition row)");
             else if (card.FactsVersion != version)
                 stale.Add($"{id} (file {version}, card table {card.FactsVersion})");
         }
         Proof.Check(stale.Count == 0, stale.Count + " card files were written for another version of their card; rerun tools/league/cardgen for the compiled ones"
             + " and review the rest: " + string.Join(", ", stale));
-        Console.WriteLine($"PASS league versions: {EffectModules.LeagueVersions.Count} card files match the card table");
+        Console.WriteLine($"PASS league versions: {EffectModules.LeagueVersions.Count - baseRows} card files match the card table, {baseRows} base-row card files carry no card-table row");
     }
 }

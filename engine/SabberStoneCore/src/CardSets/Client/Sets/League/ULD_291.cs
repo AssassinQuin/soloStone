@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
@@ -38,11 +38,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class CorruptTheWaters
     {
         internal const int DbfId = 54369;
-        internal const int HeartPowerDbfId = 54370;
         internal const int EnchantDbfId = 54374;
         internal const string HeartPowerId = "ULD_291p";
         internal const string EnchantId = "ULD_291pe";
 
+        [LeagueCard("ULD_291", 54369)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -76,6 +76,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 维尔纳尔之心（ULD_291p）：2 费英雄技能，用它给自己挂 ULD_291pe（本回合战吼触发两次）。
+        [LeagueCard("ULD_291p", 54370)]
         internal static void ConfigureHeartPower(Card card)
         {
             card.Implemented = true;
@@ -83,6 +84,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 附魔 ULD_291pe：玩家光环 EXTRA_BATTLECRIES_BASE = 1；一回合附魔（自带行 338），回合结束收走。
+        [LeagueCard("ULD_291pe", 54374)]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

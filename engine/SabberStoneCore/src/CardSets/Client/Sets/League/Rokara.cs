@@ -35,6 +35,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 衍生附魔：+1/+1。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5d477089dbf7）。
+        [LeagueCard("BAR_847e", 63132, Version = "5d477089dbf7")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

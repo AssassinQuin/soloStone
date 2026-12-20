@@ -21,8 +21,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class Rheastrasza
     {
         internal const int DbfId = 101055;
-        internal const int NestDbfId = 101056;
-        internal const int HatchedDbfId = 109375;
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c55012be0849）。
         [LeagueCard("WW_824", 101055, Version = "c55012be0849")]

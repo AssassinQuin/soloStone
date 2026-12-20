@@ -34,6 +34,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 衍生附魔：下一张武器牌费用减 1；自己一方打出武器时把附魔移除。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 d6785df6a94a）。
+        [LeagueCard("CS3_008e", 63159, Version = "d6785df6a94a")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

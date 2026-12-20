@@ -75,7 +75,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int EnchantDbfId = 102420;    // DEEP_017e
         private const string EnchantId = "DEEP_017e";
         internal const string RecruitId = "CS2_101t";
-        internal const int RecruitDbfId = 1652;      // CS2_101t，定义在自带文件里（1/1）
+      // CS2_101t，定义在自带文件里（1/1）
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b5d3ece4a5a8）。
         [LeagueCard("DEEP_017", 102418, Version = "b5d3ece4a5a8")]
@@ -104,6 +104,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // CS2_101t：白银之手新兵，白板（定义来自自带文件）。
+        [LeagueCard("CS2_101t", 1652)]
         internal static void ConfigureRecruit(Card card) => card.Implemented = true;
     }
 
@@ -623,11 +624,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class Plagues
     {
-        internal const int BloodDbfId = 101924;      // TTN_450t
-        internal const int UnholyDbfId = 101927;     // TTN_450t2
-        internal const int FrostDbfId = 101928;      // TTN_450t3
-        internal const int FrostEnchantDbfId = 97359;   // TTN_450e
-        internal const int GhoulDbfId = 45305;       // ICC_900t
+      // TTN_450t
+     // TTN_450t2
+      // TTN_450t3
+   // TTN_450e
+       // ICC_900t
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 8d7defaf07c8）。
         [LeagueCard("TTN_450t", 101924, Version = "8d7defaf07c8")]
@@ -679,6 +680,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // ICC_900t：2/2 亡灵食尸鬼，白板（定义来自卡表）。
+        [LeagueCard("ICC_900t", 45305)]
         internal static void ConfigureGhoul(Card card) => card.Implemented = true;
     }
 

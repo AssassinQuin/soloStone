@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
@@ -20,6 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 54257;
 
+        [LeagueCard("ULD_183", 54257)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -33,6 +34,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 阿努比萨斯之力（ULD_183e，dbf 54258）：「+3/+3。」数值附魔。定义在引擎自带的卡牌文件里、和卡表一致，
         // 没有带指纹的联赛行，挂不了 [LeagueCard]：登记在 LeagueCards.cs（卡塔图防御者 ULD_208 同一条路）。
+        [LeagueCard("ULD_183e", 54258)]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

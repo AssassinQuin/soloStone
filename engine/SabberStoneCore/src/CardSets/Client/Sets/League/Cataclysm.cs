@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Tasks;
@@ -12,6 +12,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class Cataclysm
     {
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b0caf196a836）。
+        [LeagueCard("LOOT_417", 46286, Version = "b0caf196a836", Corrected = true)]
         internal static void Configure(Card card)
         {
             // 校正版与注册表共用同一份 Power（UseBehaviourFrom），必须换成新对象：改到的才只有联赛对局。

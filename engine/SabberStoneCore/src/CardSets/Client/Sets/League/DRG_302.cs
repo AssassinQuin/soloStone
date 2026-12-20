@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Tasks.SimpleTasks;
@@ -24,6 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 54873;
         internal const int EnchantDbfId = 55938;    // DRG_302e
 
+        [LeagueCard("DRG_302", 54873)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -38,6 +39,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 墓地符文（DRG_302e，dbf 55938）：「亡语：召唤本随从的两个复制。」定义在引擎自带的卡牌文件里、和卡表一致，
         // 没有带指纹的联赛行，挂不了 [LeagueCard]：登记在 LeagueCards.cs（阿努比萨斯之力 ULD_183e 同一条路）。
         // 亡语的 source 是进墓地的那个随从（引擎附魔亡语的入参约定），召唤它的两个新复制。
+        [LeagueCard("DRG_302e", 55938)]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

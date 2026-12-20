@@ -8,7 +8,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>
     /// 单卡文件自己登记行为：把 <c>[LeagueCard("ID", dbfId, Version = "指纹")]</c> 挂在 <c>static void Configure(Card)</c> 上
     /// （校正卡再加 <c>Corrected = true</c>），
-    /// 一张卡一个文件，不用再往 <see cref="LeagueCards"/> 的登记表里加一行。编译器生成的文件在 Sets/League/Compiled。
+    /// 一张卡一个文件，反射自动扫描全部程序集，不用再往任何登记表里加一行。编译器生成的文件在 Sets/League/Compiled。
+    /// 基础定义卡（无卡表行、无指纹）写 <c>[LeagueCard("ID", dbfId)]</c>，不带 Version。
     /// 指纹是这张卡在卡表里的版本（tools/league/carddb.py 的 card_version：数值和文本）。补丁改了卡，指纹就对不上：
     /// 编译器生成的文件由它重新生成（tools/league/cardgen），手写的由 league-versions 这个 proof 一次列全。
     /// </summary>
@@ -40,7 +41,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             {
                 var method = entry.Method;
                 var spec = entry.Spec;
-                if (string.IsNullOrWhiteSpace(spec.Id) || spec.DbfId <= 0 || string.IsNullOrWhiteSpace(spec.Version)
+                bool baseRow = !spec.Corrected && string.IsNullOrWhiteSpace(spec.Version);
+                if (string.IsNullOrWhiteSpace(spec.Id) || spec.DbfId <= 0 || (spec.Corrected && string.IsNullOrWhiteSpace(spec.Version))
                     || !method.IsStatic || method.ContainsGenericParameters || method.ReturnType != typeof(void)
                     || method.GetParameters().Length != 1 || method.GetParameters()[0].ParameterType != typeof(Card))
                     throw new InvalidOperationException("Invalid league card module: " + method);
@@ -60,6 +62,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     if (Loader.LeagueFacts.TryGetCorrected(spec.Id, out _))
                         throw new InvalidOperationException("League card module must set Corrected = true, the card has a corrected definition: "
                             + spec.Id);
+                    // 基础定义卡（自带文件里、数值和卡表一致）没有卡表行、没有指纹可钉：不带 Version；有卡表行的必须钉 Version。
+                    if (baseRow && Loader.LeagueFacts.HasCardTableRow(spec.Id))
+                        throw new InvalidOperationException("League card module has a card-table row and must pin Version: " + spec.Id);
                     register(spec.DbfId, spec.Id, configure);
                 }
                 EffectModules.LeagueVersions.Add((spec.Id, spec.Version));

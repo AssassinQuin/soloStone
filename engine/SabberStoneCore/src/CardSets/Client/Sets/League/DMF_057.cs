@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 本回合里能施放法术的只有当前玩家自己，对手回合里残留的撤不掉也算不到。
     /// 「本回合」过期：附魔申报 TAG_ONE_TURN_EFFECT，回合结束时随引擎的一回合附魔一起清（Model/Entities/Enchantment 的
     /// OneTurnEffectEnchantments）——没等到下一个法术也在回合末消失。
-    /// 写法同 CORE 的 Preparation（CorePreparation.ConfigureDiscount 的手牌光环）与责难（Sets/League/Rebuke.cs 的
+    /// 写法同 CORE 的 Preparation（CorePreparation.ConfigureDiscount 的手牌光环）与责难（Sets/League/GIL_203.cs 的
     /// 「法术挂控制者附魔、附魔背光环」）。
     /// </summary>
     internal static class LunarEclipse

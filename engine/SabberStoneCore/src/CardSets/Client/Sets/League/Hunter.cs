@@ -421,7 +421,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class SelectiveBreeder
     {
         internal const int DbfId = 62698;            // CS3_015
-        internal const int LegDbfId = 113351;        // LEG_CS3_015
+        // LEG_CS3_015
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c266af0d05b4）。
         [LeagueCard("CS3_015", 62698, Version = "c266af0d05b4")]
@@ -463,10 +463,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 78412;            // REV_360
         internal const int CoreDbfId = 118095;       // CORE_REV_360
-        internal const int FoxDbfId = 78406;         // REV_360t
+         // REV_360t
         internal const int BearDbfId = 78408;        // REV_360t1
-        internal const int StagDbfId = 78410;        // REV_360t2
-        internal const int WildbowDbfId = 78502;     // REV_360t4
+        // REV_360t2
+     // REV_360t4
         internal static readonly string[] WildseedIds = { "REV_360t", "REV_360t1", "REV_360t2" };
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 0956e0b8ab9a）。
@@ -653,9 +653,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class Zombeees
     {
         internal const int DbfId = 86567;            // NX2_013
-        internal const int ImprovedDbfId = 87910;    // NX2_013t2
-        internal const int BeeDbfId = 87277;         // NX2_013t
-        internal const int BigBeeDbfId = 87911;      // NX2_013t3
+    // NX2_013t2
+         // NX2_013t
+      // NX2_013t3
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b078ba92c774）。
         [LeagueCard("NX2_013", 86567, Version = "b078ba92c774")]

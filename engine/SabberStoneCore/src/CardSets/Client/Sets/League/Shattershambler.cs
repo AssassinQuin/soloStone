@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class Shattershambler
     {
         internal const int DbfId = 76259;
-        internal const int ShamblesDbfId = 89054;     // TID_078e
+     // TID_078e
         private const string ShamblesId = "TID_078e";
 
         // 亡语随从：卡表上带亡语的随从，或者后来被加了亡语的。

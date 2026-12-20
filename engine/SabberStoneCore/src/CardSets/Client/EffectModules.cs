@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client
         internal static bool HasModule(int dbfId) => Modules.ContainsKey(dbfId);
         internal static bool HasLeagueId(string id) => LeagueIds.Contains(id);
 
-        // 单卡文件（[LeagueCard]）登记过的卡：卡牌 ID 和写成时对照的版本指纹。league-versions 这个 proof 拿它和卡当前的版本比。
+        // 单卡文件（[LeagueCard]）登记过的卡：卡牌 ID 和写成时对照的版本指纹（基础定义卡没有卡表行，Version 是 null）。league-versions 这个 proof 拿它和卡当前的版本比。
         internal static readonly List<(string Id, string Version)> LeagueVersions = new List<(string, string)>();
 
         // 经 ApplyLeague 的 Register 登记过的 dbfId：和引擎自带的行为分开记，生成器的对表靠它分“手写的联赛卡”和“引擎自带的”。
@@ -88,7 +88,6 @@ namespace SabberStoneCore.CardSets.Client
                 configure(card);
                 LeagueIds.Add(id);
             }
-            Sets.League.LeagueCards.Apply(Register, RegisterId);
             Sets.League.LeagueCardAttribute.Apply(Register, RegisterId);
         }
 

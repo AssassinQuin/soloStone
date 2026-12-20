@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -28,7 +28,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class Framester
     {
         internal const int DbfId = 77033;
-        internal const int FramedDbfId = 86229;
         internal const string FramedId = "MAW_005t";
 
         [LeagueCard("MAW_005", DbfId, Version = "83c9c19c5464")]
@@ -39,6 +38,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 衍生法术 遭遇栽赃：抽到时施放，过载（2）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 30058faef7f0）。
+        [LeagueCard("MAW_005t", 86229, Version = "30058faef7f0")]
         internal static void ConfigureFramed(Card card)
         {
             card.Implemented = true;

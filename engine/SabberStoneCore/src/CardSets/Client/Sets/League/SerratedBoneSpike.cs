@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class SerratedBoneSpike
     {
         internal const int DbfId = 77557;
-        internal const int SerratedDbfId = 77568;     // REV_939e
+     // REV_939e
         private const string SerratedId = "REV_939e";
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e70e76118b7f）。

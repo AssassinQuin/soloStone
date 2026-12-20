@@ -25,7 +25,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class Deathwarden
     {
         internal const int DbfId = 61950;
-        internal const int MuteDbfId = 68064;
         internal const string MuteId = "YOP_012e";
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 bb4f2ab7f302）。
@@ -55,6 +54,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 静逝无声（YOP_012e）：这张牌的亡语不会触发（纯附魔，摘掉走守望者的清账）。
+        [LeagueCard("YOP_012e", 68064, Version = "56cf89f58b59")]
         internal static void ConfigureMute(Card card)
         {
             card.Implemented = true;

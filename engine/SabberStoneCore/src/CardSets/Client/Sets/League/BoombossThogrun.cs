@@ -22,7 +22,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class BoombossThogrun
     {
         internal const int DbfId = 101367;
-        internal const int TntDbfId = 102028;
         internal const string TntId = "WW_372t";
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b6607f002148）。
@@ -34,6 +33,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 衍生法术 TNT炸药：抽到时施放。随机摧毁你的手牌，牌库和战场上的各一张牌（TNT炸药除外）。
+        [LeagueCard("WW_372t", 102028, Version = "08e95b578a49")]
         internal static void ConfigureTnt(Card card)
         {
             card.Implemented = true;

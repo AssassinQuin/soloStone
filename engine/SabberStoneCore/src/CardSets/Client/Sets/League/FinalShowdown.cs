@@ -42,9 +42,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int Stage1DbfId = 64375;
         internal const int Stage2DbfId = 64376;
         internal const int Stage3DbfId = 65243;
-        internal const int RewardEnchantDbfId = 65244;
-        internal const int KurtrusDbfId = 67541;
-        internal const int KurtrusEnchantDbfId = 67557;
         internal const string RewardEnchantId = "SW_039te";
         internal const string KurtrusId = "SW_039t3_t";
         internal const string KurtrusEnchantId = "SW_039t3_te";
@@ -108,6 +105,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         });
 
         // 衍生附魔（阶段奖励）：你的手牌费用 -1 的光环，本局对战的剩余时间内。
+        [LeagueCard("SW_039te", 65244, Version = "0176f6969c5d")]
         internal static void ConfigureRewardEnchant(Card card)
         {
             card.Implemented = true;
@@ -115,6 +113,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 衍生随从屠魔者库尔特鲁斯（SW_039t3_t）：战吼把 SW_039t3_te 挂给玩家（本局的剩余时间内）。
+        [LeagueCard("SW_039t3_t", 67541, Version = "3a1bca15671b")]
         internal static void ConfigureKurtrus(Card card)
         {
             card.Implemented = true;
@@ -122,6 +121,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 衍生附魔（库尔特鲁斯的战吼）：你的手牌费用 -2 的光环。
+        [LeagueCard("SW_039t3_te", 67557, Version = "7b950bd5aeb0")]
         internal static void ConfigureKurtrusEnchant(Card card)
         {
             card.Implemented = true;

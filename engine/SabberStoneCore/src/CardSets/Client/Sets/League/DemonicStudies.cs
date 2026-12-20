@@ -19,8 +19,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class DemonicStudies
     {
         internal const int DbfId = 59628;
-        internal const int AuraDbfId = 60182;
-        internal const int ReduceDbfId = 60185;
 
         private const string RecipeKey = "league/sch-158-demonic-studies/v1";
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
@@ -31,7 +31,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class WorgenRoadie
     {
         internal const int DbfId = 91511;
-        internal const int CaseDbfId = 94860;
         internal const string CaseId = "ETC_098t";
 
         // 首次用时把池子物化成快照（卡表装载完之后才建局）；按 ID 排序让随机取牌对同一卡表稳定。
@@ -56,6 +55,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 乐器箱（ETC_098t）：0/3，亡语把一张随机武器放进箱子对手的手牌（就是场务玩家的手牌）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b049d529ecb8）。
+        [LeagueCard("ETC_098t", 94860, Version = "b049d529ecb8")]
         internal static void ConfigureCase(Card card)
         {
             card.Implemented = true;

@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.CardSets.Client;
 using SabberStoneCore.EffectSystem;
@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// （EffectContext.Transform，变身是当前定义的全新实体、满状态）。近似：选中后那张龙一直在搁置区到亡语结算为止，
     /// 不参与任何交互（和实体对局一致，历史记录里也只在搁置区）。
     /// 定义在引擎自带的卡牌文件里、数值和卡表一致，联赛没有它的行：本体不挂 [LeagueCard]，登记在 LeagueCards.cs；
-    /// 附魔 DRG_086e 在自带文件里的数值和卡表不一致（生成器出了校正行），走 Corrected = true。
+    /// 附魔 DRG_086e 在自带文件里的数值和卡表不一致（生成器出了校正行），走 Corrected = true，见 DRG_086e.cs。
     /// </summary>
     internal static class ChromaticEgg
     {
@@ -35,6 +35,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 new[] { "NEUTRAL" }, destination: PoolDestination.Hand)
         };
 
+        [LeagueCard("DRG_086", 55454)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -56,15 +57,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                         .Summon(picked.Card, EffectContext.DeathrattlePosition(controller, source));
                 })
             };
-        }
-
-        // 蛋里有什么？（DRG_086e，dbf 59721）：「It's a mystery...」只是个记号，没有数值。它在校正行里（Corrected = true），
-        // 校正版要赋一个新的 Power（校正版和注册表那张共用会连普通对局一起改）。
-        [LeagueCard("DRG_086e", 59721, Version = "04719423f93c", Corrected = true)]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power();
         }
     }
 }

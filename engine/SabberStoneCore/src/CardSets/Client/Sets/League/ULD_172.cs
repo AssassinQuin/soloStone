@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.CardSets.Client;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enums;
@@ -30,6 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static readonly OfflinePoolFilter MurlocPool =
             OfflinePoolFilter.Random(type: CardType.MINION, race: Race.MURLOC);
 
+        [LeagueCard("ULD_172", 53985)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

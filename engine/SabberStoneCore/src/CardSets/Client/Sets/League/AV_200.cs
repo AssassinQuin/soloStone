@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -28,7 +28,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class MagisterDawngrasp
     {
-        internal const string ArcaneBurst = "AV_200p2";
 
         // 卡面文本里的两个数：「造成 2 点伤害」的 2、「Gain +2 damage」的 +2（定义行不带 TAG_SCRIPT_DATA_NUM_1）。
         internal const int BurstDamage = 2, HonorableKillGain = 2;

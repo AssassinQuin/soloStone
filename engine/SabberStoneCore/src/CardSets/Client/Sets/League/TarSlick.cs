@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class TarSlick
     {
         internal const int DbfId = 97736;
-        internal const int OilyDbfId = 97734;     // TTN_726e
+     // TTN_726e
         private const string OilyId = "TTN_726e";
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 396dc474b299）。

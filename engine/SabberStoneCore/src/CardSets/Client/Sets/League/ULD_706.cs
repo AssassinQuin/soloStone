@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
@@ -21,6 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 54296;
 
+        [LeagueCard("ULD_706", 54296)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

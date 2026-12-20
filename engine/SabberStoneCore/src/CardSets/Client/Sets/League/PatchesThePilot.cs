@@ -21,7 +21,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class PatchesThePilot
     {
         internal const int DbfId = 106620;
-        internal const int ParachuteDbfId = 106621;
         internal const string ParachuteId = "VAC_933t";
         // 近似：代币缺席，用 1/1 突袭海盗顶替 1/1 冲锋海盗。
         internal const string PirateId = "CAP_105t";
@@ -38,6 +37,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 衍生法术降落伞（VAC_933t）：抽到时施放，召唤近似的海盗代币。
+        [LeagueCard("VAC_933t", 106621, Version = "56b3421c36c3")]
         internal static void ConfigureParachute(Card card)
         {
             card.Implemented = true;

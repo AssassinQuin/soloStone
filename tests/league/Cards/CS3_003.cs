@@ -5,7 +5,7 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-// 邪魂狱卒（CS3_003）：「战吼：使你的对手弃掉一张随从牌。亡语：移回弃掉的牌。」行为在 Sets/League/FelsoulJailer.cs，
+// 邪魂狱卒（CS3_003）：「战吼：使你的对手弃掉一张随从牌。亡语：移回弃掉的牌。」行为在 Sets/League/CS3_003.cs，
 // 以前只在批量的数组里，没有自己的断言。来源是 2026-12-13 夜并进 main（类 D、E、C）之后重打的 39,060 局（追踪表第 3 节）：
 // 恩佐斯的操纵让活着的狱卒先触发了一次亡语，牌回了对手的手里；对手把它打出去，它死了，躺回墓地；狱卒真的死时又把同一个
 // 实体移回手牌，带着致命伤，再打出来是 -1 血留在场上（1 局）。

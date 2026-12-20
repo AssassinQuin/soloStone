@@ -16,8 +16,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class CaptureColdtoothMine
     {
         internal const int DbfId = 70320;
-        internal const int LowestDbfId = 70321;
-        internal const int HighestDbfId = 70322;
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 48c886e52e9b）。
         [LeagueCard("AV_295", 70320, Version = "48c886e52e9b")]

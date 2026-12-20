@@ -24,8 +24,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class KingTide
     {
         internal const int DbfId = 106375;
-        internal const int HandEnchantmentDbfId = 106376;        // VAC_524e 己方手牌法术 5 费
-        internal const int OpponentHandEnchantmentDbfId = 109149; // VAC_524e2 对面手牌法术 5 费
+        // VAC_524e 己方手牌法术 5 费
+ // VAC_524e2 对面手牌法术 5 费
 
         /// <summary>附魔挂上时所在的回合（私有标签，随附魔实体保存）。</summary>
         private const GameTag CastTurn = (GameTag)32561;

@@ -35,6 +35,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 衍生附魔：武器 +1/+1（攻击 +1，耐久 +1）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 7349acc688d1）。
+        [LeagueCard("BT_124e", 57943, Version = "7349acc688d1")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

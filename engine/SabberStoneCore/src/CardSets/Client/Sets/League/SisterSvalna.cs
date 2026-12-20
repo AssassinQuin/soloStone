@@ -17,8 +17,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class SisterSvalna
     {
         internal const int DbfId = 84207;
-        internal const int VisionDbfId = 85059;
-        internal const string VisionId = "RLK_816t3";
         /// <summary>「结算完回到手牌」的卡牌标签（决策内部标签，法术结算出口读）。</summary>
         public const GameTag ReturnToHand = (GameTag)32321;
 
@@ -30,6 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Power = new Power { PowerTask = new AddCardTo("RLK_816t3", EntityType.HAND) };
         }
 
+        [LeagueCard("RLK_816t3", 85059, Version = "cee87a916e9a")]
         internal static void ConfigureVision(Card card)
         {
             card.Implemented = true;

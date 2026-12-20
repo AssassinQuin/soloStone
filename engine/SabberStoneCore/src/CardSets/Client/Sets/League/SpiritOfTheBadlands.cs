@@ -28,7 +28,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class SpiritOfTheBadlands
     {
         internal const int DbfId = 100124;
-        internal const int MirageDbfId = 101422;
         internal const string MirageId = "WW_337t";
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 ea0bfd8bc0fc）。
@@ -41,6 +40,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 new FlagTask(true, new AddCardTo(MirageId, EntityType.HAND))) };
         }
 
+        [LeagueCard("WW_337t", 101422, Version = "e4dce1c442cf")]
         internal static void ConfigureMirage(Card card)
         {
             card.Implemented = true;

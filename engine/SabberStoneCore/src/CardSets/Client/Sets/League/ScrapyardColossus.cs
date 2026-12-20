@@ -13,7 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class ScrapyardColossus
     {
         internal const int DbfId = 56819;
-        internal const int FelcrackedDbfId = 59820;
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 064d1e2f3c02）。
         [LeagueCard("BT_155", 56819, Version = "064d1e2f3c02")]

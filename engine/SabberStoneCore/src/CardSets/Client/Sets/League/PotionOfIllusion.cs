@@ -18,8 +18,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class PotionOfIllusion
     {
         internal const int DbfId = 59621;
-        internal const int StatBuffDbfId = 59846;   // SCH_352e：1/1
-        internal const int CostBuffDbfId = 66896;   // SCH_352e2：费用 1
+   // SCH_352e：1/1
+   // SCH_352e2：费用 1
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 caea07762b00）。
         [LeagueCard("SCH_352", 59621, Version = "caea07762b00")]

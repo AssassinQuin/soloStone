@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class Gorgonzormu
     {
         internal const int DbfId = 108346;
-        internal const int CheeseDbfId = 109395;   // VAC_955t：美味奶酪
+   // VAC_955t：美味奶酪
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e6c5cd954b43）。
         [LeagueCard("VAC_955", 108346, Version = "e6c5cd954b43")]

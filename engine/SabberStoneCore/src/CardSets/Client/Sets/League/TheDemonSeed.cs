@@ -32,7 +32,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int StepTwoDbfId = 64901;
         internal const int StepThreeDbfId = 65160;
         internal const int TamsinDbfId = 67547;
-        internal const int RedirectDbfId = 67548;
 
         private const int RequiredDamage = 12;
 

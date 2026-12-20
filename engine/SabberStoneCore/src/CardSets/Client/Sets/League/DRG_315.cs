@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -22,11 +22,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class Embiggen
     {
         internal const int DbfId = 55035;
-        internal const int StatsEnchantDbfId = 55043;
-        internal const int CostEnchantDbfId = 55044;
         internal const string StatsEnchantId = "DRG_315e";
         internal const string CostEnchantId = "DRG_315e2";
 
+        [LeagueCard("DRG_315", 55035)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -43,6 +42,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 森然巨化（DRG_315e，dbf 55043）：「+2/+2。」数值附魔。定义在引擎自带的卡牌文件里、和卡表一致，没有带指纹的联赛行，
         // 挂不了 [LeagueCard]：登记在 LeagueCards.cs（阿努比萨斯之力 ULD_183e 同一条路）。
+        [LeagueCard("DRG_315e", 55043)]
         internal static void ConfigureStatsEnchant(Card card)
         {
             card.Implemented = true;
@@ -51,6 +51,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // Costly Embiggening（DRG_315e2，dbf 55044）：「Costs (1) more.」费用附魔。费用要用 typed 效果（Cost.Effect），
         // 裸 Effect(GameTag.COST) 在永久附魔里只写 tag、费用读不到（Attack_N 同一条坑）。≥10 费的牌不挂（森然巨化自己判，见 Configure）。
+        [LeagueCard("DRG_315e2", 55044)]
         internal static void ConfigureCostEnchant(Card card)
         {
             card.Implemented = true;

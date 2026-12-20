@@ -17,7 +17,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class Reverberations
     {
         internal const int DbfId = 98417;
-        internal const int EchoEnchantDbfId = 98418;
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 efc15f119b06）。
         [LeagueCard("JAM_031", 98417, Version = "efc15f119b06")]

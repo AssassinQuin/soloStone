@@ -13,8 +13,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class Invigorate
     {
         internal const int DbfId = 102537;
-        internal const int CrystalDbfId = 102994;
-        internal const int DrawDbfId = 102996;
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 993b3e43233e）。
         [LeagueCard("WON_014", 102537, Version = "993b3e43233e")]

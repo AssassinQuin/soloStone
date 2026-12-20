@@ -23,7 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class MistahVistah
     {
         internal const int DbfId = 105893;
-        internal const int VistaDbfId = 107900;
 
         // 「3回合后」：自己回合开始时倒数。
         private const int Turns = 3;

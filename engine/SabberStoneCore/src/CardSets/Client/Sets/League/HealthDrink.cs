@@ -20,8 +20,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class HealthDrink
     {
         internal const int DbfId = 107923;
-        internal const int TwoDrinksDbfId = 111600;
-        internal const int LastDrinkDbfId = 111601;
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5104973c6377）。
         [LeagueCard("VAC_951", 107923, Version = "5104973c6377")]

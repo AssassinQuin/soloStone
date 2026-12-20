@@ -35,6 +35,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 衍生附魔：英雄 +3 攻击，只到本回合结束。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4d3fe7f1ca70）。
+        [LeagueCard("REV_507e", 78187, Version = "4d3fe7f1ca70")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

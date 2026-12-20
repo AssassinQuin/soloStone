@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class MaltedMagma
     {
         internal const int DbfId = 106532;      // VAC_323（3 杯）
-        internal const int NextDbfId = 108858;  // VAC_323t（2 杯）
+  // VAC_323t（2 杯）
         internal const int LastDbfId = 108859;  // VAC_323t2（最后一杯）
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 43a052f3ac8a）。

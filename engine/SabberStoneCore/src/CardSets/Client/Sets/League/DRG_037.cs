@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model.Entities;
@@ -34,6 +34,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 55105;
 
+        [LeagueCard("DRG_037", 55105)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

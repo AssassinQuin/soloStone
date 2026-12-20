@@ -23,7 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 100093;
         internal const int BloomDbfId = 100094;
-        internal const int GrowthDbfId = 100095;
         internal const int GrowthEnchantDbfId = 101995;
 
         // 这张选项牌用到的随机池：自然法术，任意职业的都行。EffectContext.PickRandomCard 要求配方、筛选模板和费用绑定都有登记。

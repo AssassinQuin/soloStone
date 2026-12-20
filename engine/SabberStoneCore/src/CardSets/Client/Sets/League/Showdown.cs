@@ -17,7 +17,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class Showdown
     {
         internal const int DbfId = 101109;
-        internal const int OutlawDbfId = 101431;
         internal const string OutlawId = "WW_051t";
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 d44c92ea70f8）。

@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -18,11 +18,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 103489;
         internal const string Id = "WW_010t";
         internal const string FrogId = "WW_010hexfrog";
-        internal const int FrogDbfId = 109363;
 
         /// <summary>这只杖已经召唤过几只蛙（武器自己的私有计数标签）。</summary>
         private const GameTag FrogsSummoned = (GameTag)32324;
 
+        [LeagueCard("WW_010t", 103489, Version = "64e65c067200")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -53,6 +53,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 109363;
 
+        [LeagueCard("WW_010hexfrog", 109363, Version = "ec6de365594a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

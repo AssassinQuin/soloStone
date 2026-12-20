@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model.Entities;
@@ -24,6 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 53800;
         internal const int EnchantDbfId = 53801;    // ULD_258e
 
+        [LeagueCard("ULD_258", 53800)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -40,6 +41,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 坚不可摧（ULD_258e，dbf 53801）：「硕铠鼠使其获得属性值提高。」+2/+2 的数值附魔。定义在引擎自带的卡牌文件里、
         // 和卡表一致，没有带指纹的联赛行，挂不了 [LeagueCard]：登记在 LeagueCards.cs（阿努比萨斯之力 ULD_183e 同一条路）。
+        [LeagueCard("ULD_258e", 53801)]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

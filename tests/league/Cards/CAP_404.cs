@@ -3,7 +3,7 @@ using SabberStoneCore.CardSets.Client;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 
-// 强力裁决（CAP_404，dbf 127058，引擎文件 Sets/League/CAP_404.cs，LeagueCards.cs 登记，卡表没有带指纹的行）
+// 强力裁决（CAP_404，dbf 127058，引擎文件 Sets/League/CAP_404.cs，在 ESCAPEFROM_VIOLET_HOLD/EscapeFromVioletHoldCards.cs 按 standard-module 登记，卡表没有带指纹的行）
 // 和它的附魔破坏气氛（CAP_404e，dbf 127059）：2 费法术，下个回合敌方随从牌 +2 费，两张 3/3 卧底小鬼
 // 进敌方牌库。2026-12-18 重演对账（game-2026_12_14_22_03_28-04 第 40 步）：税随施法挂上（施法者的回合内
 // 记录里对手手牌已是加税后的费用），对手回合结束撤——旧登记挂在对手回合开始的触发上，窗口对不上，已转

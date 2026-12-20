@@ -1,4 +1,4 @@
-using SabberStoneCore.Conditions;
+﻿using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -17,8 +17,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class HyenaAlpha
     {
         internal const int DbfId = 53922;
-        internal const int HyenaDbfId = 53923;      // ULD_154t
+      // ULD_154t
 
+        [LeagueCard("ULD_154", 53922)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

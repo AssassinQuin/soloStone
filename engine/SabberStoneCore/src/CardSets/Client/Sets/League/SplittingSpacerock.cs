@@ -18,9 +18,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class SplittingSpacerock
     {
         internal const int DbfId = 112029;
-        internal const int BoulderDbfId = 112375;
-        internal const int FlystoneDbfId = 112376;
-        internal const int GravelDbfId = 112377;
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e8ae0793d114）。
         [LeagueCard("GDB_331", 112029, Version = "e8ae0793d114")]
