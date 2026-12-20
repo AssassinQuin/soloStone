@@ -1,4 +1,4 @@
-using SabberStoneCore.Model;
+﻿using SabberStoneCore.Model;
 
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
@@ -11,6 +11,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 87317;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 186ad2e7a6d4）。
+        [LeagueCard("NX2_050", 87317, Version = "186ad2e7a6d4")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Actions;
@@ -26,6 +26,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static readonly OfflinePoolFilter MageMinionPool =
             new OfflinePoolFilter(classMode: PoolClassMode.Exact, exactClass: CardClass.MAGE, type: CardType.MINION);
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 dba77fc799e8）。
+        [LeagueCard("BT_021", 56460, Version = "dba77fc799e8")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

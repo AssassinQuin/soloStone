@@ -1,4 +1,4 @@
-using SabberStoneCore.Tasks;
+﻿using SabberStoneCore.Tasks;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Model;
 using SabberStoneCore.Tasks.SimpleTasks;
@@ -14,6 +14,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 82310;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 df7384d1428e）。
+        [LeagueCard("REV_290", 82310, Version = "df7384d1428e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -23,6 +25,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         /// <summary>+2/+1 的附魔。</summary>
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 2f7bb8226da2）。
+        [LeagueCard("REV_290e", 82312, Version = "2f7bb8226da2")]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

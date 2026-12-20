@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Model;
 using SabberStoneCore.Tasks.SimpleTasks;
@@ -7,6 +7,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Steamcleaner
     {
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 551bd22dd122）。
+        [SabberStoneCore.CardSets.Client.Sets.League.LeagueCard("REV_946", 78079, Version = "551bd22dd122")]
         [StandardCard("CORE_REV_946", 118163)]
         internal static void Configure(Card card)
         {

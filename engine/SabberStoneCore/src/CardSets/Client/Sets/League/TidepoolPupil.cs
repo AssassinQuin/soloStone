@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -27,6 +27,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             GameTag.TAG_SCRIPT_DATA_NUM_1, GameTag.TAG_SCRIPT_DATA_NUM_2, SlotThree
         };
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5786ca24025a）。
+        [LeagueCard("VAC_304", 106306, Version = "5786ca24025a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

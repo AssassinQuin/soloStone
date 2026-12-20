@@ -1,4 +1,4 @@
-using SabberStoneCore.Auras;
+﻿using SabberStoneCore.Auras;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -19,6 +19,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 102381;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 ef0afa9fcc44）。
+        [LeagueCard("TOY_028", 102381, Version = "ef0afa9fcc44")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

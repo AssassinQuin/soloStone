@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
@@ -24,6 +24,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 亡语随从：卡表上带亡语的随从，或者后来被加了亡语的。
         private static readonly SelfCondition IsDeathrattleMinion = new SelfCondition(p => p is Minion minion && minion.HasDeathrattle);
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4bf57f3ff4a1）。
+        [LeagueCard("TID_078", 76259, Version = "4bf57f3ff4a1")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -35,6 +37,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 减费照 RagingFelscreamer 的邪能之吼（BT_416e）写：挂在控制器上的附魔带一个手牌光环，手里带亡语的随从都减（1）。
         // “立即死亡”：附魔上还有一个触发器，本家打出的亡语随从结算完（战吼之后）就被摧毁（亡语照常触发），
         // 然后撤掉附魔，其余的牌恢复原价。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 300140b95cfc）。
+        [LeagueCard("TID_078e", 89054, Version = "300140b95cfc")]
         internal static void ConfigureShambles(Card card)
         {
             card.Implemented = true;

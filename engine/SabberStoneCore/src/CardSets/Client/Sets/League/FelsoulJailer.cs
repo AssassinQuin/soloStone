@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using System;
 using System.Linq;
 using SabberStoneCore.Actions;
@@ -24,6 +24,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>私有标签：被弃掉的随从牌实体编号。</summary>
         private const GameTag DiscardedId = (GameTag)33100;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e07d52b39384）。
+        [LeagueCard("CS3_003", 103102, Version = "e07d52b39384")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

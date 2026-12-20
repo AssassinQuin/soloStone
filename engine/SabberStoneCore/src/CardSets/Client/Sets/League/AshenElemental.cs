@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enums;
@@ -25,6 +25,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>记在自己身上的回合号：卡牌私有的标签，照周围代码的写法。</summary>
         private const GameTag ArmedTurn = (GameTag)32610;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 dfd908faa27a）。
+        [LeagueCard("REV_960", 78375, Version = "dfd908faa27a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

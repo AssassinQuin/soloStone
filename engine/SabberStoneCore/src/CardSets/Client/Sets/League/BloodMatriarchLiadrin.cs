@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -20,6 +20,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static readonly ApplyEffectTask ShieldAndRush = new ApplyEffectTask(EntityType.TARGET,
             new Effect(GameTag.DIVINE_SHIELD, EffectOperator.SET, 1), Effects.Rush);
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 3aeb4858a7f9）。
+        [LeagueCard("RLK_924", 84740, Version = "3aeb4858a7f9")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
@@ -31,6 +31,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int MirageDbfId = 101422;
         internal const string MirageId = "WW_337t";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 ea0bfd8bc0fc）。
+        [LeagueCard("WW_337", 100124, Version = "ea0bfd8bc0fc")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Auras;
@@ -29,6 +29,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static readonly SelfCondition NotStartedInDeck = new SelfCondition(p =>
             p.Game.HistoryFacts.Query.KnownOrigin(p.Id, p.Controller.Id) != true && p.Card.Cost >= 5);
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b9bb559eaf64）。
+        [LeagueCard("WW_430", 101880, Version = "b9bb559eaf64")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

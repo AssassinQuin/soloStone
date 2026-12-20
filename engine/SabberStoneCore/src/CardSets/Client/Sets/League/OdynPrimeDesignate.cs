@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -28,6 +28,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int EnchantDbfId = 100872;
         internal const string EnchantId = "TTN_811e";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 ce6a23b341c0）。
+        [LeagueCard("TTN_811", 97061, Version = "ce6a23b341c0")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

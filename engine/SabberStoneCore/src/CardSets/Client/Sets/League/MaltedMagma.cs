@@ -1,4 +1,4 @@
-using SabberStoneCore.Enchants;
+﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -19,8 +19,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int NextDbfId = 108858;  // VAC_323t（2 杯）
         internal const int LastDbfId = 108859;  // VAC_323t2（最后一杯）
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 43a052f3ac8a）。
+        [LeagueCard("VAC_323", 106532, Version = "43a052f3ac8a")]
         internal static void Configure(Card card) => Configure(card, "VAC_323t");
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1035283d5638）。
+        [LeagueCard("VAC_323t", 108858, Version = "1035283d5638")]
         internal static void ConfigureNext(Card card) => Configure(card, "VAC_323t2");
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1498f76a5c7c）。
+        [LeagueCard("VAC_323t2", 108859, Version = "1498f76a5c7c")]
         internal static void ConfigureLast(Card card) => Configure(card, null);
 
         private static void Configure(Card card, string nextId)

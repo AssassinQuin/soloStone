@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -17,6 +17,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DemonDbfId = 63157;
         internal const string DemonId = "CS3_002t";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 cd3f9cc54794）。
+        [LeagueCard("Story_09_RitualofDoom", 75921, Version = "cd3f9cc54794")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

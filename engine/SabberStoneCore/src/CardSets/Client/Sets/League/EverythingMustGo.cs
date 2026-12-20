@@ -1,4 +1,4 @@
-using SabberStoneCore.Auras;
+﻿using SabberStoneCore.Auras;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Model;
@@ -23,6 +23,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 destination: PoolDestination.Summon)
         };
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 133bb974326f）。
+        [LeagueCard("TOY_519", 104864, Version = "133bb974326f")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
@@ -21,6 +21,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 79563;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 7ac75a46e217）。
+        [LeagueCard("REV_015", 79563, Version = "7ac75a46e217")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -40,6 +42,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 变装（REV_015t）：复制变成 2/2。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 9a21bd03fc50）。
+        [LeagueCard("REV_015t", 79564, Version = "9a21bd03fc50")]
         internal static void ConfigureCopy(Card card)
         {
             card.Implemented = true;

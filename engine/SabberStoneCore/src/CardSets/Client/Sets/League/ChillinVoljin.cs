@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Actions;
@@ -27,6 +27,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>战吼目标（第一个随从）的实体编号，记在这张沃金的实体标签上（决策内部标签）。</summary>
         public const GameTag FirstTarget = (GameTag)32320;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 7c2a0eb3513e）。
+        [LeagueCard("VAC_957", 108887, Version = "7c2a0eb3513e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -70,6 +72,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         /// <summary>交换附魔：攻击、生命上限两个脚本数值（num1、num2），各设成对方的。</summary>
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 3ff75757815b）。
+        [LeagueCard("VAC_957e", 116212, Version = "3ff75757815b")]
         internal static void ConfigureSwapEnchantment(Card card)
         {
             card.Implemented = true;

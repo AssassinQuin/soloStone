@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
@@ -30,6 +30,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>斩杀、盾牌格挡、绝命乱斗。</summary>
         private static readonly string[] Offers = { "CS2_108", "EX1_606", "EX1_407" };
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4beb522af72d）。
+        [LeagueCard("GIFT_07", 103660, Version = "4beb522af72d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Actions;
@@ -35,6 +35,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         private static readonly SelfCondition OnlyMinions = new SelfCondition(p => p is Minion);
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 cf52902a16a5）。
+        [LeagueCard("JAM_006", 98390, Version = "cf52902a16a5")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -43,6 +45,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // JAM_006e：对手手牌里的随从牌 +5 费；对手回合结束即撤。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 eed49c574116）。
+        [LeagueCard("JAM_006e", 98391, Version = "eed49c574116")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
@@ -73,6 +77,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const string RecruitId = "CS2_101t";
         internal const int RecruitDbfId = 1652;      // CS2_101t，定义在自带文件里（1/1）
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b5d3ece4a5a8）。
+        [LeagueCard("DEEP_017", 102418, Version = "b5d3ece4a5a8")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -89,6 +95,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // DEEP_017e：亡语召唤 1/1 冲锋的脆弱的食尸鬼（HERO_11bpt，回合结束时死亡）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 af4cfb518b74）。
+        [LeagueCard("DEEP_017e", 102420, Version = "af4cfb518b74")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
@@ -113,6 +121,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 113199;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 75ba9c7b5138）。
+        [LeagueCard("LEG_RLK_071", 113199, Version = "75ba9c7b5138")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -144,6 +154,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int EnchantDbfId = 104644;    // TOY_826e
         private const string EnchantId = "TOY_826e";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1e918bf03b8f）。
+        [LeagueCard("TOY_826", 104635, Version = "1e918bf03b8f")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -151,6 +163,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // TOY_826e：亡语对所有随从造成 1 点伤害（结算时亡语随从已经在墓地，ALLMINIONS 是剩下的全部）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 07afde2d5ea5）。
+        [LeagueCard("TOY_826e", 104644, Version = "07afde2d5ea5")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
@@ -169,6 +183,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 113188;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 7662da70aded）。
+        [LeagueCard("LEG_RLK_715", 113188, Version = "7662da70aded")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -195,6 +211,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int EnchantDbfId = 114580;    // RLK_051e
         private const string EnchantId = "RLK_051e";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 41e487befa96）。
+        [LeagueCard("RLK_051", 78345, Version = "41e487befa96")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -208,6 +226,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // RLK_051e：生命值提高（+5）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 a45c852d9ee0）。
+        [LeagueCard("RLK_051e", 114580, Version = "a45c852d9ee0")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
@@ -227,6 +247,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 87326;
         internal const int TokenDbfId = 87327;       // NX2_036t
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 883129109431）。
+        [LeagueCard("NX2_036", 87326, Version = "883129109431")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -243,6 +265,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // NX2_036t：突袭亡灵，白板（数值来自定义）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 8da7816e76a0）。
+        [LeagueCard("NX2_036t", 87327, Version = "8da7816e76a0")]
         internal static void ConfigureToken(Card card) => card.Implemented = true;
     }
 
@@ -257,6 +281,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 107926;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 337789c03205）。
+        [LeagueCard("VAC_437", 107926, Version = "337789c03205")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -279,6 +305,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 113196;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 074ecd8f4a60）。
+        [LeagueCard("LEG_RLK_125", 113196, Version = "074ecd8f4a60")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -302,6 +330,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 130593;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 8b212c9f255a）。
+        [LeagueCard("LEG_RLK_082", 130593, Version = "8b212c9f255a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -325,6 +355,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 78320;
         internal const int TokenDbfId = 94902;       // RLK_018t
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c0ba851ded1e）。
+        [LeagueCard("RLK_018", 78320, Version = "c0ba851ded1e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -339,6 +371,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // RLK_018t：2/2 突袭的僵尸，白板。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1503d54ff626）。
+        [LeagueCard("RLK_018t", 94902, Version = "1503d54ff626")]
         internal static void ConfigureToken(Card card) => card.Implemented = true;
     }
 
@@ -354,6 +388,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 78333;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 a57719547ff2）。
+        [LeagueCard("RLK_035", 78333, Version = "a57719547ff2")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -383,6 +419,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 82067;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 9135d1e93778）。
+        [LeagueCard("RLK_516", 82067, Version = "9135d1e93778")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -430,6 +468,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int EnchantDbfId = 96195;     // RLK_730e
         private const string EnchantId = "RLK_730e";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 9093603a5ab1）。
+        [LeagueCard("RLK_730", 81206, Version = "9093603a5ab1")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -437,6 +477,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // RLK_730e：「在你的对手回合结束时，受到2点伤害。」（随从口中的对手就是沸腾的施法者。）
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 0071c57d943f）。
+        [LeagueCard("RLK_730e", 96195, Version = "0071c57d943f")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
@@ -468,6 +510,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 81963;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 48b3fada9d7b）。
+        [LeagueCard("RLK_741", 81963, Version = "48b3fada9d7b")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -498,6 +542,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const GameTag RuneFrost = (GameTag)2197;
         private const GameTag RuneUnholy = (GameTag)2198;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4524ed13e673）。
+        [LeagueCard("TOY_823", 104633, Version = "4524ed13e673")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -532,6 +578,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         internal static bool IsPlague(Card card) => PlagueIds.Contains(card.Id);
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 0f1f46be95f4）。
+        [LeagueCard("TTN_850", 97683, Version = "0f1f46be95f4")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -548,6 +596,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // TTN_850e1：「疫病不会终结。」对手抽到疫病时再洗一份同名疫病回去。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e551fdec4c74）。
+        [LeagueCard("TTN_850e1", 102033, Version = "e551fdec4c74")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
@@ -579,6 +629,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int FrostEnchantDbfId = 97359;   // TTN_450e
         internal const int GhoulDbfId = 45305;       // ICC_900t
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 8d7defaf07c8）。
+        [LeagueCard("TTN_450t", 101924, Version = "8d7defaf07c8")]
         internal static void ConfigureBlood(Card card)
         {
             card.Implemented = true;
@@ -587,6 +639,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 new HealTask(2, EntityType.OP_HERO)) };
         }
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 949e9756b0bf）。
+        [LeagueCard("TTN_450t2", 101927, Version = "949e9756b0bf")]
         internal static void ConfigureUnholy(Card card)
         {
             card.Implemented = true;
@@ -599,6 +653,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             }) };
         }
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1b3d9ab6da74）。
+        [LeagueCard("TTN_450t3", 101928, Version = "1b3d9ab6da74")]
         internal static void ConfigureFrost(Card card)
         {
             card.Implemented = true;
@@ -609,6 +665,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // TTN_450e：「你的下一张牌法力值消耗增加（1）点。」本家打出下一张牌时撤掉（同 REV_939e）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 42340a88e77a）。
+        [LeagueCard("TTN_450e", 97359, Version = "42340a88e77a")]
         internal static void ConfigureFrostEnchant(Card card)
         {
             card.Implemented = true;
@@ -635,6 +693,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 105855;
         internal const int TokenDbfId = 111484;      // VAC_514t
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 937c12e55c47）。
+        [LeagueCard("VAC_514", 105855, Version = "937c12e55c47")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -642,6 +702,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // VAC_514t：1/1 复生的恐惧猎犬，白板。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 233d98fe7680）。
+        [LeagueCard("VAC_514t", 111484, Version = "233d98fe7680")]
         internal static void ConfigureToken(Card card) => card.Implemented = true;
     }
 
@@ -660,6 +722,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static int MinionDeaths(IPlayable source) => source.Game.HistoryFacts.Query.Deaths()
             .Count(f => f.DefinitionKnown && f.Definition.ReadDefinition().Type == CardType.MINION);
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 7dad2dcce7aa）。
+        [LeagueCard("WW_373", 101375, Version = "7dad2dcce7aa")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -687,6 +751,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int EnchantDbfId = 101839;    // YOG_511e
         private const string EnchantId = "YOG_511e";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 6895b1f65f06）。
+        [LeagueCard("YOG_511", 101012, Version = "6895b1f65f06")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -698,6 +764,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // YOG_511e：+1/+1（武器的攻击力 +1、耐久 +1；耐久走 DURABILITY，附魔直接打在武器实体上）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 2316431ac8ff）。
+        [LeagueCard("YOG_511e", 101839, Version = "2316431ac8ff")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

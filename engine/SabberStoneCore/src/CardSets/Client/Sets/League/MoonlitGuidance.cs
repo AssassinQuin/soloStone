@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
@@ -25,6 +25,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 65583;
         internal const int PathDbfId = 66624;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e710017cc58b）。
+        [LeagueCard("DED_002", 65583, Version = "e710017cc58b")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -66,6 +68,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             if (original != null) Generic.Draw(c, original);
         });
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 10e9930027c6）。
+        [LeagueCard("DED_002e", 66624, Version = "10e9930027c6")]
         internal static void ConfigurePath(Card card) => FollowRules.ConfigureGrant(card,
             StateTaskList.Chain(FollowRules.Consume, DrawOriginal));
     }

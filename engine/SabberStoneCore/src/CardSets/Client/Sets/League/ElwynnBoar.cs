@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -25,6 +25,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             .Count(f => f.ControllerId == source.Controller.Id && f.DefinitionKnown
                 && f.Definition.ReadDefinition().Id == "SW_075");
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b17a883e957c）。
+        [LeagueCard("SW_075", 64723, Version = "b17a883e957c")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

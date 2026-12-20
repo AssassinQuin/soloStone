@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -19,6 +19,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 105892;
         internal const int TravellingDbfId = 111933;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4c0ae41bcfd3）。
+        [LeagueCard("VAC_518", 105892, Version = "4c0ae41bcfd3")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -32,6 +34,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             };
         }
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 d920cc33d727）。
+        [LeagueCard("VAC_518e", 111933, Version = "d920cc33d727")]
         internal static void ConfigureTravelling(Card card)
         {
             card.Implemented = true;

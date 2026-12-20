@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -28,6 +28,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             SingleTask = new ApplyEffectTask(EntityType.TARGET, Effects.Attack_N(2), Effects.Health_N(1))
         };
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 a06a14cd77d3）。
+        [LeagueCard("LEG_TTN_908", 130586, Version = "a06a14cd77d3")]
         internal static void Configure(Card card)
         {
             card.Tags[AuraSpellTag] = 1;

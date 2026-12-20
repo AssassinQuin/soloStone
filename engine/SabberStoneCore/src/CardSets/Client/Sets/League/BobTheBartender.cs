@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
@@ -22,6 +22,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 117723;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 83ce17286751）。
+        [LeagueCard("BG31_BOB", 117723, Version = "83ce17286751")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -43,6 +45,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 冻结商店（BG31_BOBt）：冻结所有敌方随从（SetGameTagTask 对 FROZEN 走冻结自己的事实和触发）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 6cd240b6aaf7）。
+        [LeagueCard("BG31_BOBt", 117724, Version = "6cd240b6aaf7")]
         internal static void ConfigureFreeze(Card card)
         {
             Token(card);
@@ -50,6 +54,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 招募随从（BG31_BOBt2）：把一个敌方随从的复制放进手里，对手得到三枚幸运币（进对手的手牌，手牌满就烧掉）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 8078a2132a4e）。
+        [LeagueCard("BG31_BOBt2", 117725, Version = "8078a2132a4e")]
         internal static void ConfigureRecruit(Card card)
         {
             Token(card);
@@ -65,6 +71,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 刷新酒馆（BG31_BOBt3）：发现一张 3 费随从（普通发现，进手牌），回复 3 个法力水晶（当场回，不等发现答完）。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 0a5edaa2bf53）。
+        [LeagueCard("BG31_BOBt3", 117726, Version = "0a5edaa2bf53")]
         internal static void ConfigureRefresh(Card card)
         {
             Token(card);
@@ -75,6 +83,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 寻找三连（BG31_BOBt4）：抽一张随从牌（牌库里随机挑随从抽），再把它的两个复制放进手里。
         // 牌库里没有随从、或者抽上来时手牌满被烧掉，就什么都不给。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 67f4e6465dd8）。
+        [LeagueCard("BG31_BOBt4", 117727, Version = "67f4e6465dd8")]
         internal static void ConfigureTriple(Card card)
         {
             Token(card);

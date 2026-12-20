@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
@@ -27,6 +27,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const string WatchId = "WC_016e";
         private const string StealthId = "WC_016e2";
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 bf690141aca3）。
+        [LeagueCard("WC_016", 63358, Version = "bf690141aca3")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -47,6 +49,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // WC_016e：盯梢。本家打出一张牌之后查一次（不管对不对都撤掉自己）；回合结束还没等到也撤掉。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 9c5f9c7df4dc）。
+        [LeagueCard("WC_016e", 63698, Version = "9c5f9c7df4dc")]
         internal static void ConfigureWatch(Card card)
         {
             card.Implemented = true;
@@ -74,6 +78,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // WC_016e2：潜行一回合。施法者自己的回合结束数到第二次（这个回合末、下个回合末）时撤掉。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 317a245cecb4）。
+        [LeagueCard("WC_016e2", 71680, Version = "317a245cecb4")]
         internal static void ConfigureStealth(Card card)
         {
             card.Implemented = true;

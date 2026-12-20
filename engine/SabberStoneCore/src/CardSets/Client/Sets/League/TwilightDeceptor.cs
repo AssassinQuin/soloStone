@@ -1,4 +1,4 @@
-using SabberStoneCore.EffectSystem;
+﻿using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -23,6 +23,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 || history.HeroTookDamage(source.Controller.Opponent.Id, history.ThisTurn);
         }
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 abad1f73a5f5）。
+        [LeagueCard("SW_444", 64419, Version = "abad1f73a5f5")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

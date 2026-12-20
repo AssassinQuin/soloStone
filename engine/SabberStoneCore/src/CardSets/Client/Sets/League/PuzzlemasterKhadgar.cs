@@ -1,4 +1,4 @@
-using SabberStoneCore.Actions;
+﻿using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -24,12 +24,16 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>智慧之球会施放的法师法术（近似清单）。</summary>
         internal static readonly string[] HelpfulSpells = { "CS2_023", "CS2_025", "CS2_029", "CS2_024" };
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1162b0a8e51e）。
+        [LeagueCard("TOY_373", 108515, Version = "1162b0a8e51e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = new WeaponTask("TOY_373t") };
         }
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 99c936cb1496）。
+        [LeagueCard("TOY_373t", 103271, Version = "99c936cb1496")]
         internal static void ConfigureWisdomball(Card card)
         {
             card.Implemented = true;

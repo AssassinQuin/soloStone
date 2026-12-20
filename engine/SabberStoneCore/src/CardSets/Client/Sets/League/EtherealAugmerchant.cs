@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -17,6 +17,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 57184;
         internal const int BuffDbfId = 59718;   // BT_724e：法术伤害 +1
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c1af59b8928f）。
+        [LeagueCard("BT_724", 57184, Version = "c1af59b8928f")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -30,6 +32,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // BT_724e：法术伤害 +1。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 a8ebceadb182）。
+        [LeagueCard("BT_724e", 59718, Version = "a8ebceadb182")]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

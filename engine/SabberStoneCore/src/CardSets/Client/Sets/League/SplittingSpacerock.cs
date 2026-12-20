@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
@@ -22,6 +22,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int FlystoneDbfId = 112376;
         internal const int GravelDbfId = 112377;
 
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e8ae0793d114）。
+        [LeagueCard("GDB_331", 112029, Version = "e8ae0793d114")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -29,6 +31,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 分裂块岩（4/4）：亡语召唤两个 2/2 的分裂飞石。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 334e127b3120）。
+        [LeagueCard("GDB_331t1", 112375, Version = "334e127b3120")]
         internal static void ConfigureBoulder(Card card)
         {
             card.Implemented = true;
@@ -36,6 +40,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 分裂飞石（2/2）：亡语召唤两个 1/1 的碎石。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1e86f69833e6）。
+        [LeagueCard("GDB_331t2", 112376, Version = "1e86f69833e6")]
         internal static void ConfigureFlystone(Card card)
         {
             card.Implemented = true;
@@ -43,6 +49,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 碎石（1/1）：白板。
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 00bf67783753）。
+        [LeagueCard("GDB_331t3", 112377, Version = "00bf67783753")]
         internal static void ConfigureGravel(Card card)
         {
             card.Implemented = true;
