@@ -89,12 +89,13 @@ def main() -> int:
                 class_span[m.group("name")] = (path, start, close_brace(body, body.index("{", m.start("decl"))) + 1)
 
     lines = bodies[cards_path].splitlines()
-    targets, kept = [], []
+    targets, kept, kept_lines_text = [], [], []
     for i, line in enumerate(lines):
         m = REGISTER.search(line)
         if not m:
             if "register(" in line:
                 kept.append((line.strip()[:56], "lambda / const-id / multi-line; keeps its register line"))
+                kept_lines_text.append(line)
             continue
         targets.append((i, m.group("id"), m.group("dbf").strip(), *m.group("target").split(".")))
 
@@ -112,6 +113,11 @@ def main() -> int:
                 continue
             if cls not in class_span:
                 skipped.append((cid, f"class {cls} not found under CardSets"))
+                continue
+            if any(cls + "." in line for line in kept_lines_text):
+                # 留册的 lambda 行还引用这个类的成员（常量或兄弟方法）：整类一起留给人工拆，
+                # 只转一半会让留册行引用被搬走的方法（CS0117）。
+                skipped.append((cid, f"{cls} still has kept register lines referencing its members; needs a human split"))
                 continue
             path, cs, ce = class_span[cls]
             class_text = bodies[path][cs:ce]
@@ -197,18 +203,23 @@ def main() -> int:
         for s, e in sorted(set(spans), reverse=True):
             text = text[:s] + text[e:]
         cards_after = "\n".join(l for i, l in enumerate(lines) if i not in remove_card_lines)
-        for cm in reversed(list(CLASS_DECL.finditer(text))):
-            cname = cm.group("name")
-            s0 = cm.start("block") if cm.group("block") else cm.start("decl")
-            e0 = close_brace(text, text.index("{", cm.start("decl")))
-            inner = text[text.index("{", cm.start("decl")) + 1:e0 - 1]
-            if re.search(r"static void \w+\(Card card\)", inner) or "[LeagueCard" in inner:
-                continue
-            refs = len(re.findall(rf"\b{cname}\.", cards_after)) + \
-                len(re.findall(rf"\b{cname}\.", rest_text)) + \
-                len(re.findall(rf"\b{cname}\.", text[:s0] + text[e0:]))
-            if refs == 0:
-                text = text[:s0] + text[e0:]
+        try:
+            for cm in reversed(list(CLASS_DECL.finditer(text))):
+                cname = cm.group("name")
+                s0 = cm.start("block") if cm.group("block") else cm.start("decl")
+                e0 = close_brace(text, text.index("{", cm.start("decl")))
+                inner = text[text.index("{", cm.start("decl")) + 1:e0 - 1]
+                if re.search(r"static void \w+\(Card card\)", inner) or "[LeagueCard" in inner:
+                    continue
+                refs = len(re.findall(rf"\b{cname}\.", cards_after)) + \
+                    len(re.findall(rf"\b{cname}\.", rest_text)) + \
+                    len(re.findall(rf"\b{cname}\.", text[:s0] + text[e0:]))
+                if refs == 0:
+                    text = text[:s0] + text[e0:]
+        except ValueError:
+            # 空类清理是美化：这份文本分析不动（跨度删完后的残壳）就留壳——编译不受影响，
+            # 下一次幂等重跑时跨度集合为空，残壳由 league-versions/proofs 决定去留。
+            pass
         text = _collapse(text)
         if not re.search(r"\bclass \w+", text):
             if not dry:
@@ -236,11 +247,25 @@ def main() -> int:
 
 
 def _members(class_text: str):
-    """类里的全部 static 成员：方法（名字 → 字符跨度，含闭括号）与 const / static readonly 字段（名字 → 整行）。"""
+    """类里的全部 static 成员：方法（名字 → 字符跨度，块体到闭括号、表达式体到深度 0 的分号）
+    与 const / static readonly 字段（名字 → 多行整段）。"""
     methods = {}
-    for mm in re.finditer(r'(?:internal|public|private)\s+static\s+[^;{\n=]*\b(?P<name>\w+)\s*\([^;{]*\)\s*\{', class_text):
+    for mm in re.finditer(r'(?:internal|public|private)\s+static\s+[^;{\n=]*\b(?P<name>\w+)\s*\([^;{]*\)\s*(?:\{|=>)', class_text):
         try:
-            methods[mm.group("name")] = (mm.start(), close_brace(class_text, class_text.index("{", mm.end() - 1)))
+            if mm.group(0).endswith("=>"):
+                i, depth = mm.end(), 0
+                while i < len(class_text):
+                    ch = class_text[i]
+                    if ch in "([{":
+                        depth += 1
+                    elif ch in ")]}":
+                        depth -= 1
+                    elif ch == ";" and depth == 0:
+                        break
+                    i += 1
+                methods[mm.group("name")] = (mm.start(), i + 1)
+            else:
+                methods[mm.group("name")] = (mm.start(), close_brace(class_text, class_text.index("{", mm.end() - 1)))
         except ValueError:
             pass
     fields = {}
