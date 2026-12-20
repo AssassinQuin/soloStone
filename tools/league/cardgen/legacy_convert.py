@@ -75,6 +75,10 @@ def main() -> int:
                 (en_raw if isinstance(en_raw, list) else en_raw.get("cards", en_raw.get("overlay", {}).get("cards", [])))}
 
     bodies: dict[Path, str] = {p: p.read_text(encoding="utf-8") for p in sorted(sets_dir.rglob("*.cs"))}
+    # 跨文件引用扫描的底文：引擎 src 里 CardSets 之外的每一份（EffectModules 对 LeagueCards.Register、
+    # sim/tools 不看——那些只认卡 id 不认类）。空类清理靠它判断「这个类还有没有人要」。
+    rest_text = "\n".join(p.read_text(encoding="utf-8") for p in sorted((root / "engine/SabberStoneCore/src").rglob("*.cs"))
+                          if sets_dir not in p.parents)
     class_span: dict[str, tuple[Path, int, int]] = {}
     existing_names: set[str] = set()
     for path, body in bodies.items():
@@ -143,7 +147,7 @@ def main() -> int:
                       f"（行为原样，指纹钉 {version}）。\n"
                     + used
                     + "        " + attr + "\n"
-                    + _reindent(method_block) + "\n    }\n")
+                    + _reindent(method_block.strip("\n")) + "\n    }\n")
             usings = [l for l in bodies[path].splitlines()[:10] if l.startswith("using ")]
             ns = next((l for l in bodies[path].splitlines() if l.startswith("namespace ")),
                       "namespace SabberStoneCore.CardSets.Client.Sets.League")
@@ -168,6 +172,7 @@ def main() -> int:
             if re.search(r"static void \w+\(Card card\)", inner) or "[LeagueCard" in inner:
                 continue
             refs = len(re.findall(rf"\b{cname}\.", cards_after)) + \
+                len(re.findall(rf"\b{cname}\.", rest_text)) + \
                 len(re.findall(rf"\b{cname}\.", text[:s0] + text[e0:]))
             if refs == 0:
                 text = text[:s0] + text[e0:]
@@ -203,9 +208,10 @@ def _reindent(block: str) -> str:
     return "\n".join("        " + l[width:] if l.strip() else "" for l in lines)
 
 
-def _collapse(text: str) -> str:
+def _collapse(text) -> str:
+    lines = text.splitlines() if isinstance(text, str) else list(text)
     out, blank = [], 0
-    for l in text.splitlines():
+    for l in lines:
         blank = blank + 1 if l.strip() == "" else 0
         if blank <= 1:
             out.append(l.rstrip())
