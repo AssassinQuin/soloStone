@@ -97,7 +97,7 @@ internal static class Program
             var text = files[path];
             var tree = mnode.SyntaxTree;
             var methodLine = LineOf(tree, mnode.SpanStart);
-            var methodEndLine = LineOf(tree, mnode.SpanEnd);
+            var methodEndLine = LineOf(tree, mnode.Span.End);
             var ns = mnode.Ancestors().OfType<NamespaceDeclarationSyntax>().FirstOrDefault()?.Name.ToString() ?? "";
             var attrName = ns == "SabberStoneCore.CardSets.Client.Sets.League"
                 ? "LeagueCard"
