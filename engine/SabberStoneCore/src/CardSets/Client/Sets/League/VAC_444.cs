@@ -36,7 +36,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             LeagueChoices.AnswerBySpell(card, Resolve);
             card.Power = new Power { PowerTask = new CustomTask(Open) };
         }

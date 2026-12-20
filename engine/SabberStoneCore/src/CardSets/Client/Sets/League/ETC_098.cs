@@ -46,7 +46,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 var opponent = c.Opponent;
                 if (opponent == null || opponent.BoardZone.IsFull) return;
@@ -60,7 +59,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureCase(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[GameTag.DEATHRATTLE] = 1;   // 卡表行自带（mechanics 里），这里点亮一次不依赖行
             card.Power = new Power { DeathrattleTask = new CustomTask((g, c, s, t, k) => {
                 var recipient = c.Opponent;

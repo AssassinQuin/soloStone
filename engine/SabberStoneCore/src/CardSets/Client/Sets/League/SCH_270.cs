@@ -34,7 +34,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 PowerTask = ComplexTask.Create(
                     new DiscoverTask(CardType.MINION, CardClass.INVALID,
@@ -53,7 +52,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Aura = new Aura(AuraType.HAND, Effects.ReduceCost(1)) {
                     Condition = new SelfCondition(p => p is Minion && p[GameTag.SPELLPOWER] >= 1),

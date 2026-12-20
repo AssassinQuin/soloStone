@@ -46,7 +46,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Trigger = new Trigger(TriggerType.PLAY_CARD) {
                 TriggerSource = TriggerSource.FRIENDLY,
                 Condition = new SelfCondition(p => p[GameTag.BATTLECRY] == 1),
@@ -80,7 +79,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureHeartPower(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask(EnchantId, EntityType.CONTROLLER) };
         }
 
@@ -88,7 +86,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Aura = new Aura(AuraType.CONTROLLER, new Effect(GameTag.EXTRA_BATTLECRIES_BASE, EffectOperator.SET, 1))
             };

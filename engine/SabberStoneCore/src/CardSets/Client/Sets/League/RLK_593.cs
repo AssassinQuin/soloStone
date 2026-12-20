@@ -28,7 +28,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 foreach (IPlayable cardInDeck in controller.DeckZone.Where(p => p.Card.Type == CardType.MINION).ToArray())
                     Generic.AddEnchantmentBlock(game, Cards.FromId(EnchantId), (IPlayable)source, cardInDeck);
@@ -41,7 +40,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Enchant = new Enchant(ATK.Effect(EffectOperator.MUL, 2), Health.Effect(EffectOperator.MUL, 2)) };
         }
     }

@@ -674,6 +674,14 @@ these kinds.
   batching `FinishSlot` indexes `results[at]` for every leaf of the wave and the later ones throw `IndexOutOfRange`, which
   the fault log shows as a finish fault with no engine cause. Return `batch.Count` results. Check: `league-search`.
 
+- **A proof that reads a zone right after mutating it outside the task flow sees the pre-update state.** Zone
+  changes only ENQUEUE aura instructions (`Aura.EntityAdded` → queue); the application happens at the next
+  `AuraUpdate()` — in real games at task boundaries (`DeathProcessingAndAuraUpdate`). The REV_378 proof asserted
+  a newly `SetHand`-ed minion's taxed cost right after `MechanicProof.SetHand` and read the un-taxed value
+  (2026-12-20). *Rule:* after direct SetHand/SetDeck/Summon manipulation in a proof, call `game.AuraUpdate()`
+  before asserting aura-derived numbers (costs, stats). *Check:* a proof red that turns green with one flush
+  added.
+
 ## Simulation
 
 - **Wall-clock data in the per-game log breaks its byte-reproducibility.** The `game-log` proof pins that a rerun
@@ -1159,6 +1167,29 @@ these kinds.
   tests/league/bin/Release/net10.0/LeagueProof.dll --<name>-only` — the assembly lands in `tests/league/bin/`, not under
   the project folder, and `dotnet run` behind `timeout` leaves its child alive.
 
+- **Files written by a command inside the container never come back to the host tree in `--fast` mode** — the
+  command runs on the Linux volume (`/cache/tree-*`); the host `git add` sees nothing, and the next sync wipes
+  the volume copy. A conversion run in `--fast` looked "done" while the host tree was untouched and the next
+  build compiled the stale tree (2026-12-20, the stock-card conversion). *Rule:* generators/conversions that
+  must land on the host run through the resident (`resident.sh start` → `docker exec` — /src is a read-write
+  bind mount, writes land on the host), then `resident.sh stop` IMMEDIATELY — a resident left up holds the
+  container lock and every queued call sits invisible. *Check:* `git status` shows the files after the run.
+- **`resident.sh stop` resolves the resident by the CURRENT checkout's tree hash** — running it from the main
+  checkout while your resident belongs to the worktree (or vice versa) stops the OTHER session's resident
+  (2026-12-20, two sessions killed each other's). *Rule:* run resident stop from the same checkout that started
+  it, or `docker stop` the exact name from `docker ps`. *Check:* `docker ps` shows no `solostone-resident-*`.
+- **The lock wait used to be silent** — a queued call sat invisible and looked like a dead container (owner:
+  「容器进程都没跑东西了呀」). container.sh now prints a progress line every 30 s ("still waiting for the lock
+  (Ns), holder: …"); if you see none and nothing runs, the holder is a resident (stop it) or a dead pid (the
+  30 s stale-dir rule reclaims it).
+- **Files created INSIDE the volume persist forever** — the sync's cleanup only removes files that were in the
+  PREVIOUS sync's list; a volume-only file (created by an in-container run) is in no list, survives every sync,
+  and collides with host classes at the next build (2026-12-20: mover-era junk in `tree-<hash>` produced
+  phantom CS0101/CS0111 that looked like conversion bugs). *Rule:* after any in-container experiment that
+  creates files, purge the tree volume: `docker run --rm -v solostone-work:/cache solostone-dev rm -rf
+  /cache/tree-<hash>` (hash = sha1 of the checkout path, first 8). *Check:* an error naming a `.cs` that does
+  not exist in `git status`.
+
 ## Match logs
 
 A `Power.log` holds player names and account ids. The hard rules in `AGENTS.md` apply. These are the two ways they were
@@ -1259,6 +1290,15 @@ For whoever writes the next dynamic workflow here.
   that put a scenario into the middle of `RepeatGuard` in `tests/league/SearchProof.cs`, and nothing under `tests/league`
   built from then on (`CS0111`, a method defined twice). Locate by the method's signature line, assert start < end before
   writing, and count the definitions after.
+
+- **Structural C# rewriting by text surgery (regex + brace counting) is a dead end** — the stock-card
+  conversion's Python version burned four fix rounds (expression bodies `=>`, multi-line initializers,
+  `=`-in-signature bogus member matches, entangled families, surviving-shell name collisions) and still ended
+  at 80 symbol-resolution errors only a compiler can see (2026-12-20). *Rule:* anything that carves, moves or
+  re-attributes C# members runs on the Roslyn syntax tree (`tools/league/cardgen/LegacyConvert` — parse, locate
+  nodes, inject/remove with exact spans). And do it IN PLACE: moving classes between files/namespaces breaks
+  cross-references no local tool sees (the whole-class-move variant: 3,932 errors). *Check:* one compile gate
+  after a run — not a compile-iterate loop per regex patch.
 
 ## Training, samples and the evaluator
 

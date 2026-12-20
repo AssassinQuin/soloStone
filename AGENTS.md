@@ -11,6 +11,8 @@ learns root visits, the value head learns real outcomes), and the tree search st
 amplifier — the recorded shape is model + search. 野猪术 (Boarlock) is the first deck: its line policy stays as teacher
 and yardstick, and round 0 trains on the Boarlock mirror before the pool opens.
 
+The pool/cleanup round (owner, 2026-12-20, merged from `exp/card-pool-modes`): card Standard/Wild membership derives from the set via a rotation config (`facts/league/sets.json` — current + prior standard year + Core, wiki-checked; read through `Card.PoolMode` ← `Loader/StandardSets.cs`), `ExcludeFromLegacyRandomPools` is retired (2,209 inline writes deleted; the read-only upstream tag data 2936/4445 stays; legacy pools ask `Cards.InLegacyRandomPools` — tag exclusions + the LeagueFacts added-id ledger + `DeclareLegacyPoolExclusion` for mechanic/VAN/event helpers), and the 459 old-style registrations carry `[LeagueCard]` fingerprint pins injected in place by the Roslyn tool `tools/league/cardgen/LegacyConvert` (70 lambda/const-id/no-fp lines stay under the legacy_fp drift gate; the Python text-surgery attempt and the whole-class-move variant are PITFALLS entries). Container workflow notes: `--fast` outputs never return to the host tree — tree-mutating conversions run through the resident; the container lock wait prints progress every 30 s.
+
 The current round (owner, 2026-12-17) is value-network V2 on the way to that loop: steps 0–6 are done (opponent belief
 in the encoding, sample format 3→4, the evaluator interface + the objectified search in `sim/league/Search.cs` —
 no rollouts, policy prior + value truncation — with the pointer-style policy head and the S/M/L sizes; then the sampled-world

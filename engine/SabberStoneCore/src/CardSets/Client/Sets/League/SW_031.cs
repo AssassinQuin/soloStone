@@ -54,7 +54,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             QuestDefinition.Register(new QuestDefinition(DbfId, 3,
                 QuestRewardKind.NextStepIntoPlay, StageTwoId));
             card.Power = new Power { Trigger = OverloadPlayTrigger };
@@ -65,7 +64,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureStageTwo(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             QuestDefinition.Register(new QuestDefinition(StageTwoDbfId, 3,
                 QuestRewardKind.NextStepIntoPlay, StageThreeId));
             card.Power = new Power { Trigger = OverloadPlayTrigger };
@@ -76,7 +74,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureStageThree(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             QuestDefinition.Register(new QuestDefinition(StageThreeDbfId, 2,
                 QuestRewardKind.CardToHand, BrukanId));
             card.Power = new Power { Trigger = OverloadPlayTrigger };
@@ -114,7 +111,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureBrukan(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) =>
                 new EffectContext(g, c.Id, s.Id).AddPlayerEffect(StormcallerEnchantId)) };
         }
@@ -125,7 +121,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureStormcaller(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.CAST_SPELL) {
                     TriggerSource = TriggerSource.FRIENDLY,
@@ -145,7 +140,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureLivingEarth(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
     }
 }

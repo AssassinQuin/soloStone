@@ -47,7 +47,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             // 出牌路径的自动过载关掉（见上）；过载在选中「获取两张」时手补。
             card.HasOverload = false;
             LeagueChoices.AnswerBySpell(card, Resolve);
@@ -61,7 +60,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigurePath(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
         }
 
         [OfflinePool("YOP_024", DbfId)]

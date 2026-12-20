@@ -33,7 +33,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             Token = BuildToken();                          // 登记时一次做齐（见类注释）
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 new Trigger(TriggerType.TURN_START) {
@@ -71,7 +70,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 preserveText: true);
             card.Power = new Power();
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             return card;
         }
     }

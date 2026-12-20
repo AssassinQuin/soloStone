@@ -35,7 +35,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new AddCardTo(FramedId, EntityType.OP_DECK, 3) };
         }
 
@@ -43,7 +42,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void ConfigureFramed(Card card)
         {
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
             card.Tags[GameTag.CASTSWHENDRAWN] = 1;   // 卡表精简行不带，补上（WW_372t 同一处）
             card.Tags[GameTag.OVERLOAD] = 2;         // 卡表行自带（overload 字段），点亮一次不依赖行
             card.HasOverload = true;                 // 这两个属性是装载时从行里的 215 推出来的，Configure 在那之后跑，

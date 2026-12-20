@@ -122,6 +122,10 @@ acquire() {
     fi
     if [[ $waited == 0 ]]; then echo "container: waiting for another container call to finish" >&2; fi
     waited=$((waited + 10))
+    # 静默等锁看着像卡死（负责人 2026-12-20：「容器进程都没跑东西了呀」）：每 30 秒报一次还在等、等了多久、谁持锁。
+    if (( waited % 30 == 0 )); then
+      echo "container: still waiting for the lock after ${waited}s (holder: ${holder:-unknown})" >&2
+    fi
     if [[ $waited -ge 1500 ]]; then echo "container: gave up waiting for the lock after 25 minutes" >&2; exit 124; fi
     sleep 10
   done
