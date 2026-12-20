@@ -1160,6 +1160,9 @@ these kinds.
   `libcurand-12-6`, `libcusolver-12-6`, `libcusparse-12-6` and `libcudnn9-cuda-12` and prints
   `ort: CUDA execution provider enabled for <model>`. The container gets the card only with `SOLOSTONE_GPU=1`
   (`--gpus all`) and the provider only with `SOLOSTONE_ORT_DEVICE=cuda`; `container.sh` passes both only when they are set.
+  A resident needs the variables at creation for `--gpus all`, and **every GPU `exec` must re-export them inside the
+  command** — a resident created with the GPU but exec'd without them (2026-12-19) silently played mcts at 62 s/game
+  single-threaded CPU instead of ~9 s/game.
 - **Proofs do not need the GPU.** One proof run started with both variables (2026-12-18, 20:00) ended with the Docker engine
   not answering `docker ps` for a quarter of an hour and the host crawling until the owner restarted Docker. The tree did not
   build at the time, so nothing had run and the cause is not established. Until it is: run proofs without the GPU variables,
