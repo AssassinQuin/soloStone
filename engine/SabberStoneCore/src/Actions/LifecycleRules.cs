@@ -46,7 +46,7 @@ namespace SabberStoneCore.Actions
         {
             if (source[RecruitAppliedPlayer1] != 0) target[RecruitAppliedPlayer1] = source[RecruitAppliedPlayer1];
             if (source[RecruitAppliedPlayer2] != 0) target[RecruitAppliedPlayer2] = source[RecruitAppliedPlayer2];
-            if (source.AppliedEnchantments?.Any(e => e.Card.Id == "BE_143t2e") == true)
+            if (source.AppliedEnchantments?.Any(e => e.Card.CastWhenDrawnEnchant) == true)
                 target[GameTag.CASTSWHENDRAWN] = 1;
         }
 

@@ -30,8 +30,11 @@ internal static class EngineIdsProof
     // 2026-12-21 A3 批：ClassicMatchCatalog 英雄技能表 9 对 + 变体别名 5 对、DarkGifts 礼物注册表 10 行
     // 三个纯数据表迁 facts/league/catalogs/（classic-hero-powers/classic-base-ids/dark-gifts），逻辑留引擎。
     // PinnedClassicCatalog 核查无内嵌载荷（卡行运行时从客户端规整、按 SourceBuild+Sha256 钉住），4 个逻辑位全留。
-    // 总数 925（台账 private/audit/wave2-engine-ids.tsv 771 行实测）。
-    private const int Baseline = 925;
+    // 2026-12-21 第二波（六代理并发）：Zephrys 许愿表 152、SubSpellRecipes 99/185 槽、DarkGifts 之外新迁
+    // classic 技能对/别名、Cards.cs 英雄映射四表、注入/先驱/随机目标/不可预测/分身三连/死亡之翼减费、
+    // 倒带与时间线 25 位改声明（W4），Draw/Lifecycle/Minion 残留清零。CatalogsProof 十二段转录闸同步。
+    // 总数 577（台账 private/audit/wave3-engine-ids.tsv 实测）。
+    private const int Baseline = 577;
 
     // 双引号里的卡牌 ID：SW_075、LOOT_017、CORE_LOE_011、GAME_005，带衍生牌和附魔的后缀（SW_075t、WW_0700p4e1、FP1_030e）。
     private static readonly Regex IdLiteral = new Regex(

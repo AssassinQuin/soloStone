@@ -898,6 +898,17 @@ namespace SabberStoneCore.Model
 		// CostRules.AfterExternalCostAuras / RemoveNumericEnchantments 按这个声明识别。
 		internal bool ExternalCostEnchant { get; set; }
 
+		// 回卷恢复重生（2026-12-21，engine-ids 清理）：快照/回卷后要恢复「重生未用」状态的卡与附魔。
+		// 罪恶战马（CAP_800）本体与它的附魔（CAP_800e）在自己文件里声明；Minion.RestoresRebornState
+		// 按这个声明识别，不再点名卡牌 ID。
+		internal bool RestoresRebornState { get; set; }
+
+		// 抽到即施法的附魔（2026-12-21，engine-ids 清理）：给牌库里的法术挂上「抽到时施放」的附魔
+		// （阿米图特的 BE_143t2e 是唯一一张）在自己文件里声明；抽牌流与复制状态迁移问这个声明，
+		// 不点名附魔 ID。注意它判的是附魔在场，不是实体标签——实体标签会继承定义行标签，
+		// 问标签会把定义行自带 CASTSWHENDRAWN 的卡（栽赃者一类）误接进这条抽牌施放路径。
+		internal bool CastWhenDrawnEnchant { get; set; }
+
 		// 奖励效果关键词（2026-12-21，engine-ids 清理 A1）：这张附魔给随从授予的关键词（TTN_719e 系列八张）。
 		// 附魔在自己的注册处声明；BonusEffects.ConfigureEnchantment 按声明登记关键词→附魔映射，
 		// Give/Steal/Eligible 的随机池（抽取序 = 声明序）与实体保留判定都由它派生。

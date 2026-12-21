@@ -212,6 +212,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static void ConfigureRewindDependency(Card card)
         {
             card.Implemented = true;
+            // 倒带选择的两张选项牌申报（Model.Rewind.RewindRules 读）；两张选项牌共用本配置，申报同值幂等。
+            Model.Rewind.RewindRules.DeclareRewindOffer("TIME_000tb", "TIME_000ta");
             card.Power = new SabberStoneCore.Enchants.Power();
         }
     }

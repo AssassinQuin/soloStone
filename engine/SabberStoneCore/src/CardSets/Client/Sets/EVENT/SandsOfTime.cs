@@ -16,7 +16,12 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static OfflinePoolFilter ClassSpells(CardClass hero) => new OfflinePoolFilter(classMode: PoolClassMode.Exact, exactClass: hero, type: CardType.SPELL);
         internal static OfflinePoolFilter AnyClassSpells() => OfflinePoolFilter.Union(Classes.Select(ClassSpells).ToArray());
         [StandardCard("TIME_EVENT_999", 121675)]
-        internal static void Configure(Card card) => ConfigureSpell(card);
+        internal static void Configure(Card card)
+        {
+            // 倒带一次定型申报（Model.Rewind.RewindRules 读）：时光之沙倒带后定型为 t 形态，定型态不可再倒带。
+            Model.Rewind.RewindRules.DeclareConsume("TIME_EVENT_999", "TIME_EVENT_999t");
+            ConfigureSpell(card);
+        }
         [StandardCard("TIME_EVENT_999t", 122549)]
         internal static void Rewound(Card card) => ConfigureSpell(card);
         private static void ConfigureSpell(Card card)

@@ -1,0 +1,13 @@
+{
+  "DRUID": "HERO_06",
+  "HUNTER": "HERO_05",
+  "MAGE": "HERO_08",
+  "PALADIN": "HERO_04",
+  "PRIEST": "HERO_09",
+  "ROGUE": "HERO_03",
+  "SHAMAN": "HERO_02",
+  "WARLOCK": "HERO_07",
+  "WARRIOR": "HERO_01",
+  "DEATHKNIGHT": "HERO_11",
+  "DEMONHUNTER": "HERO_10"
+}

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enums;
@@ -36,16 +37,33 @@ namespace SabberStoneCore.Actions
             Publish(before);
         }
 
+        // 死亡之翼折扣的接收方表在 facts/league/catalogs/deathwing-discount.json（Ultraxion 的折扣附魔 → 各版死亡之翼），
+        // 表键就是记折扣量的附魔 id。CORE_NEW1_030 / CORE_OG_317 / CORE_CS3_036 三个印制版目前不在任何注册面，
+        // 按原 switch 照录；一旦被卡表收录，proof 的转录核对会要求人工复核这一行。
+        private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> DeathwingDiscountReceivers =
+            LoadDeathwingDiscountReceivers();
+
+        private static IReadOnlyDictionary<string, IReadOnlyList<string>> LoadDeathwingDiscountReceivers()
+        {
+            if (!Loader.Catalogs.TryGet("deathwing-discount", out var element))
+                throw new InvalidOperationException("catalogs: deathwing-discount is missing from facts/league/catalogs/.");
+            var rows = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+            foreach (var row in element.EnumerateObject())
+            {
+                var receivers = new List<string>();
+                foreach (var cell in row.Value.EnumerateArray()) receivers.Add(cell.GetString());
+                rows[row.Name] = receivers.AsReadOnly();
+            }
+            return rows;
+        }
+
         internal static int DeathwingDiscount(IPlayable source)
         {
-            switch (source.Card.Id)
-            {
-                case "NEW1_030": case "CORE_NEW1_030": case "OG_317": case "CORE_OG_317":
-                case "DRG_026": case "CORE_DRG_026": case "CS3_036": case "CORE_CS3_036": case "CATA_190h":
-                    return source.Controller.AppliedEnchantments?.Where(e => e.Card.Id == "CATA_497e")
+            foreach (var pair in DeathwingDiscountReceivers)
+                if (pair.Value.Contains(source.Card.Id))
+                    return source.Controller.AppliedEnchantments?.Where(e => e.Card.Id == pair.Key)
                         .Sum(e => e[GameTag.TAG_SCRIPT_DATA_NUM_1]) ?? 0;
-                default: return 0;
-            }
+            return 0;
         }
 
         public static int LastPlayedCost(Controller controller) => controller.Game.HistoryFacts.Query.Plays()

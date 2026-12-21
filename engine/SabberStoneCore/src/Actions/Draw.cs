@@ -98,7 +98,7 @@ namespace SabberStoneCore.Actions
             if (!entered) DrawReplacementRules.Overdrawn(playable);
 
             if (entered && playable.Zone == controller.HandZone && playable is Spell granted
-                && granted.AppliedEnchantments?.Any(e => e.Card.Id == "BE_143t2e") == true)
+                && granted.AppliedEnchantments?.Any(e => e.Card.CastWhenDrawnEnchant) == true)
             {
                 if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, granted.Id, "", 0, 0));
                 using (var cast = game.Facts.Cast(granted, HistoryCastKind.Drawn))

@@ -74,6 +74,110 @@ internal static class CatalogsProof
         CountIds("classic-hero-powers", 9, 18);     // 经典模式英雄技能对（原 HeroPowers/Upgrades 平行数组，键=vanilla 英雄卡）
         CountIds("classic-base-ids", 5, 5, keyIsCardId: false); // 经典模式变体→宿主卡别名（原 BaseId switch 五对；键是谜题/衍生 token）
 
+        // 类→卡 id 的串值映射（值是卡牌 id，键是职业名，不是卡）：每个值都要在卡表里。
+        void CountIdMap(string name, int expectedKeys)
+        {
+            if (!SabberStoneCore.Loader.Catalogs.TryGet(name, out var map))
+                throw new InvalidOperationException("catalogs: " + name + " is missing from facts/league/catalogs/.");
+            int keys = 0;
+            foreach (var entry in map.EnumerateObject())
+            {
+                keys++;
+                string id = entry.Value.GetString()
+                    ?? throw new InvalidOperationException("catalogs: " + name + "/" + entry.Name + " value is not a string.");
+                if (SabberStoneCore.Model.Cards.FromId(id) == null)
+                    throw new InvalidOperationException("catalogs: " + name + " id is not in the card table: " + id);
+            }
+            if (keys != expectedKeys)
+                throw new InvalidOperationException($"catalogs: {name} has {keys} keys, expected {expectedKeys}.");
+        }
+        CountIdMap("imbue-blessings", 8);           // 注能祝福（职业→注入技能，ImbueRules）
+        CountIdMap("herald-soldiers", 6);           // 先驱士兵 token（职业→士兵，HeraldRules）
+        CountIdMap("default-heroes", 11);           // 职业→默认英雄（原 Cards.HeroCard switch 十一位）
+        CountIdMap("hero-power-assets", 11);        // 客户端 asset id→英雄技能卡（原 Cards.GetHeroPower switch）
+        CountIdMap("asset-id-overrides", 2);        // asset 覆盖特判（原 Cards.FromAssetId 两处，命中先于索引）
+
+        // card-table-removals：卡表剔除清单（原 Data.Cards.Remove 特例），根数组。
+        if (!SabberStoneCore.Loader.Catalogs.TryGet("card-table-removals", out var removals))
+            throw new InvalidOperationException("catalogs: card-table-removals is missing from facts/league/catalogs/.");
+        if (removals.GetArrayLength() != 1 || removals[0].GetString() != "HERO_01c")
+            throw new InvalidOperationException(
+                $"catalogs: card-table-removals has {removals.GetArrayLength()} entries, expected exactly HERO_01c.");
+
+        CountIds("unpredictable-cards", 22, 22);    // 随机变形名单（原 GameConfig.UnPredictableCardIDs，集合目录）
+        CountIds("doppelgangster-trio", 3, 6);      // 分身三连体 {成员:[左,右]}（原 SpecificTask 三连体生成）
+
+        // deathwing-discount：死亡之翼减费接收方（原 CostRules.DeathwingDiscount 的 case 清单，键=附魔
+        // CATA_497e）。五个接收方现不在任何注册面（四个 CORE_ 变体加裸 CS3_036，事实源逐个核过，
+        // 现状是死分支，照录原表）；一旦被卡表收录，要人工复核后从这里摘除豁免。
+        if (!SabberStoneCore.Loader.Catalogs.TryGet("deathwing-discount", out var dwDiscount))
+            throw new InvalidOperationException("catalogs: deathwing-discount is missing from facts/league/catalogs/.");
+        var dwExpectedDead = new HashSet<string>(StringComparer.Ordinal)
+            { "CS3_036", "CORE_NEW1_030", "CORE_OG_317", "CORE_CS3_036", "CORE_DRG_026" };
+        int dwReceivers = 0;
+        foreach (var receiver in dwDiscount.EnumerateObject())
+        {
+            foreach (var cell in receiver.Value.EnumerateArray())
+            {
+                dwReceivers++;
+                string rid = cell.GetString();
+                if (SabberStoneCore.Model.Cards.FromId(rid) == null && !dwExpectedDead.Contains(rid))
+                    throw new InvalidOperationException("catalogs: deathwing-discount id is not in the card table: " + rid);
+            }
+        }
+        if (dwReceivers != 9 || dwDiscount.EnumerateObject().Count() != 1)
+            throw new InvalidOperationException(
+                $"catalogs: deathwing-discount has {dwReceivers} receivers, expected 9 under one key.");
+
+        // random-target-cards：随机目标名单（原 BasicHeroPowerRules.RandomTargetsActive），根数组，成员判断无序。
+        if (!SabberStoneCore.Loader.Catalogs.TryGet("random-target-cards", out var randomTargets))
+            throw new InvalidOperationException("catalogs: random-target-cards is missing from facts/league/catalogs/.");
+        if (randomTargets.GetArrayLength() != 2)
+            throw new InvalidOperationException($"catalogs: random-target-cards has {randomTargets.GetArrayLength()} entries, expected 2.");
+        foreach (var target in randomTargets.EnumerateArray())
+            if (SabberStoneCore.Model.Cards.FromId(target.GetString()) == null)
+                throw new InvalidOperationException("catalogs: random-target-cards id is not in the card table: " + target.GetString());
+
+        // zephrys-wishes：泽瑞斯许愿候选表（原 ZephrysPool.Build 的 152 行 Add）。行序＝同分决胜序
+        // （ZephrysWish 按下标 ThenBy），必须保序；门名/枚举名的严格校验在装载器里（未知即抛），这里闸
+        // 行数、首尾钉与卡表存在性。
+        if (!SabberStoneCore.Loader.Catalogs.TryGet("zephrys-wishes", out var wishes))
+            throw new InvalidOperationException("catalogs: zephrys-wishes is missing from facts/league/catalogs/.");
+        int wishRows = 0;
+        string firstWish = null, lastWish = null;
+        foreach (var wish in wishes.EnumerateArray())
+        {
+            wishRows++;
+            string wid = wish.GetProperty("id").GetString();
+            if (firstWish == null) firstWish = wid;
+            lastWish = wid;
+            if (SabberStoneCore.Model.Cards.FromId(wid) == null)
+                throw new InvalidOperationException("catalogs: zephrys-wishes id is not in the card table: " + wid);
+        }
+        if (wishRows != 152 || firstWish != "EX1_400" || lastWish != "EX1_189")
+            throw new InvalidOperationException(
+                $"catalogs: zephrys-wishes has {wishRows} rows ({firstWish}..{lastWish}), expected 152 rows EX1_400..EX1_189.");
+
+        // sub-spell-recipes：表现层子法术配方（原 SubSpellRecipes 的 99 行 Add）。行序=文件序（查询按键
+        // 进行，行序不影响播放）；同一张卡可以在多行出现（同卡多配方），不按重复拒绝。闸行数、槽总数
+        // 与卡表存在性。
+        if (!SabberStoneCore.Loader.Catalogs.TryGet("sub-spell-recipes", out var subSpells))
+            throw new InvalidOperationException("catalogs: sub-spell-recipes is missing from facts/league/catalogs/.");
+        int recipeRows = 0, recipeSlots = 0;
+        foreach (var recipe in subSpells.EnumerateArray())
+        {
+            recipeRows++;
+            foreach (var card in recipe.GetProperty("cards").EnumerateArray())
+            {
+                recipeSlots++;
+                if (SabberStoneCore.Model.Cards.FromId(card.GetString()) == null)
+                    throw new InvalidOperationException("catalogs: sub-spell-recipes id is not in the card table: " + card.GetString());
+            }
+        }
+        if (recipeRows != 99 || recipeSlots != 185)
+            throw new InvalidOperationException(
+                $"catalogs: sub-spell-recipes has {recipeRows} rows / {recipeSlots} id slots, expected 99 / 185.");
+
         // dark-gifts：噩梦礼物注册表（原 DarkGifts.Registry，10 行数组），形状 [{SpellId, SpellDbfId,
         // EnchantmentId, EnchantmentDbfId}]。行序即抽样序（Open/Give 按下标随机取），数组必须保序；
         // 原表就没有 EDR_100t4（t3 直接跳 t5），按原文照录，不是漏行。

@@ -11,6 +11,8 @@ namespace SabberStoneCore.Model
     {
         internal static readonly SelfCondition LowHealth = SelfCondition.IsHealth(12, RelaSign.LEQ);
         internal static readonly SelfCondition Beast = SelfCondition.IsControllingRace(Race.BEAST);
+        // TODO(W-卡侧批): 暗影形态判别问「当前英雄技能是不是这两个之一」，标准形态是 EX1_625t / ICC_830p
+        // 卡侧声明；声明落地后这里改读，两处字符串即可下账。
         internal static readonly SelfCondition ShadowformTwo = SelfCondition.IsHeroPowerCard("EX1_625t");
         internal static readonly SelfCondition ShadowformVoid = SelfCondition.IsHeroPowerCard("ICC_830p");
 

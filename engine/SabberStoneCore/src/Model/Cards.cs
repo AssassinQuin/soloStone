@@ -163,6 +163,8 @@ namespace SabberStoneCore.Model
                     ? StandardSets.Contains(c.Set) : projectStandard.Contains(c.Id)).ToList().AsReadOnly();
             Wild[CardClass.DEATHKNIGHT] = deathKnightCards.ToList().AsReadOnly();
 
+			// TODO(W-卡侧批): 莲花刺客（CFM_634，Lotus Assassin）的潜行是卡表修正，标准形态是它自己的
+			// [LeagueCard] 文件（Corrected = true，Stealth 写进卡定义）；随该批落地后删掉这行点名补丁。
 			// Temporary fix for Lotus Assassin
 			var lotusAssassin = Data.Cards["CFM_634"];
 			lotusAssassin.Stealth = true;
@@ -171,11 +173,62 @@ namespace SabberStoneCore.Model
 			// Basic Totems
             BasicTotems = LegacyGenerationV1.Get("BasicTotems");
 
-			// filtered out cards ... cosmetic purpose
-			Data.Cards.Remove("HERO_01c"); // HERO Deathwing
+			// 纯摆设卡不进卡表（HERO Deathwing）：剔除清单迁 card-table-removals 目录（2026-12-21 W1）。
+			foreach (string removedId in LoadCardTableRemovals())
+				Data.Cards.Remove(removedId);
 		}
 
 		#endregion
+
+		// 常备策划数据（2026-12-21，engine-ids 第二波 W1）迁 facts/league/catalogs/：默认英雄表、
+		// 客户端 asset id 映射表、卡表剔除清单。装载照 FabledRules.LoadBundles 模式——目录缺失或
+		// 键不合法直接抛错；行序无关（都是按键查表）。
+		private static readonly IReadOnlyDictionary<CardClass, string> DefaultHeroes = LoadDefaultHeroes();
+		private static readonly IReadOnlyDictionary<int, string> HeroPowerAssets = LoadHeroPowerAssets();
+		private static readonly IReadOnlyDictionary<int, string> AssetIdOverrides = LoadAssetIdOverrides();
+
+		private static IReadOnlyDictionary<CardClass, string> LoadDefaultHeroes()
+		{
+			if (!Loader.Catalogs.TryGet("default-heroes", out var element))
+				throw new InvalidOperationException("catalogs: default-heroes is missing from facts/league/catalogs/.");
+			var heroes = new Dictionary<CardClass, string>();
+			foreach (var row in element.EnumerateObject())
+			{
+				if (!Enum.TryParse(row.Name, out CardClass cardClass))
+					throw new InvalidOperationException("catalogs: default-heroes holds unknown card class " + row.Name + ".");
+				heroes.Add(cardClass, row.Value.GetString());
+			}
+			return heroes;
+		}
+
+		private static IReadOnlyDictionary<int, string> LoadHeroPowerAssets()
+		{
+			if (!Loader.Catalogs.TryGet("hero-power-assets", out var element))
+				throw new InvalidOperationException("catalogs: hero-power-assets is missing from facts/league/catalogs/.");
+			var powers = new Dictionary<int, string>();
+			foreach (var row in element.EnumerateObject())
+				powers.Add(int.Parse(row.Name, System.Globalization.CultureInfo.InvariantCulture), row.Value.GetString());
+			return powers;
+		}
+
+		private static IReadOnlyDictionary<int, string> LoadAssetIdOverrides()
+		{
+			if (!Loader.Catalogs.TryGet("asset-id-overrides", out var element))
+				throw new InvalidOperationException("catalogs: asset-id-overrides is missing from facts/league/catalogs/.");
+			var overrides = new Dictionary<int, string>();
+			foreach (var row in element.EnumerateObject())
+				overrides.Add(int.Parse(row.Name, System.Globalization.CultureInfo.InvariantCulture), row.Value.GetString());
+			return overrides;
+		}
+
+		private static IReadOnlyList<string> LoadCardTableRemovals()
+		{
+			if (!Loader.Catalogs.TryGet("card-table-removals", out var element))
+				throw new InvalidOperationException("catalogs: card-table-removals is missing from facts/league/catalogs/.");
+			var ids = new List<string>();
+			foreach (var id in element.EnumerateArray()) ids.Add(id.GetString());
+			return ids;
+		}
 
 		#region FILTERS
 
@@ -254,33 +307,10 @@ namespace SabberStoneCore.Model
 		public static Card HeroCard(CardClass cardClass)
 		{
 			//return All.FirstOrDefault(c => c.Type == CardType.HERO && c.Id.StartsWith("HERO") && c.Class == cardClass);
-			switch (cardClass)
-			{
-				case CardClass.DRUID:
-					return FromId("HERO_06");
-				case CardClass.HUNTER:
-					return FromId("HERO_05");
-				case CardClass.MAGE:
-					return FromId("HERO_08");
-				case CardClass.PALADIN:
-					return FromId("HERO_04");
-				case CardClass.PRIEST:
-					return FromId("HERO_09");
-				case CardClass.ROGUE:
-					return FromId("HERO_03");
-				case CardClass.SHAMAN:
-					return FromId("HERO_02");
-				case CardClass.WARLOCK:
-					return FromId("HERO_07");
-				case CardClass.WARRIOR:
-					return FromId("HERO_01");
-				case CardClass.DEATHKNIGHT:
-					return FromId("HERO_11");
-				case CardClass.DEMONHUNTER:
-					return FromId("HERO_10");
-				default:
-					throw new NotImplementedException();
-			}
+			// 职业 → 默认英雄卡：查 default-heroes 目录（数据迁 catalogs，2026-12-21 W1）；未列职业照旧抛错。
+			if (DefaultHeroes.TryGetValue(cardClass, out string heroId))
+				return FromId(heroId);
+			throw new NotImplementedException();
 		}
 
 		/// <summary>
@@ -312,36 +342,14 @@ namespace SabberStoneCore.Model
 		/// </summary>
 		public static Card GetHeroPower(int assetId)
 		{
-			switch (assetId)
-			{
-				case 42982:
-					return FromId("ICC_481p");
-				case 43188:
-					return FromId("ICC_827p");
-				case 43183:
-					return FromId("ICC_828p");
-				case 43013:
-					return FromId("ICC_829p");
-				case 45397:
-					return FromId("ICC_830p");
-				case 43181:
-					return FromId("ICC_831p");
-				case 43182:
-					return FromId("ICC_832p");
-				case 42944:
-					return FromId("ICC_833h");
-				case 45585:
-					return FromId("ICC_834h");
-				case 47631:
-					return FromId("GIL_504h");
-				case 48145:
-					return FromId("BOT_238p");
-				default:
-					// New client Hero cards carry a real dbfId rather than a hardcoded DK mapping.
+			// 客户端 asset id → 英雄技能卡：旧 DK 硬编码映射迁 hero-power-assets 目录（2026-12-21 W1），
+			// 先查目录，未命中走 FromAssetId 兜底——与原 switch 顺序一致。
+			if (HeroPowerAssets.TryGetValue(assetId, out string powerId))
+				return FromId(powerId);
+				// New client Hero cards carry a real dbfId rather than a hardcoded DK mapping.
                     Card power = FromAssetId(assetId);
                     if (power != null && power.Type == CardType.HERO_POWER) return power;
                     throw new NotImplementedException("Unknown Hero Power dbfId: " + assetId);
-			}
 		}
 
 		/// <summary>
@@ -386,10 +394,10 @@ namespace SabberStoneCore.Model
 		/// <returns></returns>
 		public static Card FromAssetId(int assetId)
 		{
-			if (assetId == 807)
-				return FromId("CS2_034");
-			if (assetId == 725)
-				return FromId("CS2_102");
+			// asset id 冲突时点名具体卡（多卡共用一个 asset id，索引先到先得）：迁 asset-id-overrides 目录
+			// （2026-12-21 W1），命中直接返回，未命中走索引——与原两处特判顺序一致。
+			if (AssetIdOverrides.TryGetValue(assetId, out string overriddenId))
+				return FromId(overriddenId);
 			var index = _assetIndex;
 			if (index == null || _assetIndexCount != Data.Cards.Count)
 			{
