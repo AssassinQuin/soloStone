@@ -1031,7 +1031,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - 闸：`engine-ids` proof，基线 1402（按目录的数写在 proof 里）。多一处就不过；清理之后把基线改小，在提交说明里说。改小过几次：1455（猛虎之灵的虎带着数值）；1452（2026-12-13 夜，类 D、E、C 那一批，Actions 630 → 627——`CombatRules` 里写死的活化铠甲和博尔夫·碎盾、`DiscoverRealRules` 里扫全场找宝库闯入者，三处扫全场都改成了卡侧的声明，E27 和 E31）；1402（2026-12-20，`b7fbba6d` 抉择选项表清理与 `0484140a` 等一轮去硬编码）。
 - 顺序（建议，等负责人定，见第 9 节）：① 联赛对局会走到的——`DiscoverThenContinueTask`（联赛的发现续接都走它）、`CastSpell.cs` 那六张、`CostRules.Memory`、`BonusEffects`；② 第 2 类改成状态标签，最机械、收益最大：现在读的是附魔实体，History 关着的时候普通的属性附魔不生成实体；③ 第 1 类里接着要用的先做：抉择的选项牌表（古夫的技能要用）；④ 第 3 类；⑤ 第 4 类逐条；⑥ 经典格式两张表、SpecificTask（定义搬回去）和第 5 类最后。不在对手池里的上游卡（经典格式的表、泽瑞斯的牌库）不碰，闸看着就行。
 - 真实机制的例子（做成声明的机制，不是删掉）：萨弗拉斯的英雄技能用完换回原来的（`BasicHeroPowerRules.AfterUse`）、`JAIL_398` 的抽牌替换（`DrawReplacementRules`）、`CATA_470t1` 这类拼装体的生成规则（`GeneratedDefinitionRules`）。
-- 批次清理（2026-12-21 立项，Native 执行中）：台账在 `private/audit/`（proof 加 `SOLOSTONE_DUMP_ENGINE_IDS` 落 TSV，重建即跑 `carddb` 式单命令）；批次表、定义形态普查与卡池统一方案见 `docs/superpowers/plans/2026-12-21-id-debt-cleanup.md`。当日 A0（台账 1402/1152 行，双跑逐字节同）与 A0b（LeagueFacts 派生集合，净删 10 行）落地。
+- 批次清理（2026-12-21 立项，Native 执行中）：台账在 `private/audit/`（proof 加 `SOLOSTONE_DUMP_ENGINE_IDS` 落 TSV，重建即跑 `carddb` 式单命令）；批次表、定义形态普查与卡池统一方案见 `docs/superpowers/plans/2026-12-21-id-debt-cleanup.md`。当日 A0（台账 1402/1152 行，双跑逐字节同）与 A0b（LeagueFacts 派生集合，净删 10 行）落地。B1' 普查终版（`tools/league/defshape.py`）：5,233 张定义机械占比 33%（single 765 + combo 963），db 文本词表覆盖 CardsGen 56% / Client 53%——低于 2/3 阈值，**声明式词表不立项，行为维持手写**；「db 快速生成」限骨架 + proof 模板（skeleton.py 既有路线）。P1 已落：OfflinePoolPolicy 的标准集代号改读 sets.json 单源，比对改集合相等。
 
 ### M0 迁移脚本和数据（完成）
 
