@@ -1,5 +1,7 @@
 # 规则层卡牌 ID 债务清理 + CardsGen 迁移 实施计划
 
+> **进度（2026-12-21 收盘，详见 tracker 2.1「当日战果」）**：A0/A0b ✓；构建归一 ✓（独立于本计划，负责人插队第一优先）；A1 ✓（1402→1373）；**目录机制落地**（`facts/league/catalogs/` + `Loader.Catalogs` + `CatalogsProof`，声明写到哪的惯例入 AGENTS.md）；A3 的 AssembleCatalog 部分与 B2' 首批（Fabled/Assemble/Payload/Zilliax/Companion 五表）✓（1373→**958**，五代理并发 + 主 agent 验收）。待办：ClassicCardRules/ClassicMatchCatalog/PinnedClassicCatalog（A3 余量，卡文件迁移批）、DarkGifts 礼物表（-25）、Cards.cs 英雄/技能映射（-31）、A2/A4/A5/A6/A7 各类、C1 fp 拆分、P2 池缺口。P3 提议已报负责人：回放统计「真实发现 ∉ 我们池」频率，数据驱动补实现排期。
+
 > **北极星（负责人 2026-12-21）**：所有卡牌实现维护在**一个地方**（Sets/League 一卡一文件），按官方卡池规则维护、只区分狂野/标准环境；**责任划分清楚、少耦合**：facts=数值与池归属（单源 sets.json）、卡文件=声明自己的行为、规则层=通用机制不认卡、池=一条派生链。减少代码靠**机器转换**不靠手抄：B1' 实测 1,728 张机械定义可自动迁移，词表（运行时 DSL）33% 不达标不立项——「更多自动生成」指骨架/转换器/proof 模板，不是运行时解释器。本计划 B-γ 的「能不生成都不生成」指**不手写样板**，与收敛目标不冲突：收敛 = 转换器搬，不是人搬。
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (recommended, see Handoff) to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
