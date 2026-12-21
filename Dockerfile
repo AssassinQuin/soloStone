@@ -46,4 +46,8 @@ WORKDIR /work
 
 # C# LSP (2026-12-21): csharp-ls 给宿主 Claude Code 的 LSP 桥用(docker exec 进来跑 stdio)。
 # 若工具的目标框架落后于 SDK 10, 启动侧用 DOTNET_ROLL_FORWARD=LatestMajor 顶上(见 tools/league/lsp.sh)。
-RUN dotnet tool install --global csharp-ls
+# 钉 0.28.0：0.29+ 的包目标 net11，SDK 10 的 tool install 拒装（SDK 升 11 时一起升）。默认源装不上
+# 就走镜像源兜底：这台 Windows 宿主的网络把 nuget.org 302 到 nuget.azure.cn（dotnet 的 feed 查询被
+# 重定向搞坏），azure.cn 直连可用；macOS 宿主的默认源不受影响（|| 只在失败时走）。
+RUN dotnet tool install --global csharp-ls --version 0.28.0 \
+  || dotnet tool install --global csharp-ls --version 0.28.0 --source https://nuget.azure.cn/v3/index.json

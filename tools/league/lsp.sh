@@ -27,7 +27,11 @@ docker inspect "$NAME" >/dev/null 2>&1 || \
 # 新建的命名卷是 root 属主，app（uid 1654）写不进 /home/app/.dotnet（sentinel/tools）——首跑归正一次。
 docker exec -u root "$NAME" sh -c 'mkdir -p /home/app/.dotnet && chown app:app /home/app/.dotnet'
 
-docker exec "$NAME" sh -c 'command -v csharp-ls >/dev/null 2>&1 || dotnet tool install --global csharp-ls' >/dev/null
+# 存在性按全路径查（镜像的 PATH 不带 ~/.dotnet/tools，command -v 永远不中）。默认源装不上就换镜像源：
+# 本仓库这台 Windows 宿主的网络把 nuget.org 302 到 nuget.azure.cn，dotnet 的 feed 查询被重定向搞坏
+# （版本查不到、包校验失败）；macOS 宿主不在这条网络里，默认源就够。
+docker exec "$NAME" sh -c 'test -x /home/app/.dotnet/tools/csharp-ls || dotnet tool install --global csharp-ls --version 0.28.0' >/dev/null \
+  || docker exec "$NAME" sh -c 'test -x /home/app/.dotnet/tools/csharp-ls || dotnet tool install --global csharp-ls --version 0.28.0 --source https://nuget.azure.cn/v3/index.json'
 
-[ "$#" -eq 0 ] && set -- /src
+[ "$#" -eq 0 ] && set -- --solution /src
 exec docker exec -i -e DOTNET_ROLL_FORWARD=LatestMajor "$NAME" /home/app/.dotnet/tools/csharp-ls "$@"
