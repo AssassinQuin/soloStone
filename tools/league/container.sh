@@ -173,7 +173,9 @@ case $MODE in
     # 清单过滤掉已删未提交的路径（git ls-files 看索引、tar 看磁盘），未提交的文件删除不再炸同步。
     while IFS= read -r -d '' f; do [ -f "$f" ] && printf '%s\0' "$f"; done < \
       <(git ls-files -co --exclude-standard -z) > "$TMP/solostone-list"
-    tar --null --no-recursion -T "$TMP/solostone-list" -cf "$TMP/tree.tar"
+    # --no-xattrs：bsdtar 不再为带扩展属性的文件写 ._ AppleDouble 伴生条目（2026-12-20 曾以 ._X.cs 污染卷上树，
+    # CS2015 炸编译；这条不依赖 COPYFILE_DISABLE 前缀——numbers.py 自起的内层调用继承不到它）。
+    tar --null --no-recursion --no-xattrs -T "$TMP/solostone-list" -cf "$TMP/tree.tar"
     # 树都读完之后才建这个空文件：它的 mtime 是这一次同步的宿主机时刻，下一次同步拿它比「哪些文件改过了」。
     : > "$TMP/solostone-hostnow"
     tar -rf "$TMP/tree.tar" -C "$TMP" solostone-list solostone-hostnow
@@ -186,7 +188,7 @@ case $MODE in
     if [[ ${#WITH[@]} -gt 0 ]]; then
       printf '%s\0' "${WITH[@]}" > "$TMP/solostone-touch"
       cat "$TMP/solostone-touch" >> "$TMP/solostone-list"
-      tar --null --no-recursion -T "$TMP/solostone-touch" -rf "$TMP/tree.tar"
+      tar --null --no-recursion --no-xattrs -T "$TMP/solostone-touch" -rf "$TMP/tree.tar"
     fi
     tar -rf "$TMP/tree.tar" -C "$TMP" solostone-list solostone-touch
     ;;

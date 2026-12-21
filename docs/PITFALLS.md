@@ -1158,9 +1158,10 @@ these kinds.
 - **A host tar into the container carries macOS metadata files.** The first `--fast` sync copied `._*` AppleDouble
   entries (tar's `LIBARCHIVE.xattr` warnings in its output are the sign), and a stale one (`._fixture.py` from an
   earlier run) shadowed the real file with truncated content — a SyntaxError in the container whose host file was
-  intact. *Rule:* prefix host-driven container calls with `COPYFILE_DISABLE=1`, and when a container-side file looks
-  corrupted while the host copy is correct, `find . -name "._*" -delete` in the tree and re-sync. Check: the
-  `--fast` sync block of `tools/league/container.sh`.
+  intact. *Rule (updated 2026-12-21):* the sync tar itself now runs `--no-xattrs`, so companions cannot enter the sync
+  and the `COPYFILE_DISABLE=1` prefix is no longer required (it never reached numbers.py's inner calls anyway); when a
+  container-side file looks corrupted while the host copy is correct, `find . -name "._*" -delete` in the tree and
+  re-sync. Check: the `--fast` sync block of `tools/league/container.sh`.
 
 - **A just-edited file can read stale in the container's mount mode.** A file edited on the host seconds earlier
   appeared truncated (`'(' was never closed` at a line the host file did not have) inside a mount-mode container call,
@@ -1168,7 +1169,7 @@ these kinds.
   a mount-mode run on a just-edited file, re-read it from the container once (`cat <file> > /dev/null` or a checksum
   comparison); treat a container-side syntax error at a line the host file does not have as a stale read first.
 
-- **`numbers.py --gauge` 在 macOS 上要 `export COPYFILE_DISABLE=1`**：量具内部自己起 `container.sh`（前置在调用上的赋值传不进去），bsdtar 对带扩展属性的源文件写 `._` 条目，`--fast` 同步每遍都在卷里重造 `._X.cs`（编译 CS2015 二进制文件错）；宿主树上根本没有这些文件，卷里已有的要进容器 `find /cache -name "._*" -delete`。
+- **`numbers.py --gauge` 在 macOS 上曾要 `export COPYFILE_DISABLE=1`**（2026-12-21 起不再需要）：量具内部自己起 `container.sh`（前置在调用上的赋值传不进去），bsdtar 曾对带扩展属性的源文件写 `._` 条目，`--fast` 同步每遍都在卷里重造 `._X.cs`（编译 CS2015 二进制文件错）。结构修复：sync tar 自带 `--no-xattrs`，companion 进不了同步；卷里已有的仍要进容器 `find /cache -name "._*" -delete`。
 
 - **macOS has no GNU `timeout`; the container script bounds every docker call with a process-group kill.** The script
   identifies the machine at its start: a real `timeout` is used where one exists, `gtimeout` next, and otherwise a perl

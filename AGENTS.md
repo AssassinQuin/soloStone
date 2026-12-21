@@ -59,7 +59,7 @@ you finish; 2.3 is history and is read only where a question points into it.
 - League proofs: `dotnet run -c Release --project tests/league/LeagueProof.csproj` runs all of them in a few seconds and
     reports every failure; add `-- --<name>-only` for one (several names are allowed). A proof that crashes prints its stack.
 - League tools: `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`.
-- The numbers a commit records (proofs, definitions, tool tests, the gauge's three): `python -I -B tools/league/numbers.py --gauge` prints them; none is copied by hand, and the output of its two container steps (proofs, gauge) lands in `private/logs/gauge/numbers-<stamp>/` (the unified log root, 2026-12-20). On macOS run it with `COPYFILE_DISABLE=1` exported: numbers.py starts its own container.sh calls (a prefix on your call does not reach them), and bsdtar without it writes `._` companions for files with extended attributes into the sync — the volume build then fails on `._X.cs` (CS2015); delete them inside the container (`find /cache/tree-* -name "._*" -delete`) and rerun.
+- The numbers a commit records (proofs, definitions, tool tests, the gauge's three): `python -I -B tools/league/numbers.py --gauge` prints them; none is copied by hand, and the output of its two container steps (proofs, gauge) lands in `private/logs/gauge/numbers-<stamp>/` (the unified log root, 2026-12-20). The sync tar runs with `--no-xattrs`, so bsdtar can no longer write `._*` AppleDouble companions into the volume tree (the 2026-12-20 CS2015 incident needed a `COPYFILE_DISABLE=1` export before — numbers.py's own inner container.sh calls never saw a prefix on your call; the export is harmless but no longer required). A stale `._*` already in a volume is deleted inside the container (`find /cache/tree-* -name "._*" -delete`) and the run repeated.
 - Simulator: `dotnet run -c Release --project sim/league/LeagueSim.csproj` plays 20 Boarlock mirror games; the options are
     listed at the top of `sim/league/Program.cs`, the interface is in the tracker's section 6. With `--policy mcts` the summary
     line carries the search's diagnostics (ms per decision, the clone / tree / eval / world segments, voided simulations by
@@ -100,8 +100,8 @@ you finish; 2.3 is history and is read only where a question points into it.
 - No SDK on the host: build and run in the container. The root `Dockerfile` builds `solostone-dev`; the run lines are in
   the tracker's 常用命令 table. `bash tools/league/container.sh '<command>'` runs a command in `solostone-dev` with the
   whole repository mounted read-write, so builds, proofs and generated files land on this tree; `--fast` syncs the tree into the container's Linux volume first (3 s) and runs there, which builds, proofs, the simulator and the gauge use (a rebuild with one card's proof is one call of about 20 s); `--head` runs the committed HEAD instead, `--with <file>` adding files of the tree; it takes a lock, one at a
-  time. On the macOS host prefix the call with `COPYFILE_DISABLE=1` (the host tar otherwise carries `._*` AppleDouble
-  entries into the tree; a stale one once shadowed a real file with truncated content).
+  time. The sync tar carries `--no-xattrs`, so the host tar can no longer drop `._*` AppleDouble entries into the tree
+  (a stale one once shadowed a real file with truncated content — no `COPYFILE_DISABLE=1` prefix needed since 2026-12-21).
 - 归一的构建输出（负责人 2026-12-21「编译问题太多，模式太多，简化、归一」的落地）：容器里的构建把 bin/obj 统一落到
   共享卷的 `SOLOSTONE_BUILD_CACHE=/cache/build-*`（根 `Directory.Build.props` 的 ArtifactsPath），宿主挂载的仓库树只留
   源码；树模式用 `/cache/build-src`，`--fast` 每个工作树一份 `/cache/build-tree-<id>`，互不污染。`build_gate.sh`（每次
