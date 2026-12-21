@@ -1,0 +1,41 @@
+{
+ "approx": true,
+ "valid": false,
+ "reason": "observed 19 distinct deck cards across 4 records, below the 24-card bar; do not pad or invent cards to reach it",
+ "threshold": 24,
+ "observed": {
+  "distinct": 19,
+  "instances_with_max_copies": 25,
+  "hero": "HERO_09a",
+  "hero_class": "Priest"
+ },
+ "cards": {
+  "BE_013": 1,
+  "CAP_805": 1,
+  "CATA_308": 1,
+  "DEEP_026": 1,
+  "DMF_187": 1,
+  "ETC_335": 1,
+  "ICC_213": 1,
+  "ICC_235": 1,
+  "KAR_114": 1,
+  "LEG_CS3_028": 1,
+  "SCH_259": 1,
+  "SCH_302": 1,
+  "SW_433": 1,
+  "SW_441": 1,
+  "TLC_816": 1,
+  "TSC_210": 1,
+  "TTN_429": 1,
+  "UNG_029": 1,
+  "VAC_457": 1
+ },
+ "source": [
+  "game-2026_12_21_21_06_05-10.json",
+  "game-2026_12_21_21_06_05-11.json",
+  "game-2026_12_21_21_06_05-12.json",
+  "game-2026_12_21_21_06_05-19.json"
+ ],
+ "method": "union of the local player's steps[].draws and mulligan opening/draws, coin ids excluded, per-id copies = max seen in a single record",
+ "fill_in_how": "fold in more of the owner's records until distinct >= threshold, then set valid=true and add deck_id plus code (the deck string the owner plays); sample.sh picks it up as the local pairings once valid=true and the deck_id resolves in wild-meta-2026-12.json"
+}

@@ -1659,3 +1659,7 @@ under `private/replay-store` is local and never committed.
   with zero chunks; run `update_codebase_scan` again. A miss means "not indexed": fall back to the ctx MCP and say so once.
 
 - **Windows 宿主上 `python -I` 的子进程忽略全部 `PYTHON*` 环境变量**（`-I` 蕴含 `-E`），`PYTHONIOENCODING` 沉默地无效。要它往管道写 UTF-8，spawn 的 argv 里加 `-Xutf8`（与 `-I` 兼容，Linux 上无操作）。症状：测试 `capture_output(encoding="utf-8")` 收到 GBK 字节，解码线程崩掉，`stderr` 整个变 `None`，`assertIn(x, done.stderr)` 报 `TypeError: NoneType is not iterable`（2026-12-21 的五个 coverage 测试 ERROR；修法 = test_coverage/test_implemented_dump/numbers.py 的六个生成点各带 `-Xutf8`，工具代码零改动）。管道读侧固定 UTF-8 是既定口径：logsetup 对它起的孩子显式 `PYTHONIOENCODING=utf-8`（那里的孩子不带 `-I`，env 有效）。tty 控制台不受影响（GBK 显示照旧）。
+
+- **运行中的 bash 脚本禁止编辑——字节偏移会读到编辑后的错位命令。** round-2 fit 链有多个并发实例时改 fit.sh，旧实例按旧偏移读到新文本，随机走到错位命令报 rc=127 连发（2026-12-22）。*Rule:* 改脚本前清点并清掉全部在跑实例（PowerShell 按 CommandLine 匹配列出 PID、排除自身后 taskkill）；`set -u` 链没有 set -e，失败步会静默走到下一步。
+
+- **长跑任务用 nohup-detach 免疫后台收割。** Claude Code 在系统内存紧张时会收割空闲后台任务壳（任务标记 killed；与命令无关）——round-2 的 fit 与 A/B 各被收割一次。*Rule:* 长跑一律 `nohup bash <script> > log 2>&1 & disown`（孤儿化免疫），日志落文件、Monitor 盯终态；`> /dev/null` 会连错误一起丢，日志必须落文件。多实例并发时按 PID 清单杀旧实例，清单要排除自身 shell 的 PID。
