@@ -76,63 +76,13 @@ if [[ $# -eq 0 || ( $MODE != head && ${#WITH[@]} -gt 0 ) ]]; then
   exit 2
 fi
 
-IMAGE=${IMAGE:-solostone-dev}
-CACHE=${CACHE:-solostone-work}
-ROOT=$(git rev-parse --show-toplevel)
-# 锁用主仓库的 git 目录：在工作树（worktree）里跑时 --absolute-git-dir 是 .git/worktrees/<名字>，锁会落到各自的目录下，
-# 「同一时间只跑一个」就不成立了（2026-12-13）；主检出里两个路径是同一个。
-GIT_DIR=$(git rev-parse --path-format=absolute --git-common-dir)
-# 卷上的目录按仓库的路径算名字：每个工作树（worktree）一个，互不覆盖。
-ID=$(printf '%s' "$ROOT" | sha1sum | cut -c1-8)
+# 镜像/锁/仓库变量、Windows 路径改写、GPU 注入与等锁放锁在 container_common.sh，与 resident.sh 共用同一份。
+source "$(dirname "$0")/container_common.sh"
 
-if [[ $(uname -s) == MINGW* || $(uname -s) == MSYS* ]]; then
-  # docker 要 D:/... 形式的路径，并且不能让它把 /src 改写成别的。
-  ROOT_WIN=$(cygpath -m "$ROOT")
-  export MSYS_NO_PATHCONV=1
-else
-  ROOT_WIN=$ROOT
-fi
-
-# 等锁：锁目录里记着持锁进程的号，那个进程没了锁就作废。
-LOCK="$GIT_DIR/solostone-container.lock"
-acquire() {
-  local lock=$1 waited=0 holder
-  until mkdir "$lock" 2>/dev/null; do
-    holder=$(cat "$lock/pid" 2>/dev/null || true)
-    if [[ $holder == container:* ]]; then
-      # 常驻容器（tools/league/resident.sh）占着锁：持有人记成 container:<名字>，它在不在看容器，不看进程（2026-12-18）。
-      if [[ -z $(docker ps -q -f "name=^${holder#container:}$") ]]; then
-        rm -f "$lock/pid"; rmdir "$lock" 2>/dev/null || true
-        continue
-      fi
-    elif [[ -n "$holder" ]] && ! kill -0 "$holder" 2>/dev/null; then
-      rm -f "$lock/pid"; rmdir "$lock" 2>/dev/null || true
-      continue
-    fi
-    # 没有 pid 文件的锁目录：上一次运行写 pid 之前被打断，或者被打断时容器还没退、rmdir 没成功（2026-12-12 夜，
-    # 之后每次调用都白等 25 分钟）。给「刚建目录、还没写 pid」的那一次 30 秒，过了就当它作废。
-    if [[ -z "$holder" && $(( $(date +%s) - $(stat -c %Y "$lock" 2>/dev/null || echo 0) )) -ge 30 ]] && rmdir "$lock" 2>/dev/null; then
-      continue
-    fi
-    if [[ $waited == 0 ]]; then echo "container: waiting for another container call to finish" >&2; fi
-    waited=$((waited + 10))
-    # 静默等锁看着像卡死（负责人 2026-12-20：「容器进程都没跑东西了呀」）：每 30 秒报一次还在等、等了多久、谁持锁。
-    if (( waited % 30 == 0 )); then
-      echo "container: still waiting for the lock after ${waited}s (holder: ${holder:-unknown})" >&2
-    fi
-    if [[ $waited -ge 1500 ]]; then echo "container: gave up waiting for the lock after 25 minutes" >&2; exit 124; fi
-    sleep 10
-  done
-  echo $$ > "$lock/pid"
-}
-acquire "$LOCK"
+lock_acquire container "$LOCK" yes
 TMP=$(mktemp -d)
-release() {
-  rm -rf "$TMP"
-  rm -f "$LOCK/pid"
-  # 容器刚退时共享层可能还握着这个目录：多试几秒；还不行就留给下一次运行按「没有 pid 的旧目录」认领。
-  local i; for i in 1 2 3 4 5 6; do rmdir "$LOCK" 2>/dev/null && return 0; sleep 1; done
-}
+# 锁的收尾（摘 pid、rmdir 重试）在 lock_release；本进程的临时目录自己清。
+release() { rm -rf "$TMP"; lock_release "$LOCK"; }
 trap release EXIT
 # 本地的 dev.sh（不入库）用另一个锁；它在的话也按先来后到。
 OTHER="$ROOT/.superpowers/sdd/2026-12-09-t2-boarlock-playable/.devsh.lock"
@@ -189,7 +139,7 @@ EOF
 # 两种模式容器里看不到仓库，日志只能由宿主机侧写——两种模式都走这一条。
 run_logged() {
   local py rc c
-  py=${PYTHON:-python3}; command -v "$py" >/dev/null 2>&1 || py=python
+  py=$(pick_python)
   # macOS 没有 GNU timeout 时上面定义的是 shell 函数；--call 起子进程，经导出的函数让子 bash 找得到它。
   local wrap=()
   if declare -F timeout >/dev/null 2>&1; then export -f timeout; wrap=(bash -c '"$@"' _); fi
@@ -209,15 +159,17 @@ case $MODE in
     # 杜绝跑旧 dll。SOLOSTONE_NO_GATE=1 跳过；脚本没同步到（--head 且还没提交）时放行不拦。
     COMPOSED="if [ -f tools/league/build_gate.sh ]; then bash tools/league/build_gate.sh; fi && { $*; }"
     run_logged timeout "$CAP" docker run --rm --label solostone-call=1 -v "$ROOT_WIN:/src" -v "$CACHE:/cache" -w /src \
-      ${SOLOSTONE_GPU:+--gpus all} \
-      ${SOLOSTONE_ORT_DEVICE:+-e SOLOSTONE_ORT_DEVICE="$SOLOSTONE_ORT_DEVICE"} \
+      ${GPU_FLAGS} \
+      ${ORT_FLAGS} \
       ${SOLOSTONE_NO_GATE:+-e SOLOSTONE_NO_GATE="$SOLOSTONE_NO_GATE"} \
       -e NUGET_PACKAGES=/cache/.nuget/packages -e SOLOSTONE_BUILD_CACHE=/cache/build-src -e SOLOSTONE_REPO=/src "$IMAGE" \
       bash -c "$COMPOSED"
     ;;
   fast)
     DIR=/cache/tree-$ID
-    git ls-files -co --exclude-standard -z > "$TMP/solostone-list"
+    # 清单过滤掉已删未提交的路径（git ls-files 看索引、tar 看磁盘），未提交的文件删除不再炸同步。
+    while IFS= read -r -d '' f; do [ -f "$f" ] && printf '%s\0' "$f"; done < \
+      <(git ls-files -co --exclude-standard -z) > "$TMP/solostone-list"
     tar --null --no-recursion -T "$TMP/solostone-list" -cf "$TMP/tree.tar"
     # 树都读完之后才建这个空文件：它的 mtime 是这一次同步的宿主机时刻，下一次同步拿它比「哪些文件改过了」。
     : > "$TMP/solostone-hostnow"
@@ -240,8 +192,8 @@ if [[ $MODE != tree ]]; then
   # 组合成一段脚本再交给 bash -c（先落变量：出错时可转储看真实内容）。
   COMPOSED=$SYNC$'\n'"cd $DIR"$'\n'"if [ -f tools/league/build_gate.sh ]; then bash tools/league/build_gate.sh; fi && { $*; }"
   run_logged timeout "$CAP" docker run --rm --label solostone-call=1 -i -v "$CACHE:/cache" \
-    ${SOLOSTONE_GPU:+--gpus all} \
-    ${SOLOSTONE_ORT_DEVICE:+-e SOLOSTONE_ORT_DEVICE="$SOLOSTONE_ORT_DEVICE"} \
+    ${GPU_FLAGS} \
+    ${ORT_FLAGS} \
     ${SOLOSTONE_NO_GATE:+-e SOLOSTONE_NO_GATE="$SOLOSTONE_NO_GATE"} \
     -e NUGET_PACKAGES=/cache/.nuget/packages -e SOLOSTONE_DIR="$DIR" -e SOLOSTONE_HEAD="$(git rev-parse HEAD)" \
     -e SOLOSTONE_BUILD_CACHE=/cache/build-tree-$ID \

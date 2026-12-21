@@ -163,13 +163,6 @@ namespace SabberStoneCore.Model
                     ? StandardSets.Contains(c.Set) : projectStandard.Contains(c.Id)).ToList().AsReadOnly();
             Wild[CardClass.DEATHKNIGHT] = deathKnightCards.ToList().AsReadOnly();
 
-			// TODO(W-卡侧批): 莲花刺客（CFM_634，Lotus Assassin）的潜行是卡表修正，标准形态是它自己的
-			// [LeagueCard] 文件（Corrected = true，Stealth 写进卡定义）；随该批落地后删掉这行点名补丁。
-			// Temporary fix for Lotus Assassin
-			var lotusAssassin = Data.Cards["CFM_634"];
-			lotusAssassin.Stealth = true;
-			lotusAssassin.Tags[GameTag.STEALTH] = 1;
-
 			// Basic Totems
             BasicTotems = LegacyGenerationV1.Get("BasicTotems");
 

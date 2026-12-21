@@ -577,19 +577,13 @@ namespace SabberStoneCore.Kettle
             return new EffectSourceScope(this);
         }
 
-        // Cards whose own play effect on the client is a deck-spawn spell: it reads the DECK FULL_ENTITYs of its own POWER
-        // block (SpawnToDeckSpell.AddPowerTargets) and, with none there, never attaches, so the card's FX is lost (#153).
-        // Their generated deck cards stay directly in the POWER block, as retail sends them (Marrowslicer), and keep the
-        // FULL/SHOW/HIDE/TARGET shape without the generic sub-spell scope. Chosen from each card's play effect name in the
-        // pinned effect census; a card that is wrongly here loses only the generic flight, a card wrongly left out keeps
-        // losing its own effect. Cards with another play effect (a missile, a deck swap) keep the generic scope.
-        private static readonly HashSet<string> deckSpawnPlaySpells = new HashSet<string> {
-            "AT_035", "BOT_087", "BOT_288", "BOT_511", "BRM_007", "CFM_602b", "CFM_660", "DAL_010", "DAL_060", "DAL_565",
-            "DAL_582", "GIL_815", "GVG_056", "ICC_091", "ICC_215", "JAIL_882", "LOE_002", "LOE_019t", "LOE_079", "LOE_110",
-            "LOE_111", "LOOT_026", "LOOT_106", "LOOT_526", "OG_255", "UNG_851"
-        };
+        // deck-spawn 施法名单在 facts/league/catalogs/deck-spawn-play-spells.json（根数组，成员判断无序）：
+        // 按效果普查的出牌效果名挑出，命中即生成的进牌直接走 POWER 块、不带通用子法术壳，增删只动 facts 文件。
+        private static readonly HashSet<string> DeckSpawnPlaySpells =
+            new(Loader.Catalogs.IdArray("deck-spawn-play-spells"));
 
-        public static bool IsDeckSpawnPlaySpell(string cardId) => cardId != null && deckSpawnPlaySpells.Contains(cardId);
+        /// <summary>该卡的出牌效果在客户端是 deck-spawn 法术（名单见 deck-spawn-play-spells.json）。</summary>
+        public static bool IsDeckSpawnPlaySpell(string cardId) => cardId != null && DeckSpawnPlaySpells.Contains(cardId);
 
         private bool InOwnDeckSpawnSpell(IPlayable generated)
         {
@@ -726,6 +720,14 @@ namespace SabberStoneCore.Kettle
         /// </summary>
         internal int DelegatedPowerSource { get; set; }
 
+        // 公共起点法术名单在 facts/league/catalogs/require-public-origin.json（集合目录）；DEATHRATTLE 触发的判定留引擎。
+        private static readonly IReadOnlySet<string> RequirePublicOriginCards = Loader.Catalogs.IdSet("require-public-origin");
+
+        // 视觉计时器对在 facts/league/catalogs/visual-timer-pairs.json（卡→其计时器附魔）：本体施法的伤害视觉借附魔配方，
+        // 关系条件（目标是英雄、Creator/Target 对上）留引擎。
+        private static readonly IReadOnlyDictionary<string, string> VisualTimerPairs =
+            Loader.Catalogs.StringMap("visual-timer-pairs");
+
         internal IDisposable Visual(Game game, VisualPhase phase, IPlayable source = null, IEntity target = null)
         {
             if (!_enabled || CurrentBlock == null) return null;
@@ -735,13 +737,13 @@ namespace SabberStoneCore.Kettle
             IPlayable identity = source;
             bool requirePublicOrigin = CurrentBlock.BlockType == BlockType.TRIGGER
                 && CurrentBlock.TriggerKeyword == (int)GameTag.DEATHRATTLE
-                || source.Card.Id == "END_024" || source.Card.Id == "FIR_902"
-                || source.Card.Id == "JAIL_881t" || source.Card.Id == "JAIL_443t" || source.Card.Id == "TIME_025t" || source.Card.Id == "JAIL_319";
+                || RequirePublicOriginCards.Contains(source.Card.Id);
             if (source.Id != CurrentBlock.Source)
             {
-                if (phase != VisualPhase.Damage || source.Card.Id != "EDR_482" || target?.Id != source.Controller.Hero.Id
+                if (phase != VisualPhase.Damage || target?.Id != source.Controller.Hero.Id
+                    || !VisualTimerPairs.TryGetValue(source.Card.Id, out var timerCardId)
                     || !game.IdEntityDic.TryGetValue(CurrentBlock.Source, out var blockSource) || !(blockSource is Enchantment timer)
-                    || timer.Card.Id != "EDR_482e" || timer.Creator?.Id != source.Id || timer.Target?.Id != source.Controller.Id)
+                    || timer.Card.Id != timerCardId || timer.Creator?.Id != source.Id || timer.Target?.Id != source.Controller.Id)
                     return null;
                 identity = timer; requirePublicOrigin = true;
             }

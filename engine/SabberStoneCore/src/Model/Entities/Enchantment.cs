@@ -205,10 +205,8 @@ namespace SabberStoneCore.Model.Entities
 
 			var tags = new EntityData(4);
 
-            // TODO(W-卡侧批): follow 判别问「这张附魔是不是跟手授予型」，声明面已有 FollowRules.ConfigureGrant /
-            // IsGrantCard；但注册表比这里多 DED_002e（它走 Grant 入场，若挂上 TAG_ONE_TURN_EFFECT 会改移除时机），
-            // 集合差异须 proofs 定夺后这里才能改读注册面。
-            bool follow = card.Id == "CAP_002e" || card.Id == "CAP_101e" || card.Id == "CAP_402e" || card.Id == "CAP_802e1";
+            var shape = Actions.FollowRules.ShapeOf(card);
+            bool follow = Actions.FollowRules.OneTurnFollow(card);
             if (follow) Actions.CardStateBoundary.EnrollAttachments(target);
 
 			var instance = new Enchantment(in controller, in card, in tags, in id)
@@ -244,10 +242,7 @@ namespace SabberStoneCore.Model.Entities
                 tags[GameTag.TAG_SCRIPT_DATA_NUM_6] = card[GameTag.TAG_SCRIPT_DATA_NUM_6];
             }
 
-            // TODO(W-卡侧批): 这三张（JAIL_907e/JAIL_907e02/CAP_407e）的判别是「脚本数据显示型附魔」
-            // （CARDTYPE/ATTACHED/CREATOR 与 TAG_SCRIPT_DATA_NUM_1 进 power history），还没有声明面，
-            // 待该批建 Declare 注册面后这里改读。
-            if (card.Id == "JAIL_907e" || card.Id == "JAIL_907e02" || card.Id == "CAP_407e")
+            if (shape == Actions.FollowRules.GrantShape.ScriptData)
             {
                 tags[GameTag.CARDTYPE] = (int)CardType.ENCHANTMENT;
                 tags[GameTag.ATTACHED] = target.Id;
@@ -255,11 +250,10 @@ namespace SabberStoneCore.Model.Entities
                 tags[GameTag.TAG_SCRIPT_DATA_NUM_1] = num1;
             }
 
-            // TODO(W-卡侧批): EDR_469e 的排除（另有专支）与 GBL_999e/TLC_450e 的点名都是「休眠条件附魔」
-            // 的身份判别，随卡侧/机制注册面声明后改读；标签臂（DORMANT_AWAKEN_CONDITION_ENCHANT、tag 4390）
-            // 是逻辑，留在引擎。
-            bool cardState = card[GameTag.DORMANT_AWAKEN_CONDITION_ENCHANT] != 0 && card.Id != "EDR_469e"
-                || card.Id == "GBL_999e" || card.Id == "TLC_450e" || card[(GameTag)4390] != 0;
+            // 休眠条件身份：标签臂（DORMANT_AWAKEN_CONDITION_ENCHANT、tag 4390）是引擎逻辑，目录里只记
+            // 卡表不带的点名行（GBL_999e/TLC_450e）与要走专支的 EDR_469e 排除。
+            bool cardState = card[GameTag.DORMANT_AWAKEN_CONDITION_ENCHANT] != 0 && shape != Actions.FollowRules.GrantShape.TriggerVisual
+                || shape == Actions.FollowRules.GrantShape.CardState || card[(GameTag)4390] != 0;
             if (cardState)
             {
                 tags[GameTag.CARDTYPE] = (int)CardType.ENCHANTMENT;
@@ -270,8 +264,7 @@ namespace SabberStoneCore.Model.Entities
                 tags[(GameTag)451] = card[(GameTag)451];
             }
 
-            // TODO(W-卡侧批): EDR_469e 的 TRIGGER_VISUAL 变体（专支与 history 名，264/286 两处）随上一条声明迁移。
-            if (card.Id == "EDR_469e")
+            if (shape == Actions.FollowRules.GrantShape.TriggerVisual)
             {
                 tags[GameTag.CARDTYPE] = (int)CardType.ENCHANTMENT;
                 tags[GameTag.ATTACHED] = target.Id;
@@ -293,7 +286,7 @@ namespace SabberStoneCore.Model.Entities
 					Entity = new PowerHistoryEntity
 					{
 						Id = instance.Id,
-						Name = card.Id == "EDR_469e" || gift || cardState || follow ? card.Id : "",
+						Name = shape == Actions.FollowRules.GrantShape.TriggerVisual || gift || cardState || follow ? card.Id : "",
 						Tags = tags.ToDictionary(k => k.Key, k => k.Value)
 					}
 				});
@@ -351,9 +344,7 @@ namespace SabberStoneCore.Model.Entities
 
 			instance.Zone = controller.BoardZone;
 			instance.OrderOfPlay = controller.Game.NextOop;
-            // TODO(W-卡侧批): EDR_489e1 的判别是「费用结算延后到佩戴时」（CostRules.NextPaymentOrder），
-            // 待卡侧声明后这里改读。
-            if (card.Id == "EDR_489e1") instance.CostPaymentAppliedAt = Actions.CostRules.NextPaymentOrder(controller.Game);
+            if (card.CostPaymentAtGrant) instance.CostPaymentAppliedAt = Actions.CostRules.NextPaymentOrder(controller.Game);
             if (gift)
             {
                 tags[GameTag.ENTITY_ID] = id;
@@ -438,9 +429,10 @@ namespace SabberStoneCore.Model.Entities
             SabberStoneCore.Actions.PrepareRules.Removing(this);
             Actions.PlayLockRules.Removing(this);
             SabberStoneCore.Actions.CostRules.RemoveEnchantment(Game, Id);
-            // TODO(W-卡侧批): EDR_469e/GBL_999e/TLC_450e 与上面 cardState 同一身份（移除时解 ATTACHED），
-            // 随同一声明迁移。
-            if (Card.Id == "EDR_469e" || Actions.DormantRules.IsHelper(this) || Card.Id == "GBL_999e" || Card.Id == "TLC_450e") this[GameTag.ATTACHED] = 0;
+            // 移除时解 ATTACHED 与 GetInstance 的 cardState/trigger-visual 同一身份，读同一张形状表。
+            var shape = Actions.FollowRules.ShapeOf(Card);
+            if (shape == Actions.FollowRules.GrantShape.TriggerVisual || shape == Actions.FollowRules.GrantShape.CardState
+                || Actions.DormantRules.IsHelper(this)) this[GameTag.ATTACHED] = 0;
 			if (Game.History)
 			{
 				if (Zone == null)
@@ -462,11 +454,9 @@ namespace SabberStoneCore.Model.Entities
 			ActivatedTrigger?.Remove();
 
 			Target.AppliedEnchantments.Remove(this);
-            // TODO(W-卡侧批): JAIL_509e 的两处判别（含下面 Any()）是「英雄伤害上限佩戴者」清单（最后一个
-            // 移除时清 hero tag 4717），待 DamageCapRules 一侧注册面声明后改读。
-            if (Card.Id == "JAIL_509e" && Target is Controller protectedPlayer
-                && !protectedPlayer.AppliedEnchantments.Any(e => e.Card.Id == "JAIL_509e"))
-                protectedPlayer.Hero[(GameTag)4717] = 0;
+            if (Actions.PlayerboundHeroTags.IsBearer(Card) && Target is Controller protectedPlayer
+                && !protectedPlayer.AppliedEnchantments.Any(e => Actions.PlayerboundHeroTags.IsBearer(e.Card)))
+                Actions.PlayerboundHeroTags.Clear(protectedPlayer.Hero);
             Actions.TemporaryRules.RemovingControl(this);
             if (Power.Enchant?.Effects.Any(effect => effect.Tag == GameTag.CHOOSE_BOTH) == true
                 && !Target.AppliedEnchantments.Any(e => e.Power.Enchant?.Effects.Any(effect => effect.Tag == GameTag.CHOOSE_BOTH) == true))

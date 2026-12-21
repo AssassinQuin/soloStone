@@ -1,4 +1,5 @@
 """覆盖量具的汇总脚本: 缺卡清单按卡牌 ID 汇总, 近似原型(没有成型牌表)单独列出。"""
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -30,11 +31,17 @@ class CoverageReportTests(LeagueCase):
         (self.tmp_path / "cards.tsv").write_text("\n".join([CARDS_HEADER, *CARDS]) + "\n", encoding="utf-8")
         (self.tmp_path / "decks.tsv").write_text("\n".join(DECKS) + "\n", encoding="utf-8")
         (self.tmp_path / "meta.tsv").write_text("total_games\t100000\n", encoding="utf-8")
+        # 实现集权威 dump（引擎 Card.Implemented 全表, 二值）: analyze.py 拿它复核 cards.tsv 的状态。
+        # 只放 fixture 里真实属于引擎表的行(AAA_001 已实现、CCC_003 未实现); absent 的两张不在引擎表里。
+        (self.tmp_path / "implemented-dump.tsv").write_text(
+            "id\timplemented\tset\ttype\tcollectible\nAAA_001\t1\tA\tMINION\t1\nCCC_003\t0\tC\tMINION\t1\n",
+            encoding="utf-8")
 
     def _run(self, script):
         self._write()
+        env = dict(os.environ, SOLOSTONE_IMPLEMENTED_DUMP=str(self.tmp_path / "implemented-dump.tsv"))
         done = subprocess.run([sys.executable, "-I", "-B", str(COVERAGE / script), str(self.tmp_path)],
-                              capture_output=True, text=True, encoding="utf-8")
+                              capture_output=True, text=True, encoding="utf-8", env=env)
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout
 

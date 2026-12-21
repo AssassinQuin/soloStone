@@ -1,0 +1,13 @@
+{
+  "CAP_002e": { "shape": "follow" },
+  "CAP_101e": { "shape": "follow" },
+  "CAP_402e": { "shape": "follow" },
+  "CAP_802e1": { "shape": "follow" },
+  "DED_002e": { "shape": "follow", "oneTurn": false },
+  "JAIL_907e": { "shape": "script-data" },
+  "JAIL_907e02": { "shape": "script-data" },
+  "CAP_407e": { "shape": "script-data" },
+  "GBL_999e": { "shape": "card-state" },
+  "TLC_450e": { "shape": "card-state" },
+  "EDR_469e": { "shape": "trigger-visual" }
+}

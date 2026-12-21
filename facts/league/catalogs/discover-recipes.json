@@ -1,0 +1,14 @@
+{
+  "spells": { "type": "SPELL" },
+  "secrets": { "type": "SPELL", "keyword": "SECRET" },
+  "beasts": { "type": "MINION", "race": "BEAST" },
+  "dragons": { "type": "MINION", "race": "DRAGON" },
+  "demons": { "type": "MINION", "race": "DEMON" },
+  "mechs": { "type": "MINION", "race": "MECHANICAL" },
+  "weapons": { "type": "WEAPON" },
+  "other-class-spells": { "type": "SPELL", "classMode": "OtherClass" },
+  "any-class-weapons": { "type": "WEAPON", "classMode": "Any" },
+  "exact-cost-minions": { "type": "MINION", "costParam": "exact" },
+  "cost-capped-spells": { "type": "SPELL", "costParam": "max" },
+  "deathrattle-minions": { "type": "MINION", "keyword": "DEATHRATTLE" }
+}

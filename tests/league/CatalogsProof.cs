@@ -250,5 +250,98 @@ internal static class CatalogsProof
                 || cells[0].GetInt32() != dbfId || cells[1].GetString() != text)
                 throw new InvalidOperationException("catalogs: assemble row drifted from the source table: " + id);
         }
+
+        // discover-recipes：发现配方目录（Actions/DiscoverRecipeRules 的 kind 表）。键是语义 kind 不是卡 id。
+        // 闸 kind 数、关键过滤格，以及目录键与规则文件枚举（DiscoverRecipeRules.Kinds）逐名一致——
+        // 目录里没有规则不认的 kind、反之报错；每格枚举值的严格校验在 DiscoverRecipeRules 装载时。
+        if (!SabberStoneCore.Loader.Catalogs.TryGet("discover-recipes", out var discoverRecipes))
+            throw new InvalidOperationException("catalogs: discover-recipes is missing from facts/league/catalogs/.");
+        var recipeKinds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var kind in discoverRecipes.EnumerateObject())
+        {
+            recipeKinds.Add(kind.Name);
+            if (kind.Value.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("catalogs: discover-recipes kind is not an object: " + kind.Name);
+        }
+        if (recipeKinds.Count != 12)
+            throw new InvalidOperationException($"catalogs: discover-recipes has {recipeKinds.Count} kinds, expected 12.");
+        var ruleKinds = new HashSet<string>(SabberStoneCore.Actions.DiscoverRecipeRules.Kinds, StringComparer.Ordinal);
+        var catalogOnly = new HashSet<string>(recipeKinds); catalogOnly.ExceptWith(ruleKinds);
+        var ruleOnly = new HashSet<string>(ruleKinds); ruleOnly.ExceptWith(recipeKinds);
+        if (catalogOnly.Count > 0 || ruleOnly.Count > 0)
+            throw new InvalidOperationException(
+                $"catalogs: discover-recipes and DiscoverRecipeRules.Kinds disagree; catalog-only [{string.Join(", ", catalogOnly)}], rule-only [{string.Join(", ", ruleOnly)}].");
+        string CellOf(string kind, string cell) =>
+            discoverRecipes.TryGetProperty(kind, out var spec) && spec.TryGetProperty(cell, out var value)
+                ? value.GetString() : null;
+        if (CellOf("spells", "type") != "SPELL" || CellOf("secrets", "keyword") != "SECRET"
+            || CellOf("beasts", "race") != "BEAST" || CellOf("dragons", "race") != "DRAGON"
+            || CellOf("demons", "race") != "DEMON" || CellOf("mechs", "race") != "MECHANICAL"
+            || CellOf("weapons", "type") != "WEAPON"
+            || CellOf("other-class-spells", "classMode") != "OtherClass"
+            || CellOf("any-class-weapons", "classMode") != "Any"
+            || CellOf("exact-cost-minions", "costParam") != "exact"
+            || CellOf("cost-capped-spells", "costParam") != "max"
+            || CellOf("deathrattle-minions", "keyword") != "DEATHRATTLE")
+            throw new InvalidOperationException("catalogs: discover-recipes key cells drifted from the rule surface.");
+
+        // enchant-grant-shapes：附魔判别的形状表（Enchantment.GetInstance 五臂 + FollowRules 的跟手授予面，
+        // 原先 21 处 id 点名）。行 {id, shape, oneTurn?}；gift 附魔不进（IS_NIGHTMARE_BONUS tag 已是声明）。
+        // 闸 id 数、卡表存在性、shape 词表与引擎枚举（FollowRules.GrantShape）双向一致、逐形状成员集、
+        // DED_002e 的 oneTurn=false；读点抽查走真装载（ShapeOf/OneTurnFollow/IsGrantCard）。
+        if (!SabberStoneCore.Loader.Catalogs.TryGet("enchant-grant-shapes", out var grantShapes))
+            throw new InvalidOperationException("catalogs: enchant-grant-shapes is missing from facts/league/catalogs/.");
+        var shapeIds = new HashSet<string>(StringComparer.Ordinal);
+        var shapesInFile = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var row in grantShapes.EnumerateObject())
+        {
+            if (!shapeIds.Add(row.Name)) throw new InvalidOperationException("catalogs: duplicate enchant-grant-shapes row " + row.Name);
+            if (SabberStoneCore.Model.Cards.FromId(row.Name) == null)
+                throw new InvalidOperationException("catalogs: enchant-grant-shapes id is not in the card table: " + row.Name);
+            if (row.Value.ValueKind != JsonValueKind.Object || !row.Value.TryGetProperty("shape", out var shapeCell))
+                throw new InvalidOperationException("catalogs: enchant-grant-shapes row has no shape cell: " + row.Name);
+            shapesInFile.Add(shapeCell.GetString());
+        }
+        if (shapeIds.Count != 11)
+            throw new InvalidOperationException($"catalogs: enchant-grant-shapes has {shapeIds.Count} rows, expected 11.");
+        // 枚举成员是 PascalCase 复合词，目录里是连字符名——映射关系由装载器的 switch 拥有，这里显式对照；
+        // 成员数守卫保证新增枚举成员时必须同步这份对照与目录词表。
+        if (Enum.GetNames(typeof(SabberStoneCore.Actions.FollowRules.GrantShape)).Length != 5)
+            throw new InvalidOperationException("catalogs: FollowRules.GrantShape grew a member; update the shape-name map here.");
+        var enumShapes = new HashSet<string>(new[] { "follow", "script-data", "card-state", "trigger-visual" }, StringComparer.Ordinal);
+        if (!shapesInFile.SetEquals(enumShapes))
+            throw new InvalidOperationException(
+                "catalogs: enchant-grant-shapes shape vocabulary and FollowRules.GrantShape disagree; file [" + string.Join(", ", shapesInFile)
+                + "], enum [" + string.Join(", ", enumShapes) + "].");
+        var shapeOf = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var row in grantShapes.EnumerateObject())
+            shapeOf[row.Name] = row.Value.GetProperty("shape").GetString();
+        void ExpectShape(string shape, params string[] ids)
+        {
+            foreach (string id in ids)
+                if (shapeOf.GetValueOrDefault(id) != shape)
+                    throw new InvalidOperationException(
+                        $"catalogs: enchant-grant-shapes/{id} is '{shapeOf.GetValueOrDefault(id)}', expected '{shape}'.");
+        }
+        ExpectShape("follow", "CAP_002e", "CAP_101e", "CAP_402e", "CAP_802e1", "DED_002e");
+        ExpectShape("script-data", "JAIL_907e", "JAIL_907e02", "CAP_407e");
+        ExpectShape("card-state", "GBL_999e", "TLC_450e");
+        ExpectShape("trigger-visual", "EDR_469e");
+        if (grantShapes.TryGetProperty("DED_002e", out var ded002e) && ded002e.TryGetProperty("oneTurn", out var dedOneTurn)
+            && dedOneTurn.GetBoolean())
+            throw new InvalidOperationException("catalogs: enchant-grant-shapes/DED_002e must carry oneTurn=false.");
+        var followShape = SabberStoneCore.Actions.FollowRules.GrantShape.Follow;
+        foreach (string id in new[] { "CAP_002e", "CAP_101e", "CAP_402e", "CAP_802e1", "DED_002e" })
+            if (SabberStoneCore.Actions.FollowRules.ShapeOf(SabberStoneCore.Model.Cards.FromId(id)) != followShape
+                || !SabberStoneCore.Actions.FollowRules.IsGrantCard(id))
+                throw new InvalidOperationException("catalogs: FollowRules does not read enchant-grant-shapes row " + id + " as a follow grant.");
+        if (SabberStoneCore.Actions.FollowRules.OneTurnFollow(SabberStoneCore.Model.Cards.FromId("DED_002e"))
+            || !SabberStoneCore.Actions.FollowRules.OneTurnFollow(SabberStoneCore.Model.Cards.FromId("CAP_002e")))
+            throw new InvalidOperationException("catalogs: OneTurnFollow misses the oneTurn=false row DED_002e.");
+        if (SabberStoneCore.Actions.FollowRules.ShapeOf(SabberStoneCore.Model.Cards.FromId("EDR_469e"))
+            != SabberStoneCore.Actions.FollowRules.GrantShape.TriggerVisual)
+            throw new InvalidOperationException("catalogs: FollowRules does not read EDR_469e as trigger-visual.");
+        if (SabberStoneCore.Actions.FollowRules.IsGrantCard("GBL_999e"))
+            throw new InvalidOperationException("catalogs: IsGrantCard must not claim the card-state row GBL_999e.");
     }
 }

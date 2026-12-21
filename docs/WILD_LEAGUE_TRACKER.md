@@ -88,7 +88,7 @@
 
 ## 2. 现状（2026-12-10）
 
-### 2.1 现在的状态（做完一个单元就改这张表；最后一次：2026-12-21，id 债两波收口（1456→**577**，G 节停止线成立）+ 构建归一 + 目录机制（`facts/league/catalogs/` 21 份目录 + `CatalogsProof` 转录闸）+ B1' 未实现面普查（未实现 4,355 张、词表命中 2,404，三条生成道待负责人批）：全套 league proof **320**、量具三样不变（无行为卡 0 / 牌表 213/216 / 原型 34/37）；波次清单见 2.3 的 2026-12-21 条，待批队列见 G 节「当前队列」。。再往前：全部见 2.3 历史按日期标题。）
+### 2.1 现在的状态（做完一个单元就改这张表；最后一次：2026-12-21，九代理超级波次收口：生成道三道 + Detail-A 修复波 + 语言接缝三件——id 债 577→**530**（台账 wave4），实现判定 dump 化二值化（未实现面 4,355→**3,549**，旧 grep 高估 806 张运行时实现），壳统一与三个一次性脚本退役，附魔判别五臂/PowerHistory 三表/discover 配方迁目录：全套 league proof **324**（新增 implemented-dump / kettle-catalogs / discover-recipes / card-CFM_634）；波次与发现清单见 2.3 的 2026-12-21 条，队列见 G 节「当前队列」。再往前：全部见 2.3 历史按日期标题。）
 
 | 项 | 现状 |
 |---|---|
@@ -608,6 +608,8 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 
 **同日其它**：B1' 普查补「未实现面」（`defshape.py --unimplemented`）：狂野可收集卡未实现 **4,355** 张（关键词桶 808、词表命中 2,404、命中≥2 模式 743），明细 `private/audit/defshape-unimpl.tsv`；据此向负责人提出三条生成道（道 0 白板零代码 / 道 1 模板生成 / 道 2 发现配方），权重补偿定界为**训练侧样本权重**、不进引擎；负责人追问双轨审计：附魔 id 判别旧写法还剩 81 处、抉择旧表 41 行、History 双模式 9 处分叉——全文见当日会话，收敛路径全在「当前队列」。
 
+**生成道与修复波（同日晚，九代理 + 主代理收口）**：三条生成道实做——道 0 白板零代码：真零代码 885 张（其中 790 是空文字皮肤不进池，非皮肤免债约 95，无需动作）；道 1 模板生成：`cardgen/generate.py` spec 驱动生成器 + 8 模板 + 25 单测落库，但**普查面里模板可吃的料为 0**（简单卡要么早已实现、要么零代码白板、要么缺定义行/token：REV_845、CORE_REV_845、GDB_331 召唤 token 实例），生成战役改道先修进池；道 2 发现配方：`DiscoverRecipeRules.Declare` + `discover-recipes.json`（12 kind，装载即校验枚举一致性）+ discover-recipes/catalogs 证明。Detail-A 修复波——Enchantment/FollowRules 五臂判别改 `enchant-grant-shapes` 目录（DED_002e 的不对称用 oneTurn 字段表达，双表漂移根治）、PowerHistory 三表迁目录（deck-spawn/require-public-origin/visual-timer-pairs）、CFM_634 建基行卡删 Cards.cs 点名补丁、EDR_489e1 走 `Card.CostPaymentAtGrant`（Agamaggan 声明）、JAIL_509e/BE_250e 归 `PlayerboundHeroTags`/`DrawReplacementRules` 注册面（主代理落）；量具 regex 放宽到多 id 空格串（+7 真阳性：ContinuationRegistry 路径串 5、DeckbuildingRules 消息串 2），ids 577→**530**（台账 wave4）。语言接缝三件——实现判定 dump 化：`ImplementedDumpProof` + `SOLOSTONE_DUMP_IMPLEMENTED`，defshape/coverage 改消费 dump 且判定二值（负责人定「要么完全实现要么未实现」），未实现面 4,355→**3,549**（grep 高估 806 张运行时实现）；fp 核查判定 a（`carddb.py card_version` 是唯一产地，C# 只做字符串比对，无双语言）；`legacy_fp.py` 死代码退役（`LegacyFingerprintsProof` 仍消费 0 条基线 JSON，保留）。壳统一：`container_common.sh` 抽共享样板（container 249→199、resident 142→101，usage/锁协议逐字节兼容），apply_tokens/retire_pool_flag/legacy_fp 三个一次性脚本退役。容器 sync 清单加存在性过滤（`git ls-files` 看索引、tar 看磁盘——未提交的删除不再炸 numbers.py 量具）。负责人新规两条：判定不许有近似中间态；所有容器运行都要 docker logs 输出（机制缺口=一次性 `--rm` 容器留不住 docker logs，方案 solostone-logs 转发 sidecar，见队列⑦）。
+
 ## 3. 实测数据（2026-12-08，用引擎的卡牌注册表实测）
 
 - **对手池**：HSMonk 狂野，钻石到传说，近 7 天，原型总表更新于 2026-12-08，共 314,892 局。32 个原型占全场 74.6%（猎人只有 2 个原型）。205 套带卡组代码的牌表。4 个原型没有成型牌表，用详情页的卡牌清单近似：Cta Paladin、XL HL Leoroxx Hunter、Ohn'ahra Big Shaman、Big Shaman。
@@ -1041,7 +1043,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - 真实机制的例子（做成声明的机制，不是删掉）：萨弗拉斯的英雄技能用完换回原来的（`BasicHeroPowerRules.AfterUse`）、`JAIL_398` 的抽牌替换（`DrawReplacementRules`）、`CATA_470t1` 这类拼装体的生成规则（`GeneratedDefinitionRules`）。
 - 批次清理（2026-12-21 立项，Native 执行中）：台账在 `private/audit/`（proof 加 `SOLOSTONE_DUMP_ENGINE_IDS` 落 TSV，重建即跑 `carddb` 式单命令）；批次表、定义形态普查与卡池统一方案见 `docs/superpowers/plans/2026-12-21-id-debt-cleanup.md`。当日 A0（台账 1402/1152 行，双跑逐字节同）与 A0b（LeagueFacts 派生集合，净删 10 行）落地。B1' 普查终版（`tools/league/defshape.py`）：5,233 张定义机械占比 33%（single 765 + combo 963），db 文本词表覆盖 CardsGen 56% / Client 53%——低于 2/3 阈值，**声明式词表不立项，行为维持手写**；「db 快速生成」限骨架 + proof 模板（skeleton.py 既有路线）。（2026-12-21 补记：负责人催的未实现面生成道走的正是这个口子——骨架/模板 + 逐卡 proof，不是行为词表生成；道表见 G 节「当前队列」①。）P1 已落：OfflinePoolPolicy 的标准集代号改读 sets.json 单源，比对改集合相等。
 - 当日战果的叙述挪去 2.3 的 2026-12-21 条（六提交 + 两波清单）；这里只留闸的状态：**基线 577**（`private/audit/wave3-engine-ids.tsv` 实测），剩下每一处都已归类：数据→`facts/league/catalogs/`（21 份目录）、声明→卡侧/注册面、逻辑→留（AssembleRules/OldGod/Cthun/Payload/ClassicCardRules/ClassicMatchCatalog 余量、ZephrysWish 评估逻辑 9、PowerHistory 表现数据 32、SpecificTask 七个单卡任务体）。**停止线成立：闸转为纯防新增，不再追数字。** 波次暴露的 proof 正则缺口（空格多 id 串漏计）已随迁移消失，留着当量具修订候选。
-- **当前队列（等负责人拍板才开工）**：① 生成道（道 0 白板零代码 / 道 1 `cardgen` 模板生成 + proof 骨架 / 道 2 发现配方）——未实现面普查 4,355 张、词表命中 2,404（`defshape.py --unimplemented`），你两次催的方向；② **卡侧批**（81 处附魔判别的声明面大多缺卡文件/声明写点：W1 的 35 位清单 + W4 已落声明面的 6 处已随波落地，其余要造卡文件）；③ classic-hero-powers 双装载器合一（W5 留下）；④ P3 发现池覆盖率测量；⑤ P2 池缺口（JAIL_509 + 25 张生成排除）；⑥ C2 前置的 fp 拆分；⑦ 训练侧样本权重（发现池残差偏斜的收尾，不进引擎）。
+- **当前队列（等负责人拍板才开工）**：① **进池修复批**（生成道实测改道：普查面里模板可吃的料为 0——简单卡要么早已实现、要么零代码白板、要么缺定义行/token；先修 facts/tokens.txt 进池（REV_845、CORE_REV_845、GDB_331 召唤 token 这批），料进池后 `cardgen/generate.py` 立即可落盘）；② **卡侧批第二批**（修复波清掉约 30 处后按文件排余量：DiscoverRealRules 11、HealingRules 5、PrepareRules 4、Copy.cs 3、TransformCopyTask 3、TIME_617 等单点；DarkGifts 的 IsEligible 归 logic-shaped 保留）；③ P3 发现池覆盖率测量；④ P2 池缺口（JAIL_509 + 25 张生成排除）；⑤ C2 前置的 fp 拆分；⑥ 训练侧样本权重（发现池残差偏斜的收尾，不进引擎）；⑦ **solostone-logs 转发 sidecar**（负责人定的「所有容器运行都要 docker log 输出」：文件日志已全落，缺与 dev 锁无关的常驻 tail 转发容器，container.sh/resident.sh 自动拉起）。
 
 ### M0 迁移脚本和数据（完成）
 

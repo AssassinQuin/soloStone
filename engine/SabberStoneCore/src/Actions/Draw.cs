@@ -98,7 +98,7 @@ namespace SabberStoneCore.Actions
             if (!entered) DrawReplacementRules.Overdrawn(playable);
 
             if (entered && playable.Zone == controller.HandZone && playable is Spell granted
-                && granted.AppliedEnchantments?.Any(e => e.Card.CastWhenDrawnEnchant) == true)
+                && CastsWhenDrawnByEnchant(granted))
             {
                 if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, granted.Id, "", 0, 0));
                 using (var cast = game.Facts.Cast(granted, HistoryCastKind.Drawn))
@@ -127,8 +127,7 @@ namespace SabberStoneCore.Actions
                 }
                 game.Log(LogLevel.INFO, BlockType.TRIGGER, "TOPDECK",
                     !game.Logging ? "" : $"{playable}'s TOPDECK effect is activated.");
-                using (var cast = playable is Spell drawn && (drawn.Card[GameTag.CASTSWHENDRAWN] != 0
-                    || drawn.Card.RefTags.TryGetValue(GameTag.CASTSWHENDRAWN, out int castWhenDrawn) && castWhenDrawn != 0)
+                using (var cast = playable is Spell drawn && CastsWhenDrawnByDefinition(drawn)
                     ? game.Facts.Cast(drawn, HistoryCastKind.Drawn) : null)
                 {
                     if (cast != null) cast.AllowBodyClaim = true;
@@ -152,6 +151,17 @@ namespace SabberStoneCore.Actions
             playable.Power?.TopdeckTask != null
             && (!(playable is Minion) || playable.Card[(GameTag)3128] != 0)
             && (playable.Card.Id != "EDR_260t" || !controller.BoardZone.IsFull);
+
+        /// <summary>这张法术的「抽到即施法」来自身上的附魔（阿米图特一类），判附魔在场而非实体标签。</summary>
+        // 实体标签会继承定义行标签，问标签会把定义行自带 CASTSWHENDRAWN 的卡（栽赃者、TNT 一类）误接进抽牌施放路径，双倍触发。
+        internal static bool CastsWhenDrawnByEnchant(IPlayable playable) =>
+            playable.AppliedEnchantments?.Any(e => e.Card.CastWhenDrawnEnchant) == true;
+
+        /// <summary>这张法术的定义行自带「抽到即施法」，TOPDECK 结算据此决定是否包 Facts.Cast。</summary>
+        // 定义行 tag 可能落在 Tags 或 RefTags 任一桶，两处都问。
+        internal static bool CastsWhenDrawnByDefinition(Spell playable) =>
+            playable.Card[GameTag.CASTSWHENDRAWN] != 0
+            || playable.Card.RefTags.TryGetValue(GameTag.CASTSWHENDRAWN, out int castWhenDrawn) && castWhenDrawn != 0;
 
         private static bool PreDrawPhase(Controller controller, bool emptySource = false)
         {

@@ -26,6 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureEffect(Card card)
         {
  card.Implemented = true;
+            DrawReplacementRules.Declare(card); // 换抽附魔声明：正常抽牌被它顶替时，抽牌流按这个声明找它。
             card.Power = new Power { PowerTask = StateTaskList.Suspendable("client/BE_250e/v1",
                 new DiscoverThenContinueTask("BE_250t", "BE_250t2"),
                 new CustomTask((g, c, s, t, stack) => {

@@ -909,6 +909,9 @@ namespace SabberStoneCore.Model
 		// 问标签会把定义行自带 CASTSWHENDRAWN 的卡（栽赃者一类）误接进这条抽牌施放路径。
 		internal bool CastWhenDrawnEnchant { get; set; }
 
+		// 分期费用附魔声明：佩戴即记下一期付款序号，结算流按它对期（Agamaggan 的 EDR_489e1 在注册处声明）。
+		internal bool CostPaymentAtGrant { get; set; }
+
 		// 奖励效果关键词：这张附魔给随从授予的关键词（TTN_719e 系列八张）。
 		// 附魔在自己的注册处声明；BonusEffects.ConfigureEnchantment 按声明登记关键词→附魔映射，
 		// Give/Steal/Eligible 的随机池（抽取序 = 声明序）与实体保留判定都由它派生。

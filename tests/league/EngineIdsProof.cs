@@ -34,11 +34,18 @@ internal static class EngineIdsProof
     // classic 技能对/别名、Cards.cs 英雄映射四表、注入/先驱/随机目标/不可预测/分身三连/死亡之翼减费、
     // 倒带与时间线 25 位改声明（W4），Draw/Lifecycle/Minion 残留清零。CatalogsProof 十二段转录闸同步。
     // 总数 577（台账 private/audit/wave3-engine-ids.tsv 实测）。
-    private const int Baseline = 577;
+    // 2026-12-21 修复波：Enchantment/FollowRules 五臂改 enchant-grant-shapes 目录、PowerHistory 三表迁目录
+    // （deck-spawn/require-public-origin/visual-timer-pairs）、EDR_489e1 与 JAIL_509e/BE_250e 改声明读点；
+    // 量具 regex 放宽到多 id 空格串（+7 真阳性：ContinuationRegistry 路径串 5、DeckbuildingRules 消息串 2）。
+    // 总数 530（台账 private/audit/wave4-engine-ids.tsv 实测）。
+    private const int Baseline = 530;
 
-    // 双引号里的卡牌 ID：SW_075、LOOT_017、CORE_LOE_011、GAME_005，带衍生牌和附魔的后缀（SW_075t、WW_0700p4e1、FP1_030e）。
+    // 双引号字符串里的卡牌 ID token：SW_075、LOOT_017、CORE_LOE_011、GAME_005，带衍生牌和附魔的后缀（SW_075t、WW_0700p4e1、FP1_030e）。
+    // 逐 token 匹配：前后不得再接标识符字符（不吃更长串的碎片），末尾的变长 lookbehind 断言「本行此位置之前有奇数个引号」＝在串内，
+    // 所以普通代码里的标识符（TAG_SCRIPT_DATA_NUM_1 一类）和块注释里的裸 id 都不计；"A_1 B_2" 这种空格多 id 串逐个计。
     private static readonly Regex IdLiteral = new Regex(
-        "\"[A-Z0-9]{1,8}(?:_[A-Z0-9]{1,8})*_[0-9]{1,5}[a-z]{0,3}[0-9]?[a-z]?[0-9]?\"", RegexOptions.Compiled);
+        "(?<![A-Za-z0-9_])[A-Z0-9]{1,8}(?:_[A-Z0-9]{1,8})*_[0-9]{1,5}[a-z]{0,3}[0-9]?[a-z]?[0-9]?(?![A-Za-z0-9_])"
+        + "(?<=(?:[^\"]*\"[^\"]*\")*[^\"]*\"[^\"]*)", RegexOptions.Compiled);
 
     private static readonly Regex LineComment = new Regex("//.*$", RegexOptions.Compiled);
 

@@ -20,6 +20,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureGrant(Card card)
         {
             card.Implemented = true;
+            // EDR_489e1 分期费用附魔：佩戴即记付款序号；e2 无此结算，按 id 分开声明。
+            if (card.Id == "EDR_489e1") card.CostPaymentAtGrant = true;
             card.Power = new Power();
         }
     }

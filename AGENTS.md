@@ -234,7 +234,7 @@ you finish; 2.3 is history and is read only where a question points into it.
   such card is played; "this turn" is the enchantment's `TAG_ONE_TURN_EFFECT`. Check: `family`.
 - Engine code outside a card's own definition never names a card id: a card declares what it is in its own file (`card.<Property>`, a tag,
   `Rules.Declare`), and a rule only one card has is a declared mechanic (`Actions/<Mechanic>Rules.cs`). The `engine-ids` proof holds the
-  count of named ids at 1402: a new site fails it; a cleanup lowers the number and says so in the commit. The classification
+  count of named ids at 530: a new site fails it; a cleanup lowers the number and says so in the commit. The classification
   is in the tracker's G list.
 - **注释与文档格式**（负责人 2026-12-21 定：A2 分层/B1 文件头/C1 快照/D1 装载器/E1 单一事实源；**增量执行——改到哪个文件，就把那个文件顺手带到这个格式**，不做专门清扫波次）：
   - 公共 API（跨目录消费的 internal/public）写 `/// <summary>` 中文单句（Microsoft XML doc 规范：一句，补充背景用 `<remarks>`，完整句）；机制内部的读点、不变量、规则出处用 `//` 中文讲「为什么 + 读点在哪」。
@@ -249,6 +249,10 @@ you finish; 2.3 is history and is read only where a question points into it.
   `facts/league/catalogs/<名字>.json`（`Loader.Catalogs` 按名字取，随程序集嵌入，catalogs proof 闸转录错误，
   FabledRules 是样板）；带逻辑的表（ZephrysPool 的 lambda 门、ClassicCardRules 的 switch）留在引擎不拆。单实现的
   静态规则类不抽 C# interface（没有第二个实现，接口只产生跳转成本）。
+- 判定与生成的边界（2026-12-21 定）：「引擎已实现」的唯一权威是运行时 `Card.Implemented`——普查与覆盖率工具吃
+  `SOLOSTONE_DUMP_IMPLEMENTED` 落的 TSV（`ImplementedDumpProof` 重建），判定二值（完全实现/未实现），不做文本近似；
+  卡文件生成走 `cardgen/generate.py`（spec 驱动、只造新文件），改既有卡文件走 Roslyn 的 LegacyConvert；发现配方纯过滤在
+  `DiscoverRecipeRules.Declare` + `discover-recipes.json` 目录声明，带逻辑的仍走卡文件 Func。
 
 ## Pitfalls
 

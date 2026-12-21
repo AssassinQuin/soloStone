@@ -20,9 +20,13 @@ namespace SabberStoneCore.Actions
         /// <summary>The player's real class. A Neutral hero card inherits the previous class on play (PlayCard.PlayHeroCore).</summary>
         public static CardClass PlayerClass(Controller controller) => controller.HeroClass;
 
+        /// <summary>这张卡的定义行带灌注标签，Tags 与 RefTags 任一桶非零即算。</summary>
+        public static bool IsImbued(Card card) => card != null
+            && (card[GameTag.IMBUE] > 0 || card.RefTags.TryGetValue(GameTag.IMBUE, out int value) && value > 0);
+
         public static bool IsConsumer(Card card) => card != null && card.Collectible
             && (card.Type == CardType.SPELL || card.Type == CardType.MINION || card.Type == CardType.WEAPON)
-            && (card[GameTag.IMBUE] > 0 || card.RefTags.TryGetValue(GameTag.IMBUE, out int value) && value > 0);
+            && IsImbued(card);
         // Infinite exports Hide Cost, not the legacy Hide Stats passive marker.
         public static bool IsPassivePower(Card card) => card?.Id == "END_003p";
         // Imbue cards are playable by every class; without a Blessing (DH/Warlock/Warrior) only the Imbue clause is skipped.

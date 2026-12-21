@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -12,6 +13,11 @@ namespace SabberStoneCore.Actions
     {
         private const int BacklogKey = 126701;
         public const string ReturnPrefab = "9ecdc1d9a5c5e4c4fb08ce2ca3bf7be9";
+        // 换抽附魔注册面：附魔在自己的注册处声明（DiscsOfNorgannon 的 BE_250e），抽牌流按声明找它跑它自己的任务。
+        private static readonly HashSet<string> Replacers = new HashSet<string>();
+        internal static void Declare(Card card) => Replacers.Add(card.Id);
+        internal static Enchantment ReplacerOf(Controller controller) =>
+            controller.AppliedEnchantments?.FirstOrDefault(e => Replacers.Contains(e.Card.Id));
 
         internal static bool TryReplaceNormalDraw(Controller controller)
         {
@@ -19,7 +25,7 @@ namespace SabberStoneCore.Actions
                 return true;
             if (DiscoverRealRules.TryReplaceNormalDraw(controller)) return true;
             if (controller.DeckZone.IsEmpty) return false;
-            var effect = controller.AppliedEnchantments?.FirstOrDefault(e => e.Card.Id == "BE_250e");
+            var effect = ReplacerOf(controller);
             if (effect == null) return false;
             effect.Power.PowerTask.Process(controller.Game, controller, effect, null);
             return true;
@@ -37,7 +43,7 @@ namespace SabberStoneCore.Actions
         internal static bool RetainOverdraw(Controller controller, IPlayable card)
         {
             if (!controller.HandZone.IsFull) return false;
-            var effect = controller.AppliedEnchantments?.FirstOrDefault(e => e.Card.Id == "JAIL_509e");
+            var effect = PlayerboundHeroTags.BearerOf(controller);
             if (effect == null) return false;
             if (controller.Game.History)
                 controller.Game.PowerHistory.Add(new PowerHistoryRetainedOverdraw {
@@ -57,7 +63,7 @@ namespace SabberStoneCore.Actions
             if (controller.HandZone.CardStateDeferred || controller.Game.ResolvingPlayerAction
                 || controller.Game.Resolution.Depth != 0 || controller.Game.Resolution.HasSuspendedEffect
                 || controller.Game.Player1.Choice != null || controller.Game.Player2.Choice != null) return;
-            var effect = controller.AppliedEnchantments?.FirstOrDefault(e => e.Card.Id == "JAIL_509e");
+            var effect = PlayerboundHeroTags.BearerOf(controller);
             if (effect == null) return;
             while (!controller.HandZone.IsFull)
             {
