@@ -57,6 +57,14 @@ you finish; 2.3 is history and is read only where a question points into it.
     cleanly: no container is left behind (a timed-out `container.sh` call removes its labelled container, `replay-round.sh`
     stops the resident it started). Rule (owner, 2026-12-18): everything run inside docker leaves a log file — never let a
     container command's output go nowhere. Stop the resident when done — it blocks every other container call.
+- Unified entry `bash tools/league/rc.sh '<command>'` (owner, 2026-12-21): if the resident is running, `exec` into it; if not, start one (the
+    resident is kept, only `resident.sh stop` stops it); when the resident is running and the host has headroom (CPU and memory thresholds in
+    `tools/league/logging.conf`), it instead goes through the resource lane `container.sh --lane` to run a one-shot call beside the resident in
+    parallel, without waiting on the lock (lane build cache `/cache/build-*-lane-<id>`, tree sync `/cache/tree-lane-<id>`; if the lane is busy or
+    headroom is lacking, fall back to the resident `exec`).
+- `--fast/--head/--with` of `rc.sh` only take effect on the lane call (the resident `exec` runs on the mount); a lane call is a one-shot call and
+    carries the 25-minute duration cap — long runs go straight to `resident.sh exec/detach`; the direct usages of `container.sh`/`resident.sh`
+    are unchanged (the lane call's log is `private/logs/container/<UTC戳>-lane.log`, the container label `solostone-lane=1`).
 - Trainer: `python -I -B tools/train_league.py fit|evaluate|parity|winloss …` (`tools/league/train`) reads sample files only and
     never touches the engine. It needs torch, onnx and onnxruntime, which are in a virtual environment under `private/`
     (never committed) and not in the system Python; its tests are part of the league tools' tests and skip what the Python

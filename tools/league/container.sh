@@ -9,6 +9,8 @@
 #     bash tools/league/container.sh --fast 'dotnet run -c Release --project tests/league/LeagueProof.csproj -- --card-AV_205-only'
 #   bash tools/league/container.sh --head [--with <文件>]... '<命令>'   Linux 卷，内容换成已提交的 HEAD，再叠加上面点名的文件
 #     bash tools/league/container.sh --head 'dotnet run -c Release --project tests/league/LeagueProof.csproj'
+#   bash tools/league/container.sh --lane [--fast|--head] '<命令>'   资源车道：不占主锁，与常驻并行跑（一般由 tools/league/rc.sh
+#     调度；自己手调可以，两条车道调用不能并行——车道锁会拦）。构建缓存与树同步目录用车道自己的 /cache/build-*-lane-<id>。
 #
 # 长跑（采样、训练轮次）用常驻容器：tools/league/resident.sh 起一个不退出的容器、占着同一把锁（持有人记成 container:<名字>），
 # 下面的等锁认这种持有人——看容器在不在，不看进程。
@@ -67,9 +69,11 @@ usage() {
 }
 
 MODE=tree
+LANE=0
 WITH=()
 while [[ $# -gt 0 ]]; do
   case $1 in
+    --lane) LANE=1 ;;
     --fast|--head) MODE=${1#--} ;;
     --with)
       if [[ $# -lt 2 || -z $2 ]]; then usage >&2; echo "container: --with needs a file" >&2; exit 2; fi
@@ -83,6 +87,11 @@ if [[ $# -eq 0 || ( $MODE != head && ${#WITH[@]} -gt 0 ) ]]; then
   [[ $# -gt 0 ]] && echo "container: --with goes with --head" >&2
   exit 2
 fi
+# 车道调用的日志名与容器标签：private/logs/container/<UTC戳>-lane.log、solostone-lane=1。标签分开，
+# 并行（车道 + 主路）时一方的收尾清扫（run_logged 按标签清遗留容器）才不会误杀另一方的容器。
+CALLNAME=call
+CALL_LABEL=solostone-call=1
+if [[ $LANE == 1 ]]; then CALLNAME=lane; CALL_LABEL=solostone-lane=1; fi
 
 # 镜像/锁/仓库变量、Windows 路径改写、GPU 注入与等锁放锁在 container_common.sh，与 resident.sh 共用同一份。
 source "$(dirname "$0")/container_common.sh"
@@ -90,14 +99,31 @@ source "$(dirname "$0")/container_common.sh"
 # 一次性容器 --rm 退即删，docker logs 留不住它们：先把转发 sidecar 拉起来（与锁无关），任务日志由此进 docker logs solostone-logs。
 ensure_logstream
 
-lock_acquire container "$LOCK" yes
-TMP=$(mktemp -d)
-# 锁的收尾（摘 pid、rmdir 重试）在 lock_release；本进程的临时目录自己清。
-release() { rm -rf "$TMP"; lock_release "$LOCK"; }
+if [[ $LANE == 1 ]]; then
+  # 资源车道锁：不占主锁（常驻持锁时长跑照样并行）。rc.sh 已经拿着时（SOLOSTONE_LANE_PID 指着它）替它
+  # 跑、不碰锁；否则自己拿，拿不到（mkdir 失败且 pid 不是 rc.sh 的）就是另一条车道在跑，退 3。
+  if mkdir "$LANE_LOCK" 2>/dev/null; then
+    echo $$ > "$LANE_LOCK/pid"
+    LANE_MINE=1
+  elif [[ -n ${SOLOSTONE_LANE_PID:-} && $(cat "$LANE_LOCK/pid" 2>/dev/null || true) == "$SOLOSTONE_LANE_PID" ]]; then
+    LANE_MINE=0
+  else
+    echo "lane: another lane call is running (holder: $(cat "$LANE_LOCK/pid" 2>/dev/null || echo unknown)); go through tools/league/rc.sh" >&2
+    exit 3
+  fi
+  TMP=$(mktemp -d)
+  # 锁的收尾（摘 pid、rmdir 重试）在 lock_release；本进程的临时目录自己清。替 rc.sh 拿的锁不归这里放。
+  release() { rm -rf "$TMP"; if [[ ${LANE_MINE:-0} == 1 ]]; then lock_release "$LANE_LOCK"; fi; }
+else
+  lock_acquire container "$LOCK" yes
+  TMP=$(mktemp -d)
+  # 锁的收尾（摘 pid、rmdir 重试）在 lock_release；本进程的临时目录自己清。
+  release() { rm -rf "$TMP"; lock_release "$LOCK"; }
+fi
 trap release EXIT
-# 本地的 dev.sh（不入库）用另一个锁；它在的话也按先来后到。
+# 本地的 dev.sh（不入库）用另一个锁；它在的话也按先来后到（车道不等它——车道就是为了不等）。
 OTHER="$ROOT/.superpowers/sdd/2026-12-09-t2-boarlock-playable/.devsh.lock"
-if [[ -d "$OTHER" ]]; then
+if [[ $LANE != 1 && -d "$OTHER" ]]; then
   holder=$(cat "$OTHER/pid" 2>/dev/null || true)
   if [[ -n "$holder" ]] && kill -0 "$holder" 2>/dev/null; then
     echo "container: waiting for dev.sh (pid $holder)" >&2
@@ -149,6 +175,7 @@ EOF
 # 首行标准头）；tee 在宿主机这边跑，PIPESTATUS 保留 docker run 的退出码（含 timeout 的 124）。fast/head
 # 两种模式容器里看不到仓库，日志只能由宿主机侧写——两种模式都走这一条。
 run_logged() {
+  local name=$1; shift
   local py rc c
   py=$(pick_python)
   # macOS 没有 GNU timeout 时上面定义的是 shell 函数；--call 起子进程，经导出的函数让子 bash 找得到它。
@@ -156,11 +183,12 @@ run_logged() {
   if declare -F timeout >/dev/null 2>&1; then export -f timeout; wrap=(bash -c '"$@"' _); fi
   set +e
   # 日志的格式/路径/收尾全部由 tools/league/logsetup.py --call 负责（标准头、每行 UTC 日期、exit/duration）；stdout 原样保留。
-  "$py" -I -B "$ROOT/tools/league/logsetup.py" --call container call -- "${wrap[@]}" "$@"
+  "$py" -I -B "$ROOT/tools/league/logsetup.py" --call container "$name" -- "${wrap[@]}" "$@"
   rc=$?
   set -e
-  # 任务结束不遗留容器：超时或中断时 docker CLI 被杀而容器还活着（--rm 只管容器自己退出），按标签清掉。
-  for c in $(docker ps -q -f label=solostone-call=1 2>/dev/null); do docker rm -f "$c" >/dev/null 2>&1 || true; done
+  # 任务结束不遗留容器：超时或中断时 docker CLI 被杀而容器还活着（--rm 只管容器自己退出），按标签清掉
+  # （主路与车道各扫各的标签，并行时互不误杀）。
+  for c in $(docker ps -q -f "label=$CALL_LABEL" 2>/dev/null); do docker rm -f "$c" >/dev/null 2>&1 || true; done
   return "$rc"
 }
 
@@ -169,15 +197,20 @@ case $MODE in
     # 源内容哈希闸（build_gate.sh，负责人 2026-12-20）：跑之前先把「源与上次构建不一致」的项目强制重编，
     # 杜绝跑旧 dll。SOLOSTONE_NO_GATE=1 跳过；脚本没同步到（--head 且还没提交）时放行不拦。
     COMPOSED="if [ -f tools/league/build_gate.sh ]; then bash tools/league/build_gate.sh; fi && { $*; }"
-    run_logged "$TIMEOUT_CMD" "$CAP" docker run --rm --label solostone-call=1 -v "$ROOT_WIN:/src" -v "$CACHE:/cache" -w /src \
+    # 主路树模式与常驻 exec 共用 /cache/build-src；车道另起 /cache/build-lane-<id>，并行构建不互踩。
+    BUILD_CACHE=/cache/build-src
+    if [[ $LANE == 1 ]]; then BUILD_CACHE=/cache/build-lane-$ID; fi
+    run_logged "$CALLNAME" "$TIMEOUT_CMD" "$CAP" docker run --rm --label "$CALL_LABEL" -v "$ROOT_WIN:/src" -v "$CACHE:/cache" -w /src \
       ${GPU_FLAGS} \
       ${ORT_FLAGS} \
       ${SOLOSTONE_NO_GATE:+-e SOLOSTONE_NO_GATE="$SOLOSTONE_NO_GATE"} \
-      -e NUGET_PACKAGES=/cache/.nuget/packages -e SOLOSTONE_BUILD_CACHE=/cache/build-src -e SOLOSTONE_REPO=/src "$IMAGE" \
+      -e NUGET_PACKAGES=/cache/.nuget/packages -e SOLOSTONE_BUILD_CACHE=$BUILD_CACHE -e SOLOSTONE_REPO=/src "$IMAGE" \
       bash -c "$COMPOSED"
     ;;
   fast)
+    # 车道与主路各用一棵树（lane 后缀），并行同步不互踩。
     DIR=/cache/tree-$ID
+    if [[ $LANE == 1 ]]; then DIR=/cache/tree-lane-$ID; fi
     # 清单过滤掉已删未提交的路径（git ls-files 看索引、tar 看磁盘），未提交的文件删除不再炸同步。
     while IFS= read -r -d '' f; do [ -f "$f" ] && printf '%s\0' "$f"; done < \
       <(git ls-files -co --exclude-standard -z) > "$TMP/solostone-list"
@@ -190,6 +223,7 @@ case $MODE in
     ;;
   head)
     DIR=/cache/head-$ID
+    if [[ $LANE == 1 ]]; then DIR=/cache/head-lane-$ID; fi
     git ls-tree -r --name-only -z HEAD > "$TMP/solostone-list"
     git archive --format=tar HEAD > "$TMP/tree.tar"
     : > "$TMP/solostone-touch"
@@ -204,11 +238,14 @@ esac
 if [[ $MODE != tree ]]; then
   # 组合成一段脚本再交给 bash -c（先落变量：出错时可转储看真实内容）。
   COMPOSED=$SYNC$'\n'"cd $DIR"$'\n'"if [ -f tools/league/build_gate.sh ]; then bash tools/league/build_gate.sh; fi && { $*; }"
-  run_logged "$TIMEOUT_CMD" "$CAP" docker run --rm --label solostone-call=1 -i -v "$CACHE:/cache" \
+  # 车道的构建缓存也另起目录，与主路 --fast 的 build-tree-<id> 并行不互踩。
+  BUILD_CACHE=/cache/build-tree-$ID
+  if [[ $LANE == 1 ]]; then BUILD_CACHE=/cache/build-tree-lane-$ID; fi
+  run_logged "$CALLNAME" "$TIMEOUT_CMD" "$CAP" docker run --rm --label "$CALL_LABEL" -i -v "$CACHE:/cache" \
     ${GPU_FLAGS} \
     ${ORT_FLAGS} \
     ${SOLOSTONE_NO_GATE:+-e SOLOSTONE_NO_GATE="$SOLOSTONE_NO_GATE"} \
     -e NUGET_PACKAGES=/cache/.nuget/packages -e SOLOSTONE_DIR="$DIR" -e SOLOSTONE_HEAD="$(git rev-parse HEAD)" \
-    -e SOLOSTONE_BUILD_CACHE=/cache/build-tree-$ID \
+    -e SOLOSTONE_BUILD_CACHE=$BUILD_CACHE \
     "$IMAGE" bash -c "$COMPOSED" < "$TMP/tree.tar"
 fi
