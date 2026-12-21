@@ -26,6 +26,19 @@ fi
 GPU_FLAGS=${SOLOSTONE_GPU:+"--gpus all"}
 ORT_FLAGS=${SOLOSTONE_ORT_DEVICE:+"-e SOLOSTONE_ORT_DEVICE=$SOLOSTONE_ORT_DEVICE"}
 
+# 日志转发 sidecar（负责人 2026-12-21：「所有容器运行都应该要 docker log 输出，不管什么模式」）：
+# 一次性 --rm 容器退出即删，docker logs 留不住它们，所以各模式照旧把标准日志写进 private/logs/（历史在文件），
+# 由这个与锁无关的常驻容器（tools/league/logstream.py，2 秒轮询）把文件流转进 docker logs solostone-logs。
+# 已在跑就什么都不做；起失败不拦主任务（日志仍落文件），只在 stderr 说一声。
+ensure_logstream() {
+  if [[ -z $(docker ps -aq -f "name=^solostone-logs$") ]]; then
+    docker rm -f solostone-logs >/dev/null 2>&1 || true
+    docker run -d --name solostone-logs -v "$ROOT_WIN:/src:ro" -w /src "$IMAGE" \
+      python3 -I -B tools/league/logstream.py >/dev/null \
+      || echo "logstream: the sidecar did not start; task logs land in the files only" >&2
+  fi
+}
+
 # 等锁：锁目录里记着持锁进程的号，那个进程没了锁就作废。progress=yes 时每 30 秒报一次还在等、等了多久、谁持锁
 # （负责人 2026-12-20：「容器进程都没跑东西了呀」——静默等锁看着像卡死）；resident.sh 保持原样不带这一行。
 lock_acquire() {

@@ -30,6 +30,8 @@ NAME=solostone-resident-$ID
 running() { [[ -n $(docker ps -q -f "name=^${NAME}$") ]]; }
 
 start() {
+  # 自己的 stdout 流（resident_console.sh）之外，同样拉起转发 sidecar：container.sh 的一次性调用不经过这里也要有 docker logs。
+  ensure_logstream
   if running; then echo "resident: $NAME is already running (status / stop)" >&2; exit 1; fi
   local leftover
   leftover=$(docker ps -aq -f "name=^${NAME}$")

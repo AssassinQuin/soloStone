@@ -976,6 +976,13 @@ these kinds.
   `card[GameTag.ATK]`) or `python tools/league/carddb.py show <ID>`, and copy a card's Chinese text from `cards.zh.json`
   instead of paraphrasing it. Check: `card-TSC_908`.
 
+- **A catalog cell that names an engine enum uses the enum's C# name** (2026-12-21): `discover-recipes.json` carried
+  `"race": "MECH"` from the HearthstoneJSON spelling; the loader's `ParseEnum` needs `MECHANICAL` (`Race.cs`), and the
+  throw was a `TypeInitializationException` in every proof that touches `Loader.Catalogs` — far from the row that caused
+  it. The load-time validation catches it loudly, which is the point, but the distance makes the first guess costly.
+  *Rule:* spell a catalog cell the way the engine enum is spelled (engine side), never the way the card table spells it
+  (data side) — the same mapping trap as the tag-number entry above. Check: `catalogs` proof loads every catalog up front.
+
 ## Building and proving on this machine
 
 - The host has SDK 8 only. Builds and proofs run in the container; the commands are in the tracker's 常用命令 table.
@@ -1328,6 +1335,12 @@ For whoever writes the next dynamic workflow here.
   `m.end(2)` already past the `=` swallowed method bodies up to the next semicolon in 42 League files; recovery restored
   each file from HEAD and re-ran the tool. The tool uses Roslyn node spans, is idempotent, and supports `--dry-run`.
   *Check:* one compile gate after a run — not a compile-iterate loop per regex patch.
+
+- **Never edit a shell script while a background call is executing it** (2026-12-21): bash reads a script incrementally
+  and re-seeks by byte offset after every command — an edit that shifts bytes ahead of the running line makes the live
+  shell resume mid-token and execute garbage. A gauge run was holding `container.sh` when the `ensure_logstream` wiring
+  wanted to land; the edit waited for the run to finish. *Rule:* edits to `tools/league/*.sh` wait out any call that
+  sourced them — the same byte-stable discipline as AGENTS.md's mid-run rule, applied to our own scripts.
 
 ## Training, samples and the evaluator
 

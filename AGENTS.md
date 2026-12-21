@@ -83,7 +83,10 @@ you finish; 2.3 is history and is read only where a question points into it.
     `python -I -B tools/league/logsetup.py --call <domain> <name> -- <command…>` (runs the task, keeps its stdout raw for
     parsers, writes the log), or `--say <text>` for a standard line; `--root`, `--path`, `--prune`, `--stamp` are the other
     subcommands. The resident's main process (`tools/league/resident_console.sh`) streams every `*.log` under the root into
-    stdout, so **`docker logs -f` shows every task**; the files remain the history. `exec` writes
+    stdout, so **`docker logs -f` shows every task**; the files remain the history. One-shot `container.sh` containers are
+    `--rm` and leave nothing behind in `docker logs`, so both entries raise a `solostone-logs` sidecar on demand
+    (`tools/league/logstream.py`, tail-polls the same files) and **`docker logs -f solostone-logs` shows every task of every
+    mode** — no replay of older files, the live stream only. `exec` writes
     `private/logs/container/<UTC戳>-exec.log`, `detach` `<UTC戳>-detach.log`, a `container.sh` call `<UTC戳>-call.log`; long
     jobs write under the root too (training fits use `logsetup.attach`, tqdm progress prints into the job log). A task ends
     cleanly: no container is left behind (a timed-out `container.sh` call removes its labelled container, `replay-round.sh`

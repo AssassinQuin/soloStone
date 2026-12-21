@@ -79,6 +79,9 @@ fi
 # 镜像/锁/仓库变量、Windows 路径改写、GPU 注入与等锁放锁在 container_common.sh，与 resident.sh 共用同一份。
 source "$(dirname "$0")/container_common.sh"
 
+# 一次性容器 --rm 退即删，docker logs 留不住它们：先把转发 sidecar 拉起来（与锁无关），任务日志由此进 docker logs solostone-logs。
+ensure_logstream
+
 lock_acquire container "$LOCK" yes
 TMP=$(mktemp -d)
 # 锁的收尾（摘 pid、rmdir 重试）在 lock_release；本进程的临时目录自己清。
