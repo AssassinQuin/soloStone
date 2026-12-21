@@ -122,7 +122,11 @@ internal static class ReplayDriver
             {
                 // 决定清单在挂起的选择之外是确定的，重掷随机数救不了它；只有选择本身是随机的（抽样本、发现），
                 // 那时选择还挂着：单独的 choice 步回到开着它的上一步之前，动作里带着的选择回到这一步之前。
-                int baseStep = HasPendingChoice(game) ? (step.Kind == "choice" ? s - 1 : s) : -1;
+                // 没有挂起的选择、记录这一步又是一次「从牌库里挑走」的回答（重演方的占位牌库喂不出候选，
+                // 上一步的选择根本没开起来——game-2026_12_19_10_50_36-01 第 31/33 步这一类）：把点名的牌
+                // 补种进牌库、也回到上一步之前重做。
+                int baseStep = HasPendingChoice(game) ? (step.Kind == "choice" ? s - 1 : s)
+                    : step.Kind == "choice" && DeckPick(record, s).HasValue ? s - 1 : -1;
                 var pick = DeckPick(record, s);
                 (int Player, List<string> Cards)? plant = pick.HasValue ? (pick.Value.Player, new List<string> { pick.Value.Card }) : null;
                 if (baseStep >= 0 && (retry = TryRetry(record, report, snapshots, baseStep, s, plant, onDecision)) != null)
@@ -160,6 +164,7 @@ internal static class ReplayDriver
             {
                 AdoptPickOutcome(game, record, s, report);
                 AdoptActivationLanding(game, record, s, report);
+                AdoptPlayedStandIn(game, record, s, report);
             }
         }
 

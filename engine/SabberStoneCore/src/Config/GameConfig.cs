@@ -198,7 +198,7 @@ namespace SabberStoneCore.Config
 		/// a Wild league match (<see cref="WildLeague"/>) always plays the Wild league pool.
 		/// </summary>
 		public GenerationFormat PoolFormat { get; set; } = GenerationFormat.Standard;
-		// 狂野联赛对局隐含狂野池格式：校正卡和随机池跟着同一个开关走，不会出现“校正生效、池还是标准”的对局。
+		// 狂野联赛对局隐含狂野池格式：随机池跟着同一个开关走（卡表是唯一数据源，定义没有第二个版本可换）。
 		internal GenerationFormat EffectivePoolFormat => FormatType == FormatType.FT_CLASSIC ? GenerationFormat.Classic
 			: WildLeague || PoolFormat == GenerationFormat.Wild ? GenerationFormat.Wild : PoolFormat;
 

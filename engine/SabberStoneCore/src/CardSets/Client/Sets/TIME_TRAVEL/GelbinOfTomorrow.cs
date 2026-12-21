@@ -15,6 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
  card.Implemented = true;
+            card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（Fabled 特殊卡不生成）。
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 foreach (var aura in c.DeckZone.OfType<Spell>().Where(a => a.IsAura)
                     .GroupBy(a => a.Card.Identity).Select(group => group.First()).Take(c.SecretZone.FreeSpace).ToArray())

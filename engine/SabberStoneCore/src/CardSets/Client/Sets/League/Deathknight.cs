@@ -217,6 +217,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
+            card.ExcludedFromGeneration = true; // 生成排除（wiki Generate 页）：花残骸的死骑卡，别的职业生成不出能玩的。
             card.Power = new Power { PowerTask = StateTaskList.Chain(
                 new AddEnchantmentTask(EnchantId, EntityType.HERO),
                 new CustomTask((game, controller, source, target, stack) => {

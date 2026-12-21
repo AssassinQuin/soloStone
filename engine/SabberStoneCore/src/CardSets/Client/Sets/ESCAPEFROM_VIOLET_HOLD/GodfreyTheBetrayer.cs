@@ -10,6 +10,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
+            // 生成排除：客户端 tag 2936；patch 37.2.2 起它还是狂野禁卡（唯一一张），进牌库与生成都不行——
+            // 禁卡没有独立机制，池排除在这里落，牌库合法性留给负责人定（tracker G 节 ④）。
+            card.ExcludedFromGeneration = true;
             card.Power = new Power();
             StartOfGameRules.Declare(card, source => {
                 // The Start of Game effect is Godfrey's first authored sub-spell; his CardDef has no trigger slot to play.

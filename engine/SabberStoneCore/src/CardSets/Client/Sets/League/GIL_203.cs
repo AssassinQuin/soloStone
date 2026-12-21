@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 生效，那个回合结束回到原价——卡面「下个回合」就是这个意思，引擎当时是提前了一个阶段。
     /// 改法照实战：光环的条件加上「这张牌的主人是当前玩家」，移除条件用同一个（主人回合结束撤）。
     /// 出处：GIL_203 卡页（Hearthstone Wiki，2026-12-14 下载原页读过）和上面那份日志。
-    /// GIL_203 在卡表里没有校正行（基线以来没变过），按 LeagueCards.cs 的注册路子登记，不带特性。
+    /// GIL_203 在卡表里没有行（基文件的行与卡表一致），走基行文件登记，不带 Version。
     /// </summary>
     internal static class Rebuke
     {

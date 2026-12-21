@@ -110,6 +110,8 @@ namespace SabberStoneCore.Loader
                     entity.Entourage == null ? Array.Empty<string>() : (string[])entity.Entourage.Clone(),
                     entity.ReferencedTags ?? Array.Empty<Tag>(), preserveText: overlay);
             foreach (var tag in zeros) card.Tags.Add(tag.GameTag, 0);
+            // 行的卡表版本指纹（ClientOverlay.CreateCard 对叠加段行再赋一次，同一个值）。
+            card.FactsVersion = entity.Version;
 			return card;
 		}
 	}

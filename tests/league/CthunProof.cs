@@ -11,7 +11,7 @@ using SabberStoneCore.Tasks;
 // 克苏恩（Old God）机制证明：BE_013 克苏恩，帝国之眼的技能分支（外部触发走 CthunRules.Ability，场上激活走
 // CthunRules.OnBoardRecipe），数值与落位都钉在这里。
 // 数值口径（按记录与 wiki 钉）：克苏恩的愤怒 6 点、厌憎 +2/+2、四技能全触发后的「变为四倍」按 ×4，
-// 狂热者（BE_013t5）2/2（校正行在 wild-patch，Sets/League/BE_013t5.cs）。
+// 狂热者（BE_013t5）2/2（基文件刷新后的行，Sets/League/BE_013t5.cs）。
 // 依据：
 // - 卡面：BE_013t1「造成6点伤害，随机分配到所有敌人身上」、BE_013t2e1 厌憎「+2/+2」、BE_013t5 卡表行 2/2。
 // - wiki 的 C'Thun, Eye of the Empire 页 article_notes（private/wiki-cache/cthun-eye.txt）：
@@ -61,7 +61,7 @@ internal static class CthunProof
             "the Fanatics flank the body (first took the body's slot, the body shifted right): " + string.Join(", ", ids));
         Check(game.IdEntityDic[cthun.Id].ZonePosition == 2, "the body moved one slot to the right");
         Check(board.Slots.OfType<Minion>().Where(m => m.Card.Id == "BE_013t5").All(m => m.AttackDamage == 2 && m.Health == 2),
-            "the base Fanatics are 2/2 (the base card file's stale health 3 was corrected in Sets/League/BE_013t5.cs;"
+            "the base Fanatics are 2/2 (the card-table value; the base file refresh wrote it into the row;"
             + " records 10_50_36-01 step 22 and 18_20_40_04-02 step 31): "
             + string.Join(", ", board.Slots.OfType<Minion>().Where(m => m.Card.Id == "BE_013t5").Select(m => m.AttackDamage + "/" + m.Health)));
     }

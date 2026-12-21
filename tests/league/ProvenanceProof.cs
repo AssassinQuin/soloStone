@@ -28,7 +28,7 @@ using SabberStoneCore.Triggers;
 //    同种子逐张相同、异种子不同。
 // 3. 池成员——重抽（和 PoolFor 本身）都在引擎那个效果自己的池里：发现池照引擎 GetFilter 的口径独立重算
 //    （ClassOnly ∪ NonClass 扣掉来源，本职业可达面），RandomCard 照任务自己的过滤链独立重算。
-// 4. 静态扫描——照 league-discover-event 的反射走法遍野猪池（wild.json + wild-patch.json）全部卡牌的任务树，
+// 4. 静态扫描——照 league-discover-event 的反射走法遍野猪池（全部卡表行：wild.json + 基文件里刷新过的行）全部卡牌的任务树，
 //    IL 里引用 Entity.FromCard / Generic.Copy / Generic.ChangeEntity（含 ChangeEntityBlock、CreateChoiceCards
 //    这几个生成入口）的任务类型，不在 InstrumentedTaskTypes、也不在下面"审计过、本轮未布点"单列表里的就列出（fail loud）。
 // 5. 变形——效果变形（Generic.ChangeEntity）把来路换成变形后的 Fixed，Install 的换装不换（采样器装世界走 Install，
@@ -375,13 +375,13 @@ internal static class ProvenanceProof
     private static void StaticScan()
     {
         var instrumented = new HashSet<System.Type>(ProvenancePools.InstrumentedTaskTypes);
-        var rows = LeagueFacts.Cards.Overlay.Cards.Concat(LeagueFacts.Patch.Overlay.Cards).ToArray();
+        var rows = LeagueFacts.CardTableRows().ToArray();
         Proof.Check(rows.Length > 0, "the league facts carry rows");
         var creators = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal); // type name -> card ids
         var graphTypes = new HashSet<System.Type>();
         foreach (var row in rows)
         {
-            Card card = LeagueFacts.TryGetCorrected(row.CardId, out Card corrected) ? corrected : Cards.FromId(row.CardId);
+            Card card = Cards.FromId(row.CardId);
             if (card == null || !card.Implemented) continue;
             var tasks = new List<object>();
             Walk(card.Power, new HashSet<object>(), tasks);

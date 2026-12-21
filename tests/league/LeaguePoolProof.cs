@@ -17,8 +17,24 @@ internal static class LeaguePoolProof
 {
     private static void Check(bool value, string message) => Proof.Check(value, message);
 
-    private const string KeptOut = "heroes, quests, encounter-only cards, a card the game never generates (Zilliax, the five Titans, the two Starships), a league card without behaviour and a second printing stay out";
-    private static readonly string[] NeverInThePool = { "HERO_01", "ICC_828", "UNG_028", "CS2_029", "TOY_330", "TTN_960", "TTN_903", "TTN_429", "TTN_800", "YOG_516", "SC_999t", "GDB_100t2" };
+    private const string KeptOut = "heroes, quests, encounter-only cards, a card the game never generates (Zilliax, the five Titans, the two Starships, the retail per-card generation exclusions), a league card without behaviour and a second printing stay out";
+    // 官方按卡生成排除（声明落在各卡文件自己的 Configure 上：ExcludedFromGeneration → DeckbuildingRules
+    // .NeverGenerated，池的引擎侧 LeaguePools.Extras 只问这个谓词；GenerationExclusionProof 钉声明的存在）。
+    // 这里照名单点名、不调引擎的谓词——进池规则独立再写一遍，两处一致才算规则没被写歪。名单口径 = 声明过的
+    // 每一张：客户端 tag 2936 的 23 张（对局开始/构筑变形特殊卡与 Fabled；JAIL_509 还是 patch 37.2.2 的狂野
+    // 禁卡）+ wiki Generate 页「Excluded from card generation」点名的没带标签的（残骸死骑卡、星空投影球）。
+    // 残骸死骑卡一家里两张是 CORE 重印、也要点名：CORE_RLK_063（FrostwyrmsFury）和 CORE_RLK_706
+    // （AlexandrosMograine 的同一个 Configure 同时登记本体 RLK_706 和它的 CORE 重印，两张都带着声明）——
+    // 漏点一张，它就是可收集+已实现+声明了排除：引擎侧不进池，镜像名单把它算进期望，这条就红
+    // （2026-12-21 的 2394 vs 2395、missing CORE_RLK_706 就是这一张）。
+    private static readonly string[] GenerationExcluded =
+    {
+        "JAIL_509", "JAIL_384", "JAIL_397", "JAIL_430", "JAIL_504", "JAIL_800", "JAIL_831", "JAIL_860",
+        "CATA_EVENT_110", "CS3_035", "EDR_000", "EDR_845",
+        "TIME_005", "TIME_009", "TIME_020", "TIME_209", "TIME_211", "TIME_609", "TIME_619", "TIME_850", "TIME_852", "TIME_875", "TIME_890",
+        "RLK_051", "RLK_706", "RLK_707", "CORE_RLK_063", "CORE_RLK_706", "TOY_378"
+    };
+    private static readonly string[] NeverInThePool = new[] { "HERO_01", "ICC_828", "UNG_028", "CS2_029", "TOY_330", "TTN_960", "TTN_903", "TTN_429", "TTN_800", "YOG_516", "SC_999t", "GDB_100t2" }.Concat(GenerationExcluded).ToArray();
 
     [GroupProof("league-pool")]
     internal static void Run()
@@ -45,7 +61,9 @@ internal static class LeaguePoolProof
         var chosen = new List<string>();
         // 游戏不许生成的卡不进池（2026-12-12）：齐利亚斯豪华版3000型在生成禁用名单里、泰坦整类不许被随机生成
         // （Hearthstone Wiki 的 Zilliax Deluxe 3000 和 Titan 两页；这里自己点名，不调引擎的谓词）。
+        // 2026-12-21（tracker G 节 ④）：加上官方按卡生成排除的 28 张（客户端 tag 2936/4445 + wiki Generate 页点名）。
         foreach (Card c in Cards.All.Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO
+                && !GenerationExcluded.Contains(c.Id)
                 && c.Id != "TOY_330" && c.Id != "TTN_960" && c.Id != "TTN_903" && c.Id != "TTN_429"
                 && c.Id != "TTN_800" && c.Id != "YOG_516"
                 && !c.Tags.ContainsKey(GameTag.QUEST) && !identities.Contains(c.Identity) && !ids.Contains(c.Id))
@@ -70,7 +88,7 @@ internal static class LeaguePoolProof
         var clash = extras.GroupBy(id => Cards.FromId(id).Identity).Where(g => g.Count() > 1)
             .Select(g => string.Join("=", g)).ToList();
         Check(clash.Count == 0, $"no two added cards are printings of one card: [{string.Join("; ", clash.Take(6))}]");
-        foreach (string id in new[] { "FP1_002", "LOOT_017", "LOOT_417", "AT_063", "FP1_025", "CS2_103", "ULD_003", "TIME_005" })
+        foreach (string id in new[] { "FP1_002", "LOOT_017", "LOOT_417", "AT_063", "FP1_025", "CS2_103", "ULD_003" })
             Check(extras.Contains(id), "an implemented Wild card joins the pool: " + id);
         var memberIds = league.Standard.Concat(league.Past).Select(m => m.CardId).ToHashSet(StringComparer.Ordinal);
         // 清单里已经有它的另一个版本（比如标准池里的重印），就不再加这一个。
@@ -82,45 +100,16 @@ internal static class LeaguePoolProof
         Check(!NeverInThePool.Any(memberIds.Contains), KeptOut);
         Check(ReferenceEquals(OfflinePoolManifest.League, league), "the league manifest is built once");
 
-        // 校正卡：成员的数值和发出的卡都是联赛数值；没校正的成员还是上游钉住的那个对象。
+        // 卡表是唯一数据源，每张卡只有一份定义（2026-12-21 双版本退役）：清单里的每个成员就是已安装清单
+        // 钉住的那张卡，数值随注册表（基文件刷新把卡表值写进了行里）。
         var leagueMembers = league.Standard.Concat(league.Past).ToDictionary(m => m.CardId, StringComparer.Ordinal);
-        int corrected = 0;
-        // 校正过的卡只要在联赛清单里（不管来自已安装清单还是补进来的），它的成员都得是校正过的。
-        var correctedIds = Cards.All.Where(c => c.Implemented && LeagueFacts.TryGetCorrected(c.Id, out _)).Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
-        correctedIds.IntersectWith(leagueMembers.Keys);
-        Check(correctedIds.Contains("FP1_025"), "a corrected card added to the pool is corrected there too: FP1_025");
         foreach (var pinned in installed.Standard.Concat(installed.Past))
-        {
-            if (!correctedIds.Contains(pinned.CardId))
-            {
-                Check(ReferenceEquals(leagueMembers[pinned.CardId], pinned), "an uncorrected member is the pinned one: " + pinned.CardId);
-                continue;
-            }
-            corrected++;
-            LeagueFacts.TryGetCorrected(pinned.CardId, out var card);
-            var member = leagueMembers[pinned.CardId];
-            // 清单里钉住的学派和已安装清单保持一致，所以 Definition 可能给校正版补上学派标签再发出来。
-            var dealt = OfflinePoolManifest.Definition(member);
-            Check(dealt.Cost == card.Cost && dealt.Cost != pinned.Cost || dealt.Cost == pinned.Cost && card.Cost == pinned.Cost,
-                "a corrected member deals the corrected card: " + pinned.CardId);
-            Check(dealt[GameTag.ATK] == card[GameTag.ATK] && dealt[GameTag.HEALTH] == card[GameTag.HEALTH] && dealt.Tags.Count == card.Tags.Count
-                && card.Tags.All(pair => dealt.Tags.TryGetValue(pair.Key, out int value) && value == pair.Value),
-                "a corrected member's card keeps the corrected tags: " + pinned.CardId);
-            Check(member.Cost == card.Cost && member.Attack == card.ATK && member.Health == card.Health && member.Type == card.Type.ToString()
-                && member.Rarity == card.Rarity.ToString(),
-                $"a corrected member carries the corrected numbers: {pinned.CardId} cost {member.Cost}/{card.Cost} attack {member.Attack}/{card.ATK} health {member.Health}/{card.Health}");
-            Check(member.Scope == pinned.Scope && member.Set == pinned.Set && member.SpellSchool == pinned.SpellSchool
-                && member.Classes.SequenceEqual(pinned.Classes) && member.Races.SequenceEqual(pinned.Races),
-                $"a corrected member keeps its pinned scope, set, school, classes and races: {pinned.CardId} [{string.Join(",", member.Classes)}] vs [{string.Join(",", pinned.Classes)}]");
-        }
-        var uncorrected = correctedIds.Where(id => leagueMembers[id].PoolCard == null).Take(6).ToArray();
-        Check(uncorrected.Length == 0, $"every corrected card in the league manifest has a corrected member: {correctedIds.Count - uncorrected.Length}/{correctedIds.Count};"
-            + $" not corrected: [{string.Join(", ", uncorrected)}]");
-        foreach (string id in correctedIds.Except(installed.Standard.Select(m => m.CardId).Concat(installed.Past.Select(m => m.CardId))))
-            Check(LeagueFacts.TryGetCorrected(id, out var card) && ReferenceEquals(OfflinePoolManifest.Definition(leagueMembers[id]), card)
-                && leagueMembers[id].Scope == "Past", "a corrected card added to the pool is corrected there: " + id);
-        Check(OfflinePoolManifest.Definition(leagueMembers["FP1_025"]).Cost == 1 && Cards.FromId("FP1_025").Cost == 2, "Reincarnate costs 1 in the league pool and 2 in the registry");
-        Check(!installed.Standard.Concat(installed.Past).Any(m => m.PoolCard != null), "the installed manifest is left alone");
+            Check(ReferenceEquals(leagueMembers[pinned.CardId], pinned), "a member is the pinned one: " + pinned.CardId);
+        var reincarnate = OfflinePoolManifest.Definition(leagueMembers["FP1_025"]);
+        Check(reincarnate.Cost == 1 && Cards.FromId("FP1_025").Cost == 1,
+            "Reincarnate costs 1 everywhere, the card-table value (pool and registry are the one definition)");
+        Check(installed.Standard.Concat(installed.Past).All(m => OfflinePoolManifest.Definition(m).Id == m.CardId),
+            "the installed manifest is left alone (every member deals its own card)");
     }
 
     private static void LeagueGame()
@@ -134,7 +123,7 @@ internal static class LeaguePoolProof
         Check(new[] { "FP1_002", "LOOT_017", "AT_063" }.All(poolIds.Contains), "the league pool holds old Wild cards");
         Check(pool.All.All(c => c.Implemented && c.Collectible), "the league pool holds only collectible cards with a behaviour");
         // 随机池自己还有几条排除规则（MatchRandomPool 的构造函数）：英雄牌和地标、三颗符文的牌、巨型先驱本体、上古之神。
-        // 补进来的卡除去这些，一张都不能少。按联赛清单发出来的那张卡算，校正卡用的是校正后的符文数。
+        // 补进来的卡除去这些，一张都不能少。按联赛清单发出来的那张卡算（卡表是唯一数据源，符文数就是注册表那张的）。
         var dealt = OfflinePoolManifest.League.Past.Skip(installed.Past.Count).ToDictionary(m => m.CardId, OfflinePoolManifest.Definition, StringComparer.Ordinal);
         bool RandomPoolMayHold(Card c) => c.Type != CardType.HERO && c.Type != CardType.LOCATION
             && c[GameTag.COST_BLOOD] + c[GameTag.COST_FROST] + c[GameTag.COST_UNHOLY] < 3
@@ -143,7 +132,7 @@ internal static class LeaguePoolProof
         var missing = extraIds.Where(id => RandomPoolMayHold(dealt[id]) && !poolIds.Contains(id)).Take(6).ToArray();
         Check(missing.Length == 0, "every added card a random pool may hold is in it: missing [" + string.Join(", ", missing) + "]");
         Check(!NeverInThePool.Any(poolIds.Contains), KeptOut);
-        Check(pool.All.Single(c => c.Id == "FP1_025").Cost == 1, "the league pool uses the corrected Reincarnate");
+        Check(pool.All.Single(c => c.Id == "FP1_025").Cost == 1, "the league pool holds the card-table Reincarnate");
         Check(game.CloneForSimulation(1).PoolFormat == GenerationFormat.Wild && game.Clone().OfflinePools.Hash == OfflinePoolManifest.League.Hash
             && game.CloneExact().WildLeague, "clones keep the league pool");
 
@@ -170,9 +159,10 @@ internal static class LeaguePoolProof
             && OfflineCardPools.Candidates(game, CardClass.SHAMAN, OfflinePoolFilter.Discover(type: CardType.MINION, scope: PoolScope.Wild), 0).Select(c => c.Id).SequenceEqual(whole),
             "a Standard-scoped recipe in a league game is the Wild scope");
         var oneCost = OfflinePoolFilter.Discover(type: CardType.SPELL, maxCost: 1);
-        Check(OfflineCardPools.Candidates(game, CardClass.SHAMAN, oneCost, 0).Any(c => c.Id == "FP1_025" && c.Cost == 1), "a league game discovers the 1-cost corrected Reincarnate");
+        Check(OfflineCardPools.Candidates(game, CardClass.SHAMAN, oneCost, 0).Any(c => c.Id == "FP1_025" && c.Cost == 1),
+            "a league game discovers the card-table 1-cost Reincarnate");
         Check(!OfflineCardPools.Candidates(NewGame(league: false), CardClass.SHAMAN, oneCost, 0).Any(c => c.Id == "FP1_025"),
-            "an ordinary game does not offer the 2-cost shipped Reincarnate as a 1-cost spell");
+            "the ordinary pool's composition is unchanged (it never held Reincarnate)");
         var pirates = OfflineCardPools.Candidates(game, CardClass.WARRIOR, OfflinePoolFilter.Random(type: CardType.MINION, race: Race.PIRATE), 0).Select(c => c.Id).ToArray();
         Check(pirates.Any(extraIds.Contains), "a league game finds old Wild pirates: " + string.Join(", ", pirates.OrderBy(x => x, StringComparer.Ordinal).Take(5)));
     }

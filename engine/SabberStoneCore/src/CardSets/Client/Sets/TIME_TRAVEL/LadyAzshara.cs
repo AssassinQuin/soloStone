@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [OfflinePool("TIME_211",119928)]
         internal static PoolRequirement[] Pools()=>new[]{new PoolRequirement("well-spells",Filter(),new[]{"DRUID"})};
         [StandardCard("TIME_211",119928)]
- internal static void Configure(Card card) { card.Implemented=true; card.Power=new Power(); }
+ internal static void Configure(Card card) { card.Implemented=true; card.ExcludedFromGeneration = true; card.Power=new Power(); } // 生成排除：客户端 tag 2936（Fabled 特殊卡不生成）。
         [StandardCard("TIME_211a",120204)]
         [StandardCard("TIME_211b",120205)]
         internal static void Option(Card card)

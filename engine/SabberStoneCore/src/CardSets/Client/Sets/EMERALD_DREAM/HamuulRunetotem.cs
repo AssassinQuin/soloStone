@@ -15,6 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
  card.Implemented=true;
+            card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（牌库全自然法术才生效的 Start of Game 卡不生成）。
             card.Power=new Power();
             StartOfGameRules.Declare(card,s=>{
                 var c=s.Controller;

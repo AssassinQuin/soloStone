@@ -61,10 +61,15 @@ namespace SabberStoneCore.Actions
         public static bool IsZilliaxArt(string id) => ZilliaxArt.Contains(id);
         /// <summary>
         /// A card no random or discover pool deals: Zilliax (Hearthstone Wiki: Zilliax is in the card generation ban pool),
-        /// every Titan (Hearthstone Wiki, Titan: "Titans can't be randomly summoned, transformed into, Discovered, or generated")
-        /// and the two Starships (uncollectible launch results, see StarshipRules).
+        /// every Titan (Hearthstone Wiki, Titan: "Titans can't be randomly summoned, transformed into, Discovered, or generated"),
+        /// the two Starships (uncollectible launch results, see StarshipRules), and every card whose own file declares the
+        /// retail per-card generation exclusion (<see cref="SabberStoneCore.Model.Card.ExcludedFromGeneration"/>: the client data carries it
+        /// on tags 2936/4445 for the Start of Game / deck-building / Fabled cards, and the Hearthstone Wiki Generate page
+        /// "Excluded from card generation" lists the rest by name — e.g. the Corpse-spending Death Knight cards and the
+        /// Galactic Projection Orb).
         /// </summary>
-        public static bool NeverGenerated(string id) => id == Zilliax || TitanRules.IsTitan(Cards.FromId(id)) || StarshipRules.IsShip(id);
+        public static bool NeverGenerated(string id) => id == Zilliax || TitanRules.IsTitan(Cards.FromId(id)) || StarshipRules.IsShip(id)
+            || (Cards.FromId(id)?.ExcludedFromGeneration ?? false);
         public static bool HasSideboard(string source) =>
             source == Beatrix || source == Underbelly || source == BandManager || source == Zilliax;
         /// <summary>

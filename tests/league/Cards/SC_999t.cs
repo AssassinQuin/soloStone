@@ -41,7 +41,9 @@ internal static class SC_999tProof
             "Battlecruiser is a launched ship, not a Starship Piece, and is never generated into any pool");
     }
 
-    // 圣骑士的船是战列巡航舰：死掉一张 2/2 的配件，发射出来就是 2/2 的机械，付 5 费。
+    // 圣骑士的船是战列巡航舰：配件死掉的瞬间它就作为在场等待的船上场（占配件的位子，带定义行基线值——
+    // 重演库 game-2026_12_14_19_14_53-04 第 21/22 步：7/7 的电容器死掉，上场的 SC_999t 是 1/1，战吼加成不进船），
+    // 发射把它顶替离场、按它的位子召出带着账上总和的机械，付 5 费。
     private static void LaunchesFromDeadPieceStats()
     {
         var game = ShipGame(CardClass.PALADIN);
@@ -51,13 +53,19 @@ internal static class SC_999tProof
         Grow(piece, 1);
         Check(piece.AttackDamage == 2 && piece.BaseHealth == 2, "the capacitor grew to 2/2 before dying");
         MechanicProof.Damage(game, piece, 9);
+        var waiting = StarshipRules.WaitingShip(player);
+        Check(waiting != null && waiting.Card.Id == Id && player.BoardZone.Count == 1,
+            "the dead piece left the Battlecruiser waiting on the board");
+        Check(waiting.AttackDamage == 1 && waiting.BaseHealth == 1,
+            "the waiting ship carries the piece's definition stats (1/1), not the grown ones");
         MechanicProof.Mana(player, 10);
         var launch = LaunchOption(player);
         Check(launch != null && ((LaunchStarshipTask)launch).Ship.Id == Id, "the launch option offers the Battlecruiser");
         Check(game.Process(launch), "the launch is accepted");
+        Check(StarshipRules.WaitingShip(player) == null, "the waiting ship left the board at the launch");
         var ship = player.BoardZone.SingleOrDefault(m => m.Card.Id == Id);
-        Check(ship != null && ship.AttackDamage == 2 && ship.BaseHealth == 2 && ship.Damage == 0,
-            $"the launched ship carries the dead piece's stats: {ship?.AttackDamage}/{ship?.BaseHealth} with {ship?.Damage} damage");
+        Check(ship != null && ship.AttackDamage == 1 && ship.BaseHealth == 1 && ship.Damage == 0,
+            $"the launched ship carries the piece's definition stats: {ship?.AttackDamage}/{ship?.BaseHealth} with {ship?.Damage} damage");
         Check(ship.Card.Power == null && ship.Card.IsRace(Race.MECHANICAL),
             "the launched Battlecruiser is a vanilla Mech");
         Check(player.RemainingMana == 5, $"launching paid 5 mana: {player.RemainingMana} left");

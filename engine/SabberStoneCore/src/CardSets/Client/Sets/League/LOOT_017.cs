@@ -7,16 +7,17 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 黑暗契约（LOOT_017）：联赛里改为「消灭一个友方随从。为你的英雄恢复 #8 点生命」。
-    /// 自带定义恢复 4 点（LootapaloozaCardsGen）。出牌条件已随行为从原卡复制过来，这里不用再设。
+    /// 黑暗契约（LOOT_017）：狂野卡表这一版是「消灭一个友方随从。为你的英雄恢复 #8 点生命」。
+    /// 自带的旧定义恢复 4 点（LootapaloozaCardsGen 的 CardDefs 行），数值已由基文件刷新写成卡表值；
+    /// 行为照卡表文本写在这里，本文件就是这张卡唯一的行为（2026-12-21 双版本退役）。出牌条件在
+    /// CardDefs 的登记里（REQ_FRIENDLY_TARGET 等），装在注册表那张上，这里不用再设。
     /// </summary>
     internal static class DarkPact
     {
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 45b2d702f02d）。
-        [LeagueCard("LOOT_017", 43128, Version = "45b2d702f02d", Corrected = true)]
+        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（指纹钉 45b2d702f02d）。
+        [LeagueCard("LOOT_017", 43128, Version = "45b2d702f02d")]
         internal static void Configure(Card card)
         {
-            // 校正版与注册表共用同一份 Power（UseBehaviourFrom），必须换成新对象：改到的才只有联赛对局。
             card.Power = new Power {
                 PowerTask = ComplexTask.Create(
                     new DestroyTask(EntityType.TARGET),

@@ -10,16 +10,16 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 追踪术（DS1_184，dbf 1047）的联赛校正版：卡表这一版的文本是「发现一张你牌库中的牌」，自带的那份
-    /// 还是旧文本（「看三张、抽一张、弃其余」的上游行为），校正版照 <c>LeagueFacts.Correct</c> 的规矩沿用原卡行为，
-    /// 只换文本和数值。这里把行为配到校正版上：还是牌顶三张挪进备选区、选中的一张进手牌，但选择按发现记
+    /// 追踪术（DS1_184，dbf 1047）：狂野卡表这一版的文本是「发现一张你牌库中的牌」，自带的旧定义
+    /// （CardDefs 那份）还是旧文本（「看三张、抽一张、弃其余」的上游行为）。本文件就是这张卡唯一的行为
+    /// （2026-12-21 双版本退役）：还是牌顶三张挪进备选区、选中的一张进手牌，但选择按发现记
     /// （HistoryDiscoverId），答完由引擎的发现收口（DiscoverRealRules.Completed）发「在你发现一张牌后」——
     /// 卡面说「发现」就是发现（Hearthstone Wiki 的 Discover 页 Notes，2026-12-13 读过原页：玩家必须从给的牌里
-    /// 选一张；游侠斥候页 Notes：卡面写「Discover」的都算）。普通对局的原卡不动。
+    /// 选一张；游侠斥候页 Notes：卡面写「Discover」的都算）。
     /// </summary>
     internal static class CorrectedTracking
     {
-        [LeagueCard("DS1_184", 1047, Version = "0cbca14061aa", Corrected = true)]
+        [LeagueCard("DS1_184", 1047, Version = "0cbca14061aa")]
         internal static void Configure(Card card)
         {
             card.Power = new Power { PowerTask = new CustomTask(OpenChoice) };

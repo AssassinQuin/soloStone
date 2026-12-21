@@ -14,6 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
+            card.ExcludedFromGeneration = true; // 生成排除（wiki Generate 页）：全场改变的战吼特殊卡不生成。
             card.Power = new Power { PowerTask = new AddEnchantmentTask("RLK_706e3", EntityType.CONTROLLER) };
         }
 

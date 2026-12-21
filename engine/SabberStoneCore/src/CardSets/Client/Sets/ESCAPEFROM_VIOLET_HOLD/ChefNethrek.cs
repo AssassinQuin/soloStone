@@ -14,7 +14,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("JAIL_860",126045)]
         internal static void Configure(Card card)
         {
- card.Implemented=true;card.Power=new Power();
+ card.Implemented=true;
+            card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（Start of Game 设法力上限的特殊卡不生成）。
+            card.Power=new Power();
             StartOfGameRules.Declare(card,s=>{
                 var owner=s.Controller;
                 if(owner.AppliedEnchantments?.Any(e=>e.Card.Id=="JAIL_860e")==true) return;

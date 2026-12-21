@@ -1,22 +1,26 @@
 """生成联赛用的卡牌定义 —— 数据来自 HearthstoneJSON 的卡表(tools/league/carddb.py update 下载并精简)。
 
 SoloStone 自带的 facts/violet-hold-2026-09.json 只有 2019 年及以前的卡和作者做过的 2025-2026
-扩展包, 狂野联赛要用的 2020-2024 年的卡没有定义; 另外自带的旧卡有一批数值停在旧版本。本脚本从
-卡表生成两份文件, 由引擎在加载自带定义之后合并(Loader/LeagueFacts.cs):
-
-  <out>        引擎里没有的卡: 整张定义(行格式同自带文件的 overlay 行)
-  <patch-out>  引擎里已有、但数值或文本与卡表不一致的卡: 按卡表覆盖, 行为沿用原有脚本
+扩展包, 狂野联赛要用的 2020-2024 年的卡没有定义。本脚本从卡表生成 wild.json(引擎里没有的卡,
+行格式同自带文件的 overlay 行), 由引擎在加载自带定义之后合并(Loader/LeagueFacts.cs); 自带文件
+里与卡表不一致的行由 --refresh-base 原位写成卡表值 —— 卡表(狂野)是唯一数据源, 引擎里每张卡只有
+一份定义, 不再有第二份校正文件(2026-12-21 双版本退役, wild-patch.json 已删)。
 
 数值与身份以中文卡表为准; 英文名字和文本取同一来源的 enUS 版(引擎的 AI 按英文文本识别卡牌
 角色)。标签编号用 hearthstone 包里的枚举, 与官方数据一致(2026-12-08 用带名字的 337 个标签核对过)。
 
-    python tools/gen_league_facts.py            # 全部用默认路径, 直接重写 facts/league/ 下的两份文件
+    python tools/gen_league_facts.py            # 全部用默认路径, 直接重写 facts/league/wild.json
+    python tools/gen_league_facts.py --refresh-base   # 顺带把基文件里与卡表不一致的行写成卡表值
     python tools/gen_league_facts.py --cards <cards.zh.json> --en <cards.en.json> \
-        --pool <wild-meta.json> [--ids extra.txt ...] [--out <out.json>] [--patch-out <patch.json>]
+        --pool <wild-meta.json> [--ids extra.txt ...] [--out <out.json>] [--refresh-base [路径]]
 
 - 卡表: python tools/league/carddb.py update 下载到 facts/league/source/ 并记下这次更新的差量。
 - 每行的 fp 是这张卡在卡表里的版本指纹(league/carddb.py 的 card_version); 卡文件里 [LeagueCard("ID", Version = "…")]
-  记的是行为写成时对照的那一版, python tools/league/carddb.py stale 列出对不上的卡。
+  记的是行为写成时对照的那一版, python tools/league/carddb.py stale 列出对不上的卡。基文件里刷新过的行
+  也带 fp, 由同一套检查认领。
+- 与卡表不一致的行每次运行都打「引擎行 ≠ 卡表行」报告; --refresh-base 把它们写进基文件(不改手,
+  行由工具重生成): 标签 = 原行打底、卡表覆盖(扩展包 183 引擎自己管), 名字/文本取卡表, refs 换成
+  卡表的 referencedTags, fp 记下这一版。行为、出牌条件、entourage 等引擎自有字段不动。
 - 卡牌 ID 来自对手池(全部版本的牌表 + 副牌组 + 近似卡池), 再加 --ids 里的补充(衍生物、英雄技能等)。
 - 缺任何一张卡、或中英文两版的编号对不上, 都报错退出, 不悄悄少一张。
 
@@ -283,6 +287,101 @@ def alias_rows(zh: dict, en: dict, known_tags: dict, known_text: dict, known_dbf
     return rows, left
 
 
+def refreshed_row(row: dict, cid: str, zh: dict, en: dict) -> dict | None:
+    """基文件的一行 → 刷新成卡表值的一行; 与卡表一致时返回 None。
+
+    差异口径与上面的「引擎行 ≠ 卡表行」报告同一把尺: 数值标签(扩展包 183 之外)或归一化文本不一样才刷新,
+    只差排版/未变名的行不动。对齐运行时曾经的校正合并(Loader/LeagueFacts.Correct, 2026-12-21 已删):
+      标签 = 原行打底、卡表标签覆盖; 扩展包(183)不动——引擎的随机池和模式规则按自己的归属走;
+      名字/文本取卡表(英文名和文本, 与 wild.json 行同一规则); textHash 随文本重算;
+      refs 整体换成卡表的 referencedTags(卡表没有就删字段); fp 记下这一版卡表指纹。
+    reqs/entourage/originalId/snapshot 等引擎自有字段原样保留。
+    """
+    current = to_tags(zh[cid])
+    old = {int(k): int(v) for k, v in row["tags"]}
+    tags = dict(old)
+    for tag, value in current.items():
+        if tag != TAG["set"]:
+            tags[tag] = value
+    name = (en.get(cid) or {}).get("name") or zh[cid].get("name") or ""
+    text = (en.get(cid) or {}).get("text") or ""
+    refs = [[tag, 1] for tag in sorted({int(GameTag[n]) for n in zh[cid].get("referencedTags") or []})]
+    tags_changed = any(old.get(tag, 0) != value for tag, value in current.items() if tag != TAG["set"])
+    text_changed = norm_text(row.get("text") or "") != norm_text(text)
+    if not (tags_changed or text_changed):
+        return None
+    out = {key: row[key] for key in row if key not in ("name", "text", "textHash", "tags", "refs", "fp")}
+    if name:
+        out["name"] = name
+    if text:
+        out["text"] = text
+        out["textHash"] = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+    out["fp"] = card_version(zh[cid], en.get(cid))
+    out["tags"] = [list(pair) for pair in sorted(tags.items())]
+    if refs:
+        out["refs"] = refs
+    # 键按行的常规次序排(先原有键、再新增键; 重建时丢掉的键——比如卡表不再带 refs——不回来), 与文件的机器行式一致。
+    ordered = {}
+    for key in ("id", "dbf", "name", "text", "textHash", "fp", "tags", "refs",
+                "reqs", "entourage", "originalId", "originalDbf", "snapshot"):
+        if key in out:
+            ordered[key] = out[key]
+    for key in row:
+        if key in out:
+            ordered.setdefault(key, out[key])
+    return ordered
+
+
+def refresh_base(path: Path, wanted: set[str], zh: dict, en: dict) -> int:
+    """基文件刷新: wanted 里与卡表不一致的行, 原位写成卡表值。只改写有差异的行, 其余行逐字节不动。
+
+    基文件不改手(AGENTS.md): 行由本工具重生成, 刷新过的行带 fp, 引擎装载记进 FactsVersion,
+    league-versions / carddb stale / league-facts 的数据一致断言都认它。写完重读一遍, 再查一次
+    差异, 必须为零才返回。
+    """
+    text = path.read_text(encoding="utf-8")
+    if "\r" in text:
+        raise SystemExit(f"{path}: 含 CR 行尾, 基文件刷新要求 LF 行尾的文件")
+    doc = load(path)
+    updates: dict[str, dict] = {}
+    for rows in (doc.get("cards") or [], (doc.get("overlay") or {}).get("cards") or []):
+        for r in rows:
+            cid = r.get("id")
+            if isinstance(cid, str) and cid in wanted and cid in zh and not r.get("snapshot"):
+                fresh = refreshed_row(r, cid, zh, en)
+                if fresh is not None:
+                    updates[cid] = fresh
+    if not updates:
+        print(f"{path}: 基文件刷新 0 行(全部与卡表一致)")
+        return 0
+    out_lines = []
+    for line in text.split("\n"):
+        row = None
+        if line.startswith('{"id"'):
+            try:
+                row = json.loads(line.rstrip(","))
+            except ValueError:
+                row = None
+        if isinstance(row, dict) and row.get("id") in updates:
+            out_lines.append(json.dumps(updates[row["id"]], ensure_ascii=False, separators=(",", ":"))
+                             + ("," if line.endswith(",") else ""))
+        else:
+            out_lines.append(line)
+    path.write_text("\n".join(out_lines), encoding="utf-8", newline="\n")
+    # 自检: 重读一遍, 刚改写的行必须已与卡表一致; 其余行原样。
+    after = load(path)
+    again = [r["id"] for rows in (after.get("cards") or [], (after.get("overlay") or {}).get("cards") or [])
+             for r in rows if isinstance(r.get("id"), str) and r["id"] in wanted
+             and r["id"] in zh and not r.get("snapshot") and refreshed_row(r, r["id"], zh, en) is not None]
+    if again:
+        raise SystemExit(f"{path}: 刷新后仍有 {' '.join(again[:8])} 与卡表不一致")
+    print(f"{path}: 基文件刷新改写 {len(updates)} 行(扩展包 183、行为字段不动, 刷新过的行带 fp)")
+    return len(updates)
+
+
+_IN_PLACE = object()            # --refresh-base 不带路径: 改写 --facts 本身
+
+
 def main() -> int:
     root = Path(__file__).resolve().parents[1]          # 仓库根目录; 默认路径都相对它
     source = root / "facts" / "league" / "source"
@@ -294,9 +393,10 @@ def main() -> int:
     ap.add_argument("--ids", type=Path, nargs="*", default=[root / "facts" / "league" / "tokens.txt"],
                     help="补充卡牌 ID 清单(默认 facts/league/tokens.txt, 有行为的卡用到的衍生物)")
     ap.add_argument("--facts", type=Path, default=root / "facts" / "violet-hold-2026-09.json",
-                    help="引擎自带的定义文件; 给了才做数值校正")
+                    help="引擎自带的定义文件; 差异报告和基文件刷新都读它")
     ap.add_argument("--out", type=Path, default=root / "facts" / "league" / "wild.json")
-    ap.add_argument("--patch-out", type=Path, default=root / "facts" / "league" / "wild-patch.json")
+    ap.add_argument("--refresh-base", type=Path, nargs="?", const=_IN_PLACE, default=None,
+                    help="把基文件里与卡表不一致的行写成卡表值; 带路径=写到那里, 缺省就改写 --facts 本身")
     ap.add_argument("--alias-out", type=Path, default=root / "facts" / "league" / "aliases.json",
                     help="别名表(硬币印制版/皮肤英雄/皮肤技能 → 正主); 引擎 Loader/CardAliases.cs 读入")
     ap.add_argument("--meta", default="league-wild")
@@ -323,7 +423,7 @@ def main() -> int:
         return 1
 
     known_tags, known_text, known_dbf = facts_index(args.facts) if args.facts else ({}, {}, {})
-    new, patch, review = [], [], []
+    new, drifted = [], []
     for cid in sorted(wanted, key=lambda i: (to_tags(zh[i])[TAG["set"]], zh[i]["dbfId"])):
         r = row(zh[cid], en[cid])
         if not r["name"]:
@@ -334,24 +434,24 @@ def main() -> int:
             continue
         current = {int(k): int(v) for k, v in r["tags"]}
         old = known_tags[cid]
-        # 扩展包标签(183)不动: 经典卡现在归"怀旧"而引擎把它们记在经典/核心系列, 引擎的随机池和
-        # 模式规则按自己的归属走, 改了会牵动已有行为。
-        diff = [tag for tag, value in current.items()
-                if old.get(tag, 0) != value and not (tag == TAG["set"] and tag in old)]
+        # 扩展包标签(183)不动: 引擎把它们记在经典/核心系列, 随机池和模式规则按自己的归属走
+        # (与基文件刷新同一口径——183 之外的名字/文本/数值都以卡表为准)。
+        diff = [tag for tag, value in current.items() if old.get(tag, 0) != value and tag != TAG["set"]]
         text_changed = norm_text(r["text"]) != norm_text(known_text[cid])
         if diff or text_changed:
-            patch.append(r)
-            if text_changed:
-                review.append(cid)
-            print(f"  校正 {cid}: {'数值 ' + ','.join(map(str, diff)) if diff else ''}"
-                  f"{' 文本变了(脚本要复核)' if text_changed else ''}")
+            drifted.append((cid, diff, text_changed))
+            print(f"  引擎行≠卡表行 {cid}: {'数值 ' + ','.join(map(str, diff)) if diff else ''}"
+                  f"{' 文本不同' if text_changed else ''}")
 
     sha = hashlib.sha256(args.cards.read_bytes()).hexdigest()
     write(args.out, args.meta, args.source, sha, new)
     print(f"{args.out}: 新增 {len(new)} 张")
-    if args.patch_out:
-        write(args.patch_out, args.meta, args.source, sha, patch)
-        print(f"{args.patch_out}: 校正 {len(patch)} 张, 其中文本有变化、脚本要复核的 {len(review)} 张")
+    if drifted:
+        print(f"引擎行 ≠ 卡表行 {len(drifted)} 张(其中文本不同 "
+              f"{sum(1 for _, _, t in drifted if t)} 张)——基文件刷新: "
+              f"python tools/gen_league_facts.py --refresh-base")
+    if args.refresh_base is not None:
+        refresh_base(args.facts if args.refresh_base is _IN_PLACE else args.refresh_base, set(wanted), zh, en)
     if args.alias_out:
         alias_out, left_out = alias_rows(zh, en, known_tags, known_text, known_dbf)
         write_alias(args.alias_out, args.source, sha, alias_out)

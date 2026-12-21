@@ -52,9 +52,8 @@
     <!-- CardDefs.xml and ClientOverlay.xml stay private inputs of tools/gen_card_facts.py; never embed them. -->
     <EmbeddedResource Include="..\..\facts\violet-hold-2026-09.json" LogicalName="SabberStoneCore.Resources.Facts.violet-hold-2026-09.json" />
     <!-- Wild league cards, generated from the HearthstoneJSON card table by tools/gen_league_facts.py (facts/league/README.md).
-         由 Loader/LeagueFacts.cs 读入：新卡进注册表，校正只在联赛对局里生效。 -->
+         由 Loader/LeagueFacts.cs 读入：新卡进注册表；基文件里刷新过的行带卡表值（单一数据源，wild-patch.json 已删）。 -->
     <EmbeddedResource Include="..\..\facts\league\wild.json" LogicalName="SabberStoneCore.Resources.Facts.League.wild.json" />
-    <EmbeddedResource Include="..\..\facts\league\wild-patch.json" LogicalName="SabberStoneCore.Resources.Facts.League.wild-patch.json" />
     <!-- 卡牌别名（硬币印制版、皮肤英雄、皮肤技能），同一生成器出（Loader/CardAliases.cs 读入）。 -->
     <EmbeddedResource Include="..\..\facts\league\aliases.json" LogicalName="SabberStoneCore.Resources.Facts.League.aliases.json" />
     <!-- 常备目录（策划表，B2'）：规则层不点名卡牌清单，按目录名取；维护只动 facts 文件。 -->

@@ -42,7 +42,7 @@ namespace SabberStoneCore.Model
 
         internal static Card Definition(OfflinePoolPolicy.Member member)
         {
-            var card = member.PoolCard ?? Cards.FromId(member.CardId);
+            var card = Cards.FromId(member.CardId);   // 卡表是唯一数据源：成员发的就是注册表那张（2026-12-21 双版本退役）
             if (member.Scope != "Past" || member.Type != "SPELL" ||
                 !member.Tags.TryGetValue((int)GameTag.SPELL_SCHOOL, out int school) || card[GameTag.SPELL_SCHOOL] == school)
                 return card;

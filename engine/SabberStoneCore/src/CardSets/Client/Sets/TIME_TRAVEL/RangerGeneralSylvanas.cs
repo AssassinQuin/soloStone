@@ -15,6 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
             card.Implemented = true;
             card.ConsumesHistory = true;
+            card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（Fabled 特殊卡不生成）。
             card.PoweredUpWhen(PlayedPartner);
             card.Power = new Power { PowerTask = EffectContext.Task(ctx => {
                 int repeats = PlayedPartner(ctx.History, ctx.ControllerId)

@@ -20,6 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
  card.Implemented=true;
+            card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（Fabled 开局消失的特殊卡不生成）。
             StartOfGameRules.Declare(card,FabledRules.Vanish,neverOpening:true);
         }
         [StandardCard("TIME_020t1",120082)]

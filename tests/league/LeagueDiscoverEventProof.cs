@@ -14,17 +14,18 @@ using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 using SabberStoneCore.Triggers;
 
-// 「在你发现一张牌后」的完整性：卡面文本说「发现」的联赛卡（wild.json 和 wild-patch.json 的行，代币、英雄技能、
-// 附魔都在内），选完必须把选择按发现记（HistoryDiscoverId != 0），引擎的发现收口（DiscoverRealRules.Completed）
-// 才发事件。持有权证据是 2026-12-13 的决定：游侠斥候（GDB_841）页 Notes——「if a card says "Discover" and the
-// player picks a card, Rangari Scout generates a copy of that card」；Discover 页 Notes——玩家必须从给的牌里选一张。
+// 「在你发现一张牌后」的完整性：卡面文本说「发现」的联赛卡（全部卡表行：wild.json 的行 + 基文件里刷新过的
+// 行，代币、英雄技能、附魔都在内），选完必须把选择按发现记（HistoryDiscoverId != 0），引擎的发现收口
+// （DiscoverRealRules.Completed）才发事件。持有权证据是 2026-12-13 的决定：游侠斥候（GDB_841）页 Notes——
+// 「if a card says "Discover" and the player picks a card, Rangari Scout generates a copy of that card」；
+// Discover 页 Notes——玩家必须从给的牌里选一张。
 // 检查分四路（各路都钉在机制自己的 proof 上）：
 // 1. Power 图里看得见的配方，反射逐个分类：Func 配方在 DiscoverThenContinueTask.OfferPreparations 表里、
 //    固定选项带 prepare、离线池（EffectContext.Discover 标记）、牌库/敌方牌库实体来源（DiscoverRealRules.Open 标记）、
 //    上游 DiscoverTask（伪发现类型除外）；少一样就是不发事件的配方，扫描不过。
 // 2. 现有实体选择（LeagueChoices）图里看不见，卡在自己的 Configure 里声明（LeagueChoices.DiscoverPick）。
 // 3. 开选择的委托写在卡自己的任务 lambda 里、标记由 EffectContext.Discover 或 Facts.MarkDiscover 做的四张
-//    （加尔鲁什的礼物 GIFT_07、古尔丹的礼物 GIFT_11、潮池学徒 VAC_304、校正版追踪术 DS1_184）：单列，
+//    （加尔鲁什的礼物 GIFT_07、古尔丹的礼物 GIFT_11、潮池学徒 VAC_304、追踪术 DS1_184）：单列，
 //    各自的 proof 钉「选完发一次、带着选中的那张」。
 // 4. 没有自己选择的卡（游侠斥候 GDB_841 是监听者本尊、大主教奈丽 GDB_846 只换英雄技能）：单列。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
@@ -36,7 +37,7 @@ internal static class LeagueDiscoverEventProof
         ["GIFT_07"] = "EffectContext.Discover inside the card's own task (marked by EffectContext.Discover)",
         ["GIFT_11"] = "EffectContext.Discover inside the card's own task (marked by EffectContext.Discover)",
         ["VAC_304"] = "EffectContext.Discover inside the card's own task (marked by EffectContext.Discover)",
-        ["DS1_184"] = "Facts.MarkDiscover where the corrected card opens its own choice (Sets/League/DS1_184.cs)",
+        ["DS1_184"] = "Facts.MarkDiscover where the card opens its own choice (Sets/League/DS1_184.cs)",
     };
 
     // 第 4 路的单列表：卡面说「发现」但自己不开选择。
@@ -56,7 +57,7 @@ internal static class LeagueDiscoverEventProof
     {
         // 注册表先建：单独跑这一个 proof 时它还不存在（同 league-versions 的写法），不建的话下面一条都查不到。
         Proof.Check(Cards.All.Any(), "the card registry is built");
-        var rows = LeagueFacts.Cards.Overlay.Cards.Concat(LeagueFacts.Patch.Overlay.Cards)
+        var rows = LeagueFacts.CardTableRows()
             .Where(d => d.Text != null && d.Text.Contains("Discover"))
             .OrderBy(d => d.CardId, StringComparer.Ordinal).ToArray();
         Proof.Check(rows.Length > 0, "the league facts carry rows");
@@ -65,7 +66,7 @@ internal static class LeagueDiscoverEventProof
         int withRecipe = 0, declared = 0, lambda = 0, noPick = 0;
         foreach (var row in rows)
         {
-            Card card = LeagueFacts.TryGetCorrected(row.CardId, out Card corrected) ? corrected : Cards.FromId(row.CardId);
+            Card card = Cards.FromId(row.CardId);
             Proof.Check(card != null, "every Discover-text league row resolves to a card: " + row.CardId);
             Proof.Check(card.Implemented, row.CardId + " has a behaviour");
             var recipes = ClassifyRecipes(card, out List<string> kinds);

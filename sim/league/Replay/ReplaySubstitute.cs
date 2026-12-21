@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Config;
@@ -18,6 +19,10 @@ namespace LeagueSim;
 
 internal static class ReplaySubstitute
 {
+    // 记录点名换上的替身，按对局实例记（克隆各记各的）：步号 → 换上的实体号。替身打出去之后，
+    // AdoptPlayedStandIn 照记录的下一段状态贴它的身材。
+    internal static readonly ConditionalWeakTable<Game, List<(int Step, int EntityId)>> SwappedStandIns = new();
+
     // 记录里这只随从的出场状态：从这一步之后的状态起找打出去的那只（卡名 = 记录点名的 ID），最后落到 final。
     private static MinionState RecordedMinion(ReplayRecord record, int s, int actor, string id)
     {
@@ -44,8 +49,9 @@ internal static class ReplaySubstitute
         {
             // 引擎手里已经有这张牌，但它的费用可能少了重演看不见的减费（例如 12_15_19_00_38-22 的 TSC_940：
             // 第一次深海来客减的是真实牌库底的牌，重演后来补种进牌库的那张没吃到减费）。记录说这回合打得出，
-            // 就照剩的法力把价压到能出（和下面新换进来的那条同一条规矩）。
-            MakeAffordable(actor, present, want, report, s + 1);
+            // 就照记录的实付价（两条状态的法力差）把价压到能出，读不出退回剩的法力（和下面新换进来的那条
+            // 同一条规矩）。
+            MakeAffordable(actor, present, want, report, s + 1, RecordedPlayCost(record, s));
             return null;
         }
         Card card = ReplayCapture.CardOf(want);
@@ -76,9 +82,6 @@ internal static class ReplaySubstitute
         }
         // 手里的牌记录都点名了、也没有多余副本：没有能换的。不补，照常去找合法的决定，找不到就在那儿报。
         if (victim == null) return null;
-        int index = victim.ZonePosition;
-        actor.HandZone.Remove(victim);
-        actor.SetasideZone.Add(victim);
         // 记录点名奇利亚斯画框（组装体的实体 id 就是画法框，比卡时按 TOY_330 认，ReplayCapture.EngineId）：
         // 从记录的攻血（和嘲讽）拟合模块对，走引擎自己的合成装上真正的组装卡——Pylon 的「其他随从 +1 攻击」
         // 光环、Ticking 的按随从降费这些异能跟着模块一起回来（卡表的画框行是 0/0 占位，数值全在实体标签里，
@@ -102,21 +105,21 @@ internal static class ReplaySubstitute
                 }
             }
         }
-        var created = Entity.FromCard(actor, build);
-        // 引擎在手里抽到的是另一张（多半是填充卡），真实对局里这张被效果加过的属性（明澈圣契 GDB_137 的
-        // +2/+1 那类，2026-12-20 的两局 TID_077）挂在替身身上：换牌时把替身的附魔一起带过来，不然点名的
-        // 牌打出去少了一截。
-        if (victim.AppliedEnchantments != null && victim.AppliedEnchantments.Count != 0)
+        // 原位换定义（ChangeEntityBlock，保留附魔和费用修正），不另起实体：替身保留替身牌进手以来的全部
+        // 在手居住史——黑暗执事 BE_012 的就绪门槛（在手时施放过暗影法术）按实体号的居住窗口数施放，
+        // 另起一张窗口是空的、门槛恒 0、战吼整段不跑（game-2026_12_11_22_11_40-02 第 37-38 步、
+        // 12_19_15_50_05-19 第 38-39 步那一族）；「在手牌里变过」的附魔和费用（BE_221e2 的抽牌减费、
+        // 弗洛普 BOT_434 的 3/4）也跟着实体走，不换就丢。定义标签没有跟着实体走的（引擎的实体标签缺了
+        // 就回定义读），换完的定义即刻生效。这个实体号记进替身账，打出去之后 AdoptPlayedStandIn
+        // 照记录贴身材。
+        string hadId = victim.Card.Id;
+        var created = Generic.ChangeEntityBlock(actor, victim, build, false);
+        if (created is Minion rebased && (rebased.AttackDamage != build.ATK || rebased.BaseHealth != build.Health))
         {
-            foreach (var enchant in victim.AppliedEnchantments.ToArray())
-            {
-                if (enchant.Card == null) continue;
-                IPlayable source = enchant.Creator as IPlayable ?? created;
-                Generic.AddEnchantmentBlock(game, enchant.Card, source, created,
-                    enchant[GameTag.TAG_SCRIPT_DATA_NUM_1], enchant[GameTag.TAG_SCRIPT_DATA_NUM_2]);
-            }
-            report?.Notes.Add($"step {s + 1}: {want} carries over {victim.AppliedEnchantments.Count} enchantment(s)"
-                + $" from the stand-in {victim.Card.Id}");
+            // 原位换卡是「这个实体本来就是这张牌」的写法：攻血读数按新定义落一次（被召唤过又回手的替身
+            // 身上留着旧定义的缓存，另起一张是没有这份缓存的，这里补齐）。
+            rebased.AttackDamage = build.ATK;
+            rebased.BaseHealth = build.Health;
         }
         if (zilliax != null)
         {
@@ -128,30 +131,52 @@ internal static class ReplaySubstitute
             report?.Notes.Add($"step {s + 1}: {want} is a Zilliax art frame; its module stats come from the record's board"
                 + $" ({zilliax.Attack}/{zilliax.Health}{(zilliax.Taunt ? ", taunt" : "")}), adopted onto the stand-in");
         }
-        actor.HandZone.Add(created, index);
+        var swaps = SwappedStandIns.GetOrCreateValue(game);
+        swaps.Add((s, victim.Id));
         report?.Notes.Add($"step {s + 1}: p{step.Actor} plays {want}: the replay's hand did not hold it (it was generated at random),"
-            + $" put in place of {victim.Card.Id}");
-        // 换进来的牌带着引擎默认的费用；这一下出不起时（记录里出得起，费用被重演看不见的效果降过——
-        // 发现降费那类），把费用设成现在剩的法力。带费用光环的牌（组装奇利亚斯的上发条模块按随从降费
-        // 那类，2026-12-19 的 game-2026_12_14_22_03_28-01）：直接写的费用会在光环下一次重算时被顶回去，
-        // 再补一枚永久的 SUB 修正把差值压住（CostRules.AddModifier 的标量留在实体上，随光环重算一起生效）。
-        // 设多了还是出不起、设少了之后法力对不上，都会报在那一步。
-        MakeAffordable(actor, created, want, report, s + 1);
+            + $" the stand-in {hadId} becomes it in place (its hand residence, enchantments and cost"
+            + " modifiers carry over)");
+        // 换进来的牌带着引擎默认的费用；记录里这一下实际付多少是记录两条状态的法力差（重演看不见的在手
+        // 减费那类），付不出就压到那个数——差值用一枚永久的 SUB 修正压住（CostRules.AddModifier 的标量
+        // 留在实体上，随光环重算一起生效）。记录里读不出付价（上一步或下一段状态缺着）时退回老口径：
+        // 压到现在剩的法力。设多了还是出不起、设少了之后法力对不上，都会报在那一步。
+        MakeAffordable(actor, created, want, report, s + 1, RecordedPlayCost(record, s));
         return null;
     }
 
-    // 记录说出得起的牌，引擎因为看不见的减费（补种进牌库没吃到早先的减费、发现时的减费被丢掉那类）
-    // 报出不起：把费用压到当前剩的法力，用永久的 SUB 修正压住（光环重算也顶不掉）。
-    private static void MakeAffordable(Controller actor, IPlayable card, string want, ReplayReport report, int number)
+    // 这一步若是一次手牌的打出，记录里它实际付掉的法力（之前剩的 − 之后剩的）：战吼、触发都不花法力，
+    // 这一步里花的就是打出那张的价。两边状态缺、或者法力反而变多（打出自己的分支回了法力，CFM_308 那类）
+    // 就读不出，返回 null。
+    private static int? RecordedPlayCost(ReplayRecord record, int s)
     {
-        if (card.Cost <= actor.RemainingMana) return;
+        var step = record.Steps[s];
+        if (step.Source?.Zone != "HAND" || step.Source.Card == null) return null;
+        if (step.Block != null && step.Block != "PLAY") return null;
+        int? before = step.State?.Player(step.Actor)?.ManaLeft;
+        var afterState = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+        int? after = afterState?.Player(step.Actor)?.ManaLeft;
+        if (before == null || after == null || before.Value < after.Value) return null;
+        return before.Value - after.Value;
+    }
+
+    // 记录说出得起的牌，引擎因为看不见的减费（补种进牌库没吃到早先的减费、发现时的减费被丢掉那类）
+    // 价格高了：记录读得出这一下的实付价（两条状态的法力差）就压到那个数，读不出退回老口径——压到
+    // 当前剩的法力。目标取两者里小的（剩的法力比记录的实付价还低时压不到记录的数，出得起要紧）。
+    // 都用永久的 SUB 修正压住（光环重算也顶不掉）。
+    private static void MakeAffordable(Controller actor, IPlayable card, string want, ReplayReport report, int number,
+        int? recordedCost = null)
+    {
+        int target = Math.Min(recordedCost ?? int.MaxValue, Math.Max(0, actor.RemainingMana));
+        if (card.Cost <= target) return;
         int had = card.Cost;
-        int gap = had - Math.Max(0, actor.RemainingMana);
-        card.Cost = Math.Max(0, actor.RemainingMana);
+        int gap = had - target;
+        card.Cost = target;
         CostRules.AddModifier((Playable)card, EffectOperator.SUB, gap);
         report?.Notes.Add($"step {number}: {want}'s cost set from {had} to {card.Cost}"
-            + " (the record plays it with less mana than the engine's price; the reduction came from an effect"
-            + " the replay cannot see; a permanent cost modifier holds it there)");
+            + (recordedCost.HasValue
+                ? " (the record's mana balance prices this play there"
+                : " (the record plays it with less mana than the engine's price")
+            + "; the reduction came from an effect the replay cannot see; a permanent cost modifier holds it there)");
     }
 
     // 从记录的出场数值拟合奇利亚斯的模块对：八个模块两两合成，攻血都对上、嘲讽一致的候选里，
@@ -310,6 +335,51 @@ internal static class ReplaySubstitute
             NoteOnce(report, $"pick outcome {pick}@{s}",
                 $"step {s + 1}: the record's pick {pick} is adopted by its visible outcome at p{step.Actor}'s"
                 + $" board slot {i + 1} (the answered offer was consumed by the summon)");
+        }
+    }
+
+    // 记录点名换上的替身打出去之后，身材以记录的下一段状态为准：真实对局里这张牌「在手牌里就变过」
+    // （弗洛普 BOT_434 的 3/4 那类），重演补不回那份在手加成（证据 game-2026_12_11_08_46_21-07 第 36 步：
+    // 替身泰坦打出，记录里 3/4、引擎按定义 5/7）。只认窄形状：打出的那张卡在记录下一段战场上的行恰好比
+    // 之前一段多一张（多出来的那张就是它），引擎的战场张数也一致；对不出唯一一行就不动，照旧报。
+    // 只贴攻血，exhausted 照旧（刚打出的随从该是失调，记录那行常是客户端没写标签的缺省）。
+    internal static void AdoptPlayedStandIn(Game game, ReplayRecord record, int s, ReplayReport report)
+    {
+        if (IsEngineRecord(record) || report == null) return;
+        var step = record.Steps[s];
+        var src = step.Source;
+        if (src?.Zone != "HAND" || src.Card == null) return;
+        if (!SwappedStandIns.TryGetValue(game, out var swaps)) return;
+        int standInId = 0;
+        foreach (var (swapStep, entityId) in swaps)
+            if (swapStep == s) { standInId = entityId; break; }
+        if (standInId == 0) return;
+        var next = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+        var wantBoard = next?.Player(step.Actor)?.Board;
+        var hadBoard = step.State?.Player(step.Actor)?.Board;
+        if (wantBoard == null || hadBoard == null) return;
+        string Row(MinionState minion) =>
+            $"{minion.Card}|{minion.Attack}|{minion.Health}|{minion.Taunt}|{minion.Exhausted}";
+        var had = hadBoard.Where(row => ReplayCapture.SameCard(row.Card, src.Card)).Select(Row).ToList();
+        var want = wantBoard.Where(row => ReplayCapture.SameCard(row.Card, src.Card)).ToList();
+        if (want.Count != had.Count + 1) return;
+        MinionState played = null;
+        foreach (var row in want)
+        {
+            if (had.Remove(Row(row))) continue;
+            if (played != null) return;     // 多于一张对不上：形状不窄，不动
+            played = row;
+        }
+        if (played == null) return;
+        var actor = Player(game, step.Actor);
+        if (actor.BoardZone.Count != wantBoard.Count) return;   // 召唤数目不一致：那是召唤的事，不许在这里改
+        if (game.IdEntityDic.TryGetValue(standInId, out var entity) && entity?.Zone == actor.BoardZone
+            && entity is Minion minion && (minion.AttackDamage != played.Attack || minion.Health != played.Health))
+        {
+            FitBody(minion, played.Attack, played.Health);
+            NoteOnce(report, $"stand-in body {src.Card}@{s}", $"step {s + 1}: the stand-in {src.Card} p{step.Actor} played is"
+                + $" fitted to the record's body ({played.Attack}/{played.Health}); the change happened to the card while"
+                + " it was in the record's hand and the replay cannot see it");
         }
     }
 

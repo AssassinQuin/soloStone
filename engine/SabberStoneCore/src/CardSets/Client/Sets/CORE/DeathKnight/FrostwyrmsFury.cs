@@ -13,6 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
+            card.ExcludedFromGeneration = true; // 生成排除（wiki Generate 页）：CORE_RLK_063 官方挡在所有生成之外。
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
             card.Power = new Power { PowerTask = ComplexTask.Create(
                 new DamageTask(5, EntityType.TARGET, true), ComplexTask.Freeze(EntityType.OP_MINIONS),

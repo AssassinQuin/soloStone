@@ -35,6 +35,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
  card.Implemented=true; card.ConsumesHistory=true;
+            card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（Fabled 特殊卡不生成）。
             var start=new CustomTask((g,c,s,t,k)=> {
                 var ctx=new EffectContext(g,c.Id,s.Id);
                 if(g.HistoryFacts.Query.Deaths().Any(f=>f.ControllerId==c.Id && f.DefinitionKnown && f.Definition.ReadDefinition().Id=="TIME_619t"))

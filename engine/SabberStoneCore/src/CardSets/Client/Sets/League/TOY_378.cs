@@ -30,6 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
+            card.ExcludedFromGeneration = true; // 生成排除（wiki Generate 页）：重放施放记录的自指循环卡不生成。
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) =>
             {
                 if (c[Resolving] > 0) return;

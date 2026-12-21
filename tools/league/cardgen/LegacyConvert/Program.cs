@@ -8,12 +8,12 @@ using System.Text.RegularExpressions;
 
 // 存量卡清洗·原位版（负责人 2026-12-20：「现在进行重构，在代价最小的时候」）：给 LeagueCards.cs 里
 // 旧式登记（register / registerId）的卡，在它的 Configure 方法上原位注入 [LeagueCard("ID", dbf, Version = "fp")]
-// 指纹钉（Corrected 卡取校正行），并删掉已转换的那几条登记行。不搬文件、不改命名空间、不拆成员——
+// 指纹钉（校正过的卡取基文件里刷新过的行），并删掉已转换的那几条登记行。不搬文件、不改命名空间、不拆成员——
 // 整类搬移会把跨命名空间引用网和 CORE 重印的双属性（StandardCard+LeagueCard）全部牵动，2026-12-20
 // 实测 3,932 个编译错；原位注入只动两处：方法前的属性行、LeagueCards 的对应行。
 // 处理的形态：
 //   - 字面 id + Class.Method（原有形态）；
-//   - registerId("ID", Class.Method)：取 wild-patch.json 的校正行（dbf + fp），属性带 Corrected = true；
+//   - registerId("ID", Class.Method)：取基文件里刷新过的行（dbf + fp）；卡表是唯一数据源，属性不带 Corrected（2026-12-21 双版本退役）；
 //   - const / static readonly 字符串字段作 id（如 Class.Field）；方法目标支持带命名空间前缀的
 //     Sets.FirstFlame.Configure（取最后两段作类名 + 方法名，类名按简单类名查 classIndex）；
 //   - lambda 登记（card => ...）且 id 在 wild.json 有 overlay fp 行：生成新文件
@@ -51,7 +51,6 @@ internal static class Program
         public string Method;
         public int Dbf;
         public string Version;
-        public bool Corrected;
     }
 
     private sealed class FileCard
@@ -59,7 +58,6 @@ internal static class Program
         public string Id;
         public int Dbf;
         public string Version;
-        public bool Corrected;
         public string Body;
         public string FileName;
         public string ClassName;
@@ -95,9 +93,7 @@ internal static class Program
         var wild = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "facts/league/wild.json")))
             .RootElement.GetProperty("overlay").GetProperty("cards").EnumerateArray()
             .ToDictionary(r => r.GetProperty("id").GetString()!, r => r);
-        var patch = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "facts/league/wild-patch.json")))
-            .RootElement.GetProperty("overlay").GetProperty("cards").EnumerateArray()
-            .ToDictionary(r => r.GetProperty("id").GetString()!, r => r);
+        var refreshed = LoadFingerprintRows(root);
 
         // CardSets 全部源文件解析成树；按简单类名建索引（归属报告 + 方法定位），同时收集类里的
         // const / static readonly 字符串常量与数组字段（id 与循环用）。
@@ -155,13 +151,13 @@ internal static class Program
             var loopMissing = new List<string>();
             foreach (var (entryId, _) in loopEntries)
             {
-                if (!TryOverlayRow(entryId, wild, patch, out var entryDbf, out var entryVersion, out var entryCorrected))
+                if (!TryOverlayRow(entryId, wild, refreshed, out var entryDbf, out var entryVersion))
                 {
                     loopMissing.Add(entryId);
                     continue;
                 }
                 built.Add(new FileCard {
-                    Id = entryId, Dbf = entryDbf, Version = entryVersion, Corrected = entryCorrected, Body = loopBody
+                    Id = entryId, Dbf = entryDbf, Version = entryVersion, Body = loopBody
                 });
             }
             if (built.Count != loopEntries.Count)
@@ -209,9 +205,9 @@ internal static class Program
                     kept.Add((snippet, "unrecognized registerId call; keeps its register line"));
                     continue;
                 }
-                if (!patch.TryGetValue(rid, out var prow) || !prow.TryGetProperty("fp", out var pfp))
+                if (!TryOverlayRow(rid, wild, refreshed, out var rDbf, out var rVersion))
                 {
-                    kept.Add((rid, "no corrected facts row / no fp; keeps its register line"));
+                    kept.Add((rid, "no facts row / no fp; keeps its register line"));
                     continue;
                 }
                 if (!TryResolveMethodTarget(a[1].Expression, out var rcls, out var rmethod))
@@ -221,8 +217,7 @@ internal static class Program
                 }
                 methodTargets.Add(new MethodTarget {
                     StmtSpan = stmt.FullSpan, Id = rid, Class = rcls, Method = rmethod,
-                    Dbf = prow.GetProperty("dbf").GetInt32(),
-                    Version = pfp.GetString()!, Corrected = true
+                    Dbf = rDbf, Version = rVersion
                 });
                 continue;
             }
@@ -241,7 +236,7 @@ internal static class Program
 
             if (behavior is LambdaExpressionSyntax)
             {
-                if (!TryOverlayRow(cid, wild, patch, out var lDbf, out var lVersion, out var lCorrected))
+                if (!TryOverlayRow(cid, wild, refreshed, out var lDbf, out var lVersion))
                 {
                     kept.Add((cid, "no facts row / no fp; keeps its register line"));
                     continue;
@@ -263,7 +258,7 @@ internal static class Program
                 }
                 plannedIds.Add(cid);
                 newCards.Add(new FileCard {
-                    Id = cid, Dbf = lDbf, Version = lVersion, Corrected = lCorrected, Body = lBody
+                    Id = cid, Dbf = lDbf, Version = lVersion, Body = lBody
                 });
                 removedSpans.Add(stmt.FullSpan);
                 continue;
@@ -274,14 +269,14 @@ internal static class Program
                 kept.Add((cid, "target is not Class.Method; keeps its register line"));
                 continue;
             }
-            if (!TryOverlayRow(cid, wild, patch, out var cDbf, out var cVersion, out var cCorrected))
+            if (!TryOverlayRow(cid, wild, refreshed, out var cDbf, out var cVersion))
             {
                 kept.Add((cid, "no facts row / no fp; keeps its register line"));
                 continue;
             }
             methodTargets.Add(new MethodTarget {
                 StmtSpan = stmt.FullSpan, Id = cid, Class = cls, Method = method,
-                Dbf = cDbf, Version = cVersion, Corrected = cCorrected
+                Dbf = cDbf, Version = cVersion
             });
         }
 
@@ -314,7 +309,6 @@ internal static class Program
             var attrName = ns == "SabberStoneCore.CardSets.Client.Sets.League"
                 ? "LeagueCard"
                 : "SabberStoneCore.CardSets.Client.Sets.League.LeagueCard";
-            var corrected = t.Corrected ? ", Corrected = true" : "";
             lineInserts.TryAdd(path, new SortedDictionary<int, List<string>>());
             var inserts = lineInserts[path];
             if (claimed.Add((path, methodLine)))
@@ -322,7 +316,7 @@ internal static class Program
                 var indent = IndentOf(text, mnode.SpanStart);
                 inserts.TryAdd(methodLine, new List<string>());
                 inserts[methodLine].Add(indent + $"// 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 {t.Version}）。");
-                inserts[methodLine].Add(indent + $"[{attrName}(\"{t.Id}\", {t.Dbf}, Version = \"{t.Version}\"{corrected})]");
+                inserts[methodLine].Add(indent + $"[{attrName}(\"{t.Id}\", {t.Dbf}, Version = \"{t.Version}\")]");
                 converted.Add($"{t.Id} <- {Path.GetFileName(path)}:{t.Class}.{t.Method}");
             }
             else
@@ -333,7 +327,7 @@ internal static class Program
                 var wrapper = $"        internal static void {wname}(Card card) => {t.Method}(card);";
                 inserts.TryAdd(methodEndLine + 1, new List<string>());
                 inserts[methodEndLine + 1].Add($"        // {t.Id} 与上一张卡共用行为：转发包装，指纹钉 {t.Version}。");
-                inserts[methodEndLine + 1].Add($"        [{attrName}(\"{t.Id}\", {t.Dbf}, Version = \"{t.Version}\"{corrected})]");
+                inserts[methodEndLine + 1].Add($"        [{attrName}(\"{t.Id}\", {t.Dbf}, Version = \"{t.Version}\")]");
                 inserts[methodEndLine + 1].Add(wrapper);
                 converted.Add($"{t.Id} <- {Path.GetFileName(path)}:{t.Class}.{t.Method} (wrapper {wname})");
             }
@@ -480,22 +474,37 @@ internal static class Program
         return false;
     }
 
-    // wild overlay 的 fp/dbf 行；wild-patch 有校正行时取校正行的 fp 并标 Corrected。
+    // 卡表行的 fp/dbf：wild.json 的行，或基文件里刷新过的行（带 fp；2026-12-21 单一数据源，两者不相交）。
     private static bool TryOverlayRow(string id, Dictionary<string, JsonElement> wild,
-        Dictionary<string, JsonElement> patch, out int dbf, out string version, out bool corrected)
+        Dictionary<string, JsonElement> refreshed, out int dbf, out string version)
     {
         dbf = 0;
         version = null;
-        corrected = false;
-        if (!wild.TryGetValue(id, out var row) || !row.TryGetProperty("fp", out var fpEl)) return false;
+        if (!wild.TryGetValue(id, out var row) || !row.TryGetProperty("fp", out var fpEl))
+        {
+            if (!refreshed.TryGetValue(id, out row) || !row.TryGetProperty("fp", out fpEl)) return false;
+        }
         dbf = row.GetProperty("dbf").GetInt32();
         version = fpEl.GetString()!;
-        if (patch.TryGetValue(id, out var prow) && prow.TryGetProperty("fp", out var pfp))
-        {
-            version = pfp.GetString()!;
-            corrected = true;
-        }
         return true;
+    }
+
+    // 基文件里带 fp 的行（overlay 段与主体段都算；工具只需要 id → 行）。
+    private static Dictionary<string, JsonElement> LoadFingerprintRows(string root)
+    {
+        var path = Path.Combine(root, "facts/violet-hold-2026-09.json");
+        if (!File.Exists(path)) return new Dictionary<string, JsonElement>();
+        var doc = JsonDocument.Parse(File.ReadAllText(path));
+        var rows = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        void Collect(JsonElement.ArrayEnumerator array)
+        {
+            foreach (var row in array)
+                if (row.TryGetProperty("fp", out _))
+                    rows[row.GetProperty("id").GetString()!] = row;
+        }
+        Collect(doc.RootElement.GetProperty("overlay").GetProperty("cards").EnumerateArray());
+        Collect(doc.RootElement.GetProperty("cards").EnumerateArray());
+        return rows;
     }
 
     // 方法目标表达式：最后一段是方法名，倒数第二段是类简单名（Sets.FirstFlame.Configure -> FirstFlame.Configure）。
@@ -717,7 +726,6 @@ internal static class Program
 
     private static string BuildCardFile(FileCard fc)
     {
-        var corrected = fc.Corrected ? ", Corrected = true" : "";
         var version = fc.Version == null ? "" : $", Version = \"{fc.Version}\"";
         var note = fc.Version == null ? "基础定义卡（无卡表行、无指纹）" : $"行为原样，指纹钉 {fc.Version}";
         var bodyLines = fc.Body.Replace("\r\n", "\n").Split('\n')
@@ -729,7 +737,7 @@ internal static class Program
         sb.Append($"    /// {fc.Id}（dbf {fc.Dbf}）：从旧式 lambda 登记转标准单卡文件（{note}）。\n");
         sb.Append("    /// </summary>\n");
         sb.Append($"    internal static class {fc.ClassName}\n    {{\n");
-        sb.Append($"        [LeagueCard(\"{fc.Id}\", {fc.Dbf}{version}{corrected})]\n");
+        sb.Append($"        [LeagueCard(\"{fc.Id}\", {fc.Dbf}{version})]\n");
         sb.Append("        internal static void Configure(Card card)\n        {\n");
         foreach (var line in bodyLines) sb.Append(line + "\n");
         sb.Append("        }\n    }\n}\n");
@@ -784,9 +792,7 @@ internal static class Program
         var wild = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "facts/league/wild.json")))
             .RootElement.GetProperty("overlay").GetProperty("cards").EnumerateArray()
             .ToDictionary(r => r.GetProperty("id").GetString()!, r => r);
-        var patch = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "facts/league/wild-patch.json")))
-            .RootElement.GetProperty("overlay").GetProperty("cards").EnumerateArray()
-            .ToDictionary(r => r.GetProperty("id").GetString()!, r => r);
+        var refreshed = LoadFingerprintRows(root);
 
         var files = Directory.EnumerateFiles(setsDir, "*.cs", SearchOption.AllDirectories).OrderBy(p => p)
             .ToDictionary(p => p, p => File.ReadAllText(p));
@@ -826,7 +832,7 @@ internal static class Program
                 kept.Add((stmt.ToString(), "unrecognized register call"));
                 continue;
             }
-            if (wild.ContainsKey(cid) || patch.ContainsKey(cid))
+            if (wild.ContainsKey(cid) || refreshed.ContainsKey(cid))
             {
                 kept.Add((cid, "has a card-table row; run the default conversion instead"));
                 continue;

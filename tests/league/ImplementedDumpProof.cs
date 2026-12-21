@@ -20,11 +20,11 @@ internal static class ImplementedDumpProof
         Console.WriteLine($"implemented-dump: {cards.Length} cards in the engine table, {cards.Count(card => card.Implemented)} implemented");
 
         // League 注册卡全 Implemented：登记发生在行为文件里（[LeagueCard].Apply），登记即已实现——
-        // 从这个事实推导断言，不硬编张数。口径照 league-versions：校正卡读校正后的定义。
+        // 从这个事实推导断言，不硬编张数。口径照 league-versions：每张卡只有一份定义，读注册表那张。
         Proof.Check(EffectModules.LeagueVersions.Count > 0,
             "the league card registry is built: " + EffectModules.LeagueVersions.Count + " card files registered");
         var notImplemented = EffectModules.LeagueVersions
-            .Select(entry => LeagueFacts.TryGetCorrected(entry.Id, out Card corrected) ? corrected : Cards.FromId(entry.Id))
+            .Select(entry => Cards.FromId(entry.Id))
             .Where(card => !card.Implemented)
             .Select(card => card.Id).Distinct().ToList();
         Proof.Check(notImplemented.Count == 0,
@@ -35,7 +35,7 @@ internal static class ImplementedDumpProof
         int implemented = cards.Count(card => card.Implemented);
         int league = EffectModules.LeagueVersions
             .Select(entry => entry.Id).Distinct()
-            .Count(id => (LeagueFacts.TryGetCorrected(id, out Card corrected) ? corrected : Cards.FromId(id)).Implemented);
+            .Count(id => Cards.FromId(id).Implemented);
         Proof.Check(implemented > league,
             $"the dump holds {implemented} implemented cards, no more than the league registry's {league}");
 

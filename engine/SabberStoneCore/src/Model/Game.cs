@@ -208,7 +208,7 @@ namespace SabberStoneCore.Model
 		/// <value><see cref="FormatType"/></value>
 		public FormatType FormatType => _gameConfig.FormatType;
 
-		/// <summary>这局是不是狂野联赛对局：是的话，校正卡用现在的数值（见 <see cref="Loader.LeagueFacts"/>）。</summary>
+		/// <summary>这局是不是狂野联赛对局：是的话，随机池走联赛清单（定义本身没有第二个版本，见 <see cref="Loader.LeagueFacts"/>）。</summary>
 		public bool WildLeague => _gameConfig.WildLeague;
 
 		///// <summary>Gets a value indicating whether this <see cref="Game"/> is intended to split.
@@ -309,7 +309,7 @@ namespace SabberStoneCore.Model
 				[GameTag.CARDTYPE] = (int)CardType.GAME
 			})
 		{
-			// 狂野联赛的池和校正卡都只对狂野对局有意义，别的格式配这个开关多半是配错了。
+			// 狂野联赛的池只对狂野对局有意义，别的格式配这个开关多半是配错了。
 			if (gameConfig.WildLeague && gameConfig.FormatType != FormatType.FT_WILD)
 				throw new ArgumentException("A Wild league game must be FT_WILD.", nameof(gameConfig));
 			Seed = gameConfig.RandomSeed ?? CreateSeed();

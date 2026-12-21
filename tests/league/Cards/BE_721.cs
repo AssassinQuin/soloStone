@@ -4,10 +4,11 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Loader;
 using SabberStoneCore.Model;
 
-// 亚基巨怪（BE_721，dbf 130115，引擎文件 Sets/League/BE_721.cs，卡表校正行 wild-patch fp 1ea4c8005581）：
+// 亚基巨怪（BE_721，dbf 130115，行为在引擎文件 Sets/League/BE_721.cs，登记在 BE/BECards.cs 的 register 行）：
 // 8 费 4/5 的野兽，连击牌每用一张本回合减 2 费，战吼抽两张。
 // 补丁 37.0.2 把战吼从抽 1 改成抽 2（wiki Aqir Goliath 页读过；2026-12-18 重演对账 game-2026_12_12_10_50_39-08
-// 第 25 步：引擎抽 1、记录抽 2），从 BE/AqirGoliath.cs 的旧登记转标准单卡文件，挂 Corrected。
+// 第 25 步：引擎抽 1、记录抽 2）。卡表是唯一数据源，行为配在注册表那一张上（2026-12-21 双版本退役）；
+// 这张卡的标准模块登记留在 BECards（StandardSets.Record 在那一侧），所以不挂 [LeagueCard]。
 // 一组断言：登记一次、卡表数值、连击减费、战吼抽两张、冒烟。
 internal static class BE_721Proof
 {
@@ -17,14 +18,15 @@ internal static class BE_721Proof
     [GroupProof("card-BE_721")]
     internal static void Run()
     {
-        // 先触发引擎加载：Bind 和 ApplyLeague 都在 Cards 的静态构造里，没触载之前 Corrected/LeagueVersions 是空的。
+        // 先触发引擎加载：ApplyLeague 在 Cards 的静态构造里，没触载之前登记表是空的。
         Check(Cards.FromId(Id) != null, "the base card is in the registry");
-        // 校正卡的行为配在联赛的校正副本上（WildLeague 对局用的就是它，重演器也开 WildLeague），
-        // 注册表那张原卡不再带行为——不兼容旧读法。
-        Check(LeagueFacts.TryGetCorrected(Id, out var corrected) && corrected.Implemented,
-            "BE_721 has a behaviour on the league's corrected copy (patch 37.0.2 draws two)");
-        Check(EffectModules.LeagueVersions.Count(entry => entry.Id == Id) == 1, "BE_721 is registered exactly once");
-        Numbers(corrected);
+        var card = Cards.FromId(Id);
+        // 行为配在注册表那张上：每一局（联赛与否）都是这一个定义。
+        Check(card.Implemented && card.Power?.Aura != null,
+            "BE_721 has its behaviour on the one definition it has (patch 37.0.2 draws two)");
+        Check(EffectModules.ByDbfId.TryGetValue(130115, out var module) && module == Id,
+            "BE_721 is registered exactly once, by dbfId from the BE set module");
+        Numbers(card);
         BattlecryDrawsTwo();
         Smoke();
     }
@@ -34,7 +36,7 @@ internal static class BE_721Proof
         Check(card.Type == CardType.MINION && card.Cost == 8
             && card[GameTag.ATK] == 4 && card[GameTag.HEALTH] == 5
             && card.Class == CardClass.ROGUE && card.Rarity == Rarity.RARE,
-            $"Aqir Goliath is a corrected 8 mana 4/5 Rogue rare beast: {card.Cost} mana, {card[GameTag.ATK]}/{card[GameTag.HEALTH]}");
+            $"Aqir Goliath is an 8 mana 4/5 Rogue rare beast: {card.Cost} mana, {card[GameTag.ATK]}/{card[GameTag.HEALTH]}");
         Check(card.Power?.Aura != null, "the combo discount is an AdaptiveCostEffect aura on the card");
     }
 

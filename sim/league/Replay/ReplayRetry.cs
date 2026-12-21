@@ -180,6 +180,7 @@ internal static class ReplayRetry
             var diffs = CompareState(clone, record.Steps[s].State, record.LocalPlayer, null, !IsEngineRecord(record));
             var countShort = new Dictionary<int, int>();
             var recorded = new Dictionary<(int Player, int Slot), string>();
+            var mana = new List<string>();
             bool shaped = true;
             foreach (string diff in diffs)
             {
@@ -195,6 +196,13 @@ internal static class ReplayRetry
                     if (!shaped) declined ??= "the engine's board has extra minions the record does not have: " + diff;
                     continue;
                 }
+                // 法力行不挡强制召唤：对手的付价常是重演看不见的效果给的（含蓄价格那一族），召唤格的采纳
+                // 不该被它挡住（game-2026_12_10_09_03_57-07 第 28 步：肮脏老鼠的战吼召唤，法力行和召唤格
+                // 一起来）。收下的法力行在采纳之后单独记一笔，照旧算账。
+                // 只放宽日志记录：引擎自己写的记录里付价是确定的，法力行跟着召唤格一起来只能是真差异——
+                // 放过它，「少一步」的坏记录（league-replay 删一步）会被这边把记录点名的随从强召出来、
+                // 法力差推迟一步才报（2026-12-21 的三红之一）：引擎记录的法力行照旧大声报。
+                if (IsManaRow(diff) && !IsEngineRecord(record)) { mana.Add(diff); continue; }
                 if (Reconcilable(diff)) continue;
                 var m = Regex.Match(diff, @"^p([12])\.board\[(\d+)\]\.([a-z_]+) engine (.*) vs record (.*)$");
                 if (!m.Success)
@@ -274,7 +282,7 @@ internal static class ReplayRetry
             if (!shaped) continue;
             SettleCounts(clone, record, s, null);   // 召唤吃掉的牌库张数照记录凑上（TOY_518 的 deck −2）
             var after = new Snapshot { StepIndex = s, Game = clone.CloneExact() };
-            if (!ReplayOneOnClone(clone, record, s, walked)) { declined ??= "after the forced swap the re-executed step still diverged"; continue; }
+            if (!ReplayOneAllowingMana(clone, record, s, walked, mana)) { declined ??= "after the forced swap the re-executed step still diverged"; continue; }
             snapshots.RemoveAll(snap => snap.StepIndex >= s - 1);
             snapshots.Add(new Snapshot { StepIndex = s - 1, Game = snapshot.Game.CloneExact() });
             snapshots.Add(after);
@@ -282,6 +290,10 @@ internal static class ReplayRetry
             report.Retries.Add($"step {s + 1}: random summon(s) forced to the record's candidate(s)"
                 + $" ({string.Join(", ", recorded.Values.Distinct())})"
                 + (alt > 0 ? $"; a choice the record has no answer for was answered with option {alt + 1}" : ""));
+            if (mana.Count != 0)
+                NoteOnce(report, $"forced mana {s}", $"step {s + 1}: the mana row(s) ({string.Join("; ", mana)}) stay as"
+                    + " the engine has them (the price came from an effect the replay cannot see); the random"
+                    + " summon(s) were still forced to the record's candidate(s)");
             if (onDecision != null) foreach (var decision in walked) onDecision(decision);
             return clone;
         }
@@ -311,6 +323,20 @@ internal static class ReplayRetry
         // 发的时候原局早已不在决定点上了，观察必须取收下那一刻的局面。
         Action<ReplayDecision> collect = sample == null ? null : point => sample.Add(point with { Game = clone.CloneExact() });
         return diffs.Count == 0 && ExecuteStep(clone, record, s, null, collect, altAnswer) == null;
+    }
+
+    // 同上，但状态差允许法力行留下（收进 mana）：强制召唤之后对手的付价对不上时，召唤格的采纳照样生效
+    // （TryForcedSummon；法力是重演看不见的付价那一族，张数行本来就在容忍名单里）。只放宽日志记录：引擎
+    // 自己写的记录里法力是真差异，不许收（同 TryForcedSummon 的门槛）。
+    private static bool ReplayOneAllowingMana(Game clone, ReplayRecord record, int s, List<ReplayDecision> sample, List<string> mana)
+    {
+        clone = CompareBefore(clone, record, s, null, out var diffs) ?? clone;
+        Action<ReplayDecision> collect = sample == null ? null : point => sample.Add(point with { Game = clone.CloneExact() });
+        bool log = !IsEngineRecord(record);
+        foreach (string diff in diffs)
+            if (!Reconcilable(diff) && !(IsManaRow(diff) && log)) return false;
+        mana.AddRange(diffs.Where(diff => IsManaRow(diff) && log));
+        return ExecuteStep(clone, record, s, null, collect) == null;
     }
 
     // 这一步的选择点名的牌是从牌库里挑走的：选项取自牌库内容，而记录里没有牌表；pick 证明那张卡本来就在

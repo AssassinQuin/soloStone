@@ -22,6 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             Mark(card);
+            card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（Counterfeit 挑选特殊卡不生成）。
             card.Entourage = new[] { "JAIL_504t", "JAIL_504t2", "JAIL_504t3", "JAIL_504t3p" };
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/JAIL_504/v1",
                 new DiscoverThenContinueTask("JAIL_504t", "JAIL_504t2", "JAIL_504t3"),

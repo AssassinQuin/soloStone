@@ -14,6 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
  card.Implemented = true;
+            card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（构筑变形特殊卡不生成）。
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
                 while (g.State == State.RUNNING && c.Hero.Health > 0 && c.Opponent.Hero.Health > 0 && !c.HandZone.IsFull && !c.DeckZone.IsEmpty)
                     Generic.Draw(c);

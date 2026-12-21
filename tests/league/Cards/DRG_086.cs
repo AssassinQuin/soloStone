@@ -17,7 +17,7 @@ internal static class DRG_086Proof
     internal static void Run()
     {
         Check(Cards.FromId(Id).Implemented && Cards.FromId(Id).Power?.DeathrattleTask != null, "Chromatic Egg has a behaviour: a Deathrattle");
-        Check(EffectModules.HasLeagueId("DRG_086e"), "the egg enchantment is registered (the corrected card carries it)");
+        Check(EffectModules.ByDbfId.ContainsKey(59721), "the egg enchantment is registered (its own card file carries it)");
         Numbers();
         SecretDiscoverThenHatch();
         Smoke();

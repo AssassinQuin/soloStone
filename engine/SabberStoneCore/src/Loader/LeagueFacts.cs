@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using SabberStoneCore.Enums;
@@ -9,28 +10,26 @@ namespace SabberStoneCore.Loader
 {
     /// <summary>
     /// 狂野联赛的卡，在自带的卡牌文件之后读入。定义来自 HearthstoneJSON 卡表（facts/league/source/），由 tools/gen_league_facts.py 生成
-    /// （见 facts/league/README.md）：wild.json 是自带文件里没有的卡，wild-patch.json 是印出来数值不一样的卡。
-    /// 自带文件保持冻结：新卡和别的卡一样进注册表；校正卡保留原来的 ID、写好的行为和卡表不带的标签，
-    /// 只在开了 WildLeague 的对局里存在。
+    /// （见 facts/league/README.md）：卡表（狂野）是唯一数据源，引擎里每张卡只有一份定义——自带文件里没有的卡进 wild.json；
+    /// 自带文件里与卡表不一致的行，由同一管线的基文件刷新步骤（gen_league_facts.py --refresh-base）直接写成卡表值，
+    /// 不再有第二份校正定义（2026-12-21 负责人拍板：双版本机制退役，运行时校正克隆、Corrected 标记都删了）。
+    /// 自带文件保持「不改手」：行由工具重生成，刷新过的行带 fp（卡表版本指纹，CardLoader.Build 记进 FactsVersion）。
     /// </summary>
     internal static class LeagueFacts
     {
         internal const string Meta = "league-wild";
         internal static readonly CardFacts.Document Cards = Read("wild.json");
-        internal static readonly CardFacts.Document Patch = Read("wild-patch.json");
 
         // 后补进注册表的联赛卡 id：直接由 wild.json 行派生（AddTo 逐行登记的正是同一批 id），静态初始化即完整，
-        // 没有「CardLoader 先跑」的时序耦合。AllRowIds 是 wild+patch 全部行，给「有没有一行」的问询用。
+        // 没有「CardLoader 先跑」的时序耦合。
         private static readonly HashSet<string> WildRowIds = new HashSet<string>(
             Cards.Overlay.Cards.Select(c => c.CardId), StringComparer.Ordinal);
-        private static readonly HashSet<string> AllRowIds = new HashSet<string>(
-            Cards.Overlay.Cards.Concat(Patch.Overlay.Cards).Select(c => c.CardId), StringComparer.Ordinal);
 
         /// <summary>这张卡是联赛后补进注册表的（wild.json 行）：老式随机池不收（口径见 Cards.InLegacyRandomPools）。</summary>
         internal static bool IsLeagueAdded(string cardId) => WildRowIds.Contains(cardId);
 
-        /// <summary>这张卡在联赛的卡表文件里有一行（新卡 wild.json 或校正行 wild-patch.json）。</summary>
-        internal static bool HasCardTableRow(string cardId) => AllRowIds.Contains(cardId);
+        /// <summary>这张卡在联赛的卡表文件里有一行（wild.json 行；基文件里刷新过的行由行的 fp 记账，不在这里）。</summary>
+        internal static bool HasCardTableRow(string cardId) => WildRowIds.Contains(cardId);
 
         private static CardFacts.Document Read(string file)
         {
@@ -66,54 +65,42 @@ namespace SabberStoneCore.Loader
             return result;
         }
 
-        private static readonly Dictionary<string, Card> Corrected = new Dictionary<string, Card>(StringComparer.Ordinal);
-
         /// <summary>
-        /// 给每张校正卡建一份校正版，在自带的卡都有了行为之后调用。校正版从不进注册表，只能经 <see cref="Resolve"/> 拿到。
+        /// 卡表（狂野）在引擎里的全部行：wild.json 的联赛新卡行，加上基文件里刷新过的行（带的 fp，
+        /// 主体段与叠加段都算；叠加段的行本身就是 Definition，主体段的行包一层）。数据一致断言（league-facts）
+        /// 和静态扫描（provenance、league-discover-event）共用；基文件里没有 fp 的行不经这里——它们与卡表的
+        /// 一致性由生成器的差异报告管（tools/gen_league_facts.py）。
         /// </summary>
-        internal static void Bind(IReadOnlyDictionary<string, Card> cards)
+        internal static List<ClientOverlay.Definition> CardTableRows()
         {
-            foreach (ClientOverlay.Definition patch in Patch.Overlay.Cards)
+            var rows = new List<ClientOverlay.Definition>(Cards.Overlay.Cards.Length + 64);
+            rows.AddRange(Cards.Overlay.Cards);
+            foreach (CardFacts.Entity entity in CardFacts.Embedded.Cards)
+                if (entity.Version != null)
+                    rows.Add(RowFrom(entity));
+            foreach (ClientOverlay.Definition definition in CardFacts.Embedded.Overlay.Cards)
+                if (definition.Version != null)
+                    rows.Add(definition);
+            return rows;
+        }
+
+        // 基文件主体段的行没有 Definition 外衣：名字和文本是实体标签里的 CARDNAME/CARDTEXT，数值标签装回
+        // 叠加段行的 "标签号 → 值" 字典（CardFacts.Read 对叠加段行的同一形状）。
+        private static ClientOverlay.Definition RowFrom(CardFacts.Entity entity)
+        {
+            var row = new ClientOverlay.Definition {
+                CardId = entity.Id, DbfId = entity.AssetId, Entity = entity, Version = entity.Version,
+                Tags = new Dictionary<string, int>(), ReferencedTags = new Dictionary<string, int>()
+            };
+            foreach (Tag tag in entity.Tags)
             {
-                if (!cards.TryGetValue(patch.CardId, out var shipped) || Corrected.ContainsKey(patch.CardId))
-                    throw new InvalidDataException("Invalid league patch: " + patch.CardId);
-                Corrected.Add(patch.CardId, Correct(shipped, patch));
+                if (tag.GameTag == GameTag.CARDNAME) { row.Name = (string)tag.TagValue; continue; }
+                if (tag.GameTag == GameTag.CARDTEXT) { row.Text = (string)tag.TagValue; continue; }
+                row.Tags[((int)tag.GameTag).ToString(CultureInfo.InvariantCulture)] = (int)tag.TagValue;
             }
-        }
-
-        /// <summary>按卡牌 ID 取校正版。联赛池给校正卡记账时用，那时还没有对局。</summary>
-        internal static bool TryGetCorrected(string id, out Card card) => Corrected.TryGetValue(id, out card);
-
-        /// <summary>一局对局的规则该给 <paramref name="card"/> 用的定义：狂野联赛对局用校正版，其余对局原样返回。</summary>
-        internal static Card Resolve(Game game, Card card)
-        {
-            if (game != null && game.WildLeague && card != null && Corrected.TryGetValue(card.Id, out var corrected))
-                return corrected;
-            return card;
-        }
-
-        // 印出来的数值用卡表的；行为、出牌条件和卡表不带的标签用原卡的。所属扩展包也用原卡的：
-        // 卡表把其中四张归在引擎没有的扩展包里，另一张归得和自带文件不一样。
-        private static Card Correct(Card shipped, ClientOverlay.Definition patch)
-        {
-            if (shipped.AssetId != patch.DbfId)
-                throw new InvalidDataException("League patch changes card identity: " + patch.CardId);
-            // 整数标签合成一份：原卡的打底下，卡表带的覆盖上去。名字和文本是字符串，单独加在后面。
-            var tags = new Dictionary<GameTag, int>(shipped.Tags);
-            foreach (Tag tag in patch.Entity.Tags)
-                if (tag.GameTag != GameTag.CARDNAME && tag.GameTag != GameTag.CARDTEXT && tag.GameTag != GameTag.CARD_SET)
-                    tags[tag.GameTag] = (int)tag.TagValue;
-            var printed = tags.OrderBy(pair => pair.Key).Select(pair => new Tag(pair.Key, (TagValue)pair.Value)).ToList();
-            printed.Add(new Tag(GameTag.CARDNAME, patch.Name));
-            printed.Add(new Tag(GameTag.CARDTEXT, patch.Text));
-            var card = CardLoader.Build(new CardFacts.Entity {
-                Id = shipped.Id, AssetId = shipped.AssetId, Tags = printed.ToArray(),
-                ReferencedTags = patch.Entity.ReferencedTags ?? Array.Empty<Tag>()
-            }, overlay: true);
-            card.UseBehaviourFrom(shipped);
-            card.Implemented = shipped.Implemented;      // 复制行为会把它标成已实现，这里以原卡的结论为准
-            card.FactsVersion = patch.Version;           // 校正版是卡表这一版，指纹取校正行的
-            return card;
+            foreach (Tag tag in entity.ReferencedTags ?? Array.Empty<Tag>())
+                row.ReferencedTags[((int)tag.GameTag).ToString(CultureInfo.InvariantCulture)] = (int)tag.TagValue;
+            return row;
         }
     }
 }

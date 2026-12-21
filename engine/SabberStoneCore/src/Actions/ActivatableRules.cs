@@ -12,7 +12,7 @@ namespace SabberStoneCore.Actions
     /// </summary>
     public static class ActivatableRules
     {
-        // 实体的 Card 是登记实例的同 ID 克隆（Entity.FromCard 过 MatchDefinitions.Resolve，联赛的校正卡、
+        // 实体的 Card 是登记实例的同 ID 克隆（Entity.FromCard 过 MatchDefinitions.Resolve，经典格式的经典版卡、
         // 经典模式的作用域卡都换实例），按引用收不住：声明表按卡牌 ID 存（Declare 在装载时给的是登记实例）。
         private static readonly HashSet<string> Declared = new HashSet<string>();
 

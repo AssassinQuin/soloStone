@@ -13,6 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
  card.Implemented=true;
+            card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（Start of Game 变形牌库的特殊卡不生成）。
             card.Power=new Power();
             StartOfGameRules.Declare(card,s=>{
                 var c=s.Controller; var g=c.Game;

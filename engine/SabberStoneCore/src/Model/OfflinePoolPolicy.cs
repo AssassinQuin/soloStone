@@ -171,8 +171,6 @@ namespace SabberStoneCore.Model
             public IReadOnlyList<string> Races { get; }
             public IReadOnlyList<string> DependencyIds { get; }
             public IReadOnlyDictionary<int, int> Tags { get; }
-            // 联赛清单专用的成员才带：成员的数值来自哪张卡，池就发哪张卡（校正卡的校正版不在注册表里）。其余成员为 null，查注册表。
-            [field: NonSerialized] internal Card PoolCard { get; }
             // 从引擎卡表里的一张卡建成员。上面那个构造把范围和扩展包写死成经典模式，这里由调用方给。
             internal Member(Card card, string scope)
             {
@@ -194,14 +192,6 @@ namespace SabberStoneCore.Model
                 Races = Array.AsReadOnly(card.Races.Select(r => r.ToString()).ToArray());
                 Tags = new ReadOnlyDictionary<int, int>(card.Tags.ToDictionary(pair => (int)pair.Key, pair => pair.Value));
                 DependencyIds = Array.Empty<string>();
-            }
-            // 已安装清单里的校正卡：范围、扩展包和登记信息照抄钉住的那一行，数值取校正版，池发校正版。
-            internal Member(Card corrected, Member pinned) : this(corrected, pinned.Scope)
-            {
-                // 职业、种族和学派是导出数据说了算的，校正只改印出来的数值，所以这三样也照抄。
-                Set = pinned.Set; ProofKey = pinned.ProofKey; RegistrationKind = pinned.RegistrationKind;
-                SpellSchool = pinned.SpellSchool; Classes = pinned.Classes; Races = pinned.Races;
-                DependencyIds = pinned.DependencyIds; PoolCard = corrected;
             }
             private static readonly string[] Schools = { "NONE", "ARCANE", "FIRE", "FROST", "NATURE", "HOLY", "SHADOW", "FEL" };
             internal Member(Card card)

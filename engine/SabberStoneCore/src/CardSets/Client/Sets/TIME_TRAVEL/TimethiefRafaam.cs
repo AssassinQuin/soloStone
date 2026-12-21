@@ -30,6 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
  card.Implemented=true; card.ConsumesHistory=true;
+            card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（Fabled+ 牌库变形特殊卡不生成）。
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1,Progress);
             PoweredUp.Register(card,Ready);
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,k)=> { if(Remaining((IPlayable)s)==0) c.Opponent.Hero.Destroy(); }) };

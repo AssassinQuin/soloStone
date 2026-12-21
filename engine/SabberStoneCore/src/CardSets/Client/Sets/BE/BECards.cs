@@ -16,8 +16,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
             register(132344, "BE_013t2", CthunAbilities.Configure);
             register(132343, "BE_013t3", CthunAbilities.Configure);
             register(132342, "BE_013t4", CthunAbilities.Configure);
-            // 无面狂热者（BE_013t5）2026-12-21 转标准单卡文件 Sets/League/BE_013t5.cs（基文件的血 3 旧行钉回 2，
-            // 记录真相见那份文件的注）：一张卡一份登记，这里的 register 行撤掉，由 [LeagueCard] 反射登记。
+            // 无面狂热者（BE_013t5）2026-12-21 转标准单卡文件 Sets/League/BE_013t5.cs（基文件的血 3 旧行由基文件
+            // 刷新钉回 2，记录真相见那份文件的注）：一张卡一份登记，这里的 register 行撤掉，由 [LeagueCard] 反射登记。
             register(132340, "BE_013t2e1", CthunAbilities.ConfigureDomain);
             register(AstralMediator.DbfId, "BE_256", AstralMediator.Configure);
             register(134921, "BE_996e", FrontlineIronborn.ConfigureBuff);
@@ -76,9 +76,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
             register(Eyemaul.DbfId, "BE_349", Eyemaul.Configure);
             register(AgentofNZoth.DbfId, "BE_541", AgentofNZoth.Configure);
             register(TerroroftheWastes.DbfId, "BE_564", TerroroftheWastes.Configure);
-            // 亚基巨怪（BE_721）2026-12-18 转标准单卡文件 Sets/League/BE_721.cs（补丁 37.0.2 抽 2）。池目录把它
-            // 钉成 standard-module 登记（StandardSets.Record 在本模块做），所以基础版的 register 留在这里、行为
-            // 指向新文件；联赛的校正副本由 [LeagueCard] 的 Corrected=true 配（两边都是抽 2，不做旧兼容）。
+            // 亚基巨怪（BE_721）2026-12-18 行为转到单卡文件 Sets/League/BE_721.cs（补丁 37.0.2 抽 2）。池目录把它
+            // 钉成 standard-module 登记（StandardSets.Record 在本模块做），所以 register 留在这里、行为指向那个文件；
+            // 卡表是唯一数据源，行为配在注册表这一张上（2026-12-21 双版本退役，校正副本和 [LeagueCard] 的
+            // Corrected 渠道都没了）。
             register(Sets.League.AqirGoliath.DbfId, "BE_721", Sets.League.AqirGoliath.Configure);
             register(WanderingSeeker.DbfId, "BE_723", WanderingSeeker.Configure);
             register(TitanicThrasher.DbfId, "BE_733", TitanicThrasher.Configure);

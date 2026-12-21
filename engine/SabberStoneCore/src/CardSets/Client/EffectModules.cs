@@ -12,14 +12,8 @@ namespace SabberStoneCore.CardSets.Client
         private static readonly IReadOnlyDictionary<int, string> Registry = new ReadOnlyDictionary<int, string>(Modules);
         public static IReadOnlyDictionary<int, string> ByDbfId { get { _ = Cards.Count; return Registry; } }
 
-        // 联赛行为登记过的校正卡 id（RegisterId 记账，Loader.CardContainer 在 LeagueFacts.Bind 之后登记）。
-        private static readonly List<string> LeagueIds = new List<string>();
-        private static readonly IReadOnlyCollection<string> LeagueIdRegistry = new ReadOnlyCollection<string>(LeagueIds);
-        public static IReadOnlyCollection<string> LeagueByCardId { get { _ = Cards.Count; return LeagueIdRegistry; } }
-
-        // 登记还在进行时也能问（上面两个属性会先等注册表建完，而登记时注册表正在建）。
+        // 登记还在进行时也能问（上面的属性会先等注册表建完，而登记时注册表正在建）。
         internal static bool HasModule(int dbfId) => Modules.ContainsKey(dbfId);
-        internal static bool HasLeagueId(string id) => LeagueIds.Contains(id);
 
         // 单卡文件（[LeagueCard]）登记过的卡：卡牌 ID 和写成时对照的版本指纹（基础定义卡没有卡表行，Version 是 null）。league-versions 这个 proof 拿它和卡当前的版本比。
         internal static readonly List<(string Id, string Version)> LeagueVersions = new List<(string, string)>();
@@ -71,8 +65,8 @@ namespace SabberStoneCore.CardSets.Client
         }
 
         /// <summary>
-        /// 联赛卡的行为登记，在 <c>LeagueFacts.Bind</c> 之后调用（Loader.CardContainer）：那时校正版才存在。
-        /// 校正卡的行为走 <c>RegisterId</c>（拿校正版配，新 Power 动不到注册表那张），联赛自己的新卡和代币走 <c>Register</c>。
+        /// 联赛卡的行为登记，在自带定义都装好之后调用（Loader.CardContainer）：卡表是唯一数据源，每张卡只有
+        /// 一份定义，行为一律配在注册表那张上（2026-12-21 双版本退役，RegisterId/校正版已删）。
         /// </summary>
         internal static void ApplyLeague(Dictionary<string, Card> cards)
         {
@@ -81,14 +75,7 @@ namespace SabberStoneCore.CardSets.Client
                 RegisterModule(cards, dbfId, id, configure);
                 LeagueModules.Add(dbfId);
             }
-            void RegisterId(string id, Action<Card> configure)
-            {
-                if (!Loader.LeagueFacts.TryGetCorrected(id, out var card))
-                    throw new InvalidOperationException("League behaviour needs a corrected definition: " + id);
-                configure(card);
-                LeagueIds.Add(id);
-            }
-            Sets.League.LeagueCardAttribute.Apply(Register, RegisterId);
+            Sets.League.LeagueCardAttribute.Apply(Register);
         }
 
         private static void RegisterModule(Dictionary<string, Card> cards, int dbfId, string id, Action<Card> configure)

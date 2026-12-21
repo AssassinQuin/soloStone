@@ -261,7 +261,7 @@ internal static class LeagueSelfPlayProof
             + $" then the game finishes: {(result.Finished ? "finished" : "NOT FINISHED: " + result.Error)}, {result.Turns} turns");
     }
 
-    // 牌表从环境统计文件进一局联赛对局：两边各 30 张，每张都有行为，费用和文件里的一样（校正卡看的是联赛对局里那一版）。
+    // 牌表从环境统计文件进一局联赛对局：两边各 30 张，每张都有行为，费用和文件里的一样（卡表是唯一数据源，只有一个版本）。
     private static DeckList DeckLoads()
     {
         string meta = DeckList.FindFile(MetaFile);

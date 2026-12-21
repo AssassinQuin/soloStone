@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 弃掉）；手牌满了选中的牌进不了手，也就不标。写法照加尔鲁什的礼物（GIFT_07）、玛法里奥的礼物
     /// （GIFT_10）：选完的收尾和开场用同一个任务，这样收尾用的委托在卡牌的 Power 图里，快照能找回。
     /// 文本只写了卡名；这里取狂野里能带的三个印刷版：死亡缠绕 EX1_302、灵魂虹吸 EX1_309、扭曲虚空 EX1_312
-    /// （联赛对局里取校正后的定义，费用和卡表一致）。
+    /// （基文件刷新把卡表值写进了行里，费用和卡表一致）。
     /// </summary>
     internal static class GuldaNsGift
     {

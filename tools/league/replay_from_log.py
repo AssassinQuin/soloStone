@@ -45,9 +45,11 @@ RECORD FORMAT (solostone-replay/1), 每局一个 JSON 对象:
   choice                                      一般选择的类型(GENERAL……), 只有 choice 步上有
   source, target                              动作的来源和目标, 见下; 结束回合两样都是 null
   position                                    摆的位置: 日志 SendOption 里 selectedPosition 的原样, 0 记成 null。
-  branch                                      分支技能牌的古神激活（POWER 选项选中的子选项实体卡牌 ID, 如 BE_017t5）:
+  branch                                      古神激活/泰坦技能用的那张技能牌的卡牌 ID（如 BE_017t5、TTN_903t4）:
+                                              本地玩家取 POWER 选项的子选项(selectedSubOption)的实体；
+                                              对手的块步取步里第一层 POWER 块的来源实体（必须是本步来源那只
+                                              随从的技能牌, 同一个头多一个 t, 认不上就不记）。
                                               大多数步没有这一项（null 不写出）。
-                                              选项的类型和子选项(selectedSubOption)没有记
   pick                                        一般选择里选中的牌的卡牌 ID; 选项是替身, 记的是替身的(和原实体的一样)。
                                               别的步上是 null
   legal                                       本地玩家的 option 步和 end_turn 步上有: 那一刻合法的动作, 每项
@@ -264,8 +266,42 @@ class _Game:
     def close_step(self):
         if self.step is not None:
             self.mark_deck_bottom()
+            self.finish_nested_ability()
             self.steps.append(self.step)
             self.step = None
+
+    def note_nested_power(self, packet: Block):
+        """这一步里面第一层的一块 POWER：泰坦的技能、古神的分支把技能牌当块来源记在日志里（SendOption 的
+        subOption 只有本地玩家的选项里有，对手的块步带不上）。记下实体号，收尾时它揭晓了卡牌 ID、又是本步
+        来源那只随从的技能牌（同一个头、多一个 t）就写成 branch——重演方不用再按首个技能猜
+        （game-2026_12_11_08_46_21-07 第 50 步、12_08_18_56_32-13 第 53 步这一族：技能号空着，猜错耗一串）。
+        认不上的不动：认错一个 branch 比缺一个更糟，头匹配是硬凭据。"""
+        step = self.step
+        if step is None or step.get("branch") is not None:
+            return
+        key = entity_id(packet.entity)
+        if key is None or key not in self.cards:
+            return
+        step.setdefault("_abilities", []).append(key)
+
+    def finish_nested_ability(self):
+        step = self.step
+        keys = step.pop("_abilities", None) or []
+        source = step.get("_source")
+        source_ref = step.get("source") or {}
+        # 只认「场上随从发起的动作」：泰坦和古神的激活都从战场发起；手里打出的牌、法术带出来的 POWER 块
+        # 即使实体名长得像也不算。
+        if source is None or source not in self.cards or source_ref.get("zone") != "PLAY" \
+                or source_ref.get("kind") != "MINION":
+            return
+        head = self.cards[source].card_id
+        if head is None:
+            return
+        for key in keys:
+            ability = self.cards[key].card_id if key in self.cards else None
+            if ability is not None and ability.startswith(head) and ability[len(head):len(head) + 1] == "t":
+                step["branch"] = ability
+                return
 
     def original(self, key: int) -> int:
         """一般选择里的选项是替身(真实客户端在旁边建的复本, 带着原实体的号): 顺着链接找回原实体。"""
@@ -389,6 +425,8 @@ class _Game:
             self.block_types[name(packet.type)] += 1
             if depth == 0 and packet.type in ACTION_BLOCKS:
                 self.action_block(packet)
+            elif depth == 1 and packet.type == BlockType.POWER:
+                self.note_nested_power(packet)
 
     def note_opening_hand(self, packet: Choices):
         """换牌时提供出来的清单就是开局发到的牌(按手牌位置)。"""

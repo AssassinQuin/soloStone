@@ -357,7 +357,7 @@ internal static class LeagueDruidProof
         Check(listener.Raised == 1 && listener.LastSenderId == chosen,
             $"the pick raises the after-Discover event once with the picked card: {listener.Raised}, sender {listener.LastSenderId}");
         Check(HandIds(player).SequenceEqual(new[] { "CS2_013" }), $"the picked card goes into the hand: [{string.Join(',', HandIds(player))}]");
-        Check(player.HandZone.Single().Cost == LeagueFacts.Resolve(game, Cards.FromId("CS2_013")).Cost,
+        Check(player.HandZone.Single().Cost == Cards.FromId("CS2_013").Cost,
             $"the copy is the league's Wild Growth: it costs {player.HandZone.Single().Cost}");
         Check(TemporaryRules.IsTemporary(player.HandZone.Single()), "the discovered card is Temporary");
         Check(game.HistoryFacts.Query.Discoveries().Any(f => f.ControllerId == player.Id), "picking one counts as a Discover");

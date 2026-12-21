@@ -5,9 +5,9 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-// 狂野联赛卡的行为（docs/WILD_LEAGUE_TRACKER.md 的 T2）。登记入口在 Sets/League/LeagueCards.cs，
-// 经 EffectModules.ApplyLeague 进来（Loader/CardContainer 在 LeagueFacts.Bind 之后调用）：
-// 校正卡的行为只配在联赛对局用的校正版上，普通对局仍是自带的那份。
+// 狂野联赛卡的行为（docs/WILD_LEAGUE_TRACKER.md 的 T2）。登记走单卡文件的 [LeagueCard]，
+// 经 EffectModules.ApplyLeague 进来（Loader/CardContainer 调用）：卡表是唯一数据源，行为一律配在
+// 注册表那张上，每一局都是这一个定义（2026-12-21 双版本退役）。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class LeagueCardsProof
 {
@@ -98,19 +98,15 @@ internal static class LeagueCardsProof
         Check(game.Process(task), "legal play rejected: " + id);
     }
 
-    // 黑暗契约（LOOT_017）：联赛里消灭友方随从后给英雄恢复 8 点（自带是 4 点）。
+    // 黑暗契约（LOOT_017）：消灭友方随从后给英雄恢复 8 点（卡表这一版；自带旧行为的 4 点随双版本退役）。
     private static void DarkPact()
     {
-        foreach (bool league in new[] { true, false })
-        {
-            var game = NewGame(league, "LOOT_017");
-            var minion = Summon(game, "CS2_168");            // CS2_168 Murloc Raider，生命 1
-            game.Player1.Hero.Damage = 14;                   // 起始 30，受过 14 点伤，打出前是 16
-            int health = league ? 24 : 20;                   // 16 + 8（联赛）/ 16 + 4（普通）
-            Play(game, "LOOT_017", minion.Id);
-            Check(minion.Zone.Type == Zone.GRAVEYARD, "target destroyed");
-            Check(game.Player1.Hero.Health == health, league ? "league Dark Pact heals 8" : "ordinary Dark Pact heals 4");
-        }
+        var game = NewGame(true, "LOOT_017");
+        var minion = Summon(game, "CS2_168");            // CS2_168 Murloc Raider，生命 1
+        game.Player1.Hero.Damage = 14;                   // 起始 30，受过 14 点伤，打出前是 16
+        Play(game, "LOOT_017", minion.Id);
+        Check(minion.Zone.Type == Zone.GRAVEYARD, "target destroyed");
+        Check(game.Player1.Hero.Health == 24, "Dark Pact heals 8");
     }
 
     // 末日仪式（Story_09_RitualofDoom）：消灭一个友方随从；消灭前有 5 个或更多随从时，召唤一个 5/5 恶魔（CS3_002t）。
@@ -222,19 +218,15 @@ internal static class LeagueCardsProof
             $"destroying Furnace Fuel in the deck draws 2 cards: hand [{string.Join(',', HandIds(game.Player1))}]");
     }
 
-    // 大灾变（LOOT_417）：联赛里是消灭所有随从、随机弃 2 张；普通对局仍是自带的弃掉整手牌。
+    // 大灾变（LOOT_417）：消灭所有随从、随机弃 2 张（卡表这一版；自带的弃整手随双版本退役）。
     private static void Cataclysm()
     {
-        foreach (bool league in new[] { true, false })
-        {
-            var game = NewGame(league, Copies("CS2_168", 10), Copies("CS2_168", 10));
-            SetHand(game, game.Player1, "LOOT_417", "CS2_029", "CS2_029", "CS2_029", "CS2_029");
-            Summon(game, "CS2_179"); Summon(game, "CS2_179"); Summon(game.Player2, "CS2_179"); Summon(game.Player2, "CS2_179");
-            Play(game, "LOOT_417");
-            Check(game.Player1.BoardZone.IsEmpty && game.Player2.BoardZone.IsEmpty, "Cataclysm destroys all minions");
-            Check(game.Player1.HandZone.Count == (league ? 2 : 0),
-                league ? $"league Cataclysm discards 2 cards: {game.Player1.HandZone.Count} left" : $"ordinary Cataclysm discards the hand: {game.Player1.HandZone.Count} left");
-        }
+        var game = NewGame(true, Copies("CS2_168", 10), Copies("CS2_168", 10));
+        SetHand(game, game.Player1, "LOOT_417", "CS2_029", "CS2_029", "CS2_029", "CS2_029");
+        Summon(game, "CS2_179"); Summon(game, "CS2_179"); Summon(game.Player2, "CS2_179"); Summon(game.Player2, "CS2_179");
+        Play(game, "LOOT_417");
+        Check(game.Player1.BoardZone.IsEmpty && game.Player2.BoardZone.IsEmpty, "Cataclysm destroys all minions");
+        Check(game.Player1.HandZone.Count == 2, $"Cataclysm discards 2 cards: {game.Player1.HandZone.Count} left");
     }
 
     // 莫瑞甘的灵界（BOT_568）：抽 3 张，它们是临时的，回合结束时弃掉。上游脚本已是对的，这里只验证。

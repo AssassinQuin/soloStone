@@ -12,6 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
+            card.ExcludedFromGeneration = true; // 生成排除（wiki Generate 页）：花残骸的死骑卡，别的职业生成不出能玩的。
             card.PoweredUpWhen(CanSpendCorpses);
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 string enchantment = CanSpendCorpses((IPlayable)s) && CorpseRules.TrySpend(c, 5) ? "RLK_707e2" : "RLK_707e";

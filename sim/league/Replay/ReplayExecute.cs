@@ -12,6 +12,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using SabberStoneCore.Tasks.PlayerTasks;
 using static LeagueSim.ReplayCommon;
+using static LeagueSim.ReplayState;
 using static LeagueSim.ReplayRetry;
 using static LeagueSim.ReplayMatch;
 using static LeagueSim.ReplaySubstitute;
@@ -54,14 +55,36 @@ internal static class ReplayExecute
             var legal = Runner.Legal(game);
             string error = FindTask(game, legal, record, s, out var task, out var adoptEntity, out var adoptWant);
             if (error != null) return error;
+            // 泰坦激活的分支没有记录（旧格式记录不带 branch、对手的块步也带不上）：老口径按首个可用的技能猜，
+            // 猜错耗一串。改成从记录的后续状态反推：每个候选技能在克隆上走一遍，能走到记录下一段状态的算它
+            // （证据 game-2026_12_11_08_46_21-07 第 50 步、12_08_18_56_32-13 第 53 步：引擎的技能和记录差一截）。
+            if (task is TitanTask guessed && step.Branch == null && step.PickedCard == null
+                && src?.Zone == "PLAY" && src.Kind == "MINION")
+            {
+                var candidates = legal.OfType<TitanTask>()
+                    .Where(t => t.Controller == Player(game, step.Actor) && t.Source == guessed.Source).ToList();
+                if (candidates.Count > 1)
+                {
+                    var verified = VerifiedTitan(game, record, s, candidates);
+                    if (verified != null)
+                    {
+                        task = verified;
+                        NoteOnce(report, $"titan ability {verified.Ability.Id}@{s}", $"step {number}: p{step.Actor}'s titan"
+                            + $" {guessed.Source?.Card?.Id} uses {verified.Ability.Id} — the record does not name the"
+                            + " ability, it was verified against the record's next state");
+                    }
+                }
+            }
             // 采样钩子：这一步的决定已经对上（局面已校齐、动作已找到），观察和答案都从这一刻取。
             onDecision?.Invoke(new ReplayDecision(game, step.Actor, task, legal, false, step, s));
             // 挖底这类「选项替身绑着牌库真身」：答案落下那一刻效果就读真身，先把真身换成点名的牌。
             if (adoptEntity.HasValue)
                 PrepareBoundEntity(game, Player(game, step.Actor), adoptEntity.Value, adoptWant);
+            var before = BoardIds(game);
             if (!Runner.Act(game, task))
                 return $"cannot replay step {number} (turn {step.Turn}): the engine rejected the action"
                     + $" ({ReplayCapture.DescribeTask(task, game)}); legal were: {DescribeLegal(game, legal)}";
+            NoteSummons(game, before);
             // 单独的 choice 步上记录点名的牌不在选项里：照占位的那份答完（FindPick 给出），把被答掉的那张
             // 实体换成点名的牌，记一笔发现（owner 2026-12-18：记录揭晓的牌就是那一张唯一的牌；占位答一下、
             // 再换成它，不算对不上）。引擎根本没有这张卡时 FindPick 已经照旧报了。
@@ -130,6 +153,21 @@ internal static class ReplayExecute
                         // 对手没有自己的 choice 步（日志里选择都记在动作块上）：后续轮记录多半没揭晓，
                         // blind 答是唯一往前走的路。
                         chosen = offers[Math.Min(altAnswer, offers.Count - 1)];
+                        // 主流程（不是换答路）且选项多于一项：先照记录的后续状态反推——每个候选在克隆上
+                        // 答一遍、把这一步的结算走完，能走到记录下一段状态的算它（克苏恩之眼 BE_013 的技能
+                        // 选择、自动施放的火球目标、凝视的目标都是对手的私有选择，记录不揭晓，落点在
+                        // 下一段状态里看得见）。
+                        if (altAnswer == 0 && offers.Count > 1)
+                        {
+                            var verified = VerifiedOffer(game, record, s, offers, step.Actor);
+                            if (verified != null)
+                            {
+                                chosen = verified;
+                                NoteOnce(report, $"private answer {s}", $"step {number}: the choice the record does not"
+                                    + $" answer was verified against its next state (p{step.Actor} answered"
+                                    + $" {CardOfOffer(chosen)})");
+                            }
+                        }
                     }
                     else
                     {
@@ -177,8 +215,10 @@ internal static class ReplayExecute
                     }
                     if (swapped)
                         PrepareBoundEntity(game, Player(game, step.Actor), offerEntity, want);
+                    var beforeAnswer = BoardIds(game);
                     if (!Runner.Act(game, chosen))
                         return $"cannot replay step {number} (turn {step.Turn}): the engine rejected the answer to the choice";
+                    NoteSummons(game, beforeAnswer);
                     if (swapped)
                     {
                         string swapError = AdoptPickedEntity(game, Player(game, step.Actor), offerEntity, want, report, number);
@@ -198,6 +238,85 @@ internal static class ReplayExecute
             // 假定 Character 的路径时，引擎的类型假定不当就在这里炸（2026-12-19 的两局 store：魔眼秘术师
             // 弃掉种进去的法术）。照旧按「这一步做不了」报出，不炸整局。
             return $"the engine threw {caught.GetType().Name} at step {number} (turn {step.Turn}): {caught.Message}";
+        }
+    }
+
+    // —— 从记录的后续状态反推没有答案的决定 ——
+
+    // 对手的私有选择（记录不揭晓，也没有自己的 choice 步）：把每个候选在克隆上答一遍、把这一步剩下的结算
+    // 走完，能走到记录下一段状态的算它。全都不中就返回 null（调用方照旧 blind 答第一项，不比现在差）。
+    // 克隆在挂起选择上取（选择是登记过的效果边界，能存）；克隆做不了的、克隆走炸了的（引擎在克隆上的
+    // 一个毛病不能把原来走得通的步弄红）都照旧。
+    private static ChooseTask VerifiedOffer(Game game, ReplayRecord record, int s, List<ChooseTask> offers, int actor)
+    {
+        var next = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+        if (next == null || IsEngineRecord(record)) return null;
+        int cap = Math.Min(offers.Count, 8);
+        for (int i = 0; i < cap; i++)
+        {
+            if (offers[i].Choices.Count == 0) continue;
+            Game clone;
+            try { clone = game.CloneExact(); }
+            catch (Exception caught) when (caught is NotSupportedException or InvalidOperationException) { return null; }
+            try
+            {
+                // 选项任务每次 Runner.Legal 新造：克隆上按选项里的实体号对回这份候选。
+                var cloneOffers = Runner.Legal(clone).OfType<ChooseTask>()
+                    .Where(t => t.Controller.Choice?.ChoiceType is ChoiceType.GENERAL or ChoiceType.TARGET)
+                    .Where(t => NumberOf(clone, t.Controller) == actor).ToList();
+                var pick = cloneOffers.FirstOrDefault(t => t.Choices.Count > 0 && t.Choices[0] == offers[i].Choices[0]);
+                if (pick == null || !Runner.Act(clone, pick)) continue;
+                SettleChoices(clone, actor, record, s);
+                if (CompareState(clone, next, record.LocalPlayer, null, true).Count == 0) return offers[i];
+            }
+            catch (Exception caught) when (caught is InvalidOperationException or ArgumentException
+                or NullReferenceException or InvalidCastException) { continue; }
+        }
+        return null;
+    }
+
+    // 泰坦的技能没有记录（旧格式记录不带 branch）：每个候选在克隆上从这一步之前走一遍，能走到记录
+    // 下一段状态的算它。
+    private static TitanTask VerifiedTitan(Game game, ReplayRecord record, int s, List<TitanTask> candidates)
+    {
+        var next = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+        if (next == null || IsEngineRecord(record) || candidates[0].Source == null) return null;
+        int actor = record.Steps[s].Actor;
+        int sourceId = candidates[0].Source.Id;
+        foreach (var candidate in candidates)
+        {
+            Game clone;
+            try { clone = game.CloneExact(); }
+            catch (Exception caught) when (caught is NotSupportedException or InvalidOperationException) { return null; }
+            try
+            {
+                // 候选任务绑着原局的实体：克隆上按技能牌的卡牌 ID 对回同一份。
+                var cloneTasks = Runner.Legal(clone).OfType<TitanTask>()
+                    .Where(t => t.Controller == Player(clone, actor) && t.Source != null && t.Source.Id == sourceId).ToList();
+                var pick = cloneTasks.FirstOrDefault(t => ReplayCapture.SameCard(t.Ability.Id, candidate.Ability.Id));
+                if (pick == null || !Runner.Act(clone, pick)) continue;
+                SettleChoices(clone, actor, record, s);
+                if (CompareState(clone, next, record.LocalPlayer, null, true).Count == 0) return candidate;
+            }
+            catch (Exception caught) when (caught is InvalidOperationException or ArgumentException
+                or NullReferenceException or InvalidCastException) { continue; }
+        }
+        return null;
+    }
+
+    // 验证走里把这一步剩下的挂起选择答掉：记录的下一步若是同一方的 choice 步，那一段留给它（那一步
+    // 的状态就是挂着选择拍的样子，比的是这个）；其余照主流程 blind 答第一项，至多四轮。
+    private static void SettleChoices(Game clone, int actor, ReplayRecord record, int s)
+    {
+        if (s + 1 < record.Steps.Count && record.Steps[s + 1].Kind == "choice" && record.Steps[s + 1].Actor == actor)
+            return;
+        for (int i = 0; i < 4 && HasPendingChoice(clone); i++)
+        {
+            var pending = Runner.Legal(clone).OfType<ChooseTask>()
+                .Where(t => t.Controller.Choice?.ChoiceType is ChoiceType.GENERAL or ChoiceType.TARGET)
+                .Where(t => NumberOf(clone, t.Controller) == actor).ToList();
+            if (pending.Count == 0) break;
+            if (!Runner.Act(clone, pending[0])) break;
         }
     }
 

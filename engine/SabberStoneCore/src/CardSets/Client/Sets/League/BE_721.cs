@@ -11,15 +11,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 连击牌，本牌的法力值消耗便减少（2）点。战吼：抽两张牌。」
     /// 规则出处（Hearthstone Wiki 的 Aqir Goliath 页，诊断代理 2026-12-18 下载原页读过）：补丁 37.0.2 把
     /// 战吼从「抽一张牌」改成「抽两张牌」——实战重演也抓到了这个差（2026-12-18 库 game-2026_12_12_10_50_39-08
-    /// 第 25 步：引擎抽 1、记录抽 2）。原来的登记在 BE/AqirGoliath.cs（旧抽 1），按标准形式转到本文件；
-    /// 卡表带了校正行（wild-patch，fp 1ea4c8005581），挂 Corrected。连击计数读 PlayCard 记的当回合用牌清单，
-    /// Game 在回合结束清掉（原文件同一写法）。
+    /// 第 25 步：引擎抽 1、记录抽 2）。行为代码住在本文件；登记留在 BE/BECards.cs 的 register 行（标准模块
+    /// 登记，StandardSets.Record 在那一侧做），按反射登记表的一卡一份口径这里不再挂 [LeagueCard]。
+    /// 卡表改版时基文件刷新跟着改行（fp 记在行上），league-versions 不钉这个文件。
+    /// 连击计数读 PlayCard 记的当回合用牌清单，Game 在回合结束清掉。
     /// </summary>
     internal static class AqirGoliath
     {
         internal const int DbfId = 130115;
 
-        [LeagueCard("BE_721", DbfId, Version = "1ea4c8005581", Corrected = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

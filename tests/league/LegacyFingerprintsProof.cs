@@ -14,8 +14,8 @@ using System.Text.RegularExpressions;
 // 当前还在 LeagueCards.cs 里的旧式登记（字符串字面量、类常量、字符串数组三种写法都要解析）。
 // 2026-12-20 晚旧式登记全部转成 [LeagueCard] 后 LeagueCards.cs 删除：文件不在即 0 条旧式登记，
 // 基线是空表；以后若又写出登记表，检查照旧抓未入基线的 id。
-// 这条 proof 比对 wild.json 与 wild-patch.json 的全部带 fp 行：行了但基线没有（新登记忘了重算）、
-// 基线有但行变了（卡表漂移，行为要复核）、基线有但行没了。
+// 这条 proof 比对全部带 fp 的卡表行（wild.json，加上基文件里刷新过的行）：
+// 行了但基线没有（新登记忘了重算）、基线有但行变了（卡表漂移，行为要复核）、基线有但行没了。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class LegacyFingerprintsProof
 {
@@ -31,16 +31,23 @@ internal static class LegacyFingerprintsProof
         var baseline = JsonSerializer.Deserialize<Dictionary<string, string>>(
             File.ReadAllText(Path.Combine(root, "facts", "league", "legacy-fingerprints.json")));
         var rows = new Dictionary<string, string>();
-        foreach (string file in new[] { "wild.json", "wild-patch.json" })
+        foreach (string file in new[] { Path.Combine(root, "facts", "league", "wild.json"),
+                                        Path.Combine(root, "facts", "violet-hold-2026-09.json") })
         {
-            string path = Path.Combine(root, "facts", "league", file);
-            if (!File.Exists(path)) continue;
-            using var wild = JsonDocument.Parse(File.ReadAllText(path));
-            foreach (var card in wild.RootElement.GetProperty("overlay").GetProperty("cards").EnumerateArray())
+            if (!File.Exists(file)) continue;
+            using var doc = JsonDocument.Parse(File.ReadAllText(file));
+            // 联赛定义文件只有 overlay 段；基文件带主体段，刷新过的行（带 fp）两边都算。
+            foreach (var section in new[] { "overlay", "cards" })
             {
-                var id = card.GetProperty("id").GetString();
-                if (card.TryGetProperty("fp", out var fp) && fp.ValueKind == JsonValueKind.String)
-                    rows[id] = fp.GetString();
+                if (!doc.RootElement.TryGetProperty(section, out var node)) continue;
+                var cards = section == "overlay"
+                    ? node.GetProperty("cards").EnumerateArray() : node.EnumerateArray();
+                foreach (var card in cards)
+                {
+                    var id = card.GetProperty("id").GetString();
+                    if (card.TryGetProperty("fp", out var fp) && fp.ValueKind == JsonValueKind.String)
+                        rows[id] = fp.GetString();
+                }
             }
         }
         var (oldStyleIds, unresolved) = OldStyleRegisteredIds(root);

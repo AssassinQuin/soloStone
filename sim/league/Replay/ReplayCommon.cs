@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Config;
@@ -51,6 +52,44 @@ internal static class ReplayCommon
     internal static Controller Player(Game game, int number) => number == 1 ? game.Player1 : game.Player2;
 
     internal static int NumberOf(Game game, Controller player) => player == game.Player1 ? 1 : 2;
+
+    // —— 本轮召唤账 ——
+
+    // 正在执行的这一步里新上场的随从实体号，按对局实例分开记（克隆各记各的，试走的路不串）。CompareBefore
+    // 读走就用掉：豁免只对召唤之后的第一次比较生效，再往后的步里它照旧大声报（引擎漏叫醒那类真差异不许被盖）。
+    internal static readonly ConditionalWeakTable<Game, HashSet<int>> FreshSummons = new();
+
+    // 双方战场上的实体号。
+    internal static HashSet<int> BoardIds(Game game)
+    {
+        var ids = new HashSet<int>();
+        foreach (int p in new[] { 1, 2 })
+            foreach (var slot in Player(game, p).BoardZone.Slots)
+                ids.Add(slot.Id);
+        return ids;
+    }
+
+    // 执行完一次动作后记下新上场的实体号（before 是动作之前的战场）。
+    internal static void NoteSummons(Game game, HashSet<int> before)
+    {
+        var fresh = BoardIds(game);
+        fresh.ExceptWith(before);
+        if (fresh.Count == 0) return;
+        if (!FreshSummons.TryGetValue(game, out var set))
+        {
+            set = new HashSet<int>();
+            FreshSummons.Add(game, set);
+        }
+        set.UnionWith(fresh);
+    }
+
+    // 取走本轮召唤账（读过的这一局里清掉）。
+    internal static HashSet<int> TakeFreshSummons(Game game)
+    {
+        if (!FreshSummons.TryGetValue(game, out var set)) return null;
+        FreshSummons.Remove(game);
+        return set;
+    }
 }
 
 internal sealed class Snapshot

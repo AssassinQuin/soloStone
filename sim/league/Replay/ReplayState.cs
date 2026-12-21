@@ -38,7 +38,15 @@ internal static class ReplayState
     internal static Game CompareBefore(Game game, ReplayRecord record, int s, ReplayReport report, out List<string> diffs)
     {
         bool log = !IsEngineRecord(record);
+        var fresh = TakeFreshSummons(game);
         diffs = CompareState(game, record.Steps[s].State, record.LocalPlayer, report, log);
+        // 亡语级联这一轮新召的随从：日志记录里的 exhausted 行是客户端没写过标签的缺省 False，引擎的新召
+        // 是失调 True——照「日志比不了的就不比、引擎自己写的记录照旧比」的先例，只在召唤后第一次比较豁免
+        // （证据 game-2026_12_19_15_50_05-20 第 89 步：BE_017@4 级联召的两只 2/2，记录 False、引擎 True）。
+        if (fresh != null && log && diffs.RemoveAll(diff => FreshExhaustedDiff(game, diff, fresh)) != 0)
+            NoteOnce(report, $"fresh summons {s}", $"step {s + 1}: the minions the previous step's cascade summoned are"
+                + " not compared for exhaustion (the client log does not write the tag for them; the engine's own"
+                + " records keep the comparison)");
         if (diffs.Count == 0) return null;
         Game trial = BridgeHiddenTrade(game, record, s, diffs);
         if (trial != null)
@@ -218,6 +226,18 @@ internal static class ReplayState
             + $" the record's {want.Mana}/{want.ManaLeft} (the owner's ruling: mana crystals may exceed 10; the hidden"
             + " seat's cap-raising card was never revealed, so its mana trajectory is adopted from the record)");
         return true;
+    }
+
+    // 这一条「exhausted engine True vs record False」指的是不是本轮级联新召的那只：按差行里的战场格取引擎的
+    // 实体（差行文本的下标是物理格，含地标），是本轮召唤账上的随从才算。
+    private static bool FreshExhaustedDiff(Game game, string diff, HashSet<int> fresh)
+    {
+        var match = Regex.Match(diff, @"^p(\d)\.board\[(\d+)\]\.exhausted engine True vs record False$");
+        if (!match.Success) return false;
+        int slot = int.Parse(match.Groups[2].Value) - 1;
+        var board = Player(game, int.Parse(match.Groups[1].Value)).BoardZone;
+        if (slot < 0 || slot >= board.SlotCount || board.GetSlot(slot) is not Minion minion) return false;
+        return fresh.Contains(minion.Id);
     }
 
     private static Card _tradeableCard;
@@ -450,13 +470,13 @@ internal static class ReplayState
             Card card = ReplayCapture.CardOf(id);
             if (card == null) continue;
             var victim = owner.HandZone[i];
-            int index = victim.ZonePosition;
-            owner.HandZone.Remove(victim);
-            owner.SetasideZone.Add(victim);
-            var created = Entity.FromCard(owner, card);
-            owner.HandZone.Add(created, index);
+            string hadId = victim.Card.Id;
+            // 原位换定义（ChangeEntityBlock，不动实体号）：实体号不变，它进手之后的居住史、身上的附魔和费用
+            // 修正都跟着过去——黑暗执事 BE_012 的就绪门槛（在手时施放过暗影法术）读的就是实体号在手里的
+            // 居住窗口，另起一张的话窗口是空的、门槛恒 0（game-2026_12_11_22_11_40-02 第 37-38 步那一族）。
+            Generic.ChangeEntityBlock(owner, victim, card, false);
             report?.Notes.Add($"{origin}: p{player}'s hand aligned to the record at position {i + 1}:"
-                + $" the engine held {victim.Card.Id}, the record knows {id}");
+                + $" the engine held {hadId}, the record knows {id}");
         }
     }
 
@@ -491,8 +511,9 @@ internal static class ReplayState
         || Regex.IsMatch(diff, @"^p[12]\.hand engine is missing \d+ x \S+ the record knows$")
         || diff.Contains(".costs");
 
-    // 这一条出入是不是法力行（上限、剩余）：含蓄价格采纳（AdoptHiddenPrice）和数目贴平的容忍门共用。
-    private static bool IsManaRow(string diff) =>
+    // 这一条出入是不是法力行（上限、剩余）：含蓄价格采纳（AdoptHiddenPrice）、数目贴平的容忍门和
+    // 强制召唤的形状门共用。
+    internal static bool IsManaRow(string diff) =>
         Regex.IsMatch(diff, @"^p\d\.(mana|mana_left) engine \d+ vs record \d+$");
 
     // 数目跟记录走（owner 2026-12-18 的裁决 #1：不设开关——引擎自己写的记录和混着真差异的步子照旧大声报）。

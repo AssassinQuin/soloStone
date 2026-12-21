@@ -56,7 +56,9 @@ def paths(root: Path) -> dict:
     league = root / "facts" / "league"
     return {
         "zh": league / "source" / "cards.zh.json", "en": league / "source" / "cards.en.json",
-        "db": league / "db", "facts": [league / "wild.json", league / "wild-patch.json"],
+        "db": league / "db",
+        # 卡牌定义: wild.json 是联赛新卡; 基文件里刷新过的行(带 fp)也算卡表行(2026-12-21 单一数据源)。
+        "facts": [league / "wild.json", root / "facts" / "violet-hold-2026-09.json"],
         "sets": root / "engine" / "SabberStoneCore" / "src" / "CardSets" / "Client" / "Sets" / "League",
         "pool": sorted((root / "data" / "league").glob("wild-meta-*.json")),
         "generator": root / "tools" / "gen_league_facts.py",
@@ -231,13 +233,17 @@ def read_pins(sets: Path) -> dict:
 
 
 def fact_versions(p: dict) -> dict:
-    """卡牌定义文件里每张卡现在的指纹(fp)。"""
+    """卡牌定义文件里每张卡现在的指纹(fp)。wild.json 只有 overlay 段; 基文件两段都扫(刷新过的行带 fp)。"""
     out = {}
     for path in p["facts"]:
-        if path.exists():
-            for row in json.loads(path.read_bytes().decode("utf-8"))["overlay"]["cards"]:
-                if row.get("fp"):
-                    out[row["id"]] = row["fp"]
+        if not path.exists():
+            continue
+        doc = json.loads(path.read_bytes().decode("utf-8"))
+        rows = list((doc.get("overlay") or {}).get("cards") or [])
+        rows += doc.get("cards") or []
+        for row in rows:
+            if row.get("fp"):
+                out[row["id"]] = row["fp"]
     return out
 
 

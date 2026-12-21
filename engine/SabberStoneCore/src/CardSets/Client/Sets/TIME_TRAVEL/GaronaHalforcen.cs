@@ -20,6 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
  card.Implemented=true;
+            card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（Fabled 特殊卡不生成）。
             // Opponent hand identity must never drive a public glow.
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,k)=> {
                 var llane=c.Opponent.HandZone.FirstOrDefault(p=>p.Card.Id=="TIME_875t");

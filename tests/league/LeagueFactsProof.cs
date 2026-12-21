@@ -1,11 +1,16 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using SabberStoneCore.CardSets.Client;
-using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Loader;
 using SabberStoneCore.Model;
 
-// 狂野联赛卡（docs/WILD_LEAGUE_TRACKER.md 的 M1）。自带卡牌文件里没有的卡要进注册表且不进任何池；
-// 校正版只在联赛对局里存在，永远不是注册表里的那张。检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
+// 狂野联赛卡（docs/WILD_LEAGUE_TRACKER.md 的 M1）。卡表（狂野）是唯一数据源：自带卡牌文件里没有的卡要进
+// 注册表且不进任何池；每一张有卡表行的卡，装载出的定义必须与卡表行逐 tag 一致（名字/文本/数值）——引擎里
+// 每张卡只有一份定义，没有第二版（2026-12-21 双版本退役，校正克隆、Corrected 标记都删了）。
+// 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class LeagueFactsProof
 {
     // 联赛卡的 ID 直接取定义文件，不取引擎里的集合：证明的对象是“文件里的每一张”。
@@ -15,18 +20,12 @@ internal static class LeagueFactsProof
     internal static void Run()
     {
         Registry();
-        Corrections();
+        CardTableConsistency();
         Console.WriteLine($"PASS league facts: {LeagueIds.Count} league cards in the registry and in no pool, "
-            + $"{LeagueFacts.Patch.Overlay.Cards.Length} corrections only in league games");
+            + $"{CardTableRows().Count} card-table rows match the engine definitions");
     }
 
-    // 两副 30 张相同牌的牌表，固定种子、不洗牌。league 为 true 时是联赛对局。
-    private static Game LeagueGame(bool league, string deckCard)
-    {
-        var deck = Enumerable.Repeat(Cards.FromId(deckCard), 30).ToList();
-        return new Game(new GameConfig { StartPlayer = 1, RandomSeed = 1, Shuffle = false, Logging = false,
-            FormatType = FormatType.FT_WILD, WildLeague = league, Player1Deck = deck, Player2Deck = deck });
-    }
+    private static List<ClientOverlay.Definition> CardTableRows() => LeagueFacts.CardTableRows();
 
     private static void Registry()
     {
@@ -64,7 +63,7 @@ internal static class LeagueFactsProof
         // 过气明星 ETC_349、铁锈特使拉斯维克斯 YOP_004、军团士兵 AV_130、塞拉赞恩 DEEP_036、娃娃机 DMF_069、流形泥浆怪 RLK_540、白骨领主霜语 RLK_591、无敌 RLK_592、
         // 感染的食尸鬼 RLK_653、血肉巨兽 RLK_830、浮夸的大四学长 SCH_709、游戏主持奈姆希 TOY_524、艾萨拉的哨兵 TSC_919、科隆加恩 TTN_330、艾雅·黑掌 WON_136、
         // 瓦斯坦恩·鹿盔 WON_345、星系远征军 GDB_862、维伦 GDB_131、战争之骑士瑞文戴尔 NX2_034、侏儒飞行员诺莉亚 TOY_100、奥 BT_735）和 30 张衍生牌（各自附魔、
-        // 骑士和 Prime 的衍生、奥的灰烬 BT_735t 等；青玉魔像 CFM_712_t01 和阿努比萨斯之力 ULD_183e 的定义在自带的文件里、不占行；蛋里有什么 DRG_086e 走校正行、也不占行），所以是 770。
+        // 骑士和 Prime 的衍生、奥的灰烬 BT_735t 等；青玉魔像 CFM_712_t01 和阿努比萨斯之力 ULD_183e 的定义在自带的文件里、不占行），所以是 770。
         // 2026-12-15 重演对账的四张阻塞卡加 7 张：制造法力饼干 YOP_019 和它的饼干 YOP_019t、自然研习 SCH_333 和它的附魔 SCH_333e、
         // 骨网之卵 SCH_147 和它的蜘蛛 SCH_147t、变异生命体 GDB_321，所以是 777。
         // 同日六组并发补齐重演对账清单再加 31 张（G1 的四张有定义没行为、不占行）：G2 发现家族 安插证据 REV_313+REV_313e、和善的银行职员
@@ -130,17 +129,19 @@ internal static class LeagueFactsProof
         // 2026-12-11 中立（第 3 批）加了 23 张衍生（格里伏塔的七对护符 VAC_959t01..t10 和三张附魔
         // VAC_959t01e/t01e2/t06e、邪爆巨像 BT_155t、分裂星岩 GDB_331t1..t3、军团之力 GDB_145e2、
         // 静逝无声 YOP_012e），474 张。
-        // 校正卡的张数不写死。卡表每更新一次都可能变：2026-12-10 上游更新后多了 BE_009（费用 9 改 10）、BE_349（召唤的元素
-        // 2/2 改 2/1）和它的衍生牌 BE_349t。张数由 python tools/league/carddb.py diff 报告；这里查的是每一张的性质。
-        Proof.Check(LeagueFacts.Patch.Overlay.Cards.Length > 0, "the league patch file holds corrections");
+        // 基文件里与卡表不一致的行由基文件刷新（tools/gen_league_facts.py --refresh-base）写成卡表值，不再有
+        // wild-patch：刷新过的行带 fp，与 wild.json 的行一起进下面的数据一致断言。张数不写死，卡表每更新一次都可能变：
+        // 2026-12-10 上游更新后多了 BE_009（费用 9 改 10）、BE_349（召唤的元素 2/2 改 2/1）和它的衍生牌 BE_349t。
+        // 张数由 python tools/league/carddb.py diff 报告；这里查的是每一张的性质。
+        Proof.Check(CardTableRows().Count > 0, "the card-table rows are loaded");
         foreach (var definition in LeagueFacts.Cards.Overlay.Cards)
         {
             var card = Cards.FromId(definition.CardId);
             Proof.Check(card != null && card.AssetId == definition.DbfId && card.Name == definition.Name,
                 "league card is in the registry under its own id: " + definition.CardId);
             Proof.Check(LeagueFacts.IsLeagueAdded(definition.CardId), "league card stays out of the legacy pools via the added-id ledger: " + definition.CardId);
-            // 有登记行为的联赛卡才标成已实现：校正卡的行为经 RegisterId 记的是 id，联赛新卡和代币经 Register 记的是 dbfId。
-            bool registered = EffectModules.LeagueByCardId.Contains(definition.CardId) || EffectModules.ByDbfId.ContainsKey(definition.DbfId);
+            // 有登记行为的联赛卡才标成已实现：联赛新卡和代币的行为经 Register 记的是 dbfId。
+            bool registered = EffectModules.ByDbfId.ContainsKey(definition.DbfId);
             Proof.Check(card.Implemented == registered, "a league card is implemented exactly when a behaviour is registered: " + definition.CardId);
         }
         // 注册表里必须只有“上游来源的卡 + 联赛卡”。上游来源按文件和目录数，不写死总数：
@@ -177,74 +178,73 @@ internal static class LeagueFactsProof
         Proof.Check(offenders.Count == 0, $"no pool offers a league card: [{string.Join(", ", offenders)}]");
     }
 
-    private static void Corrections()
+    // 卡表（狂野）是数值与文本的唯一权威：每一张有卡表行的卡，装载出的定义必须与卡表行一致——名字、文本、
+    // 行里的每一个数值标签，加上行记的卡表版本指纹。比对范围 = LeagueFacts.CardTableRows()：wild.json 的
+    // 联赛新卡行 + 基文件里刷新过的行（带 fp）。引擎里没有行也无行可比的卡（经典重映射、快照、proof 合成卡）
+    // 不在比对范围；基文件里没刷新过的行与卡表的一致性由生成器的差异报告管（tools/gen_league_facts.py）。
+    // 文本对得上一处例外：基文件主体段的行（非 overlay）装载时引擎给带「$」的文本追加自己的法强显示记号
+    // 「 @spelldmg」（Model/Card 的预处理），比对前剥掉。
+    // 装载本身不改行上的数值（CardLoader.Build 连零值标签都原样带回，Card 的构造把每个数值标签都装进 Tags）；
+    // 行会被改写的唯一入口是登记期的行为声明——[LeagueCard]/旧式 CardDef 的 Configure 在装载之后跑
+    // （Loader/CardContainer.cs），个别标签被它们有意改写（各卡文件注释写了根因）。这类覆盖在下面的名单里
+    // 逐条记账（卡 ID、标签 → 登记后应有的值）：名单之外的标签仍然逐值相等，名单之内的值也钉死——登记改了
+    // 写法或改了值，这里先响，重新记账。
+    private static readonly (string Id, int Tag, int Engine)[] DeclaredOverrides =
     {
-        foreach (var patch in LeagueFacts.Patch.Overlay.Cards)
+        // 萨尔的礼物（CardSets/Client/Sets/League/ThrallsGift.cs）：核心版 CORE_GIFT_06 在联赛定义里降为
+        // 不可收集——它和本体 GIFT_06 是同一张卡的两个版本（引擎按英文名+类型算同一身份），都实现后随机池会
+        // 加进两个同身份的成员（league-pool 过不去），池里留本体一个成员，核心版的牌表照常用。卡表行照零售带
+        // COLLECTIBLE=1（HearthstoneJSON）。
+        ("CORE_GIFT_06", 321, 0),
+        // 砾岩荷载（CardSets/Client/Sets/League/PebblyPage.cs 的 Pebbled）：卡表给这张附魔带了 TAG_ONE_TURN_EFFECT=1
+        // （引擎按它在回合末把附魔整个撤走），可它的活儿在自己人的下回合开始才算（那时才把欠的过载转成锁着的）：
+        // 声明清 0 让附魔活到那一刻，触发完自己 Remove。
+        ("WON_090e", 338, 0),
+        // 元素毁灭（旧式登记 CardSets/TgtCardsGen.cs 的 CardDef.Configure）：标签 215（OVERLOAD）被它写成 1、
+        // 只当「带过载」的记号，过载数值写在卡属性 Overload 上 = 2 = 卡表值（文本也照卡表重写成 (2)）。结算读
+        // 属性（Actions/Generic 的 Card.Overload），标签只被「牌库里的过载牌」这类谓词按 >0 读。
+        ("AT_051", 215, 1),
+    };
+
+    private static void CardTableConsistency()
+    {
+        var mismatches = new List<string>();
+        int compared = 0;
+        foreach (var row in CardTableRows())
         {
-            string id = patch.CardId;
-            // 附魔不进牌库，开不了局（2026-12-14：蛋里有什么 DRG_086e 是第一张校正的附魔）。牌库摆一张普通白板开局，
-            // 校正版照样在联赛对局里换上，标签的比对和下面一样做。
-            Game enchantGame = null;
-            if (Cards.FromId(id).Type == CardType.ENCHANTMENT)
-                enchantGame = LeagueGame(true, MechanicProof.Wisp);
-            string deckCard = enchantGame == null ? id : MechanicProof.Wisp;
-            var shipped = Cards.FromId(id);
-            var corrected = LeagueFacts.Resolve(enchantGame ?? LeagueGame(true, deckCard), shipped);
-            Proof.Check(ReferenceEquals(LeagueFacts.Resolve(enchantGame == null ? LeagueGame(false, id) : LeagueGame(false, deckCard), shipped), shipped),
-                "switch off leaves the card alone: " + id);
-            Proof.Check(ReferenceEquals(LeagueFacts.Resolve(null, shipped), shipped), "no game leaves the card alone: " + id);
-            Proof.Check(!ReferenceEquals(corrected, shipped) && corrected.Id == shipped.Id && corrected.AssetId == shipped.AssetId,
-                "the engine definition keeps the card identity: " + id);
-            Proof.Check(corrected[GameTag.CARD_SET] == shipped[GameTag.CARD_SET], "the engine definition keeps the card set: " + id);
-            // 定义文件里的标签号就是官方编号：48 费用、45 生命、47 攻击。
-            foreach (var tag in patch.Entity.Tags)
-                if (tag.GameTag != GameTag.CARDNAME && tag.GameTag != GameTag.CARDTEXT && tag.GameTag != GameTag.CARD_SET)
-                    Proof.Check(corrected[tag.GameTag] == (int)tag.TagValue, $"the engine definition carries tag {(int)tag.GameTag} from the card table: {id}");
-            // 卡表（狂野）是数值与文本的唯一权威，引擎装载出的定义必须与它一致。装载有三种形态：
-            // ① 行为写在 wild-patch 行装出的定义上（LOOT_017、DRG_086e）：Power 是自己的一份（引用不同）且已实现——
-            //    装出来的卡不丢行为。
-            // ② 无行为的卡（BE_013t5，卡表 2/2）：两边 Power 都是 null，只要求装出的定义已实现。
-            // ③ 上游 CardsGen 实现的卡：Power 与 Implemented 照原卡走（UseBehaviourFrom 的引用复制）。
-            if (corrected.Power != null || shipped.Power != null)
+            string id = row.CardId;
+            Card card = Cards.FromId(id);
+            if (card == null) { mismatches.Add(id + " (no engine definition)"); continue; }
+            compared++;
+            if (card.AssetId != row.DbfId)
+                mismatches.Add($"{id} (dbfId {card.AssetId} != table {row.DbfId})");
+            if (card.Name != row.Name)
+                mismatches.Add($"{id} (name \"{card.Name}\" != \"{row.Name}\")");
+            if (TextOf(card) != row.Text)
+                mismatches.Add($"{id} (text \"{TextOf(card)}\" != \"{row.Text}\")");
+            foreach (var pair in row.Tags)
             {
-                if (EffectModules.LeagueByCardId.Contains(id))
-                    Proof.Check(!ReferenceEquals(corrected.Power, shipped.Power) && corrected.Implemented,
-                        "the card's engine definition carries its own behaviour: " + id);
-                else
-                    Proof.Check(corrected.Power == shipped.Power && corrected.Implemented == shipped.Implemented,
-                        "the engine definition keeps the implemented behaviour: " + id);
+                var tag = (GameTag)int.Parse(pair.Key, CultureInfo.InvariantCulture);
+                var declared = DeclaredOverrides.FirstOrDefault(o => o.Id == id && o.Tag == (int)tag);
+                if (declared.Id != null)
+                {
+                    if (card[tag] != declared.Engine)
+                        mismatches.Add($"{id} (tag {pair.Key} engine {card[tag]} != declared {declared.Engine})");
+                    continue;
+                }
+                if (card[tag] != pair.Value)
+                    mismatches.Add($"{id} (tag {pair.Key} engine {card[tag]} != table {pair.Value})");
             }
-            else
-                Proof.Check(corrected.Implemented && corrected.Power == null && shipped.Power == null,
-                    "the behaviour-less card is implemented with no Power: " + id);
-            Proof.Check(ReferenceEquals(Cards.FromId(id), shipped), "the registry card is never corrected in place: " + id);
+            if (card.FactsVersion != row.Version)
+                mismatches.Add($"{id} (fp engine {card.FactsVersion ?? "none"} != table {row.Version})");
         }
-        // 新卡在任何对局里就是它自己。挑一张能进牌表的牌（第一行现在可能是一张附魔：tokens.txt 的新行排在最前）。
-        var added = Cards.FromId(LeagueFacts.Cards.Overlay.Cards.First(c => Cards.FromId(c.CardId).Type == CardType.MINION).CardId);
-        Proof.Check(ReferenceEquals(LeagueFacts.Resolve(LeagueGame(true, added.Id), added), added), "a league card resolves to itself");
-
-        // 挑一张费用真的变了的校正卡，用整局对局证明发下来的牌是哪一版。
-        var recosted = LeagueFacts.Patch.Overlay.Cards.First(p => p.Tags[((int)GameTag.COST).ToString()] != Cards.FromId(p.CardId)[GameTag.COST]);
-        int shippedCost = Cards.FromId(recosted.CardId)[GameTag.COST], leagueCost = recosted.Tags[((int)GameTag.COST).ToString()];
-        foreach (bool league in new[] { true, false })
-        {
-            var game = LeagueGame(league, recosted.CardId);
-            game.StartGame();
-            var dealt = game.Player1.DeckZone.Concat(game.Player1.HandZone).ToList();
-            Proof.Check(dealt.Count == 30 && dealt.All(c => c.Card.Cost == (league ? leagueCost : shippedCost)),
-                $"a {(league ? "league" : "ordinary")} game deals the {(league ? "corrected" : "shipped")} {recosted.CardId}");
-            Proof.Check(game.CloneForSimulation(1).WildLeague == league, "clones carry the switch");
-        }
-
-        // 补丁改到的衍生牌：2026-12-10 附眼战槌（BE_349）召唤的元素从 2/2 改成 2/1。BE_349t 进了校正，
-        // 联赛对局里召唤出来的是 2/1；普通对局不动自带的定义，还是 2/2。
-        foreach (bool league in new[] { true, false })
-        {
-            var game = LeagueGame(league, "BE_349");
-            game.StartGame();
-            var elemental = LeagueCardsProof.Summon(game, "BE_349t");
-            Proof.Check(elemental.AttackDamage == 2 && elemental.Health == (league ? 1 : 2),
-                $"a {(league ? "league" : "ordinary")} game summons BE_349t as a 2/{(league ? 1 : 2)} Elemental");
-        }
+        Proof.Check(compared > 0, "the card-table rows resolve to engine definitions: " + compared);
+        Proof.Check(mismatches.Count == 0,
+            $"{mismatches.Count} of the {compared} compared engine definitions disagree with their card-table rows: "
+            + string.Join("; ", mismatches.Take(6)));
     }
+
+    private static string TextOf(Card card) =>
+        card.Text != null && card.Text.EndsWith(" @spelldmg", StringComparison.Ordinal)
+            ? card.Text[..^" @spelldmg".Length] : card.Text;
 }

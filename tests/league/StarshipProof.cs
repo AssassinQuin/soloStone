@@ -95,7 +95,7 @@ internal static class StarshipProof
         Check(StarshipRules.Pieces(game.Player1) == 0, "a minion without the piece mechanic does not count");
     }
 
-    // 第一张配件死去，账上就有了它死时的攻血。
+    // 第一张配件死去，账上就有了它的基线攻血（1/1 的电容器死时值和基线值相同；长大的看 TwoPiecesAddUp）。
     private static void FirstDeathRecords()
     {
         var game = NewGame();
@@ -106,7 +106,8 @@ internal static class StarshipProof
             "the first dead piece is recorded with the stats it died at");
     }
 
-    // 两张累加；长大过的那张按死时的数值记（附魔 +1/+1 挂了两层，1/1 死时是 3/3）。
+    // 两张累加；长大过的那张按定义行的基线值记（附魔 +1/+1 挂了两层，死时 3/3，进船的是 1/1）。
+    // 实机证据：重演库 game-2026_12_14_19_14_53-04 第 21/22 步——7/7 的电容器死掉，上场的 SC_999t 是 1/1。
     private static void TwoPiecesAddUp()
     {
         var game = NewGame();
@@ -116,8 +117,9 @@ internal static class StarshipProof
         Check(grown.AttackDamage == 3 && grown.BaseHealth == 3, "the grown piece is 3/3 before it dies");
         MechanicProof.Damage(game, grown, 9);
         MechanicProof.Damage(game, plain, 5);
-        Check(StarshipRules.Pieces(game.Player1) == 2 && StarshipRules.Attack(game.Player1) == 4
-            && StarshipRules.Health(game.Player1) == 4, "two pieces add up, the grown one at its grown stats");
+        Check(StarshipRules.Pieces(game.Player1) == 2 && StarshipRules.Attack(game.Player1) == 2
+            && StarshipRules.Health(game.Player1) == 2,
+            "two pieces add up, each at its definition stats (the grown one's buffs stay behind, record steps 21/22)");
     }
 
     // 对方的配件记对方的账，不记我的。
@@ -167,21 +169,20 @@ internal static class StarshipProof
             "the mixed death batch (locations and minions) records the piece too");
     }
 
-    // 发射这一动作什么时候给：至少一张配件、5 费在手、战场没满；4 费不给。
+    // 发射这一动作什么时候给：至少一张配件、5 费在手；4 费不给。配件死掉的瞬间船已经上场占了一个格
+    // （满场的发射矩阵在 StarshipPermanentProof.FullBoardLaunches：船在场等待时满场也给发射，船不在场不给）。
     private static void LaunchOffer()
     {
         var game = NewGame();
         var piece = Summon(game.Player1, Capacitor);
         MechanicProof.Damage(game, piece, 5);
+        Check(StarshipRules.WaitingShip(game.Player1) != null && game.Player1.BoardZone.Count == 1,
+            "the dead piece left a waiting ship holding a board slot");
         MechanicProof.Mana(game.Player1, 10);
         Check(game.Player1.Options().Count(t => t.PlayerTaskType == PlayerTaskType.LAUNCH_STARSHIP) == 1,
             "exactly one launch option at 10 mana");
         MechanicProof.Mana(game.Player1, 4);
         Check(LaunchOption(game.Player1) == null, "launch is not offered at 4 mana");
-        MechanicProof.Mana(game.Player1, 5);
-        for (int i = 0; i < 7; i++) Summon(game.Player1, Wisp);
-        Check(game.Player1.BoardZone.IsFull, "the board is full");
-        Check(LaunchOption(game.Player1) == null, "launch is not offered on a full board");
     }
 
     // 发射：召唤船（圣骑士是战列巡航舰），攻血是配件总和；发射效果以船为来源再跑（一个配件、三个其他友方随从：和 +3/+3）。
@@ -273,7 +274,7 @@ internal static class StarshipProof
         Check(StarshipRules.LaunchedThisGame(game.Player1), "the launched flag stays for the rest of the game");
     }
 
-    // 账在控制者的标签上，克隆带着走。
+    // 账在控制者的标签上，克隆带着走（记的是定义行基线值：长大的 3/3 死掉，账上是 1/1，记录 21/22 步同款）。
     private static void CloneKeepsTheRecord()
     {
         var game = NewGame();
@@ -281,8 +282,8 @@ internal static class StarshipProof
         Grow(piece, 2);
         MechanicProof.Damage(game, piece, 9);
         var clone = game.CloneForSimulation(1);
-        Check(StarshipRules.Pieces(clone.Player1) == 1 && StarshipRules.Attack(clone.Player1) == 3
-            && StarshipRules.Health(clone.Player1) == 3, "a clone of the game keeps the starship record");
+        Check(StarshipRules.Pieces(clone.Player1) == 1 && StarshipRules.Attack(clone.Player1) == 1
+            && StarshipRules.Health(clone.Player1) == 1, "a clone of the game keeps the starship record at the definition stats");
     }
 
     // 恶火：发射那一刻场上的换成恶蝠（清附魔、光环换恶蝠的）、手里的也换（保留手牌里的附魔），

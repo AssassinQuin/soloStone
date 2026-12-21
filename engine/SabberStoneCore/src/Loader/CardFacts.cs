@@ -25,6 +25,8 @@ namespace SabberStoneCore.Loader
 			public Dictionary<PlayReq, int> Requirements;
 			public string[] Entourage;
 			public Tag[] ReferencedTags;
+			/// <summary>这一行的卡表版本指纹（行的 fp；自带文件里未经基文件刷新的行没有，是 null）。</summary>
+			public string Version;
 		}
 
 		internal sealed class Document
@@ -148,9 +150,10 @@ namespace SabberStoneCore.Loader
 						case "originalId" when definition != null: definition.OriginalId = Str(); break;
 						case "originalDbf" when definition != null: definition.OriginalDbfId = Int(); break;
 						case "snapshot" when definition != null: definition.ScopedSnapshot = True(); break;
-						// 联赛定义行的版本指纹（tools/league/carddb.py 的 card_version）：卡文件里 [LeagueCard] 记的版本和它比。
-						case "fp" when definition != null: definition.Version = Str(); break;
-						case "fp": SkipString(); break;
+						// 行的版本指纹（tools/league/carddb.py 的 card_version）：联赛定义行带它，
+						// 基文件里刷新过的行也带它；卡文件里 [LeagueCard] 记的版本和它比。
+						case "fp": string version = Str(); entity.Version = version;
+							if (definition != null) definition.Version = version; break;
 						default: throw Bad("unknown key " + key);
 					}
 				} while (Next('}'));

@@ -15,6 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
  card.Implemented = true; card.ConsumesHistory = true;
+            card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（Start of Game 选英雄技能的特殊卡不生成）。
             card.Power = new Power();
             StartOfGameRules.Declare(card, source => {
                 var c = source.Controller;

@@ -297,6 +297,17 @@ internal static class ReplayResync
         return true;
     }
 
+    // 一个随从的攻血照记录贴：攻击力读出来带着光环（先照记录写一次，读出来多出的就是光环那一路，再从
+    // 写进去的数里减掉）；血是底血减伤（降就加伤，升就抬底血）。AdoptPlayedStandIn 也用这一条。
+    internal static void FitBody(Minion minion, int attack, int health)
+    {
+        minion.AttackDamage = attack;
+        int excess = minion.AttackDamage - attack;
+        if (excess != 0) minion.AttackDamage = attack - excess;
+        if (minion.BaseHealth >= health) minion.Damage = minion.BaseHealth - health;
+        else minion.BaseHealth = health + minion.Damage;
+    }
+
     // 一个场上实体照记录改：攻、血（降就加伤，升就抬底血）、旗标、这回合还能不能动。
     internal static void Fit(IPlayable entity, MinionState want)
     {
@@ -306,12 +317,7 @@ internal static class ReplayResync
         }
         else if (entity is Minion minion)
         {
-            // 攻击力读出来带着光环：先照记录写一次，读出来多出的就是光环那一路，再从写进去的数里减掉。
-            minion.AttackDamage = want.Attack;
-            int excess = minion.AttackDamage - want.Attack;
-            if (excess != 0) minion.AttackDamage = want.Attack - excess;
-            if (minion.BaseHealth >= want.Health) minion.Damage = minion.BaseHealth - want.Health;
-            else minion.BaseHealth = want.Health + minion.Damage;
+            FitBody(minion, want.Attack, want.Health);
             minion.HasTaunt = want.Taunt;
             minion.HasDivineShield = want.Shield;
             minion.HasStealth = want.Stealth;

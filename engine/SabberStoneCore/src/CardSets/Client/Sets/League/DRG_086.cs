@@ -17,11 +17,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 「Discovered-summoning Dragons」（发现的龙池：自己职业加中立，Discover 类的池）。
     /// 战吼挂起一个带发现的决策战吼（DecisionBattlecryTask，上游 JAIL_831 同一条路；选出前后面的动作都等着）。
     /// 「秘密」：选中的龙留在搁置区，不进手牌——对手的观察里没有它；本体的私有标签记下选中的实体号（EggPick，34817），
-    /// 再挂上「蛋里有什么？」（DRG_086e，校正版）做记号。亡语「破壳而出」：按记号找到选中的龙，本体变身成它
+    /// 再挂上「蛋里有什么？」（DRG_086e，空 Power 的记号附魔）做记号。亡语「破壳而出」：按记号找到选中的龙，本体变身成它
     /// （EffectContext.Transform，变身是当前定义的全新实体、满状态）。近似：选中后那张龙一直在搁置区到亡语结算为止，
     /// 不参与任何交互（和实体对局一致，历史记录里也只在搁置区）。
-    /// 定义在引擎自带的卡牌文件里、数值和卡表一致，联赛没有它的行：本体不挂 [LeagueCard]，登记在 LeagueCards.cs；
-    /// 附魔 DRG_086e 在自带文件里的数值和卡表不一致（生成器出了校正行），走 Corrected = true，见 DRG_086e.cs。
+    /// 定义在引擎自带的卡牌文件里、数值和卡表一致，联赛没有它的行：本体走基行文件（无 Version）；
+    /// 附魔 DRG_086e 的行为在 DRG_086e.cs（基文件刷新把它的数值写成了卡表值，fp 在行上）。
     /// </summary>
     internal static class ChromaticEgg
     {

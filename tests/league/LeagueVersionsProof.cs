@@ -5,7 +5,7 @@ using SabberStoneCore.CardSets.Client;
 using SabberStoneCore.Loader;
 using SabberStoneCore.Model;
 
-// 单卡文件（[LeagueCard]）的版本指纹和卡表对得上。补丁改了卡，指纹就对不上：编译来的重跑 tools/league/cardgen，
+// 单卡文件（[LeagueCard]）的版本指纹和卡表对得上。卡表改了卡，指纹就对不上：编译来的重跑 tools/league/cardgen，
 // 手写的照新的文本改行为、改 Version。一次把过期的全列出来。
 internal static class LeagueVersionsProof
 {
@@ -20,10 +20,11 @@ internal static class LeagueVersionsProof
         int baseRows = 0;
         foreach (var (id, version) in EffectModules.LeagueVersions.OrderBy(entry => entry.Id, StringComparer.Ordinal))
         {
-            Card card = LeagueFacts.TryGetCorrected(id, out Card corrected) ? corrected : Cards.FromId(id);
+            Card card = Cards.FromId(id);
             if (version == null)
             {
-                // 基础定义卡：没有卡表行、没有指纹可钉；有卡表行的卡（新卡或校正卡）FactsVersion 不为空，说明它必须带 Version。
+                // 基础定义卡：没有卡表行、没有指纹可钉；有卡表行的卡（wild.json 行或基文件里刷新过的行）
+                // FactsVersion 不为空，说明它必须带 Version。
                 baseRows++;
                 if (card.FactsVersion != null)
                     stale.Add($"{id} (base-row registration on a card with a card-table row)");

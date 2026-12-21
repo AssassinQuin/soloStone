@@ -865,6 +865,12 @@ namespace SabberStoneCore.Model
 		// 卡文件的归属一律按版本派生（Loader.StandardSets / Card.PoolMode）；老式池的口径在 Cards.InLegacyRandomPools。
 		internal bool ExcludeFromLegacyRandomPools => this[(GameTag)2936] != 0 || this[(GameTag)4445] != 0;
 
+		// 卡在自己的 Configure 里声明：官方把这张卡挡在所有生成之外。客户端数据里这类按卡排除记在 tag 2936/4445
+		// （对局开始/构筑变形的特殊卡、Fabled 与它们的衍生），Hearthstone Wiki Generate 页的按卡清单另点了几张没有
+		// 这个标签的（残骸死骑卡、星空投影球等）。池只问 DeckbuildingRules.NeverGenerated，引擎不点名。
+		// 上面的 tag 事实照旧只读，不进池的口径走这里的声明，两不相干。
+		internal bool ExcludedFromGeneration { get; set; }
+
 		// 版本指纹：定义来自 facts 里带 fp 的行时，是这张卡在卡表里的版本（tools/league/carddb.py 的 card_version）；自带的卡没有。
 		// 卡文件里 [LeagueCard(Version = "…")] 记的是行为写成时对照的那一版，league-versions 这个 proof 拿两者比。
 		internal string FactsVersion { get; set; }

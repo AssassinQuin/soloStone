@@ -39,17 +39,14 @@ namespace SabberStoneCore.Loader
             return chosen;
         }
 
-        /// <summary>由已安装的清单生成联赛清单：Standard 原样（校正卡换成校正后的数值），Past 接上 <see cref="Extras"/>。</summary>
+        /// <summary>由已安装的清单生成联赛清单：Standard 原样，Past 接上 <see cref="Extras"/>。卡表是唯一数据源，
+        /// 定义没有第二个版本可换（2026-12-21 双版本退役）。</summary>
         internal static OfflinePoolManifest Build(OfflinePoolManifest installed)
         {
             if (installed.Wild) throw new ArgumentException("The league manifest is built from the installed one.", nameof(installed));
-            var extras = Extras(installed).Select(c => WithCorrection(new OfflinePoolPolicy.Member(c, "Past"))).ToArray();
+            var extras = Extras(installed).Select(c => new OfflinePoolPolicy.Member(c, "Past")).ToArray();
             return new OfflinePoolManifest(installed,
-                installed.Standard.Select(WithCorrection).ToArray(), installed.Past.Select(WithCorrection).Concat(extras).ToArray());
+                installed.Standard.ToArray(), installed.Past.Concat(extras).ToArray());
         }
-
-        // 校正卡的成员用校正版：池按联赛数值筛选，发出的也是校正版。没校正的已安装成员原样，还是上游钉住的那一个对象。
-        private static OfflinePoolPolicy.Member WithCorrection(OfflinePoolPolicy.Member member) =>
-            LeagueFacts.TryGetCorrected(member.CardId, out var corrected) ? new OfflinePoolPolicy.Member(corrected, member) : member;
     }
 }

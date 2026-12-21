@@ -23,7 +23,6 @@ ROOT = Path(__file__).resolve().parents[3]
 ZH = ROOT / "facts" / "league" / "source" / "cards.zh.json"
 EN = ROOT / "facts" / "league" / "source" / "cards.en.json"
 WILD = ROOT / "facts" / "league" / "wild.json"
-PATCH = ROOT / "facts" / "league" / "wild-patch.json"
 ENGINE_DIR = ROOT / "engine" / "SabberStoneCore" / "src" / "CardSets" / "Client" / "Sets" / "League"
 PROOF_DIR = ROOT / "tests" / "league" / "Cards"
 WIKI_CACHE = ROOT / "private" / "wiki-cache"
@@ -59,10 +58,7 @@ def _facts(card_id: str):
     en = next((r for r in _rows(EN) if r.get("id") == card_id), None)
     wild = _rows(WILD)
     row = next((r for r in wild["overlay"]["cards"] if r.get("id") == card_id), None)
-    patch = _rows(PATCH)
-    corrected = "cards" in patch and any(c.get("id") == card_id for c in patch["cards"]) or \
-        any(str(r.get("id")) == card_id for r in (patch.get("cards") or [])) if isinstance(patch, dict) else False
-    return zh, en, row, corrected
+    return zh, en, row
 
 
 def _clean(text: str) -> str:
@@ -71,7 +67,7 @@ def _clean(text: str) -> str:
 
 
 def skeleton(card_id: str, fetch_wiki: bool = True) -> None:
-    zh, en, row, corrected = _facts(card_id)
+    zh, en, row = _facts(card_id)
     if not row:
         print(f"{card_id}: wild.json 没有行 —— 先进池（tokens.txt/meta）再生成"); return
     if not zh:
@@ -85,7 +81,6 @@ def skeleton(card_id: str, fetch_wiki: bool = True) -> None:
     tag_map = _tag_of_mechanic()
     mechanics = [tag_map[m] for m in (zh.get("mechanics") or []) if m in tag_map]
     kw = " && ".join(f"card[GameTag.{m}] == 1" for m in mechanics) or "…（卡面关键字照行核对）"
-    corrected_line = ", Corrected = true" if corrected else ""
 
     engine_path = ENGINE_DIR / f"{card_id}.cs"
     if engine_path.exists():
@@ -109,7 +104,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class {en_name.replace("'", "").replace(",", "").replace(" ", "") or card_id}
     {{
-        [LeagueCard("{card_id}", {dbf}, Version = "{fp}"{corrected_line})]
+        [LeagueCard("{card_id}", {dbf}, Version = "{fp}")]
         internal static void Configure(Card card)
         {{
             card.Implemented = true;
