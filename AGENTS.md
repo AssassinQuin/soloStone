@@ -236,6 +236,13 @@ you finish; 2.3 is history and is read only where a question points into it.
   `Rules.Declare`), and a rule only one card has is a declared mechanic (`Actions/<Mechanic>Rules.cs`). The `engine-ids` proof holds the
   count of named ids at 1402: a new site fails it; a cleanup lowers the number and says so in the commit. The classification
   is in the tracker's G list.
+- 声明写到哪，按这条线分（2026-12-21 定的惯例）：引擎核心语义读的声明留在 `Card` 的属性上（TitanAbilities、
+  RetainedSpellId、BonusKeyword 这批）；机制专属的声明走机制文件自己的注册面（`FamilyRules.Declare(card, …)`、
+  `AfterAttackRules.Register(dbfId, …)`、BonusEffects 按附魔声明登记那批）——机制文件拥有自己的声明，`Card`
+  不为单个机制长属性。常备策划数据（规则层的卡牌清单/映射表，纯数据无逻辑）不写进引擎：进
+  `facts/league/catalogs/<名字>.json`（`Loader.Catalogs` 按名字取，随程序集嵌入，catalogs proof 闸转录错误，
+  FabledRules 是样板）；带逻辑的表（ZephrysPool 的 lambda 门、ClassicCardRules 的 switch）留在引擎不拆。单实现的
+  静态规则类不抽 C# interface（没有第二个实现，接口只产生跳转成本）。
 
 ## Pitfalls
 

@@ -10,20 +10,23 @@ namespace SabberStoneCore.Actions
     /// <summary>Fixed constructed bundles and original companion storage; all live state uses existing payload tags.</summary>
     public static class FabledRules
     {
-        private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Bundles =
-            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) {
-                ["TIME_009"] = Array.AsReadOnly(new[] { "TIME_009t1", "TIME_009t2" }),
-                ["TIME_020"] = Array.AsReadOnly(new[] { "TIME_020t1", "TIME_020t2" }),
-                ["TIME_209"] = Array.AsReadOnly(new[] { "TIME_209t", "TIME_209t2" }),
-                ["TIME_211"] = Array.AsReadOnly(new[] { "TIME_211t1", "TIME_211t2" }),
-                ["TIME_609"] = Array.AsReadOnly(new[] { "TIME_609t1", "TIME_609t2" }),
-                ["TIME_619"] = Array.AsReadOnly(new[] { "TIME_619t", "TIME_619t2" }),
-                ["TIME_850"] = Array.AsReadOnly(new[] { "TIME_850t", "TIME_850t1" }),
-                ["TIME_852"] = Array.AsReadOnly(new[] { "TIME_852t1", "TIME_852t3" }),
-                ["TIME_875"] = Array.AsReadOnly(new[] { "TIME_875t", "TIME_875t1" }),
-                ["TIME_890"] = Array.AsReadOnly(new[] { "TIME_890t", "TIME_890t2" }),
-                ["TIME_005"] = Array.AsReadOnly(new[] { "TIME_005t1", "TIME_005t2", "TIME_005t3", "TIME_005t4", "TIME_005t5", "TIME_005t6", "TIME_005t7", "TIME_005t8", "TIME_005t9" })
-            };
+        // 荣耀包目录迁到 facts/league/catalogs/fabled-bundles.json（2026-12-21，engine-ids 清理 B2' 首批）：
+        // 纯数据表不再写在引擎里，维护只动 facts 文件；这里保留类型化的访问器，取用方零改动。
+        private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Bundles = LoadBundles();
+
+        private static IReadOnlyDictionary<string, IReadOnlyList<string>> LoadBundles()
+        {
+            if (!Loader.Catalogs.TryGet("fabled-bundles", out var element))
+                throw new InvalidOperationException("catalogs: fabled-bundles is missing from facts/league/catalogs/.");
+            var bundles = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+            foreach (var row in element.EnumerateObject())
+            {
+                var companions = new List<string>();
+                foreach (var companion in row.Value.EnumerateArray()) companions.Add(companion.GetString());
+                bundles[row.Name] = companions.AsReadOnly();
+            }
+            return bundles;
+        }
         public static IReadOnlyList<string> Bundle(string cardId) =>
             cardId != null && Bundles.TryGetValue(cardId, out var bundle) ? bundle : Array.Empty<string>();
         public static bool IsCompanion(string cardId) => Bundles.Values.Any(bundle => bundle.Contains(cardId));

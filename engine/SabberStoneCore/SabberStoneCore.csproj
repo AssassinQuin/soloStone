@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk" ToolsVersion="15.0">
   <PropertyGroup>
-    <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
+    <!-- net10.0 单目标（2026-12-21）：netstandard2.1 是上游遗产，本 fork 没有任何消费者（sim/tests/tools 全是
+         net10.0）；砍掉它 System.Text.Json 就是内置库，Catalogs 无需引包。 -->
+    <TargetFramework>net10.0</TargetFramework>
     <Deterministic>true</Deterministic>
     <!-- Content-reproducible engine bytes: exact-DLL pins (AI corpus) must not change with each Git commit. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
@@ -55,6 +57,8 @@
     <EmbeddedResource Include="..\..\facts\league\wild-patch.json" LogicalName="SabberStoneCore.Resources.Facts.League.wild-patch.json" />
     <!-- 卡牌别名（硬币印制版、皮肤英雄、皮肤技能），同一生成器出（Loader/CardAliases.cs 读入）。 -->
     <EmbeddedResource Include="..\..\facts\league\aliases.json" LogicalName="SabberStoneCore.Resources.Facts.League.aliases.json" />
+    <!-- 常备目录（策划表，B2'）：规则层不点名卡牌清单，按目录名取；维护只动 facts 文件。 -->
+    <EmbeddedResource Include="..\..\facts\league\catalogs\*.json" LogicalName="SabberStoneCore.Resources.Facts.League.Catalogs.%(Filename)%(Extension)" />
     <!-- 标准轮换（当前标准窗口的版本清单，Loader/StandardSets.cs 读入；负责人 2026-12-20 的版本维护）。 -->
     <EmbeddedResource Include="..\..\facts\league\sets.json" LogicalName="SabberStoneCore.Resources.Facts.League.sets.json" />
     <!-- tests/league: 狂野联赛的 proof 要读引擎的内部类型。 -->

@@ -22,7 +22,9 @@ internal static class EngineIdsProof
     // A1 后五组少了 23 处：施法重复分支里六张变形德鲁伊的永假排除删除（实体恒为手牌施放的法术）；
     // 梦境资格改卡侧声明（CostRules 3 处）、外部费用附魔声明（CostRules 2 处）、CATA_497e 由超时空传id（1 处）、
     // 奖励效果关键词表与保留附魔三张改卡侧声明（BonusEffects 11 处）。总数 1373（1133 行）。
-    private const int Baseline = 1373;
+    // B2' 目录机制（facts/league/catalogs/）落地：荣耀包 Bundles 40 处迁目录（FabledRules 清零），CatalogsProof
+    // 闸转录错误。总数 1333（1122 行）。
+    private const int Baseline = 1333;
 
     // 双引号里的卡牌 ID：SW_075、LOOT_017、CORE_LOE_011、GAME_005，带衍生牌和附魔的后缀（SW_075t、WW_0700p4e1、FP1_030e）。
     private static readonly Regex IdLiteral = new Regex(
