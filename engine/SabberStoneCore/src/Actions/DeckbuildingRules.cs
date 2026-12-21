@@ -40,7 +40,7 @@ namespace SabberStoneCore.Actions
         /// Zilliax's eight modules, and the eight cosmetic pieces beside the collectible card itself.
         /// Hearthstone Wiki, Zilliax Deluxe 3000: "exactly two must be picked"; the art "is purely a cosmetic pick".
         /// </summary>
-        // 两张纯数据表迁到 facts/league/catalogs/（2026-12-21，engine-ids 清理，样板同 FabledRules.LoadBundles）：
+        // 两张纯数据表迁到 facts/league/catalogs/：
         // 维护只动 facts 文件；公开字段类型与内容不变，取用方零改动。
         public static readonly string[] ZilliaxModules = LoadCatalogArray("zilliax-modules");
         private static readonly HashSet<string> ZilliaxArt =

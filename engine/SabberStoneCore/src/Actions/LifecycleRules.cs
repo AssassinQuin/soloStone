@@ -14,7 +14,7 @@ namespace SabberStoneCore.Actions
         // Part of HealingRules' filtered range. Survives Silence, resets with the residence.
         internal const GameTag RecruitAppliedPlayer1 = (GameTag)31287;
         internal const GameTag RecruitAppliedPlayer2 = (GameTag)31289;
-        // 保留附魔改为声明（2026-12-21，engine-ids 清理 B2'）：三张保留附魔在各自定义里声明
+        // 保留附魔改为声明：三张保留附魔在各自定义里声明
         // RetainedEnchant（沿用 BonusEffects.RetainActor 的写法），规则层不再点名 id。
         public static bool RetainActor(Card card) => card.RetainedEnchant;
         public static int RecruitHealth(Controller owner) => 1 + (owner.AppliedEnchantments?.Count(e => e.Card.Id == "MEND_801e") ?? 0);

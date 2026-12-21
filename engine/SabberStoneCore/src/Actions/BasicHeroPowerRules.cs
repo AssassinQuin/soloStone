@@ -162,7 +162,7 @@ namespace SabberStoneCore.Actions
             }
         }
 
-        // 「随机目标」名单迁到 facts/league/catalogs/random-target-cards.json（2026-12-21，engine-ids 清理 B2'）：
+        // 「随机目标」名单迁到 facts/league/catalogs/random-target-cards.json：
         // 在场时把动作改成随机目标的卡是策划名单（Noggenfogger 原版与 Core 版），增删只动 facts 文件；
         // 成员判断无序，行序不影响抽卡。
         private static readonly IReadOnlyList<string> RandomTargetCards = Loader.Catalogs.IdArray("random-target-cards");

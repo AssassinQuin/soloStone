@@ -21,7 +21,7 @@ namespace SabberStoneCore.Actions
         public const GameTag RealizedFactor = GameTag.TAG_SCRIPT_DATA_NUM_2;
         public static int Count(Controller controller) => controller[Progress];
         public static int Tier(Controller controller) => Math.Min(2, Count(controller) / 2);
-        // 士兵目录迁到 facts/league/catalogs/herald-soldiers.json（2026-12-21，engine-ids 清理 B2'）：
+        // 士兵目录迁到 facts/league/catalogs/herald-soldiers.json：
         // 职业→士兵衍生物是策划映射（14 = DEMONHUNTER），增删职业只动 facts 文件；
         // 这里留查表访问器，调用方零改动；查表无序，行序不影响抽卡。
         private static readonly IReadOnlyDictionary<CardClass, string> Soldiers = LoadSoldiers();

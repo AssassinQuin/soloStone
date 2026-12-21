@@ -19,7 +19,7 @@ namespace SabberStoneCore.Actions
         public const GameTag ExtraSummons = (GameTag)31074;
         public static bool IsInternalTag(GameTag tag) => (int)tag >= 31070 && (int)tag <= 31074;
         public static bool IsActive(Controller controller) => controller[Cost] > 0;
-        // 默认随伴名单迁到 facts/league/catalogs/companion-roster.json（2026-12-21，engine-ids 清理 B2'）：
+        // 默认随伴名单迁到 facts/league/catalogs/companion-roster.json：
         // 纯 id 表不再写在引擎里；这里保留类型化访问，取用方零改动。
         private static readonly string[] DefaultRoster = LoadRoster();
 

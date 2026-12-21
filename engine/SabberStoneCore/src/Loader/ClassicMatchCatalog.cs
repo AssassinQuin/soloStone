@@ -155,7 +155,7 @@ namespace SabberStoneCore.Loader
             return cards;
         }
 
-        // 英雄技能表与变体→宿主卡别名表迁 facts/league/catalogs/（2026-12-21，id-debt 计划 A3）：
+        // 英雄技能表与变体→宿主卡别名表迁 facts/league/catalogs/：
         // classic-hero-powers.json（vanilla 技能 id → [经典版技能, 升级版技能]）与 classic-base-ids.json（别名 → [宿主卡 id]）。
         // 纯数据表不再写在引擎里，维护只动 facts 文件；这里保留查表逻辑，取用方零改动。
         private static readonly (string Vanilla, string Power, string Upgrade)[] HeroPowers = LoadHeroPowers();

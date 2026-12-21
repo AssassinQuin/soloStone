@@ -31,7 +31,7 @@ namespace SabberStoneCore.Actions
         public static bool CanCast(Controller controller, Spell spell, ICharacter target) => !IsConsumer(spell.Card)
             || CanAutoCast(spell) && spell.IsValidPlayTarget(target);
 
-        // 祝福目录迁到 facts/league/catalogs/imbue-blessings.json（2026-12-21，engine-ids 清理 B2'）：
+        // 祝福目录迁到 facts/league/catalogs/imbue-blessings.json：
         // 职业→注入英雄技能是策划映射；DH/术士/战士没有祝福，目录里就不写（Imbue 里返回 null）。
         // 这里留查表访问器，调用方零改动；查表无序，行序不影响抽卡。
         private static readonly IReadOnlyDictionary<CardClass, string> Blessings = LoadBlessings();

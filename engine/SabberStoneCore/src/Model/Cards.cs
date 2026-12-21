@@ -180,7 +180,7 @@ namespace SabberStoneCore.Model
 
 		#endregion
 
-		// 常备策划数据（2026-12-21，engine-ids 第二波 W1）迁 facts/league/catalogs/：默认英雄表、
+		// 常备策划数据迁 facts/league/catalogs/：默认英雄表、
 		// 客户端 asset id 映射表、卡表剔除清单。装载照 FabledRules.LoadBundles 模式——目录缺失或
 		// 键不合法直接抛错；行序无关（都是按键查表）。
 		private static readonly IReadOnlyDictionary<CardClass, string> DefaultHeroes = LoadDefaultHeroes();

@@ -45,7 +45,7 @@ namespace SabberStoneCore.Actions
     /// without Zephrys, curated to the "interesting" cards. The 2020 Priest and Demon Hunter Initiate additions are left out
     /// because the engine has no rows for them. Sources: wiki Template:Zephrys_the_Great_notes (offers and lethal notes),
     /// Blizzard patch notes 15.0.4-30.4, and the Fireplace simulator's candidate list as a cross-check only.
-    /// 许愿候选表（152 行）迁到 facts/league/catalogs/zephrys-wishes.json（2026-12-21，engine-ids 清理 W2）：
+    /// 许愿候选表（152 行）迁到 facts/league/catalogs/zephrys-wishes.json：
     /// 每行 {"id", "category", "targets", "flags", "gate"}，category/targets/flags 逐字用上面三个枚举的成员名
     /// （Enum.Parse 严格匹配），gate 是下面 Gates 里登记的门名（愿望成立条件，不是卡 id），没有门就写 null。
     /// 数组顺序即原 Build() 的行序：它是同分时的决胜序（ZephrysWish 按 ThenBy(下标) 排），维护时必须保序。

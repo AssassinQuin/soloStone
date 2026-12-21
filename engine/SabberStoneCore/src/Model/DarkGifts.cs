@@ -72,7 +72,7 @@ namespace SabberStoneCore.Model
             }
         }
 
-        // 礼物注册表迁到 facts/league/catalogs/dark-gifts.json（2026-12-21，id-debt 清理批次）：
+        // 礼物注册表迁到 facts/league/catalogs/dark-gifts.json：
         // 纯数据表（id+dbfId 四元组）不再写在引擎里；行序即抽样序（Open/Give 用 Random.Next 按过滤后数组下标取），
         // 装载保持 JSON 数组顺序。EnsureCompatible 与按礼物 id 分派的过滤 switch 是逻辑，留在引擎。
         public static IReadOnlyList<Gift> Registry { get; } = LoadRegistry();

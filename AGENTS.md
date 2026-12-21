@@ -236,6 +236,12 @@ you finish; 2.3 is history and is read only where a question points into it.
   `Rules.Declare`), and a rule only one card has is a declared mechanic (`Actions/<Mechanic>Rules.cs`). The `engine-ids` proof holds the
   count of named ids at 1402: a new site fails it; a cleanup lowers the number and says so in the commit. The classification
   is in the tracker's G list.
+- **注释与文档格式**（负责人 2026-12-21 定：A2 分层/B1 文件头/C1 快照/D1 装载器/E1 单一事实源；**增量执行——改到哪个文件，就把那个文件顺手带到这个格式**，不做专门清扫波次）：
+  - 公共 API（跨目录消费的 internal/public）写 `/// <summary>` 中文单句（Microsoft XML doc 规范：一句，补充背景用 `<remarks>`，完整句）；机制内部的读点、不变量、规则出处用 `//` 中文讲「为什么 + 读点在哪」。
+  - 注释不写日期戳、批次号、迁移史（git 与 tracker 拥有历史）；不复述模式名（「照 X 模式」不写——helper 本身就是模式）；不重复代码可读的内容。
+  - `facts/league/catalogs/*.json` 纯数据，不写字段级注释；目录的说明（谁读、行序语义）放装载器一行中文。
+  - 规则文件与单卡文件带 1–3 行文件头（这是什么 + 挂钩点）；单卡文件缺头的随下次触碰补。
+  - tracker 2.1 头注只留最新一条（≤3 行）+ 指针，历史全在 2.3；2.1 数字行只保当前值，旧值随历史走。plan 文档收尾后进度块压成一行指针，不与 tracker 双写。AGENTS.md 是唯一规范源。
 - 声明写到哪，按这条线分（2026-12-21 定的惯例）：引擎核心语义读的声明留在 `Card` 的属性上（TitanAbilities、
   RetainedSpellId、BonusKeyword 这批）；机制专属的声明走机制文件自己的注册面（`FamilyRules.Declare(card, …)`、
   `AfterAttackRules.Register(dbfId, …)`、BonusEffects 按附魔声明登记那批）——机制文件拥有自己的声明，`Card`
