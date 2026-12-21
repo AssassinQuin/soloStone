@@ -99,6 +99,13 @@ you finish; 2.3 is history and is read only where a question points into it.
   whole repository mounted read-write, so builds, proofs and generated files land on this tree; `--fast` syncs the tree into the container's Linux volume first (3 s) and runs there, which builds, proofs, the simulator and the gauge use (a rebuild with one card's proof is one call of about 20 s); `--head` runs the committed HEAD instead, `--with <file>` adding files of the tree; it takes a lock, one at a
   time. On the macOS host prefix the call with `COPYFILE_DISABLE=1` (the host tar otherwise carries `._*` AppleDouble
   entries into the tree; a stale one once shadowed a real file with truncated content).
+- 归一的构建输出（负责人 2026-12-21「编译问题太多，模式太多，简化、归一」的落地）：容器里的构建把 bin/obj 统一落到
+  共享卷的 `SOLOSTONE_BUILD_CACHE=/cache/build-*`（根 `Directory.Build.props` 的 ArtifactsPath），宿主挂载的仓库树只留
+  源码；树模式用 `/cache/build-src`，`--fast` 每个工作树一份 `/cache/build-tree-<id>`，互不污染。`build_gate.sh`（每次
+  调用前的源内容哈希闸）在闸后按机器架构把 ONNX 原生库平铺进输出目录：gpu.linux 包不带 runtime.json（deps.json 没有
+  原生条目，运行时只认输出根的平铺探测）且只带 linux-x64——这台 Mac 的 arm64 容器用播种在
+  `/cache/libonnxruntime-aarch64/` 的 CPU 版（来自 `private/train-venv` 的 pip onnxruntime；换机或重建卷要重新播种）。
+  proofs 在树模式和 `--fast` 都全量可跑；要读 `private/` 的命令（模型、台账、Python 工具的落盘）用树模式（默认）。
 - Run what covers your change before you commit: a league proof for an engine change, the league tools' tests for a tool
   change. Do not change a proof's expected value to make it pass; find out why it changed.
 

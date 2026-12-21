@@ -1003,6 +1003,15 @@ these kinds.
   raw `docker exec` calls bypass it — chain `bash tools/league/build_gate.sh` yourself in those. *Rule:* when a run
   shows the same failure after a verified fix, suspect the gate was bypassed first; `rm -rf obj bin` remains the
   sledgehammer. The same applies to a debug `Console.WriteLine` that never prints.
+- **bin/obj 不再住在仓库树里（2026-12-21，归一构建）。** 当天树模式十个 onnx proof 全挂的三层根因：① 树里的 bin/ 是
+  几个月攒下的陈旧产物（win-x64 原生库残留，增量构建不清不补）；② ONNX 的 gpu.linux 包不带 runtime.json，无 RID 的
+  还原不导入它的拷贝 targets，deps.json 里永远没有 Linux 原生条目；③ 这台 Mac 的容器是 arm64，官方包只带 linux-x64，
+  x64 的 .so 在 arm64 运行时下 dlopen 报 ENOENT。三层全修：bin/obj 由根 `Directory.Build.props` 的 ArtifactsPath 统一落
+  `/cache/build-*`（树里再见到 bin/obj 就是哪处调用漏了 `SOLOSTONE_BUILD_CACHE`：container.sh / resident.sh / lsp.sh
+  三处都得有）；LeagueSim.csproj 显式引用 `Microsoft.ML.OnnxRuntime.Gpu.Linux` 让拷贝 targets 导入；build_gate.sh
+  闸后按架构把原生库平铺进输出目录（aarch64 用 `/cache/libonnxruntime-aarch64/` 播种，源自 private/train-venv 的
+  pip 库）。**dlopen 的 ENOENT 不一定是文件不存在**：依赖缺失、架构不符报同一个错；ldd 全绿还报 ENOENT 就是架构
+  不符（ldd 只读 ELF 不挑机器）；`python3 -c "import ctypes; ctypes.CDLL(…)"` 是最好的隔离测试。
 - The full league proof suite takes about 23 seconds when the lock is free. While iterating, name one proof:
   `dotnet run -c Release --project tests/league/LeagueProof.csproj -- --<name>-only`.
 - Python runs as `python -I -B`. Printing Chinese in this console raises `UnicodeEncodeError` unless the script calls

@@ -1,0 +1,9 @@
+<Project>
+  <!-- 归一的构建输出（负责人 2026-12-21：「编译问题太多，模式太多，简化、归一」）：容器把
+       SOLOSTONE_BUILD_CACHE 指到共享卷上的 /cache/build-*，所有项目的 bin/obj 统一落在那里，
+       宿主挂载的仓库树只留源码——陈旧构建状态（旧平台原生库、旧 deps）再也进不了树，2026-12-21
+       树模式 onnx 原生库事故的根治。容器外没有这个变量，属性不生效，一切照旧。 -->
+  <PropertyGroup Condition=" '$(SOLOSTONE_BUILD_CACHE)' != '' ">
+    <ArtifactsPath>$(SOLOSTONE_BUILD_CACHE)/artifacts</ArtifactsPath>
+  </PropertyGroup>
+</Project>

@@ -5,11 +5,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <EngineDll>$(MSBuildThisFileDirectory)..\..\..\engine\SabberStoneCore\bin\Release\net10.0\SabberStoneCore.dll</EngineDll>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="SabberStoneCore">
-      <HintPath>$(EngineDll)</HintPath>
-    </Reference>
+    <!-- 归一的构建输出（2026-12-21）：bin 目录不再是引擎产物的固定家，按项目引用走，构建顺序由依赖图保证。 -->
+    <ProjectReference Include="..\..\..\engine\SabberStoneCore\SabberStoneCore.csproj" />
   </ItemGroup>
 </Project>

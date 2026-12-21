@@ -77,6 +77,11 @@ internal static class EngineIdsProof
 
     private static string Repo()
     {
+        // 归一的构建输出把产物挪到共享卷（Directory.Build.props）：程序集位置向上走不再经过仓库，容器把
+        // SOLOSTONE_REPO（树模式/常驻/LSP）或 SOLOSTONE_DIR（fast 卷树）指到树根，优先用。
+        var fromEnv = Environment.GetEnvironmentVariable("SOLOSTONE_REPO") ?? Environment.GetEnvironmentVariable("SOLOSTONE_DIR");
+        if (fromEnv != null && File.Exists(Path.Combine(fromEnv, "AGENTS.md")) && Directory.Exists(Path.Combine(fromEnv, "engine", "SabberStoneCore", "src")))
+            return fromEnv;
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
             if (File.Exists(Path.Combine(dir.FullName, "AGENTS.md")) && Directory.Exists(Path.Combine(dir.FullName, "engine", "SabberStoneCore", "src")))
                 return dir.FullName;

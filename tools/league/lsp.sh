@@ -12,6 +12,7 @@ docker inspect "$NAME" >/dev/null 2>&1 || \
     -v solostone-work:/cache \
     -v solostone-lsp-dotnet:/home/app/.dotnet \
     -e NUGET_PACKAGES=/cache/.nuget/packages \
+    -e SOLOSTONE_BUILD_CACHE=/cache/build-src -e SOLOSTONE_REPO=/src \
     -e DOTNET_ROLL_FORWARD=LatestMajor \
     -w /src solostone-dev sleep infinity >/dev/null
 

@@ -212,7 +212,7 @@ case $MODE in
       ${SOLOSTONE_GPU:+--gpus all} \
       ${SOLOSTONE_ORT_DEVICE:+-e SOLOSTONE_ORT_DEVICE="$SOLOSTONE_ORT_DEVICE"} \
       ${SOLOSTONE_NO_GATE:+-e SOLOSTONE_NO_GATE="$SOLOSTONE_NO_GATE"} \
-      -e NUGET_PACKAGES=/cache/.nuget/packages "$IMAGE" \
+      -e NUGET_PACKAGES=/cache/.nuget/packages -e SOLOSTONE_BUILD_CACHE=/cache/build-src -e SOLOSTONE_REPO=/src "$IMAGE" \
       bash -c "$COMPOSED"
     ;;
   fast)
@@ -244,5 +244,6 @@ if [[ $MODE != tree ]]; then
     ${SOLOSTONE_ORT_DEVICE:+-e SOLOSTONE_ORT_DEVICE="$SOLOSTONE_ORT_DEVICE"} \
     ${SOLOSTONE_NO_GATE:+-e SOLOSTONE_NO_GATE="$SOLOSTONE_NO_GATE"} \
     -e NUGET_PACKAGES=/cache/.nuget/packages -e SOLOSTONE_DIR="$DIR" -e SOLOSTONE_HEAD="$(git rev-parse HEAD)" \
+    -e SOLOSTONE_BUILD_CACHE=/cache/build-tree-$ID \
     "$IMAGE" bash -c "$COMPOSED" < "$TMP/tree.tar"
 fi

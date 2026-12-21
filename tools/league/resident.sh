@@ -87,6 +87,7 @@ start() {
       ${SOLOSTONE_GPU:+--gpus all} \
       ${SOLOSTONE_ORT_DEVICE:+-e SOLOSTONE_ORT_DEVICE="$SOLOSTONE_ORT_DEVICE"} \
       -e NUGET_PACKAGES=/cache/.nuget/packages \
+      -e SOLOSTONE_BUILD_CACHE=/cache/build-src -e SOLOSTONE_REPO=/src \
       ${SOLOSTONE_LOG_DAYS:+-e SOLOSTONE_LOG_DAYS="$SOLOSTONE_LOG_DAYS"} \
       "$IMAGE" bash /src/tools/league/resident_console.sh >/dev/null; then
     echo "resident: the container did not start" >&2
