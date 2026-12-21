@@ -24,7 +24,10 @@ internal static class EngineIdsProof
     // 奖励效果关键词表与保留附魔三张改卡侧声明（BonusEffects 11 处）。总数 1373（1133 行）。
     // B2' 目录机制（facts/league/catalogs/）落地：荣耀包 Bundles 40 处迁目录（FabledRules 清零），CatalogsProof
     // 闸转录错误。总数 1333（1122 行）。
-    private const int Baseline = 1333;
+    // Model 层 class-2 清理：被动英雄技能三张改 PassiveHeroPowerRules.Mark 卡侧声明（HeroPower 3 处）。
+    // 五代理并发批（2026-12-21）：AssembleCatalog 321 迁 assemble.json、PayloadRules 36、Deckbuilding 16（Zilliax）、
+    // Companion 3、Lifecycle RetainActor 3 与被动英雄技能 3 改卡侧声明。总数 958（789 行）。
+    private const int Baseline = 958;
 
     // 双引号里的卡牌 ID：SW_075、LOOT_017、CORE_LOE_011、GAME_005，带衍生牌和附魔的后缀（SW_075t、WW_0700p4e1、FP1_030e）。
     private static readonly Regex IdLiteral = new Regex(

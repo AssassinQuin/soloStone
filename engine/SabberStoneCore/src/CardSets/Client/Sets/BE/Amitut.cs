@@ -33,6 +33,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureGrant(Card card)
         {
             card.Implemented = true;
+            card.RetainedEnchant = true; // 保留附魔声明：无历史模式下也要有附魔实体（LifecycleRules.RetainActor）。
             card.Power = new Power { Enchant = new Enchant(new Effect(GameTag.CASTSWHENDRAWN, EffectOperator.SET, 1)) };
         }
     }

@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [StandardCard("BE_004",132353)]
         internal static void Configure(Card card) => AssembleRules.Configure(card);
         [StandardCard("BE_004p",132368)]
- internal static void Power(Card card) { card.Implemented = true; card.Power = new Power(); }
+ internal static void Power(Card card) { card.Implemented = true; card.Power = new Power(); PassiveHeroPowerRules.Mark(card); } // 被动英雄技能：不可主动施放。
         [StandardCard("BE_044e",134955)]
  internal static void Assembly(Card card) { card.Implemented = true; card.Power = new Power(); }
     }
