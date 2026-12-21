@@ -71,6 +71,30 @@ internal static class CatalogsProof
         CountIds("entity-reference-cards", 13, 13); // PayloadRules 的实体引用卡（id→DBF builder 类型）
         CountIds("reference-tag-cards", 7, 7);      // PayloadRules 的引用标签卡
         CountIds("masked-entity-builder-cards", 16, 16); // PayloadRules 的遮蔽实体构建卡
+        CountIds("classic-hero-powers", 9, 18);     // 经典模式英雄技能对（原 HeroPowers/Upgrades 平行数组，键=vanilla 英雄卡）
+        CountIds("classic-base-ids", 5, 5, keyIsCardId: false); // 经典模式变体→宿主卡别名（原 BaseId switch 五对；键是谜题/衍生 token）
+
+        // dark-gifts：噩梦礼物注册表（原 DarkGifts.Registry，10 行数组），形状 [{SpellId, SpellDbfId,
+        // EnchantmentId, EnchantmentDbfId}]。行序即抽样序（Open/Give 按下标随机取），数组必须保序；
+        // 原表就没有 EDR_100t4（t3 直接跳 t5），按原文照录，不是漏行。
+        if (!SabberStoneCore.Loader.Catalogs.TryGet("dark-gifts", out var gifts))
+            throw new InvalidOperationException("catalogs: dark-gifts is missing from facts/league/catalogs/.");
+        var giftSpells = new HashSet<string>(StringComparer.Ordinal);
+        int giftRows = 0;
+        foreach (var gift in gifts.EnumerateArray())
+        {
+            giftRows++;
+            string spell = gift.GetProperty("SpellId").GetString();
+            string enchant = gift.GetProperty("EnchantmentId").GetString();
+            if (!giftSpells.Add(spell)) throw new InvalidOperationException("catalogs: duplicate dark-gifts spell " + spell);
+            if (SabberStoneCore.Model.Cards.FromId(spell) == null || SabberStoneCore.Model.Cards.FromId(enchant) == null)
+                throw new InvalidOperationException("catalogs: dark-gifts id is not in the card table: " + spell + " / " + enchant);
+        }
+        if (giftRows != 10 || gifts.EnumerateArray().First().GetProperty("SpellId").GetString() != "EDR_100t"
+            || gifts.EnumerateArray().Last().GetProperty("SpellId").GetString() != "EDR_100t13"
+            || gifts.EnumerateArray().First().GetProperty("EnchantmentDbfId").GetInt32() != 113803)
+            throw new InvalidOperationException(
+                $"catalogs: dark-gifts has {giftRows} rows or wrong ordering, expected 10 rows EDR_100t..EDR_100t13.");
 
         // assemble：钉死的 tag-4533 身份表（原 AssembleCatalog.Entries，321 行），形状 {"ID": [dbfId, 文本]}。
         // 表按客户端导出（37.0.0.254477）全量转录，其中 31 个 id 卡表还没收录（未实现的卡）；

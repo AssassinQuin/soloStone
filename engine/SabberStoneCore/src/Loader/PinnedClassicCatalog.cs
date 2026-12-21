@@ -14,6 +14,8 @@ namespace SabberStoneCore.Loader
 {
     internal static class PinnedClassicCatalog
     {
+        // 本文件没有可迁出的数据表：经典卡行快照不内嵌在源码里，而是运行时从已装客户端 CardDefs 规整而来，
+        // 由下面的 SourceBuild + GameplaySha256 钉住，规整结果缓存在本地 overlay-<build>.xml；四处 VAN_ id 是规整逻辑的分支，留在引擎（2026-12-21，id-debt 计划 A3 核查）。
         private const string SourceBuild = "254477";
         private const string CacheFile = "overlay-" + SourceBuild + ".xml";
         // Gameplay rows from HearthSim's 254477 CardDefs.xml, after the normalizations below.

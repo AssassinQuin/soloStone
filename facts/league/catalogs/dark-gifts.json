@@ -1,0 +1,12 @@
+[
+  { "SpellId": "EDR_100t",   "SpellDbfId": 113796, "EnchantmentId": "EDR_100te",   "EnchantmentDbfId": 113803 },
+  { "SpellId": "EDR_100t1",  "SpellDbfId": 113797, "EnchantmentId": "EDR_100t1e",  "EnchantmentDbfId": 113804 },
+  { "SpellId": "EDR_100t2",  "SpellDbfId": 113798, "EnchantmentId": "EDR_100t2e",  "EnchantmentDbfId": 113805 },
+  { "SpellId": "EDR_100t3",  "SpellDbfId": 113799, "EnchantmentId": "EDR_100t3e",  "EnchantmentDbfId": 113806 },
+  { "SpellId": "EDR_100t5",  "SpellDbfId": 113801, "EnchantmentId": "EDR_100t5e",  "EnchantmentDbfId": 113808 },
+  { "SpellId": "EDR_100t6",  "SpellDbfId": 113802, "EnchantmentId": "EDR_100t6e",  "EnchantmentDbfId": 113809 },
+  { "SpellId": "EDR_100t7",  "SpellDbfId": 113882, "EnchantmentId": "EDR_100t7e",  "EnchantmentDbfId": 113883 },
+  { "SpellId": "EDR_100t8",  "SpellDbfId": 113884, "EnchantmentId": "EDR_100t8e1", "EnchantmentDbfId": 115355 },
+  { "SpellId": "EDR_100t9",  "SpellDbfId": 113886, "EnchantmentId": "EDR_100t9e",  "EnchantmentDbfId": 113887 },
+  { "SpellId": "EDR_100t13", "SpellDbfId": 120225, "EnchantmentId": "EDR_100t13e", "EnchantmentDbfId": 120226 }
+]

@@ -98,10 +98,81 @@ def text_hit(card_id, texts):
     return any(rx.search(t) for rx in TEXT_RE)
 
 
+def implemented_ids():
+    """引擎已实现的卡 id 全集：CardsGen 的 cards.Add + Client 一卡一文件（文件名/DbfId 常量）+ League 目录。"""
+    ids = set()
+    for p in sorted(CARDSETS.glob("*.cs")) + sorted((CARDSETS / "Standard").glob("*.cs")):
+        ids |= set(re.findall(r'cards\.Add\("([A-Za-z0-9_]+)"', p.read_text(encoding="utf-8-sig", errors="replace")))
+    for p in (CARDSETS / "Client").rglob("*.cs"):
+        if LEAGUE in p.parents:
+            continue
+        text = p.read_text(encoding="utf-8-sig", errors="replace")
+        m = CLIENT_DBF.search(text)
+        if m:
+            ids.add(m.group(1))
+        ids.add(p.stem)
+    for p in LEAGUE.glob("*.cs"):
+        ids.add(p.stem)
+    return ids
+
+
+def standard_set_codes():
+    """现行标准集合代号（sets.json years + CORE）：狂野随机池不含现行标准，普查时剔除。"""
+    sets_path = ROOT / "facts" / "league" / "sets.json"
+    codes = {"CORE"}
+    if sets_path.exists():
+        cfg = json.loads(sets_path.read_text())
+        for year in cfg.get("years", []):
+            for s in year.get("sets", []):
+                codes.add(s.get("code", ""))
+        codes.discard("")
+    return codes
+
+
+def census_unimplemented():
+    """狂野可收集卡里引擎没实现的：按文本词表分类，回答「多少卡本质简单、可以快速生成」。"""
+    db = json.loads(TEXT_DB.read_text())
+    cards = [r for r in (db if isinstance(db, list) else db.get("cards", []))
+             if isinstance(r, dict) and r.get("collectible")]
+    done = implemented_ids()
+    skip_sets = standard_set_codes()
+    rows = []
+    for r in cards:
+        cid, set_code = r.get("id") or "", r.get("set") or ""
+        if cid in done or set_code in skip_sets:
+            continue
+        text = r.get("text") or ""
+        hits = [p for p, rx in zip(TEXT_PATTERNS, TEXT_RE) if rx.search(text)]
+        rows.append((cid, r.get("name") or "", set_code, text, hits))
+    print(f"狂野可收集卡（除现行标准）共 {len(rows)} 张引擎未实现（明细 {ROOT / 'private' / 'audit' / 'defshape-unimpl.tsv'}，不入库）")
+    from collections import Counter
+    hist = Counter()
+    for _, _, _, _, hits in rows:
+        if not hits:
+            hist["<词表未覆盖>"] += 1
+        for h in hits:
+            hist[h] += 1
+    for pat, n in hist.most_common():
+        print(f"  {n:4d}  {pat}")
+    simple = sum(1 for *_, hits in rows if len(hits) >= 1)
+    multi = sum(1 for *_, hits in rows if len(hits) >= 2)
+    print(f"  合计: 词表命中 {simple}/{len(rows)}；命中≥2 个模式 {multi}")
+    out = ROOT / "private" / "audit" / "defshape-unimpl.tsv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    lines = ["id\tname\tset\ttext\tpatterns"] + [
+        f"{cid}\t{name}\t{sc}\t{text.replace(chr(9), ' ')}\t{'+'.join(hits)}"
+        for cid, name, sc, text, hits in rows]
+    out.write_text("\n".join(lines) + "\n")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tsv", default=str(ROOT / "private" / "audit" / "defshape.tsv"))
+    ap.add_argument("--unimplemented", action="store_true", help="只跑狂野未实现卡普查（B1' 生成候选面）")
     args = ap.parse_args()
+    if args.unimplemented:
+        census_unimplemented()
+        return
 
     texts = {}      # 卡 id → text
     dbf_texts = {}  # dbfId → text（Client 文件里没有卡 id，只有 DbfId 常量）

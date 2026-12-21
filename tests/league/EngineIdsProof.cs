@@ -27,7 +27,11 @@ internal static class EngineIdsProof
     // Model 层 class-2 清理：被动英雄技能三张改 PassiveHeroPowerRules.Mark 卡侧声明（HeroPower 3 处）。
     // 五代理并发批（2026-12-21）：AssembleCatalog 321 迁 assemble.json、PayloadRules 36、Deckbuilding 16（Zilliax）、
     // Companion 3、Lifecycle RetainActor 3 与被动英雄技能 3 改卡侧声明。总数 958（789 行）。
-    private const int Baseline = 958;
+    // 2026-12-21 A3 批：ClassicMatchCatalog 英雄技能表 9 对 + 变体别名 5 对、DarkGifts 礼物注册表 10 行
+    // 三个纯数据表迁 facts/league/catalogs/（classic-hero-powers/classic-base-ids/dark-gifts），逻辑留引擎。
+    // PinnedClassicCatalog 核查无内嵌载荷（卡行运行时从客户端规整、按 SourceBuild+Sha256 钉住），4 个逻辑位全留。
+    // 总数 925（台账 private/audit/wave2-engine-ids.tsv 771 行实测）。
+    private const int Baseline = 925;
 
     // 双引号里的卡牌 ID：SW_075、LOOT_017、CORE_LOE_011、GAME_005，带衍生牌和附魔的后缀（SW_075t、WW_0700p4e1、FP1_030e）。
     private static readonly Regex IdLiteral = new Regex(

@@ -155,27 +155,46 @@ namespace SabberStoneCore.Loader
             return cards;
         }
 
-        private static readonly string[] HeroPowers = { "CS2_102", "CS2_049", "CS2_083b", "CS2_101", "DS1h_292", "CS2_017", "CS2_056", "CS2_034", "CS1h_001" };
-        private static readonly string[] Upgrades = { "AT_132_WARRIOR", "AT_132_SHAMAN", "AT_132_ROGUE", "AT_132_PALADIN", "AT_132_HUNTER", "AT_132_DRUID", "AT_132_WARLOCK", "AT_132_MAGE", "AT_132_PRIEST" };
+        // 英雄技能表与变体→宿主卡别名表迁 facts/league/catalogs/（2026-12-21，id-debt 计划 A3）：
+        // classic-hero-powers.json（vanilla 技能 id → [经典版技能, 升级版技能]）与 classic-base-ids.json（别名 → [宿主卡 id]）。
+        // 纯数据表不再写在引擎里，维护只动 facts 文件；这里保留查表逻辑，取用方零改动。
+        private static readonly (string Vanilla, string Power, string Upgrade)[] HeroPowers = LoadHeroPowers();
+        private static readonly IReadOnlyDictionary<string, string> BaseAliases = LoadBaseAliases();
+
+        private static (string Vanilla, string Power, string Upgrade)[] LoadHeroPowers()
+        {
+            if (!Catalogs.TryGet("classic-hero-powers", out var element))
+                throw new InvalidOperationException("catalogs: classic-hero-powers is missing from facts/league/catalogs/.");
+            var rows = new List<(string Vanilla, string Power, string Upgrade)>();
+            foreach (var row in element.EnumerateObject())
+            {
+                var cells = row.Value.EnumerateArray(); // 每行两格：[经典版技能, 升级版技能]
+                cells.MoveNext();
+                var power = cells.Current.GetString();
+                cells.MoveNext();
+                rows.Add((row.Name, power, cells.Current.GetString()));
+            }
+            return rows.ToArray();
+        }
+
+        private static IReadOnlyDictionary<string, string> LoadBaseAliases()
+        {
+            if (!Catalogs.TryGet("classic-base-ids", out var element))
+                throw new InvalidOperationException("catalogs: classic-base-ids is missing from facts/league/catalogs/.");
+            var aliases = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var row in element.EnumerateObject()) aliases[row.Name] = row.Value[0].GetString();
+            return aliases;
+        }
 
         internal static string BaseId(string classicId)
         {
             string id = classicId.Substring(4);
-            for (int i = 0; i < HeroPowers.Length; i++)
+            foreach (var row in HeroPowers)
             {
-                string power = "HERO_0" + (i + 1) + "bp";
-                if (id == power) return HeroPowers[i];
-                if (id == power + "2") return Upgrades[i];
+                if (id == row.Power) return row.Vanilla;
+                if (id == row.Power + "2") return row.Upgrade;
             }
-            switch (id)
-            {
-                case "CS2_102_H3": return "CS2_102";
-                case "EX1_tk9b": return "EX1_158t";
-                case "CS2_073_puzzle": return "CS2_073";
-                case "CS2_103_Puzzle": return "CS2_103";
-                case "CS2_103e2_Puzzle": return "CS2_103e2";
-                default: return id;
-            }
+            return BaseAliases.TryGetValue(id, out var alias) ? alias : id;
         }
 
         private static readonly Dictionary<string, Card> ScopedCards = new Dictionary<string, Card>(StringComparer.Ordinal);
@@ -188,11 +207,11 @@ namespace SabberStoneCore.Loader
             if (card.Id == "EX1_158t" && Contains("VAN_EX1_tk9b")) return Cards.FromId("VAN_EX1_tk9b");
             string id = "VAN_" + card.Id;
             if (Contains(id)) return ScopedCards.TryGetValue(id, out var scoped) ? scoped : Cards.FromId(id);
-            for (int i = 0; i < HeroPowers.Length; i++)
+            foreach (var row in HeroPowers)
             {
-                string power = "VAN_HERO_0" + (i + 1) + "bp";
-                if (card.Id == HeroPowers[i] && Contains(power)) return Cards.FromId(power);
-                if (card.Id == Upgrades[i] && Contains(power + "2")) return Cards.FromId(power + "2");
+                string power = "VAN_" + row.Power;
+                if (card.Id == row.Vanilla && Contains(power)) return Cards.FromId(power);
+                if (card.Id == row.Upgrade && Contains(power + "2")) return Cards.FromId(power + "2");
             }
             return card;
         }
