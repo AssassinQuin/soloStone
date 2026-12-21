@@ -165,16 +165,7 @@ namespace SabberStoneCore.Actions
         // 「随机目标」名单迁到 facts/league/catalogs/random-target-cards.json（2026-12-21，engine-ids 清理 B2'）：
         // 在场时把动作改成随机目标的卡是策划名单（Noggenfogger 原版与 Core 版），增删只动 facts 文件；
         // 成员判断无序，行序不影响抽卡。
-        private static readonly HashSet<string> RandomTargetCards = LoadRandomTargetCards();
-
-        private static HashSet<string> LoadRandomTargetCards()
-        {
-            if (!Loader.Catalogs.TryGet("random-target-cards", out var element))
-                throw new InvalidOperationException("catalogs: random-target-cards is missing from facts/league/catalogs/.");
-            var cards = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var id in element.EnumerateArray()) cards.Add(id.GetString());
-            return cards;
-        }
+        private static readonly IReadOnlyList<string> RandomTargetCards = Loader.Catalogs.IdArray("random-target-cards");
 
         public static bool RandomTargetsActive(Controller c) => c.BoardZone.Concat(c.Opponent.BoardZone).Any(m =>
             RandomTargetCards.Contains(m.Card.Id) && !m.IsSilenced && !m.IsDormant && !m.ToBeDestroyed);

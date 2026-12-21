@@ -189,10 +189,8 @@ namespace SabberStoneCore.Model
 
 		private static IReadOnlyDictionary<CardClass, string> LoadDefaultHeroes()
 		{
-			if (!Loader.Catalogs.TryGet("default-heroes", out var element))
-				throw new InvalidOperationException("catalogs: default-heroes is missing from facts/league/catalogs/.");
 			var heroes = new Dictionary<CardClass, string>();
-			foreach (var row in element.EnumerateObject())
+			foreach (var row in Loader.Catalogs.Require("default-heroes").EnumerateObject())
 			{
 				if (!Enum.TryParse(row.Name, out CardClass cardClass))
 					throw new InvalidOperationException("catalogs: default-heroes holds unknown card class " + row.Name + ".");
@@ -203,32 +201,22 @@ namespace SabberStoneCore.Model
 
 		private static IReadOnlyDictionary<int, string> LoadHeroPowerAssets()
 		{
-			if (!Loader.Catalogs.TryGet("hero-power-assets", out var element))
-				throw new InvalidOperationException("catalogs: hero-power-assets is missing from facts/league/catalogs/.");
 			var powers = new Dictionary<int, string>();
-			foreach (var row in element.EnumerateObject())
+			foreach (var row in Loader.Catalogs.Require("hero-power-assets").EnumerateObject())
 				powers.Add(int.Parse(row.Name, System.Globalization.CultureInfo.InvariantCulture), row.Value.GetString());
 			return powers;
 		}
 
 		private static IReadOnlyDictionary<int, string> LoadAssetIdOverrides()
 		{
-			if (!Loader.Catalogs.TryGet("asset-id-overrides", out var element))
-				throw new InvalidOperationException("catalogs: asset-id-overrides is missing from facts/league/catalogs/.");
 			var overrides = new Dictionary<int, string>();
-			foreach (var row in element.EnumerateObject())
+			foreach (var row in Loader.Catalogs.Require("asset-id-overrides").EnumerateObject())
 				overrides.Add(int.Parse(row.Name, System.Globalization.CultureInfo.InvariantCulture), row.Value.GetString());
 			return overrides;
 		}
 
-		private static IReadOnlyList<string> LoadCardTableRemovals()
-		{
-			if (!Loader.Catalogs.TryGet("card-table-removals", out var element))
-				throw new InvalidOperationException("catalogs: card-table-removals is missing from facts/league/catalogs/.");
-			var ids = new List<string>();
-			foreach (var id in element.EnumerateArray()) ids.Add(id.GetString());
-			return ids;
-		}
+		private static IReadOnlyList<string> LoadCardTableRemovals() =>
+			Loader.Catalogs.IdArray("card-table-removals");
 
 		#region FILTERS
 

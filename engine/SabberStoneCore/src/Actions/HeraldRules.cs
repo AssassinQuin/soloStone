@@ -28,10 +28,8 @@ namespace SabberStoneCore.Actions
 
         private static IReadOnlyDictionary<CardClass, string> LoadSoldiers()
         {
-            if (!Loader.Catalogs.TryGet("herald-soldiers", out var element))
-                throw new InvalidOperationException("catalogs: herald-soldiers is missing from facts/league/catalogs/.");
             var soldiers = new Dictionary<CardClass, string>();
-            foreach (var row in element.EnumerateObject())
+            foreach (var row in Loader.Catalogs.Require("herald-soldiers").EnumerateObject())
             {
                 if (!Enum.TryParse(row.Name, out CardClass profile))
                     throw new InvalidOperationException("catalogs: herald-soldiers has an unknown class key " + row.Name + ".");

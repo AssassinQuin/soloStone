@@ -43,18 +43,9 @@ namespace SabberStoneCore.Config
 		/// List of <see cref="Card.Id"/>s which result in unpredictable test outcomes when included
 		/// in a <see cref="Controller"/>'s deck.
 		/// 清单在 facts/league/catalogs/unpredictable-cards.json（集合目录：键就是卡牌 id，空数组，行序即原表顺序）；
-		/// 装载缺目录即抛错（FabledRules.LoadBundles 同一模式）。
+		/// 装载缺目录即抛错（Catalogs.IdSet）。
 		/// </summary>
-		public static readonly IReadOnlyCollection<string> UnPredictableCardIDs = LoadUnPredictableCardIDs();
-
-		private static IReadOnlyCollection<string> LoadUnPredictableCardIDs()
-		{
-			if (!Loader.Catalogs.TryGet("unpredictable-cards", out var element))
-				throw new InvalidOperationException("catalogs: unpredictable-cards is missing from facts/league/catalogs/.");
-			var ids = new List<string>();
-			foreach (var row in element.EnumerateObject()) ids.Add(row.Name);
-			return ids.AsReadOnly();
-		}
+		public static readonly IReadOnlyCollection<string> UnPredictableCardIDs = Loader.Catalogs.IdSet("unpredictable-cards");
 
 		/// <summary>
 		/// Gets or sets the index of the starting player.

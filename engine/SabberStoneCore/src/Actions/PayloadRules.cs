@@ -148,25 +148,16 @@ namespace SabberStoneCore.Actions
         // declaration: tests/native-match/entity-text-builders.tsv fails when an implemented card of that kind is
         // neither declared here nor explicitly classified.
         private static readonly Dictionary<string, int> EntityReferenceCards = LoadEntityReferenceCards();
-        // 纯数据目录迁到 facts/league/catalogs/entity-reference-cards.json（2026-12-21，engine-ids 清理 B2'）：
-        // 键是卡牌 id，值是 DBF builder 类型；引擎只留类型化访问器，消费方零改动。
+        // entity-reference-cards.json：键是卡牌 id，值是 DBF builder 类型；引擎只留类型化访问器，消费方零改动。
         private static Dictionary<string, int> LoadEntityReferenceCards()
         {
-            if (!Loader.Catalogs.TryGet("entity-reference-cards", out var element))
-                throw new InvalidOperationException("catalogs: entity-reference-cards is missing from facts/league/catalogs/.");
             var cards = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (var row in element.EnumerateObject()) cards[row.Name] = row.Value.GetInt32();
+            foreach (var row in Loader.Catalogs.Require("entity-reference-cards").EnumerateObject())
+                cards[row.Name] = row.Value.GetInt32();
             return cards;
         }
-        // id 集合目录的共用装载：键是卡牌 id，值忽略。
-        private static HashSet<string> LoadCatalogIdSet(string name)
-        {
-            if (!Loader.Catalogs.TryGet(name, out var element))
-                throw new InvalidOperationException($"catalogs: {name} is missing from facts/league/catalogs/.");
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var row in element.EnumerateObject()) ids.Add(row.Name);
-            return ids;
-        }
+        // id 集合目录的共用装载：键是卡牌 id，值忽略（Catalogs.IdSet）。
+        private static IReadOnlySet<string> LoadCatalogIdSet(string name) => Loader.Catalogs.IdSet(name);
         /// <summary>
         /// Entity an enchantment's tag 2 projects to the client when its engine tag 2 means something else (Feed Me!'s
         /// tag 2 is the meal's Attack, Overcast's a dbfId the engine keeps). Set at creation so first snapshots carry it.
@@ -175,12 +166,12 @@ namespace SabberStoneCore.Actions
         public static bool UsesReferenceTag(Card enchantment) => enchantment != null && ReferenceTagCards.Contains(enchantment.Id);
         // Overcast, Hoarded Gemstone, Feed Me! (reference passed at creation) and the four grants whose engine tag 2 is a dbfId or a
         // never-written value: Ascended and Assembled name a stored copy of the card, the two Deathrattle grants name their donor minion.
-        private static readonly HashSet<string> ReferenceTagCards = LoadCatalogIdSet("reference-tag-cards");
+        private static readonly IReadOnlySet<string> ReferenceTagCards = LoadCatalogIdSet("reference-tag-cards");
         // Engine-defined cards whose client builder resolves tag 2 as an entity (dbf builder 19/20/23) but that do not (yet)
         // send one: their tag 2 holds a dbfId or a stat, so it is never sent. All are Wild-only legacy cards outside the offline
         // pool catalog (the native test fails when one appears there). tests/native-match/entity-text-builders.tsv
         // must list exactly these plus the declared hosts.
-        private static readonly HashSet<string> MaskedEntityBuilderCards = LoadCatalogIdSet("masked-entity-builder-cards");
+        private static readonly IReadOnlySet<string> MaskedEntityBuilderCards = LoadCatalogIdSet("masked-entity-builder-cards");
         /// <summary>
         /// Grants that name a minion of the board rather than a stored copy (donor of a copied Deathrattle): the reference is
         /// an entity every player has seen, so it needs no store, only the check that this viewer can see that entity.

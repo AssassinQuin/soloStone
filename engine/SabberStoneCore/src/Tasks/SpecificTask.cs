@@ -29,27 +29,12 @@ namespace SabberStoneCore.Tasks
 {
 	internal static class SpecificTask
 	{
-		// 常备策划表迁 facts/league/catalogs/（FabledRules.LoadBundles 同一模式）：缺目录抛错，行序即原表顺序。
 		// classic-hero-powers.json：键 = 现任经典技能 id，值 = [经典版技能, 升级版技能]（ClassicMatchCatalog 同源）。
 		private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ClassicHeroPowers =
-			LoadCatalogRows("classic-hero-powers");
+			Loader.Catalogs.StringListMap("classic-hero-powers");
 		// doppelgangster-trio.json：键 = 三连体成员 id，值 = [左边的兄弟, 右边的兄弟]。
 		private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> DoppelgangsterTrio =
-			LoadCatalogRows("doppelgangster-trio");
-
-		private static IReadOnlyDictionary<string, IReadOnlyList<string>> LoadCatalogRows(string name)
-		{
-			if (!Loader.Catalogs.TryGet(name, out var element))
-				throw new InvalidOperationException($"catalogs: {name} is missing from facts/league/catalogs/.");
-			var rows = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-			foreach (var row in element.EnumerateObject())
-			{
-				var cells = new List<string>();
-				foreach (var cell in row.Value.EnumerateArray()) cells.Add(cell.GetString());
-				rows[row.Name] = cells.AsReadOnly();
-			}
-			return rows;
-		}
+			Loader.Catalogs.StringListMap("doppelgangster-trio");
 
 		public static ISimpleTask LivingMana
 			=> ComplexTask.Create(

@@ -10,23 +10,9 @@ namespace SabberStoneCore.Actions
     /// <summary>Fixed constructed bundles and original companion storage; all live state uses existing payload tags.</summary>
     public static class FabledRules
     {
-        // 荣耀包目录迁到 facts/league/catalogs/fabled-bundles.json（2026-12-21，engine-ids 清理 B2' 首批）：
-        // 纯数据表不再写在引擎里，维护只动 facts 文件；这里保留类型化的访问器，取用方零改动。
-        private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Bundles = LoadBundles();
-
-        private static IReadOnlyDictionary<string, IReadOnlyList<string>> LoadBundles()
-        {
-            if (!Loader.Catalogs.TryGet("fabled-bundles", out var element))
-                throw new InvalidOperationException("catalogs: fabled-bundles is missing from facts/league/catalogs/.");
-            var bundles = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-            foreach (var row in element.EnumerateObject())
-            {
-                var companions = new List<string>();
-                foreach (var companion in row.Value.EnumerateArray()) companions.Add(companion.GetString());
-                bundles[row.Name] = companions.AsReadOnly();
-            }
-            return bundles;
-        }
+        // 荣耀包目录在 facts/league/catalogs/fabled-bundles.json：纯数据表不写在引擎里，维护只动 facts 文件。
+        private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Bundles =
+            Loader.Catalogs.StringListMap("fabled-bundles");
         public static IReadOnlyList<string> Bundle(string cardId) =>
             cardId != null && Bundles.TryGetValue(cardId, out var bundle) ? bundle : Array.Empty<string>();
         public static bool IsCompanion(string cardId) => Bundles.Values.Any(bundle => bundle.Contains(cardId));

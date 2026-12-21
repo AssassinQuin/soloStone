@@ -38,10 +38,8 @@ namespace SabberStoneCore.Actions
 
         private static IReadOnlyDictionary<CardClass, string> LoadBlessings()
         {
-            if (!Loader.Catalogs.TryGet("imbue-blessings", out var element))
-                throw new InvalidOperationException("catalogs: imbue-blessings is missing from facts/league/catalogs/.");
             var blessings = new Dictionary<CardClass, string>();
-            foreach (var row in element.EnumerateObject())
+            foreach (var row in Loader.Catalogs.Require("imbue-blessings").EnumerateObject())
             {
                 if (!Enum.TryParse(row.Name, out CardClass heroClass))
                     throw new InvalidOperationException("catalogs: imbue-blessings has an unknown class key " + row.Name + ".");
