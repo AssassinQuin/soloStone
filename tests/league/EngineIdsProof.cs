@@ -31,6 +31,9 @@ internal static class EngineIdsProof
         string root = Repo();
         var byDirectory = new SortedDictionary<string, int>();
         var lines = new List<string>();
+        // 台账（2026-12-21 计划 A0）：SOLOSTONE_DUMP_ENGINE_IDS 给了路径就落一份 TSV（file/line/count/literals），
+        // 给批次清理当输入；不给就什么都不写，proof 行为不变。
+        var ledger = new List<string>();
         int total = 0;
         foreach (string file in Directory.EnumerateFiles(Path.Combine(root, "engine", "SabberStoneCore", "src"), "*.cs", SearchOption.AllDirectories))
         {
@@ -38,16 +41,26 @@ internal static class EngineIdsProof
             // 卡牌定义是卡自己的文件：它点名自己和自己的衍生牌、附魔。
             if (relative.Contains("/bin/") || relative.Contains("/obj/") || relative.Contains("SabberStoneCore/src/CardSets/")) continue;
             string directory = relative.Substring("engine/SabberStoneCore/src/".Length).Split('/')[0];
+            string path = relative.Substring("engine/SabberStoneCore/src/".Length);
             int number = 0;
             foreach (string text in File.ReadLines(file))
             {
                 number++;
-                int count = IdLiteral.Matches(LineComment.Replace(text, "")).Count;
-                if (count == 0) continue;
-                total += count;
-                byDirectory[directory] = byDirectory.GetValueOrDefault(directory) + count;
-                lines.Add($"{relative.Substring("engine/SabberStoneCore/src/".Length)}:{number} x{count}");
+                MatchCollection matches = IdLiteral.Matches(LineComment.Replace(text, ""));
+                if (matches.Count == 0) continue;
+                total += matches.Count;
+                byDirectory[directory] = byDirectory.GetValueOrDefault(directory) + matches.Count;
+                lines.Add($"{path}:{number} x{matches.Count}");
+                ledger.Add($"{path}\t{number}\t{matches.Count}\t{string.Join(",", matches.Select(m => m.Value))}");
             }
+        }
+        string ledgerPath = Environment.GetEnvironmentVariable("SOLOSTONE_DUMP_ENGINE_IDS");
+        if (!string.IsNullOrEmpty(ledgerPath))
+        {
+            string? ledgerDir = Path.GetDirectoryName(Path.GetFullPath(ledgerPath));
+            if (!string.IsNullOrEmpty(ledgerDir)) Directory.CreateDirectory(ledgerDir);
+            File.WriteAllLines(ledgerPath, ledger);
+            Console.WriteLine($"engine-ids ledger written to {ledgerPath} ({ledger.Count} lines)");
         }
         Console.WriteLine($"engine code names a card id {total} times on {lines.Count} lines outside the card definitions; the baseline of 2026-12-20 is {Baseline}"
             + (byDirectory.Count == 0 ? "" : ": " + string.Join(", ", byDirectory.Select(pair => pair.Key + " " + pair.Value))));
