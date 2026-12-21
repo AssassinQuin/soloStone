@@ -1001,6 +1001,17 @@ these kinds.
 ## Building and proving on this machine
 
 - The host has SDK 8 only. Builds and proofs run in the container; the commands are in the tracker's 常用命令 table.
+- **Growing `wild.json` shifts the card vocabulary, and every ONNX proof fixture carries that vocabulary** (2026-12-21):
+  adding just 2 pool rows turned 11 proofs red (`game-log`/`league-advise`/`league-bench`/`league-determinism`/
+  `league-eval-batch`/`league-evaluator`/`league-facts`/`league-neural-policy`/`league-samples`/`league-search`/
+  `league-search-invariants`) with `card vocab differs at 2151: the model has CORE_REV_946, the engine has CORE_REV_845`.
+  The vocab is order-sensitive, so any insertion re-numbers everything after it. *Recipe:* `sim --dump-vocab <前缀>`
+  (tree mode, writes `<前缀>-cards.txt`/`-archs.txt`) → `tools/league/train/fixture.py` rebuilds `tiny-evaluator.onnx`
+  and `tiny-policy.onnx` with `--card-vocab/--arch-vocab`; `tiny-evaluator-wrong-vocab.onnx` is the same vocab with the
+  first two card rows swapped (its contract: first difference at position 0). `fixture.py` writes NO vocab metadata
+  without those flags — a bare run produces a small file that fails differently. The `league-facts` pinned card count
+  moves with the batch (say why in its comment). Bigger pool additions mean the trainer's exported models and the
+  recorded samples are stale the same way (known consequence, tracker 2.3).
 - **search_graph 的 qn 前缀是文件路径，不是 C# 命名空间（2026-12-21）。** `engine.SabberStoneCore.src.Loader.StandardSets`
   里的 `src.Loader` 是目录（`src/Loader/`），真正的命名空间是 `SabberStoneCore.Loader`（和 LeaguePools 同一个）。宿主没有
   C# LSP，语法错误要到容器编译才暴露；引用别处类型前先读目标文件头几行拿真 namespace，别用 qn 前缀或别的文件的

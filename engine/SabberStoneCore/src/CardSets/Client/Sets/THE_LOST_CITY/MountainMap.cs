@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             return DiscoverRealRules.Take(candidates, 3, g).ToArray();
         }
         [StandardCard("TLC_464e", 118226)]
-        internal static void ConfigureWatch(Card card) => CultistMap.ConfigureMapWatch(card);
+        internal static void ConfigureWatch(Card card) => CultistMap.ConfigureMapWatch(card, fromDeck: false, endsOnDormant: true);
     }
 }
 namespace SabberStoneCore.CardSets.Client

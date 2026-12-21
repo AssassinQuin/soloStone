@@ -19,9 +19,13 @@ namespace SabberStoneCore.Actions
         internal static Enchantment ReplacerOf(Controller controller) =>
             controller.AppliedEnchantments?.FirstOrDefault(e => Replacers.Contains(e.Card.Id));
 
+        // 换抽的场随从载体：随从在自己的注册处声明（Chronochiller），在场且未被沉默/休眠/待毁时常规抽牌即被替换。
+        private static readonly HashSet<string> BoardReplacers = new HashSet<string>();
+        internal static void DeclareBoardReplacer(Card card) => BoardReplacers.Add(card.Id);
+
         internal static bool TryReplaceNormalDraw(Controller controller)
         {
-            if (controller.BoardZone.Any(m => m.Card.Id == "TIME_617" && !m.IsSilenced && !m.IsDormant && !m.ToBeDestroyed))
+            if (controller.BoardZone.Any(m => BoardReplacers.Contains(m.Card.Id) && !m.IsSilenced && !m.IsDormant && !m.ToBeDestroyed))
                 return true;
             if (DiscoverRealRules.TryReplaceNormalDraw(controller)) return true;
             if (controller.DeckZone.IsEmpty) return false;
@@ -96,11 +100,15 @@ namespace SabberStoneCore.Actions
             }
         }
 
+        // 离场亡语注册面：被超抽或离场销毁时仍要结亡语的随从在自己的注册处声明（Impfernal）。
+        private static readonly HashSet<string> OffboardDeathrattles = new HashSet<string>();
+        internal static void DeclareOffboardDeathrattle(Card card) => OffboardDeathrattles.Add(card.Id);
+
         internal static void Overdrawn(IPlayable card) => OffboardDeathrattle(card);
 
         internal static void OffboardDeathrattle(IPlayable card)
         {
-            if (card.Card.Id != "JAIL_398" || card is not Minion minion || minion.IsSilenced) return;
+            if (!OffboardDeathrattles.Contains(card.Card.Id) || card is not Minion minion || minion.IsSilenced) return;
             card.Game.TaskQueue.StartEvent();
             try
             {
@@ -113,7 +121,7 @@ namespace SabberStoneCore.Actions
 
         internal static bool DestroyOffboard(IPlayable card)
         {
-            if (card.Card.Id != "JAIL_398" || card.Zone != card.Controller.HandZone && card.Zone != card.Controller.DeckZone)
+            if (!OffboardDeathrattles.Contains(card.Card.Id) || card.Zone != card.Controller.HandZone && card.Zone != card.Controller.DeckZone)
                 return false;
             card.Controller.GraveyardZone.Add(card.Zone.Remove(card));
             OffboardDeathrattle(card);

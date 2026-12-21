@@ -1,0 +1,12 @@
+{
+  "EDR_950": { "stripTags": ["TAG_SCRIPT_DATA_NUM_6", "955"] },
+  "END_012e": { "carryWeaponAttack": true },
+  "GBL_999e": { "skipCopy": true },
+  "DINO_417e": { "reactivateTrigger": true },
+  "TIME_024e2": { "reactivateTrigger": true },
+  "JAIL_907e02": { "keepOneTurn": true },
+  "DREAM_05e": { "carryDestructTrigger": true },
+  "VAN_DREAM_05e": { "carryDestructTrigger": true },
+  "EX1_316e": { "carryDestructTrigger": true },
+  "VAN_EX1_316e": { "carryDestructTrigger": true }
+}

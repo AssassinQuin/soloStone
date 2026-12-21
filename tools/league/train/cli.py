@@ -159,6 +159,17 @@ def fit(args) -> int:
     else:
         routes = S.Routes.fit(s, train_won, M.ROUTE_CLASSES, seed=args.seed)
     t = targets(s, routes)
+    sample_w, weights_note = None, None
+    if args.unimplemented_weight != 1.0:
+        if not 0.0 <= args.unimplemented_weight <= 1.0:
+            raise ValueError(f"--unimplemented-weight {args.unimplemented_weight:g} is outside 0..1")
+        dump = Path(args.implemented_dump) if args.implemented_dump else None
+        sample_w = B.sample_weights(s, args.unimplemented_weight, dump)
+        weights_note = {"weight": args.unimplemented_weight, "dump": str(dump if dump is not None else B.dump_default()),
+                        "decisions lowered": int((sample_w != 1.0).sum())}
+        print(f"sample weights: {weights_note['decisions lowered']} of {s.decisions} decisions lowered to"
+              f" {args.unimplemented_weight:g} (their action rows carry an unimplemented card; dump {weights_note['dump']});"
+              f" the rest keep weight 1", flush=True)
     print(f"samples: {s.decisions} decisions in {s.games} records from {len(paths)} files ({len(train_idx)} decisions to train on,"
           f" {len(hold_idx)} held out of {int(hold_game.sum())} records; {len(all_idx)} of {s.decisions} fit the network);"
           f" vocabulary {len(s.vocab)} cards, {len(s.arch_names)} archetypes; holdout rule: seed mod {mod} < {below};"
@@ -191,7 +202,8 @@ def fit(args) -> int:
         model.train()
         order = np.random.default_rng(args.seed + epoch).permutation(train_idx)
         totals, parts, clock, steps = 0.0, defaultdict(float), time.time(), 0
-        source = iterate(s, kinds, order, args.batch, device, t, bucket=args.buckets, seed=[args.seed, epoch])
+        source = iterate(s, kinds, order, args.batch, device, t, bucket=args.buckets, seed=[args.seed, epoch],
+                         weights=sample_w)
         # 预取开着时这一步的损失推迟到下一步开头再 .item()：主线程不用等这一步的 GPU 算完就能排下一步的核，GPU 不空等
         # 主线程发指令；读到的数和当场读一模一样。预取关着就和以前一样当场读。
         late, pending = bool(args.prefetch), None
@@ -254,7 +266,8 @@ def fit(args) -> int:
                   "held-out result": best, "history": history, "seconds": round(time.time() - started, 1),
                   "size": args.size, "lr": args.lr, "batch": args.batch, "weight decay": args.decay, "clip": args.clip,
                   "patience": args.patience, "epoch cap": args.epochs, "seed": args.seed, "init": args.init,
-                  "buckets": bool(args.buckets), "tf32": tf32, "prefetch": bool(args.prefetch), "cache": cache}
+                  "buckets": bool(args.buckets), "tf32": tf32, "prefetch": bool(args.prefetch), "cache": cache,
+                  "sample weights": weights_note}
     data = {"files": len(paths), "samples": str(args.samples), "extra": args.extra, "records": s.games, "decisions": s.decisions,
             "trained decisions": len(train_idx), "held-out decisions": len(hold_idx)}
     save_model(model, out.with_suffix(".pt"), s.vocab, s.arch_names, split={"mod": mod, "below": below, "fraction": below / mod},
@@ -589,6 +602,10 @@ def main(argv=None) -> int:
     run.add_argument("--seats", nargs="*", help="only these seats' decisions (1, 2); default both")
     run.add_argument("--heads", type=heads_arg, default=HEAD_SETS["v2"], help="value (V), v1 (value, policy, keep), v2 (all seven), or head names joined by '+'")
     run.add_argument("--weights", type=weights, default={}, help="head weights, e.g. route=0,belief=0.5; a head with weight 0 is not trained or exported")
+    run.add_argument("--unimplemented-weight", type=float, default=1.0,
+                     help="weight for decisions whose action rows carry an unimplemented card (implemented-dump.tsv);"
+                          " 1 keeps every decision, which is the default")
+    run.add_argument("--implemented-dump", default=None, help="the implemented-census TSV; default the one defshape.py names")
     run.add_argument("--epochs", type=int, default=40, help="epoch cap (default 40)")
     run.add_argument("--batch", type=int, default=512)
     run.add_argument("--lr", type=float, default=3e-4)

@@ -96,6 +96,25 @@ internal static class CatalogsProof
         CountIdMap("default-heroes", 11);           // 职业→默认英雄（原 Cards.HeroCard switch 十一位）
         CountIdMap("hero-power-assets", 11);        // 客户端 asset id→英雄技能卡（原 Cards.GetHeroPower switch）
         CountIdMap("asset-id-overrides", 2);        // asset 覆盖特判（原 Cards.FromAssetId 两处，命中先于索引）
+        CountIdMap("healing-roles", 5);             // 治疗机制的角色牌（失血替换/治疗加成/治疗转伤害，HealingRules）
+        CountIdMap("prepare-enchants", 3);          // 准备机制的附魔（折扣/回合标记/挂牌，PrepareRules）
+
+        // copy-shapes：复制/变身时的卡牌行为标记（原 Copy.cs/TransformCopyTask 的 id 分支），键=附魔或卡 id，
+        // 值是行为对象。VAN_ 变体行只存在于零售卡表，运行时卡表（基础文件）没有它们——它们在狂野联赛不会被
+        // 生成，装载器也不做 FromId 校验，所以这里只数行数并抽查两张狂野可达的 id 真在卡表里。
+        if (!SabberStoneCore.Loader.Catalogs.TryGet("copy-shapes", out var copyShapes))
+            throw new InvalidOperationException("catalogs: copy-shapes is missing from facts/league/catalogs/.");
+        int copyRows = 0;
+        foreach (var shapeRow in copyShapes.EnumerateObject())
+        {
+            copyRows++;
+            if (shapeRow.Value.ValueKind != JsonValueKind.Object || !shapeRow.Value.EnumerateObject().Any())
+                throw new InvalidOperationException("catalogs: copy-shapes/" + shapeRow.Name + " has no behaviour cell.");
+        }
+        if (copyRows != 10)
+            throw new InvalidOperationException($"catalogs: copy-shapes has {copyRows} rows, expected 10.");
+        if (SabberStoneCore.Model.Cards.FromId("EDR_950") == null || SabberStoneCore.Model.Cards.FromId("DINO_417e") == null)
+            throw new InvalidOperationException("catalogs: copy-shapes wild-reachable ids are not in the card table.");
 
         // card-table-removals：卡表剔除清单（原 Data.Cards.Remove 特例），根数组。
         if (!SabberStoneCore.Loader.Catalogs.TryGet("card-table-removals", out var removals))

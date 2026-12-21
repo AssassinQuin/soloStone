@@ -17,6 +17,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
  card.Implemented = true;
+            // 选项里永远带着自己的刷新 token（Offers 追加 JAIL_319t），选它重开同一个选择。
+            DiscoverRealRules.DeclareRefreshToken("JAIL_319", "JAIL_319t");
             card.Power = new Power { PowerTask = new DecisionSpellTask("b16/skeleton-key/v1",
                 new DiscoverThenContinueTask(Offers, DiscoverRealRules.PrepareDiscover),
                 new CustomTask((g,c,s,t,stack) => {

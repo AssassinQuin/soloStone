@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Linq;
+using System.Text.Json;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model.Entities;
 using System.Collections.Generic;
@@ -8,6 +10,59 @@ using SabberStoneCore.Model;
 
 namespace SabberStoneCore.Actions
 {
+	/// <summary>复制流的卡牌形态目录：哪些卡复制或变身时带特殊行为，随程序集嵌入（facts/league/catalogs/copy-shapes.json）。</summary>
+	internal static class CopyShapes
+	{
+		private sealed class Shape
+		{
+			internal bool CarryWeaponAttack, SkipCopy, ReactivateTrigger, KeepOneTurn, CarryDestructTrigger;
+			internal GameTag[] StripTags = Array.Empty<GameTag>();
+		}
+
+		private static readonly IReadOnlyDictionary<string, Shape> ById = Load();
+
+		private static IReadOnlyDictionary<string, Shape> Load()
+		{
+			var shapes = new Dictionary<string, Shape>(StringComparer.Ordinal);
+			foreach (var row in Loader.Catalogs.Require("copy-shapes").EnumerateObject())
+			{
+				var cells = row.Value;
+				if (cells.ValueKind != JsonValueKind.Object || !cells.EnumerateObject().Any())
+					throw new InvalidOperationException("catalogs: copy-shapes/" + row.Name + " has no behaviour cell.");
+				var shape = new Shape();
+				if (cells.TryGetProperty("carryWeaponAttack", out var flag)) shape.CarryWeaponAttack = flag.GetBoolean();
+				if (cells.TryGetProperty("skipCopy", out flag)) shape.SkipCopy = flag.GetBoolean();
+				if (cells.TryGetProperty("reactivateTrigger", out flag)) shape.ReactivateTrigger = flag.GetBoolean();
+				if (cells.TryGetProperty("keepOneTurn", out flag)) shape.KeepOneTurn = flag.GetBoolean();
+				if (cells.TryGetProperty("carryDestructTrigger", out flag)) shape.CarryDestructTrigger = flag.GetBoolean();
+				if (cells.TryGetProperty("stripTags", out var strip))
+				{
+					var tags = new List<GameTag>();
+					foreach (var cell in strip.EnumerateArray())
+					{
+						string name = cell.GetString()
+							?? throw new InvalidOperationException("catalogs: copy-shapes/" + row.Name + " stripTags cell is not a string.");
+						if (int.TryParse(name, out var tagNumber)) tags.Add((GameTag)tagNumber);
+						else if (Enum.TryParse(name, out GameTag namedTag)) tags.Add(namedTag);
+						else throw new InvalidOperationException("catalogs: copy-shapes/" + row.Name + " has unknown GameTag " + name + ".");
+					}
+					shape.StripTags = tags.ToArray();
+				}
+				if (!shapes.TryAdd(row.Name, shape))
+					throw new InvalidOperationException("catalogs: duplicate copy-shapes row " + row.Name);
+			}
+			return shapes;
+		}
+
+		// 读点：Generic.Copy 的标签与附魔复制路径、TransformCopyTask 的变身复制路径。
+		internal static bool CarryWeaponAttack(Card card) => ById.TryGetValue(card.Id, out var shape) && shape.CarryWeaponAttack;
+		internal static bool SkipCopy(Card card) => ById.TryGetValue(card.Id, out var shape) && shape.SkipCopy;
+		internal static bool ReactivateTrigger(Card card) => ById.TryGetValue(card.Id, out var shape) && shape.ReactivateTrigger;
+		internal static bool KeepOneTurn(Card card) => ById.TryGetValue(card.Id, out var shape) && shape.KeepOneTurn;
+		internal static bool CarryDestructTrigger(Card card) => ById.TryGetValue(card.Id, out var shape) && shape.CarryDestructTrigger;
+		internal static IReadOnlyList<GameTag> StripTags(Card card) => ById.TryGetValue(card.Id, out var shape) ? shape.StripTags : Array.Empty<GameTag>();
+	}
+
 	public partial class Generic
 	{
 		public static IPlayable Copy(in Controller controller, in IEntity creator, in IPlayable source, Zone targetZone, bool deathrattle = false, Action<IPlayable> initialize = null, int zonePosition = -1, bool preserveBoardMinionState = false, bool preserveCapturedState = false, bool deferSummonAfter = false)
@@ -62,11 +117,8 @@ namespace SabberStoneCore.Actions
                     if (PayloadRules.IsInternalTag(tag) || tag == HealingRules.DamageWound) tags.Remove(tag);
                 if (preserveCapturedState && targetZone == Zone.SETASIDE) tags[PayloadRules.Stored] = 1;
                 tags[GameTag.DISPLAYED_CREATOR] = creator.Id;
-                if (source.Card.Id == "EDR_950")
-                {
-                    tags.Remove(GameTag.TAG_SCRIPT_DATA_NUM_6);
-                    tags.Remove((GameTag)955);
-                }
+                // 抽牌预览是实例侧的元数据，不随复制走；要剥的标签在 copy-shapes 目录。
+                foreach (GameTag tag in CopyShapes.StripTags(source.Card)) tags.Remove(tag);
 
 				copiedEntity = Entity.FromCard(in controller, source.Card, tags);
 				// 世界抽样：复制的牌带来路（按被复制实体当时的区域：手牌/牌库/其余），复制自公开区的再设身份标记。
@@ -96,7 +148,8 @@ namespace SabberStoneCore.Actions
 				if (copiedEntity is Character c)
 					((Character)source).CopyInternalAttributes(in c);
 
-                if (source is Weapon && source.AppliedEnchantments?.Exists(e => e.Card.Id == "END_012e") == true)
+                // 这类附魔不随复制走，攻击力已落定在武器上，副本直接取来源的现值。
+                if (source is Weapon && source.AppliedEnchantments?.Exists(e => CopyShapes.CarryWeaponAttack(e.Card)) == true)
                     copiedEntity[GameTag.ATK] = source[GameTag.ATK];
                 DarkGifts.CopyKeywords(source, copiedEntity);
 				BonusEffects.CopyState(source, copiedEntity);
@@ -108,7 +161,7 @@ namespace SabberStoneCore.Actions
 					{
                         // External aura actors belong to their destination, not to copied state.
                         if (preserveBoardMinionState && AuraAttachment(e.Creator?.OngoingEffect, e.Card)) continue;
-                        if (DormantRules.IsHelper(e) || e.Card.Id == "GBL_999e") continue;
+                        if (DormantRules.IsHelper(e) || CopyShapes.SkipCopy(e.Card)) continue;
                         // Destination adjacency owns presentation; never inherit another slot's actor.
                         if (e.Creator?.OngoingEffect is HandAdjacencyCostAura adjacency && adjacency.OwnsPresentation(e)) continue;
 						Enchantment instance = Enchantment.CopyAttachment(in controller, e.Creator, copiedEntity, e);
@@ -128,10 +181,10 @@ namespace SabberStoneCore.Actions
                         foreach (var tag in e.NativeTags)
                             if (DiscoverRealRules.IsInternalTag(tag.Key)) instance[tag.Key] = tag.Value;
 
-						// Copied stats are already realized; Soulrest still needs its death/zone triggers.
-						if ((e.Card.Id == "DINO_417e" || e.Card.Id == "TIME_024e2") && !(preserveCapturedState && targetZone == Zone.SETASIDE)) instance.Power.Trigger.Activate(instance);
+						// 复制出的数值已落定；捕获他者状态的附魔要在副本上重新挂死亡/换区触发。
+						if (CopyShapes.ReactivateTrigger(e.Card) && !(preserveCapturedState && targetZone == Zone.SETASIDE)) instance.Power.Trigger.Activate(instance);
 
-						if (e.IsOneTurnActive && e.Card.Id != "JAIL_907e02")
+						if (e.IsOneTurnActive && !CopyShapes.KeepOneTurn(e.Card))
 							instance.ExpireAtEndOfTurn();
 					}
 					
@@ -272,7 +325,7 @@ namespace SabberStoneCore.Actions
 						if (position > controller.BoardZone.SlotCount)
 							position = controller.BoardZone.SlotCount;
 					}
-                    if (copiedEntity is Weapon copiedWeapon && source.AppliedEnchantments?.Exists(e => e.Card.Id == "END_012e") == true)
+                    if (copiedEntity is Weapon copiedWeapon && source.AppliedEnchantments?.Exists(e => CopyShapes.CarryWeaponAttack(e.Card)) == true)
                         controller.Hero.AddWeapon(copiedWeapon);
                     else if (copiedEntity is BoardObject location)
                     {

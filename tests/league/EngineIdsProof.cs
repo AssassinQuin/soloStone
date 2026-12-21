@@ -37,8 +37,10 @@ internal static class EngineIdsProof
     // 2026-12-21 修复波：Enchantment/FollowRules 五臂改 enchant-grant-shapes 目录、PowerHistory 三表迁目录
     // （deck-spawn/require-public-origin/visual-timer-pairs）、EDR_489e1 与 JAIL_509e/BE_250e 改声明读点；
     // 量具 regex 放宽到多 id 空格串（+7 真阳性：ContinuationRegistry 路径串 5、DeckbuildingRules 消息串 2）。
-    // 总数 530（台账 private/audit/wave4-engine-ids.tsv 实测）。
-    private const int Baseline = 530;
+    // 2026-12-21 六代理波：DiscoverRealRules（四张声明表）/ HealingRules+PrepareRules（两个目录）/
+    // Copy.cs+TransformCopyTask（copy-shapes 目录）/ DrawReplacementRules（Board+Offboard 面）清 41 处，530→489。
+    // 总数 489（台账 private/audit/wave5-engine-ids.tsv 实测）。
+    private const int Baseline = 489;
 
     // 双引号字符串里的卡牌 ID token：SW_075、LOOT_017、CORE_LOE_011、GAME_005，带衍生牌和附魔的后缀（SW_075t、WW_0700p4e1、FP1_030e）。
     // 逐 token 匹配：前后不得再接标识符字符（不吃更长串的碎片），末尾的变长 lookbehind 断言「本行此位置之前有奇数个引号」＝在串内，

@@ -116,8 +116,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					if (DormantRules.IsHelper(e) || enrage?.OwnsAttachment(e) == true ||
                         preserveBoardState && Generic.AuraAttachment(e.Creator?.OngoingEffect, e.Card)) continue;
                     // The destruction trigger keeps the spell caster's turn and acts on the copied minion.
-                    bool scheduledDestruction = (e.Card.Id == "DREAM_05e" || e.Card.Id == "VAN_DREAM_05e" ||
-                        e.Card.Id == "EX1_316e" || e.Card.Id == "VAN_EX1_316e") && e.ActivatedTrigger?.IsActive == true;
+                    bool scheduledDestruction = CopyShapes.CarryDestructTrigger(e.Card) && e.ActivatedTrigger?.IsActive == true;
                     Controller attachmentController = scheduledDestruction ? e.Controller : controller;
 					Enchantment instance = Enchantment.CopyAttachment(in attachmentController,
                         scheduledDestruction || preserveBoardState ? e.Creator : minionSource, minionSource, e);
@@ -129,7 +128,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					}
 					instance.CapturedCard = e.CapturedCard;
 					PayloadRules.CopyState(e, instance);
-					if (scheduledDestruction || e.Card.Id == "TIME_024e2" || e.Card.Id == "DINO_417e")
+					if (scheduledDestruction || CopyShapes.ReactivateTrigger(e.Card))
                         instance.Power.Trigger.Activate(instance);
 					if (e.IsOneTurnActive)
 						game.OneTurnEffectEnchantments.Add(instance);
