@@ -15,8 +15,27 @@ internal static class SwappingHeroPowerProof
     {
         SwapsAtTheEndOfTheOwnersTurn();
         NotDuringTheOpponentsTurn();
+        UsedPowerSwapsToAnUnusedOne();
         AnyPowerIsReplaced();
         PoolOfOne();
+    }
+
+    // 用过的技能到回合结束照样换，换上的是没用过的新技能（重演库 2026-12-20 的 19_15_50_05-20 第 85 步、
+    // 12_08_18_56_32-13 第 60 步：用了子弹以后回合结束，记录的下一颗 used=false）。
+    private static void UsedPowerSwapsToAnUnusedOne()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        MechanicProof.HeroPower(player, Frost);
+        MechanicProof.Mana(player, 2);
+        Check(game.Process(SabberStoneCore.Tasks.PlayerTasks.HeroPowerTask.Any(player, game.Player2.Hero)),
+            "Frost Bullet is used on the enemy hero");
+        Check(player.Hero.HeroPower.IsExhausted, "the used power is exhausted");
+        Check(game.Player2.Hero.Health == 28, $"Frost Bullet dealt 2: enemy hero {game.Player2.Hero.Health}");
+        MechanicProof.EndTurn(player);
+        Check(player.Hero.HeroPower.Card.Id != Frost && !player.Hero.HeroPower.IsExhausted,
+            $"at the end of the turn it swaps for an unused bullet: {player.Hero.HeroPower.Card.Id},"
+            + $" used {player.Hero.HeroPower.IsExhausted}");
     }
 
     private static void SwapsAtTheEndOfTheOwnersTurn()

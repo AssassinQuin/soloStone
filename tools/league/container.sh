@@ -34,8 +34,16 @@ set -euo pipefail
 # docker 是它的子进程同组；alarm 在 perl 里响，处理函数 SIGKILL 打整组再退 124。
 # 代价：SIGKILL 的是 CLI——`docker run --rm` 的容器本体由 dockerd 收尾，内里卡住的命令会继续跑到自然结束。
 CAP=${CONTAINER_TIMEOUT:-1500}
-if ! command -v timeout >/dev/null 2>&1; then
+# logsetup.py --call spawns the timeout through Python; on Windows Python CreateProcess finds C:\Windows\System32\timeout.exe
+# (the cmd builtin) before PATH, so pass the absolute path of the GNU timeout when one exists.
+TIMEOUT_CMD=timeout
+if command -v timeout >/dev/null 2>&1; then
+  TIMEOUT_CMD=$(command -v timeout)
+  TIMEOUT_CMD=$(cygpath -w "$TIMEOUT_CMD" 2>/dev/null || echo "$TIMEOUT_CMD")
+else
   if command -v gtimeout >/dev/null 2>&1; then
+    TIMEOUT_CMD=$(command -v gtimeout)
+    TIMEOUT_CMD=$(cygpath -w "$TIMEOUT_CMD" 2>/dev/null || echo "$TIMEOUT_CMD")
     timeout() { gtimeout "$@"; }
   else
     timeout() { local n="$1"; shift; perl -e '
@@ -208,7 +216,7 @@ case $MODE in
     # 源内容哈希闸（build_gate.sh，负责人 2026-12-20）：跑之前先把「源与上次构建不一致」的项目强制重编，
     # 杜绝跑旧 dll。SOLOSTONE_NO_GATE=1 跳过；脚本没同步到（--head 且还没提交）时放行不拦。
     COMPOSED="if [ -f tools/league/build_gate.sh ]; then bash tools/league/build_gate.sh; fi && { $*; }"
-    run_logged timeout "$CAP" docker run --rm --label solostone-call=1 -v "$ROOT_WIN:/src" -v "$CACHE:/cache" -w /src \
+    run_logged "$TIMEOUT_CMD" "$CAP" docker run --rm --label solostone-call=1 -v "$ROOT_WIN:/src" -v "$CACHE:/cache" -w /src \
       ${SOLOSTONE_GPU:+--gpus all} \
       ${SOLOSTONE_ORT_DEVICE:+-e SOLOSTONE_ORT_DEVICE="$SOLOSTONE_ORT_DEVICE"} \
       ${SOLOSTONE_NO_GATE:+-e SOLOSTONE_NO_GATE="$SOLOSTONE_NO_GATE"} \
@@ -239,7 +247,7 @@ esac
 if [[ $MODE != tree ]]; then
   # 组合成一段脚本再交给 bash -c（先落变量：出错时可转储看真实内容）。
   COMPOSED=$SYNC$'\n'"cd $DIR"$'\n'"if [ -f tools/league/build_gate.sh ]; then bash tools/league/build_gate.sh; fi && { $*; }"
-  run_logged timeout "$CAP" docker run --rm --label solostone-call=1 -i -v "$CACHE:/cache" \
+  run_logged "$TIMEOUT_CMD" "$CAP" docker run --rm --label solostone-call=1 -i -v "$CACHE:/cache" \
     ${SOLOSTONE_GPU:+--gpus all} \
     ${SOLOSTONE_ORT_DEVICE:+-e SOLOSTONE_ORT_DEVICE="$SOLOSTONE_ORT_DEVICE"} \
     ${SOLOSTONE_NO_GATE:+-e SOLOSTONE_NO_GATE="$SOLOSTONE_NO_GATE"} \

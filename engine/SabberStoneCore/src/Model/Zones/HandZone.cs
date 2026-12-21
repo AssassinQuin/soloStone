@@ -48,6 +48,10 @@ namespace SabberStoneCore.Model.Zones
         public int Capacity => Controller[GameTag.MAXHANDSIZE] > 0 ? Controller[GameTag.MAXHANDSIZE] : Controller.MaxHandSize;
 		public override bool IsFull => _count >= Capacity;
         public override int FreeSpace => Math.Max(0, Capacity - _count);
+        /// <summary>Layout restore (the replay's ResyncHand): add cards to the hand without firing hand-entry triggers,
+        /// hand-side card triggers or ZONE events (a board Invitation Courier would otherwise copy every restored card
+        /// and fill the hand). Auras and costs still apply.</summary>
+        public bool SuppressAddTriggers { get; set; }
 
         private int _cardStateMutationDepth, _cardStateEntryDepth, _cardStateBefore;
         private bool _drainingCardState;
@@ -132,7 +136,7 @@ namespace SabberStoneCore.Model.Zones
             PayloadRules.ReplaceCoin(entity);
             LifecycleRules.AdmitRecruit(entity);
             bool restoring = TemporaryRules.IsReturningSavedHand(entity);
-            if (!restoring) entity.Power?.HandEntryTask?.Process(Game, Controller, entity, null);
+            if (!restoring && !SuppressAddTriggers) entity.Power?.HandEntryTask?.Process(Game, Controller, entity, null);
             if (CardStateBoundary.HasPrivateAttachments(entity)) CardStateBoundary.EnrollAttachments(entity);
             if (entity.Card.HandProgress != null) HandProgressRules.OnHandEntry(entity, !restoring);
             if (!restoring) KeywordRules.OnHandEntry(entity);
@@ -148,8 +152,8 @@ namespace SabberStoneCore.Model.Zones
 				e.Activate((Playable)entity);
 			else if (entity.Power?.Aura is HandAdjacencyCostAura adjacency && !(entity.OngoingEffect is HandAdjacencyCostAura))
                 adjacency.Activate(entity);
-            entity.Power?.Trigger?.Activate(entity, TriggerActivation.HAND);
-            if (entity.AppliedEnchantments != null)
+            if (!SuppressAddTriggers) entity.Power?.Trigger?.Activate(entity, TriggerActivation.HAND);
+            if (!SuppressAddTriggers && entity.AppliedEnchantments != null)
                 foreach (var actor in entity.AppliedEnchantments.ToArray())
                     if (actor.Card.CopyHandTrigger && actor.ActivatedTrigger == null) actor.Power.Trigger.Activate(actor);
             CostRules.RefreshHandAuras(Game);
@@ -162,7 +166,7 @@ namespace SabberStoneCore.Model.Zones
             else
             {
                 if (_holdZoneEvents) _heldZoneEvents.Add(entity.Id);
-                else Game.TriggerManager.OnZoneTrigger(entity);
+                else if (!SuppressAddTriggers) Game.TriggerManager.OnZoneTrigger(entity);
                 if (entity.Card.Shatter != null) QueueCardStateEntry(entity);
             }
             DrainCardState();

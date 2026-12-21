@@ -282,8 +282,18 @@ internal static class ReplayDriver
             // 这一步的动作要用它的话引擎自己会再写 1。
             bool used = power.Used;
             new SabberStoneCore.Tasks.SimpleTasks.ReplaceHeroPower(card).Process(game, current.Controller, current, null, null);
-            if (Player(game, p).Hero.HeroPower != null)
-                Player(game, p).Hero.HeroPower[GameTag.EXHAUSTED] = used ? 1 : 0;
+            var adopted = Player(game, p).Hero.HeroPower;
+            if (adopted != null)
+            {
+                // IsExhausted 是实体上的字段（tag 只在开历史/日志时同步）；写 tag 不改变它对捕获的读数。
+                adopted.IsExhausted = used;
+                adopted[GameTag.EXHAUSTED] = used ? 1 : 0;
+                // 新技能的触发（每回合切换的子弹那类）也要挂上：ReplaceHeroPower 自己不激活，换来的技能
+                // 否则到回合结束不会换（重演库 19_15_50_05-20 第 85 步、12_08_18_56_32-13 第 60 步的
+                // power.used 差就是这个：用了子弹以后没换成下一颗）。
+                if (adopted.Power?.Trigger != null && adopted.ActivatedTrigger == null)
+                    adopted.Power.Trigger.Activate(adopted);
+            }
             report.Notes.Add($"p{p}'s hero power set to {want} as the record says (the engine had {current.Card.Id};"
                 + " the card that swapped it is in a deck the record does not carry)");
         }

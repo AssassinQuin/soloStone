@@ -52,6 +52,13 @@ internal static class ReplayOpening
         };
         game = new Game(config);
         game.StartGame();
+        // 日志记录没有牌表：牌库是用同一张填充卡补到 30 张的，开局牌表（DeckCards）里于是满是重复，任何
+        // 「套牌里没有相同的牌」的牌（孤胆游侠雷诺 WW_0700 等）都会被判成有重复而不生效。只改开局牌表的
+        // 账（不动牌库实体）：把重复的填充卡换成别的实现过的随从定义，记录自己开局发到的重复真牌不动
+        // （那才说明真牌表有重复）。2026-12-20 的三局雷诺（18_56_32-13、18_20_40_04-04、19_15_50_05-20）
+        // 记录里都清场了，引擎清不动。引擎自己写的记录（带牌表）不走这一步。
+        if (record.DeckOf(1) == null) MakeStandInDeckDistinct(game.Player1);
+        if (record.DeckOf(2) == null) MakeStandInDeckDistinct(game.Player2);
         foreach (int player in new[] { 1, 2 })
         {
             var zone = (player == 1 ? game.Player1 : game.Player2).HandZone;
@@ -76,6 +83,31 @@ internal static class ReplayOpening
             }
         }
         return null;
+    }
+
+    // 只改开局牌表（Controller.DeckCards）的账：把重复的填充卡换成别的实现过的随从定义，让「套牌里没有
+    // 相同的牌」在日志记录的占位牌表上按真牌表那样成立。牌库实体、手牌、费用都不动；记录自己发到的重复
+    // 真牌也保留（那是真牌表就重复的证据）。
+    private static void MakeStandInDeckDistinct(Controller player)
+    {
+        string fillerId = DeckScripting.FillerCard().Id;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var extras = new List<int>();
+        for (int i = 0; i < player.DeckCards.Count; i++)
+        {
+            string id = player.DeckCards[i].Id;
+            if (!seen.Add(id) && id == fillerId) extras.Add(i);
+        }
+        if (extras.Count == 0) return;
+        var pool = Cards.All.Where(c => c.Implemented && c.Collectible && c.Type == CardType.MINION)
+            .OrderBy(c => c.AssetId).ToList();
+        int k = 0;
+        foreach (int index in extras)
+        {
+            while (k < pool.Count && !seen.Add(pool[k].Id)) k++;
+            if (k >= pool.Count) break;
+            player.DeckCards[index] = pool[k++];
+        }
     }
 
     // 记录不带牌表，重演的牌表由开局手牌加填充卡拼出来：构筑类卡（乐队经理 ETC_080 这类）在牌里而没有选件时，

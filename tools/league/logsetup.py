@@ -110,7 +110,11 @@ def call(domain: str, name: str, command: list[str]) -> int:
     started = time.monotonic()
     rc = 0
     try:
-        proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        # 子进程的字节按 UTF-8 解码（见下面 decoder）；容器里的 Linux 子进程默认就是 UTF-8，Windows 宿主的
+        # Python 子进程文本模式默认用 locale（cp936），中文输出会解码成乱码——显式对齐到 UTF-8。
+        env = dict(os.environ)
+        env["PYTHONIOENCODING"] = "utf-8"
+        proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
     except OSError as exc:
         message = f"logsetup: cannot start {command[0]}: {exc}\n"
         sys.stdout.write(message)

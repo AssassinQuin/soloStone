@@ -318,8 +318,8 @@ internal static class ReplayRetry
     // 记录里没有它，只看得出牌库少了几张、战场上多了几张。记录里没有牌表，重演的牌库里没揭晓过的都是填充卡；
     // 结果里多出来的那张就是从牌库里出来的，补种进牌库再重做这一步（TryDeckOuts）。
     // 没揭晓的抽牌（对手抽的牌）按这几类条件候选取试：暗影法术（堕落，1 费）、机械（安娜·特隆?? 安诺伊隆，
-    // 1 费机械）、低费法术（奥术飞弹，1 费）。都在引擎里有行为。
-    private static readonly string[] HiddenDrawCandidates = { "CS2_063", "GVG_075", "CS2_013" };
+    // 1 费机械）、低费法术（奥术飞弹，1 费）、武器（战斧 CS2_106，乐器技师 ETC_418 抽武器那类）。都在引擎里有行为。
+    private static readonly string[] HiddenDrawCandidates = { "CS2_063", "GVG_075", "CS2_013", "CS2_106" };
 
     internal static Game TryDeckOuts(Game game, ReplayRecord record, ReplayReport report, List<Snapshot> snapshots, int s,
         Action<ReplayDecision> onDecision = null)

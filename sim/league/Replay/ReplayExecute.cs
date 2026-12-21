@@ -56,6 +56,9 @@ internal static class ReplayExecute
             if (error != null) return error;
             // 采样钩子：这一步的决定已经对上（局面已校齐、动作已找到），观察和答案都从这一刻取。
             onDecision?.Invoke(new ReplayDecision(game, step.Actor, task, legal, false, step, s));
+            // 挖底这类「选项替身绑着牌库真身」：答案落下那一刻效果就读真身，先把真身换成点名的牌。
+            if (adoptEntity.HasValue)
+                PrepareBoundEntity(game, Player(game, step.Actor), adoptEntity.Value, adoptWant);
             if (!Runner.Act(game, task))
                 return $"cannot replay step {number} (turn {step.Turn}): the engine rejected the action"
                     + $" ({ReplayCapture.DescribeTask(task, game)}); legal were: {DescribeLegal(game, legal)}";
@@ -172,6 +175,8 @@ internal static class ReplayExecute
                             swapped = true;
                         }
                     }
+                    if (swapped)
+                        PrepareBoundEntity(game, Player(game, step.Actor), offerEntity, want);
                     if (!Runner.Act(game, chosen))
                         return $"cannot replay step {number} (turn {step.Turn}): the engine rejected the answer to the choice";
                     if (swapped)

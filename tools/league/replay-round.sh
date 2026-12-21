@@ -33,7 +33,9 @@ bash tools/league/resident.sh detach 'cd /src && dotnet run -c Release --project
 say "replay-round: $NAME running (log: private/logs/container/detach-*.log)"
 
 # 3) 轮询完成标记；容器没了也退（wait_job.sh 的探针契约：0 完成 / 1 未完 / ≥2 探针坏）。
-probe="RID=\$(docker ps --format '{{.Names}}' 2>/dev/null | grep '^solostone-resident' | head -1); [ -n \"\$RID\" ] && docker exec \"\$RID\" test -f \"/src/private/replay-store/checks/run-$NAME.exit\""
+# MSYS_NO_PATHCONV=1: Git Bash otherwise rewrites the container-side /src/... path to D:/Program Files/Git/src/... and the
+# probe never becomes true (the waiting loop then lingers until --max-wait and leaves the resident up).
+probe="RID=\$(docker ps --format '{{.Names}}' 2>/dev/null | grep '^solostone-resident' | head -1); [ -n \"\$RID\" ] && MSYS_NO_PATHCONV=1 docker exec \"\$RID\" test -f \"/src/private/replay-store/checks/run-$NAME.exit\""
 bash tools/league/wait_job.sh --probe "$probe" \
   --alive 'docker ps -q -f name=solostone-resident 2>/dev/null | grep -q .' \
   --interval 30 --max-wait 7200

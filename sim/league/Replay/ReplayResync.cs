@@ -58,7 +58,11 @@ internal static class ReplayResync
             ResyncBoard(player, p, want.Board, report, record, afterStep);
             ResyncSecrets(player, want.Secrets, $"p{p}.secrets", report);
             if (want.Power != null && hero.HeroPower != null)
+            {
+                // CompareState 读的是 IsExhausted 字段，不是 EXHAUSTED 标签。
+                hero.HeroPower.IsExhausted = want.Power.Used;
                 hero.HeroPower[GameTag.EXHAUSTED] = want.Power.Used ? 1 : 0;
+            }
             player[GameTag.TEMP_RESOURCES] = 0;
             // 水晶可以超过 10（owner 2026-12-20 的裁决）：贴记录的法力时把上限也抬到不低于它，不然回合
             // 开始长水晶又把总水晶压回引擎的 10，下一步照旧对不上（AdoptHiddenMana 同一条路）。
@@ -122,7 +126,34 @@ internal static class ReplayResync
             }
         foreach (var card in target)
             if (card.Zone != null) player.HandZone.Remove(card);
-        for (int i = 0; i < target.Count; i++) player.HandZone.Add(target[i], i);
+        // 每摘一张牌都可能触发引擎的延迟动作（任务奖励、补抽队列 DeliverPendingRewards/DeliverBacklog）往手里
+        // 补牌；清完一轮再看，直到手里真的空了（2026-12-20 的 19_15_50_05-20：清完仍被补进的牌占满，加第 11 张
+        // 抛 ZoneException）。补进来的牌收进搁置区，按记录的 target 重排。
+        for (int pass = 0; pass < 32 && player.HandZone.Count != 0; pass++)
+            foreach (var card in player.HandZone.ToArray())
+            {
+                player.HandZone.Remove(card);
+                if (card.Zone != player.SetasideZone) player.SetasideZone.Add(card);
+            }
+        int free = player.HandZone.Capacity - player.HandZone.Count;
+        if (target.Count > free)
+        {
+            report?.Notes.Add($"p{player.PlayerId}'s record hand lists {target.Count} cards but only {free} slot(s) are free;"
+                + " the extras stay in the setaside zone");
+            target = target.Take(free).ToList();
+        }
+        // 重排手牌是恢复布局，不是真的让这些牌「进手」：压住手牌入场触发和 ZONE 事件（棋盘上的请柬信使
+        // REV_377 会在外职业牌进手时复制一张，重排时把每张新放进去的牌再复制一次，手牌瞬间撑满——
+        // 2026-12-20 的 19_15_50_05-20）。光环和费用照常生效。
+        player.HandZone.SuppressAddTriggers = true;
+        try
+        {
+            for (int i = 0; i < target.Count; i++) player.HandZone.Add(target[i], i);
+        }
+        finally
+        {
+            player.HandZone.SuppressAddTriggers = false;
+        }
         var costs = want.Costs;
         if (!named || costs == null) return;
         for (int i = 0; i < names.Count && i < costs.Count; i++)

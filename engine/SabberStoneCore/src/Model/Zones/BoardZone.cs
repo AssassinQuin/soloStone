@@ -227,7 +227,7 @@ namespace SabberStoneCore.Model.Zones
 				// ACTIVATABLE_MINION（Actions/ActivatableRules）进场即醒，两个回合都一样：自己回合的
 				// 证据是 game-2026_12_11_08_46_21-06 第 39 步（恐龙统领的亡语在自己回合召出恩佐斯，
 				// 本地玩家的实机状态是醒着的）。
-				if (!entity.HasCharge && !Actions.ActivatableRules.Is(entity.Card))
+				if (!entity.HasCharge && !Actions.ActivatableRules.Is(entity.Card) && !Actions.TitanRules.HasAbilities(entity))
 				{
 					if (entity.IsRush)
 					{
@@ -251,7 +251,7 @@ namespace SabberStoneCore.Model.Zones
 				// 对手的回合里操作不了；不记 AttackableByRush（记了会把「只许打随从」带进它主人自己的回合，
 				// 实机第 10 回合的账里没有这个限制）。带 ACTIVATABLE_MINION 关键字的
 				// （Actions/ActivatableRules）照实机即醒（同形状的老鼠对照，证据见那条的注释）。
-				if (!entity.HasCharge && !entity.IsRush && !Actions.ActivatableRules.Is(entity.Card))
+				if (!entity.HasCharge && !entity.IsRush && !Actions.ActivatableRules.Is(entity.Card) && !Actions.TitanRules.HasAbilities(entity))
 					entity.IsExhausted = true;
 			}
 

@@ -86,7 +86,8 @@ class TestLogsetup(unittest.TestCase):
             rc = logsetup.call("container", "job", [sys.executable, "-c", code])
         self.assertEqual(rc, 3)
         # stdout 原样透传（调用方按行解析），日志文件有头、日期前缀和返回信息。
-        self.assertEqual(out.getvalue(), "第一行\n第二行\n")
+        # Windows 宿主上子进程的文本模式把 \n 写成 \r\n（容器里的 Linux 不会），按行解析的契约看的是逻辑行。
+        self.assertEqual(out.getvalue().replace("\r\n", "\n"), "第一行\n第二行\n")
         logs = list((self.root / "container").glob("*-job.log"))
         self.assertEqual(len(logs), 1)
         lines = logs[0].read_text(encoding="utf-8").splitlines()

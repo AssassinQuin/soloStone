@@ -34,8 +34,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         {
             if (!(target is Minion minion) || minion.Zone != controller.BoardZone || minion.ToBeDestroyed) return;
             int attack = minion.AttackDamage, health = minion.Health;
+            int position = minion.ZonePosition;
             Generic.ReturnToHandBlock.Invoke(controller, minion);
-            int dancer = new EffectContext(game, controller.Id, source.Id, stack: stack).Summon(DancerId);
+            // 舞者落在被移回的原随从那一格（零售：2026-12-20 的重演库 12_12_10_50_39-08 第 39 步、
+            // 19_10_50_36-03 第 50 步——目标在中间时舞者就在原位，其余随从不挪），不是场尾。
+            int dancer = new EffectContext(game, controller.Id, source.Id, stack: stack).Summon(DancerId, position);
             if (dancer == 0) return;
             var body = (Minion)game.IdEntityDic[dancer];
             body.AttackDamage = attack;

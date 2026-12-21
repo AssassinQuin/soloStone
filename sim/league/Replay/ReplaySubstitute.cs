@@ -39,7 +39,15 @@ internal static class ReplaySubstitute
             return null;
         var actor = Player(game, step.Actor);
         string want = step.Source.Card;
-        if (actor.HandZone.Any(card => ReplayCapture.SameCard(card.Card.Id, want))) return null;
+        var present = actor.HandZone.FirstOrDefault(card => ReplayCapture.SameCard(card.Card.Id, want));
+        if (present != null)
+        {
+            // 引擎手里已经有这张牌，但它的费用可能少了重演看不见的减费（例如 12_15_19_00_38-22 的 TSC_940：
+            // 第一次深海来客减的是真实牌库底的牌，重演后来补种进牌库的那张没吃到减费）。记录说这回合打得出，
+            // 就照剩的法力把价压到能出（和下面新换进来的那条同一条规矩）。
+            MakeAffordable(actor, present, want, report, s + 1);
+            return null;
+        }
         Card card = ReplayCapture.CardOf(want);
         if (card == null) return $"cannot replay step {s + 1} (turn {step.Turn}): p{step.Actor} plays {want}: the engine does not have this card";
         var known = Multiset((step.State?.Player(step.Actor)?.Hand ?? new List<string>()).Where(id => id != null));
@@ -55,10 +63,15 @@ internal static class ReplaySubstitute
             string id = held.Card.Id;
             bool named = known.TryGetValue(id, out int wanted) && wanted > 0;
             if (named && (!engineCounts.TryGetValue(id, out int copies) || copies <= wanted)) continue;
-            if (step.Source.Pos == held.ZonePosition + 1) { victim = held; break; }
+            // 带着附魔的替身优先（明澈圣契抽到并 +2/+1 的那张，牌被点名打出时要带着加成换过去——
+            // 2026-12-20 的两局 TID_077/ETC_418）：附魔越多越优先于没附魔的填充卡；记录的手牌位置只是
+            // 同分时的先后（对手的手牌次序日志不记，按集合比）。
+            int enchantments = held.AppliedEnchantments?.Count ?? 0;
             int score = (named ? 4 : 0)
                 + (DeckScripting.IsFillerId(id) ? 0
-                    : HiddenZoneRules.ProvenanceOf(held).Kind == ProvenanceKind.Opening ? 2 : 1);
+                    : HiddenZoneRules.ProvenanceOf(held).Kind == ProvenanceKind.Opening ? 2 : 1)
+                - 2 * Math.Min(enchantments, 3)
+                - (step.Source.Pos == held.ZonePosition + 1 ? 1 : 0);
             if (score < bestScore) { bestScore = score; victim = held; }
         }
         // 手里的牌记录都点名了、也没有多余副本：没有能换的。不补，照常去找合法的决定，找不到就在那儿报。
@@ -90,6 +103,21 @@ internal static class ReplaySubstitute
             }
         }
         var created = Entity.FromCard(actor, build);
+        // 引擎在手里抽到的是另一张（多半是填充卡），真实对局里这张被效果加过的属性（明澈圣契 GDB_137 的
+        // +2/+1 那类，2026-12-20 的两局 TID_077）挂在替身身上：换牌时把替身的附魔一起带过来，不然点名的
+        // 牌打出去少了一截。
+        if (victim.AppliedEnchantments != null && victim.AppliedEnchantments.Count != 0)
+        {
+            foreach (var enchant in victim.AppliedEnchantments.ToArray())
+            {
+                if (enchant.Card == null) continue;
+                IPlayable source = enchant.Creator as IPlayable ?? created;
+                Generic.AddEnchantmentBlock(game, enchant.Card, source, created,
+                    enchant[GameTag.TAG_SCRIPT_DATA_NUM_1], enchant[GameTag.TAG_SCRIPT_DATA_NUM_2]);
+            }
+            report?.Notes.Add($"step {s + 1}: {want} carries over {victim.AppliedEnchantments.Count} enchantment(s)"
+                + $" from the stand-in {victim.Card.Id}");
+        }
         if (zilliax != null)
         {
             // 画框架本身 0/0：记录的攻血（和嘲讽）在进手时写上（AV_130 同一条路：手牌标签随进场带入），
@@ -108,17 +136,22 @@ internal static class ReplaySubstitute
         // 那类，2026-12-19 的 game-2026_12_14_22_03_28-01）：直接写的费用会在光环下一次重算时被顶回去，
         // 再补一枚永久的 SUB 修正把差值压住（CostRules.AddModifier 的标量留在实体上，随光环重算一起生效）。
         // 设多了还是出不起、设少了之后法力对不上，都会报在那一步。
-        if (created.Cost > actor.RemainingMana)
-        {
-            int had = created.Cost;
-            int gap = had - Math.Max(0, actor.RemainingMana);
-            created.Cost = Math.Max(0, actor.RemainingMana);
-            CostRules.AddModifier((Playable)created, EffectOperator.SUB, gap);
-            report?.Notes.Add($"step {s + 1}: {want}'s cost set from {had} to {created.Cost}"
-                + " (the record plays it with less mana than the engine's price; the reduction came from an effect"
-                + " the replay cannot see; a permanent cost modifier holds it there)");
-        }
+        MakeAffordable(actor, created, want, report, s + 1);
         return null;
+    }
+
+    // 记录说出得起的牌，引擎因为看不见的减费（补种进牌库没吃到早先的减费、发现时的减费被丢掉那类）
+    // 报出不起：把费用压到当前剩的法力，用永久的 SUB 修正压住（光环重算也顶不掉）。
+    private static void MakeAffordable(Controller actor, IPlayable card, string want, ReplayReport report, int number)
+    {
+        if (card.Cost <= actor.RemainingMana) return;
+        int had = card.Cost;
+        int gap = had - Math.Max(0, actor.RemainingMana);
+        card.Cost = Math.Max(0, actor.RemainingMana);
+        CostRules.AddModifier((Playable)card, EffectOperator.SUB, gap);
+        report?.Notes.Add($"step {number}: {want}'s cost set from {had} to {card.Cost}"
+            + " (the record plays it with less mana than the engine's price; the reduction came from an effect"
+            + " the replay cannot see; a permanent cost modifier holds it there)");
     }
 
     // 从记录的出场数值拟合奇利亚斯的模块对：八个模块两两合成，攻血都对上、嘲讽一致的候选里，
@@ -176,31 +209,37 @@ internal static class ReplaySubstitute
                 + " when the record names it again");
             return null;
         }
-        if (entity.Zone == actor.HandZone)
-        {
-            int index = entity.ZonePosition;
-            actor.HandZone.Remove(entity);
-            actor.SetasideZone.Add(entity);
-            actor.HandZone.Add(Entity.FromCard(actor, card), index);
-        }
-        else if (entity.Zone == actor.DeckZone)
-        {
-            int index = entity.ZonePosition;
-            actor.DeckZone.Remove(entity);
-            actor.SetasideZone.Add(entity);
-            Generic.InsertIntoDeck(actor, Entity.FromCard(actor, card), index);
-        }
-        else
-        {
-            Generic.ChangeEntityBlock(actor, entity, card, true);
-        }
-        // 发现/挖底的干系实体（DiscoverRealRules.BoundEntity）：替身选项身上系着牌库里的真身，效果结算读的
-        // 是真身（挖底抽上来那张、IgneousLavagorger 的护甲读真身的费用那类）。只换替身不换真身，读到的还是
-        // 替身牌库里的那张：真身也换成点名的牌（BoundEntity 还指着同一个实体号，往后读就是点名的牌）。
+        // 干系实体（牌库真身）先记下：手牌/牌库原位换卡可能换掉实体对象，标签还是从原实体读。
         int boundId = entity[DiscoverRealRules.BoundEntity];
-        if (boundId != 0 && game.IdEntityDic.TryGetValue(boundId, out var bound) && bound?.Zone == actor.DeckZone)
+        // 原位换卡（ChangeEntityBlock，removeEnchantments=false）：保留替身身上的附魔和费用修正——
+        // 发现时挂上的减费（远古雕文 UNG_941 的 -2、伊利达雷研习 YOP_001 的 -1 那类）和效果加过的属性
+        // 都跟着这张牌。以前手牌/牌库走「拿走旧的、照定义另起一张」，减费和加成全丢，下一打不出去
+        // （2026-12-20 的 12_08_18_56_32-15 YOP_019、12_09_19_44_28-14 DMF_187、19_10_50_36-04 TOY_913）。
+        if (entity.Zone == actor.HandZone || entity.Zone == actor.DeckZone)
+            Generic.ChangeEntityBlock(actor, entity, card, false);
+        else
+            Generic.ChangeEntityBlock(actor, entity, card, true);
+        if (boundId != 0 && game.IdEntityDic.TryGetValue(boundId, out var bound) && bound?.Zone == actor.DeckZone
+            && !ReplayCapture.SameCard(bound.Card.Id, card.Id))
             Generic.ChangeEntityBlock(actor, bound, card, true);
         return null;
+    }
+
+    /// <summary>
+    /// 答一个「选项替身」之前先把它绑定的牌库真身换成记录点名的牌：挖底（TID_714）的护甲在答案落下的
+    /// 那一刻就读真身的当前费用，晚一步换读到的是替身牌库里的填充卡（6 费），护甲多给 5 点
+    /// （2026-12-20 的 16_19_43_12-26、14_19_14_53-17、20_10_32_41-60）。
+    /// </summary>
+    internal static void PrepareBoundEntity(Game game, Controller actor, int offerEntityId, string want)
+    {
+        if (offerEntityId == 0 || want == null) return;
+        Card card = ReplayCapture.CardOf(want);
+        if (card == null) return;
+        if (!game.IdEntityDic.TryGetValue(offerEntityId, out var found) || !(found is IPlayable offer)) return;
+        int boundId = offer[DiscoverRealRules.BoundEntity];
+        if (boundId == 0 || !game.IdEntityDic.TryGetValue(boundId, out var bound) || bound?.Zone != actor.DeckZone) return;
+        if (!ReplayCapture.SameCard(bound.Card.Id, card.Id))
+            Generic.ChangeEntityBlock(actor, bound, card, true);
     }
 
     // 泰坦技能牌照卡面认（TTN_429t、TTN_429t2、YOG_516t 那类）：0 费法术、ID 是「去掉尾巴 t/t 数字之后还在

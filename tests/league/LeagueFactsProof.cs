@@ -86,7 +86,10 @@ internal static class LeagueFactsProof
         // tokens.txt（+6）＝900。同日 28 张无行为卡（六新原型+两并版的牌表卡）按 A 类实现（+32 行，
         // 其中 8 行是四组卡代理挂账的衍生：ETC_098t、MAW_005t、REV_378e、VAC_927e、REV_316t、REV_934e、
         // RLK_593e、TTN_753t）＋组 A 的 8 行（SW_031t/t2/t7/t7e/t8、SCH_270e、YOP_024t、SCH_301e）。所以是 916。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 916, "916 league cards in the file");
+        // 2026-12-20 深夜（新对局 2026_12_20_10_32_41，重演 round14 的缺卡）：11 张主牌 EX1_195、SCH_708、DMF_707、
+        // ONY_028、SW_094、TID_004、WW_365、WW_808、YOD_014、WORK_015、YOD_038 和它们的 9 个衍生物/附魔（EX1_195e、
+        // SCH_708t、ONY_028t、TID_004e、TID_004e2、WW_365e、WW_808e、WORK_015e、YOD_038t）进 tokens.txt，所以是 936。
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 936, "936 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、
@@ -208,8 +211,8 @@ internal static class LeagueFactsProof
                     "a correction keeps the shipped behaviour: " + id);
             Proof.Check(ReferenceEquals(Cards.FromId(id), shipped), "the registry card is never corrected in place: " + id);
         }
-        // 新卡在任何对局里就是它自己。
-        var added = Cards.FromId(LeagueFacts.Cards.Overlay.Cards[0].CardId);
+        // 新卡在任何对局里就是它自己。挑一张能进牌表的牌（第一行现在可能是一张附魔：tokens.txt 的新行排在最前）。
+        var added = Cards.FromId(LeagueFacts.Cards.Overlay.Cards.First(c => Cards.FromId(c.CardId).Type == CardType.MINION).CardId);
         Proof.Check(ReferenceEquals(LeagueFacts.Resolve(LeagueGame(true, added.Id), added), added), "a league card resolves to itself");
 
         // 挑一张费用真的变了的校正卡，用整局对局证明发下来的牌是哪一版。

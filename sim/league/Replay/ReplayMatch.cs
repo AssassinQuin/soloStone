@@ -193,14 +193,17 @@ internal static class ReplayMatch
             // 目标是自己手里的一张牌：引擎不在打出的时候指它，打出之后开一个选择来问（Actions/DecisionBattlecry.cs 那一类）。
             // 引擎给得出带目标的打法就用它；给不出就认不带目标的那种，那张牌在 ExecuteStep 里答选择时给出。
             // 抉择打出（CFM_308 这类）：branch 是选中的分支牌（SendOption 的 selectedSubOption），同一张牌
-            // 的打出任务按分支各有一份（ChooseOne 指着分支实体）。分支对得上就照它认；对不上（branch 不是
-            // 这张牌的哪一支）就不动，照旧走上面的排序和后面的兜底。
+            // 的打出任务按分支各有一份：PlayCardTask.ChooseOne 是分支下标（1 起），对应源实体
+            // ChooseOnePlayables[ChooseOne - 1]，不是实体号（2026-12-20 新对局 19_10_50_36-05：CFM_308
+            // 选了 CFM_308b 恢复法力，旧代码拿下标去查实体号，落回第一支拿了 10 甲）。分支对得上就照它认；
+            // 对不上（branch 不是这张牌的哪一支）就不动，照旧走上面的排序和后面的兜底。
             if (step.Branch != null && ReplayCapture.CardOf(src.Card)?.ChooseOne == true)
             {
                 var byBranch = legal.OfType<PlayCardTask>()
                     .Where(t => t.Controller == actor && t.Source != null && ReplayCapture.SameCard(t.Source.Card.Id, src.Card)
-                        && t.ChooseOne != 0 && game.IdEntityDic.TryGetValue(t.ChooseOne, out var option)
-                        && ReplayCapture.SameCard(option.Card.Id, step.Branch))
+                        && t.ChooseOne != 0 && t.Source.ChooseOnePlayables != null
+                        && t.ChooseOne <= t.Source.ChooseOnePlayables.Length
+                        && ReplayCapture.SameCard(t.Source.ChooseOnePlayables[t.ChooseOne - 1].Card.Id, step.Branch))
                     .ToList();
                 var picked = byBranch.FirstOrDefault(t => t.ActionTarget == target) ?? byBranch.FirstOrDefault();
                 if (picked != null && (!wantsTarget || picked.ActionTarget == target || picked.ActionTarget == null))

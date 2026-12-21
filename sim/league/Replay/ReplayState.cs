@@ -369,7 +369,10 @@ internal static class ReplayState
                     diffs.Add($"{x}.hand engine is missing {pair.Value} x {pair.Key} the record knows");
             for (int i = 0; i < recordHand.Count; i++)
                 if (Missing(i)) StandIn(i);
-            if (e.Costs != null)
+            // 日志记录里对手手牌的费用是残缺且会过期的（位置未知、动态费用如 BE_721 的连击减费不会随日志更新；
+            // 2026-12-20 的 12_08_18_56_32-14：记录写着 8，引擎按 5 张连击牌算成 0，费用对齐把自适应光环摘掉、
+            // 钉回 8，反而打不出）。日志记录不比对手手牌费用；引擎自己写的记录照旧比。
+            if (e.Costs != null && !logRecord)
             {
                 var engineCosts = Multiset(a.Costs.Select(cost => (int?)cost));
                 for (int i = 0; i < e.Costs.Count; i++)
@@ -518,7 +521,7 @@ internal static class ReplayState
             int hadDeck = player.DeckZone.Count;
             ResyncHand(player, want, p == record.LocalPlayer, report);
             if (player.DeckZone.Count != want.Deck) DeckScripting.Resize(game, player, want.Deck);
-            AlignHandCosts(game, p, want.Costs, report);
+            if (p == record.LocalPlayer || IsEngineRecord(record)) AlignHandCosts(game, p, want.Costs, report);
             NoteOnce(report, $"settle p{p} {previous.Source?.Card ?? previous.Kind}",
                 $"step {s} after p{previous.Actor} played {previous.Source?.Card ?? "-"}: p{p}'s hand/deck counts set to the"
                 + $" record's (hand {hadHand}→{want.Hand?.Count ?? hadHand}, deck {hadDeck}→{want.Deck}); the effect reads deck"

@@ -784,6 +784,10 @@ internal static class TitanProof
         // 它自己答掉（随机施放任务里挡着「必须带目标却没有合法目标」的那类）。随机池很大，施放记录数得清
         // 「至少放了两个」；连锁的法术只会更多。池子的大小打印在下面。
         int castsBefore = player.Game.HistoryFacts.Query.Casts().Count(f => f.ControllerId == player.Id);
+        // Reign 的随机链可能冻住尤格-萨隆自己（2026-12-21：三张新法术进随机施放池后种子序列位移，抽中了
+        // 池里既有的冰冻法术——PITFALLS 里「随机池断言」的同一类中招）。冻住不是这一段的断言对象，先解开
+        // 再验技能（同上面收回手再打出来的思路：清掉随机链的干扰，验的才是技能本身）。
+        titan.IsFrozen = false;
         Use(player, titan, Insanity);
         int castsAfter = player.Game.HistoryFacts.Query.Casts().Count(f => f.ControllerId == player.Id);
         Check(castsAfter >= castsBefore + 2,
@@ -802,12 +806,14 @@ internal static class TitanProof
         var enemyTitan = Summon(opponent2, Titan);   // 对手也上一个泰坦（直接召唤：被强制攻击时照随从打架）
         var enemyWisp = Summon(opponent2, Wisp);
         Use(player2, titan2, Insanity);
-        // 2026-12-19 起 BoardZone.Add 给对手回合的召唤也记召唤失调（summon-sickness 证明）：这个泰坦是被
-        // 强制前刚召唤进场的，本来就是失调的。强制攻击不花动作数由 NumAttacksThisTurn==0 钉住；
-        // IsExhausted 钉住强制攻击不把失调醒过来（真攻击会花掉动作数并把随从置成用过攻击）。
-        Check(enemyTitan.NumAttacksThisTurn == 0 && enemyTitan.IsExhausted,
-            "a forced attack consumes none of the forced Titan's action budget (and does not wake a summoning-sick minion)");
-        Check(enemyWisp.NumAttacksThisTurn == 0, "every enemy minion attacked: the wisp too");
+        // 强制攻击不花动作数由 NumAttacksThisTurn==0 钉住。泰坦进场不记失调（2026-12-20 重演批的修正：
+        // 记录 19_43_12-26 第 76 步——抉择召唤上场的泰坦 TTN_330 零售账里醒着，技能照常能用，攻击被
+        // 「技能没用完」挡住），所以「不把失调醒过来」这半挪到仍是失调的对手 wisp 上（Wisp 是普通随从，
+        // 对手回合召唤的照旧失调；真攻击会花掉动作数并把随从置成用过攻击）。
+        Check(enemyTitan.NumAttacksThisTurn == 0,
+            "a forced attack consumes none of the forced Titan's action budget");
+        Check(enemyWisp.NumAttacksThisTurn == 0 && enemyWisp.IsExhausted,
+            "every enemy minion attacked: the wisp too, and a forced attack does not wake a summoning-sick minion");
         Check(player2.BoardZone.Interactable.Count(m => m.Card.Id == Wisp || m.Card.Id == YoggId) < 3,
             "the forced attacks landed on my side: the attackers rolled my defenders and took losses");
 

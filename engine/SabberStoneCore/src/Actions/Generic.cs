@@ -792,7 +792,7 @@ namespace SabberStoneCore.Actions
                     if (m.Card.Dormant != null || DormantRules.HasState(m)) DormantRules.Initialize(m);
 					if (m.Controller == c.Game.CurrentPlayer && !(m.IsDormant && DormantRules.HasState(m)))
 					{
-						if (!m.HasCharge)
+						if (!m.HasCharge && !TitanRules.HasAbilities(m))
 						{
 							if (m.IsRush)
 							{
@@ -806,7 +806,7 @@ namespace SabberStoneCore.Actions
 						else
 							m.IsExhausted = false;
 					}
-					else
+					else if (!TitanRules.HasAbilities(m))
 						m.IsExhausted = true;
 					BoardZone.ActivateAura(m);
 					board.Auras.ForEach(a => a.EntityAdded(p));
