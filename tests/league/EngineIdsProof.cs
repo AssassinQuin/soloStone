@@ -17,7 +17,9 @@ internal static class EngineIdsProof
     // 卡自己的文件声明，DiscoverRealRules 里扫全场找它的那一处删掉。
     // 2026-12-20 的清理又少了 50 处（Actions 9、Loader 40、Model 1；627→618、482→442、147→146），
     // 总数 1402（1152 行）：按实测把基线降到这里。
-    private const int Baseline = 1402;
+    // 2026-12-21 的 A1 前两组少了 6 处：留手法术供给者改卡侧声明（CastSpell 3 处）、扭曲巨兽换对机制
+    // 搬回卡文件并让 HasState 问标签（BonusEffects 3 处）；Actions 618→612，总数 1396（1146 行）。
+    private const int Baseline = 1396;
 
     // 双引号里的卡牌 ID：SW_075、LOOT_017、CORE_LOE_011、GAME_005，带衍生牌和附魔的后缀（SW_075t、WW_0700p4e1、FP1_030e）。
     private static readonly Regex IdLiteral = new Regex(

@@ -31,7 +31,7 @@ namespace SabberStoneCore.Actions
         private const GameTag RetainedCard = (GameTag)32120, RetainedWaiting = (GameTag)32121;
         private static bool SupplierActive(IPlayable spell) => spell[RetainedSupplier] != 0
             && spell.Game.IdEntityDic.TryGetValue(spell[RetainedSupplier], out var entity)
-            && entity is Minion source && source.Card.Id == "TLC_241" && source.Controller == spell.Controller
+            && entity is Minion source && source.Card.RetainedSpellId != null && source.Controller == spell.Controller
             && source.Zone == source.Controller.BoardZone && !source.IsSilenced && !source.IsDormant && !source.ToBeDestroyed;
 
         internal static void RefreshRetainedSpells(Game game)
@@ -60,7 +60,7 @@ namespace SabberStoneCore.Actions
                 for (int i = 0; i < board.Count; i++)
                 {
                     var m = board[i];
-                    if (m.Card.Id == "TLC_241" && !m.IsSilenced && !m.IsDormant && !m.ToBeDestroyed)
+                    if (m.Card.RetainedSpellId != null && !m.IsSilenced && !m.IsDormant && !m.ToBeDestroyed)
                         (sources ??= new List<Minion>()).Add(m);
                 }
                 if (sources != null) foreach (var source in sources)
@@ -77,7 +77,7 @@ namespace SabberStoneCore.Actions
                         continue;
                     }
                     if (owner.HandZone.IsFull) continue;
-                    var spell = Entity.FromCard(owner, Cards.FromId("TLC_241t"), new EntityData {
+                    var spell = Entity.FromCard(owner, Cards.FromId(source.Card.RetainedSpellId), new EntityData {
                         [GameTag.ZONE] = (int)Zone.HAND, [GameTag.CREATOR] = source.Id,
                         [GameTag.DISPLAYED_CREATOR] = source.Id, [RetainedSupplier] = source.Id });
                     source[RetainedCard] = spell.Id;

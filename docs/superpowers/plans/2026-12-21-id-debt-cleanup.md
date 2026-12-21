@@ -1,5 +1,7 @@
 # 规则层卡牌 ID 债务清理 + CardsGen 迁移 实施计划
 
+> **北极星（负责人 2026-12-21）**：所有卡牌实现维护在**一个地方**（Sets/League 一卡一文件），按官方卡池规则维护、只区分狂野/标准环境；**责任划分清楚、少耦合**：facts=数值与池归属（单源 sets.json）、卡文件=声明自己的行为、规则层=通用机制不认卡、池=一条派生链。减少代码靠**机器转换**不靠手抄：B1' 实测 1,728 张机械定义可自动迁移，词表（运行时 DSL）33% 不达标不立项——「更多自动生成」指骨架/转换器/proof 模板，不是运行时解释器。本计划 B-γ 的「能不生成都不生成」指**不手写样板**，与收敛目标不冲突：收敛 = 转换器搬，不是人搬。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (recommended, see Handoff) to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 把 tracker G 节登记的 1,402 处规则层卡牌 ID 硬编码逐步清到只剩 facts 数据；不搞 CardsGen 全量迁移（负责人 2026-12-21：「能不生成都不生成」——B-γ 路线），先普查定义形态再决定是否值得建声明式词表（db text→任务词表的快速生成路线）；补丁日闭环强化（行为/数值指纹拆分、复核清单→代理批次，Task C1）；每一批都以净代码量下降为验收条件之一。

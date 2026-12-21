@@ -883,6 +883,11 @@ namespace SabberStoneCore.Model
 		// 见 Actions/StarshipRules，卡在 Configure 里把战吼那一个任务再挂这一行。
 		internal Tasks.ISimpleTask StarshipLaunchTask { get; set; }
 
+		// 留手法术供给者（2026-12-21，engine-ids 清理 A1）：在场时每回合往手里发这张衍生物法术的随从。
+		// 卡在 Configure 里声明自己发出的那一张（伊索 threshfleet 舰首像是唯一一张）；引擎按这个声明找供给者，
+		// 不再点名卡牌 ID。见 CastSpell.cs 的 RefreshRetainedSpells。
+		internal string RetainedSpellId { get; set; }
+
 		// 荣誉击杀（「Honorable Kill: …」）：带关键词的来源造成刚好打死的伤害时，以它为来源再跑的这个任务。
 		// 判定见 Actions/HonorableKillRules（伤害结算处），卡在 Configure 里声明这一行；没有就是 null。
 		internal Tasks.ISimpleTask HonorableKillTask { get; set; }

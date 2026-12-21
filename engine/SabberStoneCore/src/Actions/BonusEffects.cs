@@ -28,7 +28,10 @@ namespace SabberStoneCore.Actions
 
         internal static bool RetainActor(Card card) => KeywordsByActor.ContainsKey(card.Id)
             || card.Id == "BE_996e" || card.Id == "JAIL_101e" || card.Id == "TLC_465e";
-        internal static bool HasState(Minion minion) => minion[State] != 0 || minion.Card.Id == "CATA_206";
+
+        // 带状态：显式记了状态标签的，或者身上挂着关键词对标签的（扭曲巨兽那类）——问标签，不点名卡。
+        internal static bool HasState(Minion minion)
+            => minion[State] != 0 || minion[Keyword1] != 0 || minion[Keyword2] != 0;
 
         public static bool Active(Minion minion, GameTag keyword) => keyword == Elusive
             ? minion.CantBeTargetedBySpells && minion.CantBeTargetedByHeroPowers : minion[keyword] > 0;
@@ -72,7 +75,7 @@ namespace SabberStoneCore.Actions
                 : new Enchant(keyword, EffectOperator.SET, 1) };
         }
 
-        private static void Set(Minion target, GameTag keyword, bool active)
+        internal static void Set(Minion target, GameTag keyword, bool active)
         {
             if (keyword == Elusive) target.CantBeTargetedBySpells = active;
             else if (keyword == GameTag.RUSH) target.IsRush = active;
@@ -95,29 +98,6 @@ namespace SabberStoneCore.Actions
             return stolen.Length;
         }
 
-        public static void ReplacePair(Minion target)
-        {
-            if (target.Card.Id != "CATA_206" || target.Zone != target.Controller.HandZone) return;
-            var old = new[] { (GameTag)target[Keyword1], (GameTag)target[Keyword2] };
-            var pairs = new List<(GameTag First, GameTag Second)>();
-            for (int i = 0; i < Pool.Count; i++)
-                for (int j = i + 1; j < Pool.Count; j++)
-                    if (!(old.Contains(Pool[i]) && old.Contains(Pool[j]))) pairs.Add((Pool[i], Pool[j]));
-            var pair = pairs[target.Game.Random.Next(pairs.Count)];
-            foreach (var keyword in old)
-            {
-                var tag = keyword == Elusive ? GameTag.CANT_BE_TARGETED_BY_SPELLS : keyword;
-                bool separateGrant = target.AppliedEnchantments?.Any(e => e.Power.Enchant?.Effects.Any(
-                    effect => effect.Tag == tag && effect.Value > 0) == true) == true;
-                Set(target, keyword, separateGrant);
-            }
-            // In hand these are intrinsic tags, without Rush readiness changes or accumulating-grant exclusions.
-            foreach (var keyword in new[] { pair.First, pair.Second })
-                Set(target, keyword, true);
-            target[Keyword1] = (int)pair.First;
-            target[Keyword2] = (int)pair.Second;
-        }
-
         internal static void CopyState(IPlayable source, IPlayable destination)
         {
             if (!(source is Minion original) || !(destination is Minion copy)
@@ -132,7 +112,7 @@ namespace SabberStoneCore.Actions
             }
             copy[GameTag.HAS_BEEN_REBORN] = source[GameTag.HAS_BEEN_REBORN];
             copy[State] = source[State];
-            if (source.Card.Id == "CATA_206")
+            if (source[Keyword1] != 0 || source[Keyword2] != 0)
             {
                 copy[Keyword1] = source[Keyword1]; copy[Keyword2] = source[Keyword2];
             }

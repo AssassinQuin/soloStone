@@ -14,7 +14,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
     {
         [StandardCard("TLC_241", 117951)]
         internal static void Configure(Card card)
- { card.Implemented = true; }
+        {
+            card.Implemented = true;
+            card.RetainedSpellId = "TLC_241t"; // 自己发出的留手法术：引擎按这个声明找供给者，不点名卡牌 ID。
+        }
         [StandardCard("TLC_241t", 117953)]
         internal static void ConfigureSpell(Card card)
         {
