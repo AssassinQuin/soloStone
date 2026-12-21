@@ -1,7 +1,11 @@
 #!/bin/sh
 # C# LSP 桥（2026-12-21）：Claude Code 的 LSP 配置指向本脚本（stdio）。
+# Windows 宿主的调用方必须用 Git Bash 的绝对路径（如 "D:\Program Files\Git\bin\bash.exe"
+# tools/league/lsp.sh）：PATH 里的 bash 在别的进程（python 子进程等）里解析到 System32 的
+# WSL 启动器，docker 不在那边，脚本无声死掉、stdio 零字节（2026-12-21 的三轮探针教训；
+# numbers.py 的 git_bash() 是同一个坑的同一个解）。首次启动要加载整个仓库，可能要几分钟。
 # solostone-dev 镜像里有 SDK；csharp-ls 装进专用卷 solostone-lsp-dotnet（跨容器重建存活），
-# 容器按需起、名字固定，仓库挂到 /src。首次启动要加载整个仓库，可能要几分钟。
+# 容器按需起、名字固定，仓库挂到 /src。
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 # Windows 宿主（Git Bash）：MSYS 会把 docker 参数里的 /src 改写成宿主路径（D:/Program Files/Git/src，
