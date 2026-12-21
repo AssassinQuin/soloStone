@@ -1,4 +1,4 @@
-{"schemaVersion": 1, "meta": "league-aliases", "sourceBuild": "hearthstonejson/latest", "sourceSha256": "4dfdb70c9cfde685d2d991a128fae7f4c40bba324eba779102791a2e344a84eb", "aliases": [
+{"schemaVersion": 1, "meta": "league-aliases", "sourceBuild": "hearthstonejson/latest", "sourceSha256": "3c7199a2345d0558453a34a7ad77cd71fcdfb5d98b6dedf7fe37691b4dd0505f", "aliases": [
 {"id": "AT_COIN", "dbf": 97908, "canonical": "GAME_005"},
 {"id": "AV_COIN1", "dbf": 80547, "canonical": "GAME_005"},
 {"id": "AV_COIN2", "dbf": 80549, "canonical": "GAME_005"},
