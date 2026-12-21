@@ -132,7 +132,7 @@
 
 ### 2.2 挂钩点索引（引擎里要加一样东西，从哪里进）
 
-路径都在 `engine/SabberStoneCore/src/` 下。站点按符号搜，不记行号：`git grep -n -F '<符号>' origin/main -- engine/SabberStoneCore/src`，或者 codebase-search，读命中的那几处再动手。引擎代码里不点卡牌 ID：卡在自己的文件里声明（`card.<属性>` 或一个标签），只有一张卡有的规则是一个声明出来的机制（`Actions/<Mechanic>Rules.cs`），闸是 `engine-ids`（1452 处）。
+路径都在 `engine/SabberStoneCore/src/` 下。站点按符号搜，不记行号：`git grep -n -F '<符号>' origin/main -- engine/SabberStoneCore/src`，或者 codebase-search，读命中的那几处再动手。引擎代码里不点卡牌 ID：卡在自己的文件里声明（`card.<属性>` 或一个标签），只有一张卡有的规则是一个声明出来的机制（`Actions/<Mechanic>Rules.cs`），闸是 `engine-ids`（现基线 **530**，见 G 节）。
 
 | 要加的东西 | 入口 | 还要看 | 搜这个符号（先例） |
 |---|---|---|---|
@@ -142,7 +142,7 @@
 | 回合开始、结束时发生的事，和会等的选择 | `Model/Game.cs` 的 `MainStartTriggers`（两个阶段）和 `MainEnd`；触发是一个批次，留了决定的触发让后面的等（`ProcessBatch`、`GameEventBus.RaiseBatch`、`Game.ResumeHeld`） | 暂停和续跑 `TurnStartWaiting`、`TurnEndWaiting`、`ResumeTurnStart`、`ResumeTurnEnd`；批次里的任务一个一个走（`TaskQueue.ParkRest`）；`Model/GameEventManager.cs` | `MainStartTriggers`、`TurnStartChoiceRules` |
 | 记一个数（本局计数、用过的次数） | 玩家或实体上的标签（`Envs/Native.cs` 的 `GameTag`，内部标签从 32700 起） | 在事情发生的地方各记一笔：抽牌 `Actions/Draw.cs`、打出 `Actions/PlayCard.cs`、换区和烧牌 `Actions/Generic.cs`、`Model/Game.Locations.cs` | `GameCountersRules.`、`TitanRules` |
 | 手牌里的进度（腐化、注能、绽放、熔锻） | `Actions/HandProgressRules.cs`（`HandProgressMode`）和 `Actions/HandActionRules.cs` | 快照要认得它：`Model/Snapshots/SnapshotSchema.cs` | `HandProgressMode` |
-| 费用（上限、下限、自己算费用） | 费用管理器 `Model/Entities/Playable.ManageCostEffects.cs` | 界限钳在费用的出口、不动隐藏费用：`Actions/CostRules.cs`；`Enchants/Effect.cs` 的 `EffectOperator`；`Auras/AuraType.cs` | `EffectOperator.FLOOR`、`CostRules.AtLeast` |
+| 费用（上限、下限、自己算费用） | 费用管理器 `Model/Entities/Playable.ManageCostEffects.cs` | 界限钳在费用的出口、不动隐藏费用：`Actions/CostRules.cs`；`Enchants/Effect.cs` 的 `EffectOperator`；`Auras/AuraType.cs`；「把你的法力上限设为 N」是 `Generic.SetMaxMana` | `EffectOperator.FLOOR`、`CostRules.AtLeast` |
 | 打出前后的几步（反制、战吼、打出的触发） | `Actions/PlayCard.cs`；战吼的选择 `Actions/DecisionBattlecry.cs` | `Actions/OnPlayRules.cs`；留下一个选择时挡住后面的运行；奥秘要先知道自己会不会是被取走的那个反制：`CounterRules.First` | `CounterRules.`、`WaitsForChoice`、`ResumeAfterChoice` |
 | 荣誉击杀（Honorable Kill） | `Actions/HonorableKillRules.cs`：卡侧 `card.HonorableKillTask`，判在 `Model/Entities/Character.cs` 的 `TakeDamage`（引擎判 Overkill 的地方） | 来源控制者的回合、这一下正好把目标打到 0；本局的加成记在技能实体自己的标签上 | `honorable-kill`、`card-AV_200` |
 | 英雄牌（换英雄、加护甲、装技能） | 引擎原来就会：`Actions/PlayCard.cs` 的 `PlayHeroCore`；卡文件里只有战吼和衍生牌 | 沿用原英雄的生命基线和已受的伤害（带雷纳索尔是 40），多职业的英雄牌不换职业；技能文本里的 `$N` 是英雄技能伤害（`Hero.HeroPowerDamage`），不是法术伤害 | `card-SC_004`、`card-AV_200` |
@@ -150,15 +150,18 @@
 | 只能打最左和最右的手牌（手牌锁） | `Actions/HandLockRules.cs`：附魔卡在自己的文件里申报 `Declare`，被限制的玩家自己的回合结束撤掉（`Expiry()`） | 三个出牌入口都问 `BlocksPlay`：`Actions/PlayCard.cs`、`Controller.Options`、`Playable.IsPlayableByPlayer`；左和右在打出那一刻算 | `hand-lock`、`card-MAW_014` |
 | 「你的英雄每次只会受到 N 点伤害」 | `Actions/DamageCapRules.cs`：卡侧 `Declare(card, n)`（带光环的随从，或挂在英雄身上的附魔） | 只在 `Character.TakeDamage` 问一次 `HeroCap`，在护甲和受击前的触发之前；伤害转移者接走的是压过的那一下 | `damage-cap`、`card-REV_504` |
 | 「奥秘不会被揭示」 | 卡侧 `card.SecretsCantBeRevealed = true`；`Actions/SecretRevealRules.cs` 的 `RevealBlocked` | 两处问它：`Triggers/Trigger.cs` 派发奥秘的触发之前、`CounterRules.First`；沉默了不算（卡表标成光环） | `secret-reveal`、`card-MAW_032` |
-| 「在你交易此牌后」「在你发现一张牌后」 | 卡侧 `card.AfterTradeTask`（`Actions/TradeRules.cs`，`TradeCardTask` 交易走完后调）；`DiscoverRules.AfterDiscover(task)`（`TriggerType.AFTER_DISCOVER`） | 发现的事件发在 `Actions/DiscoverRealRules.cs` 的 `Completed`，只有带 `DiscoverRealRules.PrepareDiscover` 的发现配方才算；还没覆盖的构造见第 9 节 | `after-trade`、`after-discover` |
+| 「在你交易此牌后」「在你发现一张牌后」 | 卡侧 `card.AfterTradeTask`（`Actions/TradeRules.cs`，`TradeCardTask` 交易走完后调）；`DiscoverRules.AfterDiscover(task)`（`TriggerType.AFTER_DISCOVER`） | 发现的事件发在 `Actions/DiscoverRealRules.cs` 的 `Completed`，只有带 `DiscoverRealRules.PrepareDiscover` 的发现配方才算（Func 配方把它作第二个实参传，固定优惠是第一个）；从对方手里选的牌也是你的发现；从既有实体里选的声明 `LeagueChoices.DiscoverPick(card)`，卡面不写「发现」的选择不发事件；`league-discover-event` 扫所有带发现字样的联赛卡找漏标的配方；还没覆盖的构造见第 9 节 | `after-trade`、`after-discover`、`league-discover-event` |
 | 「制造一张自定义药水」 | `Actions/PotionCraftRules.cs` 的 `Craft("<药水的 ID>")` | 成分池是卡扎库斯 1 费那一路，每步三张；拼定义走 `GeneratedDefinitionRules.Potion` | `potion-craft`、`card-VAC_523` |
 | 「你的英雄本回合受到的伤害」 | `Hero.DamageTakenThisTurn`；`Model/Game.cs` 的 `MainEnd` 每个回合结束给双方英雄清零 | 被护甲吸收的不算，治疗回去的照算 | `card-GDB_125` |
-| 换区、交换、变身、复制、临时牌 | `Actions/Generic.cs`（`RemoveFromZone`、`AddHandPhase`、`SummonBlock`、`LeaveTheGame`） | `Actions/SwapRules.cs`、`TransformRules.cs`、`Copy.cs`、`TemporaryRules.cs`（临时牌先进手之前标记） | `Generic.LeaveTheGame`、`TemporaryRules.` |
-| 发现和选择 | `Effects/DiscoverThenContinueTask.cs`；抉择的选项牌 `Loader/ChooseOneOptions.cs` 的 `Resolve` | 随机池和发现池 `Loader/LeaguePools.cs`；不进任何池 `Actions/DeckbuildingRules.cs` 的 `NeverGenerated` | `DiscoverThenContinueTask`、`ChooseOneOptions` |
+| 换区、交换、变身、复制、临时牌 | `Actions/Generic.cs`（`RemoveFromZone`、`AddHandPhase`、`SummonBlock`、`LeaveTheGame`） | `Actions/SwapRules.cs`、`TransformRules.cs`、`Copy.cs`、`TemporaryRules.cs`（临时牌先进手之前标记）；从搁置区取出先 `Generic.RemoveFromZone` 再 `Generic.AddHandPhase`（引擎的 `Add` 从不摘旧区），从牌库里召出来同理 `SummonTask` 自己移——漏了会留下「牌表里有、牌在别处」的 runner 违例 | `Generic.LeaveTheGame`、`TemporaryRules.`、`league-neutral-1`、`runner-invariant` |
+| 发现和选择 | `Effects/DiscoverThenContinueTask.cs`；抉择的选项牌在卡自己的文件声明（`card.ChooseOne = true; card.ChooseOneOptions = new[] { … }`，照卡面顺序；装载器先读声明再查表，`Loader/ChooseOneOptions.cs` 的 `Resolve`） | 随机池和发现池 `Loader/LeaguePools.cs`；不进任何池 `Actions/DeckbuildingRules.cs` 的 `NeverGenerated` | `DiscoverThenContinueTask`、`ChooseOneOptions`、`choose-one-options`、`mana-cap` |
 | 任务线和任务（进度、奖励、换段、独占） | `Actions/QuestRules.cs`；每段在卡自己的文件里登记 `QuestDefinition(进度, 奖励种类, 奖励牌)` | 换段是 `QuestRewardKind.NextStepIntoPlay`（`QuestRules.InstallNextStep`，一段完成的当场装进任务位）；`CanInstall` 管独占：任务线在位时另一条任务线和普通任务都拒，任务在位时任务线也拒 | `questline-step` |
 | 关键词，和「哪些随从算数」 | `Actions/KeywordRules.cs`；`Model/Zones/BoardZone.cs` 的 `Interactable` 一族 | 打出时才判定的关键词（压轴、法力渴求、快速射击），它的选目标也在这里判 | `KeywordRules.`、`CountInteractable` |
 | 先后 | 进场顺序 `OrderOfPlay`，不看战场位置；死亡结算 `Model/Game.cs` 的 `DeathProcessingAndAuraUpdate` | 「第一个」都按 `OrderOfPlay` 排 | `OrderOfPlay` |
 | 牌表（副牌组、合成随从） | `Actions/DeckbuildingRules.cs`；`Actions/GeneratedDefinitionRules.cs` | 模拟器从 meta 文件带副牌组：`sim/league/Decks.cs` | `DeckbuildingRules.`、`GeneratedDefinitionRules.` |
+| 计数器（效果计数牌、奥秘也是计数器） | `Actions/CounterRules.cs`：效果武装场上的牌（`Arm(holder, CardType)`），奥秘按声明（`card.Counters`） | `Actions/PlayCard.cs` 每次打出判定：随从在进场前、法术在打出自身触发之后；几个持牌者先进场的先触发；要预先知道「是不是我」的奥秘问 `CounterRules.First`；离场的牌走 `Generic.LeaveTheGame` | `counter`、`card-AV_113` |
+| 对手能知道暗牌的什么（隐藏区标记、来路） | `Actions/HiddenZoneRules.cs`，标记在 `Game.HiddenInfo`（按实体号），克隆和快照都带得走 | 三种标记：`SetKnownToOpponent`（从场上回手的随从、公开效果定死进敌方的牌）、`SetPositionKnownToOpponent`（槽位也已知，`Install` 不重抽这种槽）、`SetProvenance`（每个生成的实体带真实来路，模拟器抽世界照它重抽，`Actions/ProvenancePools.cs`）；公开定死的换牌 declare `ChangeEntityTask.RevealsTarget` | `league-hidden-zones`、`league-provenance` |
+| 「每当本随从攻击时」（读不到被打目标） | `Actions/AfterAttackRules.Register(dbfId, 步骤)`：AFTER_ATTACK 的事件只有攻击者，触发里挂它返回的任务，步骤在攻击结算完之后跑 | `stack.Number1` 是被打目标的实体号；TheLeviathan 同一条路 | `card-TTN_330`、`card-TOY_100` |
 
 ### 2.3 历史（按时间的叙述，2026-12-13 之前每一步一条；不必读，有疑问再按加粗的标题查）
 
@@ -1024,7 +1027,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - 剩下的单卡缺口按用量（2026-12-13 傍晚重量，按牌表版本数，共 13 张；类 F 五张和类 A 九张当天傍晚做完，类 B 五张当天夜里做完，类 D、E、C 的八张当天深夜做完，13 张清零）：凯瑞甘 `SC_004` 14、寻求指引 `SW_433` 8、公诉人梅尔特拉尼克斯 `MAW_014` 7，其余在 5 个版本以下。用量最多的那几张（雷诺、感知宝珠、无界空宇、剑圣奥卡尼、锋鳞、古夫）各先碰到的机制 2026-12-13 都做完了（E14 到 E19；异议 `MAW_006` 一并补上），设计和出处写在上面。用量最多的雷诺 `WW_0700`（59 个版本）2026-12-13 做完（E14）；近似原型 XL HL Leoroxx Hunter 里的三张核心系列牌（`CORE_LOE_011`、`CORE_FP1_030`、`CORE_REV_018`）同一天补上，各一个 `card-<ID>` proof。还有几张单卡踩到的缺口：交易之后的触发（`DED_527`、`CORE_DED_009`）、发现完成后的挂钩（`GDB_841`）、「英雄每次只受 1 点伤害」的上限（`REV_504`）。探底现在是逐张卡写的，要不要并成通用机制一起定。（2026-12-13 夜：这三处都做成了机制，E30、E31、E27。）
 - 接下来几张先碰到的东西（2026-12-13 查到）：感知宝珠 `SCH_259` 的「回合开始、抽牌之前的选择会等」和无界空宇 `GDB_142` 的本局计数当天做完了（E15、E18）。剑圣奥卡尼 `TSC_032` 的反制（E16，连异议 `MAW_006`）当天夜里做完了。锋鳞 `TTN_924` 的费用下限（E17）和古夫 `AV_205` 的上限设为 20、抉择的英雄技能（E19）当天深夜也做完了。到这里「接下来几张先碰到的东西」都做完了；再后面几张各先碰到什么，按用量做到它们时再查（交接写在第 2 节最后一条）。
 
-### G 引擎不认卡牌 ID（负责人 2026-12-13 定：可以机制唯一、卡唯一，但不允许写死 `if id == xxx`，不要补丁式的实现；清理接近完成：1456→**577**，两波已清，剩全部是归类过的逻辑形）
+### G 引擎不认卡牌 ID（负责人 2026-12-13 定：可以机制唯一、卡唯一，但不允许写死 `if id == xxx`，不要补丁式的实现；清理接近完成：1456→**530**，三波已清，停止线成立，剩全部是归类过的逻辑形）
 
 - 规则：卡牌定义（`CardSets/`）之外，引擎代码不点名卡牌 ID。一张卡通过自己文件里的声明告诉引擎它是什么（`card.<属性>`、一个标签、`Rules.Declare(card, …)`，照 `card.TitanAbilities`、`card.ForgeTarget`、`ObjectiveRules.Declare` 的样子）。一个特例是机制还是概括错了，看它缺的是哪一样：缺的是卡的一个属性、或效果给的一个状态，就是概括错了，补上那个维度；是引擎里没有的规则，就是机制，照 E 组的做法做成声明的机制。两种情况 ID 都只留在卡自己的文件里。
 - 现状（2026-12-13 量；清单在 `private/audit/`，不入库；重量的办法写在 `tests/league/EngineIdsProof.cs` 里）：1181 行里 1456 次。按目录：Actions 630、Loader 482、Model 148、Presentation 72、Tasks 60、Kettle 34、Config 22、Effects 5、Conditions 3。其中「`==` / `case` 分支」形态的 256 行逐行看了，分五类：
@@ -1042,7 +1045,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - 顺序（**已被 2026-12-21 的波次协议取代，留档**；建议，等负责人定，见第 9 节）：① 联赛对局会走到的——`DiscoverThenContinueTask`（联赛的发现续接都走它）、`CastSpell.cs` 那六张、`CostRules.Memory`、`BonusEffects`；② 第 2 类改成状态标签，最机械、收益最大：现在读的是附魔实体，History 关着的时候普通的属性附魔不生成实体；③ 第 1 类里接着要用的先做：抉择的选项牌表（古夫的技能要用）；④ 第 3 类；⑤ 第 4 类逐条；⑥ 经典格式两张表、SpecificTask（定义搬回去）和第 5 类最后。不在对手池里的上游卡（经典格式的表、泽瑞斯的牌库）不碰，闸看着就行。
 - 真实机制的例子（做成声明的机制，不是删掉）：萨弗拉斯的英雄技能用完换回原来的（`BasicHeroPowerRules.AfterUse`）、`JAIL_398` 的抽牌替换（`DrawReplacementRules`）、`CATA_470t1` 这类拼装体的生成规则（`GeneratedDefinitionRules`）。
 - 批次清理（2026-12-21 立项，Native 执行中）：台账在 `private/audit/`（proof 加 `SOLOSTONE_DUMP_ENGINE_IDS` 落 TSV，重建即跑 `carddb` 式单命令）；批次表、定义形态普查与卡池统一方案见 `docs/superpowers/plans/2026-12-21-id-debt-cleanup.md`。当日 A0（台账 1402/1152 行，双跑逐字节同）与 A0b（LeagueFacts 派生集合，净删 10 行）落地。B1' 普查终版（`tools/league/defshape.py`）：5,233 张定义机械占比 33%（single 765 + combo 963），db 文本词表覆盖 CardsGen 56% / Client 53%——低于 2/3 阈值，**声明式词表不立项，行为维持手写**；「db 快速生成」限骨架 + proof 模板（skeleton.py 既有路线）。（2026-12-21 补记：负责人催的未实现面生成道走的正是这个口子——骨架/模板 + 逐卡 proof，不是行为词表生成；道表见 G 节「当前队列」①。）P1 已落：OfflinePoolPolicy 的标准集代号改读 sets.json 单源，比对改集合相等。
-- 当日战果的叙述挪去 2.3 的 2026-12-21 条（六提交 + 两波清单）；这里只留闸的状态：**基线 577**（`private/audit/wave3-engine-ids.tsv` 实测），剩下每一处都已归类：数据→`facts/league/catalogs/`（21 份目录）、声明→卡侧/注册面、逻辑→留（AssembleRules/OldGod/Cthun/Payload/ClassicCardRules/ClassicMatchCatalog 余量、ZephrysWish 评估逻辑 9、PowerHistory 表现数据 32、SpecificTask 七个单卡任务体）。**停止线成立：闸转为纯防新增，不再追数字。** 波次暴露的 proof 正则缺口（空格多 id 串漏计）已随迁移消失，留着当量具修订候选。
+- 当日战果的叙述挪去 2.3 的 2026-12-21 条（六提交 + 两波清单）；这里只留闸的状态：**基线 530**（`private/audit/wave4-engine-ids.tsv` 实测；量具 regex 放宽到多 id 空格串，+7 真阳性），剩下每一处都已归类：数据→`facts/league/catalogs/`（21 份目录）、声明→卡侧/注册面、逻辑→留（AssembleRules/OldGod/Cthun/Payload/ClassicCardRules/ClassicMatchCatalog 余量、ZephrysWish 评估逻辑 9、PowerHistory 表现数据 32、SpecificTask 七个单卡任务体）。**停止线成立：闸转为纯防新增，不再追数字。** 波次暴露的 proof 正则缺口（空格多 id 串漏计）已随迁移消失，留着当量具修订候选。
 - **当前队列（等负责人拍板才开工）**：① **进池修复批**（生成道实测改道：普查面里模板可吃的料为 0——简单卡要么早已实现、要么零代码白板、要么缺定义行/token；先修 facts/tokens.txt 进池（REV_845、CORE_REV_845、GDB_331 召唤 token 这批），料进池后 `cardgen/generate.py` 立即可落盘）；② **卡侧批第二批**（修复波清掉约 30 处后按文件排余量：DiscoverRealRules 11、HealingRules 5、PrepareRules 4、Copy.cs 3、TransformCopyTask 3、TIME_617 等单点；DarkGifts 的 IsEligible 归 logic-shaped 保留）；③ P3 发现池覆盖率测量；④ P2 池缺口（JAIL_509 + 25 张生成排除）；⑤ C2 前置的 fp 拆分；⑥ 训练侧样本权重（发现池残差偏斜的收尾，不进引擎）。⑦ solostone-logs 转发 sidecar 已落地（2026-12-21，`container_common.sh` 的 `ensure_logstream` 两入口自动拉起，见 AGENTS.md 日志段），不再占队列。
 
 ### M0 迁移脚本和数据（完成）
