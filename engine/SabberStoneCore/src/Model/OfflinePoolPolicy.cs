@@ -15,8 +15,9 @@ namespace SabberStoneCore.Model
     /// <summary>Pinned admission catalog only. Loading does not initialize Cards or consume RNG.</summary>
     public sealed class OfflinePoolPolicy
     {
-        private static readonly string[] StandardSets = { "EMERALD_DREAM", "THE_LOST_CITY", "TIME_TRAVEL",
-            "CATACLYSM", "ESCAPEFROM_VIOLET_HOLD", "BE", "CORE" };
+        // 标准集代号单源化（2026-12-21 P1）：读 facts/league/sets.json（Loader/StandardSets），不再在这里手抄一份——
+        // 轮换日改了配置忘了这里，池就静默分叉。比对只认成员集合，不认顺序：顺序是钉死目录的写法，不是规则。
+        private static readonly HashSet<string> StandardSets = Loader.StandardSets.StandardSetCodes;
         private static readonly Lazy<OfflinePoolPolicy> Installed = new Lazy<OfflinePoolPolicy>(() => {
             using (var stream = typeof(OfflinePoolPolicy).Assembly.GetManifestResourceStream("SabberStoneCore.Resources.OfflinePoolCatalog.xml"))
             {
@@ -269,7 +270,8 @@ namespace SabberStoneCore.Model
             if (version == "offline-standard/1")
             {
                 // Frozen golden catalogs retain their original seven-set policy and hash.
-                if (!sets.SequenceEqual(StandardSets)) throw new InvalidDataException("Offline Standard set order mismatch");
+                if (!sets.ToHashSet(StringComparer.Ordinal).SetEquals(StandardSets))
+                    throw new InvalidDataException("Offline catalog standard sets diverge from facts/league/sets.json");
             }
             else
             {
