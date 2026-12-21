@@ -26,6 +26,24 @@ namespace SabberStoneCore.Actions
         public const GameTag CompletionEvent = (GameTag)32414;
         public static bool IsInternalTag(GameTag tag) => (int)tag >= 32400 && (int)tag <= 32414;
 
+        // 机制声明面：特殊形态的卡在自己的文件里登记，下面的读点查这些表，机制代码不点名卡号。
+        private static readonly Dictionary<string, string> RefreshTokens = new(StringComparer.Ordinal);
+        private static readonly Dictionary<string, (bool FromDeck, bool EndsOnDormant)> MapWatches = new(StringComparer.Ordinal);
+        private static readonly HashSet<string> MaskedOffers = new(StringComparer.Ordinal);
+        private static readonly HashSet<string> DrawReplacers = new(StringComparer.Ordinal);
+
+        /// <summary>登记这张发现卡的刷新 token：选中它不算完成一次发现，而是重开同一个选择（IsRefresh 读）。</summary>
+        internal static void DeclareRefreshToken(string sourceId, string tokenId) => RefreshTokens[sourceId] = tokenId;
+
+        /// <summary>登记这张地图留观附魔：fromDeck 表示交付时从牌库抽原牌，endsOnDormant 表示被观察随从休眠时撤掉观察。</summary>
+        internal static void DeclareMapWatch(Card watch, bool fromDeck, bool endsOnDormant) => MapWatches[watch.Id] = (fromDeck, endsOnDormant);
+
+        /// <summary>登记这张遮名候选实体：Kettle 历史快照按它投影回真身（ProjectOfferForNative 读）。</summary>
+        internal static void DeclareMaskedOffer(Card token) => MaskedOffers.Add(token.Id);
+
+        /// <summary>登记这张顶替正常抽牌的发现附魔（TryReplaceNormalDraw 读）。</summary>
+        internal static void DeclareDrawReplacer(Card enchantment) => DrawReplacers.Add(enchantment.Id);
+
         public static void RedactSuspiciousOffers(Game game)
         {
             // Runs on every search clone: walk the id slots instead of copying Values (the list itself is not changed).
@@ -39,7 +57,7 @@ namespace SabberStoneCore.Actions
 
         public static Kettle.PowerHistoryEntity ProjectOfferForNative(Kettle.PowerHistoryEntity snapshot)
         {
-            if (snapshot.Name != "JAIL_EVENT_100t" || !snapshot.Tags.TryGetValue(GameTag.MODULAR_ENTITY_PART_1,out int originalId)) return snapshot;
+            if (!MaskedOffers.Contains(snapshot.Name) || !snapshot.Tags.TryGetValue(GameTag.MODULAR_ENTITY_PART_1,out int originalId)) return snapshot;
             var original = Cards.FromAssetId(originalId);
             var tags = new Dictionary<GameTag,int>(snapshot.Tags);
             tags.Remove(GameTag.MODULAR_ENTITY_PART_1);
@@ -56,9 +74,12 @@ namespace SabberStoneCore.Actions
             if (source.Controller.Choice.HistoryDiscoverId == 0) source.Game.Facts.MarkDiscover(source.Controller.Choice);
         }
 
-        internal static bool IsRefresh(Choice choice, int selected) =>
-            choice.Controller.Game.IdEntityDic[selected].Card.Id == "JAIL_319t"
-            && choice.Controller.Game.IdEntityDic[choice.SourceId].Card.Id == "JAIL_319";
+        internal static bool IsRefresh(Choice choice, int selected)
+        {
+            var game = choice.Controller.Game;
+            return RefreshTokens.TryGetValue(game.IdEntityDic[choice.SourceId].Card.Id, out var token)
+                && game.IdEntityDic[selected].Card.Id == token;
+        }
 
         internal static void Completed(Choice choice, int selected)
         {
@@ -79,7 +100,7 @@ namespace SabberStoneCore.Actions
             DiscoverRules.Complete(c, chosen);
         }
 
-        private static bool IsMap(Enchantment e) => e.Card.Id == "TLC_515e" || e.Card.Id == "TLC_464e";
+        private static bool IsMap(Enchantment e) => MapWatches.ContainsKey(e.Card.Id);
         private static Enchantment[] Maps(Controller c) => c.AppliedEnchantments?.Where(IsMap).ToArray() ?? Array.Empty<Enchantment>();
         private static int ResidenceId(IPlayable p, Zone zone) => checked((int)p.Game.HistoryFacts.Query.Residences(p.Id, zone).LastOrDefault().EntrySequence);
         private static IPlayable[] Retained(IEntity watch) => new[] { watch[RetainedFirst], watch[RetainedSecond] }
@@ -87,7 +108,8 @@ namespace SabberStoneCore.Actions
 
         internal static void RetainMap(IEntity source, Choice choice, int selected, IPlayable chosen)
         {
-            if (source.Card.Id != "TLC_515" && source.Card.Id != "TLC_464" || chosen.Zone != chosen.Controller.HandZone) return;
+            // 留观附魔的实体号按约定是来源卡 id 加 e（下面 GetInstance 的取法同一条约定）。
+            if (!MapWatches.ContainsKey(source.Card.Id + "e") || chosen.Zone != chosen.Controller.HandZone) return;
             var c = chosen.Controller;
             var rejected = choice.Choices.Where(id => id != selected).ToArray();
             if (rejected.Length == 0) return;
@@ -130,7 +152,7 @@ namespace SabberStoneCore.Actions
             if (play == null) return;
             CardSets.Client.Sets.TimelooperToki.Played(c, played, play);
             foreach (var watch in Maps(c).Where(w => w[WatchedEntity] == played.Id && w[Pending] == 1)) {
-                if (watch.Card.Id == "TLC_464e" && c.Game.IdEntityDic[played.Id] is Minion m && m.IsDormant) watch.Remove();
+                if (MapWatches[watch.Card.Id].EndsOnDormant && c.Game.IdEntityDic[played.Id] is Minion m && m.IsDormant) watch.Remove();
                 else watch[Pending] = 2;
             }
             DrainMaps(c);
@@ -147,7 +169,7 @@ namespace SabberStoneCore.Actions
 
         public static Card[] RetainedOffers(Game game, Controller c, IEntity watch, TaskStack stack)
         {
-            var offers = Retained(watch).Where(offer => watch.Card.Id != "TLC_515e" ||
+            var offers = Retained(watch).Where(offer => !MapWatches.TryGetValue(watch.Card.Id, out var flags) || !flags.FromDeck ||
                 game.IdEntityDic.TryGetValue(offer[BoundEntity], out var original) && original.Zone == c.DeckZone
                 && original.Card.AssetId == offer[WatchedDefinition] && ResidenceId(original, Zone.DECK) == offer[Residence]).ToArray();
             // Saved proxies preserve original order. New actors are private presentation only.
@@ -166,7 +188,7 @@ namespace SabberStoneCore.Actions
         {
             var chosen = stack.Playables.LastOrDefault();
             if (chosen == null) return;
-            if (watch.Card.Id == "TLC_515e") {
+            if (MapWatches.TryGetValue(watch.Card.Id, out var flags) && flags.FromDeck) {
                 var original = game.IdEntityDic[chosen[BoundEntity]];
                 if (original.Zone == c.DeckZone) Generic.Draw(c, original);
             } else Generic.AddHandPhase(c, c.SetasideZone.Remove(chosen));
@@ -175,7 +197,7 @@ namespace SabberStoneCore.Actions
         internal static bool TryReplaceNormalDraw(Controller controller)
         {
             if (controller.DeckZone.IsEmpty) return false;
-            var effect = controller.AppliedEnchantments?.FirstOrDefault(e => e.Card.Id == "CATA_591e");
+            var effect = controller.AppliedEnchantments?.FirstOrDefault(e => DrawReplacers.Contains(e.Card.Id));
             if (effect == null) return false;
             effect.Power.PowerTask.Process(controller.Game, controller, effect, null);
             return true;

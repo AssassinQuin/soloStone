@@ -29,6 +29,13 @@ namespace SabberStoneCore.Tasks
 {
 	internal static class SpecificTask
 	{
+		// classic-hero-powers.json：键 = 现任经典技能 id，值 = [经典版技能, 升级版技能]（ClassicMatchCatalog 同源）。
+		private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ClassicHeroPowers =
+			Loader.Catalogs.StringListMap("classic-hero-powers");
+		// doppelgangster-trio.json：键 = 三连体成员 id，值 = [左边的兄弟, 右边的兄弟]。
+		private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> DoppelgangsterTrio =
+			Loader.Catalogs.StringListMap("doppelgangster-trio");
+
 		public static ISimpleTask LivingMana
 			=> ComplexTask.Create(
 				new IncludeTask(EntityType.SOURCE),
@@ -113,28 +120,10 @@ namespace SabberStoneCore.Tasks
 				new FuncPlayablesTask(p =>
 				{
 					Controller controller = p[0].Controller;
-					switch (controller.Hero.HeroPower.Card.Id)
-					{
-						case "CS1h_001":
-							return new List<IPlayable> { Entity.FromCard(controller, Cards.FromId("AT_132_PRIEST")) };
-						case "CS2_017":
-							return new List<IPlayable> { Entity.FromCard(controller, Cards.FromId("AT_132_DRUID")) };
-						case "CS2_034":
-							return new List<IPlayable> { Entity.FromCard(controller, Cards.FromId("AT_132_MAGE")) };
-						case "CS2_049":
-							return new List<IPlayable> { Entity.FromCard(controller, Cards.FromId("AT_132_SHAMAN")) };
-						case "CS2_056":
-							return new List<IPlayable> { Entity.FromCard(controller, Cards.FromId("AT_132_WARLOCK")) };
-						case "CS2_083b":
-							return new List<IPlayable> { Entity.FromCard(controller, Cards.FromId("AT_132_ROGUE")) };
-						case "CS2_101":
-							return new List<IPlayable> { Entity.FromCard(controller, Cards.FromId("AT_132_PALADIN")) };
-						case "CS2_102":
-							return new List<IPlayable> { Entity.FromCard(controller, Cards.FromId("AT_132_WARRIOR")) };
-						case "DS1h_292":
-							return new List<IPlayable> { Entity.FromCard(controller, Cards.FromId("AT_132_HUNTER")) };
-					}
-					return new List<IPlayable>();
+					// Justicar Trueheart：值第二格是换上的升级版技能；键查不到就没有升级。
+					if (!ClassicHeroPowers.TryGetValue(controller.Hero.HeroPower.Card.Id, out var upgrade))
+						return new List<IPlayable>();
+					return new List<IPlayable> { Entity.FromCard(controller, Cards.FromId(upgrade[1])) };
 				}),
 				new ReplaceHeroPower()
 			);
@@ -149,29 +138,13 @@ namespace SabberStoneCore.Tasks
 					Minion left = null;
 					Minion right = null;
 					int space = c.BoardZone.FreeSpace;
-					switch (s.Card.Id)
-					{
-						case "CFM_668":
-							if (space > 0)
-								left = (Minion) Entity.FromCard(c, Cards.FromId("CFM_668t"));
-							if (space > 1)
-								right = (Minion) Entity.FromCard(c, Cards.FromId("CFM_668t2"));
-							break;
-						case "CFM_668t":
-							if (space > 0)
-								left = (Minion)Entity.FromCard(c, Cards.FromId("CFM_668t2"));
-							if (space > 1)
-								right = (Minion)Entity.FromCard(c, Cards.FromId("CFM_668"));
-							break;
-						case "CFM_668t2":
-							if (space > 0)
-								left = (Minion)Entity.FromCard(c, Cards.FromId("CFM_668t"));
-							if (space > 1)
-								right = (Minion)Entity.FromCard(c, Cards.FromId("CFM_668"));
-							break;
-						default:
-							throw new NotImplementedException();
-					}
+					// Doppelgangster：表值是自己的两个兄弟 [左, 右]，随从空间够才下。
+					if (!DoppelgangsterTrio.TryGetValue(s.Card.Id, out var others))
+						throw new NotImplementedException("catalogs: doppelgangster-trio has no row for " + s.Card.Id);
+					if (space > 0)
+						left = (Minion) Entity.FromCard(c, Cards.FromId(others[0]));
+					if (space > 1)
+						right = (Minion) Entity.FromCard(c, Cards.FromId(others[1]));
 					if (left != null)
 					{
 						Generic.SummonBlock.Invoke(c.Game, left, s.ZonePosition, s);
@@ -1199,34 +1172,17 @@ namespace SabberStoneCore.Tasks
 				} while (randClass == CardClass.WARLOCK);
 					
 				// replace Hero Power
+				// 弃暗投明：现任经典技能 = classic-hero-powers.json 的键，按掷出的职业挑那一个（WARLOCK 已被上面的循环排除）。
 				Card heroPowerCard = null;
-				switch (randClass)
-				{
-					case CardClass.DRUID:
-						heroPowerCard = Cards.FromId("CS2_017");
+				foreach (var row in ClassicHeroPowers)
+					if (Cards.FromId(row.Key).Class == randClass)
+					{
+						heroPowerCard = Cards.FromId(row.Key);
 						break;
-					case CardClass.HUNTER:
-						heroPowerCard = Cards.FromId("DS1h_292");
-						break;
-					case CardClass.MAGE:
-						heroPowerCard = Cards.FromId("CS2_034");
-						break;
-					case CardClass.PALADIN:
-						heroPowerCard = Cards.FromId("CS2_101");
-						break;
-					case CardClass.PRIEST:
-						heroPowerCard = Cards.FromId("CS1h_001");
-						break;
-					case CardClass.ROGUE:
-						heroPowerCard = Cards.FromId("CS2_083b");
-						break;
-					case CardClass.SHAMAN:
-						heroPowerCard = Cards.FromId("CS2_049");
-						break;
-					case CardClass.WARRIOR:
-						heroPowerCard = Cards.FromId("CS2_102");
-						break;
-				}
+					}
+				if (heroPowerCard == null)
+					throw new InvalidOperationException(
+						"catalogs: classic-hero-powers has no hero power for class " + randClass);
 				HeroPower heroPower =
 					(HeroPower) Entity.FromCard(in controller, heroPowerCard, new EntityData
 					{

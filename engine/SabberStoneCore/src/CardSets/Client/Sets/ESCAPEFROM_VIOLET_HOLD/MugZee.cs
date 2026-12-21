@@ -45,6 +45,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
  card.Implemented = true; card.ConsumesHistory = true;
             card.Power = new Power();
+            // 被动英雄技能：不可主动施放（HeroPower.IsPassiveHeroPower 按声明判定）。
+            Actions.PassiveHeroPowerRules.Mark(card);
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, MugRemaining);
         }
         [StandardCard("JAIL_800hp2", 127476)]
@@ -52,6 +54,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
  card.Implemented = true; card.ConsumesHistory = true;
             card.Power = new Power();
+            // 被动英雄技能：不可主动施放（HeroPower.IsPassiveHeroPower 按声明判定）。
+            Actions.PassiveHeroPowerRules.Mark(card);
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, ZeeProgress);
         }
         internal static void Refresh(Controller c)

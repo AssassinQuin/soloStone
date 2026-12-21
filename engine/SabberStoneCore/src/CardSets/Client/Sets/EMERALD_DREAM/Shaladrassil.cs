@@ -24,6 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
  card.Implemented=true;
+            card.QualifiesDreams = true; // 梦境资格声明：合格状态由 CostRules 在施放/复制时按这个声明记录。
             card.PoweredUpWhen(CostRules.QualifiedHeldDreams);
             var dreams = new[]{"DREAM_01","DREAM_02","DREAM_03","DREAM_04","DREAM_05"}
                 .Select(SabberStoneCore.Loader.ClientOverlay.Snapshot).ToArray();

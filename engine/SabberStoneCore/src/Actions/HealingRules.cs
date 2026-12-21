@@ -9,12 +9,34 @@ using SabberStoneCore.Model.Events;
 
 namespace SabberStoneCore.Actions
 {
+    /// <summary>
+    /// 治疗结算：数额加成与翻倍（Amount/Bonus）、英雄失血改修复（ReplacesHealthLoss/ReplaceHealthLoss）、
+    /// 治疗分发与伤害转化（Heal/Split）。机制读的角色卡在目录 healing-roles（facts/league/catalogs/）声明，
+    /// 本文件不点名卡牌 id。
+    /// </summary>
     public static class HealingRules
     {
         private const GameTag LifestealDepth = (GameTag)31280;
         private const GameTag LifestealTotal = (GameTag)31281;
         private const GameTag ConvertedHeal = (GameTag)31282;
         private const GameTag MinionHealingTurn = (GameTag)31283, MinionHealingAmount = (GameTag)31284, RestorationTurn = (GameTag)31285, RestorationAmount = (GameTag)31286;
+        // 目录 healing-roles（facts/league/catalogs/）：治疗机制的角色→卡 id 表，读点即下面五个静态；
+        // id 装载即解析，缺行或 id 不在卡表直接抛（proof 全炸），拼错不会静默错。
+        private static readonly string ReplacerId = RoleCard("health-loss-replacer");
+        private static readonly string ReplacementEnchantId = RoleCard("health-loss-replacement-enchant");
+        private static readonly string HealBonusEnchantId = RoleCard("heal-bonus-enchant");
+        private static readonly string ConversionEnchantId = RoleCard("heal-conversion-enchant");
+        private static readonly string NoDoubleWeaponId = RoleCard("hero-power-no-heal-double-weapon");
+
+        private static string RoleCard(string role)
+        {
+            string id = Loader.Catalogs.StringMap("healing-roles").TryGetValue(role, out var row) ? row
+                : throw new InvalidOperationException($"catalogs: healing-roles is missing the {role} row.");
+            // 只借卡表做存在校验，返回的还是 id 字符串（读点用它比对/FromId）。
+            _ = Cards.FromId(id) ?? throw new InvalidOperationException(
+                $"catalogs: healing-roles/{role} id is not in the card table: {id}");
+            return id;
+        }
         // Marks a minion whose pending death comes from damage alone; the death check spares it when Health is above 0 again.
         internal const GameTag DamageWound = (GameTag)31420;
         public static bool IsInternalTag(GameTag tag) => (int)tag >= 31280 && (int)tag <= 31289 || tag == DamageWound;
@@ -36,18 +58,18 @@ namespace SabberStoneCore.Actions
             owner[RestorationAmount]=DamageArithmetic.Add(previous,amount);
         }
         public static bool ReplacesHealthLoss(Controller owner) => owner.Game.CurrentPlayer == owner
-            && owner.BoardZone.Any(m => m.Card.Id == "CATA_155" && !m.IsSilenced && !m.Untouchable && !m.ToBeDestroyed);
+            && owner.BoardZone.Any(m => m.Card.Id == ReplacerId && !m.IsSilenced && !m.Untouchable && !m.ToBeDestroyed);
 
         internal static bool ReplaceHealthLoss(Hero hero, int amount)
         {
             if (hero == null || amount <= 0 || !ReplacesHealthLoss(hero.Controller)) return false;
-            var source = hero.Controller.BoardZone.First(m => m.Card.Id == "CATA_155" && !m.IsSilenced && !m.Untouchable && !m.ToBeDestroyed);
-            Generic.AddEnchantmentBlock(hero.Game, Cards.FromId("CATA_155e"), source, hero, amount);
+            var source = hero.Controller.BoardZone.First(m => m.Card.Id == ReplacerId && !m.IsSilenced && !m.Untouchable && !m.ToBeDestroyed);
+            Generic.AddEnchantmentBlock(hero.Game, Cards.FromId(ReplacementEnchantId), source, hero, amount);
             return true;
         }
 
         public static int Bonus(Controller owner) => owner[GameTag.OUTGOING_HEALING_ADJUSTMENT]
-            + 2 * (owner.AppliedEnchantments?.Count(e => e.Card.Id == "CATA_216e") ?? 0);
+            + 2 * (owner.AppliedEnchantments?.Count(e => e.Card.Id == HealBonusEnchantId) ?? 0);
 
         public static void Heal(IPlayable source, IEnumerable<ICharacter> targets, int amount, bool full = false,
             Controller modifiers = null, bool alreadyScaled = false)
@@ -55,7 +77,7 @@ namespace SabberStoneCore.Actions
             var recipients = targets.Where(t => t != null).ToArray();
             if (recipients.Length == 0) return;
             var owner = modifiers ?? source.Controller;
-            var grants = owner.AppliedEnchantments?.Where(e => e.Card.Id == "CATA_301e").ToArray()
+            var grants = owner.AppliedEnchantments?.Where(e => e.Card.Id == ConversionEnchantId).ToArray()
                 ?? Array.Empty<Enchantment>();
             bool converted = owner.RestoreToDamage || grants.Length > 0;
             // Snapshot and consume before any recipient reactions; prevented/full-health attempts still consume.
@@ -96,7 +118,7 @@ namespace SabberStoneCore.Actions
         {
             var owner = modifiers ?? source.Controller;
             int doubles = owner.ControllerAuraEffects[GameTag.SPELL_HEALING_DOUBLE];
-            if (source is HeroPower && owner.Hero.Weapon?.Card.Id == "TIME_890t") doubles--;
+            if (source is HeroPower && owner.Hero.Weapon?.Card.Id == NoDoubleWeaponId) doubles--;
             int value = DamageArithmetic.Add(amount, Bonus(owner));
             if ((source is Spell || source is HeroPower) && doubles > 0) value = DamageArithmetic.Double(value, doubles);
             if (owner.ControllerAuraEffects[GameTag.ALL_HEALING_DOUBLE] > 0)

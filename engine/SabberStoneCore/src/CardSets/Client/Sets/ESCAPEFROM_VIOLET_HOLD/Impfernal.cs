@@ -16,6 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
  card.Implemented = true;
+            DrawReplacementRules.DeclareOffboardDeathrattle(card); // 离场亡语声明：超抽销毁或离场销毁时亡语照常结算。
             card.Power = new Power { DeathrattleTask = StateTaskList.Chain(
                 new CustomTask((g, c, s, t, stack) => {
                     var type = EntityType.ALL;

@@ -27,6 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;
+            card.RetainedEnchant = true; // 保留附魔声明：无历史模式下也要有附魔实体（BonusEffects.RetainActor）。
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2), Effects.Health_N(2)) };
         }
     }

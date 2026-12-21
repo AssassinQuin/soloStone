@@ -72,18 +72,24 @@ namespace SabberStoneCore.Model
             }
         }
 
-        public static IReadOnlyList<Gift> Registry { get; } = Array.AsReadOnly(new[] {
-            new Gift("EDR_100t", 113796, "EDR_100te", 113803),
-            new Gift("EDR_100t1", 113797, "EDR_100t1e", 113804),
-            new Gift("EDR_100t2", 113798, "EDR_100t2e", 113805),
-            new Gift("EDR_100t3", 113799, "EDR_100t3e", 113806),
-            new Gift("EDR_100t5", 113801, "EDR_100t5e", 113808),
-            new Gift("EDR_100t6", 113802, "EDR_100t6e", 113809),
-            new Gift("EDR_100t7", 113882, "EDR_100t7e", 113883),
-            new Gift("EDR_100t8", 113884, "EDR_100t8e1", 115355),
-            new Gift("EDR_100t9", 113886, "EDR_100t9e", 113887),
-            new Gift("EDR_100t13", 120225, "EDR_100t13e", 120226)
-        });
+        // 礼物注册表迁到 facts/league/catalogs/dark-gifts.json：
+        // 纯数据表（id+dbfId 四元组）不再写在引擎里；行序即抽样序（Open/Give 用 Random.Next 按过滤后数组下标取），
+        // 装载保持 JSON 数组顺序。EnsureCompatible 与按礼物 id 分派的过滤 switch 是逻辑，留在引擎。
+        public static IReadOnlyList<Gift> Registry { get; } = LoadRegistry();
+
+        private static IReadOnlyList<Gift> LoadRegistry()
+        {
+            if (!Loader.Catalogs.TryGet("dark-gifts", out var element))
+                throw new InvalidOperationException("catalogs: dark-gifts is missing from facts/league/catalogs/.");
+            var gifts = new List<Gift>();
+            foreach (var row in element.EnumerateArray())
+                gifts.Add(new Gift(
+                    row.GetProperty("SpellId").GetString(),
+                    row.GetProperty("SpellDbfId").GetInt32(),
+                    row.GetProperty("EnchantmentId").GetString(),
+                    row.GetProperty("EnchantmentDbfId").GetInt32()));
+            return gifts.AsReadOnly();
+        }
 
         public static bool Has(IPlayable entity) =>
             entity?.AppliedEnchantments?.Any(e => e[GameTag.IS_NIGHTMARE_BONUS] == 1) == true;

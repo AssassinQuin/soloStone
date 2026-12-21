@@ -22,71 +22,33 @@ usage() {
   sed -n '2,/^set -euo/p' "$0" | sed 's/^# \{0,1\}//' | sed '$d'
 }
 
-IMAGE=${IMAGE:-solostone-dev}
-CACHE=${CACHE:-solostone-work}
-ROOT=$(git rev-parse --show-toplevel)
-# 锁、卷、仓库路径的算法和 container.sh 相同（锁用主仓库的 git 目录，名字用仓库路径的指纹）：两边是同一把锁。
-GIT_DIR=$(git rev-parse --path-format=absolute --git-common-dir)
-ID=$(printf '%s' "$ROOT" | sha1sum | cut -c1-8)
+# 镜像/锁/仓库变量、Windows 路径改写与等锁放锁在 container_common.sh，与 container.sh 共用同一份（同一把锁）。
+source "$(dirname "$0")/container_common.sh"
 NAME=solostone-resident-$ID
-LOCK="$GIT_DIR/solostone-container.lock"
-
-if [[ $(uname -s) == MINGW* || $(uname -s) == MSYS* ]]; then
-  ROOT_WIN=$(cygpath -m "$ROOT")
-  export MSYS_NO_PATHCONV=1
-else
-  ROOT_WIN=$ROOT
-fi
 
 # 容器在不在跑。
 running() { [[ -n $(docker ps -q -f "name=^${NAME}$") ]]; }
 
-# 等锁，规矩同 container.sh 的 acquire：进程持有人用 kill -0 判活，常驻容器的持有人（container:<名字>）看容器在不在。
-acquire() {
-  local waited=0 holder
-  until mkdir "$LOCK" 2>/dev/null; do
-    holder=$(cat "$LOCK/pid" 2>/dev/null || true)
-    if [[ $holder == container:* ]]; then
-      if [[ -z $(docker ps -q -f "name=^${holder#container:}$") ]]; then
-        rm -f "$LOCK/pid"; rmdir "$LOCK" 2>/dev/null || true
-        continue
-      fi
-    elif [[ -n "$holder" ]] && ! kill -0 "$holder" 2>/dev/null; then
-      rm -f "$LOCK/pid"; rmdir "$LOCK" 2>/dev/null || true
-      continue
-    fi
-    # 没有 pid 文件的锁目录：刚建目录还没写 pid 的那一次，给 30 秒，过了当它作废（同 container.sh）。
-    if [[ -z "$holder" && $(( $(date +%s) - $(stat -c %Y "$LOCK" 2>/dev/null || echo 0) )) -ge 30 ]] && rmdir "$LOCK" 2>/dev/null; then
-      continue
-    fi
-    if [[ $waited == 0 ]]; then echo "resident: waiting for another container call to finish" >&2; fi
-    waited=$((waited + 10))
-    if [[ $waited -ge 1500 ]]; then echo "resident: gave up waiting for the lock after 25 minutes" >&2; exit 124; fi
-    sleep 10
-  done
-  echo $$ > "$LOCK/pid"
-}
-
-release() {
-  rm -f "$LOCK/pid"
-  local i; for i in 1 2 3 4 5 6; do rmdir "$LOCK" 2>/dev/null && return 0; sleep 1; done
-}
-
 start() {
+  # 自己的 stdout 流（resident_console.sh）之外，同样拉起转发 sidecar：container.sh 的一次性调用不经过这里也要有 docker logs。
+  ensure_logstream
   if running; then echo "resident: $NAME is already running (status / stop)" >&2; exit 1; fi
   local leftover
   leftover=$(docker ps -aq -f "name=^${NAME}$")
   [[ -z $leftover ]] || docker rm "$leftover" >/dev/null
-  acquire
-  trap 'release' EXIT
+  # 等锁规矩同 container.sh：进程持有人用 kill -0 判活，常驻容器的持有人（container:<名字>）看容器在不在；
+  # progress=no，不带 container.sh 那行每 30 秒的等锁进度。
+  lock_acquire resident "$LOCK" no
+  trap 'lock_release "$LOCK"' EXIT
   # 先占锁（持有人暂时是本进程），容器起来了再换成 container:<名字>：起失败就放开锁。
   # 主进程是 resident_console.sh（负责人 2026-12-20：「docker 容器日志里面也要输出相关信息」）：
   # 它把 /src/private 下所有 *.log 的增量实时打进 stdout，docker logs -f 由此能看到容器里在跑的任务；
   # 输出照旧落文件（exec/detach 的 tee 与长任务自己的日志），循环只是文件 → docker logs 的镜像。
   if ! docker run -d --name "$NAME" -v "$ROOT_WIN:/src" -v "$CACHE:/cache" -w /src \
-      ${SOLOSTONE_GPU:+--gpus all} \
-      ${SOLOSTONE_ORT_DEVICE:+-e SOLOSTONE_ORT_DEVICE="$SOLOSTONE_ORT_DEVICE"} \
+      ${GPU_FLAGS} \
+      ${ORT_FLAGS} \
       -e NUGET_PACKAGES=/cache/.nuget/packages \
+      -e SOLOSTONE_BUILD_CACHE=/cache/build-src -e SOLOSTONE_REPO=/src \
       ${SOLOSTONE_LOG_DAYS:+-e SOLOSTONE_LOG_DAYS="$SOLOSTONE_LOG_DAYS"} \
       "$IMAGE" bash /src/tools/league/resident_console.sh >/dev/null; then
     echo "resident: the container did not start" >&2
@@ -113,7 +75,7 @@ stop() {
   local left
   left=$(docker ps -aq -f "name=^${NAME}$")
   [[ -z $left ]] || docker rm -f "$left" >/dev/null
-  if [[ $(cat "$LOCK/pid" 2>/dev/null || true) == "container:$NAME" ]]; then release; fi
+  if [[ $(cat "$LOCK/pid" 2>/dev/null || true) == "container:$NAME" ]]; then lock_release "$LOCK"; fi
   echo "resident: $NAME stopped, the lock is free"
 }
 
@@ -127,7 +89,7 @@ case ${1:-} in
     # 日志统一由 tools/league/logsetup.py 定义并写（标准头、每行 UTC 日期、收尾 exit/duration；根 private/logs/container/）。
     # exec：宿主机侧 --call 包 docker exec（stdout 原样、退出码保留）；detach：容器侧 --call 包后台命令
     # （命令经环境变量传进容器，容器侧 logsetup 写挂载盘上的同一日志根）。
-    PY=${PYTHON:-python3}; command -v "$PY" >/dev/null 2>&1 || PY=python
+    PY=$(pick_python)
     COMPOSED="if [ -f /src/tools/league/build_gate.sh ] && [ \"\${SOLOSTONE_NO_GATE:-0}\" != 1 ]; then cd /src && bash tools/league/build_gate.sh; fi && { $*; }"
     if [[ $mode == exec ]]; then
       exec "$PY" -I -B "$ROOT/tools/league/logsetup.py" --call container exec -- docker exec "$NAME" bash -c "$COMPOSED"

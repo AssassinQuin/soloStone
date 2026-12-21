@@ -924,6 +924,94 @@ class TargetsAndBatches(LeagueCase):
 
 
 @unittest.skipIf(torch is None, MISSING)
+class SampleWeights(LeagueCase):
+    """样本权重（tracker 2.3，2026-12-21 定界：发现池残差偏斜的训练侧补偿，不进引擎）：动作行里带未实现卡的决定降权，
+    实现判定吃 implemented-dump.tsv 的二值 implemented 列；开关不开（不给权重数组）时损失一个数字都不变。"""
+
+    def setUp(self):
+        super().setUp()
+        self.s = synthetic(40)
+        self.kinds = self.s.row_kinds()
+
+    def dump(self, **overrides):
+        """覆盖 SVOCAB 全词表的临时 dump（id/implemented 二值列），overrides 把个别卡的 implemented 换掉。"""
+        lines = ["id\timplemented\tset\ttype\tcollectible"]
+        for card in SVOCAB:
+            lines.append(f"{card}\t{overrides.get(card, 1)}\tTEST\tMINION\t1")
+        path = self.tmp_path / "implemented-dump.tsv"
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return path
+
+    def test_the_switch_off_leaves_every_number_alone(self):
+        """不给权重和给全 1 的权重，七个头的总损失相同：开关不开走的是同一条旧路径。"""
+        torch.manual_seed(7)
+        model = small_model()
+        with small_rows():
+            t = T.targets(self.s)
+            without = T.loss_of(model, T.Batch(self.s, self.kinds, np.arange(40), CPU, t), T.DEFAULT_WEIGHTS)[0]
+            with_ones = T.loss_of(model, T.Batch(self.s, self.kinds, np.arange(40), CPU, t, weights=np.ones(40, np.float32)),
+                                  T.DEFAULT_WEIGHTS)[0]
+        self.assertAlmostEqual(float(without.detach()), float(with_ones.detach()), places=5)
+
+    def test_the_weight_is_a_per_decision_multiplier_in_the_loss(self):
+        """一批两个决定、权重 0.25 和 1：加权损失等于 (0.25·单独损失 + 单独损失) / 1.25——分子分母同乘的加权平均。
+        策略头（每决定的交叉熵）和价值头（掩码平均）两条路都要对。7 和 9 都是普通决定、都有答案。"""
+        torch.manual_seed(8)
+        model = small_model()
+        with small_rows():
+            t = T.targets(self.s)
+
+            def head_loss(idx, weights=None, head="policy"):
+                batch = T.Batch(self.s, self.kinds, np.asarray(idx), CPU, t, weights=weights)
+                return float(T.loss_of(model, batch, {head: 1.0})[1][head])
+
+            per_decision = np.ones(40, dtype=np.float32)     # Batch 的 weights 照样本数组同一空间：按决定号取
+            per_decision[7] = 0.25
+            for head in ("policy", "value"):
+                alone = [head_loss([d], head=head) for d in (7, 9)]
+                mixed = head_loss([7, 9], weights=per_decision, head=head)
+                self.assertAlmostEqual(mixed, (0.25 * alone[0] + alone[1]) / 1.25, places=5, msg=head)
+
+    def test_decisions_carrying_an_unimplemented_card_are_lowered(self):
+        weights = B.sample_weights(self.s, 0.5, self.dump())
+        self.assertTrue((weights == 1.0).all())                      # 全实现的词表：一个决定都不降
+        weights = B.sample_weights(self.s, 0.5, self.dump(**{"SYN_07": 0}))
+        lowered = set(np.nonzero(weights != 1.0)[0].tolist())
+        # SYN_07 只出现在普通决定 7、17、27、37 的正确动作行上（其余动作行的卡是 11）；换牌决定没有动作行，永远不降。
+        self.assertEqual(lowered, {7, 17, 27, 37})
+        self.assertTrue((weights[list(lowered)] == 0.5).all())
+
+    def test_a_missing_dump_or_an_unknown_id_or_a_non_binary_cell_is_loud(self):
+        """dump 文件不在、implemented 列不是 0/1、样本里的卡 ID 不在 dump 里：都响亮报错并给重建命令，没有近似回退。"""
+        with self.assertRaises(ValueError) as caught:
+            B.sample_weights(self.s, 0.5, self.tmp_path / "absent.tsv")
+        self.assertIn("SOLOSTONE_DUMP_IMPLEMENTED", str(caught.exception))
+        with self.assertRaises(ValueError) as caught:
+            B.sample_weights(self.s, 0.5, self.dump(**{"SYN_07": 2}))
+        self.assertIn("binary", str(caught.exception))
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", two_games(), ARCH)
+        s = S.load([self.tmp_path / "a.ls4"])
+        present = sorted({VOCAB[i] for i in s.acard[s.acard >= 0].tolist()})
+        partial = self.tmp_path / "partial.tsv"
+        rows = ["id\timplemented\tset\ttype\tcollectible"] + [f"{card}\t1\tTEST\tMINION\t1" for card in VOCAB if card != present[0]]
+        partial.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        with self.assertRaises(ValueError) as caught:
+            B.sample_weights(s, 0.5, partial)
+        self.assertIn(present[0], str(caught.exception))             # 报的正是缺的那一个
+        self.assertIn("rebuild", str(caught.exception))
+        full = self.tmp_path / "full.tsv"
+        rows = ["id\timplemented\tset\ttype\tcollectible"] + [f"{card}\t1\tTEST\tMINION\t1" for card in VOCAB]
+        full.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        self.assertTrue((B.sample_weights(s, 0.5, full) == 1.0).all())
+
+    def test_iterate_carries_the_weights_into_every_batch(self):
+        weights = B.sample_weights(self.s, 0.5, self.dump(**{"SYN_07": 0}))
+        for batch in B.iterate(self.s, self.kinds, np.arange(40), 16, CPU, weights=weights):
+            self.assertTrue(torch.equal(batch.sample_weight, torch.from_numpy(weights[batch.idx])))
+        self.assertIsNone(next(iter(B.iterate(self.s, self.kinds, np.arange(40), 16, CPU))).sample_weight)
+
+
+@unittest.skipIf(torch is None, MISSING)
 class HoldoutSplit(LeagueCase):
     """留出按种子切：一条规则（holdout_mask），同一个种子的所有记录在同一边，两边的种子不相交，换个读的次序也不变。"""
 

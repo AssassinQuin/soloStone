@@ -205,7 +205,8 @@ namespace SabberStoneCore.Model.Entities
 
 			var tags = new EntityData(4);
 
-            bool follow = card.Id == "CAP_002e" || card.Id == "CAP_101e" || card.Id == "CAP_402e" || card.Id == "CAP_802e1";
+            var shape = Actions.FollowRules.ShapeOf(card);
+            bool follow = Actions.FollowRules.OneTurnFollow(card);
             if (follow) Actions.CardStateBoundary.EnrollAttachments(target);
 
 			var instance = new Enchantment(in controller, in card, in tags, in id)
@@ -241,7 +242,7 @@ namespace SabberStoneCore.Model.Entities
                 tags[GameTag.TAG_SCRIPT_DATA_NUM_6] = card[GameTag.TAG_SCRIPT_DATA_NUM_6];
             }
 
-            if (card.Id == "JAIL_907e" || card.Id == "JAIL_907e02" || card.Id == "CAP_407e")
+            if (shape == Actions.FollowRules.GrantShape.ScriptData)
             {
                 tags[GameTag.CARDTYPE] = (int)CardType.ENCHANTMENT;
                 tags[GameTag.ATTACHED] = target.Id;
@@ -249,8 +250,10 @@ namespace SabberStoneCore.Model.Entities
                 tags[GameTag.TAG_SCRIPT_DATA_NUM_1] = num1;
             }
 
-            bool cardState = card[GameTag.DORMANT_AWAKEN_CONDITION_ENCHANT] != 0 && card.Id != "EDR_469e"
-                || card.Id == "GBL_999e" || card.Id == "TLC_450e" || card[(GameTag)4390] != 0;
+            // 休眠条件身份：标签臂（DORMANT_AWAKEN_CONDITION_ENCHANT、tag 4390）是引擎逻辑，目录里只记
+            // 卡表不带的点名行（GBL_999e/TLC_450e）与要走专支的 EDR_469e 排除。
+            bool cardState = card[GameTag.DORMANT_AWAKEN_CONDITION_ENCHANT] != 0 && shape != Actions.FollowRules.GrantShape.TriggerVisual
+                || shape == Actions.FollowRules.GrantShape.CardState || card[(GameTag)4390] != 0;
             if (cardState)
             {
                 tags[GameTag.CARDTYPE] = (int)CardType.ENCHANTMENT;
@@ -261,7 +264,7 @@ namespace SabberStoneCore.Model.Entities
                 tags[(GameTag)451] = card[(GameTag)451];
             }
 
-            if (card.Id == "EDR_469e")
+            if (shape == Actions.FollowRules.GrantShape.TriggerVisual)
             {
                 tags[GameTag.CARDTYPE] = (int)CardType.ENCHANTMENT;
                 tags[GameTag.ATTACHED] = target.Id;
@@ -283,7 +286,7 @@ namespace SabberStoneCore.Model.Entities
 					Entity = new PowerHistoryEntity
 					{
 						Id = instance.Id,
-						Name = card.Id == "EDR_469e" || gift || cardState || follow ? card.Id : "",
+						Name = shape == Actions.FollowRules.GrantShape.TriggerVisual || gift || cardState || follow ? card.Id : "",
 						Tags = tags.ToDictionary(k => k.Key, k => k.Value)
 					}
 				});
@@ -341,7 +344,7 @@ namespace SabberStoneCore.Model.Entities
 
 			instance.Zone = controller.BoardZone;
 			instance.OrderOfPlay = controller.Game.NextOop;
-            if (card.Id == "EDR_489e1") instance.CostPaymentAppliedAt = Actions.CostRules.NextPaymentOrder(controller.Game);
+            if (card.CostPaymentAtGrant) instance.CostPaymentAppliedAt = Actions.CostRules.NextPaymentOrder(controller.Game);
             if (gift)
             {
                 tags[GameTag.ENTITY_ID] = id;
@@ -426,7 +429,10 @@ namespace SabberStoneCore.Model.Entities
             SabberStoneCore.Actions.PrepareRules.Removing(this);
             Actions.PlayLockRules.Removing(this);
             SabberStoneCore.Actions.CostRules.RemoveEnchantment(Game, Id);
-            if (Card.Id == "EDR_469e" || Actions.DormantRules.IsHelper(this) || Card.Id == "GBL_999e" || Card.Id == "TLC_450e") this[GameTag.ATTACHED] = 0;
+            // 移除时解 ATTACHED 与 GetInstance 的 cardState/trigger-visual 同一身份，读同一张形状表。
+            var shape = Actions.FollowRules.ShapeOf(Card);
+            if (shape == Actions.FollowRules.GrantShape.TriggerVisual || shape == Actions.FollowRules.GrantShape.CardState
+                || Actions.DormantRules.IsHelper(this)) this[GameTag.ATTACHED] = 0;
 			if (Game.History)
 			{
 				if (Zone == null)
@@ -448,9 +454,9 @@ namespace SabberStoneCore.Model.Entities
 			ActivatedTrigger?.Remove();
 
 			Target.AppliedEnchantments.Remove(this);
-            if (Card.Id == "JAIL_509e" && Target is Controller protectedPlayer
-                && !protectedPlayer.AppliedEnchantments.Any(e => e.Card.Id == "JAIL_509e"))
-                protectedPlayer.Hero[(GameTag)4717] = 0;
+            if (Actions.PlayerboundHeroTags.IsBearer(Card) && Target is Controller protectedPlayer
+                && !protectedPlayer.AppliedEnchantments.Any(e => Actions.PlayerboundHeroTags.IsBearer(e.Card)))
+                Actions.PlayerboundHeroTags.Clear(protectedPlayer.Hero);
             Actions.TemporaryRules.RemovingControl(this);
             if (Power.Enchant?.Effects.Any(effect => effect.Tag == GameTag.CHOOSE_BOTH) == true
                 && !Target.AppliedEnchantments.Any(e => e.Power.Enchant?.Effects.Any(effect => effect.Tag == GameTag.CHOOSE_BOTH) == true))

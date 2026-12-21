@@ -133,9 +133,9 @@ def main(argv=None):
                 bad.append(f"{label}: {exc}")
                 print(f"{label}\tMISSING")
 
-        step("tool tests", [sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", "tests/league-tools",
+        step("tool tests", [sys.executable, "-I", "-B", "-Xutf8", "-m", "unittest", "discover", "-s", "tests/league-tools",
                             "-p", "test_*.py"], parse_unittest)
-        stale = _run([sys.executable, "-I", "-B", "tools/league/carddb.py", "stale"])
+        stale = _run([sys.executable, "-I", "-B", "-Xutf8", "tools/league/carddb.py", "stale"])
         if stale.returncode == 0:
             print("carddb stale\tok")
         else:

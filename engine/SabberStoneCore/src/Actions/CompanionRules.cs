@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enums;
@@ -18,9 +19,22 @@ namespace SabberStoneCore.Actions
         public const GameTag ExtraSummons = (GameTag)31074;
         public static bool IsInternalTag(GameTag tag) => (int)tag >= 31070 && (int)tag <= 31074;
         public static bool IsActive(Controller controller) => controller[Cost] > 0;
+        // 默认随伴名单迁到 facts/league/catalogs/companion-roster.json：
+        // 纯 id 表不再写在引擎里；这里保留类型化访问，取用方零改动。
+        private static readonly string[] DefaultRoster = LoadRoster();
+
+        private static string[] LoadRoster()
+        {
+            if (!Loader.Catalogs.TryGet("companion-roster", out var element))
+                throw new InvalidOperationException("catalogs: companion-roster is missing from facts/league/catalogs/.");
+            var roster = new List<string>();
+            foreach (var id in element.GetProperty("default").EnumerateArray()) roster.Add(id.GetString());
+            return roster.ToArray();
+        }
+
         public static string[] Roster(Controller controller) => IsActive(controller)
             ? Enumerable.Range(FirstSlot, 3).Select(tag => Cards.FromAssetId(controller[(GameTag)tag]).Id).ToArray()
-            : new[] { "NEW1_032", "NEW1_033", "NEW1_034" };
+            : DefaultRoster;
         public static OfflinePoolFilter BeastPool() => OfflinePoolFilter.Random(type: CardType.MINION, race: Race.BEAST);
 
         public static bool Upgrade(Controller controller, IEntity source, int increase, int? recipeDbfId = null)

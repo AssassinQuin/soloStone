@@ -1,0 +1,8 @@
+# 道生成器首批 spec（id\tdbfId\tfp\ttemplate\tparams）。
+# 来源 private/audit/defshape-unimpl.tsv（普查表）。普查表里能对上模板的卡全部缺定义行
+# （wild.json 与引擎基础卡文件都没有）或缺召唤 token 的定义行——按生成器的口径先跳过：
+# 进池（tokens.txt / meta）或补 token 行之后，把对应行的 fp 补上再跑，才会落盘。
+# dbfId 来自 cards.en.json 的 dbfId 字段，待进池后以 wild.json 行为准。
+REV_845	84169		deathrattle-deal-damage	damage=2;pool=enemy
+CORE_REV_845	118140		deathrattle-deal-damage	damage=2;pool=enemy
+GDB_331	112029	e8ae0793d114	deathrattle-summon	count=2

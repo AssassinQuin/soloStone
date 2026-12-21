@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -20,11 +21,24 @@ namespace SabberStoneCore.Actions
         public const GameTag RealizedFactor = GameTag.TAG_SCRIPT_DATA_NUM_2;
         public static int Count(Controller controller) => controller[Progress];
         public static int Tier(Controller controller) => Math.Min(2, Count(controller) / 2);
-        public static string Soldier(CardClass profile) => profile switch {
-            CardClass.DEATHKNIGHT => "CATA_780t", (CardClass)14 => "CATA_525t",
-            CardClass.ROGUE => "CATA_158t", CardClass.SHAMAN => "CATA_565t",
-            CardClass.WARLOCK => "CATA_725t", CardClass.WARRIOR => "CATA_580t", _ => null
-        };
+        // 士兵目录迁到 facts/league/catalogs/herald-soldiers.json：
+        // 职业→士兵衍生物是策划映射（14 = DEMONHUNTER），增删职业只动 facts 文件；
+        // 这里留查表访问器，调用方零改动；查表无序，行序不影响抽卡。
+        private static readonly IReadOnlyDictionary<CardClass, string> Soldiers = LoadSoldiers();
+
+        private static IReadOnlyDictionary<CardClass, string> LoadSoldiers()
+        {
+            var soldiers = new Dictionary<CardClass, string>();
+            foreach (var row in Loader.Catalogs.Require("herald-soldiers").EnumerateObject())
+            {
+                if (!Enum.TryParse(row.Name, out CardClass profile))
+                    throw new InvalidOperationException("catalogs: herald-soldiers has an unknown class key " + row.Name + ".");
+                soldiers[profile] = row.Value.GetString();
+            }
+            return soldiers;
+        }
+        public static string Soldier(CardClass profile) =>
+            Soldiers.TryGetValue(profile, out var token) ? token : null;
         public static bool IsSoldier(Card card) => card != null && Soldier(card.Class) == card.Id;
         // #192, read by the native transport only (never stored): tag 955 (USE_ALTERNATE_CARD_TEXT) picks the "@" text of a
         // tiered card: 0 "Herald twice to upgrade", 1 "Herald once to upgrade", 2 the final text. Lean, derived from the card text,

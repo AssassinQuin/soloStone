@@ -29,6 +29,29 @@ namespace SabberStoneCore.Loader
         /// <summary>配置列出的全部标准版本编号（含 Core）。配置损坏在这里就炸：轮换改错立刻看得见。</summary>
         internal static readonly HashSet<int> StandardSetIds = ReadStandardSetIds();
 
+        /// <summary>同一配置的版本代号（"CATACLYSM"…），给按代号问的池目录比对用（OfflinePoolPolicy 的单源，2026-12-21 P1）。</summary>
+        internal static readonly HashSet<string> StandardSetCodes = ReadStandardSetCodes();
+
+        private static HashSet<string> ReadStandardSetCodes()
+        {
+            using (var stream = typeof(StandardSets).Assembly.GetManifestResourceStream(Resource))
+            {
+                if (stream == null)
+                    throw new InvalidDataException("Missing embedded resource: facts/league/sets.json");
+                using (var reader = new StreamReader(stream))
+                {
+                    var codes = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (Match match in Regex.Matches(reader.ReadToEnd(), "\"code\"\\s*:\\s*\"([^\"]+)\""))
+                        if (!codes.Add(match.Groups[1].Value))
+                            throw new InvalidDataException("Duplicate set code in facts/league/sets.json: " + match.Value);
+                    if (codes.Count < 4)
+                        throw new InvalidDataException(
+                            "facts/league/sets.json parsed to too few standard set codes (expected 6 sets + core): " + codes.Count);
+                    return codes;
+                }
+            }
+        }
+
         /// <summary>这张卡属于哪个卡池：版本编号在标准轮换配置里就是标准，否则狂野（卡不带 183 也归狂野）。</summary>
         internal static CardPoolMode PoolMode(Card card) =>
             StandardSetIds.Contains(card[GameTag.CARD_SET]) ? CardPoolMode.Standard : CardPoolMode.Wild;

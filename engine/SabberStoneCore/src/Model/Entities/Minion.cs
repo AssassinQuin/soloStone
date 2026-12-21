@@ -144,8 +144,8 @@ namespace SabberStoneCore.Model.Entities
             base.Destroy();
         }
 
-        internal bool RestoresRebornState => !IsSilenced && Card.Id == "CAP_800"
-            || AppliedEnchantments?.Exists(e => e.Card.Id == "CAP_800e") == true;
+        internal bool RestoresRebornState => !IsSilenced && Card.RestoresRebornState
+            || AppliedEnchantments?.Exists(e => e.Card.RestoresRebornState) == true;
 
 		/// <summary>Disables all special effects on this minion.
 		/// It's not possible to undo a silence!

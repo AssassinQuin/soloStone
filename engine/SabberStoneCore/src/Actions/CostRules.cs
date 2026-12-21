@@ -312,7 +312,7 @@ namespace SabberStoneCore.Actions
         internal static int AfterExternalCostAuras(Playable source, int amount)
         {
             if (source.Zone == source.Controller.HandZone)
-                amount -= source.AppliedEnchantments?.Where(e => e.Card.Id == "TIME_030e1")
+                amount -= source.AppliedEnchantments?.Where(e => e.Card.ExternalCostEnchant)
                     .Sum(e => e[GameTag.TAG_SCRIPT_DATA_NUM_1]) ?? 0;
             return Math.Max(0, amount - DeathwingDiscount(source));
         }

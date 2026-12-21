@@ -883,6 +883,44 @@ namespace SabberStoneCore.Model
 		// 见 Actions/StarshipRules，卡在 Configure 里把战吼那一个任务再挂这一行。
 		internal Tasks.ISimpleTask StarshipLaunchTask { get; set; }
 
+		// 留手法术供给者：在场时每回合往手里发这张衍生物法术的随从。
+		// 卡在 Configure 里声明自己发出的那一张（伊索 threshfleet 舰首像是唯一一张）；引擎按这个声明找供给者，
+		// 不再点名卡牌 ID。见 CastSpell.cs 的 RefreshRetainedSpells。
+		internal string RetainedSpellId { get; set; }
+
+		// 梦境资格：莎拉达希尔（EDR_846）一类卡在手时，别的法术付费施放后若付费
+		// 超过自己的费用，就获得「梦境已合格」状态；复制时状态跟着走。卡在 Configure 里声明
+		// （Shaladrassil 是唯一一张），CostRules.CaptureHeldQualifications / CopyMemory 按这个声明记录。
+		internal bool QualifiesDreams { get; set; }
+
+		// 外部费用附魔：不进 CostManager 的隐藏费用、在最终费用阶段按脚本值
+		// 扣减的附魔（分歧的 TIME_030e1 是唯一一张），离手/恢复时一并移除。附魔在自己的定义里声明，
+		// CostRules.AfterExternalCostAuras / RemoveNumericEnchantments 按这个声明识别。
+		internal bool ExternalCostEnchant { get; set; }
+
+		// 回卷恢复重生：快照/回卷后要恢复「重生未用」状态的卡与附魔。
+		// 罪恶战马（CAP_800）本体与它的附魔（CAP_800e）在自己文件里声明；Minion.RestoresRebornState
+		// 按这个声明识别，不再点名卡牌 ID。
+		internal bool RestoresRebornState { get; set; }
+
+		// 抽到即施法的附魔：给牌库里的法术挂上「抽到时施放」的附魔
+		// （阿米图特的 BE_143t2e 是唯一一张）在自己文件里声明；抽牌流与复制状态迁移问这个声明，
+		// 不点名附魔 ID。注意它判的是附魔在场，不是实体标签——实体标签会继承定义行标签，
+		// 问标签会把定义行自带 CASTSWHENDRAWN 的卡（栽赃者一类）误接进这条抽牌施放路径。
+		internal bool CastWhenDrawnEnchant { get; set; }
+
+		// 分期费用附魔声明：佩戴即记下一期付款序号，结算流按它对期（Agamaggan 的 EDR_489e1 在注册处声明）。
+		internal bool CostPaymentAtGrant { get; set; }
+
+		// 奖励效果关键词：这张附魔给随从授予的关键词（TTN_719e 系列八张）。
+		// 附魔在自己的注册处声明；BonusEffects.ConfigureEnchantment 按声明登记关键词→附魔映射，
+		// Give/Steal/Eligible 的随机池（抽取序 = 声明序）与实体保留判定都由它派生。
+		internal GameTag BonusKeyword { get; set; }
+
+		// 保留附魔：无历史模式下也要创建附魔实体的牌（锋线铁裔、紫罗兰惩戒者、
+		// 缠绕藤蔓的亡语附魔）。规则层不按 ID 查询它们，但机制需要实体存在；声明写在自己的定义里。
+		internal bool RetainedEnchant { get; set; }
+
 		// 荣誉击杀（「Honorable Kill: …」）：带关键词的来源造成刚好打死的伤害时，以它为来源再跑的这个任务。
 		// 判定见 Actions/HonorableKillRules（伤害结算处），卡在 Configure 里声明这一行；没有就是 null。
 		internal Tasks.ISimpleTask HonorableKillTask { get; set; }

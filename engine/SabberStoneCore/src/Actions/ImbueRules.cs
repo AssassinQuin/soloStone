@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -19,9 +20,13 @@ namespace SabberStoneCore.Actions
         /// <summary>The player's real class. A Neutral hero card inherits the previous class on play (PlayCard.PlayHeroCore).</summary>
         public static CardClass PlayerClass(Controller controller) => controller.HeroClass;
 
+        /// <summary>这张卡的定义行带灌注标签，Tags 与 RefTags 任一桶非零即算。</summary>
+        public static bool IsImbued(Card card) => card != null
+            && (card[GameTag.IMBUE] > 0 || card.RefTags.TryGetValue(GameTag.IMBUE, out int value) && value > 0);
+
         public static bool IsConsumer(Card card) => card != null && card.Collectible
             && (card.Type == CardType.SPELL || card.Type == CardType.MINION || card.Type == CardType.WEAPON)
-            && (card[GameTag.IMBUE] > 0 || card.RefTags.TryGetValue(GameTag.IMBUE, out int value) && value > 0);
+            && IsImbued(card);
         // Infinite exports Hide Cost, not the legacy Hide Stats passive marker.
         public static bool IsPassivePower(Card card) => card?.Id == "END_003p";
         // Imbue cards are playable by every class; without a Blessing (DH/Warlock/Warrior) only the Imbue clause is skipped.
@@ -30,22 +35,26 @@ namespace SabberStoneCore.Actions
         public static bool CanCast(Controller controller, Spell spell, ICharacter target) => !IsConsumer(spell.Card)
             || CanAutoCast(spell) && spell.IsValidPlayTarget(target);
 
-        // Identity includes gated profiles; mapping alone never permits installation.
-        public static string Blessing(CardClass heroClass)
+        // 祝福目录迁到 facts/league/catalogs/imbue-blessings.json：
+        // 职业→注入英雄技能是策划映射；DH/术士/战士没有祝福，目录里就不写（Imbue 里返回 null）。
+        // 这里留查表访问器，调用方零改动；查表无序，行序不影响抽卡。
+        private static readonly IReadOnlyDictionary<CardClass, string> Blessings = LoadBlessings();
+
+        private static IReadOnlyDictionary<CardClass, string> LoadBlessings()
         {
-            switch (heroClass)
+            var blessings = new Dictionary<CardClass, string>();
+            foreach (var row in Loader.Catalogs.Require("imbue-blessings").EnumerateObject())
             {
-                case CardClass.DRUID: return "EDR_847p";
-                case CardClass.HUNTER: return "EDR_850p";
-                case CardClass.MAGE: return "EDR_851p";
-                case CardClass.PALADIN: return "EDR_445p";
-                case CardClass.SHAMAN: return "EDR_448p";
-                case CardClass.PRIEST: return "EDR_449p";
-                case CardClass.ROGUE: return "END_000p";
-                case CardClass.DEATHKNIGHT: return "END_003p";
-                default: return null;
+                if (!Enum.TryParse(row.Name, out CardClass heroClass))
+                    throw new InvalidOperationException("catalogs: imbue-blessings has an unknown class key " + row.Name + ".");
+                blessings[heroClass] = row.Value.GetString();
             }
+            return blessings;
         }
+
+        // Identity includes gated profiles; mapping alone never permits installation.
+        public static string Blessing(CardClass heroClass) =>
+            Blessings.TryGetValue(heroClass, out var id) ? id : null;
 
         public static void Imbue(Controller controller, IEntity source, int times = 1)
         {

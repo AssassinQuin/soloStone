@@ -10,20 +10,9 @@ namespace SabberStoneCore.Actions
     /// <summary>Fixed constructed bundles and original companion storage; all live state uses existing payload tags.</summary>
     public static class FabledRules
     {
+        // 荣耀包目录在 facts/league/catalogs/fabled-bundles.json：纯数据表不写在引擎里，维护只动 facts 文件。
         private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Bundles =
-            new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) {
-                ["TIME_009"] = Array.AsReadOnly(new[] { "TIME_009t1", "TIME_009t2" }),
-                ["TIME_020"] = Array.AsReadOnly(new[] { "TIME_020t1", "TIME_020t2" }),
-                ["TIME_209"] = Array.AsReadOnly(new[] { "TIME_209t", "TIME_209t2" }),
-                ["TIME_211"] = Array.AsReadOnly(new[] { "TIME_211t1", "TIME_211t2" }),
-                ["TIME_609"] = Array.AsReadOnly(new[] { "TIME_609t1", "TIME_609t2" }),
-                ["TIME_619"] = Array.AsReadOnly(new[] { "TIME_619t", "TIME_619t2" }),
-                ["TIME_850"] = Array.AsReadOnly(new[] { "TIME_850t", "TIME_850t1" }),
-                ["TIME_852"] = Array.AsReadOnly(new[] { "TIME_852t1", "TIME_852t3" }),
-                ["TIME_875"] = Array.AsReadOnly(new[] { "TIME_875t", "TIME_875t1" }),
-                ["TIME_890"] = Array.AsReadOnly(new[] { "TIME_890t", "TIME_890t2" }),
-                ["TIME_005"] = Array.AsReadOnly(new[] { "TIME_005t1", "TIME_005t2", "TIME_005t3", "TIME_005t4", "TIME_005t5", "TIME_005t6", "TIME_005t7", "TIME_005t8", "TIME_005t9" })
-            };
+            Loader.Catalogs.StringListMap("fabled-bundles");
         public static IReadOnlyList<string> Bundle(string cardId) =>
             cardId != null && Bundles.TryGetValue(cardId, out var bundle) ? bundle : Array.Empty<string>();
         public static bool IsCompanion(string cardId) => Bundles.Values.Any(bundle => bundle.Contains(cardId));

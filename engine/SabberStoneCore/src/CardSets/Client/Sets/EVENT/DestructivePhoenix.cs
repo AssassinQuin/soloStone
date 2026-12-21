@@ -14,6 +14,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
  card.Implemented = true;
+            // 燃烧机制申报（Actions.HandTimelineRules 读）：e 附魔点燃手牌，点完烧出本体。
+            Actions.HandTimelineRules.DeclareFire("CATA_EVENT_001e", "CATA_EVENT_001");
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("event/phoenix/v1",
                 new CustomTask((g,c,s,t,stack) => g.Resolution.CurrentEffect.CapturedCandidateIds = c.HandZone.Where(p => !HandTimelineRules.IsBurning(p)).Select(p => p.Id).ToArray()),
                 new SelectEntityThenContinueTask(new SelectorSpec(SelectorSource.CapturedEntities)),

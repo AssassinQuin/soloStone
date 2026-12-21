@@ -13,5 +13,8 @@
     <ProjectReference Include="../../engine/SabberStoneCore/SabberStoneCore.csproj" />
     <!-- 网络策略在模拟器的进程里算：训练器导出的 ONNX 模型由它来跑。版本和训练器那边的 onnxruntime 相同，对拍才对得准。 -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime.Gpu" Version="1.26.0" />
+    <!-- Linux 原生库要显式引用：元包按 RID 分组依赖，无 RID 的还原只导入 Gpu.Windows 的拷贝 targets，
+         Linux 的 libonnxruntime.so 永远落不到输出（2026-12-21 十个 onnx proof 树模式全挂的根因）。 -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Gpu.Linux" Version="1.26.0" />
   </ItemGroup>
 </Project>

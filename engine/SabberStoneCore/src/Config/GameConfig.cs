@@ -42,33 +42,10 @@ namespace SabberStoneCore.Config
 		/// <summary>
 		/// List of <see cref="Card.Id"/>s which result in unpredictable test outcomes when included
 		/// in a <see cref="Controller"/>'s deck.
+		/// 清单在 facts/league/catalogs/unpredictable-cards.json（集合目录：键就是卡牌 id，空数组，行序即原表顺序）；
+		/// 装载缺目录即抛错（Catalogs.IdSet）。
 		/// </summary>
-		public static readonly IReadOnlyCollection<string> UnPredictableCardIDs = new[] {
-			"KAR_096", // Prince Malchezaar
-			"CFM_637", // Patches the Pirate
-
-			"UNG_028", // Quests
-			"UNG_067",
-			"UNG_116",
-			"UNG_829",
-			"UNG_934",
-			"UNG_920",
-			"UNG_940",
-			"UNG_942",
-			"UNG_954",
-			"ULD_131",
-			"ULD_155",
-			"ULD_433",
-			"ULD_431",
-			"ULD_724",
-			"ULD_326",
-			"ULD_291",
-			"ULD_140",
-			"ULD_711",
-
-			"LOOT_149", // Corridor Creeper (trigger on board)
-			"CFM_064", // Blubber Baron (trigger on board)
-		};
+		public static readonly IReadOnlyCollection<string> UnPredictableCardIDs = Loader.Catalogs.IdSet("unpredictable-cards");
 
 		/// <summary>
 		/// Gets or sets the index of the starting player.

@@ -686,6 +686,21 @@ these kinds.
   before asserting aura-derived numbers (costs, stats). *Check:* a proof red that turns green with one flush
   added.
 
+- **Proof-entity and task-tree facts that keep biting** (moved here 2026-12-21 from AGENTS.md, same facts one home):
+  `MechanicProof.Registered` takes league-registered cards only — a classic filler fails `is registered exactly once`
+  (upstream-implemented, not in the league registry); the dummy (`CS2_120`, `CS2_029`) is for scenarios. A minion's
+  `ZonePosition` is 0-based. An entity's cost is `entity.Cost`; `entity.Card.Cost` is the definition's and cannot see a
+  cost aura. `ComplexTask.Create(ConditionTask, …)` chains unconditionally — the gate is
+  `ComplexTask.Conditional(SelfCondition, task)`. A weapon's "+N Durability" writes the base tag
+  (`weapon[GameTag.DURABILITY] += N`); the `Durability` setter drops accumulated DAMAGE. Permanent cost enchants need
+  typed `Cost.Effect(ADD, n)`; `CostRules.AddModifier` rejects CAP. A Discover task hidden inside a CustomTask lambda is
+  invisible to `league-discover-event`'s Power-graph reflection — put condition and discover into the task tree.
+  Six-group round: a hero-attack lifesteal assertion counts the defender's riposte (it swings before death processing);
+  `CS2_231` in the base file is a Wisp (0 cost), not Deathwing; `SetHand` with two copies of an id makes
+  `MechanicProof.InHand` (Single) throw — use `HandZone.First`; scenario mana should cover the pool (`Mana(player, 10)`),
+  the assert is playability not the cost. Checks: `card-GDB_321`, `card-SCH_147`, `card-MAW_028`, `card-MIS_101`,
+  `card-DRG_315`, `card-WON_066`, `card-DED_522`, `card-LEG_CS3_033`, `card-SC_004`.
+
 ## Simulation
 
 - **Wall-clock data in the per-game log breaks its byte-reproducibility.** The `game-log` proof pins that a rerun
@@ -976,9 +991,31 @@ these kinds.
   `card[GameTag.ATK]`) or `python tools/league/carddb.py show <ID>`, and copy a card's Chinese text from `cards.zh.json`
   instead of paraphrasing it. Check: `card-TSC_908`.
 
+- **A catalog cell that names an engine enum uses the enum's C# name** (2026-12-21): `discover-recipes.json` carried
+  `"race": "MECH"` from the HearthstoneJSON spelling; the loader's `ParseEnum` needs `MECHANICAL` (`Race.cs`), and the
+  throw was a `TypeInitializationException` in every proof that touches `Loader.Catalogs` — far from the row that caused
+  it. The load-time validation catches it loudly, which is the point, but the distance makes the first guess costly.
+  *Rule:* spell a catalog cell the way the engine enum is spelled (engine side), never the way the card table spells it
+  (data side) — the same mapping trap as the tag-number entry above. Check: `catalogs` proof loads every catalog up front.
+
 ## Building and proving on this machine
 
 - The host has SDK 8 only. Builds and proofs run in the container; the commands are in the tracker's 常用命令 table.
+- **Growing `wild.json` shifts the card vocabulary, and every ONNX proof fixture carries that vocabulary** (2026-12-21):
+  adding just 2 pool rows turned 11 proofs red (`game-log`/`league-advise`/`league-bench`/`league-determinism`/
+  `league-eval-batch`/`league-evaluator`/`league-facts`/`league-neural-policy`/`league-samples`/`league-search`/
+  `league-search-invariants`) with `card vocab differs at 2151: the model has CORE_REV_946, the engine has CORE_REV_845`.
+  The vocab is order-sensitive, so any insertion re-numbers everything after it. *Recipe:* `sim --dump-vocab <前缀>`
+  (tree mode, writes `<前缀>-cards.txt`/`-archs.txt`) → `tools/league/train/fixture.py` rebuilds `tiny-evaluator.onnx`
+  and `tiny-policy.onnx` with `--card-vocab/--arch-vocab`; `tiny-evaluator-wrong-vocab.onnx` is the same vocab with the
+  first two card rows swapped (its contract: first difference at position 0). `fixture.py` writes NO vocab metadata
+  without those flags — a bare run produces a small file that fails differently. The `league-facts` pinned card count
+  moves with the batch (say why in its comment). Bigger pool additions mean the trainer's exported models and the
+  recorded samples are stale the same way (known consequence, tracker 2.3).
+- **search_graph 的 qn 前缀是文件路径，不是 C# 命名空间（2026-12-21）。** `engine.SabberStoneCore.src.Loader.StandardSets`
+  里的 `src.Loader` 是目录（`src/Loader/`），真正的命名空间是 `SabberStoneCore.Loader`（和 LeaguePools 同一个）。宿主没有
+  C# LSP，语法错误要到容器编译才暴露；引用别处类型前先读目标文件头几行拿真 namespace，别用 qn 前缀或别的文件的
+  using 当依据——P1 那次 CS0234 就是这样来的。
 - One build at a time. `dev-sync: waiting for another dev.sh call to finish` is normal: the lock is host-wide. Three
   concurrent builds once wedged Docker on this 16 GB machine. Run a long command in the background and wait for its
   notification; do not poll and do not start a second one.
@@ -999,6 +1036,15 @@ these kinds.
   raw `docker exec` calls bypass it — chain `bash tools/league/build_gate.sh` yourself in those. *Rule:* when a run
   shows the same failure after a verified fix, suspect the gate was bypassed first; `rm -rf obj bin` remains the
   sledgehammer. The same applies to a debug `Console.WriteLine` that never prints.
+- **bin/obj 不再住在仓库树里（2026-12-21，归一构建）。** 当天树模式十个 onnx proof 全挂的三层根因：① 树里的 bin/ 是
+  几个月攒下的陈旧产物（win-x64 原生库残留，增量构建不清不补）；② ONNX 的 gpu.linux 包不带 runtime.json，无 RID 的
+  还原不导入它的拷贝 targets，deps.json 里永远没有 Linux 原生条目；③ 这台 Mac 的容器是 arm64，官方包只带 linux-x64，
+  x64 的 .so 在 arm64 运行时下 dlopen 报 ENOENT。三层全修：bin/obj 由根 `Directory.Build.props` 的 ArtifactsPath 统一落
+  `/cache/build-*`（树里再见到 bin/obj 就是哪处调用漏了 `SOLOSTONE_BUILD_CACHE`：container.sh / resident.sh / lsp.sh
+  三处都得有）；LeagueSim.csproj 显式引用 `Microsoft.ML.OnnxRuntime.Gpu.Linux` 让拷贝 targets 导入；build_gate.sh
+  闸后按架构把原生库平铺进输出目录（aarch64 用 `/cache/libonnxruntime-aarch64/` 播种，源自 private/train-venv 的
+  pip 库）。**dlopen 的 ENOENT 不一定是文件不存在**：依赖缺失、架构不符报同一个错；ldd 全绿还报 ENOENT 就是架构
+  不符（ldd 只读 ELF 不挑机器）；`python3 -c "import ctypes; ctypes.CDLL(…)"` 是最好的隔离测试。
 - The full league proof suite takes about 23 seconds when the lock is free. While iterating, name one proof:
   `dotnet run -c Release --project tests/league/LeagueProof.csproj -- --<name>-only`.
 - Python runs as `python -I -B`. Printing Chinese in this console raises `UnicodeEncodeError` unless the script calls
@@ -1138,9 +1184,10 @@ these kinds.
 - **A host tar into the container carries macOS metadata files.** The first `--fast` sync copied `._*` AppleDouble
   entries (tar's `LIBARCHIVE.xattr` warnings in its output are the sign), and a stale one (`._fixture.py` from an
   earlier run) shadowed the real file with truncated content — a SyntaxError in the container whose host file was
-  intact. *Rule:* prefix host-driven container calls with `COPYFILE_DISABLE=1`, and when a container-side file looks
-  corrupted while the host copy is correct, `find . -name "._*" -delete` in the tree and re-sync. Check: the
-  `--fast` sync block of `tools/league/container.sh`.
+  intact. *Rule (updated 2026-12-21):* the sync tar itself now runs `--no-xattrs`, so companions cannot enter the sync
+  and the `COPYFILE_DISABLE=1` prefix is no longer required (it never reached numbers.py's inner calls anyway); when a
+  container-side file looks corrupted while the host copy is correct, `find . -name "._*" -delete` in the tree and
+  re-sync. Check: the `--fast` sync block of `tools/league/container.sh`.
 
 - **A just-edited file can read stale in the container's mount mode.** A file edited on the host seconds earlier
   appeared truncated (`'(' was never closed` at a line the host file did not have) inside a mount-mode container call,
@@ -1148,7 +1195,7 @@ these kinds.
   a mount-mode run on a just-edited file, re-read it from the container once (`cat <file> > /dev/null` or a checksum
   comparison); treat a container-side syntax error at a line the host file does not have as a stale read first.
 
-- **`numbers.py --gauge` 在 macOS 上要 `export COPYFILE_DISABLE=1`**：量具内部自己起 `container.sh`（前置在调用上的赋值传不进去），bsdtar 对带扩展属性的源文件写 `._` 条目，`--fast` 同步每遍都在卷里重造 `._X.cs`（编译 CS2015 二进制文件错）；宿主树上根本没有这些文件，卷里已有的要进容器 `find /cache -name "._*" -delete`。
+- **`numbers.py --gauge` 在 macOS 上曾要 `export COPYFILE_DISABLE=1`**（2026-12-21 起不再需要）：量具内部自己起 `container.sh`（前置在调用上的赋值传不进去），bsdtar 曾对带扩展属性的源文件写 `._` 条目，`--fast` 同步每遍都在卷里重造 `._X.cs`（编译 CS2015 二进制文件错）。结构修复：sync tar 自带 `--no-xattrs`，companion 进不了同步；卷里已有的仍要进容器 `find /cache -name "._*" -delete`。
 
 - **macOS has no GNU `timeout`; the container script bounds every docker call with a process-group kill.** The script
   identifies the machine at its start: a real `timeout` is used where one exists, `gtimeout` next, and otherwise a perl
@@ -1315,6 +1362,12 @@ For whoever writes the next dynamic workflow here.
   `m.end(2)` already past the `=` swallowed method bodies up to the next semicolon in 42 League files; recovery restored
   each file from HEAD and re-ran the tool. The tool uses Roslyn node spans, is idempotent, and supports `--dry-run`.
   *Check:* one compile gate after a run — not a compile-iterate loop per regex patch.
+
+- **Never edit a shell script while a background call is executing it** (2026-12-21): bash reads a script incrementally
+  and re-seeks by byte offset after every command — an edit that shifts bytes ahead of the running line makes the live
+  shell resume mid-token and execute garbage. A gauge run was holding `container.sh` when the `ensure_logstream` wiring
+  wanted to land; the edit waited for the run to finish. *Rule:* edits to `tools/league/*.sh` wait out any call that
+  sourced them — the same byte-stable discipline as AGENTS.md's mid-run rule, applied to our own scripts.
 
 ## Training, samples and the evaluator
 
@@ -1604,3 +1657,5 @@ under `private/replay-store` is local and never committed.
   answer "not found" until the server is restarted. The `plugin` index is of code this fork deleted
   and the `hs_game_bot` index holds real match logs: search neither. A first scan can report every file dropped
   with zero chunks; run `update_codebase_scan` again. A miss means "not indexed": fall back to the ctx MCP and say so once.
+
+- **Windows 宿主上 `python -I` 的子进程忽略全部 `PYTHON*` 环境变量**（`-I` 蕴含 `-E`），`PYTHONIOENCODING` 沉默地无效。要它往管道写 UTF-8，spawn 的 argv 里加 `-Xutf8`（与 `-I` 兼容，Linux 上无操作）。症状：测试 `capture_output(encoding="utf-8")` 收到 GBK 字节，解码线程崩掉，`stderr` 整个变 `None`，`assertIn(x, done.stderr)` 报 `TypeError: NoneType is not iterable`（2026-12-21 的五个 coverage 测试 ERROR；修法 = test_coverage/test_implemented_dump/numbers.py 的六个生成点各带 `-Xutf8`，工具代码零改动）。管道读侧固定 UTF-8 是既定口径：logsetup 对它起的孩子显式 `PYTHONIOENCODING=utf-8`（那里的孩子不带 `-I`，env 有效）。tty 控制台不受影响（GBK 显示照旧）。

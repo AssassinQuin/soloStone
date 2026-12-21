@@ -106,6 +106,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         }
         [StandardCard("JAIL_EVENT_100t", 133446)] internal static void Token(Card c) {
             c.Implemented = true; Cards.DeclareLegacyPoolExclusion(c);
+            DiscoverRealRules.DeclareMaskedOffer(c);
         }
     }
 }

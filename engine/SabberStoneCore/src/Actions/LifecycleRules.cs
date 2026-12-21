@@ -14,7 +14,9 @@ namespace SabberStoneCore.Actions
         // Part of HealingRules' filtered range. Survives Silence, resets with the residence.
         internal const GameTag RecruitAppliedPlayer1 = (GameTag)31287;
         internal const GameTag RecruitAppliedPlayer2 = (GameTag)31289;
-        public static bool RetainActor(Card card) => card.Id == "BE_143t2e" || card.Id == "MEND_801e2" || card.Id == "CAP_800e";
+        // 保留附魔改为声明：三张保留附魔在各自定义里声明
+        // RetainedEnchant（沿用 BonusEffects.RetainActor 的写法），规则层不再点名 id。
+        public static bool RetainActor(Card card) => card.RetainedEnchant;
         public static int RecruitHealth(Controller owner) => 1 + (owner.AppliedEnchantments?.Count(e => e.Card.Id == "MEND_801e") ?? 0);
         internal static bool IsRecruit(IPlayable card) => card.Card.Id == "CS2_101t" || card.Card[(GameTag)3444] != 0;
 
@@ -44,7 +46,7 @@ namespace SabberStoneCore.Actions
         {
             if (source[RecruitAppliedPlayer1] != 0) target[RecruitAppliedPlayer1] = source[RecruitAppliedPlayer1];
             if (source[RecruitAppliedPlayer2] != 0) target[RecruitAppliedPlayer2] = source[RecruitAppliedPlayer2];
-            if (source.AppliedEnchantments?.Any(e => e.Card.Id == "BE_143t2e") == true)
+            if (Generic.CastsWhenDrawnByEnchant(source))
                 target[GameTag.CASTSWHENDRAWN] = 1;
         }
 

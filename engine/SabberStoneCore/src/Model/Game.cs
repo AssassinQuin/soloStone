@@ -797,9 +797,8 @@ namespace SabberStoneCore.Model
             if (State != State.COMPLETE) return;
             // Presentation must end even when an interrupted action leaves the task queue stranded.
             foreach (var player in _players)
-                // Hero tag 4717 keeps the persistent deck-portal visual of Godfrey the Betrayer running in the
-                // client. Clear it on both heroes when the match ends so the portal does not outlive the game.
-                if (player.Hero[(GameTag)4717] != 0) player.Hero[(GameTag)4717] = 0;
+                // The Godfrey portal tag (a player-bound hero tag) must not outlive the match.
+                Actions.PlayerboundHeroTags.Clear(player.Hero);
             // FinalGameOver can run inside spell text or a death phase; settle after those scopes unwind.
             if (!Resolution.IsQuiescent || !TaskQueue.IsQuiescent) return;
             var spell = SpellCompletion == null ? null : (Spell)IdEntityDic[SpellCompletion.SourceId];

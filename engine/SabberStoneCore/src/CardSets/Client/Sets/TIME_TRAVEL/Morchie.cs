@@ -17,6 +17,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             card.Implemented = true;
+            // 多形态倒带链申报（Model.Rewind.RewindRules 读）：Clocksworth 四形态，倒带预算 = 形态数 - 1。
+            Model.Rewind.RewindRules.DeclareChain("TIME_038", "TIME_038t1", "TIME_038t2", "TIME_038t3");
             card.Power = new Power {
                 Aura = new Aura(AuraType.CONTROLLER, "END_036e"),
                 PowerTask = new DecisionBattlecryTask("client/END_036/v1",
@@ -33,6 +35,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureEnchantment(Card card)
         {
             card.Implemented = true;
+            // 「倒带时两边都留下」申报：带此附魔时倒带选择多一个效果复读项（Model.Rewind.RewindRules 读）。
+            Model.Rewind.RewindRules.DeclareKeepBoth(card);
             card.Power = new Power { Enchant = new Enchant() };
         }
     }

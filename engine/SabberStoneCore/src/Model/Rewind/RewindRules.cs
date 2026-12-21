@@ -16,10 +16,66 @@ namespace SabberStoneCore.Model.Rewind
     public static class RewindRules
     {
         public static long SkippedNonQuiescentBoundaries { get; private set; }
-        private static readonly string[] Clocksworth = { "TIME_038", "TIME_038t1", "TIME_038t2", "TIME_038t3" };
-        // A Rewind card can be rewound once. Mister Clocksworth (TIME_038) can be rewound three times: the
-        // client data chains TIME_038 -> t1 -> t2 -> t3, and each Rewind changes the card into the next form.
-        private static int Budget(string id) => Clocksworth.Contains(id) ? 3 : 1;
+        // 倒带续接种类由卡侧声明（卡在自己的注册文件里申报，引擎不点卡牌 ID）：
+        // - DeclareChain：多形态倒带链卡（Mister Clocksworth TIME_038 一类；客户端数据把 TIME_038 -> t1 -> t2 -> t3
+        //   链成依次变身的形态）申报整条链；预算 = 形态数 - 1，倒带后变成链上的下一形态（REWIND 沿用新形态的定义值）。
+        //   TIME_038 一族应在 TIME_TRAVEL/Morchie.cs（MisterClocksworth.Configure）申报。
+        // - DeclareConsume：倒带一次就定型的卡（TIME_EVENT_999 类）申报「原形态 -> 定型形态」；倒带（含
+        //   END_036e「两边都留下」的效果复读）把卡变成定型形态并清掉 REWIND，定型形态视为不可再倒带。
+        //   TIME_EVENT_999 一族应在 EVENT/SandsOfTime.cs 申报。
+        // - DeclareKeepBoth：带「倒带时两边都留下」的附魔卡（END_036e）在卡自己的注册里申报。
+        // - DeclareRewindOffer：倒带选择的两张选项牌（TIME_000tb 倒带 / TIME_000ta 保留）由
+        //   TIME_TRAVEL/TimeTravelCards.cs（ConfigureRewindDependency）申报。
+        // 未申报时一律按普通倒带卡走：预算 1、不变身、定型形态判定为否——即旧 id 判别的 else 分支。
+        private static readonly System.Collections.Generic.Dictionary<string, string[]> Chains = new System.Collections.Generic.Dictionary<string, string[]>();
+        private static readonly System.Collections.Generic.Dictionary<string, string> Consumes = new System.Collections.Generic.Dictionary<string, string>();
+        private static readonly System.Collections.Generic.HashSet<string> KeepBoth = new System.Collections.Generic.HashSet<string>();
+        private static Card _rewindOffer, _keepOffer;
+
+        /// <summary>卡侧申报：多形态倒带链，预算 = 形态数 - 1。</summary>
+        public static void DeclareChain(params string[] forms)
+        {
+            if (forms == null || forms.Length < 2) throw new ArgumentException("Rewind chain needs at least two forms.", nameof(forms));
+            foreach (var form in forms)
+            {
+                if (Consumes.ContainsKey(form) || Consumes.ContainsValue(form)) throw new InvalidOperationException($"Card {form} is declared as both a rewind chain and a consuming rewind.");
+                Chains[form] = forms;
+            }
+        }
+
+        /// <summary>卡侧申报：倒带（含效果复读）一次即定型为 spent 形态，定型形态不可再倒带。</summary>
+        public static void DeclareConsume(string id, string spent)
+        {
+            if (Chains.ContainsKey(id) || Chains.ContainsKey(spent)) throw new InvalidOperationException($"Card {id} -> {spent} overlaps a declared rewind chain.");
+            Consumes[id] = spent;
+        }
+
+        /// <summary>卡侧申报：这张附魔在身上时，倒带选择可选「两边都留下」（效果复读）。</summary>
+        public static void DeclareKeepBoth(Card enchantment)
+        {
+            if (enchantment == null) throw new ArgumentNullException(nameof(enchantment));
+            KeepBoth.Add(enchantment.Id);
+        }
+
+        /// <summary>卡侧申报：倒带选择的两张选项牌（先倒带形态、后保留形态）。</summary>
+        public static void DeclareRewindOffer(string rewindId, string keepId)
+        {
+            var rewind = Cards.FromId(rewindId); var keep = Cards.FromId(keepId);
+            if (rewind == null || keep == null) throw new ArgumentException($"Unknown rewind offer card id: {rewindId} / {keepId}.");
+            if (_rewindOffer != null && _rewindOffer != rewind || _keepOffer != null && _keepOffer != keep)
+                throw new InvalidOperationException("Rewind offer cards were declared twice with different ids.");
+            _rewindOffer = rewind; _keepOffer = keep;
+        }
+
+        private static int Budget(string id) => Chains.TryGetValue(id, out var forms) ? forms.Length - 1 : 1;
+        private static Card RewindOffer(bool rewind)
+        {
+            var card = rewind ? _rewindOffer : _keepOffer;
+            if (card == null) throw new InvalidOperationException("Rewind offer cards are not declared: TIME_TRAVEL registration must call RewindRules.DeclareRewindOffer.");
+            return card;
+        }
+        private static bool IsSpentForm(string id) => Consumes.ContainsValue(id) ||
+            Chains.TryGetValue(id, out var forms) && Array.IndexOf(forms, id) == forms.Length - 1;
 
         private static bool HeroPowerLegal(Game game, IPlayable source, int targetId, int chooseOne)
         {
@@ -113,12 +169,12 @@ namespace SabberStoneCore.Model.Rewind
                 Generic.HasDecisionPlay(game.Player1) || Generic.HasDecisionPlay(game.Player2) || !game.TaskQueue.IsQuiescent) return;
             if (transaction.Used >= transaction.Budget) { game.Rewind = null; return; }
             var controller = game.ControllerById(transaction.ControllerId);
-            transaction.RewindEntityId = Entity.FromCard(controller, Cards.FromId("TIME_000tb"), zone: controller.SetasideZone).Id;
-            transaction.KeepEntityId = Entity.FromCard(controller, Cards.FromId("TIME_000ta"), zone: controller.SetasideZone).Id;
+            transaction.RewindEntityId = Entity.FromCard(controller, RewindOffer(true), zone: controller.SetasideZone).Id;
+            transaction.KeepEntityId = Entity.FromCard(controller, RewindOffer(false), zone: controller.SetasideZone).Id;
             controller.Choice = new Choice(controller) { ChoiceAction = ChoiceAction.REWIND, ChoiceType = ChoiceType.GENERAL,
                 SourceId = transaction.SourceId, Choices = new List<int> { transaction.RewindEntityId, transaction.KeepEntityId } };
             transaction.OfferChoiceId = controller.Choice.DecisionId;
-            transaction.KeepBoth = controller.AppliedEnchantments?.Any(e => e.Card.Id == "END_036e") == true;
+            transaction.KeepBoth = controller.AppliedEnchantments?.Any(e => KeepBoth.Contains(e.Card.Id)) == true;
             transaction.Stage = RewindStage.Offered;
         }
 
@@ -160,15 +216,15 @@ namespace SabberStoneCore.Model.Rewind
                 game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
             }
             transaction.Used++;
-            if (!transaction.IsHeroPowerActivation && transaction.SourceCardId == "TIME_EVENT_999")
+            if (!transaction.IsHeroPowerActivation && Consumes.TryGetValue(transaction.SourceCardId, out var spent))
             {
-                source = Generic.ChangeEntityBlock(controller, source, Cards.FromId("TIME_EVENT_999t"), false);
+                source = Generic.ChangeEntityBlock(controller, source, Cards.FromId(spent), false);
                 source[GameTag.REWIND] = 0;
                 game.AuraUpdate();
             }
-            if (!transaction.IsHeroPowerActivation && Clocksworth.Contains(transaction.SourceCardId))
+            if (!transaction.IsHeroPowerActivation && Chains.TryGetValue(transaction.SourceCardId, out var forms))
             {
-                source = Generic.ChangeEntityBlock(controller, source, Cards.FromId(Clocksworth[transaction.Used]), false);
+                source = Generic.ChangeEntityBlock(controller, source, Cards.FromId(forms[transaction.Used]), false);
                 // Variant tags are definition defaults; discard the previous variant's entity override.
                 source[GameTag.REWIND] = source.Card[GameTag.REWIND];
                 // Settle queued hand auras before retry payment and the next baseline.
@@ -195,9 +251,9 @@ namespace SabberStoneCore.Model.Rewind
         {
             var source = game.IdEntityDic[transaction.SourceId];
             var target = transaction.TargetId == 0 ? null : game.IdEntityDic[transaction.TargetId];
-            if (source.Card.Id == "TIME_EVENT_999")
+            if (Consumes.TryGetValue(source.Card.Id, out var spent))
             {
-                source = Generic.ChangeEntityBlock(source.Controller, source, Cards.FromId("TIME_EVENT_999t"), false);
+                source = Generic.ChangeEntityBlock(source.Controller, source, Cards.FromId(spent), false);
                 source[GameTag.REWIND] = 0;
                 source[GameTag.USED_REWIND] = transaction.Used + 1;
             }
@@ -252,9 +308,9 @@ namespace SabberStoneCore.Model.Rewind
                 baseline.CurrentPlayer.Id != t.ControllerId || baseline.Player1.Choice != null || baseline.Player2.Choice != null ||
                 source == null ||
                 source.Controller.Id != t.ControllerId || source.Card.Id != t.SourceCardId ||
-                ((Entity)source).GetNativeGameTag(GameTag.REWIND) != (!t.IsHeroPowerActivation && (t.SourceCardId == "TIME_038t3" || t.SourceCardId == "TIME_EVENT_999t") ? 0 : 1) ||
+                ((Entity)source).GetNativeGameTag(GameTag.REWIND) != (!t.IsHeroPowerActivation && IsSpentForm(t.SourceCardId) ? 0 : 1) ||
                 !t.IsHeroPowerActivation && (source.Zone != source.Controller.HandZone || source[GameTag.USED_REWIND] != t.Used ||
-                    Clocksworth.Contains(t.SourceCardId) && Array.IndexOf(Clocksworth, t.SourceCardId) != t.Used) ||
+                    Chains.TryGetValue(t.SourceCardId, out var chainForms) && Array.IndexOf(chainForms, t.SourceCardId) != t.Used) ||
                 t.TargetId != 0 && !baseline.IdEntityDic.ContainsKey(t.TargetId) ||
                 (t.IsHeroPowerActivation ? t.ZonePosition != -1 : t.ZonePosition < -1 || t.ZonePosition > source.Controller.BoardZone.SlotCount) ||
                 t.ChooseOne < -1 || t.ChooseOne > (source.ChooseOnePlayables?.Length ?? 0))
@@ -270,8 +326,8 @@ namespace SabberStoneCore.Model.Rewind
                 if (t.Used >= t.Budget || choice == null || choice.ChoiceAction != ChoiceAction.REWIND ||
                     choice.DecisionId != t.OfferChoiceId || choice.SourceId != t.SourceId || choice.ChoiceType != ChoiceType.GENERAL ||
                     !choice.Choices.SequenceEqual(new[] { t.RewindEntityId, t.KeepEntityId }) ||
-                    !game.IdEntityDic.TryGetValue(t.RewindEntityId, out var rewind) || rewind.Card.Id != "TIME_000tb" ||
-                    !game.IdEntityDic.TryGetValue(t.KeepEntityId, out var keep) || keep.Card.Id != "TIME_000ta")
+                    !game.IdEntityDic.TryGetValue(t.RewindEntityId, out var rewind) || rewind.Card != RewindOffer(true) ||
+                    !game.IdEntityDic.TryGetValue(t.KeepEntityId, out var keep) || keep.Card != RewindOffer(false))
                     throw new SerializationException("Invalid Rewind offer.");
             }
             return baseline;

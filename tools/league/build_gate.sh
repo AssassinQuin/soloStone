@@ -29,8 +29,15 @@ while IFS= read -r proj; do
   hash=$( (find "$proj" -path "$proj/obj" -prune -o -path "$proj/bin" -prune -o \
              -type f \( -name '*.cs' -o -name '*.csproj' \) -print0 2>/dev/null \
            | LC_ALL=C sort -z | xargs -0 -r sha1sum | sha1sum) | awk '{print $1}')
-  objdir="$(dirname "$proj")/obj"
-  stamp="$objdir/$(basename "$proj" .csproj).sourcehash"
+  # 归一的构建输出（2026-12-21）：SOLOSTONE_BUILD_CACHE 指了缓存目录时 obj 不在项目目录里，源哈希戳
+  # 统一放缓存下按项目相对路径命名，树里不再出现 obj/。
+  if [[ -n ${SOLOSTONE_BUILD_CACHE:-} ]]; then
+    objdir="$SOLOSTONE_BUILD_CACHE/sourcehash/${proj#./}"
+    stamp="$objdir.csproj.sourcehash"
+  else
+    objdir="$(dirname "$proj")/obj"
+    stamp="$objdir/$(basename "$proj" .csproj).sourcehash"
+  fi
   if [[ -f "$stamp" && "$(cat "$stamp" 2>/dev/null)" == "$hash" ]]; then continue; fi
   echo "build-gate: ${proj#./} 的源内容与上次构建的哈希戳不一致，--no-incremental 重编（内容变了就一定要重编，mtime 靠不住）"
   dotnet build "$proj" -c Release --no-incremental --nologo -v minimal || exit 1
@@ -39,4 +46,26 @@ while IFS= read -r proj; do
 done <<EOF
 $projects
 EOF
+
+# ONNX 原生库平铺（2026-12-21，归一构建的最后一环）：gpu.linux 包不带 runtime.json，deps.json 里永远没有
+# 原生条目，hostpolicy 只按输出根平铺探测 libonnxruntime.so。且官方包只带 linux-x64：aarch64 机器（这台
+# Mac 的容器）上 x64 的 .so 根本加载不了（dlopen 报 ENOENT），要 用播种到卷上的 CPU 版（private/train-venv
+# 里 pip onnxruntime 的 aarch64 库，2026-12-21 播种 /cache/libonnxruntime-aarch64/）；x86_64 的 GPU 机器用包。
+if [[ -n ${SOLOSTONE_BUILD_CACHE:-} ]]; then
+  arch=$(uname -m)
+  if [[ $arch == aarch64 ]]; then
+    seed=/cache/libonnxruntime-aarch64
+    [[ -e $seed/libonnxruntime.so ]] || ln -s libonnxruntime.so.1.32.0 "$seed/libonnxruntime.so" 2>/dev/null
+  fi
+  while IFS= read -r dll; do
+    dir=$(dirname "$dll")
+    if [[ $arch == aarch64 ]]; then
+      cp -u "$seed/libonnxruntime.so" "$dir/libonnxruntime.so" 2>/dev/null
+      cp -u "$seed"/libonnxruntime_providers_shared.so "$dir/" 2>/dev/null
+    else
+      find "${NUGET_PACKAGES:-/cache/.nuget/packages}"/microsoft.ml.onnxruntime.gpu.linux -path "*linux-x64/native/*.so" \
+        -exec cp -u {} "$dir/" \; 2>/dev/null
+    fi
+  done < <(find "$SOLOSTONE_BUILD_CACHE/artifacts/bin" -name "Microsoft.ML.OnnxRuntime.dll" 2>/dev/null)
+fi
 exit 0

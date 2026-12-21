@@ -1,0 +1,11 @@
+{
+  "CS2_102": ["HERO_01bp", "AT_132_WARRIOR"],
+  "CS2_049": ["HERO_02bp", "AT_132_SHAMAN"],
+  "CS2_083b": ["HERO_03bp", "AT_132_ROGUE"],
+  "CS2_101": ["HERO_04bp", "AT_132_PALADIN"],
+  "DS1h_292": ["HERO_05bp", "AT_132_HUNTER"],
+  "CS2_017": ["HERO_06bp", "AT_132_DRUID"],
+  "CS2_056": ["HERO_07bp", "AT_132_WARLOCK"],
+  "CS2_034": ["HERO_08bp", "AT_132_MAGE"],
+  "CS1h_001": ["HERO_09bp", "AT_132_PRIEST"]
+}

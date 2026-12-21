@@ -16,6 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
  card.Implemented = true;
+            DrawReplacementRules.DeclareBoardReplacer(card); // 换抽场随从声明：在场且未被沉默/休眠/待毁时，常规抽牌被替换。
         }
     }
 }

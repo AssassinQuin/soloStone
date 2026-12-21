@@ -122,7 +122,8 @@ class Batch:
     候选行没有原型（deck 是 -1）时也是 0，网络不读那一行。t（Targets）不给就不带路线标签。
     输入张量只有 model.INPUTS 那 13 个名字（self.tensors）；标签挂在批次对象上。"""
 
-    def __init__(self, s: S.Samples, kinds: np.ndarray, idx, device, t: Targets | None = None, trim: bool = True):
+    def __init__(self, s: S.Samples, kinds: np.ndarray, idx, device, t: Targets | None = None, trim: bool = True,
+                 weights: np.ndarray | None = None):
         t = t if t is not None else targets(s)
         device = torch.device(device)
         idx = np.asarray(idx, dtype=np.int64)
@@ -179,6 +180,10 @@ class Batch:
                 visits = np.asarray(s.visits[idx[row]], dtype=np.float64)
                 dense[row, :min(len(visits), acts)] = visits[:acts] / max(visits.sum(), 1.0)
             self.visit_target = _to_device(torch.from_numpy(dense), device, self.pinned)
+        # 样本权重（发现池残差偏斜的训练侧补偿，见 sample_weights）：开关不开就是 None，损失走的和过去完全同一条路径。
+        self.sample_weight = None
+        if weights is not None:
+            self.sample_weight = _to_device(torch.from_numpy(np.asarray(weights, dtype=np.float32)[idx]), device, self.pinned)
 
 
 def bucketed(order, lengths, action_lengths, size: int) -> list:
@@ -228,8 +233,9 @@ def batch_indices(order, lengths, action_lengths, size: int, bucket: bool = True
 
 
 def iterate(s: S.Samples, kinds: np.ndarray, idx, batch: int, device, t: Targets | None = None, trim: bool = True,
-            bucket: bool = False, seed=None):
+            bucket: bool = False, seed=None, weights: np.ndarray | None = None):
     """一批一批地出 Batch：idx 的次序（fit 给的是打乱过的）切成 batch 个一批，bucket 为真按长度分桶（batch_indices）。
+    weights 是每决定的样本权重（fit 在样本权重开关开着时给，见 sample_weights），原样进每一批。
     内存映射来的样本每 TRIM_BATCHES 批把行表的页从工作集里放出去一次（Samples.release），第一批之前也放一次：
     加载、算标签时碰过的页不带进训练里。"""
     idx = np.asarray(idx, dtype=np.int64)
@@ -237,7 +243,7 @@ def iterate(s: S.Samples, kinds: np.ndarray, idx, batch: int, device, t: Targets
     for count, part in enumerate(batch_indices(idx, lengths, action_lengths, batch, bucket, seed), 1):
         if count == 1 or (count - 1) % TRIM_BATCHES == 0:
             s.release()
-        yield Batch(s, kinds, part, device, t, trim)
+        yield Batch(s, kinds, part, device, t, trim, weights)
 
 
 def prefetch(batches, device, depth: int = 2):
@@ -302,15 +308,64 @@ def training_cards(s: S.Samples, idx: np.ndarray) -> torch.Tensor:
     cards = np.unique(np.concatenate(seen)) if seen else np.empty(0, dtype=np.int64)
     return torch.from_numpy(cards)
 
+
+def dump_default():
+    """实现判定的权威 dump 的默认路径：路径与重建命令的唯一产地是 tools/league/defshape.py，这里不抄一份。"""
+    from league import defshape
+    return defshape.DUMP
+
+
+def sample_weights(s: S.Samples, weight: float, dump=None) -> np.ndarray:
+    """发现池残差偏斜的训练侧补偿（tracker 2.3 的 2026-12-21 定界：权重补偿在训练侧，不进引擎）。
+    决定的动作行里带未实现卡（implemented-dump.tsv 的 implemented 列，严格二值）的降到 weight，其余 1；
+    动作行没有卡的决定（换牌、无牌动作）不降。dump 文件不在、卡 ID 不在 dump 里、implemented 列不是 0/1，
+    都响亮报错并给重建命令——没有近似回退（R12）。weight 为 1 时不该调这里：调用方直接不给权重数组，
+    现有训练一个数字都不变。"""
+    from league import defshape
+    path = defshape.DUMP if dump is None else dump
+    try:
+        with open(path, encoding="utf-8") as handle:
+            lines = handle.read().splitlines()
+    except OSError as error:
+        raise ValueError(f"the implemented dump is missing: {path}; rebuild it with: {defshape._DUMP_REBUILD}") from error
+    status: dict[str, int] = {}
+    for line in lines[1:]:                      # 第 0 行是表头 id/implemented/…
+        if not line:
+            continue
+        fields = line.split("\t")
+        if len(fields) < 2 or fields[1] not in ("0", "1"):
+            raise ValueError(f"{path}: the implemented column is not a binary 0/1 at {line[:80]!r};"
+                             f" rebuild with: {defshape._DUMP_REBUILD}")
+        status[fields[0]] = int(fields[1])
+    at = np.nonzero(s.acard >= 0)[0]            # 动作行里有卡的那些行（s.acard 是整份样本的动作行表）
+    if len(at) == 0:
+        return np.ones(s.decisions, dtype=np.float32)
+    ids = np.asarray(s.vocab, dtype=object)[s.acard[at]]
+    uniq, inverse = np.unique(ids, return_inverse=True)
+    missing = [str(value) for value in uniq if str(value) not in status]
+    if missing:
+        shown = ", ".join(missing[:20]) + (f" … ({len(missing)} ids in total)" if len(missing) > 20 else "")
+        raise ValueError(f"{path}: card ids in the samples are missing from the implemented dump: {shown};"
+                         f" rebuild it with: {defshape._DUMP_REBUILD}")
+    unimplemented = np.array([status[str(value)] == 0 for value in uniq])
+    counts = np.bincount(owner_of := np.repeat(np.arange(s.decisions), s.action_lengths())[at][unimplemented[inverse]],
+                         minlength=s.decisions)
+    return np.where(counts > 0, np.float32(weight), np.float32(1.0)).astype(np.float32)
+
 # ---- 损失、打分 -----------------------------------------------------------------------------
 
-def _masked_mean(values: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-    return (values * mask).sum() / mask.sum().clamp(min=1)
+def _masked_mean(values: torch.Tensor, mask: torch.Tensor, weight: torch.Tensor | None = None) -> torch.Tensor:
+    """weight 是每决定的样本权重（样本权重开关开着才不是 None）：分子分母同乘，加权的平均和不加权的是同一种量。
+    values 是 [决定] 或 [决定, 行]（换牌头的逐行项），权重按决定的维对齐，行的维广播。"""
+    if weight is None:
+        return (values * mask).sum() / mask.sum().clamp(min=1)
+    weight = weight.reshape(-1, *([1] * (values.ndim - 1)))
+    return (values * mask * weight).sum() / (mask * weight).sum().clamp(min=1)
 
 
 def _value_loss(out, batch):
     return _masked_mean(F.binary_cross_entropy(out[HEAD_OUTPUTS["value"]], batch.outcome, reduction="none"),
-                        batch.has_outcome.float())
+                        batch.has_outcome.float(), batch.sample_weight)
 
 
 def _policy_loss(out, batch):
@@ -324,7 +379,11 @@ def _policy_loss(out, batch):
     total = -(picked * plain)
     if batch.visit_target is not None:
         total = total - (scores * batch.visit_target).sum(1)
-    return total.sum() / (plain + counted).sum().clamp(min=1)
+    denominator = plain + counted
+    if batch.sample_weight is not None:          # 样本权重：分子分母同乘，没答案的决定照样不进分母
+        total = total * batch.sample_weight
+        denominator = denominator * batch.sample_weight
+    return total.sum() / denominator.sum().clamp(min=1)
 
 
 def _keep_loss(out, batch):
@@ -332,26 +391,27 @@ def _keep_loss(out, batch):
     in_hand = (rows[None, :] < batch.hand[:, None]).float()
     target = ((batch.label[:, None] >> rows[None, :]) & 1).float() * in_hand
     mask = in_hand * batch.mulligan[:, None] * (batch.label[:, None] >= 0).float()
-    return _masked_mean(F.binary_cross_entropy_with_logits(out[HEAD_OUTPUTS["keep"]], target, reduction="none"), mask)
+    return _masked_mean(F.binary_cross_entropy_with_logits(out[HEAD_OUTPUTS["keep"]], target, reduction="none"),
+                        mask, batch.sample_weight)
 
 
 def _belief_loss(out, batch):
     # belief 回的是概率（合法候选行上的 softmax）：交叉熵就是目标那一行的概率取负对数。
     picked = out[HEAD_OUTPUTS["belief"]].gather(1, batch.belief[:, None]).squeeze(1)
-    return _masked_mean(-torch.log(picked.clamp(min=1e-8)), batch.has_belief.float())
+    return _masked_mean(-torch.log(picked.clamp(min=1e-8)), batch.has_belief.float(), batch.sample_weight)
 
 
 def _terminal_loss(name):
     def loss(out, batch):
         return _masked_mean(F.binary_cross_entropy(out[HEAD_OUTPUTS[name]], getattr(batch, name), reduction="none"),
-                            batch.has_roll.float())
+                            batch.has_roll.float(), batch.sample_weight)
     return loss
 
 
 def _route_loss(out, batch):
     # 没有标签的行类号是 -1（输了的局、没聚类的牌表）：夹到 0，它们被掩码乘掉，不进损失。
     return _masked_mean(F.cross_entropy(out[HEAD_OUTPUTS["route"]], batch.route.clamp(min=0), reduction="none"),
-                        batch.has_route.float())
+                        batch.has_route.float(), batch.sample_weight)
 
 
 _LOSSES = {"value": _value_loss, "policy": _policy_loss, "keep": _keep_loss, "belief": _belief_loss,

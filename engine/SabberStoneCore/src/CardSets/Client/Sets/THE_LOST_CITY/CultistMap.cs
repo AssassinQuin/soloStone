@@ -20,10 +20,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 new DiscoverThenContinueTask(DiscoverEntitySource.Deck, DiscoverEntityAction.Draw)) };
         }
         [StandardCard("TLC_515e", 121756)]
-        internal static void ConfigureWatch(Card card) => ConfigureMapWatch(card);
-        internal static void ConfigureMapWatch(Card card)
+        internal static void ConfigureWatch(Card card) => ConfigureMapWatch(card, fromDeck: true, endsOnDormant: false);
+        internal static void ConfigureMapWatch(Card card, bool fromDeck, bool endsOnDormant)
         {
  card.Implemented = true;
+            DiscoverRealRules.DeclareMapWatch(card, fromDeck, endsOnDormant);
             card.Power = new Power { PowerTask = StateTaskList.Suspendable("b16/" + card.Id + "/follow-up",
                 new DiscoverThenContinueTask(DiscoverRealRules.RetainedOffers, DiscoverRealRules.PrepareRetained),
                 new CustomTask(DiscoverRealRules.DeliverRetained)) };

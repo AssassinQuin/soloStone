@@ -22,6 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void ConfigureReplacement(Card card)
         {
             card.Implemented = true;
+            DiscoverRealRules.DeclareDrawReplacer(card);
             card.Power = new Power { PowerTask = StateTaskList.Suspendable("client/CATA_591e/v1",
                 new DiscoverThenContinueTask(DiscoverEntitySource.Deck, DiscoverEntityAction.Draw,
                     RejectedOfferAction.Destroy, discount: "CATA_591e2")) };

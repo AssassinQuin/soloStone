@@ -40,10 +40,22 @@ namespace SabberStoneCore.Actions
         /// Zilliax's eight modules, and the eight cosmetic pieces beside the collectible card itself.
         /// Hearthstone Wiki, Zilliax Deluxe 3000: "exactly two must be picked"; the art "is purely a cosmetic pick".
         /// </summary>
-        public static readonly string[] ZilliaxModules = { "TOY_330t92", "TOY_330t93", "TOY_330t94", "TOY_330t95",
-            "TOY_330t96", "TOY_330t97", "TOY_330t98", "TOY_330t99" };
-        private static readonly HashSet<string> ZilliaxArt = new HashSet<string>(
-            Enumerable.Range(5, 8).Select(i => "TOY_330t" + i), StringComparer.Ordinal);
+        // 两张纯数据表迁到 facts/league/catalogs/：
+        // 维护只动 facts 文件；公开字段类型与内容不变，取用方零改动。
+        public static readonly string[] ZilliaxModules = LoadCatalogArray("zilliax-modules");
+        private static readonly HashSet<string> ZilliaxArt =
+            new HashSet<string>(LoadCatalogArray("zilliax-art"), StringComparer.Ordinal);
+
+        /// <summary>目录形状与 fabled-bundles.json 一致：单键对象（键是合体卡 TOY_330），数组序即原表序。</summary>
+        private static string[] LoadCatalogArray(string name)
+        {
+            if (!Loader.Catalogs.TryGet(name, out var element))
+                throw new InvalidOperationException("catalogs: " + name + " is missing from facts/league/catalogs/.");
+            var ids = new List<string>();
+            foreach (var row in element.EnumerateObject())
+                foreach (var id in row.Value.EnumerateArray()) ids.Add(id.GetString());
+            return ids.ToArray();
+        }
         public static bool IsZilliaxModule(string id) => ZilliaxModules.Contains(id);
         /// <summary>One of Zilliax's eight cosmetic pieces (TOY_330t5 to TOY_330t12): a pick in the sideboard that never enters a game.</summary>
         public static bool IsZilliaxArt(string id) => ZilliaxArt.Contains(id);

@@ -8,7 +8,7 @@ using SabberStoneCore.Model;
 namespace SabberStoneCore.Loader
 {
     /// <summary>
-    /// 狂野联赛的卡，在自带的卡牌文件之后读入。定义来自 hs_game_bot 的卡表，由 tools/gen_league_facts.py 生成
+    /// 狂野联赛的卡，在自带的卡牌文件之后读入。定义来自 HearthstoneJSON 卡表（facts/league/source/），由 tools/gen_league_facts.py 生成
     /// （见 facts/league/README.md）：wild.json 是自带文件里没有的卡，wild-patch.json 是印出来数值不一样的卡。
     /// 自带文件保持冻结：新卡和别的卡一样进注册表；校正卡保留原来的 ID、写好的行为和卡表不带的标签，
     /// 只在开了 WildLeague 的对局里存在。
@@ -19,21 +19,18 @@ namespace SabberStoneCore.Loader
         internal static readonly CardFacts.Document Cards = Read("wild.json");
         internal static readonly CardFacts.Document Patch = Read("wild-patch.json");
 
-        // 后补进注册表的联赛卡 id（AddTo 填；CardLoader 在 Cards 静态构建之前调用，时序在池构建之前）。
-        private static readonly HashSet<string> LeagueAddedIds = new HashSet<string>(StringComparer.Ordinal);
+        // 后补进注册表的联赛卡 id：直接由 wild.json 行派生（AddTo 逐行登记的正是同一批 id），静态初始化即完整，
+        // 没有「CardLoader 先跑」的时序耦合。AllRowIds 是 wild+patch 全部行，给「有没有一行」的问询用。
+        private static readonly HashSet<string> WildRowIds = new HashSet<string>(
+            Cards.Overlay.Cards.Select(c => c.CardId), StringComparer.Ordinal);
+        private static readonly HashSet<string> AllRowIds = new HashSet<string>(
+            Cards.Overlay.Cards.Concat(Patch.Overlay.Cards).Select(c => c.CardId), StringComparer.Ordinal);
 
         /// <summary>这张卡是联赛后补进注册表的（wild.json 行）：老式随机池不收（口径见 Cards.InLegacyRandomPools）。</summary>
-        internal static bool IsLeagueAdded(string cardId) => LeagueAddedIds.Contains(cardId);
+        internal static bool IsLeagueAdded(string cardId) => WildRowIds.Contains(cardId);
 
         /// <summary>这张卡在联赛的卡表文件里有一行（新卡 wild.json 或校正行 wild-patch.json）。</summary>
-        internal static bool HasCardTableRow(string cardId)
-        {
-            for (int i = 0; i < Cards.Overlay.Cards.Length; i++)
-                if (Cards.Overlay.Cards[i].CardId == cardId) return true;
-            for (int i = 0; i < Patch.Overlay.Cards.Length; i++)
-                if (Patch.Overlay.Cards[i].CardId == cardId) return true;
-            return false;
-        }
+        internal static bool HasCardTableRow(string cardId) => AllRowIds.Contains(cardId);
 
         private static CardFacts.Document Read(string file)
         {
@@ -62,7 +59,6 @@ namespace SabberStoneCore.Loader
                 if (definition.DbfId <= 0 || !assets.Add(definition.DbfId))
                     throw new InvalidDataException("League card dbfId collision: " + definition.CardId);
                 added[i] = ClientOverlay.CreateCard(definition);
-                LeagueAddedIds.Add(definition.CardId);
             }
             var result = new Card[known.Length + added.Length];
             known.CopyTo(result, 0);

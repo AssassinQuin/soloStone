@@ -85,11 +85,13 @@ internal static class LeagueFactsProof
         // 新池卡的行 +26；大萨满（big-shaman）按裁定从池里删除，其近似卡池吊着行的六张注册卡转进
         // tokens.txt（+6）＝900。同日 28 张无行为卡（六新原型+两并版的牌表卡）按 A 类实现（+32 行，
         // 其中 8 行是四组卡代理挂账的衍生：ETC_098t、MAW_005t、REV_378e、VAC_927e、REV_316t、REV_934e、
-        // RLK_593e、TTN_753t）＋组 A 的 8 行（SW_031t/t2/t7/t7e/t8、SCH_270e、YOP_024t、SCH_301e）。所以是 916。
-        // 2026-12-20 深夜（新对局 2026_12_20_10_32_41，重演 round14 的缺卡）：11 张主牌 EX1_195、SCH_708、DMF_707、
-        // ONY_028、SW_094、TID_004、WW_365、WW_808、YOD_014、WORK_015、YOD_038 和它们的 9 个衍生物/附魔（EX1_195e、
-        // SCH_708t、ONY_028t、TID_004e、TID_004e2、WW_365e、WW_808e、WORK_015e、YOD_038t）进 tokens.txt，所以是 936。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 936, "936 league cards in the file");
+        // RLK_593e、TTN_753t）＋组 A 的 8 行（SW_031t/t2/t7/t7e/t8、SCH_270e、YOP_024t、SCH_301e）＝916。
+        // 918（2026-12-21）：进池修复批（负责人拍板的队列①）经 tokens.txt 补进引擎整张没有的
+        // REV_845、CORE_REV_845（不稳定的骷髅及其 Core 重印；Victor/Nefarius 的池串引用着它们）。
+        // 938（2026-12-21 晨）：新对局 2026_12_20_10_32_41 重演缺卡的 11 张主牌 EX1_195、SCH_708、DMF_707、
+        // ONY_028、SW_094、TID_004、WW_365、WW_808、YOD_014、WORK_015、YOD_038 和它们的 9 个衍生/附魔（EX1_195e、
+        // SCH_708t、ONY_028t、TID_004e、TID_004e2、WW_365e、WW_808e、WORK_015e、YOD_038t）进 tokens.txt。
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 938, "938 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、

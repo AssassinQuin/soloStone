@@ -6,6 +6,13 @@ packages/
 __pycache__/
 *.pyc
 .DS_Store
+# 多环境保险（2026-12-21 归一构建）：宿主 tar 的 AppleDouble 残影、模型与采样文件、原生库——
+# 它们属于 private/ 或卷，哪一个环境都不该把另一环境的产物带进提交。
+._*
+*.onnx
+*.ls4
+*.so
+*.dylib
 *.dll
 *.exe
 *.pdb
