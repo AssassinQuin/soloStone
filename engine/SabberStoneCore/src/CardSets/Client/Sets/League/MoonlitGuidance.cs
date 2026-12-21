@@ -39,7 +39,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static Card[] Offers(Game game, Controller controller, IEntity source, TaskStack stack)
         {
             using var scope = game.Facts.ChoiceOffers();
-            var groups = controller.DeckZone.GroupBy(p => p.Card.Identity).Select(group => group.ToList()).ToList();
+            var groups = DeckbuildingRules.DistinctByIdentity(controller);
             var picked = DiscoverRealRules.Take(groups, 3, game)
                 .Select(group => group.Count == 1 ? group[0] : group[game.Random.Next(group.Count)]).ToArray();
             if (picked.Length > 0)

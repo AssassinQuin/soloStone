@@ -90,7 +90,12 @@ namespace SabberStoneCore.Actions
                 switch (ability.Card.Id)
                 {
                     case "BE_013t1":
-                        int missiles = source.Card[RitualSource] == 1 ? RitualAmount((IPlayable)source, 7) : 7 * multiplier;
+                        // 克苏恩的愤怒是 6 点（卡面「造成6点伤害，随机分配到所有敌人身上」；wiki 的 C'Thun, Eye of the
+                        // Empire 页 article_notes：四倍后 24＝6×4）。记录真相：10_50_36-01 第 26 步（0 基 25）窗口
+                        // 6 发全在两只 4 血狂热者上（3+3、英雄 0）；22_11_40-02 第 37 步、15_50_05-19 第 38 步都是
+                        // 6 点全在英雄身上——引擎的 7 发（7/21）多算一发。仪式那条（克苏恩之礼 BE_726 触发的是
+                        // 同一组技能，卡面同文）一并按 6。
+                        int missiles = source.Card[RitualSource] == 1 ? RitualAmount((IPlayable)source, 6) : 6 * multiplier;
                         for (int i = 0; i < missiles && (source.Card[RitualSource] != 1 || game.State != State.COMPLETE); i++)
                         {
                             var enemies = controller.Opponent.BoardZone.GetAll().Where(m => !m.Untouchable && !m.IsDead)
@@ -104,10 +109,13 @@ namespace SabberStoneCore.Actions
                         break;
                     case "BE_013t2":
                         var friends = controller.BoardZone.GetAll().Where(m => m.Id != source.Id && !m.Untouchable && !m.IsDead).ToList();
+                        // 倍率口径：四技能全触发后的「翻四倍」是 ×4（wiki article_notes 的四个数值全是 4 倍），
+                        // OldGodRules 的 Number3 在四倍时给 4——厌憎的加成卡照倍率换：×1 用 BE_013t2e1（+2/+2），
+                        // ×4 用 BE_013t2e2（+8/+8）。
                         for (int i = 0; i < 2 && friends.Count != 0; i++)
                         {
                             int pick = game.Random.Next(friends.Count); var friend = friends[pick]; friends.RemoveAt(pick);
-                            Generic.AddEnchantmentBlock(game, Cards.FromId(multiplier == 3 ? "BE_013t2e2" : "BE_013t2e1"), ability, friend);
+                            Generic.AddEnchantmentBlock(game, Cards.FromId(multiplier == 4 ? "BE_013t2e2" : "BE_013t2e1"), ability, friend);
                         }
                         break;
                     case "BE_013t3":
@@ -135,10 +143,12 @@ namespace SabberStoneCore.Actions
                         // 盘面 [.., 狂热者, 本体, 狂热者, ..]）：第一个落在本体的格子上（本体右移一位），第二个
                         // 落在本体新的右侧一格——第二个的位置要越过本体那一位（+2，+1 会插到本体的左边）。
                         if (multiplier == 1) { context.Summon("BE_013t5",position); context.Summon("BE_013t5",position + 2); break; }
+                        // 四倍的狂热者是 8/8（wiki article_notes：「Servants of C'Thun will summon two 8/8 Fanatics
+                        // with Taunt」＝2/2 的四倍）；旧的 6/9 是按 ×3 折出来的，没有卡面或记录依据。
                         for (int i = 0; i < 2; i++) {
                             if (controller.BoardZone.IsFull) break;
                             var fanatic = (Minion)Entity.FromCard(controller,Cards.FromId("BE_013t5"));
-                            if (multiplier == 3) { fanatic.AttackDamage = 6; fanatic.BaseHealth = 9; }
+                            if (multiplier == 4) { fanatic.AttackDamage = 8; fanatic.BaseHealth = 8; }
                             Generic.SummonBlock(game,fanatic,Math.Min(position + i * 2,controller.BoardZone.SlotCount),ability);
                         }
                         break;

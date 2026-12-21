@@ -16,7 +16,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
             register(132344, "BE_013t2", CthunAbilities.Configure);
             register(132343, "BE_013t3", CthunAbilities.Configure);
             register(132342, "BE_013t4", CthunAbilities.Configure);
-            register(132349, "BE_013t5", CthunAbilities.Configure);
+            // 无面狂热者（BE_013t5）2026-12-21 转标准单卡文件 Sets/League/BE_013t5.cs（基文件的血 3 旧行钉回 2，
+            // 记录真相见那份文件的注）：一张卡一份登记，这里的 register 行撤掉，由 [LeagueCard] 反射登记。
             register(132340, "BE_013t2e1", CthunAbilities.ConfigureDomain);
             register(AstralMediator.DbfId, "BE_256", AstralMediator.Configure);
             register(134921, "BE_996e", FrontlineIronborn.ConfigureBuff);

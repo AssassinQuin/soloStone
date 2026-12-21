@@ -36,8 +36,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 牌库里互不相同的法术原实体，均匀取最多三个（同名的两张算一个选项）。
         private static readonly ISimpleTask OpenChoice = new CustomTask((g, c, s, t, k) =>
         {
-            List<List<IPlayable>> groups = c.DeckZone.Where(p => p.Card.Type == CardType.SPELL)
-                .GroupBy(p => p.Card.Identity).Select(group => group.ToList()).ToList();
+            List<List<IPlayable>> groups = DeckbuildingRules.DistinctByIdentity(c, p => p.Card.Type == CardType.SPELL);
             List<IPlayable> offers = DiscoverRealRules.Take(groups, 3, c.Game)
                 .Select(group => group.Count == 1 ? group[0] : group[c.Game.Random.Next(group.Count)])
                 .ToList();

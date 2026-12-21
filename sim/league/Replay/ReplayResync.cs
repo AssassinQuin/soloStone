@@ -236,6 +236,67 @@ internal static class ReplayResync
         planted.IsExhausted = false;
     }
 
+    // 战场次序采纳（古神激活的落位差，owner 2026-12-18 裁决 #2「召唤落位以记录为准」的落位版）：
+    // 恩佐斯（BE_017）激活之后，引擎的棋盘和记录下一状态是同一批实体、只是次序不同时，把棋盘重排成
+    // 记录的次序。形状来自 Army of N'Zoth（BE_017t5）：引擎的军团分支把死了的亡语随从召在场尾
+    // （NzothDreamsEnd 的 ctx.Summon 走 DEFAULT 落点），零售落在恩佐斯身旁——patch 37.2（2026-12-01
+    // 上线）修过「Army of N'Zoth 的随从召唤在错误的位置」，12 月 8-20 日的记录都在修复后的客户端上，
+    // 落位以记录为准（证据：game-2026_12_18_20_40_04-04 第 42 步：引擎 [SW_075, GVG_076, WON_103,
+    // UNG_830] 对记录 [UNG_830, SW_075, GVG_076, WON_103]；game-2026_12_11_22_11_40-03 第 37 步同形）。
+    // 随从挪位走 BoardZone.Swap：只换物理格，不写召唤失调、不写 BoardEntryTurn/OrderOfPlay、不记召唤
+    // 事实——走了 Remove+Add 会给 BE_017 的自适应费用多记一次召唤、给老随从重新带上失调。地标挪位走
+    // Remove+Add（ResyncBoard 的同一条路：不跑召唤/进场触发；地标的冷却在实体自己的 LocationState 里，
+    // 随实体走）。挪完不 Fit：数字和旗标的差照旧大声报，这里只管次序。有一格连卡都对不上（多一只、
+    // 少一只、卡不同）就不动：那不是落位的事，是召唤数目的事，别处管。
+    internal static bool AdoptBoardOrder(Controller player, int playerNumber, List<MinionState> want,
+        ReplayReport report, string origin)
+    {
+        if (player == null || want == null || want.Count == 0) return false;
+        var have = player.BoardZone.Slots.ToList();
+        if (have.Count != want.Count) return false;
+        var used = new HashSet<IPlayable>();
+        var plan = new IPlayable[want.Count];
+        for (int i = 0; i < want.Count; i++)
+        {
+            var row = want[i];
+            bool Matches(IPlayable e) => e != null && !used.Contains(e)
+                && ReplayCapture.SameCard(e.Card.Id, row.Card) && (e is BoardObject) == (row.Kind == "LOCATION");
+            var pick = i < have.Count && Matches(have[i]) ? have[i] : have.FirstOrDefault(Matches);
+            if (pick == null) return false;
+            used.Add(pick);
+            plan[i] = pick;
+        }
+        bool moved = false;
+        for (int i = 0; i < plan.Length; i++)
+            if (have[i] != plan[i]) { moved = true; break; }
+        if (!moved) return false;
+        // 地标先落位：要挪的全摘下来（摘的时候谁都不在目标格上，顺序无所谓），再按目标格从左到右放回
+        // ——插进第 i 格只把第 i 格往右的挤过去，先放好的地标都在更低的格上，动不到。
+        var moving = new List<(BoardObject Entity, int Target)>();
+        for (int i = 0; i < plan.Length; i++)
+            if (plan[i] is BoardObject location && have[i] != location)
+                moving.Add((location, i));
+        foreach (var (entity, _) in moving)
+            player.BoardZone.Remove(entity);
+        foreach (var (entity, target) in moving.OrderBy(pair => pair.Target))
+            player.BoardZone.Add(entity, target);
+        // 随从逐格归位：第 i 格要的那只还停在 j 格，就和第 i 格的换位（Swap 只动物理格）。换一次第 i 格
+        // 就对上了，往后只看更右的格；地标已在自己的格上，换位永远是随从换随从。
+        for (int i = 0; i < plan.Length; i++)
+        {
+            if (player.BoardZone.GetSlot(i) == plan[i]) continue;
+            int j = -1;
+            for (int k = 0; k < player.BoardZone.SlotCount; k++)
+                if (player.BoardZone.GetSlot(k) == plan[i]) { j = k; break; }
+            if (j < 0 || plan[i] is not Minion movedMinion || player.BoardZone.GetSlot(i) is not Minion displaced)
+                return false;
+            player.BoardZone.Swap(displaced, movedMinion);
+        }
+        NoteOnce(report, $"landing p{playerNumber} {origin}", $"p{playerNumber}'s board re-ordered to the record's at"
+            + $" {origin} (the same minions; the summons' landing follows the record)");
+        return true;
+    }
+
     // 一个场上实体照记录改：攻、血（降就加伤，升就抬底血）、旗标、这回合还能不能动。
     internal static void Fit(IPlayable entity, MinionState want)
     {

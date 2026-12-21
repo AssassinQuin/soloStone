@@ -153,9 +153,14 @@ internal static class ReplayDriver
                 continue;
             }
             // 这一步走通了：替身发现的选择要是把点名的牌落在了棋盘上（选项实体被召唤吃掉的那一类），
-            // 趁下一步比较之前按可见结果采用（AdoptPickOutcome）。
+            // 趁下一步比较之前按可见结果采用（AdoptPickOutcome）；古神激活之后棋盘若与记录下一状态
+            // 同一批随从、只是次序不同（军团召唤与亡语级联的落位差，patch 37.2 后的零售行为以记录为准），
+            // 照记录重排（AdoptActivationLanding）。
             if (report != null)
+            {
                 AdoptPickOutcome(game, record, s, report);
+                AdoptActivationLanding(game, record, s, report);
+            }
         }
 
         // 一步都没有的记录（对局在第一步之前就结束了，对方投了）：没有「最后一步」可对齐，直接比 final。

@@ -194,23 +194,29 @@ internal static class LeagueFactsProof
                 "switch off leaves the card alone: " + id);
             Proof.Check(ReferenceEquals(LeagueFacts.Resolve(null, shipped), shipped), "no game leaves the card alone: " + id);
             Proof.Check(!ReferenceEquals(corrected, shipped) && corrected.Id == shipped.Id && corrected.AssetId == shipped.AssetId,
-                "a correction keeps the card's identity: " + id);
-            Proof.Check(corrected[GameTag.CARD_SET] == shipped[GameTag.CARD_SET], "a correction keeps the shipped card set: " + id);
+                "the engine definition keeps the card identity: " + id);
+            Proof.Check(corrected[GameTag.CARD_SET] == shipped[GameTag.CARD_SET], "the engine definition keeps the card set: " + id);
             // 定义文件里的标签号就是官方编号：48 费用、45 生命、47 攻击。
             foreach (var tag in patch.Entity.Tags)
                 if (tag.GameTag != GameTag.CARDNAME && tag.GameTag != GameTag.CARDTEXT && tag.GameTag != GameTag.CARD_SET)
-                    Proof.Check(corrected[tag.GameTag] == (int)tag.TagValue, $"a correction carries tag {(int)tag.GameTag}: {id}");
-            // 有联赛行为的校正卡（LOOT_017 黑暗契约、LOOT_417 灾祸）配了新的 Power，动不到注册表那张；其余仍共用原 Power。
-            if (EffectModules.LeagueByCardId.Contains(id))
+                    Proof.Check(corrected[tag.GameTag] == (int)tag.TagValue, $"the engine definition carries tag {(int)tag.GameTag} from the card table: {id}");
+            // 卡表（狂野）是数值与文本的唯一权威，引擎装载出的定义必须与它一致。装载有三种形态：
+            // ① 行为写在 wild-patch 行装出的定义上（LOOT_017、DRG_086e）：Power 是自己的一份（引用不同）且已实现——
+            //    装出来的卡不丢行为。
+            // ② 无行为的卡（BE_013t5，卡表 2/2）：两边 Power 都是 null，只要求装出的定义已实现。
+            // ③ 上游 CardsGen 实现的卡：Power 与 Implemented 照原卡走（UseBehaviourFrom 的引用复制）。
+            if (corrected.Power != null || shipped.Power != null)
             {
-                // 自带文件里没有行为的校正卡（蛋里有什么 DRG_086e，2026-12-14）：行为只配在校正版上，
-                // 自带版的 Implemented 仍是 false，这里只要求校正版已实现。
-                Proof.Check(!ReferenceEquals(corrected.Power, shipped.Power) && corrected.Implemented,
-                    "the corrected card with a league behaviour carries its own Power: " + id);
+                if (EffectModules.LeagueByCardId.Contains(id))
+                    Proof.Check(!ReferenceEquals(corrected.Power, shipped.Power) && corrected.Implemented,
+                        "the card's engine definition carries its own behaviour: " + id);
+                else
+                    Proof.Check(corrected.Power == shipped.Power && corrected.Implemented == shipped.Implemented,
+                        "the engine definition keeps the implemented behaviour: " + id);
             }
             else
-                Proof.Check(corrected.Power == shipped.Power && corrected.Implemented == shipped.Implemented,
-                    "a correction keeps the shipped behaviour: " + id);
+                Proof.Check(corrected.Implemented && corrected.Power == null && shipped.Power == null,
+                    "the behaviour-less card is implemented with no Power: " + id);
             Proof.Check(ReferenceEquals(Cards.FromId(id), shipped), "the registry card is never corrected in place: " + id);
         }
         // 新卡在任何对局里就是它自己。挑一张能进牌表的牌（第一行现在可能是一张附魔：tokens.txt 的新行排在最前）。

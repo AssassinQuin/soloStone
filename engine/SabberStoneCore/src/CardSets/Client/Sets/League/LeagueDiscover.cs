@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         private static Card[] Offers(Controller c, Func<IPlayable, bool> filter)
         {
-            var groups = c.DeckZone.Where(filter).GroupBy(p => p.Card.Identity).Select(g => g.ToList()).ToList();
+            var groups = DeckbuildingRules.DistinctByIdentity(c, filter);
             return DiscoverRealRules.Take(groups, 3, c.Game)
                 .Select(g => g.Count == 1 ? g[0] : g[c.Game.Random.Next(g.Count)])
                 .Select(p => p.Card).ToArray();

@@ -77,7 +77,11 @@ namespace SabberStoneCore.Actions
                     var body = (Minion)s; var ability = stack.Playables.Last();
                     stack.Number1 = Array.IndexOf(Catalog(s.Card.Id),ability.Card.Id);
                     stack.Number2 = ability.Id;
-                    stack.Number3 = Quadruplers.Contains(s.Card.Id) && CthunRules.Progress(c) == 15 ? 3 : 1;
+                    // 四技能全触发后的「变为四倍」是 ×4（BE_013 卡面「本随从的技能效果变为四倍」；wiki 的
+                    // article_notes 四个四倍数值 Glare 20／Wrath 24／Domain +8/+8／Servants 8/8 都是 4 倍）。
+                    // 旧的 3 是 ×3 的误读（tracker E33：×3/×4 分支一直没有真实用例），CthunRules.Resolve 的
+                    // 数值都按乘数走，3 改 4 一次到位。
+                    stack.Number3 = Quadruplers.Contains(s.Card.Id) && CthunRules.Progress(c) == 15 ? 4 : 1;
                     s[Used] |= 1 << stack.Number1;
                     if (s[FreeTurn] == g.Turn + 1) body.NumAttacksThisTurn++;
                     else s[FreeTurn] = g.Turn + 1;

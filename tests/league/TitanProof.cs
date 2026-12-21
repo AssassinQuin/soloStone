@@ -473,31 +473,42 @@ internal static class TitanProof
     }
 
     // 「随从用了泰坦技能之后」（Actions/TitanRules 的 AFTER_TITAN_ABILITY 钩子）：每个技能结算完了才来，
-    // 一局三次；三个技能用完，钩子没有东西可跑了。
+    // 一局三次；三个技能用完，钩子没有东西可跑了。落位照重演记录：古树落在用了技能的泰坦右侧一格，
+    // 把泰坦后面的随从往右挤，不去场右端（game-2026_12_11_08_46_21-07 第 38/50/53 步、
+    // game-2026_12_08_18_56_32-13 第 53 步，六次都是「泰坦位 +1」；wiki 的 Eonar 页没写落位）。
     private static void AfterAbilityHook()
     {
         var game = NewGame();
         var player = game.Player1;
         var titan = PlayTitan(player, EonarId);
+        // 场上先站一个随从（拿白板古树当桩），泰坦不在场右端。
+        var parked = Summon(player, Ancient);
         Use(player, titan, Growth);
         Check(player.HandZone.Count == 10, $"Spontaneous Growth resolved first: the hand filled to {player.HandZone.Count}");
-        Check(Board(player, Ancient) != null, "and the Timeless Ancient arrived after the ability had resolved");
+        var arrived = Board(player, Ancient);
+        Check(arrived != null && arrived.ZonePosition == titan.ZonePosition + 1 && parked.ZonePosition == arrived.ZonePosition + 1,
+            $"and the Timeless Ancient arrived right of the titan (slot {arrived?.ZonePosition}), pushing the parked minion right");
+        Check(arrived != null && arrived[GameTag.TAUNT] == 1, "the arrived Ancient has Taunt");
 
         MechanicProof.Damage(game, player.Hero, 12);
         PassTurn(player);
         Use(player, titan, Harvest);
         Check(player.Hero.Health == player.Hero.BaseHealth,
             $"Bountiful Harvest resolved: the hero back to full health ({player.Hero.Health})");
-        Check(player.BoardZone.Count(m => m.Card.Id == Ancient) == 2, "the second ability brought a second Ancient");
+        Check(player.BoardZone.Count(m => m.Card.Id == Ancient) == 3, "the second ability brought a second Ancient right of the titan again");
+        arrived = player.BoardZone[titan.ZonePosition + 1];
+        Check(arrived != null && arrived.Card.Id == Ancient, "the newest Ancient sits directly right of the titan, earlier ones pushed right");
 
         PassTurn(player);
         MechanicProof.Mana(player, 10, 7);
         Use(player, titan, Flourish);
         Check(player.RemainingMana == 10, $"Flourish resolved: all crystals back ({player.RemainingMana} left)");
-        Check(player.BoardZone.Count(m => m.Card.Id == Ancient) == 3, "the third ability brought a third Ancient");
+        Check(player.BoardZone.Count(m => m.Card.Id == Ancient) == 4, "the third ability brought a third Ancient");
+        arrived = player.BoardZone[titan.ZonePosition + 1];
+        Check(arrived != null && arrived.Card.Id == Ancient, "and again the newest Ancient is right of the titan");
         Check(Offers(player, titan) == 0, "no ability is left to run the hook again");
         PassTurn(player);
-        Check(player.BoardZone.Count(m => m.Card.Id == Ancient) == 3, "with no ability left, nothing more runs");
+        Check(player.BoardZone.Count(m => m.Card.Id == Ancient) == 4, "with no ability left, nothing more runs");
     }
 
     // 艾欧娜尔自己的三个技能，一条卡面一个场景。

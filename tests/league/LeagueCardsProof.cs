@@ -114,6 +114,8 @@ internal static class LeagueCardsProof
     }
 
     // 末日仪式（Story_09_RitualofDoom）：消灭一个友方随从；消灭前有 5 个或更多随从时，召唤一个 5/5 恶魔（CS3_002t）。
+    // 满 7 个也要召唤：先结死再召唤，不然被销毁的随从占着格子，引擎 SummonTask 的 IsFull 会把恶魔吞掉
+    // （记录 game-2026_12_16_19_43_12-26 第 45 步，7 个随从的场面消灭主菜后恶魔照出）；恶魔坐被消灭那只的格子。
     private static void RitualOfDoom()
     {
         foreach (int before in new[] { 5, 4 })
@@ -127,6 +129,18 @@ internal static class LeagueCardsProof
             var demon = game.Player1.BoardZone.FirstOrDefault(m => m.Card.Id == "CS3_002t");
             Check(before >= 5 ? demon != null : demon == null, before >= 5 ? "5 or more minions summon the demon" : "4 minions summon nothing");
             if (demon != null) Check(demon.AttackDamage == 5 && demon.Health == 5, "the demon is a 5/5");
+        }
+
+        {
+            var game = NewGame(true, "Story_09_RitualofDoom");
+            var minions = Enumerable.Range(0, 7).Select(_ => Summon(game, "CS2_168")).ToArray();
+            Play(game, "Story_09_RitualofDoom", minions[0].Id);
+            Check(minions[0].Zone.Type == Zone.GRAVEYARD, "full board: target destroyed");
+            Check(game.Player1.BoardZone.Count == 7, $"full board still holds 7 minions after the Ritual: {game.Player1.BoardZone.Count}");
+            var demon = game.Player1.BoardZone.FirstOrDefault(m => m.Card.Id == "CS3_002t");
+            Check(demon != null, "full board: the demon is still summoned");
+            Check(demon != null && demon.ZonePosition == 0, $"the demon takes the destroyed minion's slot: {demon?.ZonePosition.ToString() ?? "-"}");
+            Check(game.Player1.BoardZone[1] == minions[1], "the minions behind the destroyed one keep their order");
         }
     }
 

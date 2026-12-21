@@ -40,9 +40,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             var offers = new System.Collections.Generic.List<Card>();
             if (opponent.HandZone.Count > 0)
                 offers.Add(opponent.HandZone[g.Random.Next(opponent.HandZone.Count)].Card);
-            var groups = opponent.DeckZone.Select(p => p.Card).GroupBy(card => card.Identity).Select(grp => grp.ToList()).ToList();
+            var groups = DeckbuildingRules.DistinctByIdentity(opponent);
             foreach (var pick in DiscoverRealRules.Take(groups, 2, g))
-                offers.Add(pick.Count == 1 ? pick[0] : pick[g.Random.Next(pick.Count)]);
+                offers.Add((pick.Count == 1 ? pick[0] : pick[g.Random.Next(pick.Count)]).Card);
             return offers.Distinct().ToArray();
         }
 

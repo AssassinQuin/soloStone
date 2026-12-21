@@ -126,7 +126,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static Card[] RewardOffers(Game g, Controller c, IEntity s, TaskStack k)
         {
             if (!RewardsByDiscover(s, c)) return Array.Empty<Card>();
-            var groups = c.DeckZone.GroupBy(p => p.Card.Identity).Select(grp => grp.ToList()).ToList();
+            var groups = DeckbuildingRules.DistinctByIdentity(c);
             return DiscoverRealRules.Take(groups, 3, g)
                 .Select(grp => grp.Count == 1 ? grp[0] : grp[g.Random.Next(grp.Count)])
                 .Select(p => p.Card).ToArray();

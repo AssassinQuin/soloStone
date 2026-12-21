@@ -42,7 +42,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 牌库里发现一张（任意类型）：同名的两张算一个选项，最多三个选项，牌库空不开选择。
         private static readonly ISimpleTask OpenChoice = new CustomTask((g, c, s, t, k) => {
-            var cards = c.DeckZone.GroupBy(p => p.Card.Identity).Select(group => group.ToList()).ToList();
+            var cards = DeckbuildingRules.DistinctByIdentity(c);
             if (cards.Count == 0) return;
             var offers = DiscoverRealRules.Take(cards, 3, g)
                 .Select(group => group.Count == 1 ? group[0] : group[g.Random.Next(group.Count)]).ToList();

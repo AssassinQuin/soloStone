@@ -312,4 +312,23 @@ internal static class ReplaySubstitute
                 + $" board slot {i + 1} (the answered offer was consumed by the summon)");
         }
     }
+
+    // 古神激活之后的落位采纳：这一步的来源是场上的一只古神本体（OldGodRules.Catalog 认的四个之一，
+    // 旧格式记录没记分支的激活也是它）时，引擎的棋盘若与记录下一状态是同一批实体、只是次序不同，
+    // 照记录重排（ReplayResync.AdoptBoardOrder）。军团分支（BE_017t5）的召唤引擎落在场尾、零售
+    // （patch 37.2 修过「Army of N'Zoth 的随从召唤在错误的位置」）落在恩佐斯身旁，记录是修复后的
+    // 行为；亡语级联里死者亡语召唤的落格同理。挂着的选择不动：旧格式记录里激活的选择留给后面的步答
+    // ——那时引擎还没召出记录里的随从，次序差无从谈起（真对不上的，比较照旧报，换答梯子去救）。
+    internal static void AdoptActivationLanding(Game game, ReplayRecord record, int s, ReplayReport report)
+    {
+        if (IsEngineRecord(record) || report == null) return;
+        var step = record.Steps[s];
+        var src = step.Source;
+        if (src == null || src.Zone != "PLAY" || src.Kind != "MINION" || OldGodRules.Catalog(src.Card).Length == 0) return;
+        if (HasPendingChoice(game)) return;
+        var want = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+        if (want == null) return;
+        foreach (int p in new[] { 1, 2 })
+            AdoptBoardOrder(Player(game, p), p, want.Player(p)?.Board, report, $"step {s + 1}");
+    }
 }

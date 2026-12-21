@@ -2,6 +2,7 @@ using System.Linq;
 using SabberStoneCore.CardSets.Client;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
+using SabberStoneCore.Tasks.SimpleTasks;
 
 // 生命的缚誓者艾欧娜尔和她的衍生（引擎文件 Sets/League/TTN_903.cs）：一张一张对数值和该有的行为；
 // 「随从用了泰坦技能之后」和三个技能本身的场景在 TitanProof。
@@ -24,6 +25,12 @@ internal static class TTN_903Proof
             && card.Power.PowerTask == null && card.Power.Aura == null && card.Power.Enchant == null
             && card.Power.DeathrattleTask == null,
             "her only Power is the after-ability trigger on herself");
+        // 古树落在用了技能的泰坦右侧一格（SummonSide.RIGHT 锚在触发来源自己身上），不是场右端：
+        // 重演 game-2026_12_11_08_46_21-07 第 38/50/53 步、game-2026_12_08_18_56_32-13 第 53 步，
+        // 六次都是「泰坦位 +1」；wiki 的 Eonar 页没写落位，照记录。
+        Check(card.Power.Trigger.SingleTask is SummonTask hook && hook.Card?.Id == "TTN_903t4"
+            && hook.Side == SummonSide.RIGHT,
+            "the after-ability hook summons the Timeless Ancient directly right of the titan");
 
         // 三个技能牌：0 费德鲁伊法术，各带一个任务，没有别的槽位。
         foreach (string ability in new[] { "TTN_903t", "TTN_903t2", "TTN_903t3" })

@@ -26,7 +26,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
     /// <summary>
     /// 观赏鸟类（VAC_408）：「从你的牌库中发现一张随从牌。使其所有的复制获得+2/+1（无论它们在哪）。」
-    /// 选项是牌库里每张不同的随从牌（同一张牌的多个复制合成一个选项，写法同液压压裂的现有实体选择）；
+    /// 选项是牌库里每张不同的随从牌（同一张牌的多个复制、含重印，按卡牌身份合成一个选项——
+    /// DeckbuildingRules.DistinctByIdentity 的分组，写法同液压压裂的现有实体选择）；
     /// 回答后先往手里加选中牌的一张复制，再给牌库、手牌、战场上这张牌的全部实体挂 VAC_408e。
     /// 「无论它们在哪」按结算那一刻有的实体算：之后才被洗入、抽到时新产生的复制不挂，差别见报告。
     /// </summary>
@@ -48,11 +49,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Power = new Power { PowerTask = StateTaskList.Chain(OpenChoice, LeagueChoices.Deliver) };
         }
 
-        // 牌库里每张不同的随从牌出一个选项；牌库里没有随从就没有选择、什么也不发生。
+        // 牌库里每张不同的随从牌出一个选项（按卡牌身份分组：同一张卡的重印也算同一张，DeckbuildingRules.DistinctByIdentity）；
+        // 牌库里没有随从就没有选择、什么也不发生。
         private static readonly ISimpleTask OpenChoice = new CustomTask((g, c, s, t, k) =>
             LeagueChoices.PickExisting(new EffectContext(g, c.Id, s.Id, t?.Id, k),
-                c.DeckZone.Where(p => p.Card.Type == CardType.MINION)
-                    .GroupBy(p => p.Card.Id).Select(group => group.First()).ToList(),
+                DeckbuildingRules.DistinctByIdentity(c, p => p.Card.Type == CardType.MINION)
+                    .Select(group => group.First()).ToList(),
                 Resolve));
 
         private static void Resolve(IPlayable chosen)
@@ -370,7 +372,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>
     /// 迷失者塞尔杜林（WW_815）：「战吼：如果你的套牌里没有相同的牌，在本回合中获得免疫并攻击所有敌人。」
     /// 「没有相同的牌」按战吼结算时自己牌库里的牌判断（近似：英文文本是「开局的套牌」；
-    /// 对局里被洗入或抽走会使口径有差别，见报告）。命中就先挂 WW_815e（免疫，
+    /// 对局里被洗入或抽走会使口径有差别，见报告），判重的键是卡牌身份
+    /// （DeckbuildingRules.HasNoDuplicates：同一张卡的重印也算同一张）。命中就先挂 WW_815e（免疫，
     /// 卡表带「只在本回合」的标记，引擎在回合结束时自动撤掉），再逐个攻击对手的随从和英雄（写法同战刃挑战者）。
     /// </summary>
     internal static class TheldurinTheLost
@@ -386,7 +389,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((game, controller, source, target, stack) => {
                 if (!(source is Minion body)) return;
-                if (controller.DeckZone.GroupBy(p => p.Card.Id).Any(group => group.Count() > 1)) return;
+                if (!DeckbuildingRules.HasNoDuplicates(controller)) return;
                 Generic.AddEnchantmentBlock(game, Cards.FromId(EnchantId), (IPlayable)source, body);
                 var enemies = controller.Opponent.BoardZone.Interactable.Cast<ICharacter>()
                     .Append(controller.Opponent.Hero).ToArray();
@@ -416,7 +419,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
     /// <summary>
     /// 挑选配种者（CS3_015 / LEG_CS3_015，两个证件同一张卡）：「战吼：从你的牌库中发现一张野兽牌的复制。」
-    /// 选项是牌库里每张不同的野兽牌；回答后往手里加选中牌的一张复制，原牌留在牌库。
+    /// 选项是牌库里每张不同的野兽牌（按卡牌身份分组，同一张卡的重印也算同一张）；回答后往手里加选中牌的一张复制，原牌留在牌库。
     /// </summary>
     internal static class SelectiveBreeder
     {
@@ -438,11 +441,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         [LeagueCard("LEG_CS3_015", 113351, Version = "c266af0d05b4")]
         internal static void Configure_LEGCS3015(Card card) => Configure(card);
 
-        // 牌库里每张不同的野兽牌出一个选项；没有野兽就没有选择、什么也不发生。
+        // 牌库里每张不同的野兽牌出一个选项（按卡牌身份分组：同一张卡的重印也算同一张，DeckbuildingRules.DistinctByIdentity）；
+        // 没有野兽就没有选择、什么也不发生。
         private static readonly ISimpleTask OpenChoice = new CustomTask((g, c, s, t, k) =>
             LeagueChoices.PickExisting(new EffectContext(g, c.Id, s.Id, t?.Id, k),
-                c.DeckZone.Where(p => p.Card.IsRace(Race.BEAST))
-                    .GroupBy(p => p.Card.Id).Select(group => group.First()).ToList(),
+                DeckbuildingRules.DistinctByIdentity(c, p => p.Card.IsRace(Race.BEAST))
+                    .Select(group => group.First()).ToList(),
                 Resolve));
 
         private static void Resolve(IPlayable chosen)

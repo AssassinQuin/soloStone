@@ -104,15 +104,31 @@ internal static class ReplayRetry
                 if (offer == null || !Runner.Act(clone, offer)) { answered = false; break; }
             }
             if (!answered) continue;
+            // 古神激活的落位采纳（换答路上）：换答执行完，召唤/亡语级联的落位可能是纯次序差——军团分支
+            // （BE_017t5）引擎把死了的亡语随从召在场尾，零售（patch 37.2 修过「Army of N'Zoth 的随从召唤
+            // 在错误的位置」，记录是修复后的行为）落在恩佐斯身旁：先照记录把棋盘次序对齐再比，不然换对了
+            // 分支也过不了比较（老格式记录的分支没记，就是靠这一路找到军团的）。只认上一步是古神本体的
+            // 激活（OldGodRules.Catalog），别的步不碰；试走阶段不记发现，没采纳的流不在报告里留话。
+            var activation = record.Steps[failedStep - 1].Source;
+            bool reordered = false;
+            if (activation != null && activation.Zone == "PLAY" && activation.Kind == "MINION"
+                && OldGodRules.Catalog(activation.Card).Length != 0)
+                foreach (int p in new[] { 1, 2 })
+                    reordered |= AdoptBoardOrder(Player(clone, p), p,
+                        record.Steps[failedStep].State?.Player(p)?.Board, null, $"step {failedStep + 1}");
             var taken = new List<Snapshot> { new Snapshot { StepIndex = failedStep - 1, Game = snapshot.Game.CloneExact() } };
             // 这一遍试走的决定先收着，采纳了才发采样钩子（和 TryRetry 同一规矩）。
             var walked = new List<ReplayDecision>();
+            // 这一步开始之前的快照也存住（TryRetry 的 taken 同款）：老格式记录一连串激活、每步的分支都要
+            // 换答试，下一段梯子拿它作底。
+            taken.Add(new Snapshot { StepIndex = failedStep, Game = clone.CloneExact() });
             if (!ReplayOneOnClone(clone, record, failedStep, walked, alt)) continue;
             snapshots.RemoveAll(snap => snap.StepIndex >= failedStep - 1);
             snapshots.AddRange(taken);
             report.StepsCompared = report.StepsMatched = failedStep + 1;
             report.Retries.Add($"step {failedStep + 1}: matched on retry (a choice the record has no answer for was answered"
-                + $" with option {alt + 1})");
+                + $" with option {alt + 1})"
+                + (reordered ? "; the activation's board landing was re-ordered to the record's" : ""));
             if (onDecision != null) foreach (var decision in walked) onDecision(decision);
             return clone;
         }

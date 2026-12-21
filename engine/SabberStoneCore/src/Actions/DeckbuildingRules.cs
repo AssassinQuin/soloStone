@@ -196,9 +196,35 @@ namespace SabberStoneCore.Actions
         /// "If your deck started with no duplicates" (Reno, Lone Ranger; Deepminer Brann, Gunslinger Kurtrus, Rheastrasza and
         /// Spirit of the Badlands say the same; the wiki files it under Highlander): no two cards of the controller's starting
         /// deck share a card identity. The starting deck is <see cref="Controller.DeckCards"/>; what left it since does not count.
+        /// The live-deck gauge at the moment of play is <see cref="HasNoDuplicates"/>.
         /// </summary>
         public static bool StartedWithNoDuplicates(Controller controller) =>
             !controller.DeckCards.GroupBy(card => card.Identity).Any(group => group.Skip(1).Any());
+
+        /// <summary>
+        /// 「牌库里没有相同的牌」的活牌库口径：按此刻 <see cref="Controller.DeckZone"/> 里的实体判，战吼结算那一刻
+        /// 之后被洗进来的、抽走的都会改变答案。两个口径的分工——卡面写「如果你的套牌里没有相同的牌」而规则读
+        /// 「开局」的（孤胆游侠雷诺 WW_0700、深矿布莱恩 DEEP_020 那批）走 <see cref="StartedWithNoDuplicates"/>；规则读
+        /// 「打出去那一刻」的走本方法（Highlander 页 Notes：「Highlander Battlecries check for your current deck
+        /// state when played.」：启迪者伊莉斯经引擎的 SelfCondition.IsNoDupeInDeck，迷失者塞尔杜林 WW_815 经本方法）。
+        /// 判重的键都是卡牌身份（<see cref="Card.Identity"/>，同一张卡的重印算同一张：寒冰屏障的经典版 EX1_289
+        /// 和核心版 CORE_EX1_289 同在牌库就算有重复；CardIdentity #225 的口径），不是卡牌 Id。
+        /// </summary>
+        public static bool HasNoDuplicates(Controller controller) =>
+            !controller.DeckZone.GroupBy(p => p.Card.Identity).Any(group => group.Skip(1).Any());
+
+        /// <summary>
+        /// 牌库（可过滤）按卡牌身份（<see cref="Card.Identity"/>）分组：每组是此刻牌库里同一张卡（重印也算同一张）
+        /// 的实体列表，保持牌库次序。是 <see cref="HasNoDuplicates"/> 那个口径的取样形态：「从你的牌库中发现一张
+        /// 不同的牌」一类的选项按身份取（同名的两张算一个选项），组内取哪一个、取几组由调用处决定
+        /// （DiscoverRealRules.Take 均匀抽几组、组内随机挑一张；观赏鸟类、挑选配种者取组内第一个），本方法只负责分组。
+        /// </summary>
+        public static List<List<IPlayable>> DistinctByIdentity(Controller controller, Func<IPlayable, bool> filter = null)
+        {
+            IEnumerable<IPlayable> deck = controller.DeckZone;
+            if (filter != null) deck = deck.Where(filter);
+            return deck.GroupBy(p => p.Card.Identity).Select(group => group.ToList()).ToList();
+        }
 
         /// <summary>
         /// Prince Renathal's Health: the player whose starting deck holds him begins the game with 40 Health instead of
