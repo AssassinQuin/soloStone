@@ -23,16 +23,16 @@ namespace SabberStoneCore.Actions
         internal static void ClearAutomaticQualification(IPlayable source) => source.NativeTags.Remove(DreamCastQualified);
         internal static void CaptureHeldQualifications(Controller payer, IPlayable source, int paidCost)
         {
-            if (source.Card.Id == "EDR_846") source[DreamCastQualified] = source[DreamQualified];
-            foreach (var held in payer.HandZone.Where(c => c.Id != source.Id && c.Card.Id == "EDR_846").ToArray())
+            if (source.Card.QualifiesDreams) source[DreamCastQualified] = source[DreamQualified];
+            foreach (var held in payer.HandZone.Where(c => c.Id != source.Id && c.Card.QualifiesDreams).ToArray())
                 if (paidCost > held.Cost) held[DreamQualified] = 1;
         }
         internal static int HandCountForCost(IPlayable source) => source.Controller.HandZone.Count + (source.Id == 0 ? 1 : 0);
-        public static void GrantDeathwingDiscount(IPlayable source, int amount)
+        public static void GrantDeathwingDiscount(IPlayable source, string enchantmentId, int amount)
         {
             var owner = source.Controller;
             var before = Capture(owner.HandZone.Concat(owner.DeckZone).OfType<Playable>());
-            Enchantment.GetInstance(owner, source, owner, Cards.FromId("CATA_497e"), amount);
+            Enchantment.GetInstance(owner, source, owner, Cards.FromId(enchantmentId), amount);
             Publish(before);
         }
 
@@ -109,7 +109,7 @@ namespace SabberStoneCore.Actions
         }
         internal static void CopyMemory(IPlayable source, IPlayable copy)
         {
-            if (source.Card.Id == "EDR_846") copy[DreamQualified] = source[DreamQualified];
+            if (source.Card.QualifiesDreams) copy[DreamQualified] = source[DreamQualified];
             if (HasManaNumbers(source))
                 foreach (var tag in new[] { LockedMana, DisplayMana, GameTag.TAG_SCRIPT_DATA_NUM_1 }) copy[tag] = source[tag];
             foreach (var operation in ((Playable)source)._costManager?.PersistentOperations()
@@ -175,7 +175,7 @@ namespace SabberStoneCore.Actions
         }
         internal static bool RemoveNumericEnchantments(Playable source)
         {
-            var enchantments = source.AppliedEnchantments?.Where(e => e.Card.Id == "TIME_030e1" || e.Power.Enchant != null
+            var enchantments = source.AppliedEnchantments?.Where(e => e.Card.ExternalCostEnchant || e.Power.Enchant != null
                 && e.Power.Enchant.Effects.All(effect => effect.Tag == GameTag.COST)).ToArray() ?? Array.Empty<Enchantment>();
             foreach (var enchantment in enchantments) enchantment.Remove();
             return enchantments.Length != 0;

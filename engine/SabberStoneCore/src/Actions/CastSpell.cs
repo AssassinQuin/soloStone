@@ -234,9 +234,8 @@ namespace SabberStoneCore.Actions
 				    if (spell.Power?.PowerTask is DecisionSpellTask decision && !IsTrackedSpellBody(game, spell))
                         game.TaskQueue.Execute(decision, c, spell, target,
                             subOption: spell.ChooseOne && chooseOne > 0 && !UsesChooseBoth(spell) ? chooseOne - 1 : -1);
-                    else if (repeat && spell.ChooseOne && (chooseOne > 0 || spell[RepeatRules.ChooseBoth] != 0) &&
-                        spell.Card.Id != "EX1_165" && spell.Card.Id != "BRM_010" && spell.Card.Id != "AT_042" &&
-                        spell.Card.Id != "UNG_101" && spell.Card.Id != "ICC_051" && spell.Card.Id != "ICC_047")
+                    // 重复施放的抉择重放所选项；实体恒为手牌施放的法术，随从抉择（变形德鲁伊）不会走到这里。
+                    else if (repeat && spell.ChooseOne && (chooseOne > 0 || spell[RepeatRules.ChooseBoth] != 0))
                     {
                         if (spell[RepeatRules.ChooseBoth] != 0)
                             foreach (var option in spell.ChooseOnePlayables) option.ActivateTask(PowerActivation.POWER,target,chooseOne,spell);

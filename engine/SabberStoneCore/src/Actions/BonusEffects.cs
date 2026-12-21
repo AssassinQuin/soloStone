@@ -15,19 +15,14 @@ namespace SabberStoneCore.Actions
         public const GameTag Elusive = (GameTag)1211;
         public const GameTag Keyword1 = (GameTag)4161;
         public const GameTag Keyword2 = (GameTag)4162;
-        private static readonly (GameTag Keyword, string Actor)[] KeywordActors = {
-            (GameTag.TAUNT, "TTN_719e1"), (GameTag.WINDFURY, "TTN_719e3"),
-            (GameTag.DIVINE_SHIELD, "TTN_719e"), (GameTag.POISONOUS, "TTN_719e4"),
-            (Elusive, "TTN_719e5"), (GameTag.RUSH, "TTN_719e2"),
-            (GameTag.LIFESTEAL, "TTN_719e7"), (GameTag.REBORN, "TTN_719e6") };
-        public static IReadOnlyList<GameTag> Pool { get; } = Array.AsReadOnly(KeywordActors.Select(entry => entry.Keyword).ToArray());
-        private static readonly Dictionary<GameTag, string> ActorsByKeyword =
-            KeywordActors.ToDictionary(entry => entry.Keyword, entry => entry.Actor);
-        private static readonly Dictionary<string, GameTag> KeywordsByActor =
-            KeywordActors.ToDictionary(entry => entry.Actor, entry => entry.Keyword, StringComparer.Ordinal);
+        // 关键词→附魔的映射不再是规则层的表：每张附魔在自己的定义里声明 BonusKeyword，
+        // ConfigureEnchantment 登记时按声明入册。字典保持插入序 = 随机池的抽取序（种子对齐，勿乱序）。
+        private static readonly Dictionary<GameTag, Card> ActorsByKeyword = new Dictionary<GameTag, Card>();
+        private static IReadOnlyList<GameTag> _pool;
+        public static IReadOnlyList<GameTag> Pool => _pool ??= Array.AsReadOnly(ActorsByKeyword.Keys.ToArray());
 
-        internal static bool RetainActor(Card card) => KeywordsByActor.ContainsKey(card.Id)
-            || card.Id == "BE_996e" || card.Id == "JAIL_101e" || card.Id == "TLC_465e";
+        // 带关键词的奖励附魔（Give/Steal 事后查它的实体）与声明过 RetainedEnchant 的附魔都需要实体存在。
+        internal static bool RetainActor(Card card) => card.BonusKeyword != 0 || card.RetainedEnchant;
 
         // 带状态：显式记了状态标签的，或者身上挂着关键词对标签的（扭曲巨兽那类）——问标签，不点名卡。
         internal static bool HasState(Minion minion)
@@ -57,22 +52,23 @@ namespace SabberStoneCore.Actions
         private static void Give(Minion target, IPlayable source, GameTag keyword)
         {
             target[State] = 1;
-            if (!ActorsByKeyword.TryGetValue(keyword, out string actor))
+            if (!ActorsByKeyword.TryGetValue(keyword, out Card actor))
                 throw new ArgumentException("Unknown Bonus Effect keyword.", nameof(keyword));
-            Generic.AddEnchantmentBlock(target.Game, Cards.FromId(actor), source, target);
+            Generic.AddEnchantmentBlock(target.Game, actor, source, target);
             target.AppliedEnchantments.Last()[State] = 1;
             if (keyword == GameTag.REBORN) target[GameTag.HAS_BEEN_REBORN] = 0;
         }
 
         public static void ConfigureEnchantment(Card card)
         {
-            if (!KeywordsByActor.TryGetValue(card.Id, out var keyword))
-                throw new ArgumentException("Unknown Bonus Effect enchantment.");
+            if (card.BonusKeyword == 0)
+                throw new ArgumentException("Bonus Effect enchantment must declare its keyword.", nameof(card));
             card.Implemented = true;
             Cards.DeclareLegacyPoolExclusion(card);
-            card.Power = new Power { Enchant = keyword == Elusive
+            ActorsByKeyword[card.BonusKeyword] = card;
+            card.Power = new Power { Enchant = card.BonusKeyword == Elusive
                 ? new Enchant(Effects.CantBeTargetedBySpellsAndHeroPowers)
-                : new Enchant(keyword, EffectOperator.SET, 1) };
+                : new Enchant(card.BonusKeyword, EffectOperator.SET, 1) };
         }
 
         internal static void Set(Minion target, GameTag keyword, bool active)

@@ -888,6 +888,25 @@ namespace SabberStoneCore.Model
 		// 不再点名卡牌 ID。见 CastSpell.cs 的 RefreshRetainedSpells。
 		internal string RetainedSpellId { get; set; }
 
+		// 梦境资格（2026-12-21，engine-ids 清理 A1）：莎拉达希尔（EDR_846）一类卡在手时，别的法术付费施放后若付费
+		// 超过自己的费用，就获得「梦境已合格」状态；复制时状态跟着走。卡在 Configure 里声明
+		// （Shaladrassil 是唯一一张），CostRules.CaptureHeldQualifications / CopyMemory 按这个声明记录。
+		internal bool QualifiesDreams { get; set; }
+
+		// 外部费用附魔（2026-12-21，engine-ids 清理 A1）：不进 CostManager 的隐藏费用、在最终费用阶段按脚本值
+		// 扣减的附魔（分歧的 TIME_030e1 是唯一一张），离手/恢复时一并移除。附魔在自己的定义里声明，
+		// CostRules.AfterExternalCostAuras / RemoveNumericEnchantments 按这个声明识别。
+		internal bool ExternalCostEnchant { get; set; }
+
+		// 奖励效果关键词（2026-12-21，engine-ids 清理 A1）：这张附魔给随从授予的关键词（TTN_719e 系列八张）。
+		// 附魔在自己的注册处声明；BonusEffects.ConfigureEnchantment 按声明登记关键词→附魔映射，
+		// Give/Steal/Eligible 的随机池（抽取序 = 声明序）与实体保留判定都由它派生。
+		internal GameTag BonusKeyword { get; set; }
+
+		// 保留附魔（2026-12-21，engine-ids 清理 A1）：无历史模式下也要创建附魔实体的牌（锋线铁裔、紫罗兰惩戒者、
+		// 缠绕藤蔓的亡语附魔）。规则层不按 ID 查询它们，但机制需要实体存在；声明写在自己的定义里。
+		internal bool RetainedEnchant { get; set; }
+
 		// 荣誉击杀（「Honorable Kill: …」）：带关键词的来源造成刚好打死的伤害时，以它为来源再跑的这个任务。
 		// 判定见 Actions/HonorableKillRules（伤害结算处），卡在 Configure 里声明这一行；没有就是 null。
 		internal Tasks.ISimpleTask HonorableKillTask { get; set; }

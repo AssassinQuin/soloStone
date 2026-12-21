@@ -1,4 +1,5 @@
 using System;
+using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 
 namespace SabberStoneCore.CardSets.Client.Sets
@@ -15,14 +16,18 @@ namespace SabberStoneCore.CardSets.Client.Sets
             register(Stranglevine.DbfId, "TLC_465", Stranglevine.Configure);
             register(Tyrannogill.DbfId, "TLC_240", Tyrannogill.Configure);
             register(StoryOfGalvadon.DbfId, "TLC_444", StoryOfGalvadon.Configure);
-            register(104883, "TTN_719e1", SabberStoneCore.Actions.BonusEffects.ConfigureEnchantment);
-            register(104885, "TTN_719e3", SabberStoneCore.Actions.BonusEffects.ConfigureEnchantment);
-            register(97639, "TTN_719e", SabberStoneCore.Actions.BonusEffects.ConfigureEnchantment);
-            register(104886, "TTN_719e4", SabberStoneCore.Actions.BonusEffects.ConfigureEnchantment);
-            register(104887, "TTN_719e5", SabberStoneCore.Actions.BonusEffects.ConfigureEnchantment);
-            register(104884, "TTN_719e2", SabberStoneCore.Actions.BonusEffects.ConfigureEnchantment);
-            register(104889, "TTN_719e7", SabberStoneCore.Actions.BonusEffects.ConfigureEnchantment);
-            register(104888, "TTN_719e6", SabberStoneCore.Actions.BonusEffects.ConfigureEnchantment);
+            // 奖励效果附魔自己声明授予的关键词（BonusEffects.DeclareActor 的路线已并入这个声明）；
+            // 下列顺序 = 随机池抽取序（BonusEffects.GiveRandom 按序抽），与旧 KeywordActors 表一致，勿重排。
+            void BonusEnchant(int dbfId, string id, GameTag keyword) =>
+                register(dbfId, id, card => { card.BonusKeyword = keyword; SabberStoneCore.Actions.BonusEffects.ConfigureEnchantment(card); });
+            BonusEnchant(104883, "TTN_719e1", GameTag.TAUNT);
+            BonusEnchant(104885, "TTN_719e3", GameTag.WINDFURY);
+            BonusEnchant(97639, "TTN_719e", GameTag.DIVINE_SHIELD);
+            BonusEnchant(104886, "TTN_719e4", GameTag.POISONOUS);
+            BonusEnchant(104887, "TTN_719e5", SabberStoneCore.Actions.BonusEffects.Elusive);
+            BonusEnchant(104884, "TTN_719e2", GameTag.RUSH);
+            BonusEnchant(104889, "TTN_719e7", GameTag.LIFESTEAL);
+            BonusEnchant(104888, "TTN_719e6", GameTag.REBORN);
             register(118492, "TLC_230t", TREEEES.ConfigureToken);
             register(TREEEES.DbfId, "TLC_230", TREEEES.Configure);
             register(HighCultistHerenn.DbfId, "TLC_810", HighCultistHerenn.Configure);
