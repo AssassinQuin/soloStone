@@ -979,6 +979,10 @@ these kinds.
 ## Building and proving on this machine
 
 - The host has SDK 8 only. Builds and proofs run in the container; the commands are in the tracker's 常用命令 table.
+- **search_graph 的 qn 前缀是文件路径，不是 C# 命名空间（2026-12-21）。** `engine.SabberStoneCore.src.Loader.StandardSets`
+  里的 `src.Loader` 是目录（`src/Loader/`），真正的命名空间是 `SabberStoneCore.Loader`（和 LeaguePools 同一个）。宿主没有
+  C# LSP，语法错误要到容器编译才暴露；引用别处类型前先读目标文件头几行拿真 namespace，别用 qn 前缀或别的文件的
+  using 当依据——P1 那次 CS0234 就是这样来的。
 - One build at a time. `dev-sync: waiting for another dev.sh call to finish` is normal: the lock is host-wide. Three
   concurrent builds once wedged Docker on this 16 GB machine. Run a long command in the background and wait for its
   notification; do not poll and do not start a second one.
