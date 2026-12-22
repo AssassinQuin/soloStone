@@ -22,7 +22,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 from league.train import vc_runtime  # noqa: E402,F401   必须在 numpy、torch 之前：见那个文件的说明
-from league_case import LeagueCase  # noqa: E402
+from league_case import LeagueCase
+import league.train.samples as samples_module  # noqa: E402
 
 import numpy as np  # noqa: E402
 
@@ -44,6 +45,7 @@ if torch is not None:
     from league.train import samples as S
     from league.train import train as T
     from league.train import batches as B
+    from league.train import evaluation as E
     from league.train import winloss as W
     from league.train import model as M
     from league.train.model import HEAD_SETS, INPUTS, OUTPUTS, SIZES, Net, export
@@ -232,6 +234,25 @@ def hand_written_bytes(state_count=None, action_count=None):
     out += struct.pack("<8i", -1, 0, 0, 1, 1, 0, 0, 0)                       # 文件尾：没打完、抛了、局数、决定数、
     out += struct.pack("<2q", 0, 0)                                          # 往后模拟、其中崩了、没打完、两个毫秒
     return bytes(out), state_count_at, action_count_at
+
+
+class RowKindsChunkInvarianceTests(LeagueCase):
+    def test_row_kinds_chunk_size_invariant(self):
+        """row_kinds 分块算 position 时必须用块内相对起点（12-22 审计发现：减了绝对 start，
+        第 50,000 行起 kind 全错）。不同 KIND_CHUNK 必须产出逐位相同的行种类。"""
+        s = synthetic(decisions=2800, seed=11, games=280, minions=3)
+        self.assertGreater(s.rows, samples_module.KIND_CHUNK)
+        ref = s.row_kinds()
+        old = samples_module.KIND_CHUNK
+        try:
+            for chunk in (20000, 7000, 120000):
+                samples_module.KIND_CHUNK = chunk
+                self.assertTrue(
+                    np.array_equal(ref, s.row_kinds()),
+                    f"row_kinds differs at KIND_CHUNK={chunk}",
+                )
+        finally:
+            samples_module.KIND_CHUNK = old
 
 
 def synthetic(decisions=300, seed=0, games=10, minions=0):
@@ -1706,6 +1727,61 @@ class Learning(LeagueCase):
         self.assertGreater(result["route"]["accuracy"], 0.8)                # 路线：赢局的局号 % 4
 
 
+@unittest.skipIf(torch is None, MISSING)
+class IdentityDropout(LeagueCase):
+    """身份 dropout：摘法（和评估消融同一个函数）、按决定采样、摘了的决定不进信念的损失；forward 和检查点不变。"""
+
+    def test_dropping_the_opponent_identity_voids_the_candidate_rows_and_dropping_the_own_one_the_deck_row(self):
+        s = synthetic(8, games=4)
+        batch = next(iter(T.iterate(s, s.row_kinds(), np.arange(s.decisions), 8, CPU, T.targets(s))))
+        before = {key: value.clone() for key, value in batch.tensors.items()}
+        no, yes = torch.zeros(8, 1, dtype=torch.bool), torch.ones(8, 1, dtype=torch.bool)
+        out = M.drop_identity(batch.tensors, yes, no)
+        self.assertTrue((out["deck"][:, 10:18] == -1).all() and (out["valid"][:, 10:18] == 0).all() and (out["deck_valid"][:, 1:] == 0).all())
+        self.assertTrue((out["deck_valid"][:, 0] == 1).all() and torch.equal(out["deck_num"][:, 0], before["deck_num"][:, 0]))
+        self.assertTrue(torch.equal(out["deck"][:, 9], before["deck"][:, 9]))            # 自己的原型没摘
+        out = M.drop_identity(batch.tensors, no, yes)
+        self.assertTrue((out["deck"][:, 9] == -1).all() and (out["deck_valid"][:, 0] == 0).all() and (out["deck_num"][:, 0] == 0).all())
+        self.assertTrue(torch.equal(out["deck"][:, 10:18], before["deck"][:, 10:18]) and torch.equal(out["valid"][:, 10:18], before["valid"][:, 10:18]))
+        half = torch.tensor([[True], [False]] * 4)
+        out = M.drop_identity(batch.tensors, half, no)                                  # 逐个决定：只为真的摘
+        self.assertTrue((out["deck"][0::2, 10:18] == -1).all() and torch.equal(out["deck"][1::2], before["deck"][1::2]))
+        for key, value in batch.tensors.items():                                         # 原来的输入没动，没摘的张量原样共享
+            self.assertTrue(torch.equal(value, before[key]))
+        self.assertIs(out["card"], batch.tensors["card"])
+
+    def test_the_switch_samples_per_decision_and_the_dropped_decisions_leave_the_belief_loss(self):
+        model = small_model()
+        self.assertEqual(model.identity_dropout, 0.0)                                    # 缺省关着
+        none, own_none = model.identity_masks(200, CPU)
+        self.assertFalse(none.any() or own_none.any())
+        model.identity_dropout = 1.0
+        opponent, own = model.identity_masks(16, CPU)
+        self.assertEqual((tuple(opponent.shape), bool(opponent.all()), bool(own.all())), ((16, 1), True, True))
+        for bad in (-0.1, 1.5):
+            model.identity_dropout = bad
+            with self.assertRaisesRegex(ValueError, "identity_dropout must be in"):
+                model.identity_masks(4, CPU)
+        s = synthetic(240, games=12)
+        kinds = s.row_kinds()
+        t = T.targets(s, routes_for(s))
+        model.identity_dropout = 1.0
+        batch = next(iter(T.iterate(s, kinds, np.arange(64), 64, CPU, t)))
+        opponent, own = model.identity_masks(len(batch.idx), CPU)
+        batch.tensors = M.drop_identity(batch.tensors, opponent, own)
+        with torch.no_grad():
+            belief = dict(zip(model.output_names, model(**batch.tensors)))["belief"]
+            self.assertTrue((belief == 0).all())                                         # 候选行全作废：信念头没有输出
+            unmasked = T.loss_of(model, batch, T.DEFAULT_WEIGHTS)[1]["belief"]            # 不掩的话每个决定是 -log(1e-8)
+        self.assertGreater(unmasked, 10.0)
+        batch.has_belief = batch.has_belief & ~opponent.squeeze(1)                        # fit 的做法：摘了的不进信念的损失
+        with torch.no_grad():
+            masked = T.loss_of(model, batch, T.DEFAULT_WEIGHTS)[1]
+        self.assertEqual(masked["belief"], 0.0)
+        self.assertTrue(all(math.isfinite(value) for value in masked.values()))
+        self.assertNotIn("identity_dropout", dict(model.state_dict()))                   # 开关不进检查点
+
+
 def baseline_records():
     """固定胜率基线用的记录：都是二号位记的，每局一个换牌决定、一个普通决定。训练的一边：D1 对 Arch B 我先手的 20 局
     （15 赢、4 输、1 平）、对 Arch C 我先手的 25 局（5 赢），另有一局没打完的；留出的一边 7 局。"""
@@ -1843,6 +1919,58 @@ class Evaluation(LeagueCase):
                          {"win_now": True, "lose_soon": False})
         self.assertTrue(lines["six"][self.LINES[4]]["passed"])
 
+    def test_within_matchup_concordance_pairs_only_inside_a_matchup(self):
+        # 两个阵各自把赢排在输前面（层内 1.0），池化的配对却跨阵：阵 a 整体高、阵 b 整体低，池化是 0.75
+        strata = np.array(["a", "a", "b", "b"])
+        self.assertEqual(E.within_matchup_concordance([0.9, 0.8, 0.2, 0.1], [1.0, 0.0, 1.0, 0.0], strata),
+                         {"concordance": 1.0, "pairs": 2, "matchups": 2})
+        self.assertEqual(E._pairwise_concordance(np.array([0.9, 0.8, 0.2, 0.1]), np.array([1.0, 0.0, 1.0, 0.0])), 0.75)
+        self.assertEqual(E.within_matchup_concordance([0.8, 0.9, 0.1, 0.2], [1.0, 0.0, 1.0, 0.0], strata)["concordance"], 0.0)
+        row = E.within_matchup_concordance([0.5, 0.5, 0.5], [1.0, 0.0, 1.0], ["a", "a", "b"])   # 全平是 0.5；只赢不输的阵不进
+        self.assertEqual((row["concordance"], row["pairs"], row["matchups"]), (0.5, 1, 1))
+        self.assertTrue(math.isnan(E.within_matchup_concordance([0.2], [1.0], ["a"])["concordance"]))
+
+    def test_matchup_strata_and_the_table_s_within_matchup_and_ablation_columns(self):
+        s = synthetic(240, games=12)
+        s.first[:] = 1                                                  # 都是我先手：阵按（我方原型、对方原型）分
+        s.winner[6], s.winner[7] = 2, 1                                 # 留出的局里同一个阵有赢有输（合成的局按局号奇偶定输赢）
+        kinds = s.row_kinds()
+        routes = routes_for(s)
+        t = T.targets(s, routes)
+        hold_game = T.holdout_mask(s.seed, 6, 3)
+        idx = T.usable(s)[hold_game[s.game[T.usable(s)]]]
+        self.assertEqual(sorted(set(E.matchup_strata(s, s.game[idx]))), ["Arch A|Arch A|1", "Arch B|Arch B|1", "Arch C|Arch C|1"])
+        base = T.FixedWinRate(s, np.nonzero(~hold_game)[0])(s, idx)
+        torch.manual_seed(5)
+        model = small_model("v2")
+        with small_rows():
+            table = T.evaluate_models(s, kinds, idx, t, base, T.damage_controls(s, kinds, idx),
+                                      [{"label": "v2", "head_set": "v2", "model": model}], CPU, routes, {})
+        row = table["value"][0]
+        self.assertEqual(row["sources"]["fixed win rate"]["within-matchup concordance"], 0.5)   # 阵内的基线是常数
+        self.assertTrue(0.0 <= row["sources"]["v2"]["within-matchup concordance"] <= 1.0)
+        self.assertEqual(set(table["within matchup"]), {"v2"})
+        self.assertEqual(sorted(table["within matchup"]["v2"]), ["all decisions", "by stage"])
+        self.assertGreater(table["within matchup"]["v2"]["all decisions"]["pairs"], 0)
+        self.assertEqual(set(row["identity ablation"]), {"v2"})
+        self.assertEqual(set(row["identity ablation"]["v2"]), set(E.ABLATIONS))
+        for name, scores in row["identity ablation"]["v2"].items():
+            self.assertEqual((scores["decisions"], 0.0 <= scores["brier"] <= 1.0), (row["decisions"], True))
+        # 消融列和审计的摘法一致：候选行按种类作废（种类 12）算出来的价值，和 drop_identity 按位置摘的一样
+        p = E.predict_without_identity(model, s, kinds, idx, CPU, t, 64, "opponent")
+        audit = []
+        for part in T.iterate(s, kinds, idx, 64, CPU, t):
+            ten = dict(part.tensors)
+            rows = ten["kind"] == S.CANDIDATE_KIND
+            ten["deck"] = torch.where(rows, torch.full_like(ten["deck"], -1), ten["deck"])
+            ten["valid"] = torch.where(rows, torch.zeros_like(ten["valid"]), ten["valid"])
+            dv = ten["deck_valid"].clone()
+            dv[:, 1:] = 0
+            ten["deck_valid"] = dv
+            with torch.no_grad():
+                audit.append(dict(zip(model.output_names, model(**ten)))["value"].numpy())
+        self.assertTrue(np.allclose(p, np.concatenate(audit), atol=1e-6))
+
     def test_the_table_holds_every_section_side_by_side(self):
         s = synthetic(240, games=12)
         kinds = s.row_kinds()
@@ -1920,6 +2048,8 @@ class CommandLine(LeagueCase):
         self.assertEqual((saved["fit"]["buckets"], saved["fit"]["tf32"], saved["fit"]["prefetch"]), (False, False, True))   # 预取缺省开、分桶缺省关；TF32 只在 cuda 上算开
         self.assertTrue(Path(saved["fit"]["cache"]).resolve().is_relative_to(Path(os.environ["SOLOSTONE_SAMPLE_CACHE"]).resolve()))   # 记下样本是从哪份缓存来的
         self.assertIn("sampling: batches in the shuffled order; TF32 off; prefetch on;", text)
+        self.assertEqual(summary["fit"]["identity dropout"], 0.0)                         # 身份 dropout 缺省关
+        self.assertIn("; identity dropout 0\n", text)
         if onnx is not None:
             props = {prop.key: prop.value for prop in onnx.load(str(out.with_suffix(".onnx"))).metadata_props}
             self.assertEqual((props["card_vocab"].split("\n"), props["arch_vocab"].split("\n"), props["route_classes"]), (VOCAB, ARCH["names"], "4"))
@@ -1933,10 +2063,12 @@ class CommandLine(LeagueCase):
             again = self.tmp_path / "fit" / "again"
             self.assertEqual(T.main(["fit", "--out", str(again), "--samples", str(data), "--size", "S", "--epochs", "1", "--init",
                                      str(first.with_suffix(".pt")), "--weights", "route=0", "--buckets", "--no-tf32", "--no-prefetch",
-                                     *self.FLAGS]), 0)
+                                     "--identity-dropout", "0.3", *self.FLAGS]), 0)
         summary = json.loads(again.with_suffix(".json").read_text(encoding="utf-8"))
         kept = [head for head in T.HEADS if head != "route"]
         self.assertEqual(summary["fit"]["init"], str(first.with_suffix(".pt")))
+        self.assertEqual(summary["fit"]["identity dropout"], 0.3)                        # 开关记进训练记录；张量和头集照旧
+        self.assertEqual(sorted(T.read_checkpoint(again.with_suffix(".pt"))["state"]), sorted(T.read_checkpoint(first.with_suffix(".pt"))["state"]))
         self.assertEqual((summary["fit"]["buckets"], summary["fit"]["tf32"], summary["fit"]["prefetch"]), (True, False, False))   # 三个开关都记下
         self.assertEqual((summary["heads"], summary["outputs"]), (kept, [name for name in OUTPUTS if name != "route"]))
         self.assertEqual(T.read_checkpoint(again.with_suffix(".pt"))["trained"], sorted(kept))
@@ -1973,6 +2105,9 @@ class CommandLine(LeagueCase):
         with quiet(), self.assertRaisesRegex(ValueError, "between 0 and 1"):
             T.main(["fit", "--out", str(self.tmp_path / "fit" / "x"), "--samples", str(data), "--holdout-frac", "1.0", "--epochs", "1",
                     "--device", "cpu"])
+        with quiet(), self.assertRaisesRegex(ValueError, r"outside \[0, 1\]"):
+            T.main(["fit", "--out", str(self.tmp_path / "fit" / "y"), "--samples", str(data), "--identity-dropout", "1.5", "--epochs", "1",
+                    "--device", "cpu"])
 
     def test_evaluate_puts_the_checkpoints_side_by_side_on_the_held_out_seeds(self):
         data = write_seeded(self.tmp_path / "samples")
@@ -1994,6 +2129,9 @@ class CommandLine(LeagueCase):
         self.assertEqual(result["split"], {"mod": 10, "below": 1, "from checkpoints": True})
         self.assertEqual(list(result["acceptance"]), ["v2"])
         self.assertEqual(sorted(result["line"]), ["seat 1", "seat 2"])
+        self.assertEqual(sorted(result["within matchup"]), ["V", "v1", "v2"])       # 层内配对和身份消融列三个带价值头的模型都有
+        self.assertEqual(set(result["value"][0]["identity ablation"]["v2"]), set(E.ABLATIONS))
+        self.assertIn("within-matchup concordance (层内配对)", printed.getvalue())
         T.save_model(model, self.tmp_path / "other.pt", VOCAB, ARCH["names"], split={"mod": 5, "below": 1})
         with quiet(), self.assertRaisesRegex(ValueError, "different holdout splits"):
             T.main(["evaluate", "--models", str(paths[0]), str(self.tmp_path / "other.pt"), "--samples", str(data)])

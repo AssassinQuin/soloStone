@@ -1,13 +1,17 @@
 """评估表：留出决定上的读数、基线、各头的报表、验收线和打印。"""
 from __future__ import annotations
 
+from . import vc_runtime  # noqa: F401   必须在 torch 之前：见那个文件的说明
+
 import json
 from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
+import torch
 
 from . import batches as B
+from . import model as M
 from . import samples as S
 from .batches import (PHASES, Targets, agreement_rows, is_mulligan, log_loss, mulligan_row, predict, stage_of,
                       targets)
@@ -18,6 +22,8 @@ FEW = 200                        # 一组（一档）的局数不到这个数就
 BASE_MIN_GAMES = 20              # 固定胜率基线：一组里训练的局不到这个数就退到粗一层的组
 NAMES_FILE = Path(__file__).resolve().parents[3] / "facts" / "league" / "source" / "cards.zh.json"
 MY_RESOURCE, THEIR_RESOURCE, MY_HERO, MY_WEAPON, THEIR_HERO, THEIR_WEAPON = 1, 2, 3, 5, 6, 8   # 固定块里的行号
+# 身份消融列：表里的名字 → drop_identity 摘哪一段（对手候选身份 / 自己原型 / 两个都摘）。
+ABLATIONS = {"without opponent identity": "opponent", "without own archetype": "own", "without both": "both"}
 
 # ---- 每局的线统计 ---------------------------------------------------------------------------
 
@@ -178,7 +184,8 @@ def evaluation_groups(stage: np.ndarray, archetypes) -> list:
 
 
 def _pairwise_concordance(prediction, outcome) -> float:
-    """??????????? value ?????????????Brier ?????????????????"""
+    """池化的 pairwise concordance：value 的排序能力——任一赢的决定和任一输的决定配对，预测赢的高算一致（Mann-Whitney 的 AUC）。
+    Brier 管校准和锐度，这个管排序。"""
     wins = prediction[outcome >= 0.5]
     losses = prediction[outcome < 0.5]
     if not len(wins) or not len(losses):
@@ -190,12 +197,63 @@ def _pairwise_concordance(prediction, outcome) -> float:
     return u / (len(wins) * len(losses))
 
 
-def _value_scores(prediction, outcome) -> dict:
+def matchup_strata(s: S.Samples, games) -> np.ndarray:
+    """每个决定所在的阵，合成一个键：我方原型名、对方原型名、我是否先手（层内评估只在同一个阵里配对）。"""
+    games = np.asarray(games, dtype=np.int64)
+    names = s.arch_names
+    mine = [names[a] if 0 <= a < len(names) else "?" for a in s.mine_arch[games].tolist()]
+    their = [names[a] if 0 <= a < len(names) else "?" for a in s.their_arch[games].tolist()]
+    first = s.first[games] == s.record_seat()[games]
+    return np.array([f"{a}|{b}|{int(f)}" for a, b, f in zip(mine, their, first)], dtype=object)
+
+
+def within_matchup_concordance(prediction, outcome, strata) -> dict:
+    """层内 concordance：只在同一个阵（我方原型 × 对方原型 × 先手）里配赢输对，各阵的 AUC 按配对数加权；没有赢输对的阵不进。
+    池化的 pairwise concordance 绝大多数配对跨阵，对阵先验就排得对；这里 0.5 是「除了先验排不出任何东西」
+    （同一副牌表在一个阵里，固定胜率基线是常数，读数正是 0.5）。回 concordance、配对数 pairs、有配对的阵数 matchups。"""
+    prediction = np.asarray(prediction, dtype=np.float64)
+    outcome = np.asarray(outcome, dtype=np.float64)
+    strata = np.asarray(strata).astype(str)
+    positive = outcome >= 0.5
+    order = np.argsort(strata, kind="stable")
+    keys = strata[order]
+    bounds = np.concatenate([[0], np.flatnonzero(keys[1:] != keys[:-1]) + 1, [len(keys)]]) if len(keys) else [0, 0]
+    concordance, pairs, matchups = 0.0, 0, 0
+    for lo, hi in zip(bounds[:-1], bounds[1:]):
+        rows = order[lo:hi]
+        n = int(positive[rows].sum()) * int((~positive[rows]).sum())
+        if n:
+            concordance += auc(prediction[rows], positive[rows]) * n
+            pairs += n
+            matchups += 1
+    return {"concordance": concordance / pairs if pairs else float("nan"), "pairs": pairs, "matchups": matchups}
+
+
+@torch.no_grad()
+def predict_without_identity(model, s: S.Samples, kinds: np.ndarray, idx, device, t: Targets, batch: int, which: str) -> np.ndarray:
+    """去掉身份后的价值（消融列）：which 是 opponent、own 或 both，每个决定都摘；摘法是 drop_identity，
+    和训练期的身份 dropout 同一个函数。"""
+    model.eval()
+    choose = {"opponent": (True, False), "own": (False, True), "both": (True, True)}[which]
+    parts = []
+    for part in B.prefetch(B.iterate(s, kinds, idx, batch, device, t), device):
+        flags = [torch.full((len(part.idx), 1), flag, dtype=torch.bool, device=device) for flag in choose]
+        out = dict(zip(model.output_names, model(**M.drop_identity(part.tensors, *flags))))
+        parts.append(out["value"].float().cpu().numpy())
+    return np.concatenate(parts)
+
+
+def _value_scores(prediction, outcome, strata=None) -> dict:
+    """一个来源在一组决定上的读数；给了阵（matchup_strata）就再加层内 concordance。"""
     if not len(prediction):
-        return {"decisions": 0, "mean": float("nan"), "brier": float("nan"), "log loss": float("nan")}
-    return {"decisions": int(len(prediction)), "mean": float(prediction.mean()),
-            "brier": float(((prediction - outcome) ** 2).mean()), "log loss": log_loss(prediction, outcome),
-            "pairwise concordance": _pairwise_concordance(prediction, outcome)}
+        return {"decisions": 0, "mean": float("nan"), "brier": float("nan"), "log loss": float("nan"),
+                "pairwise concordance": float("nan"), "within-matchup concordance": float("nan")}
+    scores = {"decisions": int(len(prediction)), "mean": float(prediction.mean()),
+              "brier": float(((prediction - outcome) ** 2).mean()), "log loss": log_loss(prediction, outcome),
+              "pairwise concordance": _pairwise_concordance(prediction, outcome)}
+    if strata is not None:
+        scores["within-matchup concordance"] = within_matchup_concordance(prediction, outcome, strata)["concordance"]
+    return scores
 
 
 def _terminal(prediction, target, has, control) -> dict:
@@ -307,28 +365,40 @@ def _unseen(counts, archetypes) -> dict:
 def evaluate_models(s: S.Samples, kinds: np.ndarray, idx, t: Targets, base: np.ndarray, controls: dict, models: list, device,
                     routes: S.Routes | None = None, names: dict | None = None, batch: int = 512) -> dict:
     """几个模型在留出的决定上的评估表。models 是 [{label, head_set, model}]；回的字典按节分（value、calibration、
-    terminal、route、belief、policy、unseen）。"""
+    terminal、route、belief、policy、unseen）。value 的每一行另有 identity ablation（去掉身份后的读数，每个模型三列）；
+    within matchup 是层内配对的配对数和阵数（早回合的配对很少，读数要连同配对数看）。"""
     idx = np.asarray(idx, dtype=np.int64)
     games, stage = s.game[idx], stage_of(s, idx)
     archetypes = np.array([s.arch_names[a] if 0 <= a < len(s.arch_names) else "unknown" for a in s.their_arch[games].tolist()], dtype=object)
     known, y = t.has_outcome[idx], t.outcome[idx]
+    strata = matchup_strata(s, games)
     table = []
     for title, chosen in evaluation_groups(stage, archetypes):
         records = int(len(np.unique(games[chosen])))
         picked = chosen & known
         table.append({"name": title, "records": records, "few": records < FEW, "decisions": int(picked.sum()),
                       "actual": float(y[picked].mean()) if picked.any() else float("nan"),
-                      "sources": {"constant 0.5": _value_scores(np.full(int(picked.sum()), 0.5), y[picked]),
-                                  "fixed win rate": _value_scores(base[picked], y[picked])}})
-    result = {"value": table, "models": [], "calibration": {}, "terminal": {}, "route": {}, "belief": {}, "policy": {}, "unseen": {}}
+                      "sources": {"constant 0.5": _value_scores(np.full(int(picked.sum()), 0.5), y[picked], strata[picked]),
+                                  "fixed win rate": _value_scores(base[picked], y[picked], strata[picked])},
+                      "identity ablation": {}})
+    result = {"value": table, "models": [], "calibration": {}, "terminal": {}, "route": {}, "belief": {}, "policy": {}, "unseen": {},
+              "within matchup": {}}
     for entry in models:
         label = entry["label"]
         p = predict(entry["model"], s, kinds, idx, device, batch, t)
         result["models"].append({"label": label, "head_set": entry["head_set"], "outputs": list(p)})
         if "value" in p:
+            without = {name: predict_without_identity(entry["model"], s, kinds, idx, device, t, batch, which)
+                       for name, which in ABLATIONS.items()}
             for row, (_, chosen) in zip(table, evaluation_groups(stage, archetypes)):
                 picked = chosen & known
-                row["sources"][label] = _value_scores(p["value"][picked], y[picked])
+                row["sources"][label] = _value_scores(p["value"][picked], y[picked], strata[picked])
+                row["identity ablation"][label] = {name: _value_scores(q[picked], y[picked], strata[picked])
+                                                   for name, q in without.items()}
+            result["within matchup"][label] = {
+                "all decisions": within_matchup_concordance(p["value"][known], y[known], strata[known]),
+                "by stage": {name: within_matchup_concordance(p["value"][chosen & known], y[chosen & known], strata[chosen & known])
+                             for name, chosen in zip(STAGES, (stage == i for i in range(len(STAGES))))}}
             bins, ece = calibration(p["value"][known], y[known], games[known])
             by = {}
             for name in sorted(set(archetypes.tolist())):
@@ -427,6 +497,26 @@ def print_evaluation(result: dict) -> None:
     for row in result["value"][:1 + len(STAGES)]:
         print(f"{row['name']:<16}{row['decisions']:>9} {_num(row['actual']):>6} "
               + "".join(cell(row["sources"].get(name)) for name in sources))
+    if result["within matchup"]:
+        # 层内配对：池化的 concordance 跨阵配对，对阵先验就排得对；这里只在同一个阵里配，读的是局面。配对数一并打出来。
+        print("\nwithin-matchup concordance (层内配对): AUC over win/loss pairs inside one matchup"
+              " (my archetype x opponent archetype x first); 0.5 = nothing ordered beyond the matchup prior")
+        print(f"{'stage':<16}{'decisions':>9} " + "".join(f"{name:>{width - 1}} " for name in sources))
+        for row in result["value"][:1 + len(STAGES)]:
+            print(f"{row['name']:<16}{row['decisions']:>9} "
+                  + "".join(cell(row["sources"].get(name), "within-matchup concordance") for name in sources))
+        for label, part in result["within matchup"].items():
+            print(f"within-matchup pairs {label}: " + ", ".join(f"{name} {row['pairs']} in {row['matchups']} matchups"
+                                                                for name, row in [("all decisions", part["all decisions"]), *part["by stage"].items()]))
+        short = {"without opponent identity": "no opp id", "without own archetype": "no own", "without both": "no both"}
+        columns = [(label, name) for label in labels for name in ABLATIONS]
+        wide = max(9, *(len(f"{label} {short[name]}") for label, name in columns)) + 2
+        print("\nvalue without the identities (身份消融) by stage: Brier; the candidate rows / the own-deck row are removed the way"
+              " training-time identity dropout removes them")
+        print(f"{'stage':<16}{'decisions':>9} " + "".join(f"{f'{label} {short[name]}':>{wide - 1}} " for label, name in columns))
+        for row in result["value"][:1 + len(STAGES)]:
+            cells = [row["identity ablation"].get(label, {}).get(name) for label, name in columns]
+            print(f"{row['name']:<16}{row['decisions']:>9} " + "".join((f"{_num(c['brier']):>{wide - 1}} " if c else " " * wide) for c in cells))
     print("\nvalue by opponent archetype: records, actual win rate, mean predicted and Brier per source; * marks fewer than"
           f" {FEW} records (no conclusion)")
     print(f"{'archetype':<28}{'records':>8} {'actual':>6} " + " ".join(f"{'mean ' + name:>{width - 2}}" for name in labels)

@@ -208,7 +208,7 @@ class Samples:
         for lo in range(0, self.decisions, KIND_CHUNK):
             hi = min(lo + KIND_CHUNK, self.decisions)
             lengths = self.lengths()[lo:hi]
-            position = np.arange(int(lengths.sum()), dtype=np.int32) - np.repeat(self.start[lo:hi].astype(np.int32), lengths)
+            position = np.arange(int(lengths.sum()), dtype=np.int32) - np.repeat((self.start[lo:hi] - self.start[lo]).astype(np.int32), lengths)
             blocks = tuple(np.repeat(block[lo:hi], lengths) for block in (self.hand, self.mine, self.theirs, self.counts))
             out[self.start[lo]:self.start[hi]] = row_kinds(position, *blocks)
         return out

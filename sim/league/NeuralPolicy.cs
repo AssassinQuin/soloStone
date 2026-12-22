@@ -78,10 +78,10 @@ public sealed class NeuralPolicy : IValuePolicy
     /// <summary>护栏起作用的决定数（那一次有动作因为这一回合做得太多被拿走了）。</summary>
     public int Guarded { get; private set; }
 
-    /// <summary>整个进程里的合计（矩阵的一份是一个进程，策略一局一局地建，只能记在这儿）：决定数、退回第一项的次数、护栏起作用的决定数、动作段被截断的决定数。</summary>
+    /// <summary>整个进程里的合计（矩阵的一份是一个进程，策略一局一局地建，只能记在这儿；--parallel 的 worker 并发加，用 Interlocked）：决定数、退回第一项的次数、护栏起作用的决定数、动作段被截断的决定数。</summary>
     public static int AllDecisions, AllFallbacks, AllGuarded, AllOverflowDecisions;
 
-    private static bool _noLogitsSaid;   // 「模型没有策略头」只说一次（V 模型的每个决定都退回，不能每个决定吵一行）
+    private static int _noLogitsSaid;   // 「模型没有策略头」只说一次（V 模型的每个决定都退回，不能每个决定吵一行）；0/1，Interlocked 换它
 
     /// <summary>一轮跑完以后的一行：网络策略决定了多少次、多少次退回了第一项、多少次护栏拿走了动作、多少次动作被截断。没用网络策略时是空串。</summary>
     public static string Summary() => AllDecisions == 0 ? ""
@@ -98,14 +98,14 @@ public sealed class NeuralPolicy : IValuePolicy
     public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
     {
         Decisions++;
-        AllDecisions++;
+        Interlocked.Increment(ref AllDecisions);
         LastValue = float.NaN;
         LastWasFallback = false;
         LastOverflowReasons = ObservationOverflow.None;
         IReadOnlyList<PlayerTask> allowed = player.Choice?.ChoiceType == ChoiceType.MULLIGAN ? legal : Allowed(game, legal);
         Observation observation = Observation.Build(game, player, allowed);
         LastOverflowReasons = observation.OverflowReasons;
-        if (observation.Overflow) { OverflowDecisions++; AllOverflowDecisions++; }
+        if (observation.Overflow) { OverflowDecisions++; Interlocked.Increment(ref AllOverflowDecisions); }
         OnnxEvaluator.PackDecks(observation, LastDeckNum, 0, LastDeckValid, 0);
         EvaluatorResult result = _evaluator.Evaluate(new[] { observation })[0];
         OnOutput?.Invoke(observation, result);
@@ -120,12 +120,9 @@ public sealed class NeuralPolicy : IValuePolicy
         if (!result.HasLogits)
         {
             // 模型没有策略头（V 模型只装价值）：不挑动作，退回合法清单第一项——四种拒答的第四种，为什么只说一次。
-            if (!_noLogitsSaid)
-            {
-                _noLogitsSaid = true;
+            if (Interlocked.CompareExchange(ref _noLogitsSaid, 1, 0) == 0)
                 Console.WriteLine("neural policy: the model has no logits head (a value-only model);"
                     + " every action decision falls back to the first legal action");
-            }
             return Fallback(game, player, allowed);
         }
         int count = Math.Min(observation.ActionCount, result.Logits.Length);
@@ -176,7 +173,7 @@ public sealed class NeuralPolicy : IValuePolicy
             _repeats.Clear();
         }
         IReadOnlyList<PlayerTask> kept = RepeatGuard.Filter(game, legal, _repeats, RepeatLimit, out bool dropped);
-        if (dropped) { Guarded++; AllGuarded++; }
+        if (dropped) { Guarded++; Interlocked.Increment(ref AllGuarded); }
         return kept;
     }
 
@@ -184,7 +181,7 @@ public sealed class NeuralPolicy : IValuePolicy
     private PlayerTask Fallback(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
     {
         Fallbacks++;
-        AllFallbacks++;
+        Interlocked.Increment(ref AllFallbacks);
         LastWasFallback = true;
         if (legal.Count == 0) return null;
         PlayerTask task = legal[0];

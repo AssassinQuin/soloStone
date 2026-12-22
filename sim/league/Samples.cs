@@ -49,10 +49,14 @@ public sealed class SampleWriter : IDisposable
     private readonly MemoryStream _buffer = new();
     private readonly BinaryWriter _pending;
     private readonly short[] _mineProfile = new short[Observation.ProfileLen];   // 这局的我的画像：第一个记下的决定存住，End 写出
+    private readonly List<SampleSpan> _spans = new();
     private int _decisions;
     private int _index;
     private bool _finished;   // 文件尾写过了：再写抛 InvalidOperationException，Dispose 不再补一份全 0 的
     private long _labelMs;    // 往后模拟花的墙钟毫秒（rollout.Ms 累上来），文件尾写出
+
+    /// <summary>落过盘的每局块的字节跨度（并行采集的合并照它把各分片的局块抄成串行布局）；只在采集端有读数。</summary>
+    public IReadOnlyList<SampleSpan> Spans => _spans;
 
     public SampleWriter(Stream stream, string tag = null)
     {
@@ -159,6 +163,7 @@ public sealed class SampleWriter : IDisposable
     public void End(bool finished, int winner, int turns, int steps, int[] stats, int mineArch = -1, int theirArch = -1,
         int seed = 0, int first = 0, string mineDeck = "", string theirDeck = "", (int Card, int Copies)[] trace = null)
     {
+        long blockStart = _out.BaseStream.Position;
         _out.Write(_index++);
         _out.Write(finished ? 1 : 0);
         _out.Write(winner);
@@ -181,6 +186,7 @@ public sealed class SampleWriter : IDisposable
         _buffer.CopyTo(_out.BaseStream);
         _buffer.SetLength(0);
         _out.Flush();
+        _spans.Add(new SampleSpan(_index - 1, seed, blockStart, _out.BaseStream.Position));
         Games++;
         Decisions += _decisions;
         if (!finished) UnfinishedGames++;
@@ -210,6 +216,69 @@ public sealed class SampleWriter : IDisposable
         _finished = true;
     }
 
+    /// <summary>并行合并的文件尾计数：把各分片合计的六个数装进这个只写过头的 writer（Games/Decisions/…本来由
+    /// End 一局一局累上来，合并的文件一局都没经过它），<see cref="Finish"/> 照常写出文件尾。</summary>
+    internal void Adopt(int games, int decisions, int unfinished, long rollouts, long rolloutCrashed, long rolloutUnfinished)
+    {
+        Games = games;
+        Decisions = decisions;
+        UnfinishedGames = unfinished;
+        Rollouts = rollouts;
+        RolloutCrashed = rolloutCrashed;
+        RolloutUnfinished = rolloutUnfinished;
+    }
+
+    /// <summary>把并行采集的分片合并成串行布局的一份（Program 的 --parallel N 收尾）：头照 tag 现写（词表和原型表是
+    /// 同一个进程的同一份，逐字节同各分片的头），局块照种子次序（种子 = 轮种子 + 局号 - 1，正是串行的局次序）从各分片
+    /// 原样抄进来、块头的下标重编成 0..块数-1，文件尾用各分片合计的计数加 summary（崩了的局数和两个墙钟毫秒由调用方
+    /// 给；墙钟毫秒是这次运行自己的，串行重跑它们也不一样）。种子出界或有重，抛——那是调度错了，不落一份重局的文件；
+    /// 局数本身由 ParallelRun 的局队列保证（每局恰好打一次），座位按局挑着录的（--sample-seats deck）块数照实收。
+    /// 分片的文件路径和录音策略（块跨度、局数、决定数在它的 writer 上）成对给出；合并不动分片文件，调用方删。
+    /// 一个座位没录任何局照串行写一份只有头的空文件。</summary>
+    public static void Merge(string target, string tag, IReadOnlyList<(string Path, RecordingPolicy Recorder)> parts,
+        int firstSeed, int expectedGames, SampleRunSummary summary)
+    {
+        var blocks = parts.SelectMany(part => part.Recorder.Writer.Spans.Select(span => (part.Path, span)))
+            .OrderBy(entry => entry.span.Seed).ToList();
+        int lastSeed = int.MinValue;
+        foreach (var (_, span) in blocks)
+        {
+            if (span.Seed < firstSeed || span.Seed >= firstSeed + expectedGames || span.Seed == lastSeed)
+                throw new InvalidOperationException($"a sample part names game seed {span.Seed} outside the run's seeds"
+                    + $" {firstSeed}..{firstSeed + expectedGames - 1} or twice in a row; the parts do not add up to the run");
+            lastSeed = span.Seed;
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(target))!);
+        using var targetStream = new FileStream(target, FileMode.Create, FileAccess.Write);
+        using (var writer = new SampleWriter(targetStream, tag))
+        {
+            var buffer = new byte[64 * 1024];
+            Span<byte> head = stackalloc byte[4];
+            for (int index = 0; index < blocks.Count; index++)
+            {
+                (string path, SampleSpan span) = blocks[index];
+                using var source = new FileStream(path, FileMode.Open, FileAccess.Read);
+                // 块头 4 字节是分片自己的局下标（End 的 _index++），重编成串行的局下标；其余字节原样抄。
+                source.Seek(span.Start + 4, SeekOrigin.Begin);
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(head, index);
+                targetStream.Write(head);
+                long remaining = span.End - span.Start - 4;
+                while (remaining > 0)
+                {
+                    int read = source.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining));
+                    if (read == 0)
+                        throw new IOException($"the sample part {path} ends inside its game block (seed {span.Seed})");
+                    targetStream.Write(buffer, 0, read);
+                    remaining -= read;
+                }
+            }
+            writer.Adopt(parts.Sum(part => part.Recorder.Writer.Games), parts.Sum(part => part.Recorder.Writer.Decisions),
+                parts.Sum(part => part.Recorder.Writer.UnfinishedGames), parts.Sum(part => part.Recorder.Writer.Rollouts),
+                parts.Sum(part => part.Recorder.Writer.RolloutCrashed), parts.Sum(part => part.Recorder.Writer.RolloutUnfinished));
+            writer.Finish(summary);
+        }
+    }
+
     public void Dispose()
     {
         if (!_finished) Finish(null);
@@ -218,6 +287,10 @@ public sealed class SampleWriter : IDisposable
         _out.Dispose();
     }
 }
+
+/// <summary>一份局块在样本文件里的字节跨度（<see cref="SampleWriter.End"/> 落块时记下）：文件里的下标（这一份文件里的
+/// 第几局）、这局的种子（并行合并照它排出串行的局次序）、块的起止（含块头 4 字节的下标 int）。</summary>
+public sealed record SampleSpan(int Index, int Seed, long Start, long End);
 
 /// <summary>文件尾里由采集端给的几个数（第 6 步）：采集时抛了的局数，打这些局和往后模拟的墙钟毫秒。</summary>
 public sealed class SampleRunSummary
@@ -445,6 +518,10 @@ public sealed class SampleSet
 /// <para>decks：两边的牌表号（统计文件的 deck_id），局完了问一次，第 6 步写进每局块；不给是空串。
 /// rollout：这个座位普通决定（不是换牌、不是对方回合里让我答的选择）的往后模拟标签，
 /// <see cref="RolloutLabeler.Label"/> 的返回值；标签、作废数和墙钟毫秒都从它来，文件尾的 label ms 也由它累。</para>
+/// <para>label 和 visits 两种答案来源互斥，由接线的一方按座位的角色给（SeatPolicies 的 <see cref="AnswerSource"/>）：
+/// label 是老师或会判的策略给的「哪一个动作」（普通决定是合法清单里的下标，换牌是留下的那一个 ChooseTask，
+/// 录音策略换成留位）；visits 是搜索自博弈座位给的根访问分布——普通决定的答案写 -2，换牌没有访问分布，
+/// 答案仍是 label 给的留位（搜索座位的换牌不搜索，是它自己的换牌头留的）。两个都不给的决定没有答案（-1）。</para>
 /// </summary>
 public sealed class RecordingPolicy : IPolicy, IDisposable
 {
@@ -452,6 +529,8 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
     private readonly IPolicy _inner;
     private readonly SampleWriter _writer;
     private readonly Func<Game, Controller, IReadOnlyList<PlayerTask>, (PlayerTask Task, int Phase)> _label;
+    /// <summary>搜索自博弈座位的普通决定：这次搜索在根上各合法动作的访问次数（和合法清单同序）；不是搜索座位是 null。</summary>
+    private readonly Func<Game, Controller, IReadOnlyList<PlayerTask>, int[]> _visits;
     private readonly Action<Game, Controller, PlayerTask, int[]> _watch;
     /// <summary>这一局的原型对（我的、对方的，从记录的座位看）：局完了写出去的时候问一次。</summary>
     private readonly Func<Game, Controller, (int Mine, int Theirs)> _archetypes;
@@ -467,13 +546,15 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
     private Controller _player;   // 这一局这个座位：局完了 Close 从它问牌表号、读终局痕迹
     private int _steps;
     private int _mineArch = -1, _theirArch = -1;   // 这局开始时读定的原型对，Close 时写进块头
+    private string _mineDeck = "", _theirDeck = "";   // 这局开始时读定的牌表号对，Close 时写进块头（懒 Close 的坑同原型对）
 
     public RecordingPolicy(int seat, IPolicy inner, SampleWriter writer,
         Func<Game, Controller, IReadOnlyList<PlayerTask>, (PlayerTask Task, int Phase)> label = null,
         Action<Game, Controller, PlayerTask, int[]> watch = null,
         Func<Game, Controller, (int Mine, int Theirs)> archetypes = null,
         Func<Game, Controller, (string Mine, string Theirs)> decks = null,
-        Func<Game, Controller, int, RolloutLabel> rollout = null)
+        Func<Game, Controller, int, RolloutLabel> rollout = null,
+        Func<Game, Controller, IReadOnlyList<PlayerTask>, int[]> visits = null)
     {
         _seat = seat;
         _inner = inner;
@@ -483,11 +564,16 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
         _archetypes = archetypes;
         _decks = decks;
         _rollout = rollout;
+        _visits = visits;
     }
 
     public string Name => "recorded " + _inner.Name;
 
-    /// <summary>没记下来的决定：普通决定的答案指着一个被动作张量截掉的动作（下标越过了落盘的动作行）。</summary>
+    /// <summary>这个座位的样本 writer（并行采集的合并从它拿分片的块跨度、局数和决定数；没配 --samples-dir 是 null）。</summary>
+    internal SampleWriter Writer => _writer;
+
+    /// <summary>没记下来的决定：普通决定的下标答案指着一个被动作张量截掉的动作（下标越过了落盘的动作行），
+    /// 或者访问分布比截断后的动作行长（它和合法清单同序，长出来的那截没有动作行）。换牌不会被截。</summary>
     public int Skipped { get; private set; }
 
     /// <summary>做了往后模拟的决定数（标签生成即计；被跳过不落盘的决定也在这里）。</summary>
@@ -505,9 +591,12 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
         {
             Close();
             _game = game;
-            // 原型对在这局开始时读定、存住：Close 要等下一局的第一个决定才跑，到那时真实接线里
-            // SeatPolicies 的牌表已被下一局覆写，再读就是下一局的一对（2026-12-17 终审发现 2）。
+            // 原型对和牌表号对都在这局开始时读定、存住：Close 要等下一局的第一个决定才跑，到那时真实接线里
+            // SeatPolicies 的牌表已被下一局覆写，再读就是下一局的一对（2026-12-17 终审发现 2；牌表号对是
+            // 并行采样的分片比对翻出来的同一类——串行里下一局的牌表盖了上一局写出去的 deck_id，@原型抽牌时
+            // 局局不同就看得出，固定牌表看不见）。
             (_mineArch, _theirArch) = _archetypes != null ? _archetypes(game, player) : (-1, -1);
+            (_mineDeck, _theirDeck) = _decks != null ? _decks(game, player) : ("", "");
             _player = player;
             _steps = 0;
             Array.Clear(_stats);
@@ -535,14 +624,24 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
             if (LeagueInvariants.Check && !observation.Mulligan && answer != null)
                 LeagueInvariants.AnswerPointsAtTask(legal, answer, label);
         }
+        // 搜索自博弈座位的普通决定：答案是这次搜索的根访问分布（和合法清单同序，样本写 -2）；换牌没有访问分布，
+        // 答案是上面那一条留位。不是搜索座位是 null。分布必须铺满合法清单，铺不满就不写：这是接线错了，不是数据。
+        int[] visits = null;
+        if (_visits != null && !observation.Mulligan)
+        {
+            visits = _visits(game, player, legal);
+            if (visits != null && visits.Length != legal.Count)
+                throw new InvalidOperationException($"the search's visit counts lay out {visits.Length} numbers on {legal.Count} legal actions");
+        }
         if (_writer != null)
         {
-            // 换牌的答案是手牌的「留」位，不指动作；普通决定的答案是动作张量里的下标，动作被上限截掉之后的答案没法落盘。
-            if (!observation.Mulligan && label >= observation.ActionCount) Skipped++;
-            else
-            {
-                _writer.Decision(_steps++, _seat, game.Turn, observation, label, phase, _inner is IValuePolicy valued ? valued.LastValue : float.NaN, rollout);
-            }
+            // 换牌的答案是手牌的「留」位，不指动作；普通决定的答案是动作张量里的下标，动作被上限截掉之后的答案没法落盘：
+            // 下标指着一个被截掉的动作不落盘，访问分布比截断后的动作行长也不落盘。
+            float value = _inner is IValuePolicy valued ? valued.LastValue : float.NaN;
+            bool cut = !observation.Mulligan && (visits != null ? observation.ActionCount < legal.Count : label >= observation.ActionCount);
+            if (cut) Skipped++;
+            else if (visits != null) _writer.Decision(_steps++, _seat, game.Turn, observation, visits, phase, value, rollout);
+            else _writer.Decision(_steps++, _seat, game.Turn, observation, label, phase, value, rollout);
         }
         _watch?.Invoke(game, player, task, _stats);
         return task;
@@ -567,10 +666,9 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
     private void Close()
     {
         if (_game == null || _writer == null) return;
-        var decks = _decks?.Invoke(_game, _player) ?? ("", "");
         _writer.End(_game.State == State.COMPLETE,
             _game.Player1.PlayState == PlayState.WON ? 1 : _game.Player2.PlayState == PlayState.WON ? 2 : 0, _game.Turn, _steps, _stats,
-            _mineArch, _theirArch, (int)_game.Seed, _game.FirstPlayer.PlayerId, decks.Mine, decks.Theirs, Trace(_player));
+            _mineArch, _theirArch, (int)_game.Seed, _game.FirstPlayer.PlayerId, _mineDeck, _theirDeck, Trace(_player));
         _game = null;
     }
 

@@ -6,6 +6,22 @@ using SabberStoneCore.Tasks.PlayerTasks;
 
 namespace LeagueSim;
 
+/// <summary>一个座位的答案从哪里来（录音策略写样本时问谁）。按配置定——策略名和有没有 --labeler，
+/// 见 <see cref="SeatPolicies.SourceOf"/>——不从策略实现了哪个接口推：包在策略外面的壳（对局日志的 LoggedPolicy）
+/// 不转发接口，按类型推出来的角色会随包装变。</summary>
+public enum AnswerSource
+{
+    /// <summary>没有答案（-1）：贪心、随机、没配老师的网络——只记局面、价值和输赢。</summary>
+    None,
+    /// <summary>会判的策略自己就是答案（线策略）：它刚才那一步就是答案，阶段也是它的；配了 --labeler 也不用老师。</summary>
+    Self,
+    /// <summary>老师在旁边标答案（--labeler）：老师对同一局面判的那一步是答案（老师不会判就取它挑的，阶段 0）。</summary>
+    Teacher,
+    /// <summary>搜索自博弈（mcts，没配老师）：普通决定的答案是这次搜索在根上各动作的访问分布（样本写 -2）；
+    /// 换牌不搜索（设计第 8 节：走评估器的换牌头），答案是它留下的那几张（留位）。</summary>
+    Search,
+}
+
 /// <summary>里面那一个策略可以换掉：录音策略包着它，每一局换上这一局的策略（策略带着这一局的种子）。
 /// 里面那一个报胜率的话，这里也报同一个数：录音策略问的是包在外面的这一个。</summary>
 public sealed class Switchable : IValuePolicy
@@ -21,8 +37,9 @@ public sealed class Switchable : IValuePolicy
 /// 一轮模拟里两个座位的策略从哪里来，以及要不要记样本、要不要请老师标答案。
 /// <para>拿着 <c>--as-deck</c> 那副牌表的座位用 <c>--as-policy</c>，另一个座位照 <c>--policy</c> / <c>--opponent-policy</c>：
 /// 矩阵里野猪术两个座位都会坐到，这样它用哪一种策略和座位无关。</para>
-/// <para><c>--samples-dir</c>：每个要记的座位一个样本文件（文件名是这一轮的说明加座位）。答案的来源有两种：
-/// 点了 <c>--labeler</c>（网络自己打、老师在旁边判），或者是自己会判的策略（线策略），那它刚才那一步就是答案。</para>
+/// <para><c>--samples-dir</c>：每个要记的座位一个样本文件（文件名是这一轮的说明加座位）。答案的来源按座位定
+/// （<see cref="AnswerSource"/>）：点了 <c>--labeler</c> 是老师判的那一步（下标）；自己会判的策略（线策略）是它刚才那一步；
+/// 没配老师的 mcts 是搜索自博弈——普通决定写根访问分布（-2）、换牌写它留下的那几张；其余没有答案（-1）。</para>
 /// <para>对局日志（<see cref="GameLog"/>，--log-dir / --trace-dir）：每局由 Program 把 <see cref="Log"/> 指到这一局的日志上，
 /// <see cref="Seat"/> 建策略时包一层 <see cref="LoggedPolicy"/>，每个决定就都进了那一局的文件。</para>
 /// </summary>
@@ -32,7 +49,9 @@ public sealed class SeatPolicies : IDisposable
     private readonly RecordingPolicy[] _recorders = new RecordingPolicy[2];
     private readonly Switchable[] _acting = { new Switchable(), new Switchable() };
     private readonly Switchable[] _teacher = { new Switchable(), new Switchable() };
-    private readonly bool[] _hasTeacher = new bool[2];
+    private readonly AnswerSource[] _source = new AnswerSource[2];   // 这个座位的答案从哪里来（Seat 按配置定一次）
+    private readonly IJudging[] _self = new IJudging[2];              // Self 座位会判的策略本身（日志壳包上之前拿住的）
+    private readonly MctsPolicy[] _search = new MctsPolicy[2];        // Search 座位的搜索策略本身
     private readonly DeckList[] _decks = new DeckList[2];
     private readonly List<MctsPolicy> _mctsSeats = new();
     private readonly HashSet<string> _faultKindsSeen = new(StringComparer.Ordinal);
@@ -53,6 +72,10 @@ public sealed class SeatPolicies : IDisposable
 
     /// <summary>这一轮里各局建过的 mcts 策略：聚合计数（Decisions/Fallbacks/…）在策略实例上，Program 汇总打印。</summary>
     public IReadOnlyList<MctsPolicy> MctsSeats => _mctsSeats;
+
+    /// <summary>一个座位的录音策略（--parallel 的收尾合并从它拿分片 writer 的块跨度、局数、决定数和标签毫秒；
+    /// 没配 --samples-dir 是 null）。</summary>
+    internal RecordingPolicy Recorder(int seat) => _recorders[seat - 1];
 
     /// <summary>0.6 探针：老师判票的（判过的，同票的）可搜索决定数；不记样本而配了 --labeler 的 mcts 座位才累计。</summary>
     public (long Judged, long Agree) Agreement => (_judged, _agree);
@@ -93,6 +116,10 @@ public sealed class SeatPolicies : IDisposable
 
     public string Description { get; }
 
+    /// <summary>样本文件头里的说明（<see cref="Open"/> 拼的：轮次 tag 加配置说明）。--parallel 的收尾合并照它写
+    /// 合并文件的头，才和串行的文件逐字节一致。</summary>
+    internal string SampleTag { get; private set; }
+
     /// <summary>往后模拟标签这一段说明（进样本文件头，汇总行也用）；没配 --rollouts 是空串。</summary>
     public string RolloutDescription => _options.Rollouts > 0
         ? $"; roll-forward labels by {_options.RolloutPolicy}, K {_options.Rollouts}, one decision in {_options.RolloutEvery}, step cap {_options.RolloutSteps}"
@@ -107,18 +134,21 @@ public sealed class SeatPolicies : IDisposable
             + (options.SamplesDir == null ? "" : $"; samples in {options.SamplesDir} ({options.SampleSeats})");
     }
 
-    public static SeatPolicies Open(CommandLine options, string tag)
+    public static SeatPolicies Open(CommandLine options, string tag, string fileTag = null)
     {
         var seats = new SeatPolicies(options);
         if (options.SamplesDir == null) return seats;
         Directory.CreateDirectory(options.SamplesDir);
+        // 样本文件头里的说明：轮次的 tag 加配置说明（并行合并出的文件头照它写，才逐字节同串行）。
+        seats.SampleTag = tag + "; " + seats.Description + seats.RolloutDescription;
         for (int seat = 1; seat <= 2; seat++)
         {
             int number = seat;
             if (options.Rollouts > 0)
                 seats._labelers[number - 1] = new RolloutLabeler(options.RolloutPolicy, options.Rollouts, options.RolloutSteps, options.Settings);
-            var stream = new FileStream(Path.Combine(options.SamplesDir, $"{tag}-seat{number}.ls4"), FileMode.Create, FileAccess.Write);
-            seats._recorders[number - 1] = new RecordingPolicy(number, seats._acting[number - 1], new SampleWriter(stream, tag + "; " + seats.Description + seats.RolloutDescription),
+            // 文件名可以和头里的 tag 分开（--parallel 的分片文件带 worker 号，头里的 tag 照串行写，合并出的文件头才逐字节同串行）。
+            var stream = new FileStream(Path.Combine(options.SamplesDir, $"{fileTag ?? tag}-seat{number}.ls4"), FileMode.Create, FileAccess.Write);
+            seats._recorders[number - 1] = new RecordingPolicy(number, seats._acting[number - 1], new SampleWriter(stream, seats.SampleTag),
                 (game, player, legal) => seats.Label(number, game, player, legal),
                 (game, player, task, stats) => seats.Watch(number, game, player, task, stats),
                 // 座位号就是 Controller.PlayerId（1、2）；Controller.Id 是实体的号（2、3），别拿它当座位。
@@ -127,10 +157,22 @@ public sealed class SeatPolicies : IDisposable
                 // 文件尾带两个座位的牌表号；抽中的合格决定往后模拟出标签（五格，sim/league/RolloutLabels.cs）。
                 // _decks 按座位存（下标是座位号 - 1）：对手座位的下标是 Other(number) - 1（先换座位，再减 1 变成下标）。
                 decks: (game, player) => (DeckId(seats._decks[number - 1]), DeckId(seats._decks[LeagueInvariants.Other(number) - 1])),
-                rollout: options.Rollouts > 0 ? (game, player, decision) => seats.Rollout(number, game, player, decision) : null);
+                rollout: options.Rollouts > 0 ? (game, player, decision) => seats.Rollout(number, game, player, decision) : null,
+                visits: (game, player, legal) => seats.Visits(number, game, player, legal));
         }
         return seats;
     }
+
+    /// <summary>一个座位的答案从哪里来：按 <c>--policy</c> 的策略名和有没有 <c>--labeler</c> 定（策略名是
+    /// <see cref="Policies.Create"/> 认的那几个）。线策略自己会判，配了老师也不用；其余配了老师是老师标；
+    /// mcts 不配老师是搜索自博弈；再其余没有答案。proof 直接钉这张表。</summary>
+    public static AnswerSource SourceOf(string kind, string labeler) => kind switch
+    {
+        "line-boarlock" => AnswerSource.Self,
+        _ when labeler != null => AnswerSource.Teacher,
+        "mcts" => AnswerSource.Search,
+        _ => AnswerSource.None,
+    };
 
     /// <summary>这一局这个座位用的策略（不带对手牌表的老签名：搜索不抽世界，第 3 步行为——game-log 这类
     /// 按老路子打日志的 proof 不受抽世界影响）。</summary>
@@ -169,11 +211,15 @@ public sealed class SeatPolicies : IDisposable
             if (_recorders[seat - 1] == null && _options.Labeler != null)
                 policy = new LabelAgreement(mcts, Policies.Create(_options.Labeler, seed * 7919 + 10 + seat, _options.Settings), this);
         }
+        // 答案来源按配置定一次；要问的那一个（会判的策略、搜索策略）在日志壳包上之前拿住——壳不转发接口。
+        AnswerSource source = SourceOf(kind, _options.Labeler);
+        _source[seat - 1] = source;
+        _self[seat - 1] = source == AnswerSource.Self ? (IJudging)policy : null;
+        _search[seat - 1] = source == AnswerSource.Search ? mcts : null;
         if (Log != null) policy = new LoggedPolicy(policy, mcts, seat, this);
         if (_recorders[seat - 1] == null || !Records(seat, mine)) return policy;
         _acting[seat - 1].Inner = policy;
-        _hasTeacher[seat - 1] = _options.Labeler != null && policy is not IJudging;
-        if (_hasTeacher[seat - 1]) _teacher[seat - 1].Inner = Policies.Create(_options.Labeler, seed * 7919 + 10 + seat, _options.Settings);
+        if (source == AnswerSource.Teacher) _teacher[seat - 1].Inner = Policies.Create(_options.Labeler, seed * 7919 + 10 + seat, _options.Settings);
         return _recorders[seat - 1];
     }
 
@@ -214,21 +260,40 @@ public sealed class SeatPolicies : IDisposable
         return label;
     }
 
+    // 「哪一个动作」的答案：老师判的那一步、会判的策略刚才那一步、搜索座位留下的那几张（换牌）。搜索座位的普通决定
+    // 不在这里答——答案是访问分布（Visits）。None 什么都没有。
     private (PlayerTask Task, int Phase) Label(int seat, Game game, Controller player, IReadOnlyList<PlayerTask> legal)
     {
-        if (_hasTeacher[seat - 1])
+        switch (_source[seat - 1])
         {
-            IPolicy teacher = _teacher[seat - 1].Inner;
-            return teacher is IJudging judging ? judging.Judge(game, player, legal) : (teacher.Choose(game, player, legal), 0);
+            case AnswerSource.Teacher:
+                IPolicy teacher = _teacher[seat - 1].Inner;
+                return teacher is IJudging judging ? judging.Judge(game, player, legal) : (teacher.Choose(game, player, legal), 0);
+            case AnswerSource.Self:
+                // 自己会判的策略：它刚才那一步就是答案，不重判一遍（重判一遍，交给贪心的随机选择会换一个）。
+                return _self[seat - 1].Last;
+            case AnswerSource.Search:
+                // 换牌不搜索（设计第 8 节：走评估器的换牌头），答案是它自己留下的那一个 ChooseTask；LastChosen 刚由同一份
+                // 合法清单上的 Choose 记下。
+                return player.Choice?.ChoiceType == ChoiceType.MULLIGAN ? (legal[_search[seat - 1].LastChosen], 0) : (null, 0);
+            default:
+                return (null, 0);
         }
-        // 自己会判的策略：它刚才那一步就是答案，不重判一遍（重判一遍，交给贪心的随机选择会换一个）。
-        return _acting[seat - 1].Inner is IJudging acting ? acting.Last : (null, 0);
+    }
+
+    // 搜索自博弈座位的普通决定：这次搜索在根上各合法动作的访问次数（和合法清单同序），样本的答案写 -2。
+    // 整个决定没有产出（回退）时是全 0，照实写——搜索没访问过就是没访问过，训练侧不给它策略信号。
+    // 换牌不搜索，没有访问分布（答案是留位，见 Label）。
+    private int[] Visits(int seat, Game game, Controller player, IReadOnlyList<PlayerTask> legal)
+    {
+        MctsPolicy search = _search[seat - 1];
+        return search != null && player.Choice?.ChoiceType != ChoiceType.MULLIGAN ? search.LastVisitCounts : null;
     }
 
     private void Watch(int seat, Game game, Controller player, PlayerTask task, int[] stats)
     {
-        IPolicy judge = _hasTeacher[seat - 1] ? _teacher[seat - 1].Inner : _acting[seat - 1].Inner;
-        if (judge is IJudging judging) judging.Watch(game, player, task, stats);
+        if (_source[seat - 1] == AnswerSource.Teacher && _teacher[seat - 1].Inner is IJudging teacher) teacher.Watch(game, player, task, stats);
+        else if (_source[seat - 1] == AnswerSource.Self) _self[seat - 1].Watch(game, player, task, stats);
     }
 
     public void Dispose()

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using LeagueSim;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -12,12 +13,15 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 答案普通决定是合法清单的下标、换牌是「留」的位、搜索自博弈的访问次数是 -2 加决定尾巴上的一串数；
 // 文件头带着原型词表，一局带着两个座位的原型序号；每一行的原型序号（候选行、我的卡组行之外是 -1）读写一样；
 // 每局的结果对得上模拟器的结果；同样的种子重跑写出同样的字节；落到磁盘上再读也一样。
+// 答案来源按配置定（SeatPolicies.SourceOf：线策略自己、--labeler 的老师、没配老师的 mcts 搜索自博弈、其余没有）：
+// 搜索自博弈的普通决定一律 -2 加根访问分布、换牌是留位，没有 -1；配了老师的 mcts 答案是老师的下标；线策略带着对局日志答案不丢。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class SamplesProof
 {
     private const string MetaFile = "data/league/wild-meta-2026-12.json";
     private const int MulliganPhase = 1, PlainPhase = 3;
     private const int KindAction = 11;   // 动作行的种类：格式 3 的状态行里不再有它，动作单独成块
+    private const string SearchSimulations = "16", SearchWave = "8";   // 搜索自博弈场景的模拟数和波大小（fixture 模型，内战打得动就行）
 
     private static void Check(bool value, string message) => Proof.Check(value, message);
 
@@ -156,13 +160,21 @@ internal static class SamplesProof
         InvariantAssertion();
         RecordedPolicyKinds();
         SampleLogReconciliation();
+        SearchSelfPlayAnswers();
+        ParallelRunMatchesSerial();
         Console.WriteLine($"PASS league samples: every decision of two Boarlock mirror games is written once with its result, the labels are"
             + $" legal indices, keep masks or visit counts, the archetype vocabulary rides with each archetype's deck profile and each game"
             + $" block with my deck profile, every decision's state rows and action block read back equal to the decision-time observation"
             + $" cell for cell, the same seeds write the same bytes and the file reads the same from disk;"
             + $" {decisions} decisions, {first.Bytes[0].Length + first.Bytes[1].Length} bytes, vocabulary {CardIndex.Count} cards"
             + $", archetype vocabulary {Archetypes.Table.Count}; with the answer-index invariant on, line, greedy, neural and mcts fixtures"
-            + $" record three games each on both seats, every plain answer sits inside its action rows and every keep mask inside the hand rows");
+            + $" record three games each on both seats, every plain answer sits inside its action rows and every keep mask inside the hand rows;"
+            + " the answer source follows the configuration (the line policy judges for itself, a labeler teaches the other seats,"
+            + " mcts without a labeler is search self-play, the rest have no answer): through SeatPolicies an mcts mirror answers -2"
+            + " with root visit counts on every plain decision (one per action row, adding up per seat to the searches' root visits)"
+            + " and the keep mask on the mulligan, never -1; decision by decision the counts equal the search's own readouts"
+            + " (sum = root visits, length = legal count, argmax = the chosen index); a labelled mcts answers with the teacher's index;"
+            + " a line policy behind the game-log wrapper keeps its answers; greedy answers -1");
     }
 
     // 两局野猪术内战，贪心对贪心，两个座位都记。标答案的一方：换牌全留（阶段 1），其余指第一个合法动作（阶段 3）。
@@ -490,6 +502,245 @@ internal static class SamplesProof
             + $" its sample decision rows, the {outcomes} outcome cells are inside {{0, 0.5, 1}}");
     }
 
+    // 搜索自博弈的答案（设计第 3、6、8 节）：没配老师的 mcts 座位每个普通决定的答案是 -2 加根访问分布，换牌是留位；
+    // 答案来源按配置定（SeatPolicies.SourceOf），不从策略实现了哪个接口推。钉住：
+    // ① 配置表；② 真实接线（SeatPolicies，mcts 对 mcts，--samples-dir）：普通决定全是 -2、访问数和动作行同长、
+    // 逐座位之和 = 搜索座位身上的 SumRootVisits 加唯一合法动作的决定数（每个决定访问数之和 = 根访问数），没有 -1，
+    // 换牌是全留的留位（fixture 的换牌头全留）；③ 手工接线逐决定对搜索自己的读数（和 = LastRootVisits、
+    // 长度 = 合法动作数、最大访问数的下标 = LastChosen）；④ 配了 --labeler 答案回到老师的下标，没有 -2；
+    // ⑤ 线策略带 --log-dir 答案不丢（壳不转发接口，按类型推会把它推成「没有答案」）；⑥ 贪心不配老师照旧 -1。
+    private static void SearchSelfPlayAnswers()
+    {
+        Check(SeatPolicies.SourceOf("line-boarlock", null) == AnswerSource.Self
+                && SeatPolicies.SourceOf("line-boarlock", "line-boarlock") == AnswerSource.Self
+                && SeatPolicies.SourceOf("mcts", null) == AnswerSource.Search
+                && SeatPolicies.SourceOf("mcts", "line-boarlock") == AnswerSource.Teacher
+                && SeatPolicies.SourceOf("neural", "line-boarlock") == AnswerSource.Teacher
+                && SeatPolicies.SourceOf("greedy", null) == AnswerSource.None
+                && SeatPolicies.SourceOf("random", null) == AnswerSource.None,
+            "the answer source follows the configuration: the line policy judges for itself, a labeler teaches every other seat,"
+            + " mcts without a labeler is search self-play, the rest have no answer");
+        var decks = DeckList.AllFromMetaFile(DeckList.FindFile(MetaFile));
+        DeckList boarlock = decks.First(deck => deck.Id == CommandLine.Boarlock);
+        string root = Path.Combine(Path.GetTempPath(), "league-samples-search-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            SearchedAnswersThroughSeatPolicies(boarlock, Path.Combine(root, "search"));
+            TeacherAnswersWithALabeler(boarlock, Path.Combine(root, "labelled"));
+            LineAnswersSurviveTheLog(boarlock, Path.Combine(root, "logged"));
+            GreedyHasNoAnswer(boarlock, Path.Combine(root, "greedy"));
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+        SearchedAnswersAgainstTheSearchReadouts(boarlock);
+    }
+
+    // tiny-evaluator fixture（tools/league/train/fixture.py 生成的、没有网络的小模型）：换牌全留，值在 0.5 附近。
+    private static string TinyEvaluator()
+    {
+        string root = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(DeckList.FindFile(MetaFile))));
+        string model = Path.Combine(root, "tests", "league-tools", "data", "tiny-evaluator.onnx");
+        Check(File.Exists(model), "the tiny evaluator fixture is in the tree (" + model + ")");
+        return model;
+    }
+
+    // 走 SeatPolicies 的真实接线打一局野猪术内战（先手 1），返回两个座位的样本文件和座位上建过的 mcts 策略。
+    // 给了 --log-dir 就照 Program 的路子开一局日志。
+    private static (SampleSet[] Sets, IReadOnlyList<MctsPolicy> Seats) PlayThroughSeatPolicies(string[] arguments, DeckList deck, int seed, string tag)
+    {
+        var options = CommandLine.Parse(arguments);
+        using var seats = SeatPolicies.Open(options, tag);
+        var spec = new GameSpec(deck, deck, Seed: seed, FirstPlayer: 1);
+        GameLog log = options.LogDir == null ? null
+            : GameLog.Open(options.LogDir, $"game-{spec.Seed}-first{spec.FirstPlayer}.log", spec, seats.Description, options.Check,
+                "dotnet run -c Release --project sim/league/LeagueSim.csproj -- --deck " + deck.Id + " --seed " + spec.Seed);
+        seats.Log = log;
+        IPolicy first = seats.Seat(1, deck, deck, spec.Seed), second = seats.Seat(2, deck, deck, spec.Seed);
+        GameResult result = Runner.Play(spec, first, second, check: options.Check,
+            traced: log == null ? null : (g, task, step, done) => log.Action(step, g.Turn, done, g));
+        log?.Result(result);
+        log?.Save();
+        seats.Finish(0, 0);   // 关掉最后一局的块再写文件尾（Close 是懒的）
+        Check(result.Finished, $"{tag}: the game finished ({result.Error ?? "-"})");
+        var sets = new SampleSet[2];
+        for (int seat = 1; seat <= 2; seat++)
+        {
+            using var stream = File.OpenRead(Path.Combine(options.SamplesDir, $"{tag}-seat{seat}.ls4"));
+            sets[seat - 1] = SampleSet.Read(stream);
+        }
+        return (sets, seats.MctsSeats);
+    }
+
+    // ②：mcts 对 mcts、没配老师。普通决定 -2 加访问数（和动作行同长、没有负数），换牌是留位，整份文件没有 -1；
+    // 逐座位的访问数之和 = SumRootVisits（策略只累计搜过的决定）+ 唯一合法动作的决定数（没搜索，访问数是 { 1 }）。
+    private static void SearchedAnswersThroughSeatPolicies(DeckList deck, string dir)
+    {
+        string[] search = { "--policy", "mcts", "--opponent-policy", "mcts", "--model", TinyEvaluator(),
+            "--mcts-simulations", SearchSimulations, "--mcts-wave", SearchWave };
+        (SampleSet[] sets, IReadOnlyList<MctsPolicy> seats) = PlayThroughSeatPolicies(
+            search.Concat(new[] { "--samples-dir", dir, "--check" }).ToArray(), deck, 5, "search");
+        Check(seats.Count == 2, $"two mcts seats were built ({seats.Count})");
+        int plain = 0, mulligans = 0;
+        for (int seat = 0; seat < 2; seat++)
+        {
+            SampleSet set = sets[seat];
+            Check(set.Games.Count == 1 && set.Games[0].Finished == 1 && set.Games[0].Decisions.Count > 0,
+                $"seat {seat + 1}: one finished game block with decisions ({set.Games.Count} block, {set.Games.Sum(game => game.Decisions.Count)} decisions)");
+            long written = 0;
+            int singles = 0;
+            foreach (SampleDecision decision in set.Games[0].Decisions)
+            {
+                if (decision.Mulligan)
+                {
+                    mulligans++;
+                    Check(decision.Label == (1 << decision.Hand) - 1 && decision.Actions == 0 && decision.Visits == null && decision.Phase == 0,
+                        $"seat {seat + 1}, step {decision.Step}: the mulligan answer is the keep mask of the whole hand"
+                        + $" ({decision.Label} over {decision.Hand} rows), no action rows, no visit counts");
+                    continue;
+                }
+                plain++;
+                Check(decision.Label == -2 && decision.Visits != null,
+                    $"seat {seat + 1}, step {decision.Step}: a search self-play decision answers -2 with visit counts (label {decision.Label})");
+                Check(decision.Visits.Length == decision.Actions && decision.Actions >= 1 && decision.Visits.All(visit => visit >= 0),
+                    $"seat {seat + 1}, step {decision.Step}: {decision.Visits.Length} visit counts, one per action row ({decision.Actions}), none negative");
+                Check(decision.Phase == 0, $"seat {seat + 1}, step {decision.Step}: a search answer carries no phase ({decision.Phase})");
+                if (decision.Actions == 1) singles++;
+                written += decision.Visits.Sum();
+            }
+            Check(written == seats[seat].SumRootVisits + singles,
+                $"seat {seat + 1}: the visit counts add up to the root visits of every search ({written} written against"
+                + $" {seats[seat].SumRootVisits} searched + {singles} single-action decisions)");
+        }
+        Check(plain > 20 && mulligans == 2, $"the mirror wrote {plain} plain decisions and {mulligans} mulligans");
+    }
+
+    // ④：mcts 对 mcts 配了 --labeler：答案来源是老师，普通决定是老师的下标、换牌是老师的留位，阶段是老师的，没有 -2。
+    private static void TeacherAnswersWithALabeler(DeckList deck, string dir)
+    {
+        string[] search = { "--policy", "mcts", "--opponent-policy", "mcts", "--model", TinyEvaluator(),
+            "--mcts-simulations", SearchSimulations, "--mcts-wave", SearchWave, "--labeler", "line-boarlock" };
+        (SampleSet[] sets, _) = PlayThroughSeatPolicies(search.Concat(new[] { "--samples-dir", dir, "--check" }).ToArray(), deck, 6, "labelled");
+        int answers = 0;
+        for (int seat = 0; seat < 2; seat++)
+        {
+            Check(sets[seat].Tag.Contains("answers labelled by line-boarlock", StringComparison.Ordinal),
+                $"seat {seat + 1}: the file header names the labeler ({sets[seat].Tag})");
+            foreach (SampleDecision decision in sets[seat].Games.SelectMany(game => game.Decisions))
+            {
+                answers++;
+                Check(decision.Label >= 0 && decision.Visits == null && decision.Phase > 0,
+                    $"seat {seat + 1}, step {decision.Step}: a labelled seat answers with the teacher's index or keep mask"
+                    + $" (label {decision.Label}, phase {decision.Phase}), never visit counts");
+                Check(decision.Mulligan
+                        ? decision.Actions == 0 && (decision.Label >> decision.Hand) == 0
+                        : decision.Label < decision.Actions,
+                    $"seat {seat + 1}, step {decision.Step}: the teacher's answer sits inside the {(decision.Mulligan ? "hand" : "action")} rows");
+            }
+        }
+        Check(answers > 20, $"the labelled mirror wrote {answers} answered decisions");
+    }
+
+    // ⑤：线策略对线策略带 --log-dir： LoggedPolicy 包在线策略外面，答案（下标、留位、阶段）照旧一条不丢。
+    private static void LineAnswersSurviveTheLog(DeckList deck, string dir)
+    {
+        string logDir = Path.Combine(dir, "logs");
+        (SampleSet[] sets, _) = PlayThroughSeatPolicies(new[]
+        {
+            "--policy", "line-boarlock", "--opponent-policy", "line-boarlock", "--samples-dir", Path.Combine(dir, "samples"), "--log-dir", logDir, "--check",
+        }, deck, 7, "logged");
+        string[] logs = Directory.Exists(logDir) ? Directory.GetFiles(logDir) : Array.Empty<string>();
+        Check(logs.Length == 1, $"one game log was written beside the samples ({logs.Length})");
+        for (int seat = 0; seat < 2; seat++)
+        {
+            int answers = 0;
+            foreach (SampleDecision decision in sets[seat].Games.SelectMany(game => game.Decisions))
+            {
+                answers++;
+                Check(decision.Label >= 0 && decision.Phase > 0 && decision.Visits == null,
+                    $"seat {seat + 1}, step {decision.Step}: the line policy's answer survives the log wrapper (label {decision.Label}, phase {decision.Phase})");
+                Check(decision.Mulligan ? (decision.Label >> decision.Hand) == 0 : decision.Label < decision.Actions,
+                    $"seat {seat + 1}, step {decision.Step}: the answer sits inside the {(decision.Mulligan ? "hand" : "action")} rows");
+            }
+            Check(answers > 20, $"seat {seat + 1}: the logged line mirror wrote {answers} answered decisions");
+        }
+    }
+
+    // ⑥：贪心对贪心不配老师：没有答案，-1、没有访问数、阶段 0，换牌也一样。
+    private static void GreedyHasNoAnswer(DeckList deck, string dir)
+    {
+        (SampleSet[] sets, _) = PlayThroughSeatPolicies(new[] { "--policy", "greedy", "--opponent-policy", "greedy", "--samples-dir", dir, "--check" }, deck, 8, "greedy");
+        int decisions = 0;
+        for (int seat = 0; seat < 2; seat++)
+            foreach (SampleDecision decision in sets[seat].Games.SelectMany(game => game.Decisions))
+            {
+                decisions++;
+                Check(decision.Label == -1 && decision.Visits == null && decision.Phase == 0,
+                    $"seat {seat + 1}, step {decision.Step}: an unlabelled seat has no answer (label {decision.Label}, phase {decision.Phase})");
+            }
+        Check(decisions > 20, $"the greedy mirror wrote {decisions} decisions");
+    }
+
+    // ③：录音策略包一个搜索探针，逐决定对搜索自己的读数。探针在搜索之后、录音策略问答案之前记下这次决定的读数。
+    private static void SearchedAnswersAgainstTheSearchReadouts(DeckList deck)
+    {
+        var search = new MctsPolicy(new OnnxEvaluator(TinyEvaluator()), 7 * 7919 + 1, int.Parse(SearchSimulations)) { WaveSize = int.Parse(SearchWave) };
+        var probe = new SearchProbe(search);
+        var stream = new MemoryStream();
+        var recorder = new RecordingPolicy(1, probe, new SampleWriter(stream, "proof-search"),
+            // 照 SeatPolicies.Label 的搜索分支：换牌的答案是它留下的那一个 ChooseTask，普通决定不在这里答。
+            (game, player, legal) => player.Choice?.ChoiceType == ChoiceType.MULLIGAN ? (legal[search.LastChosen], 0) : (null, 0),
+            null, null, null, null,
+            visits: (game, player, legal) => search.LastVisitCounts);
+        GameResult result = Runner.Play(new GameSpec(deck, deck, 9, 1), recorder, new GreedyPolicy(2), check: true);
+        recorder.Dispose();
+        Check(result.Finished && recorder.Skipped == 0, $"the probed game finished ({result.Error ?? "-"}) with nothing skipped ({recorder.Skipped})");
+        SampleSet set;
+        using (var read = new MemoryStream(stream.ToArray())) set = SampleSet.Read(read);
+        Check(set.Games.Count == 1 && set.Games[0].Decisions.Count == probe.Readouts.Count,
+            $"one decision written per search readout ({set.Games.Sum(game => game.Decisions.Count)} against {probe.Readouts.Count})");
+        int plain = 0;
+        for (int d = 0; d < set.Games[0].Decisions.Count; d++)
+        {
+            SampleDecision decision = set.Games[0].Decisions[d];
+            (bool mulligan, int[] visits, int root, int chosen, int legal, int kept, float value) = probe.Readouts[d];
+            Check(decision.Value.Equals(value), $"step {d}: the decision carries the search's root value ({decision.Value} against {value})");
+            if (mulligan)
+            {
+                Check(kept == decision.Hand && decision.Label == (1 << decision.Hand) - 1 && decision.Visits == null && visits.All(visit => visit == 0),
+                    $"step {d}: the mulligan kept {kept} of {decision.Hand}, answered by the keep mask {decision.Label}; the search visited nothing");
+                continue;
+            }
+            plain++;
+            Check(decision.Label == -2 && decision.Visits.SequenceEqual(visits) && decision.Visits.Length == legal && decision.Actions == legal,
+                $"step {d}: the answer is the search's visit counts in the legal order ({decision.Visits.Length} of {legal} legal actions)");
+            Check(visits.Sum() == root, $"step {d}: the visit counts add up to the root's visits ({visits.Sum()} against {root})");
+            Check(chosen < 0 || Array.IndexOf(visits, visits.Max()) == chosen,
+                $"step {d}: the most visited candidate is the chosen index ({Array.IndexOf(visits, visits.Max())} against {chosen})");
+        }
+        // fixture 的先验是动作的种类码，搜索座位没几步就挑种类码最高的（认输），这一局短；逐决定的断言才是要钉的。
+        Check(plain >= 5, $"the probed seat wrote {plain} plain decisions");
+    }
+
+    // 搜索探针：包着 MctsPolicy，每次它做完决定记下读数（是否换牌、访问数、根访问数、选中的下标、合法动作数、换牌留下的张数、根价值）。
+    private sealed class SearchProbe : IValuePolicy
+    {
+        private readonly MctsPolicy _search;
+        public readonly List<(bool Mulligan, int[] Visits, int Root, int Chosen, int Legal, int Kept, float Value)> Readouts = new();
+        public SearchProbe(MctsPolicy search) { _search = search; }
+        public string Name => "probe " + _search.Name;
+        public float LastValue => _search.LastValue;
+
+        public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
+        {
+            PlayerTask task = _search.Choose(game, player, legal);
+            Readouts.Add((player.Choice?.ChoiceType == ChoiceType.MULLIGAN, _search.LastVisitCounts.ToArray(), _search.LastRootVisits,
+                _search.LastChosen, legal.Count, task is ChooseTask pick ? pick.Choices.Count : 0, _search.LastValue));
+            return task;
+        }
+    }
+
     // 样本文件尾（Samples.cs 的 Finish）：最后一局之后 int -1，然后 7 个 int（没打完、抛了、局数、决定数、
     // 往后模拟、其中崩了、其中没打完）加两个 long（打局毫秒、往后模拟毫秒）；哨兵之后正好 44 个字节。
     private static (int Unfinished, int Crashed, int Games, int Decisions, int Rollouts, int RolloutCrashed,
@@ -595,5 +846,111 @@ internal static class SamplesProof
         try { action(); return false; }
         catch (T) { return true; }
         catch (Exception error) { throw new InvalidOperationException("the wrong exception came out: " + error.GetType().Name); }
+    }
+
+    // 并行采样（Program 的 --parallel N）：--parallel 3 打同样的 6 局，产出与串行逐字节一致——对局日志一局一个文件
+    // 逐字节相同（两轮的复跑命令相同），样本文件合并成串行的布局（头、局块次序和下标逐字节相同；文件尾最后 16 个
+    // 字节是打局/往后模拟两个墙钟毫秒，跑一次变一样，串行重跑也不一样，跳过；其余计数逐个对上），分片文件
+    // （-p<worker>-）合并后删掉，样本文件数照旧两个；每局读回来种子、先手、赢家照串行。
+    private static void ParallelRunMatchesSerial()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "league-samples-parallel-" + Guid.NewGuid().ToString("N"));
+        string samples = Path.Combine(root, "samples"), logs = Path.Combine(root, "logs");
+        try
+        {
+            // 两轮共用同一对 --samples-dir/--log-dir：日志头和样本头带着这两轮共用的目录路径，逐字节比就要同一份路径。
+            // 串行轮打完把产出挪进 serial/，同名位置让给并行轮。
+            string[] arguments =
+            {
+                "--deck", "953d43b55ac7", "--opponent", "067cbecd0b99", "--games", "6", "--seed", "70001",
+                "--policy", "mcts", "--opponent-policy", "mcts", "--model", TinyEvaluator(), "--model2", TinyEvaluator(),
+                "--mcts-simulations", SearchSimulations, "--mcts-wave", SearchWave,
+                "--samples-dir", samples, "--log-dir", logs,
+            };
+            RunSimulator(arguments, 1);
+            string serial = Path.Combine(root, "serial");
+            Directory.CreateDirectory(serial);
+            Directory.Move(samples, Path.Combine(serial, "samples"));
+            Directory.Move(logs, Path.Combine(serial, "logs"));
+            RunSimulator(arguments, 3);
+            for (int seat = 1; seat <= 2; seat++)
+            {
+                byte[] first = File.ReadAllBytes(Path.Combine(serial, "samples", $"games-70001-seat{seat}.ls4"));
+                byte[] second = File.ReadAllBytes(Path.Combine(samples, $"games-70001-seat{seat}.ls4"));
+                Check(first.Length == second.Length,
+                    $"seat {seat}: the merged parallel sample file is as long as the serial one ({first.Length} bytes)");
+                Check(first.AsSpan(0, first.Length - 16).SequenceEqual(second.AsSpan(0, second.Length - 16)),
+                    $"seat {seat}: the merged parallel sample file equals the serial one byte for byte (the trailer's two"
+                    + " wall-clock fields aside — they differ between two serial runs too)");
+                (var a, var b) = (SampleTrailer(first), SampleTrailer(second));
+                Check(a.Unfinished == b.Unfinished && a.Crashed == b.Crashed && a.Games == b.Games && a.Decisions == b.Decisions
+                        && a.Rollouts == b.Rollouts && a.RolloutCrashed == b.RolloutCrashed && a.RolloutUnfinished == b.RolloutUnfinished,
+                    $"seat {seat}: the trailer's counts are equal (games {a.Games}, decisions {a.Decisions},"
+                    + $" unfinished {a.Unfinished}, crashed {a.Crashed})");
+                Check(a.Games == 6 && a.Decisions > 0 && a.Crashed == 0,
+                    $"seat {seat}: the merged file holds the run's 6 games ({a.Games}) with decisions ({a.Decisions}) and no crash");
+                Check(!Directory.EnumerateFiles(samples, "*-p*-seat*.ls4").Any(),
+                    $"seat {seat}: no worker part file survived the merge");
+            }
+            Check(Directory.GetFiles(samples, "*.ls4").Length == 2, "the merged run leaves exactly the two sample files");
+            string[] serialLogs = Directory.GetFiles(Path.Combine(serial, "logs")).Select(Path.GetFileName)
+                .OrderBy(name => name, StringComparer.Ordinal).ToArray();
+            string[] parallelLogs = Directory.GetFiles(logs).Select(Path.GetFileName)
+                .OrderBy(name => name, StringComparer.Ordinal).ToArray();
+            Check(serialLogs.SequenceEqual(parallelLogs) && serialLogs.Length == 6,
+                $"six game logs in both runs ({parallelLogs.Length} in the parallel one)");
+            foreach (string name in serialLogs)
+                Check(File.ReadAllLines(Path.Combine(serial, "logs", name)).SequenceEqual(File.ReadAllLines(Path.Combine(logs, name))),
+                    "the game log " + name + " is byte-identical across the serial and the parallel run");
+            for (int seat = 1; seat <= 2; seat++)
+            {
+                SampleSet serialSet, parallelSet;
+                using (var stream = File.OpenRead(Path.Combine(serial, "samples", $"games-70001-seat{seat}.ls4"))) serialSet = SampleSet.Read(stream);
+                using (var stream = File.OpenRead(Path.Combine(samples, $"games-70001-seat{seat}.ls4"))) parallelSet = SampleSet.Read(stream);
+                Check(parallelSet.Games.Count == 6, $"seat {seat}: six game blocks were merged ({parallelSet.Games.Count})");
+                for (int g = 0; g < 6; g++)
+                {
+                    SampleGame mine = parallelSet.Games[g], theirs = serialSet.Games[g];
+                    Check(mine.Index == g && mine.Seed == 70001 + g && mine.First == theirs.First && mine.Winner == theirs.Winner
+                            && mine.Finished == theirs.Finished && mine.Decisions.Count == theirs.Decisions.Count,
+                        $"seat {seat}, game {g}: the merged block is the serial game (seed {mine.Seed}, first {mine.First},"
+                        + $" winner {mine.Winner}, {mine.Decisions.Count} decisions)");
+                }
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    // 起一个模拟器进程打这一轮（parallel 为 1 走串行路，3 走 --parallel 3）；退出码不是 0 就带着输出报。
+    private static void RunSimulator(string[] arguments, int parallel)
+    {
+        string root = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(DeckList.FindFile(MetaFile))));
+        var start = new ProcessStartInfo("dotnet")
+        {
+            WorkingDirectory = root,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        start.ArgumentList.Add("run");
+        start.ArgumentList.Add("-c");
+        start.ArgumentList.Add("Release");
+        start.ArgumentList.Add("--no-build");
+        start.ArgumentList.Add("--project");
+        start.ArgumentList.Add(Path.Combine(root, "sim", "league", "LeagueSim.csproj"));
+        start.ArgumentList.Add("--");
+        foreach (string argument in arguments) start.ArgumentList.Add(argument);
+        if (parallel > 1)
+        {
+            start.ArgumentList.Add("--parallel");
+            start.ArgumentList.Add(parallel.ToString());
+        }
+        using Process process = Process.Start(start);
+        string output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        Check(process.ExitCode == 0, $"the simulator run (--parallel {parallel}) finished its games (exit {process.ExitCode})\n" + output);
     }
 }

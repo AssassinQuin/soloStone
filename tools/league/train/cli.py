@@ -46,7 +46,7 @@ from .checkpoints import load_model, read_checkpoint, save_model
 from .evaluation import (FixedWinRate, _num, acceptance, agreement_rows, card_names, damage_controls, evaluate_models,
                          line_stats, owner_sources, print_evaluation, seat_games)
 from .heads import DEFAULT_WEIGHTS, HEAD_SETS, HEADS, OUTPUTS, head_set_arg, head_set_name
-from .model import HAND_ROWS, INPUTS, Net, export
+from .model import HAND_ROWS, INPUTS, Net, drop_identity, export
 
 # ---- 命令 -----------------------------------------------------------------------------------
 
@@ -178,6 +178,9 @@ def fit(args) -> int:
     torch.manual_seed(args.seed)
     model = (load_model(Path(args.init), device, card_ids=s.vocab, arch_names=s.arch_names, heads=trained) if init is not None else
              Net(len(s.vocab), dim=dim, heads=attention, layers=layers, decks=max(1, len(s.arch_names)), head_set=trained).to(device))
+    if not 0.0 <= args.identity_dropout <= 1.0:
+        raise ValueError(f"--identity-dropout {args.identity_dropout:g} is outside [0, 1]")
+    model.identity_dropout = float(args.identity_dropout)
     model.mark_seen(training_cards(s, train_idx))
     decay, free = model.decay_parameters()
     optimiser = torch.optim.AdamW([{"params": decay, "weight_decay": args.decay}, {"params": free, "weight_decay": 0.0}], lr=args.lr)
@@ -189,7 +192,7 @@ def fit(args) -> int:
           f" {int(t.has_roll[train_idx].sum())} carry rollout labels, {int(t.has_route[train_idx].sum())} are in won games with a route class,"
           f" {int(t.has_belief[train_idx].sum())} carry a belief target; {per_epoch} steps per epoch of batch {args.batch};"
           f" AdamW lr {args.lr:g} on a cosine schedule, weight decay {args.decay:g} (0 on the two embedding tables), clip {args.clip};"
-          f" stops when the held-out Brier has not improved for {args.patience} epochs"
+          f" stops when the held-out Brier has not improved for {args.patience} epochs; identity dropout {args.identity_dropout:g}"
           + (f"; continuing from {args.init}" if init is not None else ""), flush=True)
     bucketing = (f" ({B.BUCKET_BATCHES} batches to a chunk, bands of {B.BUCKET_ROWS} state rows and of action rows by powers of two,"
                  " mulligan decisions spread over every batch, the batch order shuffled)") if args.buckets else ""
@@ -215,6 +218,11 @@ def fit(args) -> int:
                     totals += pending[0].item()
                     for key, value in pending[1].items():
                         parts[key] += value.item()
+                if model.identity_dropout > 0:
+                    # 身份 dropout：摘了候选行的决定没有信念目标（候选行全作废，信念头无从输出），不进信念的损失。
+                    opponent, own = model.identity_masks(len(batch.idx), device)
+                    batch.tensors = drop_identity(batch.tensors, opponent, own)
+                    batch.has_belief = batch.has_belief & ~opponent.squeeze(1)
                 loss, each = loss_of(model, batch, weights, numbers=not late)
                 optimiser.zero_grad()
                 loss.backward()
@@ -267,7 +275,7 @@ def fit(args) -> int:
                   "size": args.size, "lr": args.lr, "batch": args.batch, "weight decay": args.decay, "clip": args.clip,
                   "patience": args.patience, "epoch cap": args.epochs, "seed": args.seed, "init": args.init,
                   "buckets": bool(args.buckets), "tf32": tf32, "prefetch": bool(args.prefetch), "cache": cache,
-                  "sample weights": weights_note}
+                  "identity dropout": float(args.identity_dropout), "sample weights": weights_note}
     data = {"files": len(paths), "samples": str(args.samples), "extra": args.extra, "records": s.games, "decisions": s.decisions,
             "trained decisions": len(train_idx), "held-out decisions": len(hold_idx)}
     save_model(model, out.with_suffix(".pt"), s.vocab, s.arch_names, split={"mod": mod, "below": below, "fraction": below / mod},
@@ -625,6 +633,10 @@ def main(argv=None) -> int:
                      help="TF32 for matmuls on CUDA; losses stay fp32; recorded in the checkpoint")
     run.add_argument("--prefetch", action=argparse.BooleanOptionalAction, default=True,
                      help="build the next batches in a background thread while the GPU works")
+    run.add_argument("--identity-dropout", type=float, default=0.0,
+                     help="training-time identity dropout: each decision loses its opponent-candidate identity, and separately its own"
+                          " archetype identity, with this probability, so the value head must also read the board (default 0, off);"
+                          " inference, scoring and export are unchanged")
     run.set_defaults(work=fit)
     look = commands.add_parser("evaluate", help="the evaluation table on the held-out seeds, several models side by side")
     look.add_argument("--models", nargs="+", required=True, help="checkpoints (.pt), e.g. V.pt v1.pt v2.pt")

@@ -30,6 +30,12 @@ Net(head_set=…) 的模型永远建着七个头的参数（检查点的张量�
 和导出当前头集里的头（set_heads）；一个头的损失权重是 0 时训练器把它从头集里拿掉，导出的 ONNX 就没有那个输出
 （路线头可以整体摘掉，靠的是这个）。
 
+身份 dropout（identity_dropout，缺省 0，关着）：训练期每个决定独立地以这个概率摘掉「对手候选身份」、再独立地以同一
+概率摘掉「自己原型」（identity_masks 采样，drop_identity 摘，fit 每一步调一次）。价值头能从候选行的原型嵌入和画像直接
+读出对阵先验，星形拓扑的数据（一个原型对其它所有原型）上这是一条捷径：对阵表不看局面就能排对绝大多数决定，价值头因此
+不学局面。身份缺席时它只能从场面、英雄、双方打过的牌给价值，摘法就是评估消融「去掉身份的 Brier」量的那一种（drop_identity）。
+forward 本身不变：推理、打分、导出、对拍都看不到这一步；检查点里没有它，fit 的记录里有。
+
 规模三档（SIZES，(宽, 层数, 注意力头数)）：S=(96,3,4)、M=(128,4,4)、L=(192,6,8)；指针层恒 1 层 4 头。初值 M
 （约 235 万参数，其中卡牌身份嵌入 11,523 × 128 = 148 万）。
 
@@ -77,6 +83,33 @@ SIZES = {"S": (96, 3, 4), "M": (128, 4, 4), "L": (192, 6, 8)}   # (dim, layers, 
 
 def squashed(num: torch.Tensor) -> torch.Tensor:
     return num.sign() * torch.log1p(num.abs())
+
+
+def drop_identity(tensors: dict, opponent: torch.Tensor, own: torch.Tensor) -> dict:
+    """把一批输入里的身份按决定摘掉，回新的输入表（没改的张量原样共享）。opponent / own 是 [批, 1] 的 bool，为真的决定
+    摘掉那一段。训练期的身份 dropout（fit）和评估的消融列（evaluation）走的是同一个函数，训练时看到的输入分布就是
+    「去掉身份的 Brier」量的那一种。
+      对手候选身份  候选 8 行（第 10 到 17 行）整行作废：deck 置 -1、valid 置 0、deck_valid 的 1 到 8 份置 0。不只摘原型嵌入：
+                    候选行的第 0 格是占比、换牌时第 4 格就是归一化的先验，都随原型而定，留着这一行就还是身份。
+      自己原型      我的卡组行（第 9 行）deck 置 -1、deck_valid 第 0 份置 0（画像的投影连同它的偏置一起不添）；牌数和单卡
+                    最多几张留在 num 里。"""
+    batch = tensors["deck"].shape[0]
+    opponent = torch.broadcast_to(opponent.reshape(batch, 1), (batch, MAX_CANDIDATES))
+    own = own.reshape(batch)
+    deck, valid, deck_valid, deck_num = tensors["deck"], tensors["valid"], tensors["deck_valid"], tensors["deck_num"]
+    out = dict(tensors)
+    out["deck"] = deck.clone()
+    out["valid"] = valid.clone()
+    out["deck_valid"] = deck_valid.clone()
+    out["deck_num"] = deck_num.clone()
+    rows = slice(CANDIDATE_START, CANDIDATE_START + MAX_CANDIDATES)
+    out["deck"][:, rows] = torch.where(opponent, -1, deck[:, rows])
+    out["valid"][:, rows] = torch.where(opponent, torch.zeros_like(valid[:, rows]), valid[:, rows])
+    out["deck_valid"][:, 1:] = torch.where(opponent, torch.zeros_like(deck_valid[:, 1:]), deck_valid[:, 1:])
+    out["deck"][:, OWN_DECK_ROW] = torch.where(own, -1, deck[:, OWN_DECK_ROW])
+    out["deck_valid"][:, 0] = torch.where(own, torch.zeros_like(deck_valid[:, 0]), deck_valid[:, 0])
+    out["deck_num"][:, 0] = torch.where(own[:, None], torch.zeros_like(deck_num[:, 0]), deck_num[:, 0])
+    return out
 
 
 class Block(nn.Module):
@@ -160,6 +193,7 @@ class Net(nn.Module):
                 table.weight.normal_(0.0, 0.02)
                 table.weight[table.padding_idx].zero_()
         self.set_heads(HEAD_SETS[head_set] if isinstance(head_set, str) else head_set)
+        self.identity_dropout = 0.0   # 身份 dropout 的概率（训练期 fit 用；0 关着，见模块说明）
 
     def set_heads(self, names) -> None:
         """forward 和导出算哪些头（头名，见 HEAD_OUTPUTS）。unseen 不学，永远有。"""
@@ -168,6 +202,14 @@ class Net(nn.Module):
         if unknown:
             raise ValueError(f"unknown heads {unknown}: the heads are {', '.join(HEAD_OUTPUTS)}")
         self.heads = frozenset(names)
+
+    def identity_masks(self, count: int, device) -> tuple[torch.Tensor, torch.Tensor]:
+        """训练期的身份 dropout 采样：每个决定独立地以 identity_dropout 的概率摘掉对手候选身份、再独立地以同一概率摘掉
+        自己原型。回两张 [批, 1] 的 bool（摘对手的、摘自己的），给 drop_identity。随机数走 torch 的全局种子（fit 定的）。"""
+        p = float(self.identity_dropout)
+        if not 0.0 <= p <= 1.0:
+            raise ValueError(f"identity_dropout must be in [0, 1], got {p:g}")
+        return torch.rand(count, 1, device=device) < p, torch.rand(count, 1, device=device) < p
 
     @property
     def output_names(self) -> tuple:

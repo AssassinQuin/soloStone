@@ -379,6 +379,8 @@ def _policy_loss(out, batch):
     total = -(picked * plain)
     if batch.visit_target is not None:
         total = total - (scores * batch.visit_target).sum(1)
+        # 搜索一次都没访问的决定（整个决定没有产出、策略回退了）目标是全 0：不进分子也不进分母，策略头不从它学。
+        counted = counted * (batch.visit_target.sum(1) > 0).float()
     denominator = plain + counted
     if batch.sample_weight is not None:          # 样本权重：分子分母同乘，没答案的决定照样不进分母
         total = total * batch.sample_weight

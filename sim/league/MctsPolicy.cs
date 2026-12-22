@@ -21,7 +21,10 @@ namespace LeagueSim;
 /// <para>兜底（§8）：全部模拟作废（克隆失败、装世界失败、评估失败、构造时的根评估失败）记 <c>"game clone failed"</c>；
 /// 搜索没有产出记 <c>"the search produced nothing"</c>；都取合法清单第一项并计一次回退（<see cref="Fallbacks"/>）。
 /// 读数（LastVisitCounts 等）全部保留，对局日志（SeatPolicies.LoggedPolicy）和汇总行照旧读；访问数和价值摆在
-/// 传入的合法清单上——护栏拿走过的动作是 0（按任务对回原清单的下标）。抽世界的读数：每个决定一份
+/// 传入的合法清单上——护栏拿走过的动作是 0（按任务对回原清单的下标）。搜索自博弈的样本答案也从这三个读数出
+/// （SeatPolicies 的搜索座位按 AnswerSource.Search 拿住这个实例）：普通决定是 <see cref="LastVisitCounts"/>
+/// （样本写 -2），换牌是 <see cref="LastChosen"/> 指的那一个 ChooseTask（留下的那几张，样本写留位）——设计第 3、6、8 节。
+/// 抽世界的读数：每个决定一份
 /// LastWorld*（抽到的原型/版本取世界记录的最后一条，重抽/残差/发不满是这次搜索的累计），跨决定累计
 /// WorldMs/WorldsSampled/ProvenanceRedrawn/ResidualKept/KeepShort/InstallFailures，Program 汇总打印。</para>
 /// </summary>
@@ -39,10 +42,13 @@ public sealed class MctsPolicy : IValuePolicy
     /// （Policies.Create 不知道牌表，Program 把每个座位的对手牌表经 Seat 递进来）。</summary>
     public IReadOnlyList<string> TheirTrueList { get; set; }
 
-    /// <summary>上一次选择时，根节点对各合法动作的访问次数（与传入 legal 同序；树外/被护栏拿走的为 0）。</summary>
+    /// <summary>上一次选择时，根节点对各合法动作的访问次数（与传入 legal 同序；树外/被护栏拿走的为 0）。
+    /// 普通决定的样本答案（-2）就是它，长度 = 合法动作数、和 = <see cref="LastRootVisits"/>（搜索过的决定）；
+    /// 唯一合法动作是 { 1 }；整个决定没有产出（回退）也是全 0——搜索没访问过就是没访问过，照实写，训练侧不从它学；
+    /// 换牌不搜索，全 0（换牌的答案是留位，不走这个）。</summary>
     public int[] LastVisitCounts { get; private set; } = Array.Empty<int>();
 
-    /// <summary>上一次根节点总访问次数（= 完成的模拟数；作废的不回传）。</summary>
+    /// <summary>上一次根节点总访问次数（= 完成的模拟数；作废的不回传）。proof 拿它核样本里访问数之和。</summary>
     public int LastRootVisits { get; private set; }
 
     /// <summary>上一次估计的己方胜率（根的均值，当前行动方视角）。</summary>
@@ -51,7 +57,8 @@ public sealed class MctsPolicy : IValuePolicy
     /// <summary>上一次搜索里各根候选的平均价值（与传入 legal 同序；0 次访问的位置是 NaN）。对局日志的决定块用它。</summary>
     public float[] LastMeanValues { get; private set; } = Array.Empty<float>();
 
-    /// <summary>上一次选择选中的动作在 legal 里的下标；退回时是 -1。换牌和唯一合法动作也记（它们没有搜索）。</summary>
+    /// <summary>上一次选择选中的动作在 legal 里的下标；退回时是 -1。换牌和唯一合法动作也记（它们没有搜索）：
+    /// 搜索座位的换牌样本答案就是 legal[<see cref="LastChosen"/>] 这一个 ChooseTask 留下的那几张。</summary>
     public int LastChosen { get; private set; } = -1;
 
     /// <summary>上一次选择退回的原因；没退回是 null。</summary>

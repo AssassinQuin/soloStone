@@ -8,6 +8,8 @@ public sealed class CommandLine
 
     public int Games { get; private set; } = 20;
     public int Seed { get; private set; } = 1;
+    /// <summary>--parallel N：N 个 worker 并行打这轮的局（默认 1 = 串行，行为不变）。只管普通对局；--matrix 自己有 --shard。</summary>
+    public int Parallel { get; private set; } = 1;
     public string Deck { get; private set; } = Boarlock;
     public string Opponent { get; private set; } = Boarlock;
     public string Policy { get; private set; } = "greedy";
@@ -81,6 +83,7 @@ public sealed class CommandLine
             {
                 case "--games": options.Games = int.Parse(Next()); break;
                 case "--seed": options.Seed = int.Parse(Next()); break;
+                case "--parallel": options.Parallel = int.Parse(Next()); break;
                 case "--deck": options.Deck = Next(); break;
                 case "--opponent": options.Opponent = Next(); break;
                 case "--policy": options.Policy = Next(); break;
@@ -127,6 +130,7 @@ public sealed class CommandLine
             }
         }
         if (options.First != 1 && options.First != 2) throw new ArgumentException("--first is 1 or 2");
+        if (options.Parallel < 1) throw new ArgumentException("--parallel is 1 (serial, unchanged) or the number of workers");
         if (options.MctsWave < 0) throw new ArgumentException("--mcts-wave is 0 (the default) or the number of leaves per batch");
         if (options.Rollouts < 0) throw new ArgumentException("--rollouts is 0 (off) or the number of roll-forward games per drawn decision");
         if (options.RolloutEvery < 1) throw new ArgumentException("--rollout-every draws 1 decision in N, N is 1 or more");
