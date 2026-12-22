@@ -102,6 +102,8 @@
 
 ### 6. 自博弈循环（训练的主线）
 
+> **2026-12-22 修订**（审计驱动的整改，计划与证据见 docs/superpowers/plans/2026-12-22-self-play-training-overhaul.md 与 docs/superpowers/plans/2026-12-22-autonomous-optimization-loop.md）：本节设计有一处实现与设计脱节——policy 学访问分布的样本写入路径是死代码（Sampling 只认 IJudging 策略，MctsPolicy 未实现），四轮自博弈样本 -2 标签数为 0，policy/keep 只在 round-0 老师标签上有梯度。已修：AnswerSource 显式角色替代类型探测、RecordingPolicy 写 -2、proof 六断言锁定。另两处设计变更：采样拓扑从星形（X 对野猪术）改全池配对（X 对 Y，野猪术降为对照老师不进数据主体）；policy 标签改滑动窗口（最近 2-3 轮，访问分布随检查点过期；价值标签不过期照旧累计）。层内评估指标（matchup_strata/within_matchup_concordance）与本节「按原型列表出局数」的判定口径配套。
+
 每一轮：
 
 1. **打**：对手按环境占比抽，种子每轮换。每个座位的每一步由搜索选（第 8 节），搜索用上一轮的模型，在抽出来的世界里搜。
