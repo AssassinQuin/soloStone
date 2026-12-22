@@ -426,6 +426,222 @@ def apply_owner_lists(pool: dict, owner: dict, carddb: CardDB) -> None:
             _add_ids(target["card_ids"], [c["id"] for c in slots])
 
 
+# ---------- 从 hsmonk 存档扩池 ----------
+
+_IMPLEMENTED_DUMP_REBUILD = (
+    "COPYFILE_DISABLE=1 bash tools/league/container.sh "
+    "'SOLOSTONE_DUMP_IMPLEMENTED=private/audit/implemented-dump.tsv "
+    "dotnet run -c Release --project tests/league/LeagueProof.csproj -- --implemented-dump-only'")
+
+
+def archive_code_index(html: str) -> dict[str, str]:
+    """原型页的原始 HTML → 牌表编号 → 完整卡组代码。
+
+    代码在页底的 Next.js 数据块里, 形如 "### 名\\n…\\n<代码>\\n#\\n# To use this deck…\\n
+    # Deck from HSMonk: https://hsmonk.com/decks/<编号>"(与牌表库同款, 复用 _CODE_RE)。
+    编号固定 12 位十六进制; 数据块里编号后面常紧跟下一段的行号(十六进制, 形如 "6b:[ …"),
+    所以编号一律取十六进制串的前 12 位, 且串长超出 12 位时要求后面跟着行号的冒号才认 ——
+    不满足就不认, 不猜。_deck_id 在牌表库行配对里比这更保守(配错比失败糟); 这里按编号
+    连接, 拿错代码会被张数对账抓住(代码解出的张数对不上页里清单的合计就剔), 见
+    expand_from_archive。页 JSON 里的 deck_code 字段是抓取窗口截断的半截代码, 一律不认。
+    """
+    cut = html.find("self.__next_f")
+    payload = html[cut:].replace("\\/", "/") if cut >= 0 else ""
+    codes: dict[str, str] = {}
+    for m in _CODE_RE.finditer(payload):
+        url = _DECK_URL_RE.search(payload, m.end(), m.end() + 600)
+        if not url:
+            continue
+        run = url.group(1)
+        if len(run) == 12 or (len(run) > 12 and payload[url.end()] == ":"):
+            codes.setdefault(run[:12], m.group(0))
+    return codes
+
+
+def load_implemented(path: str | Path) -> dict[str, bool]:
+    """引擎实现 dump(private/audit/implemented-dump.tsv, ImplementedDumpProof 落盘) → 卡牌 ID → 已实现。
+
+    与 discovercov 同一口径: 实现状态只认引擎权威 dump, 文件不在、表头不对、残行/重复/非二值
+    都响亮退出并给重建命令, 不猜。
+    """
+    path = Path(path)
+    if not path.exists():
+        raise SystemExit(f"实现 dump 不存在({path}): 可玩性闸只认引擎权威 dump。\n容器里重建:\n  "
+                         + _IMPLEMENTED_DUMP_REBUILD)
+    header = ["id", "implemented", "set", "type", "collectible"]
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if not lines or lines[0].split("\t") != header:
+        raise SystemExit(f"{path} 表头不是 {'/'.join(header)}: 请重新 dump。\n  " + _IMPLEMENTED_DUMP_REBUILD)
+    rows: dict[str, bool] = {}
+    for line in lines[1:]:
+        if not line:
+            continue
+        row = line.split("\t")
+        if len(row) < 5 or row[0] in rows or row[1] not in ("0", "1"):
+            raise SystemExit(f"{path} 有残行、重复 id 或非二值({line[:40]}…): 请重新 dump。\n  "
+                             + _IMPLEMENTED_DUMP_REBUILD)
+        rows[row[0]] = row[1] == "1"
+    return rows
+
+
+def load_zilliax_art(path: str | Path | None = None) -> set[str]:
+    """奇利亚斯的外观件(facts/league/catalogs/zilliax-art.json): 纯外观件不进对局, 不需要行为
+    (cardcov 的 DeckbuildingRules.IsZilliaxArt 同款豁免)。目录是单键对象, 键是合体卡 TOY_330。"""
+    path = Path(path) if path else (Path(__file__).resolve().parents[2] / "facts" / "league"
+                                    / "catalogs" / "zilliax-art.json")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    ids = next(iter(data.values())) if isinstance(data, dict) and len(data) == 1 else data
+    return set(ids)
+
+
+def expand_from_archive(pool: dict, archive_dir: str | Path, carddb: CardDB,
+                        implemented: str | Path | dict[str, bool], *,
+                        max_candidates: int = 8,
+                        zilliax_art: set[str] | None = None) -> dict:
+    """把 hsmonk 存档(private/hsmonk, 抓取落盘的 _index/_overview/<slug>.json)里尚未入池、页里
+    带成型牌表的原型并进池(原地), 可玩性闸当场把关。返回报告 dict, 池在报告之外只按收录结果改。
+
+    收录口径(负责人定过「没有卡组跳过」):
+    - 只有页里有成型牌表(deck_url 带 12 位编号、原始页数据块里有完整卡组代码)的原型进;
+      近似原型(页里没有成型牌表)跳过。已在池里的 slug 跳过(往现成原型追版本走 owner-lists 那条路)。
+    - 可玩性闸: 版本牌表的主牌、副牌组(奇利亚斯外观件豁免)和英雄在引擎实现 dump 里全部已实现
+      才算可玩; dbfId 解不出卡牌的版本同剔。不可玩的版本整副剔除——训练对局不能开出无行为卡;
+      剔完一副不剩的原型整个不进(不占职业候选位)。
+    - 一个职业的原型最多 max_candidates 个(Archetypes.MaxCandidates 的引擎闸, 超了装载即抛);
+      候选按存档出场局数从多到少收, 收满为止, 被闸剔光的原型不占位。
+    - share 口径与 build_pool 同款: share_all = games / 池文件 source.total_games(存档是另一天
+      抓的, 归一分母保持全池一个); share_class = games / 存档全表该职业的局数和; 版本 share =
+      该版本 games / 原型 games。filter 记 default(存档页就是 Diamond-Legend 近 7 天的默认口径)。
+    """
+    archive_dir = Path(archive_dir)
+    impl = implemented if isinstance(implemented, dict) else load_implemented(implemented)
+    art = zilliax_art if zilliax_art is not None else load_zilliax_art()
+    index = json.loads((archive_dir / "_index.json").read_text(encoding="utf-8"))
+    failed = {entry.split(" | ")[0] for entry in index.get("failed") or []}
+    overview = {a["slug"]: a for a in
+                json.loads((archive_dir / "_overview.json").read_text(encoding="utf-8"))["archetypes"]}
+    class_sum: dict[str, int] = {}
+    for row in overview.values():
+        class_sum[row["cls"]] = class_sum.get(row["cls"], 0) + (row.get("games") or 0)
+    total_games = (pool.get("source") or {}).get("total_games")
+    in_pool = {a["slug"] for a in pool["archetypes"]}
+    per_class: dict[str, int] = {}
+    for a in pool["archetypes"]:
+        per_class[a["card_class"]] = per_class.get(a["card_class"], 0) + 1
+
+    report = {"archive": str(archive_dir), "pages": 0, "added": [], "skipped": [], "dropped": []}
+
+    def skip(slug: str, reason: str, **detail) -> None:
+        report["skipped"].append({"slug": slug, "reason": reason, **detail})
+
+    candidates = []
+    for page_path in sorted(archive_dir.glob("*.json")):
+        if page_path.name.startswith("_"):
+            continue
+        report["pages"] += 1
+        page = json.loads(page_path.read_text(encoding="utf-8"))
+        slug = page.get("slug") or page_path.stem
+        if slug in in_pool:
+            skip(slug, "already-in-pool")
+            continue
+        if slug in failed:
+            skip(slug, "fetch-failed")
+            continue
+        rows = []
+        for row in page.get("lists") or []:
+            matched = _DECK_URL_RE.search(row.get("deck_url") or "")
+            if matched:
+                rows.append({"name": row.get("name") or slug, "games": row.get("games") or 0,
+                             "win_rate": row.get("win_rate"), "deck_id": matched.group(1),
+                             "tiles": row.get("cards") or []})
+        if not rows:
+            skip(slug, "no-deck-lists")
+            continue
+        raw_path = archive_dir / "raw" / f"{slug}.html"
+        codes = archive_code_index(raw_path.read_text(encoding="utf-8")) if raw_path.exists() else {}
+        lists, seen_codes = [], set()
+        for row in rows:
+            code = codes.get(row["deck_id"])
+            if not code:
+                report["dropped"].append({"deck_id": row["deck_id"], "name": row["name"],
+                                          "missing": ["code:not-in-page-payload"]})
+                continue
+            if code in seen_codes:
+                continue                        # 同一卡组代码取先出现的一条(多档榜单同款去重)
+            seen_codes.add(code)
+            tile_count = sum(card.get("count") or 1 for card in row["tiles"])
+            lists.append({**row, "code": code, "tile_count": tile_count})
+        if not lists:
+            skip(slug, "code-unrecoverable", lists=len(rows))
+            continue
+        games = (overview.get(slug) or {}).get("games")
+        if not games:
+            skip(slug, "no-archive-games")
+            continue
+        candidates.append({"page": page, "slug": slug, "games": games, "lists": lists})
+    candidates.sort(key=lambda c: -c["games"])
+
+    for c in candidates:
+        page, slug, games, lists = c["page"], c["slug"], c["games"], c["lists"]
+        cls = page["meta"]["player_class"]
+        kept, dropped_here = [], []
+        for row in lists:
+            deck = decode_deck_code(row["code"], carddb)
+            if deck["unmapped"]:
+                dropped_here.append({"deck_id": row["deck_id"], "name": row["name"],
+                                     "missing": [f"dbf:{d}" for d in deck["unmapped"]]})
+                continue
+            if deck["card_count"] != row["tile_count"]:
+                # 代码解出的张数对不上页里卡牌清单的合计: 配对错了, 比失败糟, 整副剔。
+                dropped_here.append({"deck_id": row["deck_id"], "name": row["name"],
+                                     "missing": [f"code:tile-count {deck['card_count']} != {row['tile_count']}"]})
+                continue
+            missing = [card["id"] for card in deck["cards"] if not impl.get(card["id"], False)]
+            for picks in deck["sideboard"].values():
+                missing += [pick["id"] for pick in picks
+                            if pick["id"] not in art and not impl.get(pick["id"], False)]
+            missing += [hero for hero in deck["hero_ids"] if not impl.get(hero, False)]
+            if missing:
+                dropped_here.append({"deck_id": row["deck_id"], "name": row["name"],
+                                     "missing": sorted(set(missing))})
+                continue
+            kept.append((row, deck))
+        if dropped_here:
+            report["dropped"] += dropped_here
+        if not kept:
+            skip(slug, "all-decks-unplayable", games=games, dropped=len(dropped_here))
+            continue
+        room = max_candidates - per_class.get(cls, 0)
+        if room <= 0:
+            skip(slug, "class-cap", games=games, playable=len(kept))
+            continue
+        listed = sum(row["games"] for row, _ in kept)
+        card_ids: list[str] = []
+        versions = []
+        for row, deck in kept:
+            versions.append({"deck_id": row["deck_id"], "name": row["name"], "base_name": row["name"],
+                             "games": row["games"], "share": round(row["games"] / games, 4),
+                             "win_rate": row["win_rate"], "filter": "default",
+                             "url": f"https://hsmonk.com/decks/{row['deck_id']}",
+                             "code": row["code"], **deck})
+            _add_ids(card_ids, [card["id"] for card in deck["cards"]])
+            for slots in deck["sideboard"].values():
+                _add_ids(card_ids, [pick["id"] for pick in slots])
+        pool["archetypes"].append({
+            "slug": slug, "name": page["meta"]["name"], "card_class": cls, "games": games,
+            "share_all": round(games / total_games, 4) if total_games else None,
+            "share_class": round(games / class_sum.get(cls, 0), 4) if class_sum.get(cls) else None,
+            "win_rate": page["meta"].get("win_rate"),
+            "listed_games": listed or None,
+            "coverage": round(listed / games, 3) if listed else None,
+            "versions": versions, "card_ids": card_ids,
+            "approx_source": None, "approx_unresolved": []})
+        per_class[cls] = per_class.get(cls, 0) + 1
+        report["added"].append({"slug": slug, "name": page["meta"]["name"], "card_class": cls,
+                                "games": games, "versions": len(versions), "dropped": len(dropped_here)})
+    return report
+
+
 def write_pool(pool: dict, out: str | Path) -> Path:
     """原子落盘(临时文件 + os.replace): 中途崩溃不会留下半份对手池。"""
     out = Path(out)

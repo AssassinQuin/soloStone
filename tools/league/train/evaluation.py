@@ -177,11 +177,25 @@ def evaluation_groups(stage: np.ndarray, archetypes) -> list:
     return groups
 
 
+def _pairwise_concordance(prediction, outcome) -> float:
+    """??????????? value ?????????????Brier ?????????????????"""
+    wins = prediction[outcome >= 0.5]
+    losses = prediction[outcome < 0.5]
+    if not len(wins) or not len(losses):
+        return float("nan")
+    order = np.argsort(prediction, kind="stable")
+    ranks = np.empty(len(prediction), dtype=np.float64)
+    ranks[order] = np.arange(1, len(prediction) + 1)
+    u = float(ranks[outcome >= 0.5].sum()) - len(wins) * (len(wins) + 1) / 2
+    return u / (len(wins) * len(losses))
+
+
 def _value_scores(prediction, outcome) -> dict:
     if not len(prediction):
         return {"decisions": 0, "mean": float("nan"), "brier": float("nan"), "log loss": float("nan")}
     return {"decisions": int(len(prediction)), "mean": float(prediction.mean()),
-            "brier": float(((prediction - outcome) ** 2).mean()), "log loss": log_loss(prediction, outcome)}
+            "brier": float(((prediction - outcome) ** 2).mean()), "log loss": log_loss(prediction, outcome),
+            "pairwise concordance": _pairwise_concordance(prediction, outcome)}
 
 
 def _terminal(prediction, target, has, control) -> dict:

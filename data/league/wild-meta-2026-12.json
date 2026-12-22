@@ -58089,6 +58089,2182 @@
    ],
    "approx_source": null,
    "approx_unresolved": []
+  },
+  {
+   "slug": "xl-hl-n-roll-warrior",
+   "name": "XL HL N Roll Warrior",
+   "card_class": "Warrior",
+   "games": 11417,
+   "share_all": 0.0363,
+   "share_class": 0.1598,
+   "win_rate": 51,
+   "listed_games": 894,
+   "coverage": 0.078,
+   "versions": [
+    {
+     "deck_id": "811fc8de7a60",
+     "name": "XL HL N Roll Warrior",
+     "base_name": "XL HL N Roll Warrior",
+     "games": 329,
+     "share": 0.0288,
+     "win_rate": 49,
+     "filter": "default",
+     "url": "https://hsmonk.com/decks/811fc8de7a60",
+     "code": "AAEBAQco2ALJrwK5sgL2zwL5wgOPzgOT0APlsASMtwSwxwTvzgS42QSI3wSX7wTvogXipAW2xAX9xAWO+wWFggaLlAb3lwacngafngbHpAaRqAavqAbQsAa6wQb6yQbzygaPzwaq6gap9QbHhwfAjwfblwey2AeU2Qfd8QcAAAEG2AL9xAX21gP9xAXvzgT9xAX1swbHpAb3swbHpAbo3gbHpAYAAA==",
+     "format": 1,
+     "hero_ids": [
+      "HERO_01"
+     ],
+     "hero_dbfs": [
+      7
+     ],
+     "cards": [
+      {
+       "id": "BE_055",
+       "count": 1,
+       "name": "阿扎达斯",
+       "set": "BE",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 129245
+      },
+      {
+       "id": "BG31_BOB",
+       "count": 1,
+       "name": "调酒师鲍勃",
+       "set": "LEGACY",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 117723
+      },
+      {
+       "id": "BT_781",
+       "count": 1,
+       "name": "埃辛诺斯壁垒",
+       "set": "BLACK_TEMPLE",
+       "cost": 3,
+       "type": "WEAPON",
+       "dbf": 57721
+      },
+      {
+       "id": "CS2_103",
+       "count": 1,
+       "name": "冲锋",
+       "set": "LEGACY",
+       "cost": 3,
+       "type": "SPELL",
+       "dbf": 344
+      },
+      {
+       "id": "DEEP_008",
+       "count": 1,
+       "name": "针岩图腾",
+       "set": "WILD_WEST",
+       "cost": 2,
+       "type": "MINION",
+       "dbf": 102172
+      },
+      {
+       "id": "DEEP_010",
+       "count": 1,
+       "name": "余震",
+       "set": "WILD_WEST",
+       "cost": 4,
+       "type": "SPELL",
+       "dbf": 102175
+      },
+      {
+       "id": "DEEP_020",
+       "count": 1,
+       "name": "深岩矿工布莱恩",
+       "set": "WILD_WEST",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 104528
+      },
+      {
+       "id": "EDR_000",
+       "count": 1,
+       "name": "伊瑟拉，翡翠守护巨龙",
+       "set": "EMERALD_DREAM",
+       "cost": 9,
+       "type": "MINION",
+       "dbf": 113321
+      },
+      {
+       "id": "EDR_571",
+       "count": 1,
+       "name": "法夜欺诈者",
+       "set": "EMERALD_DREAM",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 116672
+      },
+      {
+       "id": "ETC_080",
+       "count": 1,
+       "name": "乐队经理精英牛头人酋长",
+       "set": "BATTLE_OF_THE_BANDS",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 90749
+      },
+      {
+       "id": "ETC_417",
+       "count": 1,
+       "name": "黑石摇滚",
+       "set": "BATTLE_OF_THE_BANDS",
+       "cost": 5,
+       "type": "SPELL",
+       "dbf": 90678
+      },
+      {
+       "id": "FIR_929",
+       "count": 1,
+       "name": "活体烈焰",
+       "set": "EMERALD_DREAM",
+       "cost": 2,
+       "type": "MINION",
+       "dbf": 115655
+      },
+      {
+       "id": "GDB_142",
+       "count": 1,
+       "name": "无界空宇",
+       "set": "SPACE",
+       "cost": 100,
+       "type": "MINION",
+       "dbf": 111914
+      },
+      {
+       "id": "ICC_281",
+       "count": 1,
+       "name": "灵魂洪炉",
+       "set": "ICECROWN",
+       "cost": 2,
+       "type": "SPELL",
+       "dbf": 42998
+      },
+      {
+       "id": "JAIL_307",
+       "count": 1,
+       "name": "控制局面",
+       "set": "ESCAPEFROM_VIOLET_HOLD",
+       "cost": 5,
+       "type": "SPELL",
+       "dbf": 126100
+      },
+      {
+       "id": "JAIL_384",
+       "count": 1,
+       "name": "破链灾星霍格",
+       "set": "ESCAPEFROM_VIOLET_HOLD",
+       "cost": 8,
+       "type": "MINION",
+       "dbf": 126002
+      },
+      {
+       "id": "KAR_061",
+       "count": 1,
+       "name": "馆长",
+       "set": "KARA",
+       "cost": 5,
+       "type": "MINION",
+       "dbf": 39225
+      },
+      {
+       "id": "OG_280",
+       "count": 1,
+       "name": "克苏恩",
+       "set": "OG",
+       "cost": 8,
+       "type": "MINION",
+       "dbf": 38857
+      },
+      {
+       "id": "REV_018",
+       "count": 1,
+       "name": "雷纳索尔王子",
+       "set": "REVENDRETH",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 79767
+      },
+      {
+       "id": "REV_238",
+       "count": 1,
+       "name": "癫狂公爵西塔尔",
+       "set": "REVENDRETH",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 76984
+      },
+      {
+       "id": "REV_316",
+       "count": 1,
+       "name": "活体利刃蕾茉妮雅",
+       "set": "REVENDRETH",
+       "cost": 7,
+       "type": "MINION",
+       "dbf": 77704
+      },
+      {
+       "id": "RLK_222",
+       "count": 1,
+       "name": "阿斯塔洛·血誓",
+       "set": "RETURN_OF_THE_LICH_KING",
+       "cost": 2,
+       "type": "MINION",
+       "dbf": 86626
+      },
+      {
+       "id": "RLK_593",
+       "count": 1,
+       "name": "洛瑟玛·塞隆",
+       "set": "RETURN_OF_THE_LICH_KING",
+       "cost": 7,
+       "type": "MINION",
+       "dbf": 86383
+      },
+      {
+       "id": "SCH_259",
+       "count": 1,
+       "name": "感知宝珠",
+       "set": "SCHOLOMANCE",
+       "cost": 1,
+       "type": "WEAPON",
+       "dbf": 59151
+      },
+      {
+       "id": "SCH_526",
+       "count": 1,
+       "name": "巴罗夫领主",
+       "set": "SCHOLOMANCE",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 59411
+      },
+      {
+       "id": "TID_714",
+       "count": 1,
+       "name": "火成熔岩吞食者",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 75631
+      },
+      {
+       "id": "TOY_330",
+       "count": 1,
+       "name": "奇利亚斯豪华版3000型",
+       "set": "WHIZBANGS_WORKSHOP",
+       "cost": 0,
+       "type": "MINION",
+       "dbf": 102983
+      },
+      {
+       "id": "TOY_605",
+       "count": 1,
+       "name": "质量保证",
+       "set": "WHIZBANGS_WORKSHOP",
+       "cost": 2,
+       "type": "SPELL",
+       "dbf": 103441
+      },
+      {
+       "id": "TSC_659",
+       "count": 1,
+       "name": "海沟追猎者",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 9,
+       "type": "MINION",
+       "dbf": 74672
+      },
+      {
+       "id": "TSC_908",
+       "count": 1,
+       "name": "海中向导芬利爵士",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 1,
+       "type": "MINION",
+       "dbf": 71781
+      },
+      {
+       "id": "TSC_940",
+       "count": 1,
+       "name": "深海来客",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 3,
+       "type": "SPELL",
+       "dbf": 72588
+      },
+      {
+       "id": "TTN_466",
+       "count": 1,
+       "name": "米诺陶牛头人",
+       "set": "TITANS",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 97678
+      },
+      {
+       "id": "TTN_753",
+       "count": 1,
+       "name": "鼓动火焰",
+       "set": "TITANS",
+       "cost": 3,
+       "type": "SPELL",
+       "dbf": 98565
+      },
+      {
+       "id": "VAC_340",
+       "count": 1,
+       "name": "饥饿食客哈姆",
+       "set": "ISLAND_VACATION",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 107770
+      },
+      {
+       "id": "VAC_444",
+       "count": 1,
+       "name": "规划狂人",
+       "set": "ISLAND_VACATION",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 108431
+      },
+      {
+       "id": "VAC_702",
+       "count": 1,
+       "name": "经理马林",
+       "set": "ISLAND_VACATION",
+       "cost": 7,
+       "type": "MINION",
+       "dbf": 106682
+      },
+      {
+       "id": "VAC_949",
+       "count": 1,
+       "name": "攀上新高",
+       "set": "ISLAND_VACATION",
+       "cost": 3,
+       "type": "SPELL",
+       "dbf": 107891
+      },
+      {
+       "id": "WW_0700",
+       "count": 1,
+       "name": "孤胆游侠雷诺",
+       "set": "WILD_WEST",
+       "cost": 8,
+       "type": "HERO",
+       "dbf": 103471
+      },
+      {
+       "id": "WW_372",
+       "count": 1,
+       "name": "爆破工头索格伦",
+       "set": "WILD_WEST",
+       "cost": 8,
+       "type": "MINION",
+       "dbf": 101367
+      },
+      {
+       "id": "YOG_502",
+       "count": 1,
+       "name": "清理污染",
+       "set": "TITANS",
+       "cost": 4,
+       "type": "SPELL",
+       "dbf": 100875
+      }
+     ],
+     "card_count": 40,
+     "unmapped": [],
+     "sideboard": {
+      "ETC_080": [
+       {
+        "id": "CS2_103",
+        "count": 1
+       },
+       {
+        "id": "SCH_428",
+        "count": 1
+       },
+       {
+        "id": "TID_714",
+        "count": 1
+       }
+      ],
+      "TOY_330": [
+       {
+        "id": "TOY_330t97",
+        "count": 1
+       },
+       {
+        "id": "TOY_330t99",
+        "count": 1
+       },
+       {
+        "id": "TOY_330t5",
+        "count": 1
+       }
+      ]
+     }
+    },
+    {
+     "deck_id": "2f573c019e74",
+     "name": "XL HL N Roll Warrior with Decimator Olgra and Griftah, Trusted Vendor",
+     "base_name": "XL HL N Roll Warrior with Decimator Olgra and Griftah, Trusted Vendor",
+     "games": 323,
+     "share": 0.0283,
+     "win_rate": 48,
+     "filter": "default",
+     "url": "https://hsmonk.com/decks/2f573c019e74",
+     "code": "AAEBAQcoubICz+cC+cIDj84Dk9ADxvUD+YwE5bAEjLYEjLcEsMcE784EgdwEiN8El+8E76IFtsQF/cQFjvsFofsFi5QGn54GnaIGx6QGr6gG0LAGusEGj88Gp9MGzOEGquoGqfUGw4MHx4cH25cH6qcH/K8HstgHlNkH3fEHAAABBsPqAv3EBe/OBP3EBfeXBv3EBfWzBsekBvezBsekBujeBsekBgAA",
+     "format": 1,
+     "hero_ids": [
+      "HERO_01"
+     ],
+     "hero_dbfs": [
+      7
+     ],
+     "cards": [
+      {
+       "id": "AV_108",
+       "count": 1,
+       "name": "裂盾一击",
+       "set": "ALTERAC_VALLEY",
+       "cost": 10,
+       "type": "SPELL",
+       "dbf": 67193
+      },
+      {
+       "id": "AV_660",
+       "count": 1,
+       "name": "冰血要塞",
+       "set": "ALTERAC_VALLEY",
+       "cost": 2,
+       "type": "SPELL",
+       "dbf": 72460
+      },
+      {
+       "id": "BE_055",
+       "count": 1,
+       "name": "阿扎达斯",
+       "set": "BE",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 129245
+      },
+      {
+       "id": "BG31_BOB",
+       "count": 1,
+       "name": "调酒师鲍勃",
+       "set": "LEGACY",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 117723
+      },
+      {
+       "id": "BT_781",
+       "count": 1,
+       "name": "埃辛诺斯壁垒",
+       "set": "BLACK_TEMPLE",
+       "cost": 3,
+       "type": "WEAPON",
+       "dbf": 57721
+      },
+      {
+       "id": "DEEP_010",
+       "count": 1,
+       "name": "余震",
+       "set": "WILD_WEST",
+       "cost": 4,
+       "type": "SPELL",
+       "dbf": 102175
+      },
+      {
+       "id": "DEEP_020",
+       "count": 1,
+       "name": "深岩矿工布莱恩",
+       "set": "WILD_WEST",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 104528
+      },
+      {
+       "id": "EDR_000",
+       "count": 1,
+       "name": "伊瑟拉，翡翠守护巨龙",
+       "set": "EMERALD_DREAM",
+       "cost": 9,
+       "type": "MINION",
+       "dbf": 113321
+      },
+      {
+       "id": "EDR_856",
+       "count": 1,
+       "name": "梦魇之王萨维斯",
+       "set": "EMERALD_DREAM",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 115139
+      },
+      {
+       "id": "ETC_080",
+       "count": 1,
+       "name": "乐队经理精英牛头人酋长",
+       "set": "BATTLE_OF_THE_BANDS",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 90749
+      },
+      {
+       "id": "ETC_417",
+       "count": 1,
+       "name": "黑石摇滚",
+       "set": "BATTLE_OF_THE_BANDS",
+       "cost": 5,
+       "type": "SPELL",
+       "dbf": 90678
+      },
+      {
+       "id": "FIR_929",
+       "count": 1,
+       "name": "活体烈焰",
+       "set": "EMERALD_DREAM",
+       "cost": 2,
+       "type": "MINION",
+       "dbf": 115655
+      },
+      {
+       "id": "GDB_142",
+       "count": 1,
+       "name": "无界空宇",
+       "set": "SPACE",
+       "cost": 100,
+       "type": "MINION",
+       "dbf": 111914
+      },
+      {
+       "id": "JAIL_307",
+       "count": 1,
+       "name": "控制局面",
+       "set": "ESCAPEFROM_VIOLET_HOLD",
+       "cost": 5,
+       "type": "SPELL",
+       "dbf": 126100
+      },
+      {
+       "id": "JAIL_384",
+       "count": 1,
+       "name": "破链灾星霍格",
+       "set": "ESCAPEFROM_VIOLET_HOLD",
+       "cost": 8,
+       "type": "MINION",
+       "dbf": 126002
+      },
+      {
+       "id": "KAR_061",
+       "count": 1,
+       "name": "馆长",
+       "set": "KARA",
+       "cost": 5,
+       "type": "MINION",
+       "dbf": 39225
+      },
+      {
+       "id": "LOOT_367",
+       "count": 1,
+       "name": "枯须铸甲师",
+       "set": "LOOTAPALOOZA",
+       "cost": 2,
+       "type": "MINION",
+       "dbf": 46031
+      },
+      {
+       "id": "REV_018",
+       "count": 1,
+       "name": "雷纳索尔王子",
+       "set": "REVENDRETH",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 79767
+      },
+      {
+       "id": "REV_316",
+       "count": 1,
+       "name": "活体利刃蕾茉妮雅",
+       "set": "REVENDRETH",
+       "cost": 7,
+       "type": "MINION",
+       "dbf": 77704
+      },
+      {
+       "id": "REV_934",
+       "count": 1,
+       "name": "屠戮者奥格拉",
+       "set": "REVENDRETH",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 77313
+      },
+      {
+       "id": "RLK_593",
+       "count": 1,
+       "name": "洛瑟玛·塞隆",
+       "set": "RETURN_OF_THE_LICH_KING",
+       "cost": 7,
+       "type": "MINION",
+       "dbf": 86383
+      },
+      {
+       "id": "SCH_259",
+       "count": 1,
+       "name": "感知宝珠",
+       "set": "SCHOLOMANCE",
+       "cost": 1,
+       "type": "WEAPON",
+       "dbf": 59151
+      },
+      {
+       "id": "SCH_526",
+       "count": 1,
+       "name": "巴罗夫领主",
+       "set": "SCHOLOMANCE",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 59411
+      },
+      {
+       "id": "SW_023",
+       "count": 1,
+       "name": "挑衅",
+       "set": "STORMWIND",
+       "cost": 0,
+       "type": "SPELL",
+       "dbf": 64198
+      },
+      {
+       "id": "TID_714",
+       "count": 1,
+       "name": "火成熔岩吞食者",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 75631
+      },
+      {
+       "id": "TIME_715",
+       "count": 1,
+       "name": "为了荣耀！",
+       "set": "TIME_TRAVEL",
+       "cost": 5,
+       "type": "SPELL",
+       "dbf": 120828
+      },
+      {
+       "id": "TIME_873",
+       "count": 1,
+       "name": "放出鳄鱼",
+       "set": "TIME_TRAVEL",
+       "cost": 2,
+       "type": "SPELL",
+       "dbf": 119786
+      },
+      {
+       "id": "TOY_330",
+       "count": 1,
+       "name": "奇利亚斯豪华版3000型",
+       "set": "WHIZBANGS_WORKSHOP",
+       "cost": 0,
+       "type": "MINION",
+       "dbf": 102983
+      },
+      {
+       "id": "TSC_659",
+       "count": 1,
+       "name": "海沟追猎者",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 9,
+       "type": "MINION",
+       "dbf": 74672
+      },
+      {
+       "id": "TSC_908",
+       "count": 1,
+       "name": "海中向导芬利爵士",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 1,
+       "type": "MINION",
+       "dbf": 71781
+      },
+      {
+       "id": "TSC_940",
+       "count": 1,
+       "name": "深海来客",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 3,
+       "type": "SPELL",
+       "dbf": 72588
+      },
+      {
+       "id": "TTN_466",
+       "count": 1,
+       "name": "米诺陶牛头人",
+       "set": "TITANS",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 97678
+      },
+      {
+       "id": "TTN_469",
+       "count": 1,
+       "name": "岩肤护甲商",
+       "set": "TITANS",
+       "cost": 2,
+       "type": "MINION",
+       "dbf": 97697
+      },
+      {
+       "id": "VAC_444",
+       "count": 1,
+       "name": "规划狂人",
+       "set": "ISLAND_VACATION",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 108431
+      },
+      {
+       "id": "VAC_702",
+       "count": 1,
+       "name": "经理马林",
+       "set": "ISLAND_VACATION",
+       "cost": 7,
+       "type": "MINION",
+       "dbf": 106682
+      },
+      {
+       "id": "VAC_959",
+       "count": 1,
+       "name": "诚信商家格里伏塔",
+       "set": "ISLAND_VACATION",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 108967
+      },
+      {
+       "id": "WON_139",
+       "count": 1,
+       "name": "时间线加速机",
+       "set": "WONDERS",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 102685
+      },
+      {
+       "id": "WORK_027",
+       "count": 1,
+       "name": "梦想策划师杰弗里斯",
+       "set": "ISLAND_VACATION",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 110796
+      },
+      {
+       "id": "WW_0700",
+       "count": 1,
+       "name": "孤胆游侠雷诺",
+       "set": "WILD_WEST",
+       "cost": 8,
+       "type": "HERO",
+       "dbf": 103471
+      },
+      {
+       "id": "YOG_502",
+       "count": 1,
+       "name": "清理污染",
+       "set": "TITANS",
+       "cost": 4,
+       "type": "SPELL",
+       "dbf": 100875
+      }
+     ],
+     "card_count": 40,
+     "unmapped": [],
+     "sideboard": {
+      "ETC_080": [
+       {
+        "id": "LOOT_516",
+        "count": 1
+       },
+       {
+        "id": "TID_714",
+        "count": 1
+       },
+       {
+        "id": "WW_372",
+        "count": 1
+       }
+      ],
+      "TOY_330": [
+       {
+        "id": "TOY_330t97",
+        "count": 1
+       },
+       {
+        "id": "TOY_330t99",
+        "count": 1
+       },
+       {
+        "id": "TOY_330t5",
+        "count": 1
+       }
+      ]
+     }
+    },
+    {
+     "deck_id": "da00a3aea932",
+     "name": "XL HL N Roll Warrior with Decimator Olgra and Griftah, Trusted Vendor",
+     "base_name": "XL HL N Roll Warrior with Decimator Olgra and Griftah, Trusted Vendor",
+     "games": 242,
+     "share": 0.0212,
+     "win_rate": 52,
+     "filter": "default",
+     "url": "https://hsmonk.com/decks/da00a3aea932",
+     "code": "AAEBAQcoubICz+cC+cIDj84Dk9ADxvUD+YwE5bAEjLYEjLcEsMcE784EgdwEiN8El+8E76IFtsQF/cQFjvsFofsFi5QGn54GnaIGx6QGr6gG0LAGusEGj88Gp9MGzOEGquoGqfUGw4MHx4cH25cH6qcH/K8HstgHlNkH3fEHAAABBtgC/cQF784E/cQF95cG/cQF9bMGx6QG97MGx6QG6N4Gx6QGAAA=",
+     "format": 1,
+     "hero_ids": [
+      "HERO_01"
+     ],
+     "hero_dbfs": [
+      7
+     ],
+     "cards": [
+      {
+       "id": "AV_108",
+       "count": 1,
+       "name": "裂盾一击",
+       "set": "ALTERAC_VALLEY",
+       "cost": 10,
+       "type": "SPELL",
+       "dbf": 67193
+      },
+      {
+       "id": "AV_660",
+       "count": 1,
+       "name": "冰血要塞",
+       "set": "ALTERAC_VALLEY",
+       "cost": 2,
+       "type": "SPELL",
+       "dbf": 72460
+      },
+      {
+       "id": "BE_055",
+       "count": 1,
+       "name": "阿扎达斯",
+       "set": "BE",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 129245
+      },
+      {
+       "id": "BG31_BOB",
+       "count": 1,
+       "name": "调酒师鲍勃",
+       "set": "LEGACY",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 117723
+      },
+      {
+       "id": "BT_781",
+       "count": 1,
+       "name": "埃辛诺斯壁垒",
+       "set": "BLACK_TEMPLE",
+       "cost": 3,
+       "type": "WEAPON",
+       "dbf": 57721
+      },
+      {
+       "id": "DEEP_010",
+       "count": 1,
+       "name": "余震",
+       "set": "WILD_WEST",
+       "cost": 4,
+       "type": "SPELL",
+       "dbf": 102175
+      },
+      {
+       "id": "DEEP_020",
+       "count": 1,
+       "name": "深岩矿工布莱恩",
+       "set": "WILD_WEST",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 104528
+      },
+      {
+       "id": "EDR_000",
+       "count": 1,
+       "name": "伊瑟拉，翡翠守护巨龙",
+       "set": "EMERALD_DREAM",
+       "cost": 9,
+       "type": "MINION",
+       "dbf": 113321
+      },
+      {
+       "id": "EDR_856",
+       "count": 1,
+       "name": "梦魇之王萨维斯",
+       "set": "EMERALD_DREAM",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 115139
+      },
+      {
+       "id": "ETC_080",
+       "count": 1,
+       "name": "乐队经理精英牛头人酋长",
+       "set": "BATTLE_OF_THE_BANDS",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 90749
+      },
+      {
+       "id": "ETC_417",
+       "count": 1,
+       "name": "黑石摇滚",
+       "set": "BATTLE_OF_THE_BANDS",
+       "cost": 5,
+       "type": "SPELL",
+       "dbf": 90678
+      },
+      {
+       "id": "FIR_929",
+       "count": 1,
+       "name": "活体烈焰",
+       "set": "EMERALD_DREAM",
+       "cost": 2,
+       "type": "MINION",
+       "dbf": 115655
+      },
+      {
+       "id": "GDB_142",
+       "count": 1,
+       "name": "无界空宇",
+       "set": "SPACE",
+       "cost": 100,
+       "type": "MINION",
+       "dbf": 111914
+      },
+      {
+       "id": "JAIL_307",
+       "count": 1,
+       "name": "控制局面",
+       "set": "ESCAPEFROM_VIOLET_HOLD",
+       "cost": 5,
+       "type": "SPELL",
+       "dbf": 126100
+      },
+      {
+       "id": "JAIL_384",
+       "count": 1,
+       "name": "破链灾星霍格",
+       "set": "ESCAPEFROM_VIOLET_HOLD",
+       "cost": 8,
+       "type": "MINION",
+       "dbf": 126002
+      },
+      {
+       "id": "KAR_061",
+       "count": 1,
+       "name": "馆长",
+       "set": "KARA",
+       "cost": 5,
+       "type": "MINION",
+       "dbf": 39225
+      },
+      {
+       "id": "LOOT_367",
+       "count": 1,
+       "name": "枯须铸甲师",
+       "set": "LOOTAPALOOZA",
+       "cost": 2,
+       "type": "MINION",
+       "dbf": 46031
+      },
+      {
+       "id": "REV_018",
+       "count": 1,
+       "name": "雷纳索尔王子",
+       "set": "REVENDRETH",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 79767
+      },
+      {
+       "id": "REV_316",
+       "count": 1,
+       "name": "活体利刃蕾茉妮雅",
+       "set": "REVENDRETH",
+       "cost": 7,
+       "type": "MINION",
+       "dbf": 77704
+      },
+      {
+       "id": "REV_934",
+       "count": 1,
+       "name": "屠戮者奥格拉",
+       "set": "REVENDRETH",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 77313
+      },
+      {
+       "id": "RLK_593",
+       "count": 1,
+       "name": "洛瑟玛·塞隆",
+       "set": "RETURN_OF_THE_LICH_KING",
+       "cost": 7,
+       "type": "MINION",
+       "dbf": 86383
+      },
+      {
+       "id": "SCH_259",
+       "count": 1,
+       "name": "感知宝珠",
+       "set": "SCHOLOMANCE",
+       "cost": 1,
+       "type": "WEAPON",
+       "dbf": 59151
+      },
+      {
+       "id": "SCH_526",
+       "count": 1,
+       "name": "巴罗夫领主",
+       "set": "SCHOLOMANCE",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 59411
+      },
+      {
+       "id": "SW_023",
+       "count": 1,
+       "name": "挑衅",
+       "set": "STORMWIND",
+       "cost": 0,
+       "type": "SPELL",
+       "dbf": 64198
+      },
+      {
+       "id": "TID_714",
+       "count": 1,
+       "name": "火成熔岩吞食者",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 75631
+      },
+      {
+       "id": "TIME_715",
+       "count": 1,
+       "name": "为了荣耀！",
+       "set": "TIME_TRAVEL",
+       "cost": 5,
+       "type": "SPELL",
+       "dbf": 120828
+      },
+      {
+       "id": "TIME_873",
+       "count": 1,
+       "name": "放出鳄鱼",
+       "set": "TIME_TRAVEL",
+       "cost": 2,
+       "type": "SPELL",
+       "dbf": 119786
+      },
+      {
+       "id": "TOY_330",
+       "count": 1,
+       "name": "奇利亚斯豪华版3000型",
+       "set": "WHIZBANGS_WORKSHOP",
+       "cost": 0,
+       "type": "MINION",
+       "dbf": 102983
+      },
+      {
+       "id": "TSC_659",
+       "count": 1,
+       "name": "海沟追猎者",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 9,
+       "type": "MINION",
+       "dbf": 74672
+      },
+      {
+       "id": "TSC_908",
+       "count": 1,
+       "name": "海中向导芬利爵士",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 1,
+       "type": "MINION",
+       "dbf": 71781
+      },
+      {
+       "id": "TSC_940",
+       "count": 1,
+       "name": "深海来客",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 3,
+       "type": "SPELL",
+       "dbf": 72588
+      },
+      {
+       "id": "TTN_466",
+       "count": 1,
+       "name": "米诺陶牛头人",
+       "set": "TITANS",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 97678
+      },
+      {
+       "id": "TTN_469",
+       "count": 1,
+       "name": "岩肤护甲商",
+       "set": "TITANS",
+       "cost": 2,
+       "type": "MINION",
+       "dbf": 97697
+      },
+      {
+       "id": "VAC_444",
+       "count": 1,
+       "name": "规划狂人",
+       "set": "ISLAND_VACATION",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 108431
+      },
+      {
+       "id": "VAC_702",
+       "count": 1,
+       "name": "经理马林",
+       "set": "ISLAND_VACATION",
+       "cost": 7,
+       "type": "MINION",
+       "dbf": 106682
+      },
+      {
+       "id": "VAC_959",
+       "count": 1,
+       "name": "诚信商家格里伏塔",
+       "set": "ISLAND_VACATION",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 108967
+      },
+      {
+       "id": "WON_139",
+       "count": 1,
+       "name": "时间线加速机",
+       "set": "WONDERS",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 102685
+      },
+      {
+       "id": "WORK_027",
+       "count": 1,
+       "name": "梦想策划师杰弗里斯",
+       "set": "ISLAND_VACATION",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 110796
+      },
+      {
+       "id": "WW_0700",
+       "count": 1,
+       "name": "孤胆游侠雷诺",
+       "set": "WILD_WEST",
+       "cost": 8,
+       "type": "HERO",
+       "dbf": 103471
+      },
+      {
+       "id": "YOG_502",
+       "count": 1,
+       "name": "清理污染",
+       "set": "TITANS",
+       "cost": 4,
+       "type": "SPELL",
+       "dbf": 100875
+      }
+     ],
+     "card_count": 40,
+     "unmapped": [],
+     "sideboard": {
+      "ETC_080": [
+       {
+        "id": "CS2_103",
+        "count": 1
+       },
+       {
+        "id": "TID_714",
+        "count": 1
+       },
+       {
+        "id": "WW_372",
+        "count": 1
+       }
+      ],
+      "TOY_330": [
+       {
+        "id": "TOY_330t97",
+        "count": 1
+       },
+       {
+        "id": "TOY_330t99",
+        "count": 1
+       },
+       {
+        "id": "TOY_330t5",
+        "count": 1
+       }
+      ]
+     }
+    }
+   ],
+   "card_ids": [
+    "BE_055",
+    "BG31_BOB",
+    "BT_781",
+    "CS2_103",
+    "DEEP_008",
+    "DEEP_010",
+    "DEEP_020",
+    "EDR_000",
+    "EDR_571",
+    "ETC_080",
+    "ETC_417",
+    "FIR_929",
+    "GDB_142",
+    "ICC_281",
+    "JAIL_307",
+    "JAIL_384",
+    "KAR_061",
+    "OG_280",
+    "REV_018",
+    "REV_238",
+    "REV_316",
+    "RLK_222",
+    "RLK_593",
+    "SCH_259",
+    "SCH_526",
+    "TID_714",
+    "TOY_330",
+    "TOY_605",
+    "TSC_659",
+    "TSC_908",
+    "TSC_940",
+    "TTN_466",
+    "TTN_753",
+    "VAC_340",
+    "VAC_444",
+    "VAC_702",
+    "VAC_949",
+    "WW_0700",
+    "WW_372",
+    "YOG_502",
+    "SCH_428",
+    "TOY_330t97",
+    "TOY_330t99",
+    "TOY_330t5",
+    "AV_108",
+    "AV_660",
+    "EDR_856",
+    "LOOT_367",
+    "REV_934",
+    "SW_023",
+    "TIME_715",
+    "TIME_873",
+    "TTN_469",
+    "VAC_959",
+    "WON_139",
+    "WORK_027",
+    "LOOT_516"
+   ],
+   "approx_source": null,
+   "approx_unresolved": []
+  },
+  {
+   "slug": "igneous-odyn-warrior",
+   "name": "Igneous Odyn Warrior",
+   "card_class": "Warrior",
+   "games": 3010,
+   "share_all": 0.0096,
+   "share_class": 0.0421,
+   "win_rate": 58,
+   "listed_games": 216,
+   "coverage": 0.072,
+   "versions": [
+    {
+     "deck_id": "dcca80715d11",
+     "name": "Igneous Odyn Warrior with Setesh and E.T.C., Band Manager",
+     "base_name": "Igneous Odyn Warrior with Setesh and E.T.C., Band Manager",
+     "games": 216,
+     "share": 0.0718,
+     "win_rate": 53,
+     "filter": "default",
+     "url": "https://hsmonk.com/decks/dcca80715d11",
+     "code": "AAEBAQcK2AKPzgPlsAT9xAWl9gWRqAaq6gbDgwey2AeP9wcK/wf5jASMtwTvzgSLlAafngaHoAaOvwbqpwf8rwcAAQPYAv3EBaPvBP3EBbbEBf3EBQAA",
+     "format": 1,
+     "hero_ids": [
+      "HERO_01"
+     ],
+     "hero_dbfs": [
+      7
+     ],
+     "cards": [
+      {
+       "id": "AV_108",
+       "count": 2,
+       "name": "裂盾一击",
+       "set": "ALTERAC_VALLEY",
+       "cost": 10,
+       "type": "SPELL",
+       "dbf": 67193
+      },
+      {
+       "id": "BE_557",
+       "count": 1,
+       "name": "塞特斯",
+       "set": "BE",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 129935
+      },
+      {
+       "id": "CS2_103",
+       "count": 1,
+       "name": "冲锋",
+       "set": "LEGACY",
+       "cost": 3,
+       "type": "SPELL",
+       "dbf": 344
+      },
+      {
+       "id": "DEEP_010",
+       "count": 2,
+       "name": "余震",
+       "set": "WILD_WEST",
+       "cost": 4,
+       "type": "SPELL",
+       "dbf": 102175
+      },
+      {
+       "id": "EDR_856",
+       "count": 1,
+       "name": "梦魇之王萨维斯",
+       "set": "EMERALD_DREAM",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 115139
+      },
+      {
+       "id": "ETC_080",
+       "count": 1,
+       "name": "乐队经理精英牛头人酋长",
+       "set": "BATTLE_OF_THE_BANDS",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 90749
+      },
+      {
+       "id": "EX1_606",
+       "count": 2,
+       "name": "盾牌格挡",
+       "set": "LEGACY",
+       "cost": 2,
+       "type": "SPELL",
+       "dbf": 1023
+      },
+      {
+       "id": "GDB_142",
+       "count": 1,
+       "name": "无界空宇",
+       "set": "SPACE",
+       "cost": 100,
+       "type": "MINION",
+       "dbf": 111914
+      },
+      {
+       "id": "JAIL_384",
+       "count": 1,
+       "name": "破链灾星霍格",
+       "set": "ESCAPEFROM_VIOLET_HOLD",
+       "cost": 8,
+       "type": "MINION",
+       "dbf": 126002
+      },
+      {
+       "id": "SCH_259",
+       "count": 1,
+       "name": "感知宝珠",
+       "set": "SCHOLOMANCE",
+       "cost": 1,
+       "type": "WEAPON",
+       "dbf": 59151
+      },
+      {
+       "id": "TID_714",
+       "count": 2,
+       "name": "火成熔岩吞食者",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 75631
+      },
+      {
+       "id": "TIME_715",
+       "count": 2,
+       "name": "为了荣耀！",
+       "set": "TIME_TRAVEL",
+       "cost": 5,
+       "type": "SPELL",
+       "dbf": 120828
+      },
+      {
+       "id": "TIME_873",
+       "count": 2,
+       "name": "放出鳄鱼",
+       "set": "TIME_TRAVEL",
+       "cost": 2,
+       "type": "SPELL",
+       "dbf": 119786
+      },
+      {
+       "id": "TOY_605",
+       "count": 1,
+       "name": "质量保证",
+       "set": "WHIZBANGS_WORKSHOP",
+       "cost": 2,
+       "type": "SPELL",
+       "dbf": 103441
+      },
+      {
+       "id": "TOY_907",
+       "count": 2,
+       "name": "安全护目镜",
+       "set": "WHIZBANGS_WORKSHOP",
+       "cost": 2,
+       "type": "SPELL",
+       "dbf": 102407
+      },
+      {
+       "id": "TSC_908",
+       "count": 1,
+       "name": "海中向导芬利爵士",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 1,
+       "type": "MINION",
+       "dbf": 71781
+      },
+      {
+       "id": "TSC_940",
+       "count": 2,
+       "name": "深海来客",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 3,
+       "type": "SPELL",
+       "dbf": 72588
+      },
+      {
+       "id": "TTN_811",
+       "count": 1,
+       "name": "首席管理官奥丁",
+       "set": "TITANS",
+       "cost": 8,
+       "type": "MINION",
+       "dbf": 97061
+      },
+      {
+       "id": "VAC_528",
+       "count": 2,
+       "name": "自助大餐",
+       "set": "ISLAND_VACATION",
+       "cost": 3,
+       "type": "SPELL",
+       "dbf": 106382
+      },
+      {
+       "id": "YOG_502",
+       "count": 2,
+       "name": "清理污染",
+       "set": "TITANS",
+       "cost": 4,
+       "type": "SPELL",
+       "dbf": 100875
+      }
+     ],
+     "card_count": 30,
+     "unmapped": [],
+     "sideboard": {
+      "ETC_080": [
+       {
+        "id": "CS2_103",
+        "count": 1
+       },
+       {
+        "id": "MAW_032",
+        "count": 1
+       },
+       {
+        "id": "ETC_417",
+        "count": 1
+       }
+      ]
+     }
+    }
+   ],
+   "card_ids": [
+    "AV_108",
+    "BE_557",
+    "CS2_103",
+    "DEEP_010",
+    "EDR_856",
+    "ETC_080",
+    "EX1_606",
+    "GDB_142",
+    "JAIL_384",
+    "SCH_259",
+    "TID_714",
+    "TIME_715",
+    "TIME_873",
+    "TOY_605",
+    "TOY_907",
+    "TSC_908",
+    "TSC_940",
+    "TTN_811",
+    "VAC_528",
+    "YOG_502",
+    "MAW_032",
+    "ETC_417"
+   ],
+   "approx_source": null,
+   "approx_unresolved": []
+  },
+  {
+   "slug": "cthun-priest",
+   "name": "C'Thun Priest",
+   "card_class": "Priest",
+   "games": 1382,
+   "share_all": 0.0044,
+   "share_class": 0.0206,
+   "win_rate": 57,
+   "listed_games": 342,
+   "coverage": 0.247,
+   "versions": [
+    {
+     "deck_id": "3f56c41beaa3",
+     "name": "C'Thun Priest",
+     "base_name": "C'Thun Priest",
+     "games": 342,
+     "share": 0.2475,
+     "win_rate": 55,
+     "filter": "default",
+     "url": "https://hsmonk.com/decks/3f56c41beaa3",
+     "code": "AAEBAa0GCoW4ArW7Ao/OA4f3A4SjBM/GBbiHB8WUB/TgB/OJCArRwQLlzAK0zgKnywPi3gOitgSaoAbM1QayxQeZ/AcAAA==",
+     "format": 1,
+     "hero_ids": [
+      "HERO_09"
+     ],
+     "hero_dbfs": [
+      813
+     ],
+     "cards": [
+      {
+       "id": "AV_324",
+       "count": 1,
+       "name": "暗言术：噬",
+       "set": "ALTERAC_VALLEY",
+       "cost": 1,
+       "type": "SPELL",
+       "dbf": 70020
+      },
+      {
+       "id": "BE_013",
+       "count": 1,
+       "name": "克苏恩，帝国之眼",
+       "set": "BE",
+       "cost": 10,
+       "type": "MINION",
+       "dbf": 132339
+      },
+      {
+       "id": "CAP_805",
+       "count": 1,
+       "name": "灵质处决",
+       "set": "ESCAPEFROM_VIOLET_HOLD",
+       "cost": 4,
+       "type": "SPELL",
+       "dbf": 127092
+      },
+      {
+       "id": "CATA_308",
+       "count": 2,
+       "name": "麦迪文的胜利",
+       "set": "CATACLYSM",
+       "cost": 5,
+       "type": "SPELL",
+       "dbf": 123570
+      },
+      {
+       "id": "CFM_603",
+       "count": 1,
+       "name": "疯狂药水",
+       "set": "GANGS",
+       "cost": 1,
+       "type": "SPELL",
+       "dbf": 40373
+      },
+      {
+       "id": "DEEP_026",
+       "count": 2,
+       "name": "大地坠饰",
+       "set": "WILD_WEST",
+       "cost": 3,
+       "type": "SPELL",
+       "dbf": 102426
+      },
+      {
+       "id": "DMF_187",
+       "count": 2,
+       "name": "解读手相",
+       "set": "DARKMOON_FAIRE",
+       "cost": 3,
+       "type": "SPELL",
+       "dbf": 61282
+      },
+      {
+       "id": "ETC_335",
+       "count": 1,
+       "name": "真爱永恒",
+       "set": "BATTLE_OF_THE_BANDS",
+       "cost": 3,
+       "type": "SPELL",
+       "dbf": 90959
+      },
+      {
+       "id": "FIR_916",
+       "count": 1,
+       "name": "焚火飞升",
+       "set": "EMERALD_DREAM",
+       "cost": 2,
+       "type": "SPELL",
+       "dbf": 115640
+      },
+      {
+       "id": "ICC_213",
+       "count": 2,
+       "name": "永恒奴役",
+       "set": "ICECROWN",
+       "cost": 4,
+       "type": "SPELL",
+       "dbf": 42597
+      },
+      {
+       "id": "ICC_235",
+       "count": 2,
+       "name": "暗影精华",
+       "set": "ICECROWN",
+       "cost": 7,
+       "type": "SPELL",
+       "dbf": 42804
+      },
+      {
+       "id": "KAR_114",
+       "count": 1,
+       "name": "巴内斯",
+       "set": "KARA",
+       "cost": 5,
+       "type": "MINION",
+       "dbf": 39941
+      },
+      {
+       "id": "LEG_CS3_028",
+       "count": 2,
+       "name": "暗中生长",
+       "set": "LEGACY",
+       "cost": 2,
+       "type": "SPELL",
+       "dbf": 130585
+      },
+      {
+       "id": "SCH_259",
+       "count": 1,
+       "name": "感知宝珠",
+       "set": "SCHOLOMANCE",
+       "cost": 1,
+       "type": "WEAPON",
+       "dbf": 59151
+      },
+      {
+       "id": "SCH_302",
+       "count": 2,
+       "name": "流光之赐",
+       "set": "SCHOLOMANCE",
+       "cost": 3,
+       "type": "SPELL",
+       "dbf": 58791
+      },
+      {
+       "id": "SW_441",
+       "count": 1,
+       "name": "纳鲁碎片",
+       "set": "STORMWIND",
+       "cost": 1,
+       "type": "SPELL",
+       "dbf": 64391
+      },
+      {
+       "id": "TLC_816",
+       "count": 1,
+       "name": "墓晨太阳花",
+       "set": "THE_LOST_CITY",
+       "cost": 4,
+       "type": "SPELL",
+       "dbf": 117317
+      },
+      {
+       "id": "TSC_210",
+       "count": 2,
+       "name": "金光闪耀",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 0,
+       "type": "SPELL",
+       "dbf": 72482
+      },
+      {
+       "id": "UNG_029",
+       "count": 2,
+       "name": "暗影视界",
+       "set": "UNGORO",
+       "cost": 2,
+       "type": "SPELL",
+       "dbf": 41169
+      },
+      {
+       "id": "VAC_457",
+       "count": 2,
+       "name": "安息",
+       "set": "ISLAND_VACATION",
+       "cost": 3,
+       "type": "SPELL",
+       "dbf": 109260
+      }
+     ],
+     "card_count": 30,
+     "unmapped": [],
+     "sideboard": {}
+    }
+   ],
+   "card_ids": [
+    "AV_324",
+    "BE_013",
+    "CAP_805",
+    "CATA_308",
+    "CFM_603",
+    "DEEP_026",
+    "DMF_187",
+    "ETC_335",
+    "FIR_916",
+    "ICC_213",
+    "ICC_235",
+    "KAR_114",
+    "LEG_CS3_028",
+    "SCH_259",
+    "SCH_302",
+    "SW_441",
+    "TLC_816",
+    "TSC_210",
+    "UNG_029",
+    "VAC_457"
+   ],
+   "approx_source": null,
+   "approx_unresolved": []
+  },
+  {
+   "slug": "highlander-hunter",
+   "name": "Highlander Hunter",
+   "card_class": "Hunter",
+   "games": 363,
+   "share_all": 0.0012,
+   "share_class": 0.2495,
+   "win_rate": 46,
+   "listed_games": 223,
+   "coverage": 0.614,
+   "versions": [
+    {
+     "deck_id": "336854631692",
+     "name": "Highlander Hunter",
+     "base_name": "Highlander Hunter",
+     "games": 223,
+     "share": 0.6143,
+     "win_rate": 47,
+     "filter": "default",
+     "url": "https://hsmonk.com/decks/336854631692",
+     "code": "AAEBAR8elwj6DskUyhTDFt/EAsCPA/yjA4vVA/bWA/foA9vtA+buA8eyBI21BMzkBNDkBLCTBf3EBa3pBd/tBZf2Bcj2Bcj4BYWOBtSOBvGlBuLjBsf1Bq7YBwAAAQSAB/3EBfuwA/3EBebuA/3EBZyOBq7YBwHTgASu2AcA",
+     "format": 1,
+     "hero_ids": [
+      "HERO_05"
+     ],
+     "hero_dbfs": [
+      31
+     ],
+     "cards": [
+      {
+       "id": "AT_063",
+       "count": 1,
+       "name": "酸喉",
+       "set": "TGT",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 2633
+      },
+      {
+       "id": "AT_063t",
+       "count": 1,
+       "name": "恐鳞",
+       "set": "TGT",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 2634
+      },
+      {
+       "id": "BAR_074",
+       "count": 1,
+       "name": "前沿哨所",
+       "set": "THE_BARRENS",
+       "cost": 2,
+       "type": "MINION",
+       "dbf": 62583
+      },
+      {
+       "id": "BAR_801",
+       "count": 1,
+       "name": "击伤猎物",
+       "set": "THE_BARRENS",
+       "cost": 1,
+       "type": "SPELL",
+       "dbf": 63195
+      },
+      {
+       "id": "CFM_790",
+       "count": 1,
+       "name": "卑劣的脏鼠",
+       "set": "GANGS",
+       "cost": 2,
+       "type": "MINION",
+       "dbf": 41567
+      },
+      {
+       "id": "DS1_184",
+       "count": 1,
+       "name": "追踪术",
+       "set": "LEGACY",
+       "cost": 1,
+       "type": "SPELL",
+       "dbf": 1047
+      },
+      {
+       "id": "ETC_080",
+       "count": 1,
+       "name": "乐队经理精英牛头人酋长",
+       "set": "BATTLE_OF_THE_BANDS",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 90749
+      },
+      {
+       "id": "FP1_030",
+       "count": 1,
+       "name": "洛欧塞布",
+       "set": "NAXX",
+       "cost": 5,
+       "type": "MINION",
+       "dbf": 1914
+      },
+      {
+       "id": "GDB_846",
+       "count": 1,
+       "name": "大主教奈丽",
+       "set": "SPACE",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 111074
+      },
+      {
+       "id": "JAIL_831",
+       "count": 1,
+       "name": "下水道之王",
+       "set": "ESCAPEFROM_VIOLET_HOLD",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 125998
+      },
+      {
+       "id": "JAM_034",
+       "count": 1,
+       "name": "音箱践踏者",
+       "set": "BATTLE_OF_THE_BANDS",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 95405
+      },
+      {
+       "id": "LEG_CS3_015",
+       "count": 1,
+       "name": "选种饲养员",
+       "set": "LEGACY",
+       "cost": 2,
+       "type": "MINION",
+       "dbf": 113351
+      },
+      {
+       "id": "LOE_011",
+       "count": 1,
+       "name": "雷诺·杰克逊",
+       "set": "LOE",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 2883
+      },
+      {
+       "id": "REV_360",
+       "count": 1,
+       "name": "灵体偷猎者",
+       "set": "REVENDRETH",
+       "cost": 2,
+       "type": "MINION",
+       "dbf": 78412
+      },
+      {
+       "id": "REV_361",
+       "count": 1,
+       "name": "野性之魂",
+       "set": "REVENDRETH",
+       "cost": 3,
+       "type": "SPELL",
+       "dbf": 78416
+      },
+      {
+       "id": "RLK_828",
+       "count": 1,
+       "name": "奎尔萨拉斯的希望",
+       "set": "RETURN_OF_THE_LICH_KING",
+       "cost": 6,
+       "type": "WEAPON",
+       "dbf": 84400
+      },
+      {
+       "id": "SCH_428",
+       "count": 1,
+       "name": "博学者普克尔特",
+       "set": "SCHOLOMANCE",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 60278
+      },
+      {
+       "id": "SCH_713",
+       "count": 1,
+       "name": "异教低阶牧师",
+       "set": "SCHOLOMANCE",
+       "cost": 2,
+       "type": "MINION",
+       "dbf": 60043
+      },
+      {
+       "id": "TOY_353",
+       "count": 1,
+       "name": "拼布好朋友",
+       "set": "WHIZBANGS_WORKSHOP",
+       "cost": 2,
+       "type": "SPELL",
+       "dbf": 103153
+      },
+      {
+       "id": "TRL_564",
+       "count": 1,
+       "name": "魔精大师兹伊希",
+       "set": "TROLL",
+       "cost": 6,
+       "type": "MINION",
+       "dbf": 51136
+      },
+      {
+       "id": "TSC_032",
+       "count": 1,
+       "name": "剑圣奥卡尼",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 72007
+      },
+      {
+       "id": "TSC_926",
+       "count": 1,
+       "name": "掩息海星",
+       "set": "THE_SUNKEN_CITY",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 72333
+      },
+      {
+       "id": "TTN_078",
+       "count": 1,
+       "name": "神话观测者",
+       "set": "TITANS",
+       "cost": 2,
+       "type": "MINION",
+       "dbf": 97047
+      },
+      {
+       "id": "TTN_081",
+       "count": 1,
+       "name": "颤地觉醒",
+       "set": "TITANS",
+       "cost": 1,
+       "type": "SPELL",
+       "dbf": 97096
+      },
+      {
+       "id": "TTN_302",
+       "count": 1,
+       "name": "泰坦锻造陷阱",
+       "set": "TITANS",
+       "cost": 2,
+       "type": "SPELL",
+       "dbf": 95967
+      },
+      {
+       "id": "TTN_924",
+       "count": 1,
+       "name": "锋鳞",
+       "set": "TITANS",
+       "cost": 3,
+       "type": "MINION",
+       "dbf": 97352
+      },
+      {
+       "id": "ULD_003",
+       "count": 1,
+       "name": "了不起的杰弗里斯",
+       "set": "ULDUM",
+       "cost": 2,
+       "type": "MINION",
+       "dbf": 53756
+      },
+      {
+       "id": "WC_007",
+       "count": 1,
+       "name": "毒蛇花",
+       "set": "THE_BARRENS",
+       "cost": 0,
+       "type": "SPELL",
+       "dbf": 63334
+      },
+      {
+       "id": "WW_331",
+       "count": 1,
+       "name": "奇迹推销员",
+       "set": "WILD_WEST",
+       "cost": 1,
+       "type": "MINION",
+       "dbf": 100101
+      },
+      {
+       "id": "WW_815",
+       "count": 1,
+       "name": "迷失者塞尔杜林",
+       "set": "WILD_WEST",
+       "cost": 4,
+       "type": "MINION",
+       "dbf": 100180
+      }
+     ],
+     "card_count": 30,
+     "unmapped": [],
+     "sideboard": {
+      "ETC_080": [
+       {
+        "id": "EX1_544",
+        "count": 1
+       },
+       {
+        "id": "DRG_069",
+        "count": 1
+       },
+       {
+        "id": "WC_007",
+        "count": 1
+       }
+      ],
+      "JAIL_831": [
+       {
+        "id": "DED_509",
+        "count": 2
+       },
+       {
+        "id": "WW_337",
+        "count": 1
+       }
+      ]
+     }
+    }
+   ],
+   "card_ids": [
+    "AT_063",
+    "AT_063t",
+    "BAR_074",
+    "BAR_801",
+    "CFM_790",
+    "DS1_184",
+    "ETC_080",
+    "FP1_030",
+    "GDB_846",
+    "JAIL_831",
+    "JAM_034",
+    "LEG_CS3_015",
+    "LOE_011",
+    "REV_360",
+    "REV_361",
+    "RLK_828",
+    "SCH_428",
+    "SCH_713",
+    "TOY_353",
+    "TRL_564",
+    "TSC_032",
+    "TSC_926",
+    "TTN_078",
+    "TTN_081",
+    "TTN_302",
+    "TTN_924",
+    "ULD_003",
+    "WC_007",
+    "WW_331",
+    "WW_815",
+    "EX1_544",
+    "DRG_069",
+    "DED_509",
+    "WW_337"
+   ],
+   "approx_source": null,
+   "approx_unresolved": []
   }
  ],
  "unmapped": []

@@ -282,3 +282,135 @@ class MetaPoolTests(LeagueCase):
         out = metapool.write_pool(pool, self.tmp_path / "league" / "pool.json")
         assert json.loads(out.read_text(encoding="utf-8")) == pool
         assert not out.with_name(out.name + ".tmp").exists()
+
+
+# ---------- 从 hsmonk 存档扩池 ----------
+
+
+class ArchiveExpandTests(LeagueCase):
+    """expand_from_archive: 收录口径(近似原型不进)、可玩性闸、代码恢复、职业候选上限。"""
+
+    IMPL = {f"T_{d}": True for d in [637] + [20000 + i for i in range(14)]}
+
+    def _archive(self, *, good_tiles=28, extra_slugs=()) -> Path:
+        """存档目录: 一个可收录的原型(new-arch) + 一个被闸剔光的(blocked-arch) + 指定的其他页。"""
+        good = _wild_code(637, [20000 + i for i in range(14)])              # 14×2, 全部已实现
+        blocked = _wild_code(637, [20000 + i for i in range(14)] + [20014])  # T_20014 未实现
+        dir_ = self.tmp_path / "hsmonk"
+
+        def page(slug: str, lists: list[dict]) -> dict:
+            rows = [{"name": f"{slug} v{i}", "games": row["games"], "win_rate": 55,
+                     "deck_url": f"https://hsmonk.com/decks/{row['id']}", "deck_code": "AAEB截断",
+                     "cards": [{"name": f"T{d}", "count": 2} for d in row["tiles"]]}
+                    for i, row in enumerate(lists)]
+            return {"slug": slug, "meta": {"name": slug.replace("-", " ").title(), "player_class": "Priest",
+                                           "win_rate": 57},
+                    "lists": rows}
+
+        pages = {
+            "new-arch": page("new-arch", [{"id": "a" * 12, "games": 500, "code": good,
+                                           "tiles": list(range(good_tiles // 2))}]),
+            "blocked-arch": page("blocked-arch", [{"id": "b" * 12, "games": 300, "code": blocked,
+                                                   "tiles": list(range(15))}]),
+            "approx-arch": page("approx-arch", []),                       # 页里没有成型牌表
+            "gone-arch": page("gone-arch", [{"id": "c" * 12, "games": 100, "code": good,
+                                             "tiles": list(range(14))}]),  # 抓取失败名单里的
+        }
+        for slug in extra_slugs:
+            pages[slug] = page(slug, [{"id": ("d" + slug[:5]).ljust(12, "0"), "games": 100, "code": good,
+                                       "tiles": list(range(14))}])
+        dir_.mkdir()
+        codes = {"a" * 12: good, "b" * 12: blocked, "c" * 12: good}
+        for slug in extra_slugs:
+            codes[("d" + slug[:5]).ljust(12, "0")] = good
+        (dir_ / "_index.json").write_text(json.dumps({"failed": ["gone-arch | Error: HTTP 404"]}), encoding="utf-8")
+        overview = [{"slug": "new-arch", "cls": "Priest", "games": 5000},
+                    {"slug": "blocked-arch", "cls": "Priest", "games": 3000},
+                    {"slug": "approx-arch", "cls": "Priest", "games": 100}]
+        overview += [{"slug": s, "cls": "Priest", "games": 100} for s in extra_slugs]
+        (dir_ / "_overview.json").write_text(json.dumps({"archetypes": overview}), encoding="utf-8")
+        for slug, rec in pages.items():
+            (dir_ / f"{slug}.json").write_text(json.dumps(rec), encoding="utf-8")
+            body = "".join(
+                f'### T\\n#\\n{code}\\n#\\n# To use this deck\\n'
+                f'# Deck from HSMonk: https:\\/\\/hsmonk.com\\/decks\\/{did}6b:[\\"$\\"]'
+                for did, code in codes.items())
+            (dir_ / "raw").mkdir(exist_ok=True)
+            (dir_ / "raw" / f"{slug}.html").write_text(
+                f"<script>self.__next_f.push(1)</script><script>{body}</script>", encoding="utf-8")
+        return dir_
+
+    def _carddb(self) -> CardDB:
+        return _carddb(self.tmp_path, [637] + [20000 + i for i in range(16)])
+
+    def _pool(self, *archetypes: dict) -> dict:
+        return {"schema": 2, "source": {"total_games": 100000}, "archetypes": list(archetypes), "unmapped": []}
+
+    def test_expand_adds_playable_archetype_with_pool_share_fields(self):
+        """可收录的原型带上 build_pool 同款字段; 页 JSON 里的截断 deck_code 不认, 代码取自原始页数据块
+        (编号后面紧跟十六进制行号也要接得上); share_all 用池文件的总局数, share_class 用存档该职业
+        局数和, 版本 share 用该版本对局 / 原型对局。"""
+        db = self._carddb()
+        pool = self._pool({"slug": "shadow-priest", "name": "Shadow Priest", "card_class": "Priest",
+                           "games": 1, "share_all": 0.0001, "share_class": None, "win_rate": None,
+                           "listed_games": None, "coverage": None, "versions": [], "card_ids": [],
+                           "approx_source": None, "approx_unresolved": []})
+        report = metapool.expand_from_archive(pool, self._archive(), db, self.IMPL)
+        assert [a["slug"] for a in pool["archetypes"]] == ["shadow-priest", "new-arch"]
+        assert len(report["added"]) == 1 and report["added"][0]["slug"] == "new-arch"
+        a = pool["archetypes"][1]
+        assert (a["slug"], a["name"], a["card_class"], a["games"], a["win_rate"]) == (
+            "new-arch", "New Arch", "Priest", 5000, 57)
+        assert a["share_all"] == 0.05 and a["share_class"] == round(5000 / 8100, 4)   # 8100 = 存档 Priest 局数和
+        assert a["listed_games"] == 500 and a["coverage"] == 0.1
+        assert a["approx_source"] is None and a["card_ids"] == sorted(a["card_ids"])
+        assert a["card_ids"][0] == "T_20000" and len(a["card_ids"]) == 14   # card_ids 不含英雄(build_pool 同款)
+        v = a["versions"][0]
+        assert (v["deck_id"], v["name"], v["base_name"], v["games"], v["share"], v["win_rate"],
+                v["filter"]) == ("a" * 12, "new-arch v0", "new-arch v0", 500, 0.1, 55, "default")
+        assert v["url"] == f"https://hsmonk.com/decks/{'a' * 12}" and v["code"].startswith("AAEB")
+        assert v["card_count"] == 28 and v["unmapped"] == [] and v["hero_ids"] == ["T_637"]
+        assert pool["unmapped"] == []
+        # 跳过的三类各就各位
+        reasons = {s["slug"]: s["reason"] for s in report["skipped"]}
+        assert reasons == {"approx-arch": "no-deck-lists", "gone-arch": "fetch-failed",
+                           "blocked-arch": "all-decks-unplayable"}
+
+    def test_expand_drops_unimplemented_deck_and_reports_missing_ids(self):
+        """牌表里有一张未实现(或引擎表没有)的卡整副剔; 报告带缺卡清单; 剔光的原型整个不进。"""
+        db = self._carddb()
+        pool = self._pool()
+        report = metapool.expand_from_archive(pool, self._archive(), db, self.IMPL)
+        assert [a["slug"] for a in pool["archetypes"]] == ["new-arch"]
+        assert len(report["dropped"]) == 1
+        assert report["dropped"][0]["deck_id"] == "b" * 12
+        assert report["dropped"][0]["missing"] == ["T_20014"]
+
+    def test_expand_rejects_tile_count_mismatch(self):
+        """代码解出的张数对不上页里卡牌清单的合计 = 配对错了: 整副剔, 不猜。"""
+        db = self._carddb()
+        pool = self._pool()
+        report = metapool.expand_from_archive(pool, self._archive(good_tiles=27), db, self.IMPL)
+        assert pool["archetypes"] == []
+        assert report["dropped"][0]["missing"] == ["code:tile-count 28 != 26"]
+        assert [s["reason"] for s in report["skipped"] if s["slug"] == "new-arch"] == ["all-decks-unplayable"]
+
+    def test_expand_enforces_the_per_class_candidate_cap(self):
+        """一个职业最多 max_candidates 个原型(引擎 Archetypes.Load 的闸): 收满后按出场局数舍弃,
+        候选按局数从多到少收。"""
+        db = self._carddb()
+        full = [{"slug": f"p{i}", "name": f"P{i}", "card_class": "Priest", "games": 0, "versions": []}
+                for i in range(8)]
+        pool = self._pool(*full)
+        report = metapool.expand_from_archive(pool, self._archive(), db, self.IMPL)
+        assert [a["slug"] for a in pool["archetypes"] if a["slug"].startswith("p")] == [f"p{i}" for i in range(8)]
+        assert [s["slug"] for s in report["skipped"] if s["reason"] == "class-cap"] == ["new-arch"]
+
+    def test_expand_skips_slugs_already_in_the_pool(self):
+        """已在池里的 slug 跳过(往现成原型追版本走 owner-lists 那条路)。"""
+        db = self._carddb()
+        pool = self._pool({"slug": "new-arch", "name": "New Arch", "card_class": "Priest", "games": 0,
+                           "versions": []})
+        report = metapool.expand_from_archive(pool, self._archive(), db, self.IMPL)
+        assert len(pool["archetypes"]) == 1 and pool["archetypes"][0]["versions"] == []
+        assert [s["reason"] for s in report["skipped"] if s["slug"] == "new-arch"] == ["already-in-pool"]
