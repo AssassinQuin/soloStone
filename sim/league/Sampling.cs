@@ -370,7 +370,9 @@ public sealed class SeatPolicies : IDisposable
             {
                 float value = i < _mcts.LastMeanValues.Length ? _mcts.LastMeanValues[i] : float.NaN;
                 int visits = i < _mcts.LastVisitCounts.Length ? _mcts.LastVisitCounts[i] : 0;
-                log.Raw($"#   #{i} {Desc(legal[i])}  visits {visits}"
+                float prior = i < _mcts.LastPriors.Length ? _mcts.LastPriors[i] : 0f;
+                // 先验进日志：访问数并列时（动作多过模拟数的决定）树按先验高者决定，对拍块要能复算它。
+                log.Raw($"#   #{i} {Desc(legal[i])}  visits {visits}, prior {prior:G9}"
                     + (visits > 0 && !float.IsNaN(value) ? $", value {GameLog.Value(value)}" : ""));
             }
             if (_inner is LabelAgreement agreement && agreement.LastAgreed != null)

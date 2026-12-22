@@ -109,7 +109,7 @@ internal static class LeagueCardsProof
         Check(game.Player1.Hero.Health == 24, "Dark Pact heals 8");
     }
 
-    // 末日仪式（Story_09_RitualofDoom）：消灭一个友方随从；消灭前有 5 个或更多随从时，召唤一个 5/5 恶魔（CS3_002t）。
+    // 末日仪式（CS3_002）：消灭一个友方随从；消灭前有 5 个或更多随从时，召唤一个 5/5 恶魔（CS3_002t）。
     // 满 7 个也要召唤：先结死再召唤，不然被销毁的随从占着格子，引擎 SummonTask 的 IsFull 会把恶魔吞掉
     // （记录 game-2026_12_16_19_43_12-26 第 45 步，7 个随从的场面消灭主菜后恶魔照出）；恶魔坐被消灭那只的格子。
     private static void RitualOfDoom()

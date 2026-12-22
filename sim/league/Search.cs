@@ -219,16 +219,38 @@ public sealed class Search
         }
     }
 
-    /// <summary>访问最多的第一个根子节点（同数取清单靠前的；全 0 或没有产出是 -1）。</summary>
+    /// <summary>根子节点的先验（与 legal 同序；树外/没建子的动作 0——没建子就没参与过并列裁决）。
+    /// 对拍日志拿它复算访问并列时的先验裁决（ChosenIndex 的并列规则）。</summary>
+    public float[] RootPriors
+    {
+        get
+        {
+            var priors = new float[_legal.Count];
+            foreach (Node child in _root.Children)
+                if (child.ActionIndex >= 0 && child.ActionIndex < priors.Length)
+                    priors[child.ActionIndex] = child.Prior;
+            return priors;
+        }
+    }
+
+    /// <summary>访问最多的根子节点（全 0 或没有产出是 -1）。访问数并列时取先验高的（再同取清单靠前的）：
+    /// 2026-12-22 退化修复——动作多过模拟数时所有访问并列（每个子一次首访），按清单序恰好又把恒在 0 号的
+    /// END_TURN 选出来；并列落在先验上，决定回到策略头最喜欢的动作。</summary>
     public int ChosenIndex
     {
         get
         {
             int best = -1, bestVisits = 0;
+            float bestPrior = -1f;
             foreach (Node child in _root.Children)
             {
                 if (child.ActionIndex < 0 || child.ActionIndex >= _legal.Count) continue;
-                if (child.Visits > bestVisits) { bestVisits = child.Visits; best = child.ActionIndex; }
+                if (child.Visits > bestVisits || (child.Visits == bestVisits && child.Prior > bestPrior))
+                {
+                    bestVisits = child.Visits;
+                    bestPrior = child.Prior;
+                    best = child.ActionIndex;
+                }
             }
             return bestVisits > 0 ? best : -1;
         }
@@ -589,6 +611,7 @@ public sealed class Search
             // 虚损失：占住这条边，同一波后面的模拟由此岔开。
             child.Visits++;
             child.ValueSum -= 1.0;
+            child.VirtualVisits++;
             slot.VirtualLosses.Add(child);
             slot.Node = child;
             if (++steps >= MaxDescentSteps)
@@ -607,6 +630,7 @@ public sealed class Search
         {
             edge.Visits--;
             edge.ValueSum += 1.0;
+            edge.VirtualVisits--;
         }
         slot.VirtualLosses.Clear();
     }
@@ -700,58 +724,75 @@ public sealed class Search
     /// <summary>叶子（建子/不建子）的先验在批评估返回后由 RunWave 处理；这里没有单叶路径。</summary>
 
     /// <summary>已展开的节点：在「这个世界」的合法清单里能对上的子中按 PUCT 选。
-    /// Q = 均值（子行动方不是根方取 1 − Q），U = Exploration × Prior × √ln(父访问) / (1 + 子访问)；
-    /// 同分取清单靠前的。一个都对不上返回 null。</summary>
+    /// 先访问后利用（2026-12-22 自博弈退化修复，两条铁则）：
+    /// ① 还有一次都没访问过的子时，先按先验挑它们（平票取清单靠前的）——第一波根访问数还是 0、探索项为 0，
+    /// 旧写法在这里全平票按清单序通吃，而 END_TURN 恒在合法清单 0 号，整波访问全落它身上。
+    /// ② q 只认真值：扣掉在飞的虚损失；还没有真值的子（从没访问过的，或这一波里只被虚损失占住边的）按 FPU
+    /// 用父节点的真值均值起底（父节点也没有真值时 0.5），不再按 0（未访问）或 −1（只剩虚损失）计分——
+    /// 旧写法里整波被占的候选全按 −1 平票，又落回清单顺序。同分的候选先验高的优先（再同取清单靠前的）。
+    /// 波内岔开的语义不变：真值均值的子按均值竞争，探索项随波内访问衰减把后面的模拟推向别的线。
+    /// Q = 真值均值（子行动方不是根方取 1 − Q），U = Exploration × Prior × √ln(父访问) / (1 + 子访问)。
+    /// 一个都对不上返回 null。</summary>
     private Node SelectForSlot(WaveSlot slot, Node node, List<PlayerTask> moves, out PlayerTask toPlay)
     {
         double sqrtLog = Math.Sqrt(Math.Log(Math.Max(1, node.Visits)));
-        Node best = null;
-        PlayerTask bestTask = null;
+        // FPU 的父均值：父节点自己的真值均值（扣掉它身上在飞的虚损失），还没有真值按 0.5（根方视角）。
+        double parentRealVisits = node.Visits - node.VirtualVisits;
+        double parentMean = parentRealVisits > 0 ? (node.ValueSum + node.VirtualVisits) / parentRealVisits : 0.5;
+        Node best = null, untried = null;
+        PlayerTask bestTask = null, untriedTask = null;
         double bestScore = double.NegativeInfinity;
+        float bestPrior = -1f, untriedPrior = -1f;
+
+        void Consider(Node child, PlayerTask match)
+        {
+            // ① 先访问后利用：一次都没访问过的子按先验挑（平票取清单靠前的——建子次序即清单序）。
+            if (child.Visits == 0)
+            {
+                if (child.Prior > untriedPrior) { untriedPrior = child.Prior; untried = child; untriedTask = match; }
+                return;
+            }
+            // ② q 只认真值（扣在飞虚损失）；还没有真值的子按 FPU 用父均值起底。
+            double realVisits = child.Visits - child.VirtualVisits;
+            double q = realVisits > 0 ? (child.ValueSum + child.VirtualVisits) / realVisits : parentMean;
+            if (child.ActorId != _rootPlayerId) q = 1.0 - q;
+            double u = Exploration * child.Prior * sqrtLog / (1 + child.Visits);
+            double score = q + u;
+            if (score > bestScore || (score == bestScore && child.Prior > bestPrior))
+            {
+                bestScore = score;
+                bestPrior = child.Prior;
+                best = child;
+                bestTask = match;
+            }
+        }
+
         if (_theirTrueList == null)
         {
             foreach (Node child in node.Children)
             {
                 PlayerTask match = MatchTask(moves, child.Task);
-                if (match == null) continue;   // 新世界里对不上的动作这一次不选
-                double q = child.Visits > 0 ? child.ValueSum / child.Visits : 0.0;
-                if (child.ActorId != _rootPlayerId) q = 1.0 - q;
-                double u = Exploration * child.Prior * sqrtLog / (1 + child.Visits);
-                double score = q + u;
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    best = child;
-                    bestTask = match;
-                }
+                if (match != null) Consider(child, match);   // 新世界里对不上的动作这一次不选
             }
-            toPlay = bestTask;
-            return best;
         }
-        // 抽世界的路径：这个世界的每份合法动作算一次身份键（原型空间），清单里靠前的同键动作先占位。
-        var byKey = new Dictionary<string, PlayerTask>(moves.Count, StringComparer.Ordinal);
-        long keyStart = Profile ? Stopwatch.GetTimestamp() : 0;
-        foreach (PlayerTask t in moves)
+        else
         {
-            string key = string.Join(":", KeyParts(slot, t));
-            if (!byKey.ContainsKey(key)) byKey[key] = t;
-        }
-        if (Profile) ProfileKeyTicks += Stopwatch.GetTimestamp() - keyStart;
-        foreach (Node child in node.Children)
-        {
-            if (!byKey.TryGetValue(child.Key, out PlayerTask match))
-                continue;   // 这一个世界里对不上的动作这一次不选
-            double q = child.Visits > 0 ? child.ValueSum / child.Visits : 0.0;
-            if (child.ActorId != _rootPlayerId) q = 1.0 - q;
-            double u = Exploration * child.Prior * sqrtLog / (1 + child.Visits);
-            double score = q + u;
-            if (score > bestScore)
+            // 抽世界的路径：这个世界的每份合法动作算一次身份键（原型空间），清单里靠前的同键动作先占位。
+            var byKey = new Dictionary<string, PlayerTask>(moves.Count, StringComparer.Ordinal);
+            long keyStart = Profile ? Stopwatch.GetTimestamp() : 0;
+            foreach (PlayerTask t in moves)
             {
-                bestScore = score;
-                best = child;
-                bestTask = match;
+                string key = string.Join(":", KeyParts(slot, t));
+                if (!byKey.ContainsKey(key)) byKey[key] = t;
+            }
+            if (Profile) ProfileKeyTicks += Stopwatch.GetTimestamp() - keyStart;
+            foreach (Node child in node.Children)
+            {
+                if (byKey.TryGetValue(child.Key, out PlayerTask match))
+                    Consider(child, match);   // 这一个世界里对不上的动作这一次不选
             }
         }
+        if (untried != null) { best = untried; bestTask = untriedTask; }
         toPlay = bestTask;
         return best;
     }
@@ -974,6 +1015,9 @@ public sealed class Search
         public float Prior;
         public int Visits;
         public double ValueSum;
+        /// <summary>这条边上还占着的在飞虚损失数（Visits/ValueSum 里它的份额；收尾撤掉，正常一波结束恒 0）。
+        /// SelectForSlot 拿它认「这个子还没有真值」——只有虚损失占着的边不按 −1 计分，按 FPU 用父均值起底。</summary>
+        public int VirtualVisits;
         public bool Expanded;
         public string[] KeyParts;
         /// <summary>KeyParts 用冒号拼好的身份键（建子时算一次；SelectForSlot 不再每次下行重拼）。</summary>

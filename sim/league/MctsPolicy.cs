@@ -57,6 +57,10 @@ public sealed class MctsPolicy : IValuePolicy
     /// <summary>上一次搜索里各根候选的平均价值（与传入 legal 同序；0 次访问的位置是 NaN）。对局日志的决定块用它。</summary>
     public float[] LastMeanValues { get; private set; } = Array.Empty<float>();
 
+    /// <summary>上一次搜索里各根候选的先验（与传入 legal 同序；树外、没建子、没搜索的决定是 0）。
+    /// 访问并列时树按先验高者裁决（Search.ChosenIndex），对拍日志靠它复算那次裁决。</summary>
+    public float[] LastPriors { get; private set; } = Array.Empty<float>();
+
     /// <summary>上一次选择选中的动作在 legal 里的下标；退回时是 -1。换牌和唯一合法动作也记（它们没有搜索）：
     /// 搜索座位的换牌样本答案就是 legal[<see cref="LastChosen"/>] 这一个 ChooseTask 留下的那几张。</summary>
     public int LastChosen { get; private set; } = -1;
@@ -182,6 +186,7 @@ public sealed class MctsPolicy : IValuePolicy
         {
             LastVisitCounts = new[] { 1 };
             LastMeanValues = new[] { float.NaN };
+            LastPriors = new[] { 0f };
             LastRootVisits = 1;
             LastValue = float.NaN;
             LastChosen = 0;
@@ -245,16 +250,20 @@ public sealed class MctsPolicy : IValuePolicy
         // 读数摆在传入的合法清单上：护栏拿走的动作是 0（按任务对回原清单的下标），树外动作也是 0。
         var visits = new int[legal.Count];
         var means = new float[legal.Count];
+        var priors = new float[legal.Count];
         Array.Fill(means, float.NaN);
+        float[] searchPriors = search.RootPriors;
         for (int j = 0; j < allowed.Count && j < search.VisitCounts.Length; j++)
         {
             int at = IndexOf(legal, allowed[j]);
             if (at < 0) continue;
             visits[at] = search.VisitCounts[j];
             means[at] = search.MeanValues[j];
+            priors[at] = j < searchPriors.Length ? searchPriors[j] : 0f;
         }
         LastVisitCounts = visits;
         LastMeanValues = means;
+        LastPriors = priors;
         LastRootVisits = search.Completed;
         SumRootVisits += search.Completed;
         LastValue = search.RootValue;
@@ -339,6 +348,7 @@ public sealed class MctsPolicy : IValuePolicy
     {
         LastVisitCounts = new int[legal.Count];
         LastMeanValues = new float[legal.Count];
+        LastPriors = new float[legal.Count];
         Array.Fill(LastMeanValues, float.NaN);
         LastRootVisits = 0;
         LastValue = float.NaN;

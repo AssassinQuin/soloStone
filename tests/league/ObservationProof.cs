@@ -10,7 +10,7 @@ using SabberStoneCore.Tasks.PlayerTasks;
 
 // 局面编码（sim/league/Observation.cs，格式 3）：一个做决定的玩家看得见的一切编成整数行，给网络当输入、写进样本文件。
 // 钉住：对手的暗牌（手牌、牌库、奥秘是哪一张）到不了输入里，连次序也到不了（格式 3 的两行资源、我的卡组行、
-// 卡组画像都在这一个检查里）；每一行对得上局面；候选卡组行放到 8 行（不足补空，一个职业多于 8 个装载即报错）；
+// 卡组画像都在这一个检查里）；每一行对得上局面；候选卡组行放到 12 行（不足补空，一个职业多于 12 个装载即报错）；
 // 两行资源带护甲、疲劳、过载和尸体（对方的两格也编：wiki 的 Corpse 页核实过计数是公开的）；我的卡组行带原型序号、
 // 牌数和单卡最多几张；卡组画像的 49 个数逐格钉死；计数行带卡牌内容（亡语牌 鬼灵爬行者 FP1_002 逐格对上卡表）、
 // 上限 128 只是诊断；动作单独成张量（换牌是 0，上限 512 只是截断）。另外在真实的对局里每个决定都编一遍。
@@ -47,7 +47,7 @@ internal static class ObservationProof
         catch (Exception) { return true; }
     }
 
-    // 固定块里各段的行号：全局 0、两行资源 1–2、六行英雄 3–8、我的卡组 9、候选卡组 10–17（spec 第 1 节的行次序）。
+    // 固定块里各段的行号：全局 0、两行资源 1–2、六行英雄 3–8、我的卡组 9、候选卡组 10–21（spec 第 1 节的行次序）。
     private static int CandidateRow(int index) => Observation.FixedRows - Observation.MaxCandidates + index;
     private static int OwnDeckRow => Observation.FixedRows - Observation.MaxCandidates - 1;
 
@@ -61,7 +61,7 @@ internal static class ObservationProof
         CountsReflectThePublicCards();
         VersionDecksShowTheirExtras();
         MulliganCarriesCandidates();
-        TheMetaRefusesMoreThanEight();
+        TheMetaRefusesMoreThanTwelve();
         OwnDeckRowNamesMyDeck();
         ProfileMatchesTheHandCount();
         CountRowsCarryCardContent();
@@ -74,7 +74,7 @@ internal static class ObservationProof
         Check(decisions > 200, $"real games encoded enough decisions to mean something ({decisions})");
         Console.WriteLine($"PASS league observation: the opponent's hand, deck and secrets change nothing in the input, in content"
             + $" or in order, and neither does the order of my own deck; every row matches the state; the two resource rows carry"
-            + $" armor, fatigue, overload and corpses on both sides; the candidate deck rows hold up to eight of the opponent's class"
+            + $" armor, fatigue, overload and corpses on both sides; the candidate deck rows hold up to twelve of the opponent's class"
             + $" archetypes and count the public cards; my own deck row names its archetype, size and max copies; the deck profile's"
             + $" 49 numbers are pinned cell by cell; count rows carry the card's content and cap at 128 as a diagnostic; actions are"
             + $" their own tensor matching the old action rows; an Old God's ability choice and its target choice name the option and"
@@ -458,21 +458,21 @@ internal static class ObservationProof
         Check(observation.Num1(activation, 0) == 0, "the mulligan's activation row is zero");
     }
 
-    // 一个职业的原型多于 8 个：装载即报错，不截断；8 个正好装下。装载失败不留半张表，装过之后把真表装回来。
-    private static void TheMetaRefusesMoreThanEight()
+    // 一个职业的原型多于 12 个：装载即报错，不截断；12 个正好装下。装载失败不留半张表，装过之后把真表装回来。
+    private static void TheMetaRefusesMoreThanTwelve()
     {
         string path = Path.Combine(Path.GetTempPath(), "solostone-archetypes-overfull.json");
-        File.WriteAllText(path, "{\"archetypes\":[" + string.Join(",", Enumerable.Range(1, 9).Select(i =>
+        File.WriteAllText(path, "{\"archetypes\":[" + string.Join(",", Enumerable.Range(1, 13).Select(i =>
             $"{{\"name\":\"Extra {i}\",\"card_class\":\"Warlock\",\"share_class\":0.1,\"card_ids\":[],\"versions\":[]}}")) + "]}");
         int before = Archetypes.Table.Count;
         try
         {
-            Check(Throws(() => Archetypes.Load(path)), "loading a class with more than eight archetypes fails at load");
+            Check(Throws(() => Archetypes.Load(path)), "loading a class with more than twelve archetypes fails at load");
             Check(Archetypes.Table.Count == before, "a failed load leaves the previous table in place");
-            File.WriteAllText(path, "{\"archetypes\":[" + string.Join(",", Enumerable.Range(1, 8).Select(i =>
+            File.WriteAllText(path, "{\"archetypes\":[" + string.Join(",", Enumerable.Range(1, 12).Select(i =>
                 $"{{\"name\":\"Fits {i}\",\"card_class\":\"Warlock\",\"share_class\":0.1,\"card_ids\":[],\"versions\":[]}}")) + "]}");
-            Check(!Throws(() => Archetypes.Load(path)), "a class with exactly eight archetypes loads");
-            Check(Archetypes.Table.Count == 8, "the eight-archetype table took over");
+            Check(!Throws(() => Archetypes.Load(path)), "a class with exactly twelve archetypes loads");
+            Check(Archetypes.Table.Count == 12, "the twelve-archetype table took over");
         }
         finally { File.Delete(path); }
         Archetypes.Load(DeckList.FindFile(MetaFile));

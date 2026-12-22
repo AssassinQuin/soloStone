@@ -704,7 +704,7 @@ internal static class SamplesProof
         for (int d = 0; d < set.Games[0].Decisions.Count; d++)
         {
             SampleDecision decision = set.Games[0].Decisions[d];
-            (bool mulligan, int[] visits, int root, int chosen, int legal, int kept, float value) = probe.Readouts[d];
+            (bool mulligan, int[] visits, float[] priors, int root, int chosen, int legal, int kept, float value) = probe.Readouts[d];
             Check(decision.Value.Equals(value), $"step {d}: the decision carries the search's root value ({decision.Value} against {value})");
             if (mulligan)
             {
@@ -716,18 +716,32 @@ internal static class SamplesProof
             Check(decision.Label == -2 && decision.Visits.SequenceEqual(visits) && decision.Visits.Length == legal && decision.Actions == legal,
                 $"step {d}: the answer is the search's visit counts in the legal order ({decision.Visits.Length} of {legal} legal actions)");
             Check(visits.Sum() == root, $"step {d}: the visit counts add up to the root's visits ({visits.Sum()} against {root})");
-            Check(chosen < 0 || Array.IndexOf(visits, visits.Max()) == chosen,
-                $"step {d}: the most visited candidate is the chosen index ({Array.IndexOf(visits, visits.Max())} against {chosen})");
+            // 并列裁决的新合同（Search.ChosenIndex）：访问最多者中先验高者优先，再同取清单靠前的——
+            // 动作多过模拟数时所有访问并列在 1，旧「取第一个最大」的断言会错怪先验裁决。
+            int best = -1, bestVisits = 0;
+            float bestPrior = -1f;
+            for (int i = 0; i < visits.Length; i++)
+            {
+                if (visits[i] <= 0) continue;
+                if (visits[i] > bestVisits || (visits[i] == bestVisits && priors[i] > bestPrior))
+                {
+                    bestVisits = visits[i];
+                    bestPrior = priors[i];
+                    best = i;
+                }
+            }
+            Check(chosen < 0 || best == chosen,
+                $"step {d}: the chosen index is the most-visited candidate, ties by prior ({best} against {chosen})");
         }
         // fixture 的先验是动作的种类码，搜索座位没几步就挑种类码最高的（认输），这一局短；逐决定的断言才是要钉的。
         Check(plain >= 5, $"the probed seat wrote {plain} plain decisions");
     }
 
-    // 搜索探针：包着 MctsPolicy，每次它做完决定记下读数（是否换牌、访问数、根访问数、选中的下标、合法动作数、换牌留下的张数、根价值）。
+    // 搜索探针：包着 MctsPolicy，每次它做完决定记下读数（是否换牌、访问数、先验、根访问数、选中的下标、合法动作数、换牌留下的张数、根价值）。
     private sealed class SearchProbe : IValuePolicy
     {
         private readonly MctsPolicy _search;
-        public readonly List<(bool Mulligan, int[] Visits, int Root, int Chosen, int Legal, int Kept, float Value)> Readouts = new();
+        public readonly List<(bool Mulligan, int[] Visits, float[] Priors, int Root, int Chosen, int Legal, int Kept, float Value)> Readouts = new();
         public SearchProbe(MctsPolicy search) { _search = search; }
         public string Name => "probe " + _search.Name;
         public float LastValue => _search.LastValue;
@@ -735,8 +749,8 @@ internal static class SamplesProof
         public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
         {
             PlayerTask task = _search.Choose(game, player, legal);
-            Readouts.Add((player.Choice?.ChoiceType == ChoiceType.MULLIGAN, _search.LastVisitCounts.ToArray(), _search.LastRootVisits,
-                _search.LastChosen, legal.Count, task is ChooseTask pick ? pick.Choices.Count : 0, _search.LastValue));
+            Readouts.Add((player.Choice?.ChoiceType == ChoiceType.MULLIGAN, _search.LastVisitCounts.ToArray(), _search.LastPriors.ToArray(),
+                _search.LastRootVisits, _search.LastChosen, legal.Count, task is ChooseTask pick ? pick.Choices.Count : 0, _search.LastValue));
             return task;
         }
     }

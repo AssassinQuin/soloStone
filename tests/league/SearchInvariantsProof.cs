@@ -68,18 +68,19 @@ internal static class SearchInvariantsProof
         }
     }
 
-    // 定值评估器桩：logits 全 0（先验均匀）、状态值恒 value（对手翻转场景用；0.5 会让翻转前后看不出差别）。
+    // 叶值随叶子的动作数微变的评估器桩：logits 全 0（先验均匀）、状态值 0.25 + 0.05×(动作数 % 4)。
+    // 恒值桩（2026-12-22 SelectForSlot 的 FPU 修复前）在「每个子都被探过、均值全等」时翻转前后选同一个子，
+    // 1 − Q 翻转观察不到；叶值随叶子变，各子的均值才分得开，翻转才改变应选的子。
     private sealed class ValueStub : IEvaluator
     {
-        private readonly float _value;
-        public ValueStub(float value) => _value = value;
         public EvaluatorResult[] Evaluate(IReadOnlyList<Observation> batch)
         {
             var results = new EvaluatorResult[batch.Count];
             for (int i = 0; i < results.Length; i++)
             {
                 int count = Math.Max(1, batch[i].ActionCount);
-                results[i] = new EvaluatorResult { Logits = new float[count], Value = _value, WinNow = _value, LoseSoon = _value,
+                float value = 0.25f + 0.05f * (count % 4);
+                results[i] = new EvaluatorResult { Logits = new float[count], Value = value, WinNow = value, LoseSoon = value,
                     Keep = new float[10], Belief = new float[8], Unseen = 0 };
             }
             return results;
@@ -283,8 +284,9 @@ internal static class SearchInvariantsProof
         Check(opponentLegal.All(task => task.Controller.PlayerId == opponent.PlayerId),
             "every legal action belongs to the opponent");
 
-        const float leafValue = 0.25f;   // 不是 0.5：翻转前后 Q 不同，公式才证得出 1 − Q
-        using var stub = new ValueStub(leafValue);
+        // 叶值随叶子的动作数微变（ValueStub 桩）：恒值桩在「每个子都被探过、均值全等」时翻转前后选同一个子，
+        // 1 − Q 翻转观察不到；叶值随叶子变，各子的均值才分得开，翻转才改变应选的子。
+        using var stub = new ValueStub();
         var search = new Search(game, actor, opponentLegal, stub, 4242, Simulations) { WaveSize = 1, Exploration = 1.4 };
         Check(search.RootPriorSum == 0 && search.RootChildren.Count == 0, "the root has no children before the first descent");
 
@@ -338,32 +340,55 @@ internal static class SearchInvariantsProof
                 $"opponent child {child.ActionIndex} stores a root-perspective mean of {mean}, outside 0..1");
             if (Math.Abs(mean - 0.5) > 1e-9) sawNonHalf = true;
             if (child.Visits == 1)
-                Check(Math.Abs(mean - leafValue) < 1e-9 || Math.Abs(mean - (1.0 - leafValue)) < 1e-9
-                    || Math.Abs(mean - 0.5) < 1e-9 || Math.Abs(mean) < 1e-9 || Math.Abs(mean - 1.0) < 1e-9,
-                    $"opponent child {child.ActionIndex} with one visit stores {mean} (leaf {leafValue}/flip, tie 0.5 or terminal 0/1)");
+            {
+                bool isLeafValue = false;
+                for (int k = 0; k < 4 && !isLeafValue; k++)
+                {
+                    // ValueStub 的全部可能叶值（0.25 + 0.05×(动作数%4)）：候选值照引擎的 float 运算路径算
+                    //（先 float 减出翻转值，再抬到 double），容差放宽到 float 尾数级别——均值是 float 存的
+                    // ValueSum 除出来的，1e-9 的 double 容差会差在表示位上。
+                    float leaf = 0.25f + 0.05f * k;
+                    float flipped = 1f - leaf;
+                    isLeafValue = Math.Abs(mean - leaf) < 1e-6f || Math.Abs(mean - flipped) < 1e-6f;
+                }
+                Check(isLeafValue || Math.Abs(mean - 0.5) < 1e-9 || Math.Abs(mean) < 1e-9 || Math.Abs(mean - 1.0) < 1e-9,
+                    $"opponent child {child.ActionIndex} with one visit stores {mean} (a stub leaf value or its flip, tie 0.5 or terminal 0/1)");
+            }
         }
         Check(sawNonHalf, "at least one visited opponent child has a mean away from 0.5 so the flip is observable");
     }
 
-    // 照 Search.SelectForSlot 的公式从公开读数重算应选中的根子（同分取清单靠前的）；flip 为真时对手子取 1 − Q。
+    // 照 Search.SelectForSlot 的两条铁则从公开读数重算应选中的根子：还有没访问过的子时按先验挑它们
+    // （平票取清单靠前的——建子次序即清单序）；否则 Q + U，Q 是真值均值（同分先验高者优先，再同取清单靠前的）。
+    // flip 为真时对手子取 1 − Q。预测发生在波间、单模拟一波：没有在飞的虚损失，真值均值就是 ValueSum/Visits，
+    // FPU（父均值起底）覆盖不到——未访问的子走的是第一条铁则。
     private static int PredictRootChild(Search search, IReadOnlyList<RootChildView> children, int rootPlayerId, bool flip)
     {
+        int untried = -1;
+        float untriedPrior = -1f;
         double sqrtLog = Math.Sqrt(Math.Log(Math.Max(1, search.Completed)));
         double bestScore = double.NegativeInfinity;
+        float bestPrior = -1f;
         int best = -1;
         foreach (RootChildView child in children)
         {
-            double q = child.Visits > 0 ? child.ValueSum / child.Visits : 0.0;
+            if (child.Visits == 0)
+            {
+                if (child.Prior > untriedPrior) { untriedPrior = child.Prior; untried = child.ActionIndex; }
+                continue;
+            }
+            double q = child.ValueSum / child.Visits;
             if (flip && child.ActorId != rootPlayerId) q = 1.0 - q;
             double u = search.Exploration * child.Prior * sqrtLog / (1 + child.Visits);
             double score = q + u;
-            if (score > bestScore)
+            if (score > bestScore || (score == bestScore && child.Prior > bestPrior))
             {
                 bestScore = score;
+                bestPrior = child.Prior;
                 best = child.ActionIndex;
             }
         }
-        return best;
+        return untried >= 0 ? untried : best;
     }
 
     // ⑨ 带世界的 mcts 打 6 局：每次克隆后、每次装世界后的 AfterClone 调用都跑 Invariants.Check。

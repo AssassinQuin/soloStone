@@ -63,7 +63,8 @@ internal static class GameLogProof
             Check(lines.Count(line => line.Contains("fell back")) == 0 && mctsSeats.All(policy => policy.Fallbacks == 0),
                 "no search fell back to the first legal action");
 
-            // 每个搜索块：候选行从 0 起连续编号；访问数总和 = 根访问数；选中 = 访问最多的第一个；价值都在 0..1。
+            // 每个搜索块：候选行从 0 起连续编号；访问数总和 = 根访问数；选中 = 访问最多者、并列按先验高者
+            // （Search.ChosenIndex 的合同，先验由候选行带出、对拍可复算）；价值都在 0..1。
             foreach (var block in SearchBlocks(lines))
             {
                 string head = block[0];
@@ -72,6 +73,7 @@ internal static class GameLogProof
                 double rootValue = double.Parse(Regex.Match(head, @"root value ([-\d.]+)").Groups[1].Value, CultureInfo.InvariantCulture);
                 Check(rootValue >= 0 && rootValue <= 1, $"root value outside 0..1: {head}");
                 int sum = 0, bestVisits = -1, bestIndex = -1, expectedIndex = 0, worldLines = 0;
+                float bestPrior = -1f;
                 foreach (string line in block.Skip(1))
                 {
                     // 第 5 步的读数行（这次搜索最后一条世界记录：arch/ver/redraw/resid/short；不抽世界时 -1 和 0），
@@ -84,7 +86,15 @@ internal static class GameLogProof
                     Check(index == expectedIndex++, "candidate lines are not numbered in legal order: " + line);
                     int visits = int.Parse(candidate.Groups[3].Value);
                     sum += visits;
-                    if (visits > bestVisits) { bestVisits = visits; bestIndex = index; }
+                    Match prior = Regex.Match(line, @" prior ([-+0-9.eE]+)");
+                    Check(prior.Success, "a candidate line does not carry its prior: " + line);
+                    float parsedPrior = prior.Success ? float.Parse(prior.Groups[1].Value, CultureInfo.InvariantCulture) : -1f;
+                    if (visits > bestVisits || (visits == bestVisits && parsedPrior > bestPrior))
+                    {
+                        bestVisits = visits;
+                        bestPrior = parsedPrior;
+                        bestIndex = index;
+                    }
                     Match value = Regex.Match(line, @" value ([-\d.]+)$");
                     if (value.Success)
                     {
@@ -95,7 +105,7 @@ internal static class GameLogProof
                 }
                 Check(sum == rootVisits, $"candidate visits {sum} do not add up to the root's {rootVisits}: {head}");
                 Check(worldLines == 1, $"the block carries exactly one world readout line ({worldLines}): {head}");
-                Check(bestIndex == chose, $"the tree chose #{chose} but the most visited candidate is #{bestIndex}: {head}");
+                Check(bestIndex == chose, $"the tree chose #{chose} but the most-visited candidate with the prior tie-break is #{bestIndex}: {head}");
             }
 
             // 动作行 = 每个动作一行（四栏：步、回合、动作、双方可见状态）；尾行和 GameResult 一致。
@@ -122,7 +132,7 @@ internal static class GameLogProof
         Check(result.Finished, "the logged game finished: " + result.Error);
         Console.WriteLine($"PASS game log: an mcts mirror game wrote one log per game ({result.Actions} action lines, "
             + $"{blocks} searched decisions across 2 seats, both mulligans marked not searched, no fallback);"
-            + " candidate visits add up to the root's, the tree's pick is the most visited candidate, values stay in 0..1;"
+            + " candidate visits add up to the root's, the tree's pick is the most-visited candidate with ties by prior, values stay in 0..1;"
             + " every searched block carries one world readout line (step 5; -1/0 when no world is sampled);"
             + " a rerun with the same seed wrote a byte-identical file");
     }

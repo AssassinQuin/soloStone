@@ -1012,6 +1012,19 @@ these kinds.
   without those flags — a bare run produces a small file that fails differently. The `league-facts` pinned card count
   moves with the batch (say why in its comment). Bigger pool additions mean the trainer's exported models and the
   recorded samples are stale the same way (known consequence, tracker 2.3).
+- **Inline grep/glob arguments shred through the PowerShell → bash.exe → resident.sh → docker exec quoting chain**
+  (2026-12-22): `grep -E "^FAIL|error CS"` inside the chain lost its quotes — bash split the pattern at `|` into three
+  commands (`error: command not found`); `git config --global --add safe.directory "*"` glob-expanded the `*` into file
+  names. *Recipe:* never inline multi-word patterns, pipes or globs through the chain — write a script file under
+  `private/` and call `resident.sh exec 'bash /src/private/<script>.sh'`. Same family: a filtered view (`| tail -12`,
+  `| grep FAIL`) hides compile errors behind warnings — "The build failed. Fix the build errors" with no error line
+  means the filter ate it; re-run capturing the error line (or grep `-e "error CS"` from a script file).
+- **Gauge interpreter and resident-recreation gotchas** (2026-12-22): `numbers.py --gauge` runs on the HOST — its two
+  container steps need host docker, and the resident has no docker binary (its inner `container.sh` calls fail with
+  `docker: command not found`). The tool tests need numpy/torch: run them in the training venv
+  (`/cache/venv-train-linux/bin/python`) or accept skips on the host python; the container's system python3 has no
+  numpy and 17 imports die (`test_train` family). A recreated resident loses its `git config --global safe.directory`
+  seeds — reseed `/src` and the `/cache/tree-*` volumes, or `build_gate.sh`'s git step dies with `dubious ownership`.
 - **search_graph 的 qn 前缀是文件路径，不是 C# 命名空间（2026-12-21）。** `engine.SabberStoneCore.src.Loader.StandardSets`
   里的 `src.Loader` 是目录（`src/Loader/`），真正的命名空间是 `SabberStoneCore.Loader`（和 LeaguePools 同一个）。宿主没有
   C# LSP，语法错误要到容器编译才暴露；引用别处类型前先读目标文件头几行拿真 namespace，别用 qn 前缀或别的文件的

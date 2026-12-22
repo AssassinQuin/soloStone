@@ -4423,7 +4423,7 @@
      "win_rate": 55,
      "filter": "default",
      "url": "https://hsmonk.com/decks/067cbecd0b99",
-     "code": "AAEBAf0GBNftA+WwBN+CB4XrBw38D43HAufLAvjQAoCKA7W5A9P5A5HRBNP6BYSeBvejBoSZB9a+BwAA",
+     "code": "AAEBAf0GBNftA+WwBN+CB4XrBw38D43HAufLAvjQAoCKA7W5A9P5A7i4BdP6BYSeBvejBoSZB9a+BwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -4523,13 +4523,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -4599,7 +4599,7 @@
      "win_rate": 58,
      "filter": "default",
      "url": "https://hsmonk.com/decks/db69f7397791",
-     "code": "AAEBAf0GBufLAuWwBPahBsayB9LgB4XrBwz8D43HAvjQArW5A9P5A5HRBNP6BYSeBvejBpWzBoSZB9a+BwAA",
+     "code": "AAEBAf0GBufLAuWwBPahBsayB9LgB4XrBwz8D43HAvjQArW5A9P5A7i4BdP6BYSeBvejBpWzBoSZB9a+BwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -4699,13 +4699,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -4784,7 +4784,7 @@
      "win_rate": 60,
      "filter": "default",
      "url": "https://hsmonk.com/decks/f89b84b47c36",
-     "code": "AAEBAf0GCOfLAtftA+WwBPahBpWzBt+CB9LgB4XrBwv8D43HAvjQArW5A9P5A5HRBNP6BYSeBvejBoSZB9a+BwAA",
+     "code": "AAEBAf0GCOfLAtftA+WwBPahBpWzBt+CB9LgB4XrBwv8D43HAvjQArW5A9P5A7i4BdP6BYSeBvejBoSZB9a+BwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -4893,13 +4893,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -4978,7 +4978,7 @@
      "win_rate": 58,
      "filter": "default",
      "url": "https://hsmonk.com/decks/49bb6f35a9bf",
-     "code": "AAEBAf0GBufLAoCKA+WwBPahBt+CB4XrBwz8D43HAvjQArW5A9P5A5HRBNP6BYSeBvejBoSZB9a+B9LgBwAA",
+     "code": "AAEBAf0GBufLAoCKA+WwBPahBt+CB4XrBwz8D43HAvjQArW5A9P5A7i4BdP6BYSeBvejBoSZB9a+B9LgBwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -5078,13 +5078,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -5163,7 +5163,7 @@
      "win_rate": 57,
      "filter": "default",
      "url": "https://hsmonk.com/decks/81b6762ca873",
-     "code": "AAEBAf0GBoCKA9ftA+WwBN+CB9LgB4XrBwz8D43HAufLAvjQArW5A9P5A5HRBNP6BYSeBvejBoSZB9a+BwAA",
+     "code": "AAEBAf0GBoCKA9ftA+WwBN+CB9LgB4XrBwz8D43HAufLAvjQArW5A9P5A7i4BdP6BYSeBvejBoSZB9a+BwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -5272,13 +5272,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -5348,7 +5348,7 @@
      "win_rate": 55,
      "filter": "default",
      "url": "https://hsmonk.com/decks/e1074785ea37",
-     "code": "AAEBAf0GBNftA+WwBN+CB4XrBw38D43HAufLAvjQArW5A9P5A5HRBNP6BYSeBvejBpWzBoSZB9a+BwAA",
+     "code": "AAEBAf0GBNftA+WwBN+CB4XrBw38D43HAufLAvjQArW5A9P5A7i4BdP6BYSeBvejBpWzBoSZB9a+BwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -5448,13 +5448,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -5524,7 +5524,7 @@
      "win_rate": 59,
      "filter": "default",
      "url": "https://hsmonk.com/decks/ad6ea7eb84a9",
-     "code": "AAEBAf0GBNftA+WwBN+CB4XrBw38D43HAufLAvjQArW5A9P5A5HRBNP6BYSeBvejBoSZB9a+B9LgBwAA",
+     "code": "AAEBAf0GBNftA+WwBN+CB4XrBw38D43HAufLAvjQArW5A9P5A7i4BdP6BYSeBvejBoSZB9a+B9LgBwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -5624,13 +5624,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -5700,7 +5700,7 @@
      "win_rate": 59,
      "filter": "default",
      "url": "https://hsmonk.com/decks/881da45ded67",
-     "code": "AAEBAf0GCOfLAoCKA9ftA+WwBPahBpWzBt+CB4XrBwv8D43HAvjQArW5A9P5A5HRBNP6BYSeBvejBoSZB9a+BwAA",
+     "code": "AAEBAf0GCOfLAoCKA9ftA+WwBPahBpWzBt+CB4XrBwv8D43HAvjQArW5A9P5A7i4BdP6BYSeBvejBoSZB9a+BwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -5809,13 +5809,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -5894,7 +5894,7 @@
      "win_rate": 55,
      "filter": "default",
      "url": "https://hsmonk.com/decks/a05b14dd8a4a",
-     "code": "AAEBAf0GCOfLAuWwBPahBpWzBt+CB8ayB9LgB4XrBwv8D43HAvjQArW5A9P5A5HRBNP6BYSeBvejBoSZB9a+BwAA",
+     "code": "AAEBAf0GCOfLAuWwBPahBpWzBt+CB8ayB9LgB4XrBwv8D43HAvjQArW5A9P5A7i4BdP6BYSeBvejBoSZB9a+BwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -6003,13 +6003,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -6088,7 +6088,7 @@
      "win_rate": 62,
      "filter": "default",
      "url": "https://hsmonk.com/decks/bc2cfa8fbe7b",
-     "code": "AAEBAf0GBoCKA9ftA+WwBJWzBt+CB4XrBwz8D43HAufLAvjQArW5A9P5A5HRBNP6BYSeBvejBoSZB9a+BwAA",
+     "code": "AAEBAf0GBoCKA9ftA+WwBJWzBt+CB4XrBwz8D43HAufLAvjQArW5A9P5A7i4BdP6BYSeBvejBoSZB9a+BwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -6197,13 +6197,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -6273,7 +6273,7 @@
      "win_rate": 56,
      "filter": "default",
      "url": "https://hsmonk.com/decks/98eb606d2d0e",
-     "code": "AAEBAf0GBNftA+WwBN+CB4XrBw38D43HAufLAvjQArW5A9P5A5HRBNP6BYSeBvahBvejBoSZB9a+BwAA",
+     "code": "AAEBAf0GBNftA+WwBN+CB4XrBw38D43HAufLAvjQArW5A9P5A7i4BdP6BYSeBvahBvejBoSZB9a+BwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -6364,13 +6364,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -6449,7 +6449,7 @@
      "win_rate": 57,
      "filter": "default",
      "url": "https://hsmonk.com/decks/d1d0f8656db2",
-     "code": "AAEBAf0GBoCKA9ftA+WwBPahBt+CB4XrBwz8D43HAufLAvjQArW5A9P5A5HRBNP6BYSeBvejBoSZB9a+BwAA",
+     "code": "AAEBAf0GBoCKA9ftA+WwBPahBt+CB4XrBwz8D43HAufLAvjQArW5A9P5A7i4BdP6BYSeBvejBoSZB9a+BwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -6549,13 +6549,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -6634,7 +6634,7 @@
      "win_rate": 57,
      "filter": "default",
      "url": "https://hsmonk.com/decks/8d27c6ce5cf1",
-     "code": "AAEBAf0GCOfLAtftA5HRBPahBt+CB8ayB9LgB4XrBwv8D43HAvjQArW5A9P5A9P6BYSeBvejBpWzBoSZB9a+BwAA",
+     "code": "AAEBAf0GCOfLAtftA7i4BfahBt+CB8ayB9LgB4XrBwv8D43HAvjQArW5A9P5A9P6BYSeBvejBpWzBoSZB9a+BwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -6752,13 +6752,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 1,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -6828,7 +6828,7 @@
      "win_rate": 55,
      "filter": "legend",
      "url": "https://hsmonk.com/decks/869604140b31",
-     "code": "AAEBAf0GBtftA+WwBPahBpWzBt+CB4XrBwz8D43HAvjQArW5A9P5A5HRBNP6BYSeBvejBoSZB9a+B9LgBwAA",
+     "code": "AAEBAf0GBtftA+WwBPahBpWzBt+CB4XrBwz8D43HAvjQArW5A9P5A7i4BdP6BYSeBvejBoSZB9a+B9LgBwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -6928,13 +6928,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -7013,7 +7013,7 @@
      "win_rate": 54,
      "filter": "legend",
      "url": "https://hsmonk.com/decks/64a6989a2459",
-     "code": "AAEBAf0GBoCKA+WwBKWSBfahBuC+B4XrBwz8D43HAvjQArW5A9P5A5HRBNP6BYSeBvejBoSZB9a+B9LgBwAA",
+     "code": "AAEBAf0GBoCKA+WwBKWSBfahBuC+B4XrBwz8D43HAvjQArW5A9P5A7i4BdP6BYSeBvejBoSZB9a+B9LgBwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -7113,13 +7113,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -7198,7 +7198,7 @@
      "win_rate": 51,
      "filter": "legend",
      "url": "https://hsmonk.com/decks/eb33624554da",
-     "code": "AAEBAf0GBoCKA+WwBJPLBuC+B9LgB4XrBwz8D43HAvjQArW5A9P5A5HRBNP6BYSeBvahBvejBoSZB9a+BwAA",
+     "code": "AAEBAf0GBoCKA+WwBJPLBuC+B9LgB4XrBwz8D43HAvjQArW5A9P5A7i4BdP6BYSeBvahBvejBoSZB9a+BwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -7289,13 +7289,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -7383,7 +7383,7 @@
      "win_rate": 51,
      "filter": "legend",
      "url": "https://hsmonk.com/decks/109abf351d8c",
-     "code": "AAEBAf0GBufLAoCKA+WwBPahBtLgB4XrBwz8D43HAvjQArW5A9P5A5HRBNP6BYSeBvejBpWzBoSZB9a+BwAA",
+     "code": "AAEBAf0GBufLAoCKA+WwBPahBtLgB4XrBwz8D43HAvjQArW5A9P5A7i4BdP6BYSeBvejBpWzBoSZB9a+BwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -7483,13 +7483,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -7568,7 +7568,7 @@
      "win_rate": 53,
      "filter": "legend",
      "url": "https://hsmonk.com/decks/0645d06f42a1",
-     "code": "AAEBAf0GBufLAoCKA+WwBJWzBsayB4XrBwz8D43HAvjQArW5A9P5A5HRBNP6BYSeBvejBoSZB9a+B9LgBwAA",
+     "code": "AAEBAf0GBufLAoCKA+WwBJWzBsayB4XrBwz8D43HAvjQArW5A9P5A7i4BdP6BYSeBvejBoSZB9a+B9LgBwAA",
      "format": 1,
      "hero_ids": [
       "HERO_07"
@@ -7677,13 +7677,13 @@
        "dbf": 64723
       },
       {
-       "id": "Story_09_RitualofDoom",
+       "id": "CS3_002",
        "count": 2,
        "name": "末日仪式",
-       "set": "CORE",
+       "set": "LEGACY",
        "cost": 0,
        "type": "SPELL",
-       "dbf": 75921
+       "dbf": 89144
       },
       {
        "id": "TLC_451",
@@ -8131,7 +8131,7 @@
     "ICC_041",
     "LOOT_017",
     "SW_075",
-    "Story_09_RitualofDoom",
+    "CS3_002",
     "TLC_451",
     "TSC_908",
     "TTN_463",

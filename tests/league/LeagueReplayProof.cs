@@ -384,7 +384,7 @@ internal static class LeagueReplayProof
     private static readonly IReadOnlyList<string> DeckCards = new[]
     {
         "BE_017", "BT_300", "CAP_404", "CATA_490", "END_016", "GVG_076", "ICC_041", "LOOT_017",
-        "MIS_027", "SW_075", "Story_09_RitualofDoom", "TLC_451", "TSC_908", "TTN_463", "UNG_830",
+        "MIS_027", "SW_075", "CS3_002", "TLC_451", "TSC_908", "TTN_463", "UNG_830",
         "WON_103", "WW_092", "WW_441"
     };
 
