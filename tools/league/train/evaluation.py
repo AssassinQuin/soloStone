@@ -184,8 +184,8 @@ def evaluation_groups(stage: np.ndarray, archetypes) -> list:
 
 
 def _pairwise_concordance(prediction, outcome) -> float:
-    """池化的 pairwise concordance：value 的排序能力——任一赢的决定和任一输的决定配对，预测赢的高算一致（Mann-Whitney 的 AUC）。
-    Brier 管校准和锐度，这个管排序。"""
+    """一致性（Mann-Whitney U / AUC）：把预测胜率当分数，对每个「赢局预测值-输局预测值」配对，统计赢的高过输的占比（平手算半分）；
+    分数随机的模型得 0.5。无赢或无输时无定义（NaN）。和 Brier 互补：Brier 看标定，这里只看排序能力。"""
     wins = prediction[outcome >= 0.5]
     losses = prediction[outcome < 0.5]
     if not len(wins) or not len(losses):
