@@ -116,9 +116,9 @@ internal static class LeagueCardsProof
     {
         foreach (int before in new[] { 5, 4 })
         {
-            var game = NewGame(true, "Story_09_RitualofDoom");
+            var game = NewGame(true, "CS3_002");
             var minions = Enumerable.Range(0, before).Select(_ => Summon(game, "CS2_168")).ToArray();
-            Play(game, "Story_09_RitualofDoom", minions[0].Id);
+            Play(game, "CS3_002", minions[0].Id);
             Check(minions[0].Zone.Type == Zone.GRAVEYARD, "target destroyed");
             int left = before - 1 + (before >= 5 ? 1 : 0);
             Check(game.Player1.BoardZone.Count == left, $"board holds {left} minions after Ritual of Doom with {before}: {game.Player1.BoardZone.Count}");
@@ -128,9 +128,9 @@ internal static class LeagueCardsProof
         }
 
         {
-            var game = NewGame(true, "Story_09_RitualofDoom");
+            var game = NewGame(true, "CS3_002");
             var minions = Enumerable.Range(0, 7).Select(_ => Summon(game, "CS2_168")).ToArray();
-            Play(game, "Story_09_RitualofDoom", minions[0].Id);
+            Play(game, "CS3_002", minions[0].Id);
             Check(minions[0].Zone.Type == Zone.GRAVEYARD, "full board: target destroyed");
             Check(game.Player1.BoardZone.Count == 7, $"full board still holds 7 minions after the Ritual: {game.Player1.BoardZone.Count}");
             var demon = game.Player1.BoardZone.FirstOrDefault(m => m.Card.Id == "CS3_002t");

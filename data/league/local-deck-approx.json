@@ -37,5 +37,9 @@
   "game-2026_12_21_21_06_05-19.json"
  ],
  "method": "union of the local player's steps[].draws and mulligan opening/draws, coin ids excluded, per-id copies = max seen in a single record",
- "fill_in_how": "fold in more of the owner's records until distinct >= threshold, then set valid=true and add deck_id plus code (the deck string the owner plays); sample.sh picks it up as the local pairings once valid=true and the deck_id resolves in wild-meta-2026-12.json"
+ "fill_in_how": "fold in more of the owner's records until distinct >= threshold, then set valid=true and add deck_id plus code (the deck string the owner plays); sample.sh picks it up as the local pairings once valid=true and the deck_id resolves in wild-meta-2026-12.json",
+ "superseded": true,
+ "superseded_by": "data/league/local-deck-manifest.json",
+ "superseded_stamp": "2026-12-22",
+ "note": "已被真清单取代（Decks.log 全量代码解码，不再是 19/24 张的近似重建）；本文件留作历史。"
 }

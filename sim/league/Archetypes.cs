@@ -15,7 +15,7 @@ namespace LeagueSim;
 /// </summary>
 public static class Archetypes
 {
-    public const int MaxCandidates = 8;
+    public const int MaxCandidates = 12;
 
     public sealed class Entry
     {

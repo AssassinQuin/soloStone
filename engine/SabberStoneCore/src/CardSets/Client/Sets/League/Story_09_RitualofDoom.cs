@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 其后第 7 格的显眼诱饵 CATA_490 纹丝不动）。所以 DestroyTask 带强制死亡结算，恶魔再进板；落位照记录
         // 是被消灭那只的格子：死亡结算给死者盖 LastBoardPosition，走 SummonSide.NUMBER（Number-1）落进去。
         // 主菜的亡语（对手从牌库召唤一只）随这一场死亡结算先走，记录里两笔都齐。
-        [LeagueCard("Story_09_RitualofDoom", 75921, Version = "cd3f9cc54794")]
+        [LeagueCard("CS3_002", 89144, Version = "0c51f5df1e01")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
