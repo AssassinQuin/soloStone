@@ -178,7 +178,8 @@ def evaluation_groups(stage: np.ndarray, archetypes) -> list:
 
 
 def _pairwise_concordance(prediction, outcome) -> float:
-    """??????????? value ?????????????Brier ?????????????????"""
+    """一致性（Mann-Whitney U / AUC）：把预测胜率当分数，对每个「赢局预测值-输局预测值」配对，统计赢的高过输的占比（平手算半分）；
+    分数随机的模型得 0.5。无赢或无输时无定义（NaN）。和 Brier 互补：Brier 看标定，这里只看排序能力。"""
     wins = prediction[outcome >= 0.5]
     losses = prediction[outcome < 0.5]
     if not len(wins) or not len(losses):
