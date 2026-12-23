@@ -33,6 +33,13 @@ fi
 
 # 三处 docker run（container.sh 的 tree 与 fast/head、resident.sh 的 start）共用的 GPU/ORT 注入，
 # 与行内写法 ${SOLOSTONE_GPU:+--gpus all} 同一套展开语义（变量空时不产生词）；放进 docker run 行时不加引号，照旧靠分词拆开。
+# GPU 优先自动化（负责人 2026-12-23）：SOLOSTONE_GPU 没显式设置时自动判定——宿主有 nvidia-smi
+# 且 docker 注册了 nvidia 运行时才置 GPU（proof 路径要精确数字，proof-run/fixture-cycle 不经这里，恒 CPU）。
+if [ -z "${SOLOSTONE_GPU:-}" ] && command -v nvidia-smi >/dev/null 2>&1 \
+   && docker info 2>/dev/null | grep -qi nvidia; then
+  SOLOSTONE_GPU=1
+  SOLOSTONE_ORT_DEVICE=${SOLOSTONE_ORT_DEVICE:-cuda}
+fi
 GPU_FLAGS=${SOLOSTONE_GPU:+"--gpus all"}
 ORT_FLAGS=${SOLOSTONE_ORT_DEVICE:+"-e SOLOSTONE_ORT_DEVICE=$SOLOSTONE_ORT_DEVICE"}
 
