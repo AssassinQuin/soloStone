@@ -1,0 +1,5850 @@
+{
+ "format": "solostone-replay/1",
+ "source": {
+  "session": "2026_12_21_21_06_05",
+  "game": 10,
+  "start": "21:57:17.443",
+  "gametype": "GT_RANKED",
+  "format": "FT_WILD"
+ },
+ "first_player": 1,
+ "local_player": 2,
+ "players": {
+  "1": {
+   "hero": "HERO_07cf",
+   "power": "HERO_07cfhp",
+   "local": false
+  },
+  "2": {
+   "hero": "HERO_09a",
+   "power": "CS1h_001_H1",
+   "local": true
+  }
+ },
+ "mulligan": {
+  "2": {
+   "opening": [
+    "SW_433",
+    "SCH_302",
+    "BE_013",
+    "TTN_429",
+    "MUDAN_COIN1"
+   ],
+   "keep": [
+    "SW_433"
+   ],
+   "draws": [
+    [
+     2,
+     "SCH_302"
+    ],
+    [
+     2,
+     "CATA_308"
+    ],
+    [
+     2,
+     "SW_441"
+    ]
+   ]
+  },
+  "1": {
+   "opening": [
+    null,
+    null,
+    null
+   ],
+   "keep": [
+    null,
+    null,
+    null
+   ],
+   "draws": [
+    [
+     1,
+     null
+    ]
+   ]
+  }
+ },
+ "steps": [
+  {
+   "actor": 1,
+   "kind": "end_turn",
+   "source": null,
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 1,
+   "draws": [
+    [
+     2,
+     "ICC_213"
+    ]
+   ],
+   "state": {
+    "turn": 1,
+    "p1": {
+     "mana": 1,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 26,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 0,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SW_433",
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "MUDAN_COIN1"
+     ],
+     "costs": [
+      1,
+      3,
+      5,
+      1,
+      null
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 26,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "HAND",
+    "kind": "SPELL",
+    "pos": 1,
+    "card": "SW_433"
+   },
+   "target": null,
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "SW_433"
+    ],
+    [
+     "SPELL",
+     "MUDAN_COIN1"
+    ],
+    [
+     "SPELL",
+     "SW_441"
+    ],
+    [
+     "SPELL",
+     "SW_441"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 2,
+   "draws": [],
+   "state": {
+    "turn": 2,
+    "p1": {
+     "mana": 1,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 26,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 1,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SW_433",
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "MUDAN_COIN1",
+      "ICC_213"
+     ],
+     "costs": [
+      1,
+      3,
+      5,
+      1,
+      null,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 25,
+     "secrets": 0
+    }
+   },
+   "block": "PLAY",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "end_turn",
+   "source": null,
+   "legal": [
+    [
+     "SPELL",
+     "MUDAN_COIN1"
+    ]
+   ],
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "turn": 2,
+   "draws": [
+    [
+     1,
+     null
+    ]
+   ],
+   "state": {
+    "turn": 2,
+    "p1": {
+     "mana": 1,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 26,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 1,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "MUDAN_COIN1",
+      "ICC_213"
+     ],
+     "costs": [
+      3,
+      1,
+      1,
+      null,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 25,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 1,
+   "kind": "end_turn",
+   "source": null,
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 3,
+   "draws": [
+    [
+     2,
+     "UNG_029"
+    ]
+   ],
+   "state": {
+    "turn": 3,
+    "p1": {
+     "mana": 2,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 25,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 1,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "MUDAN_COIN1",
+      "ICC_213"
+     ],
+     "costs": [
+      3,
+      1,
+      1,
+      null,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 25,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "HAND",
+    "kind": "SPELL",
+    "pos": 6,
+    "card": "UNG_029"
+   },
+   "target": null,
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "MUDAN_COIN1"
+    ],
+    [
+     "SPELL",
+     "CATA_308"
+    ],
+    [
+     "SPELL",
+     "SW_441"
+    ],
+    [
+     "SPELL",
+     "SW_441"
+    ],
+    [
+     "SPELL",
+     "UNG_029"
+    ],
+    [
+     "HERO_POWER",
+     "CS1h_001_H1"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 4,
+   "draws": [],
+   "state": {
+    "turn": 4,
+    "p1": {
+     "mana": 2,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 25,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 2,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "MUDAN_COIN1",
+      "ICC_213",
+      "UNG_029"
+     ],
+     "costs": [
+      3,
+      1,
+      1,
+      null,
+      4,
+      2
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 1
+    }
+   },
+   "block": "PLAY",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "choice",
+   "choice": "GENERAL",
+   "pick": [
+    "TSC_210"
+   ],
+   "source": null,
+   "target": null,
+   "position": null,
+   "branch": null,
+   "legal": null,
+   "turn": 4,
+   "draws": [],
+   "state": {
+    "turn": 4,
+    "p1": {
+     "mana": 2,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 25,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 2,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "MUDAN_COIN1",
+      "ICC_213"
+     ],
+     "costs": [
+      3,
+      1,
+      1,
+      null,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "HAND",
+    "kind": "SPELL",
+    "pos": 6,
+    "card": "TSC_210"
+   },
+   "target": null,
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "MUDAN_COIN1"
+    ],
+    [
+     "SPELL",
+     "TSC_210"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 4,
+   "draws": [],
+   "state": {
+    "turn": 4,
+    "p1": {
+     "mana": 2,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 25,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 2,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "MUDAN_COIN1",
+      "ICC_213",
+      "TSC_210"
+     ],
+     "costs": [
+      3,
+      1,
+      1,
+      null,
+      4,
+      null
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 1
+    }
+   },
+   "block": "PLAY",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "choice",
+   "choice": "GENERAL",
+   "pick": [
+    "ICC_235"
+   ],
+   "source": null,
+   "target": null,
+   "position": null,
+   "branch": null,
+   "legal": null,
+   "turn": 4,
+   "draws": [],
+   "state": {
+    "turn": 4,
+    "p1": {
+     "mana": 2,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 25,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 2,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "MUDAN_COIN1",
+      "ICC_213"
+     ],
+     "costs": [
+      3,
+      1,
+      1,
+      null,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "end_turn",
+   "source": null,
+   "legal": [
+    [
+     "SPELL",
+     "MUDAN_COIN1"
+    ]
+   ],
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "turn": 4,
+   "draws": [
+    [
+     1,
+     null
+    ]
+   ],
+   "state": {
+    "turn": 4,
+    "p1": {
+     "mana": 2,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 25,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 2,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "MUDAN_COIN1",
+      "ICC_213"
+     ],
+     "costs": [
+      3,
+      1,
+      1,
+      null,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 1,
+   "kind": "end_turn",
+   "source": null,
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 5,
+   "draws": [
+    [
+     2,
+     "ICC_235"
+    ]
+   ],
+   "state": {
+    "turn": 5,
+    "p1": {
+     "mana": 3,
+     "mana_left": 3,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 2,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "MUDAN_COIN1",
+      "ICC_213"
+     ],
+     "costs": [
+      3,
+      1,
+      1,
+      null,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "HAND",
+    "kind": "SPELL",
+    "pos": 4,
+    "card": "MUDAN_COIN1"
+   },
+   "target": null,
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "MUDAN_COIN1"
+    ],
+    [
+     "SPELL",
+     "CATA_308"
+    ],
+    [
+     "SPELL",
+     "SW_441"
+    ],
+    [
+     "SPELL",
+     "SW_441"
+    ],
+    [
+     "HERO_POWER",
+     "CS1h_001_H1"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 6,
+   "draws": [],
+   "state": {
+    "turn": 6,
+    "p1": {
+     "mana": 3,
+     "mana_left": 3,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 3,
+     "mana_left": 3,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "MUDAN_COIN1",
+      "ICC_213",
+      "ICC_235"
+     ],
+     "costs": [
+      3,
+      1,
+      1,
+      null,
+      4,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 1
+    }
+   },
+   "block": "PLAY",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "HAND",
+    "kind": "SPELL",
+    "pos": 5,
+    "card": "ICC_235"
+   },
+   "target": null,
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "CATA_308"
+    ],
+    [
+     "SPELL",
+     "SW_441"
+    ],
+    [
+     "SPELL",
+     "SW_441"
+    ],
+    [
+     "SPELL",
+     "ICC_235"
+    ],
+    [
+     "HERO_POWER",
+     "CS1h_001_H1"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 6,
+   "draws": [],
+   "state": {
+    "turn": 6,
+    "p1": {
+     "mana": 3,
+     "mana_left": 3,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 3,
+     "mana_left": 4,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "ICC_213",
+      "ICC_235"
+     ],
+     "costs": [
+      3,
+      1,
+      1,
+      4,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 1
+    }
+   },
+   "block": "PLAY",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "MINION",
+    "pos": 1,
+    "card": "TTN_429"
+   },
+   "target": null,
+   "position": null,
+   "legal": [
+    [
+     "MINION",
+     "TTN_429"
+    ]
+   ],
+   "branch": "TTN_429t3",
+   "pick": null,
+   "turn": 6,
+   "draws": [],
+   "state": {
+    "turn": 6,
+    "p1": {
+     "mana": 3,
+     "mana_left": 3,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 3,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "ICC_213"
+     ],
+     "costs": [
+      3,
+      1,
+      1,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 1
+    }
+   },
+   "block": "PLAY",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "choice",
+   "choice": "GENERAL",
+   "pick": [
+    "GIL_817"
+   ],
+   "source": null,
+   "target": null,
+   "position": null,
+   "branch": null,
+   "legal": null,
+   "turn": 6,
+   "draws": [],
+   "state": {
+    "turn": 6,
+    "p1": {
+     "mana": 3,
+     "mana_left": 3,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 3,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 2,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "ICC_213"
+     ],
+     "costs": [
+      3,
+      1,
+      1,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "end_turn",
+   "source": null,
+   "legal": [],
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "turn": 6,
+   "draws": [
+    [
+     1,
+     null
+    ]
+   ],
+   "state": {
+    "turn": 6,
+    "p1": {
+     "mana": 3,
+     "mana_left": 3,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 3,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 2,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "ICC_213",
+      "GIL_817"
+     ],
+     "costs": [
+      3,
+      1,
+      1,
+      4,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 1,
+   "kind": "end_turn",
+   "source": null,
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 7,
+   "draws": [
+    [
+     2,
+     "LEG_CS3_028"
+    ]
+   ],
+   "state": {
+    "turn": 7,
+    "p1": {
+     "mana": 4,
+     "mana_left": 4,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 3,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 2,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "ICC_213",
+      "GIL_817"
+     ],
+     "costs": [
+      3,
+      1,
+      1,
+      4,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "HAND",
+    "kind": "SPELL",
+    "pos": 1,
+    "card": "SCH_302"
+   },
+   "target": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "MINION",
+    "pos": 1,
+    "card": "TTN_429"
+   },
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "SCH_302"
+    ],
+    [
+     "SPELL",
+     "CATA_308"
+    ],
+    [
+     "SPELL",
+     "SW_441"
+    ],
+    [
+     "SPELL",
+     "SW_441"
+    ],
+    [
+     "MINION",
+     "GIL_817"
+    ],
+    [
+     "SPELL",
+     "LEG_CS3_028"
+    ],
+    [
+     "HERO_POWER",
+     "CS1h_001_H1"
+    ],
+    [
+     "MINION",
+     "TTN_429"
+    ],
+    [
+     "MINION",
+     "BE_856"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 8,
+   "draws": [],
+   "state": {
+    "turn": 8,
+    "p1": {
+     "mana": 4,
+     "mana_left": 4,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 4,
+     "mana_left": 4,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 2,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "SCH_302",
+      "CATA_308",
+      "SW_441",
+      "ICC_213",
+      "GIL_817",
+      "LEG_CS3_028"
+     ],
+     "costs": [
+      3,
+      1,
+      1,
+      4,
+      4,
+      2
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 1
+    }
+   },
+   "block": "PLAY",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "choice",
+   "choice": "GENERAL",
+   "pick": [
+    "ICC_235"
+   ],
+   "source": null,
+   "target": null,
+   "position": null,
+   "branch": null,
+   "legal": null,
+   "turn": 8,
+   "draws": [
+    [
+     2,
+     "ICC_235",
+     "deck"
+    ]
+   ],
+   "state": {
+    "turn": 8,
+    "p1": {
+     "mana": 4,
+     "mana_left": 4,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 4,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "SW_441",
+      "ICC_213",
+      "GIL_817",
+      "LEG_CS3_028"
+     ],
+     "costs": [
+      1,
+      1,
+      4,
+      4,
+      2
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "MINION",
+    "pos": 2,
+    "card": "TTN_429"
+   },
+   "target": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "MINION",
+    "pos": 3,
+    "card": "BE_856"
+   },
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "CATA_308"
+    ],
+    [
+     "SPELL",
+     "SW_441"
+    ],
+    [
+     "SPELL",
+     "SW_441"
+    ],
+    [
+     "MINION",
+     "TTN_429"
+    ],
+    [
+     "MINION",
+     "BE_856"
+    ],
+    [
+     "MINION",
+     "TTN_429"
+    ]
+   ],
+   "branch": "TTN_429t",
+   "pick": null,
+   "turn": 8,
+   "draws": [],
+   "state": {
+    "turn": 8,
+    "p1": {
+     "mana": 4,
+     "mana_left": 4,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 4,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "SW_441",
+      "ICC_213",
+      "GIL_817",
+      "LEG_CS3_028",
+      "ICC_235"
+     ],
+     "costs": [
+      1,
+      1,
+      4,
+      4,
+      2,
+      7
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 21,
+     "secrets": 1
+    }
+   },
+   "block": "PLAY",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "choice",
+   "choice": "GENERAL",
+   "pick": [
+    "JAIL_443"
+   ],
+   "source": null,
+   "target": null,
+   "position": null,
+   "branch": null,
+   "legal": null,
+   "turn": 8,
+   "draws": [],
+   "state": {
+    "turn": 8,
+    "p1": {
+     "mana": 4,
+     "mana_left": 4,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 4,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "SW_441",
+      "ICC_213",
+      "GIL_817",
+      "LEG_CS3_028",
+      "ICC_235"
+     ],
+     "costs": [
+      1,
+      1,
+      4,
+      4,
+      2,
+      7
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 21,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "MINION",
+    "pos": 1,
+    "card": "TTN_429"
+   },
+   "target": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "MINION",
+    "pos": 4,
+    "card": "BE_856"
+   },
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "CATA_308"
+    ],
+    [
+     "SPELL",
+     "SW_441"
+    ],
+    [
+     "SPELL",
+     "SW_441"
+    ],
+    [
+     "MINION",
+     "TTN_429"
+    ],
+    [
+     "MINION",
+     "BE_856"
+    ]
+   ],
+   "branch": "TTN_429t",
+   "pick": null,
+   "turn": 8,
+   "draws": [],
+   "state": {
+    "turn": 8,
+    "p1": {
+     "mana": 4,
+     "mana_left": 4,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 4,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "SW_441",
+      "ICC_213",
+      "GIL_817",
+      "LEG_CS3_028",
+      "ICC_235",
+      "JAIL_443"
+     ],
+     "costs": [
+      1,
+      1,
+      4,
+      4,
+      2,
+      7,
+      6
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 21,
+     "secrets": 1
+    }
+   },
+   "block": "PLAY",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "choice",
+   "choice": "GENERAL",
+   "pick": [
+    "JAIL_446"
+   ],
+   "source": null,
+   "target": null,
+   "position": null,
+   "branch": null,
+   "legal": null,
+   "turn": 8,
+   "draws": [],
+   "state": {
+    "turn": 8,
+    "p1": {
+     "mana": 4,
+     "mana_left": 4,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 4,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 8,
+       "health": 10,
+       "pos": 5,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "SW_441",
+      "ICC_213",
+      "GIL_817",
+      "LEG_CS3_028",
+      "ICC_235",
+      "JAIL_443"
+     ],
+     "costs": [
+      1,
+      1,
+      4,
+      4,
+      2,
+      7,
+      6
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 21,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "HAND",
+    "kind": "SPELL",
+    "pos": 2,
+    "card": "SW_441"
+   },
+   "target": null,
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "CATA_308"
+    ],
+    [
+     "SPELL",
+     "SW_441"
+    ],
+    [
+     "SPELL",
+     "SW_441"
+    ],
+    [
+     "MINION",
+     "BE_856"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 8,
+   "draws": [
+    [
+     2,
+     "SCH_302"
+    ]
+   ],
+   "state": {
+    "turn": 8,
+    "p1": {
+     "mana": 4,
+     "mana_left": 4,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 4,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 8,
+       "health": 10,
+       "pos": 5,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "SW_441",
+      "ICC_213",
+      "GIL_817",
+      "LEG_CS3_028",
+      "ICC_235",
+      "JAIL_443",
+      "JAIL_446"
+     ],
+     "costs": [
+      1,
+      1,
+      4,
+      4,
+      2,
+      7,
+      6,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 21,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "MINION",
+    "pos": 3,
+    "card": "BE_856"
+   },
+   "target": {
+    "player": 1,
+    "zone": "PLAY",
+    "kind": "HERO",
+    "pos": 0,
+    "card": "HERO_07cf"
+   },
+   "position": null,
+   "legal": [
+    [
+     "MINION",
+     "BE_856"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 8,
+   "draws": [],
+   "state": {
+    "turn": 8,
+    "p1": {
+     "mana": 4,
+     "mana_left": 4,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 4,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 8,
+       "health": 10,
+       "pos": 5,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "ICC_213",
+      "GIL_817",
+      "LEG_CS3_028",
+      "ICC_235",
+      "JAIL_443",
+      "JAIL_446",
+      "SCH_302"
+     ],
+     "costs": [
+      1,
+      4,
+      4,
+      2,
+      7,
+      6,
+      4,
+      3
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 21,
+     "secrets": 1
+    }
+   },
+   "block": "ATTACK",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "end_turn",
+   "source": null,
+   "legal": [],
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "turn": 8,
+   "draws": [
+    [
+     1,
+     null
+    ]
+   ],
+   "state": {
+    "turn": 8,
+    "p1": {
+     "mana": 4,
+     "mana_left": 4,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 26,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 4,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 8,
+       "health": 10,
+       "pos": 5,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "ICC_213",
+      "GIL_817",
+      "LEG_CS3_028",
+      "ICC_235",
+      "JAIL_443",
+      "JAIL_446",
+      "SCH_302"
+     ],
+     "costs": [
+      1,
+      4,
+      4,
+      2,
+      7,
+      6,
+      4,
+      3
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 21,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 1,
+   "kind": "end_turn",
+   "source": null,
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 9,
+   "draws": [
+    [
+     2,
+     "SCH_259"
+    ]
+   ],
+   "state": {
+    "turn": 9,
+    "p1": {
+     "mana": 5,
+     "mana_left": 5,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 26,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 4,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 8,
+       "health": 10,
+       "pos": 5,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "ICC_213",
+      "GIL_817",
+      "LEG_CS3_028",
+      "ICC_235",
+      "JAIL_443",
+      "JAIL_446",
+      "SCH_302"
+     ],
+     "costs": [
+      1,
+      4,
+      4,
+      2,
+      7,
+      6,
+      4,
+      3
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 21,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "MINION",
+    "pos": 5,
+    "card": "BE_856"
+   },
+   "target": {
+    "player": 1,
+    "zone": "PLAY",
+    "kind": "HERO",
+    "pos": 0,
+    "card": "HERO_07cf"
+   },
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "CATA_308"
+    ],
+    [
+     "MINION",
+     "GIL_817"
+    ],
+    [
+     "SPELL",
+     "LEG_CS3_028"
+    ],
+    [
+     "MINION",
+     "JAIL_446"
+    ],
+    [
+     "SPELL",
+     "SCH_302"
+    ],
+    [
+     "WEAPON",
+     "SCH_259"
+    ],
+    [
+     "HERO_POWER",
+     "CS1h_001_H1"
+    ],
+    [
+     "MINION",
+     "BE_856"
+    ],
+    [
+     "MINION",
+     "BE_856"
+    ],
+    [
+     "MINION",
+     "BE_856"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 10,
+   "draws": [],
+   "state": {
+    "turn": 10,
+    "p1": {
+     "mana": 5,
+     "mana_left": 5,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 26,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 5,
+     "mana_left": 5,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 8,
+       "health": 10,
+       "pos": 5,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "ICC_213",
+      "GIL_817",
+      "LEG_CS3_028",
+      "ICC_235",
+      "JAIL_443",
+      "JAIL_446",
+      "SCH_302",
+      "SCH_259"
+     ],
+     "costs": [
+      1,
+      4,
+      4,
+      2,
+      7,
+      6,
+      4,
+      3,
+      1
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 20,
+     "secrets": 1
+    }
+   },
+   "block": "ATTACK",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "MINION",
+    "pos": 4,
+    "card": "BE_856"
+   },
+   "target": {
+    "player": 1,
+    "zone": "PLAY",
+    "kind": "HERO",
+    "pos": 0,
+    "card": "HERO_07cf"
+   },
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "CATA_308"
+    ],
+    [
+     "MINION",
+     "GIL_817"
+    ],
+    [
+     "SPELL",
+     "LEG_CS3_028"
+    ],
+    [
+     "MINION",
+     "JAIL_446"
+    ],
+    [
+     "SPELL",
+     "SCH_302"
+    ],
+    [
+     "WEAPON",
+     "SCH_259"
+    ],
+    [
+     "HERO_POWER",
+     "CS1h_001_H1"
+    ],
+    [
+     "MINION",
+     "BE_856"
+    ],
+    [
+     "MINION",
+     "BE_856"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 10,
+   "draws": [],
+   "state": {
+    "turn": 10,
+    "p1": {
+     "mana": 5,
+     "mana_left": 5,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 18,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 5,
+     "mana_left": 5,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 8,
+       "health": 10,
+       "pos": 5,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "ICC_213",
+      "GIL_817",
+      "LEG_CS3_028",
+      "ICC_235",
+      "JAIL_443",
+      "JAIL_446",
+      "SCH_302",
+      "SCH_259"
+     ],
+     "costs": [
+      1,
+      4,
+      4,
+      2,
+      7,
+      6,
+      4,
+      3,
+      1
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 20,
+     "secrets": 1
+    }
+   },
+   "block": "ATTACK",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "MINION",
+    "pos": 3,
+    "card": "BE_856"
+   },
+   "target": {
+    "player": 1,
+    "zone": "PLAY",
+    "kind": "HERO",
+    "pos": 0,
+    "card": "HERO_07cf"
+   },
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "CATA_308"
+    ],
+    [
+     "MINION",
+     "GIL_817"
+    ],
+    [
+     "SPELL",
+     "LEG_CS3_028"
+    ],
+    [
+     "MINION",
+     "JAIL_446"
+    ],
+    [
+     "SPELL",
+     "SCH_302"
+    ],
+    [
+     "WEAPON",
+     "SCH_259"
+    ],
+    [
+     "HERO_POWER",
+     "CS1h_001_H1"
+    ],
+    [
+     "MINION",
+     "BE_856"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 10,
+   "draws": [],
+   "state": {
+    "turn": 10,
+    "p1": {
+     "mana": 5,
+     "mana_left": 5,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 12,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 5,
+     "mana_left": 5,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 8,
+       "health": 10,
+       "pos": 5,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "ICC_213",
+      "GIL_817",
+      "LEG_CS3_028",
+      "ICC_235",
+      "JAIL_443",
+      "JAIL_446",
+      "SCH_302",
+      "SCH_259"
+     ],
+     "costs": [
+      1,
+      4,
+      4,
+      2,
+      7,
+      6,
+      4,
+      3,
+      1
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 20,
+     "secrets": 1
+    }
+   },
+   "block": "ATTACK",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "HAND",
+    "kind": "WEAPON",
+    "pos": 9,
+    "card": "SCH_259"
+   },
+   "target": null,
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "CATA_308"
+    ],
+    [
+     "MINION",
+     "GIL_817"
+    ],
+    [
+     "SPELL",
+     "LEG_CS3_028"
+    ],
+    [
+     "MINION",
+     "JAIL_446"
+    ],
+    [
+     "SPELL",
+     "SCH_302"
+    ],
+    [
+     "WEAPON",
+     "SCH_259"
+    ],
+    [
+     "HERO_POWER",
+     "CS1h_001_H1"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 10,
+   "draws": [],
+   "state": {
+    "turn": 10,
+    "p1": {
+     "mana": 5,
+     "mana_left": 5,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 8,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 5,
+     "mana_left": 5,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 8,
+       "health": 10,
+       "pos": 5,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "ICC_213",
+      "GIL_817",
+      "LEG_CS3_028",
+      "ICC_235",
+      "JAIL_443",
+      "JAIL_446",
+      "SCH_302",
+      "SCH_259"
+     ],
+     "costs": [
+      1,
+      4,
+      4,
+      2,
+      7,
+      6,
+      4,
+      3,
+      1
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 20,
+     "secrets": 1
+    }
+   },
+   "block": "PLAY",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "HAND",
+    "kind": "SPELL",
+    "pos": 4,
+    "card": "LEG_CS3_028"
+   },
+   "target": null,
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "CATA_308"
+    ],
+    [
+     "MINION",
+     "GIL_817"
+    ],
+    [
+     "SPELL",
+     "LEG_CS3_028"
+    ],
+    [
+     "MINION",
+     "JAIL_446"
+    ],
+    [
+     "SPELL",
+     "SCH_302"
+    ],
+    [
+     "HERO_POWER",
+     "CS1h_001_H1"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 10,
+   "draws": [],
+   "state": {
+    "turn": 10,
+    "p1": {
+     "mana": 5,
+     "mana_left": 5,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 8,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 5,
+     "mana_left": 4,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 8,
+       "health": 10,
+       "pos": 5,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "ICC_213",
+      "GIL_817",
+      "LEG_CS3_028",
+      "ICC_235",
+      "JAIL_443",
+      "JAIL_446",
+      "SCH_302"
+     ],
+     "costs": [
+      1,
+      4,
+      4,
+      2,
+      7,
+      6,
+      4,
+      3
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": {
+      "card": "SCH_259",
+      "atk": 0,
+      "durability": 0
+     },
+     "deck": 20,
+     "secrets": 1
+    }
+   },
+   "block": "PLAY",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "choice",
+   "choice": "GENERAL",
+   "pick": [
+    "CAP_805"
+   ],
+   "source": null,
+   "target": null,
+   "position": null,
+   "branch": null,
+   "legal": null,
+   "turn": 10,
+   "draws": [
+    [
+     2,
+     "CAP_805",
+     "deck"
+    ]
+   ],
+   "state": {
+    "turn": 10,
+    "p1": {
+     "mana": 5,
+     "mana_left": 5,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 8,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 5,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 8,
+       "health": 10,
+       "pos": 5,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "ICC_213",
+      "GIL_817",
+      "ICC_235",
+      "JAIL_443",
+      "JAIL_446",
+      "SCH_302"
+     ],
+     "costs": [
+      1,
+      4,
+      4,
+      7,
+      6,
+      4,
+      3
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": {
+      "card": "SCH_259",
+      "atk": 0,
+      "durability": 0
+     },
+     "deck": 20,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "end_turn",
+   "source": null,
+   "legal": [
+    [
+     "SPELL",
+     "CATA_308"
+    ],
+    [
+     "HERO_POWER",
+     "CS1h_001_H1"
+    ]
+   ],
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "turn": 10,
+   "draws": [
+    [
+     1,
+     null
+    ]
+   ],
+   "state": {
+    "turn": 10,
+    "p1": {
+     "mana": 5,
+     "mana_left": 5,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 8,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 5,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 8,
+       "health": 10,
+       "pos": 5,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "ICC_213",
+      "GIL_817",
+      "ICC_235",
+      "JAIL_443",
+      "JAIL_446",
+      "SCH_302",
+      "CAP_805"
+     ],
+     "costs": [
+      1,
+      4,
+      4,
+      7,
+      6,
+      4,
+      3,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": {
+      "card": "SCH_259",
+      "atk": 0,
+      "durability": 0
+     },
+     "deck": 19,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 1,
+   "kind": "end_turn",
+   "source": null,
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 11,
+   "draws": [],
+   "state": {
+    "turn": 11,
+    "p1": {
+     "mana": 6,
+     "mana_left": 6,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 8,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 21,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 5,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 8,
+       "health": 10,
+       "pos": 5,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "ICC_213",
+      "GIL_817",
+      "ICC_235",
+      "JAIL_443",
+      "JAIL_446",
+      "SCH_302",
+      "CAP_805"
+     ],
+     "costs": [
+      1,
+      4,
+      4,
+      7,
+      6,
+      4,
+      3,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": {
+      "card": "SCH_259",
+      "atk": 0,
+      "durability": 0
+     },
+     "deck": 19,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "choice",
+   "choice": "GENERAL",
+   "pick": [
+    "SCH_259t"
+   ],
+   "source": null,
+   "target": null,
+   "position": null,
+   "branch": null,
+   "legal": null,
+   "turn": 12,
+   "draws": [
+    [
+     2,
+     "BE_013"
+    ]
+   ],
+   "state": {
+    "turn": 12,
+    "p1": {
+     "mana": 6,
+     "mana_left": 6,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 8,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 21,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 6,
+     "mana_left": 6,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 8,
+       "health": 10,
+       "pos": 5,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "ICC_213",
+      "GIL_817",
+      "ICC_235",
+      "JAIL_443",
+      "JAIL_446",
+      "SCH_302",
+      "CAP_805"
+     ],
+     "costs": [
+      1,
+      4,
+      4,
+      7,
+      6,
+      4,
+      3,
+      4
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": {
+      "card": "SCH_259",
+      "atk": 0,
+      "durability": 0
+     },
+     "deck": 19,
+     "secrets": 1
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "option",
+   "source": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "MINION",
+    "pos": 5,
+    "card": "BE_856"
+   },
+   "target": {
+    "player": 1,
+    "zone": "PLAY",
+    "kind": "HERO",
+    "pos": 0,
+    "card": "HERO_07cf"
+   },
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "CATA_308"
+    ],
+    [
+     "MINION",
+     "GIL_817"
+    ],
+    [
+     "MINION",
+     "JAIL_443"
+    ],
+    [
+     "MINION",
+     "JAIL_446"
+    ],
+    [
+     "SPELL",
+     "SCH_302"
+    ],
+    [
+     "SPELL",
+     "CAP_805"
+    ],
+    [
+     "HERO_POWER",
+     "CS1h_001_H1"
+    ],
+    [
+     "MINION",
+     "BE_856"
+    ],
+    [
+     "MINION",
+     "BE_856"
+    ],
+    [
+     "MINION",
+     "BE_856"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 12,
+   "draws": [],
+   "state": {
+    "turn": 12,
+    "p1": {
+     "mana": 6,
+     "mana_left": 6,
+     "hero": {
+      "card": "HERO_07cf",
+      "atk": 0,
+      "health": 8,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_07cfhp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 21,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 6,
+     "mana_left": 6,
+     "hero": {
+      "card": "HERO_09a",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 5,
+       "health": 5,
+       "pos": 1,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "TTN_429",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 2,
+       "taunt": false,
+       "shield": true,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 4,
+       "health": 6,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 6,
+       "health": 8,
+       "pos": 4,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_856",
+       "kind": "MINION",
+       "atk": 8,
+       "health": 10,
+       "pos": 5,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "CATA_308",
+      "ICC_213",
+      "GIL_817",
+      "ICC_235",
+      "JAIL_443",
+      "JAIL_446",
+      "SCH_302",
+      "CAP_805",
+      "BE_013"
+     ],
+     "costs": [
+      1,
+      4,
+      4,
+      7,
+      6,
+      4,
+      3,
+      4,
+      10
+     ],
+     "power": {
+      "card": "CS1h_001_H1",
+      "used": false
+     },
+     "weapon": {
+      "card": "SCH_259",
+      "atk": 0,
+      "durability": -1
+     },
+     "deck": 18,
+     "secrets": 1
+    }
+   },
+   "block": "ATTACK",
+   "deck_out": null,
+   "deck_bottom": null
+  }
+ ],
+ "final": {
+  "turn": 12,
+  "p1": {
+   "mana": 6,
+   "mana_left": 6,
+   "hero": {
+    "card": "HERO_07cf",
+    "atk": 0,
+    "health": 0,
+    "armor": 0,
+    "frozen": false,
+    "immune": false
+   },
+   "board": [],
+   "hand": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "costs": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "power": {
+    "card": "HERO_07cfhp",
+    "used": false
+   },
+   "weapon": null,
+   "deck": 21,
+   "secrets": 0
+  },
+  "p2": {
+   "mana": 6,
+   "mana_left": 6,
+   "hero": {
+    "card": "HERO_09a",
+    "atk": 0,
+    "health": 30,
+    "armor": 0,
+    "frozen": false,
+    "immune": false
+   },
+   "board": [
+    {
+     "card": "TTN_429",
+     "kind": "MINION",
+     "atk": 5,
+     "health": 5,
+     "pos": 1,
+     "taunt": false,
+     "shield": true,
+     "stealth": false,
+     "frozen": false,
+     "silenced": false,
+     "immune": false,
+     "exhausted": false,
+     "reborn": false,
+     "windfury": false
+    },
+    {
+     "card": "TTN_429",
+     "kind": "MINION",
+     "atk": 1,
+     "health": 1,
+     "pos": 2,
+     "taunt": false,
+     "shield": true,
+     "stealth": false,
+     "frozen": false,
+     "silenced": false,
+     "immune": false,
+     "exhausted": false,
+     "reborn": false,
+     "windfury": false
+    },
+    {
+     "card": "BE_856",
+     "kind": "MINION",
+     "atk": 4,
+     "health": 6,
+     "pos": 3,
+     "taunt": true,
+     "shield": false,
+     "stealth": false,
+     "frozen": false,
+     "silenced": false,
+     "immune": false,
+     "exhausted": false,
+     "reborn": false,
+     "windfury": false
+    },
+    {
+     "card": "BE_856",
+     "kind": "MINION",
+     "atk": 6,
+     "health": 8,
+     "pos": 4,
+     "taunt": true,
+     "shield": false,
+     "stealth": false,
+     "frozen": false,
+     "silenced": false,
+     "immune": false,
+     "exhausted": false,
+     "reborn": false,
+     "windfury": false
+    },
+    {
+     "card": "BE_856",
+     "kind": "MINION",
+     "atk": 8,
+     "health": 10,
+     "pos": 5,
+     "taunt": true,
+     "shield": false,
+     "stealth": false,
+     "frozen": false,
+     "silenced": false,
+     "immune": false,
+     "exhausted": true,
+     "reborn": false,
+     "windfury": false
+    }
+   ],
+   "hand": [
+    "CATA_308",
+    "ICC_213",
+    "GIL_817",
+    "ICC_235",
+    "JAIL_443",
+    "JAIL_446",
+    "SCH_302",
+    "CAP_805",
+    "BE_013"
+   ],
+   "costs": [
+    1,
+    4,
+    4,
+    7,
+    6,
+    4,
+    3,
+    4,
+    10
+   ],
+   "power": {
+    "card": "CS1h_001_H1",
+    "used": false
+   },
+   "weapon": {
+    "card": "SCH_259",
+    "atk": 0,
+    "durability": -1
+   },
+   "deck": 18,
+   "secrets": 1
+  }
+ },
+ "result": {
+  "winner": 2
+ },
+ "skipped_lines": 15,
+ "block_types": {
+  "TRIGGER": 138,
+  "PLAY": 11,
+  "POWER": 11,
+  "DECK_ACTION": 1,
+  "ATTACK": 5,
+  "DEATHS": 1
+ }
+}

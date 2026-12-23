@@ -1,0 +1,140 @@
+{
+ "format": "solostone-replay/1",
+ "source": {
+  "session": "2026_12_18_20_40_04",
+  "game": 1,
+  "start": "20:41:22.700",
+  "gametype": "GT_CASUAL",
+  "format": "FT_WILD"
+ },
+ "first_player": 2,
+ "local_player": 2,
+ "players": {
+  "1": {
+   "hero": "HERO_11",
+   "power": "HERO_11bp",
+   "local": false
+  },
+  "2": {
+   "hero": "HERO_09a",
+   "power": "CS1h_001_H1",
+   "local": true
+  }
+ },
+ "mulligan": {
+  "1": {
+   "opening": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "keep": [
+    null,
+    null,
+    null,
+    null
+   ],
+   "draws": []
+  },
+  "2": {
+   "opening": [
+    "SW_433",
+    "SCH_259",
+    "ICC_235"
+   ],
+   "keep": [
+    "SW_433",
+    "SCH_259"
+   ],
+   "draws": [
+    [
+     2,
+     "SW_441"
+    ],
+    [
+     2,
+     "CATA_308"
+    ]
+   ]
+  }
+ },
+ "steps": [],
+ "final": {
+  "turn": 1,
+  "p1": {
+   "mana": 0,
+   "mana_left": 0,
+   "hero": {
+    "card": "HERO_11",
+    "atk": 0,
+    "health": 30,
+    "armor": 0,
+    "frozen": false,
+    "immune": false
+   },
+   "board": [],
+   "hand": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "costs": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "power": {
+    "card": "HERO_11bp",
+    "used": false
+   },
+   "weapon": null,
+   "deck": 26,
+   "secrets": 0
+  },
+  "p2": {
+   "mana": 1,
+   "mana_left": 1,
+   "hero": {
+    "card": "HERO_09a",
+    "atk": 0,
+    "health": 30,
+    "armor": 0,
+    "frozen": false,
+    "immune": false
+   },
+   "board": [],
+   "hand": [
+    "SW_433",
+    "SCH_259",
+    "SW_441",
+    "CATA_308"
+   ],
+   "costs": [
+    1,
+    1,
+    1,
+    5
+   ],
+   "power": {
+    "card": "CS1h_001_H1",
+    "used": false
+   },
+   "weapon": null,
+   "deck": 26,
+   "secrets": 0
+  }
+ },
+ "result": {
+  "winner": 1
+ },
+ "skipped_lines": 0,
+ "block_types": {
+  "TRIGGER": 13
+ }
+}
