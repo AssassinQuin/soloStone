@@ -7,6 +7,7 @@
 """
 import re
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -79,3 +80,42 @@ class SamplingTopologyTests(unittest.TestCase):
         for seat_name, games in per_name.items():
             share = games / total
             assert share <= 0.25, f"{seat_name} 的座位份额 {share:.1%} 超过 25%——配对轮换失效"
+
+
+@unittest.skipUnless(LOOP_READY, "loop/ 不在")
+class SnapshotPinTests(unittest.TestCase):
+    """ab.sh 的钉快照线：pin 在/不在两种情形的干跑（DRY_RUN=1 只打印，不碰容器）。SNAPSHOT_PIN
+    把 pin 指到测试自己的文件，不碰宿主的 snapshot.pin。"""
+
+    def _dry_run(self, pin_path: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [str(GITBASH), "-c", f"SNAPSHOT_PIN='{pin_path}' DRY_RUN=1 bash private/train-run/loop/ab.sh --round 5"],
+            cwd=str(ROOT), timeout=300, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+
+    def test_pin_missing_skips_snapshot_pairing(self):
+        """pin 文件整个不在：打印缺失警告并跳过，快照的 3 发种子不出现在发车计划里。"""
+        proc = self._dry_run("/nonexistent/snapshot.pin")
+        assert proc.returncode == 0, f"干跑失败 rc={proc.returncode}：{proc.stderr[-400:]}"
+        assert "快照 pin 缺失" in proc.stdout, proc.stdout[:400]
+        assert "47001" not in proc.stdout, "pin 缺失时快照种子不该出现在干跑输出"
+
+    def test_pin_target_missing_skips_snapshot_pairing(self):
+        """pin 文件在、指向的模型文件不在：打印指向缺失的警告并跳过。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            pin = Path(tmp) / "snapshot.pin"
+            pin.write_text("/nonexistent/snapshot.onnx\n", encoding="utf-8")
+            proc = self._dry_run(str(pin))
+        assert proc.returncode == 0, f"干跑失败 rc={proc.returncode}：{proc.stderr[-400:]}"
+        assert "快照 pin 指向的文件不在" in proc.stdout, proc.stdout[:400]
+        assert "47001" not in proc.stdout
+
+    def test_pin_present_prints_shards_or_dedup(self):
+        """pin 指到在库文件：要么报 3 片种子 47001/48001/49001，要么报快照=基线的去重跳过。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            pin = Path(tmp) / "snapshot.pin"
+            pin.write_text("private/train-run/loop/lib.sh\n", encoding="utf-8")   # 任意在库文件即可解析
+            proc = self._dry_run(str(pin))
+        assert proc.returncode == 0, f"干跑失败 rc={proc.returncode}：{proc.stderr[-400:]}"
+        assert "快照 pin 缺失" not in proc.stdout
+        assert "47001/48001/49001" in proc.stdout or "跳过重复对位" in proc.stdout, proc.stdout[:400]
