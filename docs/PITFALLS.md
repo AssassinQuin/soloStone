@@ -363,6 +363,13 @@ these kinds.
 
 - A card you cannot finish is reported by count with the reason and the missing IDs. An approximation is a `// 近似：`
 
+- **重演体读出牌历史找「上一个/第一个战吼」必须锚定本卡条目**：沙德沃克（GIL_820）按 PlayHistory 全表重演战吼、
+  重演体（`LeagueBattlecry.Replay`）造的新实体不在历史里——金刚鹦鹉（DED_509）的「上一个战吼」被重演时找到的
+  正是沙德沃克的出牌条目，重演沙德沃克又重演金刚鹦鹉，无限递归栈溢出（round-5 采样两个任务 exit=134 撞死）。
+  *Rule:* 用「本卡最近一次真实出牌条目」做锚点、只重演锚点之前的条目（出牌条目在战吼结算前写入，原始施放锚本尊
+  条目行为不变；重演锚最近真实出牌 = 快照语义）。新写重演类卡先问：我的重演会不会把重演链的触发者选回来。
+  *Check:* `league-shaman` 的 BrilliantMacaw（金刚鹦鹉 → 沙德沃克，断言重演链终止且只抽锚点前的牌）。
+
 ## Proofs
 
 - **A card with no assertion of its own.** In batch 04 SCH_713 was wired correctly, but the proof mentioned it only in
@@ -1260,6 +1267,12 @@ these kinds.
   creates files, purge the tree volume: `docker run --rm -v solostone-work:/cache solostone-dev rm -rf
   /cache/tree-<hash>` (hash = sha1 of the checkout path, first 8). *Check:* an error naming a `.cs` that does
   not exist in `git status`.
+
+- **全量 proof 闸不要在 GPU 注入的常驻里裸跑**：`resident.sh exec` 继承常驻的 `SOLOSTONE_GPU=1/ORT_DEVICE=cuda`
+  环境会漏进 proof——neural-policy 的 route parity 闸（1e-5 容差）被 CUDA 浮点打破，报 4.7e-4 的伪红
+  （2026-12-23 round-5 采样窗口实测；「proof 路径恒 CPU」的设计前提是 proof 不在 GPU 常驻里跑）。
+  *Rule:* 在 GPU 常驻里跑 proof 先 `unset SOLOSTONE_GPU SOLOSTONE_ORT_DEVICE`，或走 `--fast`/lane 路径。
+  *Check:* proof 日志里出现 `CUDA execution provider enabled` 就是环境漏了，先清 env 再判红。
 
 ## Match logs
 

@@ -238,7 +238,8 @@ internal static class LeagueShamanProof
             "Snowfall Guardian itself is not frozen");
     }
 
-    // 艳丽的金刚鹦鹉（DED_509）：战吼重复上一个战吼（工程师学徒的抽牌）。
+    // 艳丽的金刚鹦鹉（DED_509）：战吼重复上一个战吼（工程师学徒的抽牌）；
+    // 被沙德沃克（GIL_820）重演时按快照语义只重复它当年重复的战吼，重演链必须终止。
     private static void BrilliantMacaw()
     {
         var game = NewGame();
@@ -250,6 +251,30 @@ internal static class LeagueShamanProof
         Play(player, "DED_509");
         Check(CountIn(player, "CS2_120") == 1 && player.DeckZone.Count == 0,
             "Brilliant Macaw repeated the last battlecry and drew the second card");
+
+        var game2 = NewGame();
+        var player2 = game2.Player1;
+        SetHand(game2, player2, "EX1_015", "DED_509", "GIL_820", "CS2_168");
+        DeckOfOnlyTopDown(player2, "CS2_168", "CS2_120", "CS2_179", "CS2_182");
+        Play(player2, "EX1_015");
+        Play(player2, "DED_509");
+        Play(player2, "GIL_820");
+        Check(player2.DeckZone.Count == 0 && CountIn(player2, "CS2_179") == 1 && CountIn(player2, "CS2_182") == 1,
+            "Shudderwock replaying the Macaw repeats only the battlecry played before the Macaw (no recursion)");
+
+        // 沙德沃克在金刚鹦鹉之前出场：金刚鹦鹉合法重演沙德沃克，沙德沃克重扫历史又选中金刚鹦鹉——
+        // 重演链靠 LeagueBattlecry 的深度保险丝终止（不得栈溢出，也不得把牌库抽穿进疲劳）。
+        var game3 = NewGame();
+        var player3 = game3.Player1;
+        SetHand(game3, player3, "EX1_015", "GIL_820", "DED_509", "CS2_168");
+        DeckOfOnlyTopDown(player3, "CS2_168", "CS2_120", "CS2_179", "CS2_182", "CS2_186", "CS2_033",
+            "CS2_168", "CS2_120", "CS2_179", "CS2_182", "CS2_186", "CS2_033");
+        Play(player3, "EX1_015");
+        Play(player3, "GIL_820");
+        Play(player3, "DED_509");
+        Check(player3.Hero.Health == 30, "no fatigue damage after the fused replay chain");
+        Check(player3.DeckZone.Count >= 3,
+            "replay chain terminated with bounded draws (12-card deck; the fused chain draws at most 8)");
     }
 
     // 伯尔纳·锤喙（SW_115）：每打出一个战吼随从，重演本回合的第一个战吼。
