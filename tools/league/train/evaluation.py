@@ -312,7 +312,9 @@ def _belief(probability, s: S.Samples, t: Targets, idx, stage, archetypes) -> di
     原型。锁定：首选概率不低于 0.9 的决定里对的占多少、这样的决定占多少。"""
     has = t.has_belief[idx]
     if not has.any():
-        return {}
+        # 没有带信念标签的决定（真实对局转出的样本没有候选原型段）是合法的空表：all 置 None，打印器把 None 行跳过；
+        # 回 {} 会撞上打印器的硬取键（2026-12-23 round-5 owner 评估踩过 KeyError）。
+        return {"all": None, "by stage": {}, "by archetype": {}}
     probability = np.asarray(probability, dtype=np.float64)
     candidates = t.candidate[idx]
     shares = np.asarray(s.arch_shares, dtype=np.float64) if len(s.arch_shares) else np.ones(max(len(s.arch_names), 1))

@@ -2014,6 +2014,32 @@ class Evaluation(LeagueCase):
         self.assertEqual(list(T.acceptance(table)), ["v2"])
         # 打印要留出那一节的记录（evaluate 命令添上）：命令行的测试里看它印出来的表。
 
+    def test_owner_like_samples_without_candidate_rows_get_an_empty_belief_table(self):
+        """真实对局转出的样本没有候选原型段：belief 是合法的空表，evaluate 与打印都不断（round-5 owner 评估踩过 KeyError）。"""
+        s = synthetic(240, games=12)
+        fixed = np.arange(S.CANDIDATE_START, S.CANDIDATE_START + 8)
+        s.deck[np.minimum(s.start[:, None] + fixed[None, :], s.rows - 1)] = -1   # 摘掉候选段：没有任何行带着对方原型
+        self.assertFalse(T.targets(s, routes_for(s)).has_belief.any())
+        kinds, routes = s.row_kinds(), routes_for(s)
+        t = T.targets(s, routes)
+        hold_game = T.holdout_mask(s.seed, 6, 3)
+        idx = T.usable(s)[hold_game[s.game[T.usable(s)]]]
+        base = T.FixedWinRate(s, np.nonzero(~hold_game)[0])(s, idx)
+        torch.manual_seed(12)
+        with small_rows():
+            table = T.evaluate_models(s, kinds, idx, t, base, T.damage_controls(s, kinds, idx),
+                                      [{"label": "v2", "head_set": "v2", "model": small_model("v2")}], CPU, routes, {})
+        self.assertEqual(table["belief"]["v2"], {"all": None, "by stage": {}, "by archetype": {}})
+        table["held out"] = {"seeds": 6, "records": 6, "decisions": int(len(idx)), "train seeds": 6, "train records": 6}
+        table["split"] = {"mod": 6, "below": 3, "from checkpoints": False}
+        table["dropped"] = {"over 512 actions": 0, "over 171 rows": 0}
+        table["acceptance"] = T.acceptance(table)
+        table["samples"] = "owner-like"
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            E.print_evaluation(table)
+        self.assertIn("belief (信念) v2", out.getvalue())
+
 
 @unittest.skipIf(torch is None, MISSING)
 class CommandLine(LeagueCase):
