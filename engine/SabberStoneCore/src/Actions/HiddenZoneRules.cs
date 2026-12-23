@@ -79,8 +79,12 @@ namespace SabberStoneCore.Actions
 	/// 3 被效果亮给两边看的牌，亮的时候带着位置的，位置标记一起设。</summary>
 	public static class HiddenZoneRules
 	{
-		/// <summary>Install 的换装期间置位：OnTransformed 看到它就跳过——世界装填不换来路、不重判标记。</summary>
+		/// <summary>Install 的换装期间置位：OnTransformed 看到它就跳过——世界装填不换来路、不重判标记。
+		/// 读点还有 Generic.ChangeEntity 的手牌进手钩子（Roll/Split/进度会改定义与槽账，装填期间不跑）。</summary>
 		private static bool _installing;
+
+		/// <summary>Install 的换装是否正在进行：机制侧的进手钩子看到它就退。</summary>
+		internal static bool Installing => _installing;
 
 		/// <summary>对方知道这张是哪张了（持久标记，跟着实体走到它被变形为止）。</summary>
 		public static void SetKnownToOpponent(IPlayable card, bool value = true)

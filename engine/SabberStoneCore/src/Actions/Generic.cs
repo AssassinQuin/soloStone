@@ -715,6 +715,9 @@ namespace SabberStoneCore.Actions
 					entity._explicitCost = pp._explicitCost;
 					entity._costManager = pp._costManager;
                     entity._costOverlay = pp._costOverlay;
+					// 跨类型换装走新实体，而 OrderOfPlay 不在显式拷贝清单里——牌库实体可带非零 OOP（进过场再回牌库），
+					// 新构造是 0，Install 的按实体号对账校验当场炸。跟身份走的字段一起带走。
+					entity.OrderOfPlay = pp.OrderOfPlay;
 					entity.RebaseTransformedCost(newCard.Cost);
 					p = entity;
 				}
@@ -753,7 +756,8 @@ namespace SabberStoneCore.Actions
 				if (hand != null)
 				{
                     // Held transforms initialize after rebinding retained actors; ordinary changes initialize here.
-                    if (!resetHeldState && p.Power?.HandEntryTask != null)
+                    // Install 的换装期间不跑（Roll 会把槽上的定义换成随机变体，装填校验对不上样本）。
+                    if (!resetHeldState && !HiddenZoneRules.Installing && p.Power?.HandEntryTask != null)
                     {
                         p[GameTag.TAG_SCRIPT_DATA_NUM_1] = newCard[GameTag.TAG_SCRIPT_DATA_NUM_1];
                         p[GameTag.TAG_SCRIPT_DATA_NUM_2] = newCard[GameTag.TAG_SCRIPT_DATA_NUM_2];
@@ -829,10 +833,15 @@ namespace SabberStoneCore.Actions
 
                 if (hand != null)
                 {
-                    if (p.Card.HandProgress != null) HandProgressRules.OnHandEntry(p, p[HandProgressRules.Residence] == 0);
-                    if (p.Card.Shatter != null) { p[ShatterRules.Residence]++; ShatterRules.AfterHandEntry(p); }
-                    ShatterRules.StabilizeHand(c);
-                    QuestRules.CombineHeldRewards(hand.Controller);
+                    // Install 的换装期间整块不跑：进度/分裂/合并奖励都会改定义与手牌槽账（拆卡还会插半卡后移整手），
+                    // 装填校验对不上样本；真实对局的 ChangeEntity 不受影响。
+                    if (!HiddenZoneRules.Installing)
+                    {
+                        if (p.Card.HandProgress != null) HandProgressRules.OnHandEntry(p, p[HandProgressRules.Residence] == 0);
+                        if (p.Card.Shatter != null) { p[ShatterRules.Residence]++; ShatterRules.AfterHandEntry(p); }
+                        ShatterRules.StabilizeHand(c);
+                        QuestRules.CombineHeldRewards(hand.Controller);
+                    }
                 }
                 if (dormantCopy != null) LifecycleRules.CopyState(dormantCopy, p);
                 else LifecycleRules.AdmitRecruit(p);

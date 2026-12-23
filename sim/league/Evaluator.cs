@@ -137,12 +137,34 @@ public sealed class OnnxEvaluator : IEvaluator
         return classes;
     }
 
+    /// <summary>SOLOSTONE_ORT_FP16=1 时把旁挂 fp16 模型换上来（路径尾 .onnx 换成 .fp16.onnx，ort_pack.py 转出、
+    /// 由调用方命名）；文件不存在就回退 fp32 并打一行。旗标未设时路径原样返回，装载行为逐位照旧——这里只换文件名，
+    /// 会话选项、提供者选择和推理逻辑都不动。</summary>
+    private static readonly HashSet<string> Fp16Reported = new();   // 同一模型的回退/启用说明只打一次（Session 会被反复调）
+
+    private static string ResolveFp16(string path)
+    {
+        if (!string.Equals(Environment.GetEnvironmentVariable("SOLOSTONE_ORT_FP16"), "1", StringComparison.OrdinalIgnoreCase)) return path;
+        if (!path.EndsWith(".onnx", StringComparison.Ordinal)) return path;
+        string sidecar = path[..^5] + ".fp16.onnx";
+        if (!File.Exists(sidecar))
+        {
+            if (Fp16Reported.Add(path))
+                Console.WriteLine($"ort: SOLOSTONE_ORT_FP16=1 but no sidecar {Path.GetFileName(sidecar)}; using fp32 {Path.GetFileName(path)}");
+            return path;
+        }
+        if (Fp16Reported.Add(sidecar))
+            Console.WriteLine($"ort: fp16 sidecar {Path.GetFileName(sidecar)} in use (SOLOSTONE_ORT_FP16=1)");
+        return sidecar;
+    }
+
     /// <summary>一个模型文件一个会话，整个进程共用：装载时核对词表和画像长度（见类的说明），对不上的会话 Dispose
-    /// 不进缓存。会话本身按路径缓存，锁内建。</summary>
+    /// 不进缓存。会话本身按路径缓存（SOLOSTONE_ORT_FP16=1 时键是 ResolveFp16 解析出的旁挂路径），锁内建。</summary>
     public static InferenceSession Session(string path)
     {
         lock (Sessions)
         {
+            path = ResolveFp16(path);   // 在缓存查找之前解析：命中旁挂会话与回退说明都只走一遍
             if (Sessions.TryGetValue(path, out InferenceSession session)) return session;
             var options = new SessionOptions { GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL, IntraOpNumThreads = 1, InterOpNumThreads = 1 };
             // SOLOSTONE_ORT_DEVICE=cuda：先挂 CUDA 提供者再落回 CPU（负责人 2026-12-18 的 GPU 路线；批 32 起划算）。

@@ -64,10 +64,18 @@ need_running() {
 }
 
 status() {
-  local state
+  local state holder
   state=$(docker ps -a --filter "name=^${NAME}$" --format '{{.Status}}')
   echo "resident: $NAME: ${state:-not created}"
-  echo "resident: lock holder: $(cat "$LOCK/pid" 2>/dev/null || echo free)"
+  # 只读不收是坑（2026-12-24：死进程的锁挂在 .git 里，每次 status 都报着它，等锁的自愈却只在抢锁时触发）——
+  # 持锁进程已不在（容器持有者不在跑）就把锁报成作废并当场收走。
+  holder=$(cat "$LOCK/pid" 2>/dev/null || echo free)
+  if [[ $holder == container:* ]]; then
+    if [[ -z $(docker ps -q -f "name=^${holder#container:}$") ]]; then rm -f "$LOCK/pid"; rmdir "$LOCK" 2>/dev/null; holder=free; fi
+  elif [[ $holder != free ]] && ! kill -0 "$holder" 2>/dev/null; then
+    rm -f "$LOCK/pid"; rmdir "$LOCK" 2>/dev/null; holder=free
+  fi
+  echo "resident: lock holder: $holder"
 }
 
 stop() {

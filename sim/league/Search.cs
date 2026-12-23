@@ -369,8 +369,21 @@ public sealed class Search
                 try
                 {
                     // 抽世界读的是真局面（根方三区不动），装的是副本；随机流从 simIndex 派生，和副本对局那条分开。
+                    // 抽和装分两个 try：抽世界的故障（除零那族）不冒名 install，逐族计数才准。
                     slot.Sample = WorldSampler.Sample(_game, realThem, _rootBelief, _theirTrueList,
                         (ulong)unchecked(_seedBase * WorldSeedC + simIndex * WorldSeedD));
+                }
+                catch (Exception ex)
+                {
+                    _installFailures++;
+                    Fault(slot, "world sample", ex);
+                    slot.Voided = true;
+                    slots.Add(slot);
+                    _worldTicks += Stopwatch.GetTimestamp() - worldStart;
+                    continue;
+                }
+                try
+                {
                     // 装世界前后的观察核对只在本次搜索第一个装成功的槽上做：根只在第一次下行时展开一次，
                     // null 检查也只在那里被调用；其余 63/64 个槽省掉这份整局编码（Task 4 Step 2）。
                     if (_obsCheckPending)
@@ -995,10 +1008,23 @@ public sealed class Search
         string[] frames = (ex.StackTrace ?? "").Split('\n');
         string top = string.Join(" | ", frames.Take(3).Select(f => f.Trim()));
         string line = $"sim {slot.SimIndex} {where}: {ex.GetType().Name}: {ex.Message} @ {top}";
-        string kind = $"{where}: {ex.GetType().Name} @ {(frames.Length == 0 ? "-" : frames[0].Trim())}";
+        // kind 里带消息签名（数字参数之前的那截，如 "Install: secret slot holds"）：同型不同参数的故障按型
+        // 分开计数——只按帧键会把 Install 全族折叠成首见原因（2026-12-24 采样诊断：104 个任务记成一种 kind）。
+        string kind = $"{where}: {ex.GetType().Name} @ {Signature(ex.Message)} @ {(frames.Length == 0 ? "-" : frames[0].Trim())}";
         _faults[kind] = _faults.TryGetValue(kind, out var seen) ? (seen.Count + 1, seen.First) : (1, line);
         if (_faultLog.Count < 8) _faultLog.Add(line);
     }
+
+    /// <summary>异常消息的稳定头部：截到第一个数字前（槽号、张数、卡 ID 都会变，头部不会）。</summary>
+    private static string Signature(string message)
+    {
+        if (string.IsNullOrEmpty(message)) return "-";
+        int cut = message.IndexOfAny(Digits);
+        string head = (cut < 0 ? message : message.Substring(0, cut)).TrimEnd();
+        return head.Length > 60 ? head.Substring(0, 60) : head;
+    }
+
+    private static readonly char[] Digits = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' };
 
     /// <summary>搜索树节点。只存统计与动作描述，不存 Game 引用（Game 在模拟时临时克隆）。
     /// Task 是创建它那个世界的原型动作；ActorId 是做这个动作的玩家（这步做完轮到它再想下一步）；

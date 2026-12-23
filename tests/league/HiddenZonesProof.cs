@@ -94,6 +94,7 @@ internal static class HiddenZonesProof
         SilentReorderIsSilent();
         TransformVsInstallProvenance();
         CostModificationFollowsTheSlot();
+        InstallSkipsHandEntryHooksAndCarriesOrderOfPlay();
         Console.WriteLine("PASS league hidden zones: the two persistent marks and the provenance live in Game-level"
             + " HiddenInfo keyed by entity id and all of them survive CloneForSimulation and a snapshot round-trip;"
             + " the three marking rules are pinned (a minion returned from the board to the hand is identity-marked,"
@@ -105,6 +106,9 @@ internal static class HiddenZonesProof
             + " an effect transform re-stamps the provenance through OnTransformed while Install's relabel keeps it;"
             + " a relabelled hand card takes over the slot's cost modification (removeEnchantments: false)"
             + " and a relabelled deck card drops it (true);"
+            + " the hand-entry hooks (the Osk roll, the Schism split, hand progress) run on a real change"
+            + " but are skipped during an install (no definition drift, no hand-size change),"
+            + " and a cross-type deck relabel goes through a fresh entity that carries the old entity's OrderOfPlay;"
             + " and Install throws before it touches anything on a sample with wrong slot counts,"
             + " a non-permutation order, a moved position mark, a redrawn marked or residual slot,"
             + " or a cross-type secret slot");
@@ -539,5 +543,55 @@ internal static class HiddenZonesProof
             $"the relabelled hand card takes over the slot's cost modification (cost {cloneThem.HandZone[0].Cost}, expected 0)");
         Check(cloneThem.DeckZone[deckIndex].Cost == 2,
             $"the relabelled deck card drops the slot's cost modification (cost {cloneThem.DeckZone[deckIndex].Cost}, expected 2)");
+    }
+
+    // 装填期的进手钩子豁免与 OOP 保留（2026-12-24 采样故障族修复）：换装经过 Generic.ChangeEntity 的手牌尾部，
+    // 泰坦考据学家欧斯克的 Roll、教派分歧的分裂、手牌进度在真实对局里照跑，在 Install 里整块跳过——否则
+    // 换上的定义当场被 Roll 改走、分裂插卡错位槽账，装填校验必炸。牌库换装的跨类型路径造新实体，
+    // OrderOfPlay 是新构造的 0——牌库实体可带非零 OOP（进过场再回牌库），新实体要跟身份带走。
+    private static void InstallSkipsHandEntryHooksAndCarriesOrderOfPlay()
+    {
+        // 闸门不空转：真实对局里一张手牌被效果变成教派分歧，进手钩子按新定义触发（母卡退役、半卡进手）。
+        Game game = LeagueCardsProof.NewGame(true, Copies("CS2_168", 30), Copies("CS2_168", 30));
+        Controller them = game.Player2;
+        LeagueCardsProof.SetHand(game, them, "CS2_168", "CS2_168");
+        int countBefore = them.HandZone.Count;
+        Generic.ChangeEntity(them, them.HandZone[0], Cards.FromId("CATA_306"), removeEnchantments: false);
+        Check(them.HandZone.Count != countBefore
+                || them.HandZone.Any(c => c.Card.Id.StartsWith("CATA_306t")),
+            "outside an install the hand-entry hooks still fire (a change into the Schism splits in the hand)");
+
+        // Install 的换装整块跳过：换走的欧斯克（旧实体的 Roll 不跑）、换来的教派分歧（新定义的分裂不跑）。
+        game = LeagueCardsProof.NewGame(true, Copies("CS2_168", 30), Copies("CS2_168", 30));
+        them = game.Player2;
+        LeagueCardsProof.SetHand(game, them, "TLC_452", "CS2_168", "CS2_168");
+        Game world = game.CloneForSimulation(60606);
+        Controller cloneThem = world.Player2;
+        var sample = Blank(cloneThem);
+        sample.HandSlots[0] = Cards.FromId("CS2_029");   // 欧斯克 → 法术：旧实体的 HandEntryTask 不跑
+        sample.HandSlots[1] = Cards.FromId("CATA_306");  // 法术位换到教派分歧：新定义的分裂不跑（不插半卡）
+        HiddenZoneRules.Install(world, cloneThem, sample);
+        Check(cloneThem.HandZone.Count == 3,
+            "the install leaves the hand size alone (no roll, no split)");
+        Check(cloneThem.HandZone[0].Card.Id == "CS2_029",
+            "the slot that held the Osk holds the sampled card (the roll did not re-relabel it)");
+        Check(cloneThem.HandZone[1].Card.Id == "CATA_306",
+            "the slot sampled to the Schism holds it un-split (no half-card inserted)");
+        Check(cloneThem.HandZone[2].Card.Id == "CS2_168", "the untouched hand slot keeps the true card");
+
+        // 牌库跨类型换装走新实体：OrderOfPlay 跟身份走（新构造是 0，装填的按实体号对账会当场炸）。
+        game = LeagueCardsProof.NewGame(true, Copies("CS2_168", 30), Copies("CS2_168", 30));
+        them = game.Player2;
+        world = game.CloneForSimulation(60607);
+        cloneThem = world.Player2;
+        IPlayable deckMinion = cloneThem.DeckZone[0];
+        deckMinion.OrderOfPlay = 37;    // 「进过场再回牌库」留下的非零 OOP，直接钉在实体上（不变量是跟身份走）
+        var deckSample = Blank(cloneThem);
+        deckSample.DeckSlots[0] = Cards.FromId("CS2_029");   // 随从→法术：走新实体路径
+        HiddenZoneRules.Install(world, cloneThem, deckSample);
+        Check(cloneThem.DeckZone.Any(c => c.Id == deckMinion.Id && c.Card.Id == "CS2_029"),
+            "the cross-type deck relabel succeeds");
+        Check(cloneThem.DeckZone.First(c => c.Id == deckMinion.Id).OrderOfPlay == 37,
+            "the fresh entity carries the deck card's OrderOfPlay (37, not the fresh 0)");
     }
 }
