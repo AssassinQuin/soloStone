@@ -114,6 +114,30 @@ namespace SabberStoneCore.Actions
 		public static Provenance ProvenanceOf(IPlayable card)
 			=> card?.Game == null ? default : card.Game.HiddenInfo.ProvenanceOf(card.Id);
 
+		/// <summary>
+		/// 暗区槽换得动定义的卡牌类型（<see cref="Install"/> 的排除清单，唯一来源）。英雄牌、附魔、技能这些
+		/// ChangeEntity 换不了定义，也不该被发进槽。读点共三处，都走这里、不要抄第二份：
+		/// <see cref="CheckSlotType"/>（槽上装的每张牌）、模拟器 WorldSampler 的池过滤（牌表池和来路真实池）、
+		/// 以及 WorldSampler 的 Classify（换不动定义的实体判残差、留真牌，别把槽顶成作废的世界）。
+		/// </summary>
+		public static bool DefinitionSwappable(Card card) => card != null && (
+			card.Type == CardType.MINION || card.Type == CardType.SPELL
+			|| card.Type == CardType.WEAPON || card.Type == CardType.LOCATION);
+
+		/// <summary>
+		/// Install 的奥秘槽账：普通奥秘数组，按 <c>secret[i]</c> 的次序。SecretZone 的枚举器在普通奥秘之外
+		/// 还给出任务、任务线和图腾/讯令（公开牌，SecretZoneEnumerator），那些不在装填的槽账里——Install 只核
+		/// <c>secret.Count</c>、只换 <c>secret[i]</c>，SecretZone.ChangeEntity 也只支持普通槽。模拟器的
+		/// WorldSampler 从这里取奥秘槽，和装填端同一份账，任务在场时两边才对得上；任务这些牌天生不进槽，
+		/// 世界不表达它们，Install 也不碰它们。
+		/// </summary>
+		public static IReadOnlyList<Spell> InstallableSecretSlots(SecretZone zone)
+		{
+			var slots = new List<Spell>(zone.Count);
+			for (int i = 0; i < zone.Count; i++) slots.Add(zone[i]);
+			return slots;
+		}
+
 		/// <summary>Generic.ChangeEntity 在定义换掉之后调（布在 ChangeEntity 的那一处回调）。
 		/// 来路按新定义换成 Fixed（变形写死的；随机变形的布点随后换成对应的池），身份和位置标记按 R1 重判：
 		/// 变形后是哪张由来路重新定，所以先清掉，效果自己重新设。Install 自己的换装先置 _installing，
@@ -367,11 +391,9 @@ namespace SabberStoneCore.Actions
 			for (int i = 0; i < slots.Length; i++)
 			{
 				Card card = slots[i];
-				if (card == null) continue;
-				if (card.Type != CardType.MINION && card.Type != CardType.SPELL
-					&& card.Type != CardType.WEAPON && card.Type != CardType.LOCATION)
-					throw new InvalidOperationException(
-						$"Install: {name} slot {i} holds a {card.Type} card ({card.Id}); the world deals playable cards only.");
+				if (card == null || DefinitionSwappable(card)) continue;
+				throw new InvalidOperationException(
+					$"Install: {name} slot {i} holds a {card.Type} card ({card.Id}); the world deals playable cards only.");
 			}
 		}
 

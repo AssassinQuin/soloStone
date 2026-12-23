@@ -24,6 +24,9 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 只在第 2 套版本牌表里的牌被公开打出后第 1 套权重 0；世界 1 展开对手「打出 X」、世界 2 里 X 在别的槽，
 // 下行按卡牌 ID 认出来、执行后「攻击」经路径映射对上；theirTrueList = null 时不抽世界（第 3 步行为逐字节不变）。
 // 抽世界的场景都用 belief 桩（不起 ONNX，快）；其余 ONNX 场景用 tiny-evaluator fixture。
+// 世界安装故障的金丝雀：无来路的衍生手牌 token（教派分歧的裂片）判残差留真牌、奥秘区的任务在
+// 装填槽账之外（InstallableSecretSlots 与装填端同源）、装不进槽的类型（英雄牌——
+// HiddenZoneRules.DefinitionSwappable）不进任何槽、来路重抽的池过同一份清单。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class SearchProof
 {
@@ -59,6 +62,9 @@ internal static class SearchProof
         HiddenSwapsDoNotMoveTheWorlds(boarlock, list);
         ResidualSlotsKeepTrueCards(list);
         IdentityMarkedHandKeepsCardMovesSlot(list);
+        DerivedHandTokensStayResidual(boarlock, list);
+        QuestSitsOutsideTheInstallAccount(boarlock, list);
+        UnswappableTypesAreNeverDealt(boarlock, list);
         BeliefDistributionPinsTheArchetypes(boarlock, list);
         KeepShortCountsShortVersions(boarlock, list);
         PublicCardExcludesVersions(boarlock, list);
@@ -78,6 +84,11 @@ internal static class SearchProof
             + " residual slots keep their true cards, identity- and position-marked cards are not redrawn,"
             + " the belief head is the archetype distribution (the pinned exact count holds), a short version list counts as keep-short,"
             + " a public card excludes the version lists that lack it, and a played card is matched across worlds by card id and path map;"
+            + " the world-install canaries hold: a derived hand token with no provenance (a Schism split) is recorded R"
+            + " and keeps its true definition through the install, an opponent's quest sits outside the install account"
+            + " (SecretSlots covers the plain-secret array and every world installs cleanly), and a card of a type the"
+            + " install cannot relabel (a hero card in the candidate union) is never dealt, and never redrawn from a"
+            + " provenance pool, into a slot;"
             + " without a true list nothing is sampled (the step-3 behaviour)");
     }
 
@@ -386,6 +397,163 @@ internal static class SearchProof
         foreach (WorldRecord record in search.WorldLog)
             Check(!record.ResidualEntityIds.Contains(marked.Id) && !record.ResidualEntityIds.Contains(positioned.Id),
                 "the marked cards stay out of every world's residual list");
+    }
+
+    // —— 世界安装故障的金丝雀（三类）——
+    // 这三个场景各钉住一类曾经靠故障重试兜底的安装失败：无来路的衍生手牌 token、
+    // 奥秘区的任务不在装填槽账里、装不进槽的类型被发进槽。
+
+    /// <summary>无来路的衍生手牌 token：教派分歧（CATA_306）进手裂成两半，两半由 ShatterRules 的
+    /// NewHandCard 造出来，不带任何来路标记。钉住它们的去处：残差（记录类别 R）、采样器不发牌、
+    /// Install 装完之后两半还是真牌、每个世界都装得上且残差清单带着实体号。</summary>
+    private static void DerivedHandTokensStayResidual(DeckList boarlock, IReadOnlyList<string> list)
+    {
+        (Game game, Controller actor, List<PlayerTask> legal) = RealDecision(boarlock, 11);
+        Controller them = actor.PlayerId == 1 ? game.Player2 : game.Player1;
+        // 裂片落在手的两个边缘（Split 的注释：左右的边缘让它们不挨着）；手里留一张别的牌隔开，
+        // 空手会让两半相邻、StabilizeHand 当场又把它们合回去。
+        LeagueCardsProof.SetHand(game, them, "CS2_168", "CATA_306");
+        List<IPlayable> halves = them.HandZone.Where(c => c.Card.Id is "CATA_306t1" or "CATA_306t2").ToList();
+        Check(halves.Count == 2, $"the schism split into two hand tokens ({halves.Count})");
+        Check(halves.All(h => HiddenZoneRules.ProvenanceOf(h).IsOpening && !HiddenZoneRules.KnownToOpponent(h)),
+            "the split halves carry no provenance and no mark (the derived hand token class)");
+
+        WorldSample sample = WorldSampler.Sample(game, them, UniformBelief(actor), list, 17UL);
+        foreach (IPlayable half in halves)
+        {
+            int slot = SlotOf(them, half);
+            Check(sample.ResidualEntityIds.Contains(half.Id),
+                $"the derived hand token {half.Card.Id} is recorded R (residual)");
+            Check(sample.HandSlots[slot] == null,
+                $"the sampler puts no card into the derived token's slot ({half.Card.Id})");
+        }
+
+        Game world = game.CloneForSimulation(31);
+        Controller cloneThem = world.Player1.PlayerId == them.PlayerId ? world.Player1 : world.Player2;
+        HiddenZoneRules.Install(world, cloneThem, sample);   // 不抛：衍生 token 的槽没有发牌
+        foreach (IPlayable half in halves)
+            Check(world.IdEntityDic[half.Id].Card.AssetId == half.Card.AssetId,
+                $"the derived token {half.Card.Id} keeps its true definition in the installed world");
+
+        legal = Runner.Legal(game);
+        var search = new Search(game, actor, legal, new BeliefStub(UniformBelief(actor)), 17, 8, list);
+        while (!search.Done) search.Step();
+        Check(search.Completed == 8 && search.Voided == 0 && search.InstallFailures == 0,
+            $"every world installed cleanly with the derived tokens in hand ({search.VoidBreakdown};"
+            + $" faults: {string.Join(" | ", search.FaultLog)})");
+        Check(search.ResidualKept >= 8, $"every world kept the derived tokens as residual ({search.ResidualKept})");
+        foreach (WorldRecord record in search.WorldLog)
+            foreach (IPlayable half in halves)
+                Check(record.ResidualEntityIds.Contains(half.Id),
+                    $"the derived token {half.Card.Id} is in every world's residual list");
+    }
+
+    /// <summary>奥秘区的账目：对手的任务（一决胜负 SW_039，现代任务位）不在装填的奥秘槽账里，普通奥秘
+    /// 是唯一的槽。装填端只核 secret.Count、只换 secret[i]，采样器要是按 SecretZone 的枚举器记槽
+    /// （任务也数一张），两边一比就是「SecretSlots holds N slots against M secrets」、整个世界作废。
+    /// 槽账走引擎的 InstallableSecretSlots（普通奥秘数组），任务留在真身、装填不碰它，每个世界都装得上。</summary>
+    private static void QuestSitsOutsideTheInstallAccount(DeckList boarlock, IReadOnlyList<string> list)
+    {
+        (Game game, Controller actor, List<PlayerTask> legal) = RealDecision(boarlock, 11);
+        Controller them = actor.PlayerId == 1 ? game.Player2 : game.Player1;
+        Check(Runner.Act(game, EndTurnTask.Any(actor)), "the actor ends the turn");
+        LeagueCardsProof.SetHand(game, them, "SW_039", "DMF_236");
+        MechanicProof.Mana(them, 10);
+        PlayFor(game, them, "SW_039");
+        PlayFor(game, them, "DMF_236");
+        Spell quest = them.SecretZone.ModernQuests.FirstOrDefault(q => q.Card.Id == "SW_039");
+        Check(quest != null, "the quest sits in the modern-quest slot");
+        Check(them.SecretZone.Count == 1, "the plain secret is the only installable secret slot");
+        Check(Runner.Act(game, EndTurnTask.Any(them)), "they end the turn");
+        MechanicProof.Mana(actor, 10);
+        legal = Runner.Legal(game);
+
+        Check(HiddenZoneRules.InstallableSecretSlots(them.SecretZone).Count == them.SecretZone.Count,
+            "the engine's install account is the plain-secret array");
+        WorldSample sample = WorldSampler.Sample(game, them, UniformBelief(actor), list, 23UL);
+        Check(sample.SecretSlots.Length == them.SecretZone.Count,
+            $"SecretSlots covers exactly the install account ({sample.SecretSlots.Length} against {them.SecretZone.Count})");
+        Game world = game.CloneForSimulation(23);
+        Controller cloneThem = world.Player1.PlayerId == them.PlayerId ? world.Player1 : world.Player2;
+        HiddenZoneRules.Install(world, cloneThem, sample);   // 不抛：任务在场时槽账不再错位
+        Spell installedQuest = world.IdEntityDic[quest.Id] as Spell;
+        Check(installedQuest != null && installedQuest.Card.Id == "SW_039"
+            && installedQuest.Zone == cloneThem.SecretZone,
+            "the quest keeps its true card and its slot (install never touches it)");
+
+        var search = new Search(game, actor, legal, new BeliefStub(UniformBelief(actor)), 23, 8, list);
+        while (!search.Done) search.Step();
+        Check(search.Completed == 8 && search.Voided == 0 && search.InstallFailures == 0,
+            $"every world installs cleanly while a quest sits in the secret zone ({search.VoidBreakdown};"
+            + $" faults: {string.Join(" | ", search.FaultLog)})");
+    }
+
+    /// <summary>装不进槽的类型：排除清单本身（英雄牌换不动定义、随从和法术换得动），以及两个行为面——
+    /// 候选并集里的英雄牌（刀锋女王 SC_004，无标记、开局来路）判残差、留真牌；来路重抽的真实池
+    /// （FromHand 池里有英雄牌时）也过同一份清单，抽出来的每张都装得进槽，世界逐种子装得上。</summary>
+    private static void UnswappableTypesAreNeverDealt(DeckList boarlock, IReadOnlyList<string> list)
+    {
+        Check(!HiddenZoneRules.DefinitionSwappable(Cards.FromId("SC_004")),
+            "the install exclusion list refuses a hero card (SC_004)");
+        Check(HiddenZoneRules.DefinitionSwappable(Cards.FromId("CS2_168"))
+            && HiddenZoneRules.DefinitionSwappable(Cards.FromId("DMF_236")),
+            "minions and spells stay installable");
+
+        (Game game, Controller actor, List<PlayerTask> legal) = RealDecision(boarlock, 11);
+        Controller them = actor.PlayerId == 1 ? game.Player2 : game.Player1;
+        LeagueCardsProof.SetHand(game, them, "SC_004", "CS2_168", "CS2_029");
+        IPlayable hero = them.HandZone.First(c => c.Card.Type == CardType.HERO);
+        Check(them.HandZone.Count >= 3, "the scenario's hand holds the hero and two more cards");
+        WorldSample sample = WorldSampler.Sample(game, them, UniformBelief(actor), list, 41UL);
+        int heroSlot = SlotOf(them, hero);
+        Check(sample.HandSlots[heroSlot] == null, "the hero card's slot is not dealt");
+        Check(sample.ResidualEntityIds.Contains(hero.Id), "the hero card is recorded R (residual)");
+        Game world = game.CloneForSimulation(41);
+        Controller cloneThem = world.Player1.PlayerId == them.PlayerId ? world.Player1 : world.Player2;
+        HiddenZoneRules.Install(world, cloneThem, sample);
+        Check(world.IdEntityDic[hero.Id].Card.Type == CardType.HERO,
+            "the hero card keeps its true definition in the installed world");
+
+        // 来路重抽的池：给一张普通手牌记 FromHand 来路（池 = 手里的牌，里面有英雄牌），每个种子的
+        // 每个槽都不许装换不动的牌，且逐种子装得上；至少有一个种子真的发出了重抽（检查不空转）。
+        IPlayable provenanceCard = them.HandZone.First(c => c.Card.Type != CardType.HERO);
+        HiddenZoneRules.SetProvenance(provenanceCard, new Provenance(ProvenanceKind.FromHand));
+        int provenanceSlot = SlotOf(them, provenanceCard);
+        int dealtSeeds = 0;
+        for (ulong seed = 0; seed < 64; seed++)
+        {
+            WorldSample redraw = WorldSampler.Sample(game, them, UniformBelief(actor), list, seed);
+            for (int i = 0; i < redraw.HandSlots.Length; i++)
+            {
+                Card card = redraw.HandSlots[i];
+                Check(card == null || HiddenZoneRules.DefinitionSwappable(card),
+                    $"seed {seed}: hand slot {i} would install {(card == null ? "null" : card.Type + " " + card.Id)} the install cannot relabel");
+            }
+            if (redraw.HandSlots[provenanceSlot] != null) dealtSeeds++;
+            Game w = game.CloneForSimulation((long)seed + 1);
+            Controller wThem = w.Player1.PlayerId == them.PlayerId ? w.Player1 : w.Player2;
+            HiddenZoneRules.Install(w, wThem, redraw);   // 每个种子都装得上
+        }
+        Check(dealtSeeds > 0, $"the FromHand redraw actually dealt into its slot in {dealtSeeds} of 64 seeds");
+    }
+
+    /// <summary>替非当前玩家打一张无目标牌（换牌阶段之外的 proof 布置用）：法力顶满、按来源找合法打出。</summary>
+    private static void PlayFor(Game game, Controller player, string id)
+    {
+        player.BaseMana = 10; player.UsedMana = 0; player.TemporaryMana = 0;
+        IPlayable source = player.HandZone.First(c => c.Card.Id == id);
+        PlayerTask task = player.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD
+            && t.Source?.Id == source.Id);
+        Check(task != null, "legal play missing: " + id);
+        Check(game.Process(task), "legal play rejected: " + id);
+    }
+
+    /// <summary>一张手牌的槽位下标（采样器的槽号就是区里的次序）。</summary>
+    private static int SlotOf(Controller them, IPlayable card)
+    {
+        for (int i = 0; i < them.HandZone.Count; i++)
+            if (ReferenceEquals(them.HandZone[i], card)) return i;
+        return -1;
     }
 
     /// <summary>信念头就是抽原型的分布：belief 桩给 [0.1, 0.9]（野猪术是候选行 0，高低地战士是候选行 1——

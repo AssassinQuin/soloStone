@@ -707,6 +707,10 @@ these kinds.
   `MechanicProof.InHand` (Single) throw — use `HandZone.First`; scenario mana should cover the pool (`Mana(player, 10)`),
   the assert is playability not the cost. Checks: `card-GDB_321`, `card-SCH_147`, `card-MAW_028`, `card-MIS_101`,
   `card-DRG_315`, `card-WON_066`, `card-DED_522`, `card-LEG_CS3_033`, `card-SC_004`.
+- **Check 的失败消息是急切求值的**：`Check(cond, $"… {card.Type} …")` 的插值串每次调用都格式化——断言
+  「槽为 null 是正确结果」时，消息里的 `{card.Type}` 拿 null 解引用，正当路径反手炸 NRE
+  （2026-12-23 league-search 的新金丝雀红一轮）。*Rule:* 消息里引用可空对象先三元兜底
+  (`card == null ? "null" : card.Type + …`)，或把消息挪进失败分支。*Check:* NRE 栈指向 Check 行本身。
 
 ## Simulation
 
@@ -1668,6 +1672,10 @@ under `private/replay-store` is local and never committed.
 - **老式任务退场不许走 `SecretZone.Remove`。** 没有 QuestDefinition 行的任务（手工任务）只住在 `SecretZone.Quest` 槽、不进 LimitedZone 基础数组；`Remove(quest)` 按旧 ZonePosition 压实数组找不到就 `entities[_count]` 下标 -1 抛越界（2026-12-20，腐化水源 ULD_291）。*Rule:* 照 `QuestProgressTask` 的官方收尾——置 REVEALED、`Quest = null`、任务实体进墓地。现代任务线（登记过 QuestDefinition）住在 `SecretZone.ModernQuests`，proof 读槽别读错（SW_031 首稿红在错槽上）。
 
 - **批量扫日志只许扫统一根。** `private/` 下历史逐局 trace 攒了 4.9 万个文件（boarlock-run/exact-run/train-run 的 `*-trace`，2026-12-20 清掉），`find /src/private -name '*.log'` 一遍要分钟级——console 尾随循环第一版扫全树，9 秒窗口全耗在种子上、一行没出。*Rule:* 统一日志根是 `private/logs/`（logging.conf/logsetup.py 唯一定义），任何扫描、尾随、清理只对着这个根；新的长跑日志也只写进这个根。
+
+- **采样器的奥秘槽账必须走装填端的那一份。** `SecretZone` 的枚举器在普通奥秘数组之外还给出任务、任务线和图腾/讯令（`SecretZoneEnumerator`），而 `HiddenZoneRules.Install` 只核 `secret.Count`、只换 `secret[i]`（`SecretZone.ChangeEntity` 只支持普通槽）——WorldSampler 曾按枚举器记槽，对手挂着任务时两边一比就是「SecretSlots holds N slots against M secrets」，每个世界都被拒。*Rule:* 采样器的奥秘槽从 `HiddenZoneRules.InstallableSecretSlots` 取（普通奥秘数组，与 `secret[i]` 同序）；任务天生不进槽、世界不表达它。Check: `league-search` 的 QuestSitsOutsideTheInstallAccount。
+
+- **「换不进暗区槽的类型」一张清单三处读，不要抄第二份。** Install 的 `CheckSlotType`（槽上只收 MINION/SPELL/WEAPON/LOCATION）、WorldSampler 的牌表池过滤与 Classify（英雄牌这类实体判残差留真牌）、来路真实池的过滤（`PickRealPool`）都读 `HiddenZoneRules.DefinitionSwappable`。牌表池把英雄牌滤掉了、FromHand 这类真实池还会把英雄牌发进槽——`CheckSlotType` 当场把世界作废（日志里被发进手牌槽的 SC_004 就是这条路）。Check: `league-search` 的 UnswappableTypesAreNeverDealt。
 
 ## The MCP tools that save tokens here
 

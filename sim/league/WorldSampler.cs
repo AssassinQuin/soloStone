@@ -43,7 +43,12 @@ public static class WorldSampler
                 : new HashSet<string>(StringComparer.Ordinal);
 
         // ---- 三个暗区逐实体分类（设计第 6 节的 K 身份标记 / T 有来路 / R 残差 / U 发牌）----
-        List<IPlayable> secretEntities = ZoneEntities(them.SecretZone);
+        // 奥秘区的槽账走 Install 自己的那一份（HiddenZoneRules.InstallableSecretSlots，普通奥秘数组）：
+        // SecretZone 的枚举器在普通奥秘之外还给出任务、任务线和图腾/讯令，按枚举器记槽会把槽账顶错
+        // ——装填端只核 secret.Count、只换 secret[i]，任务在场时两边一比就作废整个世界。
+        var secretEntities = new List<IPlayable>();
+        foreach (Spell secret in HiddenZoneRules.InstallableSecretSlots(them.SecretZone))
+            secretEntities.Add(secret);
         List<IPlayable> handEntities = ZoneEntities(them.HandZone);
         List<IPlayable> deckEntities = ZoneEntities(them.DeckZone);
         ZoneSlots secretSlots = Classify(secretEntities, candidateUnion);
@@ -130,9 +135,9 @@ public static class WorldSampler
                 int copies = row.Count - publicCounts.GetValueOrDefault(row.Id);
                 if (copies <= 0) continue;
                 Card card = LoadCard(row.Id);
-                // 装载不了的卡去掉（设计第 2 节）；装不进暗区槽的类型也去掉——英雄牌、附魔这些 ChangeEntity
-                // 换不了定义（Install 的 CheckSlotType 是同一张清单），留在池里只会把槽顶成作废。
-                if (card == null || card.Type is not (CardType.MINION or CardType.SPELL or CardType.WEAPON or CardType.LOCATION))
+                // 装载不了的卡去掉（设计第 2 节）；装不进暗区槽的类型也去掉（HiddenZoneRules.DefinitionSwappable，
+                // 和 Install 的 CheckSlotType 同一份清单）——英雄牌、附魔这些换不了定义，留在池里只会把槽顶成作废。
+                if (card == null || !HiddenZoneRules.DefinitionSwappable(card))
                     continue;
                 for (int i = 0; i < copies; i++) pool.Add(card);
             }
@@ -200,6 +205,9 @@ public static class WorldSampler
             handOrder = Enumerable.Range(0, handEntities.Count).ToArray();
             foreach (IPlayable e in handSlots.KnownIdentity)
             {
+                // 自由槽用尽（整手被偷这类，每张都带着标记）就停：剩下的身份牌留原槽。
+                // 已做的换位仍是排列；不拦的话 rng.Next(0) 除零、整个世界作废。
+                if (free.Count == 0) break;
                 int at = handEntities.IndexOf(e);
                 int take = free[rng.Next(free.Count)];
                 free.Remove(take);
@@ -246,7 +254,7 @@ public static class WorldSampler
         public readonly List<IPlayable> KnownIdentity = new();
         /// <summary>带来路、身份标记不在的：从真实池重抽（设计第 4 节），不占牌表的池。</summary>
         public readonly List<IPlayable> Provenance = new();
-        /// <summary>没有来路、真牌不在候选牌表并集里的：残差，留真牌（负责人定）。</summary>
+        /// <summary>没有来路、真牌不在候选牌表并集里、或定义换不动（Install 的排除清单）的：残差，留真牌（负责人定）。</summary>
         public readonly List<IPlayable> Residual = new();
         /// <summary>没有来路、真牌在候选牌表并集里的：从版本牌表的池发。</summary>
         public readonly List<IPlayable> Deal = new();
@@ -256,8 +264,9 @@ public static class WorldSampler
 
     /// <summary>
     /// 三个暗区逐实体分类（设计第 6 节）：位置标记在的原槽留真牌，只有身份标记的走重排；来路不是开局的走重抽；
-    /// 剩下没有来路的，真牌不在候选牌表并集里的是残差、在里面的进发牌。真牌只在这里为残差那一判读一次
-    /// （设计第 8 节的边界），别处不读。
+    /// 剩下没有来路的，定义换不动（英雄牌这类——HiddenZoneRules.DefinitionSwappable 的排除清单，换不动的槽
+    /// 发出去只会被 Install 拒掉）或真牌不在候选牌表并集里的，是残差、留真牌；其余进发牌。真牌只在这里为
+    /// 残差那一判读一次（设计第 8 节的边界），别处不读；类型的读取只为装填契约服务，不进世界、不进信念。
     /// </summary>
     private static ZoneSlots Classify(List<IPlayable> entities, HashSet<string> candidateUnion)
     {
@@ -270,7 +279,8 @@ public static class WorldSampler
         if (HiddenZoneRules.PositionKnownToOpponent(entity)) slots.KnownPosition.Add(entity);
             else if (HiddenZoneRules.KnownToOpponent(entity)) slots.KnownIdentity.Add(entity);
             else if (!HiddenZoneRules.ProvenanceOf(entity).IsOpening) slots.Provenance.Add(entity);
-            else if (!candidateUnion.Contains(entity.Card.Id)) slots.Residual.Add(entity);
+            else if (!HiddenZoneRules.DefinitionSwappable(entity.Card)
+                || !candidateUnion.Contains(entity.Card.Id)) slots.Residual.Add(entity);
             else slots.Deal.Add(entity);
         }
         return slots;
@@ -301,12 +311,15 @@ public static class WorldSampler
         return redrawn;
     }
 
-    /// <summary>真实池里均匀抽一张；奥秘区只收奥秘；池空给 null（调用方退回留真牌）。</summary>
+    /// <summary>真实池里均匀抽一张；奥秘区只收奥秘；换不动定义的类型（HiddenZoneRules.DefinitionSwappable，
+    /// Install 的排除清单——FromHand 这类池里会躺着英雄牌，发进槽只会把世界顶成作废）不在人选里；
+    /// 池空给 null（调用方退回留真牌）。</summary>
     private static Card PickRealPool(IReadOnlyList<Card> realPool, bool secretsOnly, SplitMix64 rng)
     {
         List<Card> picks = realPool == null || realPool.Count == 0
             ? null
-            : secretsOnly ? realPool.Where(card => card.IsSecret).ToList() : realPool.ToList();
+            : realPool.Where(card => HiddenZoneRules.DefinitionSwappable(card)
+                && (!secretsOnly || card.IsSecret)).ToList();
         return picks == null || picks.Count == 0 ? null : picks[rng.Next(picks.Count)];
     }
 
