@@ -102,8 +102,9 @@ def parse_gauge(text):
             "arch": int(arch.group(1)), "arch_total": int(arch.group(2))}
 
 
-def _run(command, label=None):
-    out = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+def _run(command, label=None, env_override=None):
+    env = os.environ | (env_override or {})
+    out = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     if label and any("container.sh" in part for part in command):
         RUN_LOGS.mkdir(parents=True, exist_ok=True)
         (RUN_LOGS / (label.replace(" ", "-") + ".log")).write_text(out.stdout + out.stderr, encoding="utf-8")
@@ -124,8 +125,8 @@ def main(argv=None):
     print("lines\t" + "; ".join(f"{name} {n}" for name, n in got["lines"].items()))
 
     if not args.no_container:
-        def step(label, command, parse):
-            out = _run(command, label)
+        def step(label, command, parse, env_override=None):
+            out = _run(command, label, env_override)
             try:
                 got[label] = parse(out.stdout + out.stderr)
                 print(f"{label}\t{got[label]}")
@@ -141,7 +142,9 @@ def main(argv=None):
         else:
             bad.append("carddb stale: " + (stale.stdout + stale.stderr).strip())
             print("carddb stale\tSTALE")
-        step("league proofs", container() + [PROOF_COMMAND], parse_proofs)
+        # proof 恒 CPU（AGENTS 硬规矩）：显式 SOLOSTONE_GPU=0 压掉 container_common 的 GPU 自动判定，
+        # 否则 CUDA 浮点打爆 route parity 1e-5 闸（league-neural-policy 伪红，2026-12-23 round-5 量具踩过）
+        step("league proofs", container() + [PROOF_COMMAND], parse_proofs, env_override={"SOLOSTONE_GPU": "0"})
         if args.gauge:
             step("gauge", container() + [GAUGE_COMMAND], parse_gauge)
 

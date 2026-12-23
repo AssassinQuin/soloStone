@@ -1404,6 +1404,19 @@ For whoever writes the next dynamic workflow here.
 The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samples.cs` (every decision to a file),
 `tools/league/train` (the trainer) and `NeuralPolicy` (plays the exported ONNX). The engine was not touched for it.
 
+- **An empty label section is a legal table shape, not an error.** Replay-converted owner samples carry no candidate
+  archetype rows, so `_belief` had zero labelled decisions on them — it returned `{}` and `print_evaluation` died on
+  `KeyError: 'all'` (round-5 owner evaluate, 2026-12-23, the first time that branch ever ran). *Rule:* an evaluator
+  section returns its zero shape (`{"all": None, "by stage": {}, …}`) when no labels exist; never `{}`. Check:
+  `test_owner_like_samples_without_candidate_rows_get_an_empty_belief_table`.
+- **Long runs end, the resident stops.** The resident holds the container lock by design, so every one-shot
+  `container.sh` call (incl. `numbers.py --gauge`'s two inner steps) waits 25 minutes and gives up while it lives
+  (2026-12-23 round-5 gauge red). *Rule:* `resident.sh stop` the moment fit/sampling is done; gauge and proofs run
+  lock-free after; the round-6 launch starts its own resident.
+- **The host Python has no torch.** `diagnostics.py --model` (L2 + owner ECE) silently skipped under
+  `private/venv-train/Scripts/python.exe` (2026-12-23, round-5: "torch 不在这个 Python 里"). *Rule:* L2 runs in the
+  container venv (`/cache/venv-train-linux/bin/python` inside the resident); the host venv is for L1/L3/L4 only.
+
 - **A loop needs a stop rule that holds when the loop makes no progress.** The Boarlock line's cycle (N'Zoth's Army, then
   Mastery on the sheep) was bounded by boar deaths: in games where no boar had died yet, the cycle never reached the Sword
   and the turn ran into the simulator's 300-action cap (404 of 4,100 games, last action `ACTIVATE_OLD_GOD` or a Mastery
