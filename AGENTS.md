@@ -212,8 +212,12 @@ fresh sub-agent with a finished design (E11) cost 57 requests and 4.7M. Rules:
 - **No servers.** Nothing in this project hosts a server, an online mode or matchmaking.
 - Do not commit credentials, keys, tokens, account data, or personal paths and machine names.
 - `private/`, `references/` and `evidence/` are never committed.
-- **No real match logs.** A `Power.log` holds player names and accounts. It is read only on the owner's machine; neither
-  it nor the replay records made from it go into a commit. A script that reads one silences hslog's own logging (it
+- **No real match logs.** A `Power.log` holds player names and accounts. It is read only on the owner's machine and never
+  goes into a commit; the store's per-game split logs stay local under `private/replay-store/` too. The anonymized replay
+  records themselves (solostone-replay/1: numbers, card IDs, zones; players are Player1/2, accounts zeroed) are committed
+  under `data/replay-records/` since 2026-12-23 (owner's call) so other environments can replay and diff the engine — the
+  flow is `replay_store.py update`, then copy `records/*.json` and `index.json` into `data/replay-records/`. A script that
+  reads one silences hslog's own logging (it
   prints the raw line) and never prints a packet object (player references carry names). A script that scans logs masks
   the bare names after `Entity=`, and `Player=`, `entityName=` and `GameAccountId=`. Sub-agents do not read logs.
 
