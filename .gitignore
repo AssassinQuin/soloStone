@@ -35,7 +35,8 @@ ClientOverlay.xml
 
 # Local agent files and worktrees: never committed.
 /CLAUDE.local.md
-/.claude
+/.claude/*
+!/.claude/skills/
 /.worktrees
 /.superpowers
 
