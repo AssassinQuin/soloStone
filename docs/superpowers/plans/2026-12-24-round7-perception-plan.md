@@ -37,7 +37,7 @@ fit 侧加关键度加权（visits 熵）；模型侧最后才加头（关键卡
 | 1 | 卡 × 对阵归因脚本（离线，纯读样本） | Python 工具 | 无 | **P0**（等待期可做） |
 | 2 | 关键度加权（visits 熵 → fit 样本权重） | Python 训练侧 | 无（吃现有 visits） | **P0** |
 | 3 | identity dropout 0.1 实证（A/B） | 无代码（跑实验） | round-6 样本 | **P0**（round-6 fit 落地后） |
-| 4 | `search_value` 入样本（C# 写入 + Python 读） | C# sim + Python | 无 | **P1**（round-7 采样前必须落） |
+| 4 | `search_value` 入样本（C# 写入 + Python 读） | C# sim + Python | 无 | **P1（优先级上调，见任务 5 的实测备注）**（round-7 采样前必须落） |
 | 5 | 危险软蒸馏（lose_soon 标签掺 Δsearch_value） | Python 训练侧 | 任务 4 的数据 | **P1** |
 | 6 | belief 熵门控（抽世界采样用模型 belief） | C# sim | 无 | **P1**（与 4 同批，文件相邻） |
 | 7 | 树内值蒸馏（value 辅助目标 = search_value） | Python 训练侧 | 任务 4 的数据 | **P2** |
@@ -191,9 +191,15 @@ fit 侧加关键度加权（visits 熵）；模型侧最后才加头（关键卡
   （闸：≥0.02 改善才进 round-7 缺省；不达就 β=0.15 再试一次，仍不达记录数据维持 0）。
 - [ ] **Step 6: Commit** `feat: lose_soon 危险软蒸馏——座内 Δsearch_value 掺标签，--danger-beta 缺省关`
 
----
-
-# 6. 任务 6：belief 熵门控（抽世界采样吃模型 belief）
+**实测备注（2026-12-24，round-6 fit 观测）：round-6 样本没有前推标签**——round-6 采样未跑
+RolloutLabeler（sample.log 零提及），fit 里 win_now/lose_soon 损失恒 0.0000，两个危险头本轮靠 `--init`
+冻结在 round-5 状态。三个后果：① 本任务的「退回纯 roll 标签」回退路在 round-6 数据上是**空集**——
+掩码后危险头无任何决策可训，`--danger-beta` 的影子 fit 双臂在 round-6 样本上无效，
+**影子验证要等 round-7 采样（带 search_value 或恢复前推标签）**；② round-6 的 A/B 判定里
+win_now/lose_soon 的读数只是 round-5 权重的余温，不判这轮的优劣；③ 任务④ search_value 因此从
+「蒸馏增强」升格为「危险头唯一的新信号源」，round-7 采样前必须落（总览表已同步上调）。
+若 round-7 想同时恢复前推标签，采样命令带 `--rollout-every`（round-0 实证 1040 档 0.44× 开销）即可，
+两条标签源并存后本任务的混合公式两边都有货。
 
 现状：`EvaluatorResult.Belief` 已导出（`Evaluator.cs:31`），但注释自己说「没有信念头时抽世界的采样器
 自己退占比」——即搜索侧的对手世界采样目前**只用占比先验**，模型 belief 从未被搜索消费；
