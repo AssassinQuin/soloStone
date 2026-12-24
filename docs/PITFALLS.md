@@ -1736,7 +1736,9 @@ under `private/replay-store` is local and never committed.
 
 - **Windows 宿主上 `python -I` 的子进程忽略全部 `PYTHON*` 环境变量**（`-I` 蕴含 `-E`），`PYTHONIOENCODING` 沉默地无效。要它往管道写 UTF-8，spawn 的 argv 里加 `-Xutf8`（与 `-I` 兼容，Linux 上无操作）。症状：测试 `capture_output(encoding="utf-8")` 收到 GBK 字节，解码线程崩掉，`stderr` 整个变 `None`，`assertIn(x, done.stderr)` 报 `TypeError: NoneType is not iterable`（2026-12-21 的五个 coverage 测试 ERROR；修法 = test_coverage/test_implemented_dump/numbers.py 的六个生成点各带 `-Xutf8`，工具代码零改动）。管道读侧固定 UTF-8 是既定口径：logsetup 对它起的孩子显式 `PYTHONIOENCODING=utf-8`（那里的孩子不带 `-I`，env 有效）。tty 控制台不受影响（GBK 显示照旧）。
 
-- **运行中的 bash 脚本禁止编辑——字节偏移会读到编辑后的错位命令。** round-2 fit 链有多个并发实例时改 fit.sh，旧实例按旧偏移读到新文本，随机走到错位命令报 rc=127 连发（2026-12-22）。*Rule:* 改脚本前清点并清掉全部在跑实例（PowerShell 按 CommandLine 匹配列出 PID、排除自身后 taskkill）；`set -u` 链没有 set -e，失败步会静默走到下一步。
+- **PowerShell 会话里用 `Set-Content -Encoding ascii`（或任何落文件的 here-string）写文档，中文逐字变 `?`，而且会带着 `?` 入库**——`2026-12-22-self-play-training-overhaul.md` 提交时已是 1524 个 `?`、0 个汉字，git 历史里没有完好版本。*Rule:* 落带中文的文件只用 Write 工具或 python `write_text(encoding="utf-8")`；提交前对改动的中文文档数一遍汉字数（0 就停）。*找回:* 会话记录（`~/.claude/projects/<项目>/*.jsonl`）里的原始工具调用参数留着写入前的原文——按文件名扫记录、取 here-string / heredoc 正文、与磁盘上的问号稿逐行做 ASCII 骨架对账，全对才写回（2026-12-24 照此找回 1274 个汉字，扫描脚本留在 `private/tmp/restore_overhaul.py`）。
+
+- **运行中的 bash 脚本禁止编辑——字节偏移会读到编辑后的错位命令。** round-2 fit 链有多个并发实例时改 fit.sh，旧实例按旧偏移读到新文本，随机走到错位命令报 rc=127 连发（2026-12-22）。*Rule:* 改脚本前清点并清掉全部在跑实例（PowerShell 按 CommandLine 匹配列出 PID、排除自身后 taskkill）；`set -u` 链没有 set -e，失败步会静默走到下一步。2026-12-24 解混淆实验在跑时改了脚本尾部，收尾处报 syntax error、rc=2（数据与聚合表已落盘，退出码失真）——同一个坑的第二次：实验发车后脚本只读不改，要改就等它退出。
 
 - **长跑任务用 nohup-detach 免疫后台收割。** Claude Code 在系统内存紧张时会收割空闲后台任务壳（任务标记 killed；与命令无关）——round-2 的 fit 与 A/B 各被收割一次。*Rule:* 长跑一律 `nohup bash <script> > log 2>&1 & disown`（孤儿化免疫），日志落文件、Monitor 盯终态；`> /dev/null` 会连错误一起丢，日志必须落文件。多实例并发时按 PID 清单杀旧实例，清单要排除自身 shell 的 PID。
 
