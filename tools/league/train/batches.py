@@ -52,9 +52,11 @@ def holdout_mask(seeds, mod: int, below: int) -> np.ndarray:
 # ---- 标签 -----------------------------------------------------------------------------------
 
 class Targets:
-    """每个决定各个头的标签和「有没有标签」（numpy，[决定]）。标签不进输入张量。"""
+    """每个决定各个头的标签和「有没有标签」（numpy，[决定]）。标签不进输入张量。
+    value_lambda 是价值目标的 λ 混合（--value-lambda）：缺省 1.0 不建混合目标（value_target 是 None），
+    批次和损失走的与过去完全同一条路，一个数字不变。"""
 
-    def __init__(self, s: S.Samples, routes: S.Routes | None = None):
+    def __init__(self, s: S.Samples, routes: S.Routes | None = None, value_lambda: float = 1.0):
         self.outcome = np.nan_to_num(s.outcome(), nan=0.0).astype(np.float32)     # 1 赢 0 输 0.5 平局；没打完的没有标签
         self.has_outcome = np.isfinite(s.outcome())
         valid = s.label_valid()
@@ -78,15 +80,49 @@ class Targets:
         self.belief_row = hit.argmax(1).astype(np.int64)
         self.has_belief = hit.any(1)
         self.candidate = candidate                            # [决定, 8]：评估表按它把首选的行换回原型
+        self.value_target = None
+        if value_lambda != 1.0:
+            if not 0.0 <= value_lambda <= 1.0:
+                raise ValueError(f"the value lambda must be within [0, 1], got {value_lambda}")
+            self.value_target = _blend_value_target(s, self.outcome, self.has_outcome, value_lambda)
 
     def take(self, idx: np.ndarray) -> dict:
-        """一批决定的标签（torch，float / bool / long）。"""
-        return {name: torch.from_numpy(np.asarray(getattr(self, name)[idx])) for name in (
+        """一批决定的标签（torch，float / bool / long）。混合目标只有真的建了才进批。"""
+        out = {name: torch.from_numpy(np.asarray(getattr(self, name)[idx])) for name in (
             "outcome", "has_outcome", "win_now", "lose_soon", "has_roll", "route_class", "has_route", "belief_row", "has_belief")}
+        if self.value_target is not None:
+            out["value_target"] = torch.from_numpy(self.value_target[idx])
+        return out
 
 
-def targets(s: S.Samples, routes: S.Routes | None = None) -> Targets:
-    return Targets(s, routes)
+def targets(s: S.Samples, routes: S.Routes | None = None, value_lambda: float = 1.0) -> Targets:
+    return Targets(s, routes, value_lambda)
+
+
+def _blend_value_target(s: S.Samples, outcome: np.ndarray, has_outcome: np.ndarray, lam: float) -> np.ndarray:
+    """价值目标的 λ 混合（--value-lambda）：目标行 = λ·终局两热 + (1−λ)·搜索根值单点，每行和仍为 1。
+    search_value 非 NaN 的决定（label == -2 的搜索自博弈决定，见 Samples.search_value）把 (1−λ) 的质量放到根值
+    四舍五入（round-half-up）到的支持点上——选单点不选相邻两格线性分摊，实现简单，且根值本来就只带
+    ±(1/(2·(B−1))) 的落格余量；NaN 的决定（换牌、老师、回退）照旧纯终局。损失按 has_outcome 掩码，没打完的
+    决定两头都不进损失。回 float32 [决定, VALUE_BINS]。只有分布头（value_bins > 1）的交叉熵路读它；
+    旧标量头走 BCE，没有混合可言。"""
+    bins = M.VALUE_BINS
+    target = np.zeros((s.decisions, bins), dtype=np.float32)
+    rows = np.arange(s.decisions)
+    # 终局两热：numpy 版的 _two_hot，同一个算式（outcome ∈ {0, 0.5, 1}、bins=17 时三个都是整格单点）。
+    position = outcome.astype(np.float64) * (bins - 1)
+    floor = np.floor(position)
+    low = np.clip(floor.astype(np.int64), 0, bins - 1)
+    frac = (position - floor).astype(np.float32)
+    target[rows, low] += 1.0 - frac
+    np.add.at(target, (rows, np.minimum(low + 1, bins - 1)), frac)    # 同一格的重复下标是加不是盖
+    # (1−λ) 的质量挪到根值那一格：只动有搜索值、又有终局标签的决定。
+    root = s.search_value()
+    at = rows[np.isfinite(root) & has_outcome]
+    target[at] *= lam
+    point = np.clip(np.floor(root[at].astype(np.float64) * (bins - 1) + 0.5).astype(np.int64), 0, bins - 1)
+    target[at, point] += 1.0 - lam
+    return target
 
 # ---- 一批决定 -------------------------------------------------------------------------------
 
@@ -168,6 +204,7 @@ class Batch:
         self.phase = _to_device(torch.from_numpy(s.phase[idx].astype(np.int64)), device, self.pinned)
         self.mulligan = _to_device(torch.from_numpy((s.kind[idx] == 0).astype(np.float32)), device, self.pinned)
         self.hand = _to_device(torch.from_numpy(s.hand[idx].astype(np.int64)), device, self.pinned)
+        self.value_target = None                              # λ 混合开着时 take 给出混合后的目标（[批, bins]）
         for key, value in t.take(idx).items():
             setattr(self, {"route_class": "route", "belief_row": "belief"}.get(key, key), _to_device(value, device, self.pinned))
         self.action_mask = self.tensors["is_action"]
@@ -429,7 +466,13 @@ def _value_loss(out, batch, value_logits: torch.Tensor | None = None):
         return _masked_mean(F.binary_cross_entropy(out[HEAD_OUTPUTS["value"]], batch.outcome, reduction="none"),
                             batch.has_outcome.float(), batch.sample_weight)
     value_logits = value_logits.float()
-    target = _two_hot(batch.outcome, value_logits.shape[1])
+    if batch.value_target is None:                 # λ 缺省 1.0：和过去一样当场落格，逐位不变
+        target = _two_hot(batch.outcome, value_logits.shape[1])
+    else:                                          # λ 混合：批次带着已经混好的目标（Targets 里建的那份）
+        if batch.value_target.shape[1] != value_logits.shape[1]:
+            raise RuntimeError(f"the blended value target has {batch.value_target.shape[1]} bins,"
+                               f" the value head gives {value_logits.shape[1]}")
+        target = batch.value_target
     ce = F.cross_entropy(value_logits, target, reduction="none")   # 软目标：−(target·log_softmax) 按行求和
     return _masked_mean(ce, batch.has_outcome.float(), batch.sample_weight)
 
@@ -536,6 +579,32 @@ def log_loss(prediction, outcome) -> float:
     return float(-(outcome * np.log(prediction) + (1 - outcome) * np.log(1 - prediction)).mean())
 
 
+def matchup_keys(s: S.Samples, games) -> np.ndarray:
+    """层内 Brier 的分组键（int64，一组一个数）：我方原型 × 对方原型。先手不进键——那是层内 concordance
+    （evaluation.matchup_strata）的口径，这里只要把「认对阵表」的阵间收益拿出口径。-1（不知道原型）偏成 0，
+    原型号偏一位；只要分组唯一，键的数值没有语义。"""
+    games = np.asarray(games, dtype=np.int64)
+    width = len(s.arch_names) + 1
+    return (s.mine_arch[games].astype(np.int64) + 1) * width + (s.their_arch[games].astype(np.int64) + 1)
+
+
+def within_brier(prediction, outcome, keys) -> float:
+    """层内 Brier（--select within 的选模口径，brier_within）：按阵分组，组内先算均方误差的均值，再对组取
+    等权平均。等权是裁量：按组内决定数加权的话，一步加权后就逐位回到池化 Brier，分组白分。等权把「大阵的
+    读数说了算」从口径里拿掉——阵间排得对（认对阵表）、阵内排不好的模型不再靠大阵的决定数拉低总读数，
+    小阵的阵内误差等权计入。没有决定回 nan。"""
+    prediction = np.asarray(prediction, dtype=np.float64)
+    outcome = np.asarray(outcome, dtype=np.float64)
+    if not len(prediction):
+        return float("nan")
+    squared = (prediction - outcome) ** 2
+    keys = np.asarray(keys)
+    order = np.argsort(keys, kind="stable")
+    keys = keys[order]
+    bounds = np.concatenate([[0], np.flatnonzero(keys[1:] != keys[:-1]) + 1, [len(keys)]])
+    return float(np.mean([squared[order[lo:hi]].mean() for lo, hi in zip(bounds[:-1], bounds[1:])]))
+
+
 def agreement_rows(logits, s: S.Samples, idx, mask) -> dict:
     """策略在一个子集上的吻合率：逐个决定比网络挑的和老师标的是不是同一个动作。"""
     chosen = np.asarray(mask, dtype=bool)
@@ -570,6 +639,9 @@ def score(model: Net, s: S.Samples, kinds: np.ndarray, idx, device, batch: int =
         known = t.has_outcome[idx]
         out["brier"] = float(((p["value"][known] - t.outcome[idx][known]) ** 2).mean()) if known.any() else float("nan")
         out["log loss"] = log_loss(p["value"][known], t.outcome[idx][known]) if known.any() else float("nan")
+        # 层内 Brier（--select within 的选模口径；pooled 口径照旧并排着，history 里两个都看得到）。
+        out["brier_within"] = within_brier(p["value"][known], t.outcome[idx][known],
+                                           matchup_keys(s, s.game[idx][known]))
     if "logits" in p:
         plain = (s.label[idx] >= 0) & ~is_mulligan(s, idx)          # 普通决定（不是换牌）才比动作
         out.update(agreement_rows(p["logits"], s, idx, plain))
@@ -596,6 +668,8 @@ def score(model: Net, s: S.Samples, kinds: np.ndarray, idx, device, batch: int =
 def brief(result: dict) -> str:
     """每一轮末那一行的留出读数。"""
     parts = [f"brier {result['brier']:.4f}" if "brier" in result else "no value head"]
+    if "brier_within" in result:
+        parts.append(f"within {result['brier_within']:.4f}")
     if "agreement" in result:
         parts.append(f"agreement {result['agreement']:.3f}")
     if "mulligan" in result:

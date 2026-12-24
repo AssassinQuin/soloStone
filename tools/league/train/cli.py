@@ -48,6 +48,101 @@ from .evaluation import (FixedWinRate, _num, acceptance, agreement_rows, card_na
 from .heads import DEFAULT_WEIGHTS, HEAD_SETS, HEADS, OUTPUTS, head_set_arg, head_set_name
 from .model import HAND_ROWS, INPUTS, Net, drop_identity, export
 
+# ---- fit 的 GPU 节流（SOLOSTONE_GPU_CAP）------------------------------------------------------
+
+GPU_CAP_ENV = "SOLOSTONE_GPU_CAP"   # 宿主负载上限（利用率百分比，负责人定的 80）：设了才节流，缺省不设
+GPU_CAP_EVERY = 32                  # 每这么多训练步查一次利用率（optimiser.step() 之后）
+GPU_CAP_POLL = 0.05                 # 超线后的重测间隔（秒）
+GPU_CAP_ROUNDS = 20                 # 超线后最多重测这么多轮（20×50ms = 1s）就放行：节流不能把训练停住
+
+
+def nvml_gpu_util_reader():
+    """ctypes 直读 NVML（不引 pynvml：训练环境没有这个包，标准库就够）：初始化一次、拿 0 号卡的句柄，
+    回一个读利用率的零参函数（百分比 float）。库不在（没有 NVIDIA 卡的宿主）、nvmlInit 或取句柄失败都抛
+    OSError，调用方降级成不节流。句柄只取一次：读的函数闭包里带着它。"""
+    import ctypes
+
+    library = None
+    for name in ("libnvidia-ml.so.1", "nvidia-ml.dll"):    # 容器是 linux、宿主是 windows
+        try:
+            library = ctypes.CDLL(name)
+            break
+        except OSError:
+            continue
+    if library is None:
+        raise OSError("no NVML library (libnvidia-ml.so.1 / nvidia-ml.dll)")
+    if library.nvmlInit_v2() != 0:
+        raise OSError("nvmlInit_v2 failed")
+    library.nvmlDeviceGetHandleByIndex_v2.restype = ctypes.c_void_p
+    library.nvmlDeviceGetHandleByIndex_v2.argtypes = [ctypes.c_int]
+    handle = library.nvmlDeviceGetHandleByIndex_v2(0)
+    if not handle:
+        raise OSError("nvmlDeviceGetHandleByIndex_v2(0) failed")
+
+    class Utilization(ctypes.Structure):
+        _fields_ = [("gpu", ctypes.c_uint), ("memory", ctypes.c_uint)]
+
+    library.nvmlDeviceGetUtilizationRates.argtypes = [ctypes.c_void_p, ctypes.POINTER(Utilization)]
+    library.nvmlDeviceGetUtilizationRates.restype = ctypes.c_int
+
+    def read() -> float:
+        rates = Utilization()
+        if library.nvmlDeviceGetUtilizationRates(handle, ctypes.byref(rates)) != 0:
+            raise OSError("nvmlDeviceGetUtilizationRates failed")
+        return float(rates.gpu)
+
+    return read
+
+
+class GpuCap:
+    """fit 的 GPU 节流：SOLOSTONE_GPU_CAP=<百分比> 设了才生效（缺省 env 未设，from_env 回 None，训练一个字节
+    不走这段）。每 GPU_CAP_EVERY 步读一次利用率，超线就 sleep GPU_CAP_POLL 重测，到 GPU_CAP_ROUNDS 轮放行
+    （连续 1 秒都在线上说明负载是常驻的，等下一个检查点再说）；低于线立刻放行。读数失败：打一行警告后整个
+    对象作废（dead），训练照常不再节流——节流是宿主的礼貌，不是训练的前提。read/sleep 是注入的：测试用假的，
+    不依赖真 GPU。"""
+
+    def __init__(self, cap: float, read, sleep=time.sleep, say=print):
+        self.cap, self.read, self.sleep, self.say = float(cap), read, sleep, say
+        self.dead = False
+
+    @classmethod
+    def from_env(cls, env: dict | None = None, reader=nvml_gpu_util_reader):
+        """env 未设 → None（零开销）。设了但不是 (0, 100] 里的数、或 NVML 不可用：也回 None，各打一行警告——
+        节流开不起来就让 fit 照跑，不响亮报错拦训练。env 参数是给测试的（不碰真环境变量）。"""
+        text = str(os.environ.get(GPU_CAP_ENV, "") if env is None else env.get(GPU_CAP_ENV, "")).strip()
+        if not text:
+            return None
+        try:
+            cap = float(text)
+        except ValueError:
+            print(f"warning: {GPU_CAP_ENV}={text!r} is not a number; fit runs unthrottled", flush=True)
+            return None
+        if not 0.0 < cap <= 100.0:
+            print(f"warning: {GPU_CAP_ENV}={text!r} is outside (0, 100]; fit runs unthrottled", flush=True)
+            return None
+        try:
+            read = reader()
+        except Exception as error:                  # noqa: BLE001 — NVML 开不起来就降级，不拦训练
+            print(f"warning: {GPU_CAP_ENV}={cap:g} but NVML is not available ({error}); fit runs unthrottled", flush=True)
+            return None
+        return cls(cap, read)
+
+    def wait(self, step: int) -> None:
+        """第 step 步之后的检查（只有 GPU_CAP_EVERY 的倍数步真的读）：超线睡、到轮数放行、坏读数降级一次。"""
+        if self.dead or step % GPU_CAP_EVERY:
+            return
+        for _ in range(GPU_CAP_ROUNDS):
+            try:
+                util = float(self.read())
+            except Exception as error:              # noqa: BLE001 — 读数失败=不节流，只警告一次
+                self.dead = True
+                self.say(f"warning: the GPU utilisation read failed ({error}); fit continues unthrottled")
+                return
+            if util <= self.cap:
+                return
+            self.sleep(GPU_CAP_POLL)
+
+
 # ---- 命令 -----------------------------------------------------------------------------------
 
 def evaluate(args) -> int:
@@ -110,6 +205,12 @@ def evaluate(args) -> int:
 
 # ---- fit ------------------------------------------------------------------------------------
 
+def improved(result, best, key: str) -> bool:
+    """早停与 best 的比较式，两口径（--select）共用一处：没有上一轮就收，比上一轮小 1e-6 以上才算进步
+    （浮点噪声不算）。"""
+    return best is None or result[key] < best[key] - 1e-6
+
+
 def routes_line(routes: S.Routes, carried: bool = False) -> str:
     """路线聚类的读数：每副牌表聚了几局、各类几局、特征卡几张、组内离散曲线和它的拐点。
     carried：中心是从 --init 的检查点带过来的（这些数是当时拟合时的），新出现的牌表才是这次聚的。"""
@@ -158,7 +259,10 @@ def fit(args) -> int:
         routes = S.Routes.from_json(init["route"], s.vocab).extended(s, train_won, args.seed)
     else:
         routes = S.Routes.fit(s, train_won, M.ROUTE_CLASSES, seed=args.seed)
-    t = targets(s, routes)
+    # 价值目标的 λ 混合（--value-lambda，缺省 1.0）：1.0 时 targets 不建混合目标，训练一个数字不变。
+    if not 0.0 <= args.value_lambda <= 1.0:
+        raise ValueError(f"--value-lambda {args.value_lambda:g} is outside [0, 1]")
+    t = targets(s, routes, value_lambda=args.value_lambda)
     sample_w, weights_note = None, None
     if args.unimplemented_weight != 1.0:
         if not 0.0 <= args.unimplemented_weight <= 1.0:
@@ -207,13 +311,18 @@ def fit(args) -> int:
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimiser, per_epoch * args.epochs)
     value_line = (f"; value head two-hot ({model.value_bins} bins, cross-entropy loss)" if model.value_bins > 1
                   else "; value head scalar (BCE loss)")
+    if args.value_lambda != 1.0:               # 缺省 1.0 不改这一行：缺省旗标下的 fit 日志逐字不变
+        value_line += (f"; value target mixed at λ {args.value_lambda:g} ({args.value_lambda:g} terminal two-hot"
+                       f" + {1.0 - args.value_lambda:g} search root)" if model.value_bins > 1
+                      else "; value target λ ignored (the scalar head has no target distribution)")
     print(f"model: size {args.size}, {sum(parameter.numel() for parameter in model.parameters()):,} parameters on {device};"
           f" heads {', '.join(trained)} (weights {', '.join(f'{head} {weights[head]:g}' for head in trained)});"
           f" {int(model.seen.sum())} cards seen; {float((s.label[train_idx] >= 0).mean()):.1%} of the training decisions carry an answer,"
           f" {int(t.has_roll[train_idx].sum())} carry rollout labels, {int(t.has_route[train_idx].sum())} are in won games with a route class,"
           f" {int(t.has_belief[train_idx].sum())} carry a belief target; {per_epoch} steps per epoch of batch {args.batch};"
           f" AdamW lr {args.lr:g} on a cosine schedule, weight decay {args.decay:g} (0 on the two embedding tables), clip {args.clip};"
-          f" stops when the held-out Brier has not improved for {args.patience} epochs; identity dropout {args.identity_dropout:g}"
+          f" stops when the held-out {'within-matchup Brier' if args.select == 'within' else 'Brier'} has not improved"
+          f" for {args.patience} epochs (selection {args.select}); identity dropout {args.identity_dropout:g}"
           + value_line
           + (f"; continuing from {args.init}" if init is not None else ""), flush=True)
     if value_init is not None:                     # fit 日志明记 value 头的装载走了哪条路（迁移的校验闸 / 降级）
@@ -230,9 +339,13 @@ def fit(args) -> int:
                   f" downgraded to backbone only, the value tail is zero-initialised (E = 0.5 everywhere)", flush=True)
     bucketing = (f" ({B.BUCKET_BATCHES} batches to a chunk, bands of {B.BUCKET_ROWS} state rows and of action rows by powers of two,"
                  " mulligan decisions spread over every batch, the batch order shuffled)") if args.buckets else ""
+    gpu_cap = GpuCap.from_env()                # SOLOSTONE_GPU_CAP 设了才节流；缺省 None、完全不走这段
     print(f"sampling: batches {'length-bucketed' if args.buckets else 'in the shuffled order'}{bucketing}; TF32 {'on' if tf32 else 'off'};"
           f" prefetch {'on' if args.prefetch else 'off'};"
-          f" samples {'memory-mapped from ' + s.cache if s.cache else 'decoded into memory'}", flush=True)
+          f" samples {'memory-mapped from ' + s.cache if s.cache else 'decoded into memory'}"
+          + (f"; gpu cap: throttle above {gpu_cap.cap:g}% (checked every {GPU_CAP_EVERY} steps)" if gpu_cap else "; gpu cap off"),
+          flush=True)
+    select_key = "brier_within" if args.select == "within" else "brier"     # 早停与 best 一起换口径（--select）
     best, best_state, best_epoch, stale, history = None, None, 0, 0, []
     epochs_bar = tqdm(range(1, args.epochs + 1), desc="fit", unit="epoch", disable=False, mininterval=2.0)
     for epoch in epochs_bar:
@@ -263,6 +376,8 @@ def fit(args) -> int:
                 torch.nn.utils.clip_grad_norm_(model.parameters(), args.clip)
                 optimiser.step()
                 schedule.step()
+                if gpu_cap is not None:
+                    gpu_cap.wait(steps)            # 宿主负载上限：超线就睡，NVML 不可用自己降级
                 if late:
                     pending = (loss.detach(), each)
                 else:
@@ -286,13 +401,15 @@ def fit(args) -> int:
               f" ({', '.join(f'{key} {value:.4f}' for key, value in result['train losses'].items())}); held out: {brief(result)};"
               f" {result['train seconds']} s train, {result['evaluate seconds']} s evaluate", flush=True)
         epochs_bar.set_postfix_str(f"loss {result['train loss']:.4f}, held out {brief(result)}")
-        if best is None or result["brier"] < best["brier"] - 1e-6:
+        if improved(result, best, select_key):
             best, best_epoch, stale = result, epoch, 0
             best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
         else:
             stale += 1
             if stale >= args.patience:
-                print(f"stopped early: the held-out Brier has not improved for {stale} epochs (best {best['brier']:.4f} at epoch {best_epoch})", flush=True)
+                metric = "within-matchup Brier" if args.select == "within" else "Brier"
+                print(f"stopped early: the held-out {metric} has not improved for {stale} epochs"
+                      f" (best {best[select_key]:.4f} at epoch {best_epoch})", flush=True)
                 break
     model.load_state_dict(best_state)
     out = Path(args.out)
@@ -311,6 +428,7 @@ def fit(args) -> int:
                   "buckets": bool(args.buckets), "tf32": tf32, "prefetch": bool(args.prefetch), "cache": cache,
                   "identity dropout": float(args.identity_dropout), "sample weights": weights_note,
                   "criticality alpha": float(args.criticality_weight),
+                  "value_lambda": float(args.value_lambda), "select": args.select,
                   "value_bins": int(model.value_bins), "value_gamma": (value_init or {}).get("gamma"),
                   "value init": value_init}
     data = {"files": len(paths), "samples": str(args.samples), "extra": args.extra, "records": s.games, "decisions": s.decisions,
@@ -683,6 +801,13 @@ def main(argv=None) -> int:
                           " archetype identity, with this probability, so the value head must also read the board (default 0, off);"
                           " inference, scoring and export are unchanged")
     run.add_argument("--value-gamma", type=float, default=4.0, help="旧标量检查点迁移成分布头的 γ；γ 越小迁移探针越容易过线（真实数据上 4.0 探到 0.0395，3.0 理论上限 0.016）")
+    run.add_argument("--value-lambda", type=float, default=1.0,
+                     help="价值目标的 λ 混合：target = λ·终局两热 + (1−λ)·搜索根值单点（search_value 非 NaN 的决定，"
+                          "质量放到根值四舍五入到的支持点上；NaN 的决定照旧纯终局）。1.0（缺省）逐位现状；"
+                          "只作用于分布头的交叉熵路")
+    run.add_argument("--select", choices=("pooled", "within"), default="pooled",
+                     help="早停与 best 选模看的留出读数：pooled = 总体 Brier（缺省，逐位现状）；within = 层内 Brier"
+                          "（brier_within：按我方×对方原型分组、组内均值等权平均——认对阵表的大阵收益不再主导口径）")
     run.set_defaults(work=fit)
     look = commands.add_parser("evaluate", help="the evaluation table on the held-out seeds, several models side by side")
     look.add_argument("--models", nargs="+", required=True, help="checkpoints (.pt), e.g. V.pt v1.pt v2.pt")

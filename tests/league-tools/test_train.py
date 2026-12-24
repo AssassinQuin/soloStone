@@ -46,6 +46,7 @@ if torch is not None:
     from league.train import samples as S
     from league.train import train as T
     from league.train import batches as B
+    from league.train import cli as C
     from league.train import evaluation as E
     from league.train import winloss as W
     from league.train import model as M
@@ -2647,6 +2648,229 @@ class ExportAligned(LeagueCase):
             code = T.main(["parity", "--model", str(out)])               # .onnx 和 .pt 都是对齐后的：随机批对拍
         self.assertEqual(code, 0)
         self.assertIn("ok", printed.getvalue().splitlines()[0])
+
+
+class ValueTargetMix(LeagueCase):
+    """价值目标的 λ 混合（--value-lambda）：缺省 1.0 逐位现状（value_target 不建、损失走老路）；混合的落格、
+    掩码和损失路径；fit 把 λ 记进训练记录、拒掉越界的值。"""
+
+    def mixed_samples(self):
+        """synthetic 之上摆搜索值：2、5、11 号决定标成 -2（访问次数型答案）各带一个根值；局 3 没打完
+        （决定 3、9、15、21 没有终局标签）；其余决定照旧（根值 NaN、纯终局）。"""
+        s = synthetic(24, games=6)
+        s.label[[2, 5, 11]] = -2
+        s.value[[2, 5, 11]] = [0.62, 0.30, 0.53125]
+        for d in (2, 5, 11):                     # 答案是访问次数就得带访问串（Batch 要建 visit 目标），三个动作各一串
+            s.visits[d] = np.array([4, 8, 4], dtype=np.int32)
+        s.finished[3] = 0
+        return s
+
+    def test_lambda_one_keeps_the_old_path_bit_for_bit(self):
+        s = self.mixed_samples()
+        kinds = s.row_kinds()
+        plain = T.targets(s)
+        one = T.targets(s, value_lambda=1.0)
+        self.assertIsNone(plain.value_target)                    # 缺省不建混合目标
+        self.assertIsNone(one.value_target)
+        torch.manual_seed(3)
+        model = small_model()
+        model.loss_mode = True
+        idx = np.arange(12)
+        with small_rows():
+            first = T.loss_of(model, T.Batch(s, kinds, idx, CPU, plain), {"value": 1.0})
+            second = T.loss_of(model, T.Batch(s, kinds, idx, CPU, one), {"value": 1.0})
+            batch = T.Batch(s, kinds, idx, CPU, one)
+        self.assertTrue(torch.equal(first[0], second[0]))        # λ=1.0：总损失逐位等于现状
+        for name in first[1]:
+            self.assertEqual(first[1][name], second[1][name], name)
+        self.assertIsNone(batch.value_target)
+
+    def test_the_blend_mixes_two_hot_with_the_root_point(self):
+        s = self.mixed_samples()
+        t = T.targets(s, value_lambda=0.5)
+        bins = M.VALUE_BINS
+        self.assertEqual(t.value_target.shape, (s.decisions, bins))
+        self.assertTrue((t.value_target.sum(1) == 1).all())      # 每行和为 1（λ + (1−λ)）
+        # 决定 2：终局 1.0（bin 16）、根值 0.62 → floor(0.62·16+0.5)=10：半在 16、半在 10。
+        self.assertEqual(t.value_target[2, 16], 0.5)
+        self.assertEqual(t.value_target[2, 10], 0.5)
+        # 决定 5：终局 0.0（bin 0）、根值 0.30 → floor(4.8+0.5)=5。
+        self.assertEqual(t.value_target[5, 0], 0.5)
+        self.assertEqual(t.value_target[5, 5], 0.5)
+        # 决定 11：根值 0.53125·16 = 8.5，round-half-up 落 bin 9（平局点进上格）。
+        self.assertEqual(t.value_target[11, 0], 0.5)
+        self.assertEqual(t.value_target[11, 9], 0.5)
+        # 没有搜索值的决定照旧纯终局两热（numpy 版逐位等于 _two_hot）；没打完的局（3、9、15、21）也照摆——损失掩掉它。
+        two_hot = B._two_hot(torch.from_numpy(t.outcome), bins).numpy()
+        unsearched = [d for d in range(s.decisions) if d not in (2, 5, 11)]
+        self.assertTrue((t.value_target[unsearched] == two_hot[unsearched]).all())
+        self.assertTrue(np.isfinite(t.value_target).all())
+
+    def test_the_loss_reads_the_blended_target(self):
+        s = self.mixed_samples()
+        kinds = s.row_kinds()
+        half = T.targets(s, value_lambda=0.5)
+        zero = T.targets(s, value_lambda=0.0)
+        quarter = T.targets(s, value_lambda=0.25)
+        torch.manual_seed(3)
+        model = small_model()
+        model.loss_mode = True
+        with small_rows():
+            a = T.loss_of(model, T.Batch(s, kinds, np.array([2]), CPU, half), {"value": 1.0})[0]
+            b = T.loss_of(model, T.Batch(s, kinds, np.array([2]), CPU, zero), {"value": 1.0})[0]
+            c = T.loss_of(model, T.Batch(s, kinds, np.array([2]), CPU, quarter), {"value": 1.0})[0]
+        # 决定 2 的三个目标两两不同（半两热半根值 / 全在根值那一格 / ¼ 两热）：λ 真的进了损失。
+        self.assertEqual(len({float(a), float(b), float(c)}), 3)
+
+    def test_fit_records_the_lambda_the_selection_and_refuses_an_out_of_range_lambda(self):
+        data = write_seeded(self.tmp_path / "samples")
+        out = self.tmp_path / "fit" / "mix"
+        with small_rows(), quiet() as printed:
+            self.assertEqual(T.main(["fit", "--out", str(out), "--samples", str(data), "--size", "S", "--epochs", "1",
+                                     "--value-lambda", "0.5", *CommandLine.FLAGS]), 0)
+        summary = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+        self.assertEqual(summary["fit"]["value_lambda"], 0.5)               # λ 进训练记录
+        self.assertEqual(summary["fit"]["select"], "pooled")                # 口径缺省 pooled
+        self.assertIn("value target mixed at λ 0.5", printed.getvalue())
+        plain = self.tmp_path / "fit" / "plain"
+        with small_rows(), quiet() as printed:
+            self.assertEqual(T.main(["fit", "--out", str(plain), "--samples", str(data), "--size", "S", "--epochs", "1",
+                                     *CommandLine.FLAGS]), 0)
+        plain_summary = json.loads(plain.with_suffix(".json").read_text(encoding="utf-8"))
+        self.assertEqual((plain_summary["fit"]["value_lambda"], plain_summary["fit"]["select"]), (1.0, "pooled"))
+        self.assertNotIn("value target mixed", printed.getvalue())          # 缺省的日志逐字不变
+        self.assertIn("; gpu cap off", printed.getvalue())
+        with quiet(), self.assertRaisesRegex(ValueError, r"outside \[0, 1\]"):
+            T.main(["fit", "--out", str(self.tmp_path / "fit" / "bad"), "--samples", str(data), "--value-lambda", "1.5",
+                    "--epochs", "1", "--device", "cpu"])
+
+
+class SelectWithin(LeagueCase):
+    """层内 Brier 选模（--select within）：within_brier 的分组与等权、两口径在两阵数据上偏好相反、score 把
+    brier_within 并在 brier 旁边、fit 把口径记进训练记录并真的按它选。"""
+
+    def test_within_brier_groups_equally_and_flips_the_preference(self):
+        # 两阵大小悬殊（100 对 10）：甲在大阵准（均方 0.01）、小阵乱（1.0）；乙反过来。等权（macro）与按数加权
+        # （= 池化）的偏好相反——等权是这条口径的全部意义，按数加权就逐位回到池化。
+        keys = np.array([0] * 100 + [1] * 10)
+        outcome = np.zeros(110)
+        good_big = np.concatenate([np.full(100, 0.1), np.full(10, 1.0)])    # 甲：大阵 sq 0.01，小阵 sq 1.0
+        bad_big = np.concatenate([np.full(100, 1.0), np.zeros(10)])         # 乙：大阵 sq 1.0，小阵 sq 0.0
+        self.assertAlmostEqual(B.within_brier(good_big, outcome, keys), (0.01 + 1.0) / 2, places=12)
+        self.assertAlmostEqual(B.within_brier(bad_big, outcome, keys), (1.0 + 0.0) / 2, places=12)
+        self.assertAlmostEqual(float(((good_big - outcome) ** 2).mean()), (1.0 + 10.0) / 110, places=12)   # 甲池化好
+        self.assertAlmostEqual(float(((bad_big - outcome) ** 2).mean()), 100.0 / 110, places=12)
+        self.assertLess(float(((good_big - outcome) ** 2).mean()), float(((bad_big - outcome) ** 2).mean()))   # 池化选甲
+        self.assertGreater(B.within_brier(good_big, outcome, keys), B.within_brier(bad_big, outcome, keys))    # 层内选乙
+        # 阵等大时等权平均就是池化平均；一组时就是这组的均方误差；空集是 nan。
+        even = np.array([0] * 5 + [1] * 5)
+        preds = np.array([0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 0.9, 0.5, 0.3, 0.1])
+        y = np.array([0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0])
+        self.assertAlmostEqual(B.within_brier(preds, y, even), float(((preds - y) ** 2).mean()), places=12)
+        self.assertAlmostEqual(B.within_brier(preds[:5], y[:5], even[:5]), float(((preds[:5] - y[:5]) ** 2).mean()), places=12)
+        self.assertTrue(math.isnan(B.within_brier(np.zeros(0), np.zeros(0), np.zeros(0, dtype=np.int64))))
+        # 分组键把 -1（不知道原型）也各成一组。
+        s = synthetic(9, games=3)
+        s.mine_arch[0] = -1
+        s.their_arch[1] = -1
+        keys3 = B.matchup_keys(s, np.array([0, 1, 2]))
+        self.assertEqual(len(set(keys3.tolist())), 3)
+
+    def test_score_emits_brier_within_alongside_brier(self):
+        s = synthetic(64, games=16)
+        kinds = s.row_kinds()
+        t = T.targets(s)
+        torch.manual_seed(2)
+        model = small_model()
+        idx = np.arange(s.decisions)
+        with small_rows():
+            result = T.score(model, s, kinds, idx, CPU, t=t)
+            p = T.predict(model, s, kinds, idx, CPU, t=t)
+        known = t.has_outcome[idx]
+        self.assertIn("brier_within", result)                                # 就在 brier 旁边
+        self.assertAlmostEqual(result["brier_within"],
+                               B.within_brier(p["value"][known], t.outcome[idx][known],
+                                              B.matchup_keys(s, s.game[idx][known])), places=12)
+        self.assertAlmostEqual(result["brier"], float(((p["value"][known] - t.outcome[idx][known]) ** 2).mean()), places=12)
+        self.assertGreater(abs(result["brier_within"] - result["brier"]), 0.0)   # 等权分组真的分了组
+        self.assertIn("within", T.brief(result))                             # 每轮末那行带上它
+
+    def test_two_selectors_pick_different_epochs_when_the_readouts_cross(self):
+        """同一段 history：第 1 轮池化好、层内差，第 2 轮反过来——两个口径从 fit 用的那条比较式（improved，
+        1e-6 门槛在内）里选出不同的 epoch。"""
+        first = {"brier": 0.100, "brier_within": 0.300}
+        second = {"brier": 0.104, "brier_within": 0.250}
+        self.assertFalse(C.improved(second, first, "brier"))                 # 池化：第 1 轮守住
+        self.assertTrue(C.improved(second, first, "brier_within"))           # 层内：第 2 轮更好
+        self.assertFalse(C.improved({"brier_within": 0.2999995}, first, "brier_within"))   # 1e-6 门槛内不算进步
+        self.assertTrue(C.improved(first, None, "brier_within"))             # 第 1 轮总收
+
+    def test_fit_records_the_within_selection(self):
+        data = write_seeded(self.tmp_path / "samples")
+        out = self.tmp_path / "fit" / "within"
+        with small_rows(), quiet() as printed:
+            self.assertEqual(T.main(["fit", "--out", str(out), "--samples", str(data), "--size", "S", "--epochs", "3",
+                                     "--patience", "1", "--lr", "0", "--select", "within", *CommandLine.FLAGS]), 0)
+        record = T.read_checkpoint(out.with_suffix(".pt"))["fit"]
+        summary = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+        self.assertEqual((record["select"], summary["fit"]["select"]), ("within", "within"))   # 口径记进两处
+        self.assertEqual([row["epoch"] for row in record["history"]], [1, 2])                  # patience 1：第 2 轮停
+        # 学习率 0：三轮读数一模一样，两个口径都判第 1 轮最好、第 2 轮没进步——和 pooled 口径同停（旗标只换口径，不换训练）。
+        self.assertEqual(record["best epoch"], 1)
+        self.assertTrue(all("brier_within" in row for row in record["history"]))
+        self.assertIn("held-out within-matchup Brier has not improved", printed.getvalue())
+        self.assertIn("selection within", printed.getvalue())
+
+
+class GpuCapThrottle(LeagueCase):
+    """fit 的 GPU 节流（SOLOSTONE_GPU_CAP）：env 未设零开销；超线睡、在线不睡、到轮数放行；坏读数降级一次。
+    read/sleep 都是注入的假件，不碰真 GPU。"""
+
+    def test_unset_or_bad_env_means_no_cap(self):
+        self.assertIsNone(C.GpuCap.from_env(env={}))
+        self.assertIsNone(C.GpuCap.from_env(env={C.GPU_CAP_ENV: "   "}))
+        with quiet() as printed:
+            self.assertIsNone(C.GpuCap.from_env(env={C.GPU_CAP_ENV: "abc"}))
+        self.assertIn("not a number", printed.getvalue())
+        with quiet() as printed:
+            self.assertIsNone(C.GpuCap.from_env(env={C.GPU_CAP_ENV: "150"}))
+        self.assertIn("outside (0, 100]", printed.getvalue())
+        def broken():
+            raise OSError("no NVML library")
+        with quiet() as printed:
+            self.assertIsNone(C.GpuCap.from_env(env={C.GPU_CAP_ENV: "80"}, reader=broken))
+        self.assertIn("NVML is not available", printed.getvalue())           # NVML 开不起来：降级不拦训练
+
+    def test_a_working_reader_builds_a_cap_at_the_parsed_value(self):
+        cap = C.GpuCap.from_env(env={C.GPU_CAP_ENV: "80"}, reader=lambda: 37.0)
+        self.assertIsNotNone(cap)
+        self.assertEqual(cap.cap, 80.0)
+        self.assertFalse(cap.dead)
+
+    def test_it_sleeps_above_the_line_passes_below_and_gives_up_after_the_rounds(self):
+        readings = [90.0, 70.0]
+        slept = []
+        cap = C.GpuCap(80.0, lambda: readings.pop(0), sleep=slept.append)
+        cap.wait(3)                                                          # 不是 32 的倍数：不读不睡
+        self.assertEqual((slept, readings), ([], [90.0, 70.0]))
+        cap.wait(32)                                                         # 90 超线睡一次，70 过线放行
+        self.assertEqual((slept, readings), ([C.GPU_CAP_POLL], []))
+        stuck = C.GpuCap(80.0, lambda: 99.0, sleep=slept.append)
+        stuck.wait(64)                                                       # 一直在线上：睡满轮数就放行，不卡死
+        self.assertEqual(len(slept), 1 + C.GPU_CAP_ROUNDS)
+
+    def test_a_failed_read_degrades_once_and_loudly(self):
+        notes, slept = [], []
+        def boom():
+            raise RuntimeError("nvml gone")
+        cap = C.GpuCap(80.0, boom, sleep=slept.append, say=notes.append)
+        cap.wait(32)
+        self.assertTrue(cap.dead)
+        self.assertEqual(len(notes), 1)                                      # 警告一行
+        self.assertIn("unthrottled", notes[0])
+        cap.wait(64)                                                         # 死了的不再读、不再说
+        cap.wait(65)
+        self.assertEqual((len(notes), len(slept)), (1, 0))
 
 
 if __name__ == "__main__":
