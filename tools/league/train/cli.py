@@ -57,40 +57,20 @@ GPU_CAP_ROUNDS = 20                 # 超线后最多重测这么多轮（20×50
 
 
 def nvml_gpu_util_reader():
-    """ctypes 直读 NVML（不引 pynvml：训练环境没有这个包，标准库就够）：初始化一次、拿 0 号卡的句柄，
-    回一个读利用率的零参函数（百分比 float）。库不在（没有 NVIDIA 卡的宿主）、nvmlInit 或取句柄失败都抛
-    OSError，调用方降级成不节流。句柄只取一次：读的函数闭包里带着它。"""
-    import ctypes
-
-    library = None
-    for name in ("libnvidia-ml.so.1", "nvidia-ml.dll"):    # 容器是 linux、宿主是 windows
-        try:
-            library = ctypes.CDLL(name)
-            break
-        except OSError:
-            continue
-    if library is None:
-        raise OSError("no NVML library (libnvidia-ml.so.1 / nvidia-ml.dll)")
-    if library.nvmlInit_v2() != 0:
-        raise OSError("nvmlInit_v2 failed")
-    library.nvmlDeviceGetHandleByIndex_v2.restype = ctypes.c_void_p
-    library.nvmlDeviceGetHandleByIndex_v2.argtypes = [ctypes.c_int]
-    handle = library.nvmlDeviceGetHandleByIndex_v2(0)
-    if not handle:
-        raise OSError("nvmlDeviceGetHandleByIndex_v2(0) failed")
-
-    class Utilization(ctypes.Structure):
-        _fields_ = [("gpu", ctypes.c_uint), ("memory", ctypes.c_uint)]
-
-    library.nvmlDeviceGetUtilizationRates.argtypes = [ctypes.c_void_p, ctypes.POINTER(Utilization)]
-    library.nvmlDeviceGetUtilizationRates.restype = ctypes.c_int
+    """nvidia-smi 子进程读 0 号卡利用率（百分比 float）。不走 NVML 的 ctypes 直读：那台 GPU 宿主的 WDDM
+    驱动映射上 nvmlDeviceGetHandleByIndex_v2 直接段错误（nvmlInit 都正常，2026-12-24 影子 fit 实测
+    SIGSEGV——进程级崩溃 try/except 拦不住），命令行是同一驱动信息的稳定口，lib.sh 的 host_load 也走它。
+    命令不在/读失败抛异常，调用方降级成不节流。每次读都起新进程（每 32 步一次，~100ms，占比可忽略）；
+    创建时先试读一次，命令不在当场抛。"""
+    import subprocess
 
     def read() -> float:
-        rates = Utilization()
-        if library.nvmlDeviceGetUtilizationRates(handle, ctypes.byref(rates)) != 0:
-            raise OSError("nvmlDeviceGetUtilizationRates failed")
-        return float(rates.gpu)
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=10, check=True)
+        return float(out.stdout.split(",")[0].strip())
 
+    read()  # 创建时先试读一次：nvidia-smi 不在/坏掉在这里抛，不拖到训练中途
     return read
 
 
