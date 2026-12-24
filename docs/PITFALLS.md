@@ -1416,6 +1416,14 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
 - **The host Python has no torch.** `diagnostics.py --model` (L2 + owner ECE) silently skipped under
   `private/venv-train/Scripts/python.exe` (2026-12-23, round-5: "torch 不在这个 Python 里"). *Rule:* L2 runs in the
   container venv (`/cache/venv-train-linux/bin/python` inside the resident); the host venv is for L1/L3/L4 only.
+- **A readout's semantics fan out into every proof that pins its arithmetic.** Changing `Search.VisitCounts` from raw
+  visit counts to quantized improved-policy counts (round-6 Gumbel) silently broke five contracts beyond the three
+  proofs the plan named: the sample-sum assertions in `SamplesProof` (sum = SumRootVisits, probe sum = root, chosen =
+  visit argmax), the game-log candidate-line contract in `GameLogProof` (sum = root visits, pick = visit argmax), and
+  the tag equality in `SamplesProof` for any writer-level tag suffix (2026-12-24). *Rule:* before changing the meaning
+  of a shared readout, grep its readers first (`LastVisitCounts|VisitCounts|SampleTag` across sim/ and tests/), keep
+  the raw values under a separate accessor (`RawVisitCounts`) for the log and the sum contracts, and re-pin every
+  affected assertion in the same commit — a Gumbel-aware branch plus the rollback path stays green both ways.
 
 - **A loop needs a stop rule that holds when the loop makes no progress.** The Boarlock line's cycle (N'Zoth's Army, then
   Mastery on the sheep) was bounded by boar deaths: in games where no boar had died yet, the cycle never reached the Sword

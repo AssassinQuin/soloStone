@@ -11,9 +11,12 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // mcts 自博弈退化的金丝雀。SelectForSlot 修好之前，「动作数 > 模拟数」时每个根子恰好一次首访、q 全 0 分不开，
 // 访问并列按清单序裁决就永远选中 0 号的 END_TURN，整局退化成抽牌比疲劳。修复后的两条裁决（ChosenIndex／
 // SelectForSlot）：访问并列取先验高者、再同取清单靠前；q 只认真值，没有真值的子按 FPU 用父均值起底。
-// 金丝雀钉行为面：mcts（tiny-evaluator，8 模拟，速度优先；不抽世界——退化在根选择上，与装世界无关）一边对贪心
-// 一边打野猪术镜像，数它普通决定里的动作混合：对局要打完、打牌要出现过、END_TURN 占比要明显低于 1——
-// 退化形态接近 1.0，健康形态低得多；阈值钉在实测值之上留足余量。
+// round-6 Gumbel 根目标（缺省开）把退化又多挡了一层：8 模拟下根先按 Gumbel-top-k 选候选集再 halving，
+// 终选 argmax σ(logit+g+c_visit·completedQ)——END_TURN 不再靠清单序通吃。金丝雀钉行为面：mcts
+// （tiny-evaluator，8 模拟，速度优先；不抽世界——退化在根选择上，与装世界无关）一边对贪心一边打野猪术镜像，
+// 数它普通决定里的动作混合：对局要打完、打牌要出现过、END_TURN 占比要明显低于 1——退化形态接近 1.0，
+// 健康形态低得多；阈值钉在实测值之上留足余量（Simulations=8 与 0.5 上限维持原值不改：Gumbel 在 8 模拟下正是
+// 强项，健康形态只会更低，实测值出来后才谈重钉）。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class MctsCanaryProof
 {

@@ -1,5 +1,6 @@
 """训练器(tools/league/train)的测试：格式 4 的样本文件读回来是不是写出去的那样；标签和输入分开放、没有标签的决定不进对应那一项；
 留出按种子切；路线聚类只用训练一边的赢局；检查点按卡牌 ID 和原型名对齐；头集；七个头学得会一条编出来的规则；
+round-6 的 value 分布头（two-hot 交叉熵、旧标量检查点的迁移探针两条路、旗标关着时输出照旧）；
 评估表的各个量和五条验收线；导出的 ONNX（13 个输入、词表在元数据里）、对拍和 proof 用的 fixture。
 torch 和 onnxruntime 只在训练用的虚拟环境里，系统 Python 没有 onnx：没有就整组跳过。"""
 import argparse
@@ -1186,6 +1187,129 @@ class Checkpoints(LeagueCase):
 
 
 @unittest.skipIf(torch is None, MISSING)
+class TwoHotValueHead(LeagueCase):
+    """round-6 件②：value 头的分布化（two-hot CE）。损失方向、旧标量检查点的迁移手术（探针收留 / 降级两条路）、
+    旗标关着时导出与输出和过去逐位一致。"""
+
+    def legacy_checkpoint(self, name, bias, weight_zero=True):
+        """round-6 之前的检查点：标量 value 尾层（bins=1），尾层权重清零、bias 定成 bias——每个决定的 z 恒等于 bias，
+        旧 value = σ(bias) 恒定，迁移探针的 |Δ| 可以手算。存盘后删掉 value_bins 键，就是旧检查点的样子。"""
+        torch.manual_seed(5)
+        model = Net(len(VOCAB[:8]), dim=8, heads=2, layers=1, decks=len(ARCH["names"]), value_bins=1)
+        with torch.no_grad():
+            if weight_zero:
+                model.value[-1].weight.zero_()
+            model.value[-1].bias.fill_(bias)
+        path = self.tmp_path / name
+        T.save_model(model, path, VOCAB[:8], ARCH["names"])
+        saved = torch.load(path, map_location="cpu", weights_only=False)
+        del saved["value_bins"]                          # round-6 之前的检查点没有这个键
+        torch.save(saved, path)
+        return model, path
+
+    def test_the_cross_entropy_pulls_the_expectation_toward_the_outcome(self):
+        """loss_mode 开着时 forward 多回 value_logits（已有的输出一个数字不动）；two-hot 标签的 CE 把期望朝真值拉。"""
+        target = B._two_hot(torch.tensor([0.0, 0.5, 1.0]), 17)
+        self.assertEqual(target.argmax(1).tolist(), [0, 8, 16])
+        self.assertEqual(target[1].tolist(), [0.0] * 8 + [1.0] + [0.0] * 8)     # 0.5 恰在中间整格、单格
+        self.assertTrue(torch.allclose(target.sum(1), torch.ones(3)))
+        even = B._two_hot(torch.tensor([0.5]), 16)
+        self.assertEqual((even[0, 7].item(), even[0, 8].item()), (0.5, 0.5))    # B 是偶数：相邻两格对半分
+        torch.manual_seed(1)
+        model = small_model()
+        self.assertEqual((model.value_bins, model.loss_mode), (M.VALUE_BINS, False))   # 缺省：17 格、旗标关
+        s = synthetic(16, games=4)
+        kinds, t = s.row_kinds(), T.targets(s)
+        with small_rows():
+            batch = T.Batch(s, kinds, np.arange(16), CPU, t)
+            off = model(**batch.tensors)
+            self.assertEqual(len(off), len(model.output_names))                  # 旗标关着：元组和过去一样长
+            model.loss_mode = True
+            on = model(**batch.tensors)
+            self.assertEqual(len(on), len(model.output_names) + 1)               # 末尾多回一个 value_logits
+            self.assertEqual(tuple(on[-1].shape), (16, M.VALUE_BINS))
+            for i, name in enumerate(model.output_names):
+                self.assertTrue(torch.equal(on[i], off[i]), name)                # 旗标只添 logits，不动已有的输出
+            batch.outcome = torch.ones_like(batch.outcome)                       # 标签全改成一格的赢
+            batch.has_outcome = torch.ones_like(batch.has_outcome)
+            before = on[model.output_names.index("value")].detach().clone()
+            optimiser = torch.optim.AdamW(model.parameters(), lr=0.05)
+            for _ in range(30):
+                loss, _ = T.loss_of(model, batch, {"value": 1.0})
+                optimiser.zero_grad()
+                loss.backward()
+                optimiser.step()
+            after = dict(zip(model.output_names, model(**batch.tensors)))["value"].detach()
+        self.assertIsNotNone(model.value[-1].weight.grad)                        # CE 的梯度流到分布头
+        self.assertGreater(float(after.mean()), float(before.mean()) + 0.05)     # 期望朝真值动了
+
+    def test_a_scalar_checkpoint_migrates_and_the_probe_accepts_it(self):
+        """旧检查点装进分布头走「迁移」路：尾层改形状、γ 记进加载信息，探针的平均 |Δ| 过线（< 0.02）才收。
+        z=0.05 时旧 value = σ(0.05) = 0.5125，迁移后的期望 ≈ 0.5134——|Δ| ≈ 0.001。"""
+        old, path = self.legacy_checkpoint("scalar-ok.pt", bias=0.05)
+        feeds = Checkpoints.feeds(0)
+        loaded = T.load_model(path, CPU, card_ids=VOCAB[:8], arch_names=ARCH["names"], probe=feeds,
+                              value_bins=M.VALUE_BINS)                       # fit 的写法：显式升到现在的格数，触发迁移
+        info = loaded.value_init
+        self.assertEqual((info["path"], info["gamma"], info["bins"]), ("migrated", M.VALUE_GAMMA, [1, M.VALUE_BINS]))
+        self.assertLess(info["mean_abs_delta"], 0.02)
+        self.assertEqual(tuple(loaded.value[-1].weight.shape), (M.VALUE_BINS, 8))
+        with torch.no_grad():
+            reference = dict(zip(old.output_names, old(**feeds)))["value"]
+            value = dict(zip(loaded.output_names, loaded(**feeds)))["value"]
+        self.assertTrue(torch.allclose(value, reference, atol=0.02))             # 探针就是这一条：新旧 value 在闸线内
+        # 同一份检查点不给 value_bins（evaluate / parity / export 的缺省路）按存盘形状原样读，一位不差。
+        plain = T.load_model(path, CPU)
+        self.assertEqual(plain.value_bins, 1)
+        with torch.no_grad():
+            as_saved = dict(zip(plain.output_names, plain(**feeds)))["value"]
+        self.assertTrue(torch.equal(as_saved, reference))
+        # 新形状的检查点对齐装载走「原生」路：没有迁移、没有 γ。
+        torch.manual_seed(6)
+        fresh_path = self.tmp_path / "fresh.pt"
+        T.save_model(Net(len(VOCAB[:8]), dim=8, heads=2, layers=1, decks=len(ARCH["names"])), fresh_path, VOCAB[:8], ARCH["names"])
+        native = T.load_model(fresh_path, CPU, card_ids=VOCAB[:8], arch_names=ARCH["names"], probe=feeds)
+        self.assertEqual(native.value_init, {"path": "native", "bins": [M.VALUE_BINS, M.VALUE_BINS], "gamma": None})
+
+    def test_a_failed_probe_downgrades_to_backbone_only(self):
+        """z=0.8：旧 value = σ(0.8) = 0.690，γ=4 的迁移期望 ≈ 0.754——平均 |Δ| ≈ 0.064 超线，走降级路：
+        主干照带、value 尾层零初始化，初始期望 E ≡ 0.5。"""
+        _, path = self.legacy_checkpoint("scalar-skew.pt", bias=0.8)
+        loaded = T.load_model(path, CPU, card_ids=VOCAB[:8], arch_names=ARCH["names"], probe=Checkpoints.feeds(0),
+                              value_bins=M.VALUE_BINS)
+        info = loaded.value_init
+        self.assertEqual(info["path"], "downgraded")
+        self.assertGreaterEqual(info["mean_abs_delta"], 0.02)
+        feeds = Checkpoints.feeds(0)
+        with torch.no_grad():
+            value = dict(zip(loaded.output_names, loaded(**feeds)))["value"]
+        self.assertTrue(torch.allclose(value, torch.full_like(value, 0.5), atol=1e-6))
+
+    @unittest.skipIf(onnx is None or onnxruntime is None, NO_RUNTIME)
+    def test_default_flags_keep_the_export_and_the_outputs_exactly_as_before(self):
+        """导出、predict/score 走缺省旗标：ONNX 的输出表照旧（没有 value_logits 这个输出）、torch 对 onnx 逐位可比，
+        期望落在 0..1；旗标开关不改变 value 本身。"""
+        torch.manual_seed(4)
+        model = Net(len(VOCAB), dim=16, heads=2, layers=2, decks=len(ARCH["names"])).eval()
+        path = self.tmp_path / "twohot.onnx"
+        export(model, path, card_vocab=VOCAB, arch_vocab=ARCH["names"])
+        session = onnxruntime.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+        names = [o.name for o in session.get_outputs()]
+        self.assertEqual(names, list(OUTPUTS))                                   # 输出表照旧，没有 logits 的尾巴
+        feeds = Checkpoints.feeds(0)
+        # feeds 是 torch 张量；ORT 只认 numpy（torch 2.2 的旧链能隐转、新链不收）。
+        got = dict(zip(names, session.run(None, {k: v.numpy() if isinstance(v, torch.Tensor) else v for k, v in feeds.items()})))
+        with torch.no_grad():
+            mine = dict(zip(model.output_names, model(**feeds)))
+        np.testing.assert_allclose(got["value"], mine["value"].numpy(), atol=1e-5)
+        self.assertTrue(((got["value"] > 0.0) & (got["value"] < 1.0)).all())     # 期望是 0..1 的胜率（支持点端点取不到）
+        model.loss_mode = True
+        with torch.no_grad():
+            with_logits = dict(zip(model.output_names, model(**feeds)))
+        self.assertTrue(torch.equal(with_logits["value"], mine["value"]))        # 旗标添的是 logits，value 不动
+
+
+@unittest.skipIf(torch is None, MISSING)
 class SampleCache(LeagueCase):
     """磁盘缓存：流式地建、内存映射读；和直接解码逐列相等；换了内容就原地重建、删旧的；别的目录是别的缓存。"""
 
@@ -1703,6 +1827,7 @@ class Learning(LeagueCase):
         idx = np.arange(s.decisions)
         torch.manual_seed(11)
         model = Net(len(s.vocab), dim=16, heads=4, layers=1, decks=len(ARCH["names"]))
+        model.loss_mode = True                       # fit 的真实损失形态：分布头的交叉熵（two-hot 标签），不是标量 BCE
         decay, free = model.decay_parameters()
         optimiser = torch.optim.AdamW([{"params": decay, "weight_decay": 0.01}, {"params": free, "weight_decay": 0.0}], lr=3e-3)
         with small_rows():
@@ -2075,7 +2200,7 @@ class CommandLine(LeagueCase):
         self.assertTrue(Path(saved["fit"]["cache"]).resolve().is_relative_to(Path(os.environ["SOLOSTONE_SAMPLE_CACHE"]).resolve()))   # 记下样本是从哪份缓存来的
         self.assertIn("sampling: batches in the shuffled order; TF32 off; prefetch on;", text)
         self.assertEqual(summary["fit"]["identity dropout"], 0.0)                         # 身份 dropout 缺省关
-        self.assertIn("; identity dropout 0\n", text)
+        self.assertIn("; identity dropout 0; value head two-hot (17 bins, cross-entropy loss)\n", text)
         if onnx is not None:
             props = {prop.key: prop.value for prop in onnx.load(str(out.with_suffix(".onnx"))).metadata_props}
             self.assertEqual((props["card_vocab"].split("\n"), props["arch_vocab"].split("\n"), props["route_classes"]), (VOCAB, ARCH["names"], "4"))

@@ -16,7 +16,8 @@ deck_num [批, 9, 52] 是卡组画像：第 0 份是我的牌表，1–8 份按�
 种类嵌入 18 行：状态行的 17 种 + 动作行的 11。
 
 七个头（HEAD_OUTPUTS 是头到输出名的对照），全读主干算好的状态行（价值不读动作）：
-  value   最终胜率     读全局行（第 0 行），过 Sigmoid 报 0 到 1；
+  value   最终胜率     读全局行（第 0 行）。分布头（value_bins>1）对支持点报 softmax 后的期望，仍是 0 到 1 的标量，
+          语义与旧标量头（value_bins=1，过 Sigmoid，历史检查点）一致——C# 评估器读的输出名字和形状都不变；
   policy  策略         指针层给每个动作一个分（logits），不是动作的位置是 -1e9；
   keep    换牌         读手牌 10 行，每行一个「留不留」的分；
   belief  信念         读候选 8 行：合法候选行上的 softmax，不是候选的行是 0；
@@ -35,6 +36,10 @@ Net(head_set=…) 的模型永远建着七个头的参数（检查点的张量�
 读出对阵先验，星形拓扑的数据（一个原型对其它所有原型）上这是一条捷径：对阵表不看局面就能排对绝大多数决定，价值头因此
 不学局面。身份缺席时它只能从场面、英雄、双方打过的牌给价值，摘法就是评估消融「去掉身份的 Brier」量的那一种（drop_identity）。
 forward 本身不变：推理、打分、导出、对拍都看不到这一步；检查点里没有它，fit 的记录里有。
+
+损失旗标（loss_mode，缺省关）：fit 里开着时 forward 在输出元组末尾多回一个 value_logits（[批, value_bins]，未过
+softmax），损失侧（batches._value_loss）拿它对 two-hot 标签做交叉熵。推理、打分、导出、对拍都缺省关：输出元组、
+输出次序和数值与过去逐位一致；分布头的期望 value 本身不随旗标变。
 
 规模三档（SIZES，(宽, 层数, 注意力头数)）：S=(96,3,4)、M=(128,4,4)、L=(192,6,8)；指针层恒 1 层 4 头。初值 M
 （约 235 万参数，其中卡牌身份嵌入 11,523 × 128 = 148 万）。
@@ -79,6 +84,9 @@ ACTION_KIND = 11     # 动作行在种类嵌入里的序号（状态行不再有
 # 离首尾连线最远的一点在 4 类（knee）；四类读得出来：短局靠剑、恩佐斯站场不长打、两种长局。8 是第 3 步的占位值。
 ROUTE_CLASSES = 4
 SIZES = {"S": (96, 3, 4), "M": (128, 4, 4), "L": (192, 6, 8)}   # (dim, layers, heads)
+VALUE_BINS = 17          # value 头分布支持点的个数：support_b = linspace(0,1,B)，B=17 时 0.5 恰是中间整格，平局整格落点
+VALUE_GAMMA = 4.0        # 旧标量检查点迁移成分布头的 γ（迁移 logits_b = γ·s_b·z，单调性靠它；load_model 记进加载信息）
+VALUE_PROBE_TOL = 0.02   # 迁移探针的收留线：迁移后新旧 value 的平均 |Δ| 小于它才收，超了降级（checkpoints.load_model）
 
 
 def squashed(num: torch.Tensor) -> torch.Tensor:
@@ -164,14 +172,17 @@ class Pointer(nn.Module):
 
 class Net(nn.Module):
     def __init__(self, vocab: int, width: int = 16, dim: int = 64, heads: int = 4, layers: int = 2, kinds: int = 18,
-                 decks: int = 1, profiles: int = 52, route_classes: int = ROUTE_CLASSES, head_set: str | tuple = "v2"):
+                 decks: int = 1, profiles: int = 52, route_classes: int = ROUTE_CLASSES, value_bins: int = VALUE_BINS,
+                 head_set: str | tuple = "v2"):
         # decks：原型词表大小（候选行、我的卡组行的 deck 嵌入）。必须显式给定：它随统计文件变，不吃默值。
         # profiles：卡组画像的长度（deck_num 最后一维）。
         # kinds：种类嵌入的行数，18 = 状态行的 17 种 + 动作行的 11。
         # route_classes：route 头的类数。
+        # value_bins：value 头的输出宽度。1 = 旧标量头（过 Sigmoid，历史检查点的形状）；>1 = 分布头（softmax 期望）。
         # head_set：HEAD_SETS 的名字，或者一份头名（set_heads 的写法）：forward 和导出算哪些头。
         super().__init__()
         self.vocab, self.width, self.dim, self.profiles = vocab, width, dim, profiles
+        self.value_bins = int(value_bins)
         self.card = nn.Embedding(vocab + 1, dim, padding_idx=vocab)   # 序号 vocab 是「没有卡」
         self.deck = nn.Embedding(decks + 1, dim, padding_idx=decks)   # 序号 decks 是「不是候选行」（deck 是 -1 的行）
         self.kind = nn.Embedding(kinds, dim)
@@ -180,13 +191,15 @@ class Net(nn.Module):
         self.blocks = nn.ModuleList(Block(dim, heads) for _ in range(layers))
         self.norm = nn.LayerNorm(dim)
         self.pointer = Pointer(dim, 4)
-        self.value = nn.Sequential(nn.Linear(dim, dim), nn.GELU(), nn.Linear(dim, 1))
+        self.value = nn.Sequential(nn.Linear(dim, dim), nn.GELU(), nn.Linear(dim, self.value_bins))
         self.win_now = nn.Sequential(nn.Linear(dim, dim), nn.GELU(), nn.Linear(dim, 1))
         self.lose_soon = nn.Sequential(nn.Linear(dim, dim), nn.GELU(), nn.Linear(dim, 1))
         self.keep = nn.Linear(dim, 1)
         self.belief = nn.Linear(dim, 1)
         self.route = nn.Linear(dim, route_classes)
         self.register_buffer("seen", torch.zeros(vocab, dtype=torch.float32))   # 训练时见过的是 1
+        # 分布支持点：不进检查点（persistent=False，旧检查点 strict 装载不认它），跟着模型走设备。
+        self.register_buffer("support", torch.linspace(0.0, 1.0, self.value_bins), persistent=False)
         # 身份嵌入和原型嵌入都是小初值（N(0, 0.02²)）；「没有」的那一行保持 0。
         with torch.no_grad():
             for table in (self.card, self.deck):
@@ -194,6 +207,8 @@ class Net(nn.Module):
                 table.weight[table.padding_idx].zero_()
         self.set_heads(HEAD_SETS[head_set] if isinstance(head_set, str) else head_set)
         self.identity_dropout = 0.0   # 身份 dropout 的概率（训练期 fit 用；0 关着，见模块说明）
+        self.loss_mode = False        # 分布头的损失旗标（训练期 fit 用；关着 forward 不多回 value_logits，见模块说明）
+        self.value_init = None        # load_model 记的 value 头装载路径（迁移/降级/原生），fit 抄进 fit_record
 
     def set_heads(self, names) -> None:
         """forward 和导出算哪些头（头名，见 HEAD_OUTPUTS）。unseen 不学，永远有。"""
@@ -244,7 +259,7 @@ class Net(nn.Module):
             x = block(x, valid)
         h = self.norm(x)
         state = h[:, 0]
-        out = {}
+        out, extra = {}, []                                   # extra：loss_mode 开着时多回的 value_logits
         if "policy" in self.heads:
             # 动作行：同一套嵌入（种类恒为 ACTION_KIND，原型恒是「没有」，补的空行是 0 向量），当指针层的查询。
             actions = self.card(torch.where(a_card < 0, none.new_full(a_card.shape, self.vocab), a_card)) \
@@ -253,7 +268,15 @@ class Net(nn.Module):
             logits = self.pointer(actions, h, valid).squeeze(-1)                # [批, 512]
             out["logits"] = logits * is_action + (is_action - 1) * 1e9             # 不是动作的位置是 -1e9
         if "value" in self.heads:
-            out["value"] = torch.sigmoid(self.value(state)).squeeze(-1)
+            raw = self.value(state)                                        # [批, value_bins]
+            if self.value_bins == 1:
+                out["value"] = torch.sigmoid(raw).squeeze(-1)              # 旧标量头：与过去的网络逐位一致
+            else:
+                # 分布头：标量期望 Σ softmax(logits_b)·support_b——对外的输出名字、形状、语义照旧，C# 一行不改。
+                # softmax 固定在单精度（损失段在 autocast 外读 logits；这条写法将来加 autocast 也不破）。
+                out["value"] = (torch.softmax(raw.float(), dim=1) * self.support).sum(dim=1)
+                if self.loss_mode:
+                    extra.append(raw)
         if "win_now" in self.heads:
             out["win_now"] = torch.sigmoid(self.win_now(state)).squeeze(-1)
         if "lose_soon" in self.heads:
@@ -276,7 +299,7 @@ class Net(nn.Module):
         # unseen 数的是输入里的卡（动作张量的也数），不随头集变。
         out["unseen"] = (self.unseen_count(card, valid) + self.unseen_count(card2, valid)
                          + self.unseen_count(a_card, a_valid) + self.unseen_count(a_card2, a_valid))
-        return tuple(out[name] for name in self.output_names)
+        return tuple(out[name] for name in self.output_names) + tuple(extra)
 
     def unseen_count(self, card: torch.Tensor, valid: torch.Tensor) -> torch.Tensor:
         """输入里有几张卡是训练时没见过的（真行里、序号是词表里的、seen 是 0）。"""

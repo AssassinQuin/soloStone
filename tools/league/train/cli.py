@@ -176,8 +176,15 @@ def fit(args) -> int:
           f" loaded and labelled in {time.time() - started:.1f} s", flush=True)
     print(routes_line(routes, carried=init is not None and bool(init.get("route"))), flush=True)
     torch.manual_seed(args.seed)
-    model = (load_model(Path(args.init), device, card_ids=s.vocab, arch_names=s.arch_names, heads=trained) if init is not None else
+    # 迁移探针的一小批留出决定（--init 才有）：旧标量 value 尾层改形状装进分布头后，新旧 value 在它上面对比
+    # （checkpoints.load_model 的校验闸），超线走降级；走了哪条路在下面的模型行明记出来。
+    probe = B.Batch(s, kinds, hold_idx[:min(32, len(hold_idx))], device, t).tensors if init is not None else None
+    model = (load_model(Path(args.init), device, card_ids=s.vocab, arch_names=s.arch_names, heads=trained,
+                        probe=probe, value_bins=M.VALUE_BINS) if init is not None else
              Net(len(s.vocab), dim=dim, heads=attention, layers=layers, decks=max(1, len(s.arch_names)), head_set=trained).to(device))
+    # 分布头的损失旗标只在 fit 里开着（forward 多回 value_logits 给交叉熵）；predict/score/export/parity 都缺省关。
+    model.loss_mode = model.value_bins > 1
+    value_init = getattr(model, "value_init", None)
     if not 0.0 <= args.identity_dropout <= 1.0:
         raise ValueError(f"--identity-dropout {args.identity_dropout:g} is outside [0, 1]")
     model.identity_dropout = float(args.identity_dropout)
@@ -186,6 +193,8 @@ def fit(args) -> int:
     optimiser = torch.optim.AdamW([{"params": decay, "weight_decay": args.decay}, {"params": free, "weight_decay": 0.0}], lr=args.lr)
     per_epoch = math.ceil(len(train_idx) / args.batch)
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimiser, per_epoch * args.epochs)
+    value_line = (f"; value head two-hot ({model.value_bins} bins, cross-entropy loss)" if model.value_bins > 1
+                  else "; value head scalar (BCE loss)")
     print(f"model: size {args.size}, {sum(parameter.numel() for parameter in model.parameters()):,} parameters on {device};"
           f" heads {', '.join(trained)} (weights {', '.join(f'{head} {weights[head]:g}' for head in trained)});"
           f" {int(model.seen.sum())} cards seen; {float((s.label[train_idx] >= 0).mean()):.1%} of the training decisions carry an answer,"
@@ -193,7 +202,16 @@ def fit(args) -> int:
           f" {int(t.has_belief[train_idx].sum())} carry a belief target; {per_epoch} steps per epoch of batch {args.batch};"
           f" AdamW lr {args.lr:g} on a cosine schedule, weight decay {args.decay:g} (0 on the two embedding tables), clip {args.clip};"
           f" stops when the held-out Brier has not improved for {args.patience} epochs; identity dropout {args.identity_dropout:g}"
+          + value_line
           + (f"; continuing from {args.init}" if init is not None else ""), flush=True)
+    if value_init is not None:                     # fit 日志明记 value 头的装载走了哪条路（迁移的校验闸 / 降级）
+        path, delta = value_init["path"], value_init.get("mean_abs_delta")
+        if path == "migrated":
+            print(f"value head warm start: the scalar tail was migrated to {model.value_bins} bins (gamma {value_init['gamma']:g});"
+                  f" probe mean |delta value| {delta:.4f} < {M.VALUE_PROBE_TOL:g} — accepted", flush=True)
+        elif path == "downgraded":
+            print(f"value head warm start: the migration probe failed (mean |delta value| {delta:.4f} >= {M.VALUE_PROBE_TOL:g});"
+                  f" downgraded to backbone only, the value tail is zero-initialised (E = 0.5 everywhere)", flush=True)
     bucketing = (f" ({B.BUCKET_BATCHES} batches to a chunk, bands of {B.BUCKET_ROWS} state rows and of action rows by powers of two,"
                  " mulligan decisions spread over every batch, the batch order shuffled)") if args.buckets else ""
     print(f"sampling: batches {'length-bucketed' if args.buckets else 'in the shuffled order'}{bucketing}; TF32 {'on' if tf32 else 'off'};"
@@ -275,7 +293,9 @@ def fit(args) -> int:
                   "size": args.size, "lr": args.lr, "batch": args.batch, "weight decay": args.decay, "clip": args.clip,
                   "patience": args.patience, "epoch cap": args.epochs, "seed": args.seed, "init": args.init,
                   "buckets": bool(args.buckets), "tf32": tf32, "prefetch": bool(args.prefetch), "cache": cache,
-                  "identity dropout": float(args.identity_dropout), "sample weights": weights_note}
+                  "identity dropout": float(args.identity_dropout), "sample weights": weights_note,
+                  "value_bins": int(model.value_bins), "value_gamma": (value_init or {}).get("gamma"),
+                  "value init": value_init}
     data = {"files": len(paths), "samples": str(args.samples), "extra": args.extra, "records": s.games, "decisions": s.decisions,
             "trained decisions": len(train_idx), "held-out decisions": len(hold_idx)}
     save_model(model, out.with_suffix(".pt"), s.vocab, s.arch_names, split={"mod": mod, "below": below, "fraction": below / mod},
@@ -406,7 +426,8 @@ def dump_batch(record: dict) -> dict:
 def parity(args) -> int:
     """torch 对 onnxruntime：一批随机输入（批 4，种子 0）；给了 --samples 再加一批真实的决定（前 --limit 个能进网络的）；
     给了 --dump 再和模拟器里 ONNX Runtime 算出来的逐个决定、逐个输出比（dump 的值四舍五入到 6 位小数）。
-    模型按 ONNX 元数据里的词表对齐装载，两边吃的是同一套卡牌序号；比的是 ONNX 实际导出的那些输出。"""
+    模型按 ONNX 元数据里的词表对齐装载，两边吃的是同一套卡牌序号；比的是 ONNX 实际导出的那些输出。
+    过线是逐输出的最大偏差 < --tol（缺省 1e-4；ort_pack.py 的 fp16 旁挂对 fp32 用 2e-2）。"""
     import onnxruntime
 
     device = torch.device(args.device)
@@ -414,12 +435,15 @@ def parity(args) -> int:
     torch.set_float32_matmul_precision("highest")
     given = Path(args.model)
     model_path = given.with_suffix("") if given.suffix == ".pt" else given      # 给前缀或 <前缀>.pt 都行
+    torch_path = model_path.with_suffix(".pt")
+    if model_path.name.endswith(".fp16.onnx"):      # fp16 旁挂文件（ort_pack.py 造的）没有自己的 .pt：torch 参考是同前缀去掉 .fp16 的检查点
+        torch_path = model_path.with_name(model_path.name.removesuffix(".fp16.onnx") + ".pt")
     session = onnxruntime.InferenceSession(str(model_path.with_suffix(".onnx")), providers=["CPUExecutionProvider"])
     meta = session.get_modelmeta().custom_metadata_map
     names = meta["outputs"].split("\n") if meta.get("outputs") else list(OUTPUTS)
     card_ids = meta["card_vocab"].split("\n") if meta.get("card_vocab") else None
     arch_names = meta["arch_vocab"].split("\n") if meta.get("arch_vocab") else None
-    model = load_model(model_path.with_suffix(".pt"), device, card_ids=card_ids, arch_names=arch_names)
+    model = load_model(torch_path, device, card_ids=card_ids, arch_names=arch_names)
     if list(model.output_names) != names:
         raise ValueError(f"{model_path.with_suffix('.onnx')}: its metadata lists outputs {names}, the checkpoint's heads give {list(model.output_names)}")
     worst = defaultdict(float)
@@ -480,7 +504,7 @@ def parity(args) -> int:
             records += 1
     differences = {key: value for key, value in worst.items() if "unseen" not in key}
     mismatches = sum(value for key, value in worst.items() if "unseen" in key)
-    ok = max(differences.values(), default=0.0) < 1e-4 and mismatches == 0
+    ok = max(differences.values(), default=0.0) < args.tol and mismatches == 0
     print("parity: " + "; ".join(f"{key} {value:.2e}" if "unseen" not in key else f"{key} {int(value)}" for key, value in worst.items())
           + f"; dump decisions {records}; {'ok' if ok else 'FAILED'}")
     print("RESULT " + json.dumps({"model": str(model_path), "outputs": names, "dump decisions": records, "worst differences": dict(worst), "ok": ok}))
@@ -652,6 +676,8 @@ def main(argv=None) -> int:
     check.add_argument("--samples", help="a directory of sample files: the first --limit usable decisions are checked too")
     check.add_argument("--seats", nargs="*")
     check.add_argument("--limit", type=int, default=2048)
+    check.add_argument("--tol", type=float, default=1e-4,
+                       help="per-output max deviation that counts as a pass (default keeps the old 1e-4; the fp16 sidecar gate passes 2e-2)")
     check.add_argument("--device", default="cpu")
     check.set_defaults(work=parity)
     hand = commands.add_parser("export", help="align a checkpoint to the engine's current vocabularies by card ID and archetype name;"

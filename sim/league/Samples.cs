@@ -77,6 +77,8 @@ public sealed class SampleWriter : IDisposable
             _out.Write(archetype.Share);
             foreach (short number in archetype.Profile) _out.Write(number);
         }
+        // tag 照传写：训练轮的 tag 由 SeatPolicies 拼（Gumbel 根目标开着时它追加「; gumbel=1」做训练侧分桶标记），
+        // 这里不感知搜索配置——.ls4 格式与答案语义无关，量化改进策略计数和原始访问数走同一个 -2 + int 数组的形状。
         _out.Write(tag ?? "");
     }
 

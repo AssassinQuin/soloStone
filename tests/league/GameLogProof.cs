@@ -7,8 +7,9 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 对局日志（sim/league/GameLog.cs，负责人 2026-12-17 的要求：自博弈的对局数据要有全日志，拿出某局就能
 // 分析蒙特卡洛树搜索有没有生效、核对模拟得对不对）。这里钉住：
 // mcts 内战的一局写出一个日志文件，头部带牌表、种子、先手、策略和复跑命令；
-// 每个可搜索的决定有一个决定块——每个候选一行（访问数、平均价值），访问数总和 = 根访问数，
-// 树选中的下标 = 访问最多的第一个，根价值和每个候选价值都在 0..1，没有退回；
+// 每个可搜索的决定有一个决定块——每个候选一行（原始访问数、平均价值），访问数总和 = 根访问数，
+// 根价值和每个候选价值都在 0..1，没有退回；选中的下标是搜索自己的 ChosenIndex（Gumbel 根目标开时是候选集上
+// σ(logit+g+c_visit·completedQ) 的 argmax，日志读数复算不了；SOLOSTONE_GUMBEL=0 回退路径是访问最多者、并列按先验高者）；
 // 换牌记成「未搜索」；动作行数 = 对局的动作数，尾行和 GameResult 一致；
 // 同一份种子重打一遍，两个日志文件逐字节相同——日志能逐字节复现，就是「模拟是否正确」的可执行判据。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
@@ -105,7 +106,11 @@ internal static class GameLogProof
                 }
                 Check(sum == rootVisits, $"candidate visits {sum} do not add up to the root's {rootVisits}: {head}");
                 Check(worldLines == 1, $"the block carries exactly one world readout line ({worldLines}): {head}");
-                Check(bestIndex == chose, $"the tree chose #{chose} but the most-visited candidate with the prior tie-break is #{bestIndex}: {head}");
+                if (Search.Gumbel)
+                    Check(chose >= 0 && chose < expectedIndex,
+                        $"the gumbel root picked candidate #{chose} of {expectedIndex} candidates: {head}");
+                else
+                    Check(bestIndex == chose, $"the tree chose #{chose} but the most-visited candidate with the prior tie-break is #{bestIndex}: {head}");
             }
 
             // 动作行 = 每个动作一行（四栏：步、回合、动作、双方可见状态）；尾行和 GameResult 一致。
@@ -132,7 +137,8 @@ internal static class GameLogProof
         Check(result.Finished, "the logged game finished: " + result.Error);
         Console.WriteLine($"PASS game log: an mcts mirror game wrote one log per game ({result.Actions} action lines, "
             + $"{blocks} searched decisions across 2 seats, both mulligans marked not searched, no fallback);"
-            + " candidate visits add up to the root's, the tree's pick is the most-visited candidate with ties by prior, values stay in 0..1;"
+            + " candidate visits add up to the root's, the pick is the search's chosen index"
+            + " (most-visited with ties by prior on the fallback path, the gumbel score argmax otherwise), values stay in 0..1;"
             + " every searched block carries one world readout line (step 5; -1/0 when no world is sampled);"
             + " a rerun with the same seed wrote a byte-identical file");
     }

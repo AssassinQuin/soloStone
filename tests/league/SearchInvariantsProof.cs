@@ -30,6 +30,10 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 场景七：把 Search.AfterClone 指到 Invariants.Check，带世界的 mcts 打 6 局，每次克隆后和每次装世界后的调用都没违例，
 // 且克隆/装后两次调用确实都发生了（调用数 ≥ 2 × 装进副本的世界数）；
 // 场景八：普通对局直接 CloneForSimulation 再照 Search 的装法装一个采样世界，Invariants.Check 两次都为空。
+// ①（round-6 Gumbel 根目标，场景九）：Gumbel 开（缺省）时根在候选集内 sequential halving——原始候选访问数逐模拟
+// 恰好一子（和 = 根访问数），VisitCounts 是改进策略的量化计数（每动作 ≥ 1、和 ≥ 合法数、单值 ≤ 256），
+// ImprovedPolicy 和为 1，终选落在合法清单里，同种子两次逐位相同；场景六（对手 Q 翻转）钉的是 Q/U 选择合同，
+// 跑在 SOLOSTONE_GUMBEL=0 的回退路径上（Gumbel 开时根选择走 halving，不由 Q/U 公式预测）。
 internal static class SearchInvariantsProof
 {
     private const string MetaFile = "data/league/wild-meta-2026-12.json";
@@ -167,6 +171,9 @@ internal static class SearchInvariantsProof
         // ⑥ 对手 Q 翻转：根下的子都是对手行动，公开读数重算的 Q/U 选择和搜索推进选中一致。
         OpponentChildrenFlipQ(mine, theirs);
 
+        // ① Gumbel 根目标的量化合同（round-6）。
+        GumbelQuantizedCountsMatchTheRawTree(mine, theirs);
+
         // ⑨ 区域不变量在搜索的每个克隆上成立，也在世界装进副本之后成立。
         int zoneViolations = ZoneInvariantsOnClones(model, mine, theirs, theirsList, mineList);
 
@@ -175,7 +182,9 @@ internal static class SearchInvariantsProof
             + " root priors without sampled worlds sum to one, the with-worlds prior-sum distribution is printed (not asserted),"
             + " state outputs stay in 0..1 over 256 observations, and opponent-action root children select through the 1 - Q flip (recomputed from public readings);"
             + $" zone invariants hold on every simulation clone and after a world is installed (AfterClone hook, {zoneViolations} violations;"
-            + " a direct clone plus sampled-world install also checks clean)");
+            + " a direct clone plus sampled-world install also checks clean); under the gumbel root the raw candidate visits still add up"
+            + " to the root's while the quantized improved-policy counts keep mass on every legal action, the improved policy sums to one,"
+            + " and the same seed rebuilds all of it identically");
     }
 
     // ⑥ 先验和（不抽世界）：Search 根的孩子建好后 RootPriorSum 为 1；根展开前是 0。
@@ -269,7 +278,17 @@ internal static class SearchInvariantsProof
 
     // ⑥ 对手 Q 翻转：先手走 END_TURN，以先手为根方、对手的合法清单建搜索——根的子全是对手行动。
     // 每步推进前用公开读数照 SelectForSlot 重算 Q/U（对手子 Q 取 1 − 平均值），和这一步访问数 +1 的子比对。
+    // 这条 Q/U 合同在 SOLOSTONE_GUMBEL=0 的回退路径上钉（Gumbel 开时根选择走 halving，不由 Q/U 预测；
+    // 1 − Q 翻转本身在非根 PUCT 和 Gumbel 终选的 completedQ 里都活着）。proof 自管还原。
     private static void OpponentChildrenFlipQ(DeckList mine, DeckList theirs)
+    {
+        bool saved = Search.Gumbel;
+        Search.Gumbel = false;
+        try { OpponentChildrenFlipQUnderPuct(mine, theirs); }
+        finally { Search.Gumbel = saved; }
+    }
+
+    private static void OpponentChildrenFlipQUnderPuct(DeckList mine, DeckList theirs)
     {
         var (game, actor, legal) = Decision(mine, theirs, 11);
         PlayerTask endTurn = legal.OfType<EndTurnTask>().FirstOrDefault();
@@ -356,6 +375,36 @@ internal static class SearchInvariantsProof
             }
         }
         Check(sawNonHalf, "at least one visited opponent child has a mean away from 0.5 so the flip is observable");
+    }
+
+    // ① Gumbel 根目标（round-6）的量化合同：Gumbel 开（缺省）时根在候选集内 halving，每个完成的模拟仍恰好访问
+    // 一个根子——RawVisitCounts 的和 = 根访问数；VisitCounts 是改进策略的量化计数（每动作 ≥ 1、和 ≥ 合法数、
+    // 单值 ≤ 256）；ImprovedPolicy 的和为 1；终选落在合法清单里；同种子两次逐位相同。
+    private static void GumbelQuantizedCountsMatchTheRawTree(DeckList mine, DeckList theirs)
+    {
+        var (game, actor, legal) = Decision(mine, theirs, 11);
+        var search = new Search(game, actor, legal, new OnnxEvaluator(Model()), 31337, Simulations) { WaveSize = Simulations };
+        while (!search.Done) search.Step();
+        Check(search.Completed == Simulations && search.Voided == 0,
+            $"the gumbel scenario completed every simulation ({search.Completed} of {Simulations}, {search.Voided} voided)");
+        int[] raw = search.RawVisitCounts;
+        Check(raw.Sum() == search.Completed,
+            $"candidate raw visits add up to the root's under the gumbel root ({raw.Sum()} against {search.Completed} completed simulations)");
+        int[] quantized = search.VisitCounts;
+        Check(quantized.Length == legal.Count && quantized.All(visit => visit >= 1) && quantized.Sum() >= legal.Count,
+            $"the quantized improved-policy counts keep mass on every legal action (min {quantized.Min()}, sum {quantized.Sum()} over {legal.Count})");
+        Check(quantized.Max() <= 256,
+            $"no quantized count exceeds the 256 scale (max {quantized.Max()})");
+        float[] policy = search.ImprovedPolicy;
+        Check(policy.Length == legal.Count && policy.All(p => p >= 0f && p <= 1f) && policy.Sum() is > 0.99f and < 1.01f,
+            $"the improved policy sums to one over the legal actions (sum {policy.Sum():G6})");
+        int chosen = search.ChosenIndex;
+        Check(chosen >= 0 && chosen < legal.Count,
+            $"the gumbel final pick names a legal action ({chosen} of {legal.Count})");
+        var again = new Search(game, actor, legal, new OnnxEvaluator(Model()), 31337, Simulations) { WaveSize = Simulations };
+        while (!again.Done) again.Step();
+        Check(again.VisitCounts.SequenceEqual(quantized) && again.ImprovedPolicy.SequenceEqual(policy) && again.ChosenIndex == chosen,
+            "the same seed rebuilt the same quantized counts, improved policy and final pick");
     }
 
     // 照 Search.SelectForSlot 的两条铁则从公开读数重算应选中的根子：还有没访问过的子时按先验挑它们

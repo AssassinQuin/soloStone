@@ -139,8 +139,9 @@ public sealed class SeatPolicies : IDisposable
         var seats = new SeatPolicies(options);
         if (options.SamplesDir == null) return seats;
         Directory.CreateDirectory(options.SamplesDir);
-        // 样本文件头里的说明：轮次的 tag 加配置说明（并行合并出的文件头照它写，才逐字节同串行）。
-        seats.SampleTag = tag + "; " + seats.Description + seats.RolloutDescription;
+        // 样本文件头里的说明：轮次的 tag 加配置说明（并行合并出的文件头照它写，才逐字节同串行）；
+        // Gumbel 根目标开着时追加 gumbel=1——训练侧按它分桶、中途回退的混合语义样本目录靠它甄别（round-6）。
+        seats.SampleTag = tag + "; " + seats.Description + seats.RolloutDescription + (Search.Gumbel ? "; gumbel=1" : "");
         for (int seat = 1; seat <= 2; seat++)
         {
             int number = seat;
@@ -281,13 +282,14 @@ public sealed class SeatPolicies : IDisposable
         }
     }
 
-    // 搜索自博弈座位的普通决定：这次搜索在根上各合法动作的访问次数（和合法清单同序），样本的答案写 -2。
-    // 整个决定没有产出（回退）时是全 0，照实写——搜索没访问过就是没访问过，训练侧不给它策略信号。
-    // 换牌不搜索，没有访问分布（答案是留位，见 Label）。
+    // 搜索自博弈座位的普通决定：这次搜索的改进策略量化计数（和合法清单同序），样本的答案写 -2。Gumbel 根目标
+    // （round-6）把答案从原始访问数换成 σ(logit+g+c_visit·completedQ) 与访问分布混合后 ×256 的量化计数（每动作
+    // ≥ 1）；SOLOSTONE_GUMBEL=0 时两者同值。整个决定没有产出（回退）时是全 0，照实写——搜索没访问过就是没
+    // 访问过，训练侧不给它策略信号。换牌不搜索，没有访问分布（答案是留位，见 Label）。
     private int[] Visits(int seat, Game game, Controller player, IReadOnlyList<PlayerTask> legal)
     {
         MctsPolicy search = _search[seat - 1];
-        return search != null && player.Choice?.ChoiceType != ChoiceType.MULLIGAN ? search.LastVisitCounts : null;
+        return search != null && player.Choice?.ChoiceType != ChoiceType.MULLIGAN ? search.LastImprovedCounts : null;
     }
 
     private void Watch(int seat, Game game, Controller player, PlayerTask task, int[] stats)
@@ -369,6 +371,7 @@ public sealed class SeatPolicies : IDisposable
             for (int i = 0; i < legal.Count; i++)
             {
                 float value = i < _mcts.LastMeanValues.Length ? _mcts.LastMeanValues[i] : float.NaN;
+                // 候选行带原始访问数（LastVisitCounts）——不是样本答案那份量化改进策略计数；「和 = 根访问数」的合同按它算。
                 int visits = i < _mcts.LastVisitCounts.Length ? _mcts.LastVisitCounts[i] : 0;
                 float prior = i < _mcts.LastPriors.Length ? _mcts.LastPriors[i] : 0f;
                 // 先验进日志：访问数并列时（动作多过模拟数的决定）树按先验高者决定，对拍块要能复算它。

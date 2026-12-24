@@ -9,7 +9,10 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 蒙特卡洛树搜索对象化（sim/league/Search.cs + MctsPolicy.cs，value-network V2 第 3 步，设计表 2026-12-17 §8）：
 // 树由策略头的先验引导（PUCT），叶子由价值截断，没有 rollout。这里钉住：
 // 同一个种子和模拟数建出同一棵树、选同一个动作，一局 mcts 内战打两遍结果逐项相同；
-// 候选访问数的和 = 根的访问数；fixture 的分数是动作的种类码，访问数向种类码最大的动作倾斜；
+// 候选原始访问数的和 = 根的访问数；fixture 的分数是动作的种类码，选择向种类码最大的动作倾斜；
+// round-6 Gumbel 根目标（缺省开，SOLOSTONE_GUMBEL=0 回退）：根在 Gumbel-top-k 候选集内 sequential halving，
+// 终选 argmax σ(logit+g+c_visit·completedQ)，VisitCounts 是改进策略的量化计数（每动作 ≥ 1、和 ≥ 合法数），
+// RawVisitCounts 保留「和 = 根访问数」的原始合同；
 // 根价值和候选价值都在 0..1；评估器恒抛 → 每次模拟作废、整个决定退回合法清单第一项并记 "game clone failed"；
 // 叶子报「没见过的卡」→ 值按 0.5 回传并计数；换牌走评估器的换牌头（fixture 全留）；
 // 一回合里同一种动作挑满 NeuralPolicy.RepeatLimit 次后不再给它挑（护栏和 NeuralPolicy 同一条规则）。
@@ -72,7 +75,8 @@ internal static class SearchProof
         NullListIsTheOldBehaviour(boarlock, list);
         Console.WriteLine("PASS league search: the mcts policy drives the pinned Search (policy-head priors, value-truncated leaves, no rollouts);"
             + " the same seed and simulation count rebuilt the same tree and the same mirror game twice;"
-            + " candidate visits add up to the root's visits and the kind-code priors steered the pick to the highest kind code;"
+            + " candidate raw visits add up to the root's visits, the quantized improved-policy counts keep mass on every action,"
+            + " and the kind-code priors steered the pick to the highest kind code;"
             + " root and candidate values stay in 0..1;"
             + " an evaluator that always throws voids every simulation and the policy falls back to the first legal action with \"game clone failed\";"
             + " leaves that report unseen cards are backed up as 0.5 and counted;"
@@ -142,8 +146,12 @@ internal static class SearchProof
         while (!search.Done) search.Step();
         int[] visits = search.VisitCounts;
         Check(visits.Length == legal.Count, "the visit counts are laid out in the legal order");
-        Check(visits.Sum() == search.Completed,
-            $"candidate visits add up to the root's ({visits.Sum()} against {search.Completed} completed simulations)");
+        // Gumbel 开（缺省）时 VisitCounts 是改进策略的量化计数（每动作 ≥ 1、和 ≥ 合法数）；「候选访问数和 = 根访问
+        // 数」的原始合同挪到 RawVisitCounts 上（SOLOSTONE_GUMBEL=0 的回退路径下两者同值，断言两头都成立）。
+        Check(search.RawVisitCounts.Sum() == search.Completed,
+            $"candidate raw visits add up to the root's ({search.RawVisitCounts.Sum()} against {search.Completed} completed simulations)");
+        Check(visits.All(visit => visit >= 1) && visits.Sum() >= legal.Count,
+            $"the quantized improved-policy counts keep mass on every legal action (min {visits.Min()}, sum {visits.Sum()} over {legal.Count})");
         Check(search.Completed == Simulations && search.Voided == 0,
             $"every simulation completed ({search.Completed} of {Simulations}, {search.Voided} voided)");
         Check(search.RefusedLeaves == 0, "the fixture model refuses no leaf");
@@ -151,7 +159,7 @@ internal static class SearchProof
         Check(chosen >= 0 && chosen < legal.Count, "the search chose a legal action");
         PlayerTask pick = legal[chosen];
         Check((int)pick.PlayerTaskType == legal.Max(option => (int)option.PlayerTaskType),
-            $"the kind-code priors steered the visits to the highest kind code ({pick.PlayerTaskType} of "
+            $"the kind-code priors steered the pick to the highest kind code ({pick.PlayerTaskType} of "
             + string.Join("/", legal.Select(option => option.PlayerTaskType).Distinct().OrderBy(x => x)) + ")");
         foreach (float mean in search.MeanValues)
             Check(float.IsNaN(mean) || mean is >= 0f and <= 1f, "every candidate's mean value is in 0..1 or unset");
@@ -207,8 +215,12 @@ internal static class SearchProof
         Check(search.Completed == Simulations && search.Voided == 0,
             $"a value-only model completes every simulation without a policy head ({search.Completed} of {Simulations}, {search.Voided} voided)");
         Check(search.ChosenIndex >= 0 && search.ChosenIndex < legal.Count, "the V model's search names a legal action");
-        Check(search.VisitCounts.Sum() == search.Completed,
-            $"the uniform priors still spread visits over the candidates ({search.VisitCounts.Sum()} of {search.Completed})");
+        // V 模型没有 logit：候选按 Gumbel 噪声序选出、改进策略纯 σ（全 0 分数的 softmax 均匀），量化计数铺满每个动作。
+        int[] counts = search.VisitCounts;
+        Check(counts.All(visit => visit >= 1) && counts.Sum() >= legal.Count,
+            $"the uniform priors still spread the improved-policy counts over every action (min {counts.Min()}, sum {counts.Sum()} of {legal.Count})");
+        Check(search.RawVisitCounts.Sum() == search.Completed,
+            $"the raw candidate visits still add up to the root's ({search.RawVisitCounts.Sum()} of {search.Completed})");
         Check(search.RootValue is >= 0f and <= 1f, $"the V model's root value is in 0..1 ({search.RootValue})");
         var policy = new MctsPolicy(new ValueOnlyEvaluator(), 7, 4);
         PlayerTask task = policy.Choose(game, actor, legal);

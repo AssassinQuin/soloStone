@@ -22,8 +22,9 @@ namespace LeagueSim;
 /// 搜索没有产出记 <c>"the search produced nothing"</c>；都取合法清单第一项并计一次回退（<see cref="Fallbacks"/>）。
 /// 读数（LastVisitCounts 等）全部保留，对局日志（SeatPolicies.LoggedPolicy）和汇总行照旧读；访问数和价值摆在
 /// 传入的合法清单上——护栏拿走过的动作是 0（按任务对回原清单的下标）。搜索自博弈的样本答案也从这三个读数出
-/// （SeatPolicies 的搜索座位按 AnswerSource.Search 拿住这个实例）：普通决定是 <see cref="LastVisitCounts"/>
-/// （样本写 -2），换牌是 <see cref="LastChosen"/> 指的那一个 ChooseTask（留下的那几张，样本写留位）——设计第 3、6、8 节。
+/// （SeatPolicies 的搜索座位按 AnswerSource.Search 拿住这个实例）：普通决定是 <see cref="LastImprovedCounts"/>
+/// （Gumbel 根目标的改进策略量化计数，样本写 -2；原始访问数在 <see cref="LastVisitCounts"/>，对局日志读），
+/// 换牌是 <see cref="LastChosen"/> 指的那一个 ChooseTask（留下的那几张，样本写留位）——设计第 3、6、8 节。
 /// 抽世界的读数：每个决定一份
 /// LastWorld*（抽到的原型/版本取世界记录的最后一条，重抽/残差/发不满是这次搜索的累计），跨决定累计
 /// WorldMs/WorldsSampled/ProvenanceRedrawn/ResidualKept/KeepShort/InstallFailures，Program 汇总打印。</para>
@@ -42,11 +43,18 @@ public sealed class MctsPolicy : IValuePolicy
     /// （Policies.Create 不知道牌表，Program 把每个座位的对手牌表经 Seat 递进来）。</summary>
     public IReadOnlyList<string> TheirTrueList { get; set; }
 
-    /// <summary>上一次选择时，根节点对各合法动作的访问次数（与传入 legal 同序；树外/被护栏拿走的为 0）。
-    /// 普通决定的样本答案（-2）就是它，长度 = 合法动作数、和 = <see cref="LastRootVisits"/>（搜索过的决定）；
+    /// <summary>上一次选择时，根节点对各合法动作的原始访问数（与传入 legal 同序；树外/被护栏拿走的为 0）。
+    /// 长度 = 合法动作数、和 = <see cref="LastRootVisits"/>（搜索过的决定，没有对不上根子的模拟时）；
     /// 唯一合法动作是 { 1 }；整个决定没有产出（回退）也是全 0——搜索没访问过就是没访问过，照实写，训练侧不从它学；
-    /// 换牌不搜索，全 0（换牌的答案是留位，不走这个）。</summary>
+    /// 换牌不搜索，全 0（换牌的答案是留位，不走这个）。样本答案用 <see cref="LastImprovedCounts"/>（Gumbel 根目标
+    /// 的改进策略量化计数；SOLOSTONE_GUMBEL=0 时两者同值）。</summary>
     public int[] LastVisitCounts { get; private set; } = Array.Empty<int>();
+
+    /// <summary>上一次选择的改进策略量化计数（与传入 legal 同序；Gumbel 关时与 <see cref="LastVisitCounts"/> 同值）：
+    /// σ(logit+g+c_visit·completedQ) 与访问分布按论文比例混合后 ×256 量化的计数（每动作 ≥ 1，和 ≥ 合法数）。
+    /// 搜索自博弈普通决定的样本答案（-2）写它；回退的决定全 0（照实写，训练侧不给策略信号）；换牌全 0；
+    /// 唯一合法动作是 { 1 }。</summary>
+    public int[] LastImprovedCounts { get; private set; } = Array.Empty<int>();
 
     /// <summary>上一次根节点总访问次数（= 完成的模拟数；作废的不回传）。proof 拿它核样本里访问数之和。</summary>
     public int LastRootVisits { get; private set; }
@@ -185,6 +193,7 @@ public sealed class MctsPolicy : IValuePolicy
         if (legal.Count == 1)
         {
             LastVisitCounts = new[] { 1 };
+            LastImprovedCounts = new[] { 1 };
             LastMeanValues = new[] { float.NaN };
             LastPriors = new[] { 0f };
             LastRootVisits = 1;
@@ -248,20 +257,29 @@ public sealed class MctsPolicy : IValuePolicy
         }
 
         // 读数摆在传入的合法清单上：护栏拿走的动作是 0（按任务对回原清单的下标），树外动作也是 0。
+        // 两条访问数读数并存（Gumbel 根目标，round-6）：LastVisitCounts 是原始访问数（对局日志和「和 = 根访问数」
+        // 的合同照旧）；LastImprovedCounts 是改进策略的量化计数（×256，每动作 ≥ 1）——搜索自博弈的样本答案写它。
         var visits = new int[legal.Count];
+        var improved = new int[legal.Count];
         var means = new float[legal.Count];
         var priors = new float[legal.Count];
         Array.Fill(means, float.NaN);
         float[] searchPriors = search.RootPriors;
-        for (int j = 0; j < allowed.Count && j < search.VisitCounts.Length; j++)
+        int[] rawCounts = search.RawVisitCounts;
+        int[] improvedCounts = search.VisitCounts;
+        for (int j = 0; j < allowed.Count && j < rawCounts.Length; j++)
         {
             int at = IndexOf(legal, allowed[j]);
             if (at < 0) continue;
-            visits[at] = search.VisitCounts[j];
+            visits[at] = rawCounts[j];
+            improved[at] = improvedCounts[j];
             means[at] = search.MeanValues[j];
             priors[at] = j < searchPriors.Length ? searchPriors[j] : 0f;
         }
         LastVisitCounts = visits;
+        // 回退的决定（一个模拟都没做成）改进计数也照实写全 0：量化公式在只有候选没有真访问时会给非零的 σ，
+        // 但「搜索没访问过就是没访问过」的合同优先（其余退回路：没候选/根访问 0 时 improved 本来就是全 0）。
+        LastImprovedCounts = search.Completed == 0 ? new int[legal.Count] : improved;
         LastMeanValues = means;
         LastPriors = priors;
         LastRootVisits = search.Completed;
@@ -347,6 +365,7 @@ public sealed class MctsPolicy : IValuePolicy
     private PlayerTask KeepForMulligan(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
     {
         LastVisitCounts = new int[legal.Count];
+        LastImprovedCounts = new int[legal.Count];
         LastMeanValues = new float[legal.Count];
         LastPriors = new float[legal.Count];
         Array.Fill(LastMeanValues, float.NaN);

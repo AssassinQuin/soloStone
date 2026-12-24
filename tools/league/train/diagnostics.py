@@ -202,6 +202,8 @@ def layer3_distribution(s: S.Samples, alarms, floor: int = ARCH_FLOOR) -> dict:
                             f"{'…' if len(short) > 12 else ''}——覆盖缺口，这些对局的层内指标不可下结论", "warn"))
 
     # 访问熵：-2 决定的根访问分布归一化熵（均值）与 top-1 份额——逐轮趋势数据点，不报警；全 0 的访问是写坏了的。
+    # 语义注（2026-12-24 Gumbel 起）：样本里的计数是改进策略的量化分布（不再是原始访问数）——熵/top-1 读的是它，
+    # 逐轮对比只该在同语义段内比（文件 tag 带 gumbel=  可分桶）。
     idx = np.nonzero(np.asarray(s.label) == -2)[0]
     ent, top, zero, missing = [], [], 0, 0
     for i in idx:

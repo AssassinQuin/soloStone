@@ -171,9 +171,10 @@ internal static class SamplesProof
             + $" record three games each on both seats, every plain answer sits inside its action rows and every keep mask inside the hand rows;"
             + " the answer source follows the configuration (the line policy judges for itself, a labeler teaches the other seats,"
             + " mcts without a labeler is search self-play, the rest have no answer): through SeatPolicies an mcts mirror answers -2"
-            + " with root visit counts on every plain decision (one per action row, adding up per seat to the searches' root visits)"
-            + " and the keep mask on the mulligan, never -1; decision by decision the counts equal the search's own readouts"
-            + " (sum = root visits, length = legal count, argmax = the chosen index); a labelled mcts answers with the teacher's index;"
+            + " on every plain decision (one count per action row; under the gumbel root the improved-policy counts keep mass on every"
+            + " action, without it the raw visit counts add up per seat to the searches' root visits) and the keep mask on the mulligan,"
+            + " never -1; decision by decision the counts equal the search's own readouts"
+            + " (length = legal count, and on the fallback path sum = root visits with the pick at the visit argmax); a labelled mcts answers with the teacher's index;"
             + " a line policy behind the game-log wrapper keeps its answers; greedy answers -1");
     }
 
@@ -504,10 +505,11 @@ internal static class SamplesProof
 
     // 搜索自博弈的答案（设计第 3、6、8 节）：没配老师的 mcts 座位每个普通决定的答案是 -2 加根访问分布，换牌是留位；
     // 答案来源按配置定（SeatPolicies.SourceOf），不从策略实现了哪个接口推。钉住：
-    // ① 配置表；② 真实接线（SeatPolicies，mcts 对 mcts，--samples-dir）：普通决定全是 -2、访问数和动作行同长、
-    // 逐座位之和 = 搜索座位身上的 SumRootVisits 加唯一合法动作的决定数（每个决定访问数之和 = 根访问数），没有 -1，
-    // 换牌是全留的留位（fixture 的换牌头全留）；③ 手工接线逐决定对搜索自己的读数（和 = LastRootVisits、
-    // 长度 = 合法动作数、最大访问数的下标 = LastChosen）；④ 配了 --labeler 答案回到老师的下标，没有 -2；
+    // ① 配置表；② 真实接线（SeatPolicies，mcts 对 mcts，--samples-dir）：普通决定全是 -2、计数和动作行同长、
+    // 没有负数——Gumbel 根目标（缺省开）下答案是改进策略的量化计数（每动作 ≥ 1、和 ≥ 合法数），回退路径
+    // （SOLOSTONE_GUMBEL=0）下是原始访问数（逐座位之和 = 搜索座位身上的 SumRootVisits 加唯一合法动作的决定数），
+    // 没有 -1，换牌是全留的留位（fixture 的换牌头全留）；③ 手工接线逐决定对搜索自己的读数（和 = LastRootVisits、
+    // 长度 = 合法动作数；终选的复算合同按 Gumbel 与回退分开钉）；④ 配了 --labeler 答案回到老师的下标，没有 -2；
     // ⑤ 线策略带 --log-dir 答案不丢（壳不转发接口，按类型推会把它推成「没有答案」）；⑥ 贪心不配老师照旧 -1。
     private static void SearchSelfPlayAnswers()
     {
@@ -605,13 +607,21 @@ internal static class SamplesProof
                     $"seat {seat + 1}, step {decision.Step}: a search self-play decision answers -2 with visit counts (label {decision.Label})");
                 Check(decision.Visits.Length == decision.Actions && decision.Actions >= 1 && decision.Visits.All(visit => visit >= 0),
                     $"seat {seat + 1}, step {decision.Step}: {decision.Visits.Length} visit counts, one per action row ({decision.Actions}), none negative");
+                // Gumbel 根目标（缺省开）：答案已换成改进策略的量化计数（每动作 ≥ 1、和 ≥ 合法数）；
+                // 回退的决定仍写全 0（有退回时这条让位，按上面的 ≥ 0 钉）。
+                if (Search.Gumbel && seats[seat].Fallbacks == 0)
+                    Check(decision.Visits.All(visit => visit >= 1) && decision.Visits.Sum() >= decision.Actions,
+                        $"seat {seat + 1}, step {decision.Step}: the improved-policy counts keep mass on every action"
+                        + $" (min {decision.Visits.Min()}, sum {decision.Visits.Sum()} over {decision.Actions} rows)");
                 Check(decision.Phase == 0, $"seat {seat + 1}, step {decision.Step}: a search answer carries no phase ({decision.Phase})");
                 if (decision.Actions == 1) singles++;
                 written += decision.Visits.Sum();
             }
-            Check(written == seats[seat].SumRootVisits + singles,
-                $"seat {seat + 1}: the visit counts add up to the root visits of every search ({written} written against"
-                + $" {seats[seat].SumRootVisits} searched + {singles} single-action decisions)");
+            // 「和 = 根访问数」是原始访问数的合同（回退路径）；Gumbel 下答案是量化改进策略计数，和不再等于它。
+            if (!Search.Gumbel)
+                Check(written == seats[seat].SumRootVisits + singles,
+                    $"seat {seat + 1}: the visit counts add up to the root visits of every search ({written} written against"
+                    + $" {seats[seat].SumRootVisits} searched + {singles} single-action decisions)");
         }
         Check(plain > 20 && mulligans == 2, $"the mirror wrote {plain} plain decisions and {mulligans} mulligans");
     }
@@ -716,7 +726,14 @@ internal static class SamplesProof
             Check(decision.Label == -2 && decision.Visits.SequenceEqual(visits) && decision.Visits.Length == legal && decision.Actions == legal,
                 $"step {d}: the answer is the search's visit counts in the legal order ({decision.Visits.Length} of {legal} legal actions)");
             Check(visits.Sum() == root, $"step {d}: the visit counts add up to the root's visits ({visits.Sum()} against {root})");
-            // 并列裁决的新合同（Search.ChosenIndex）：访问最多者中先验高者优先，再同取清单靠前的——
+            if (Search.Gumbel)
+            {
+                // Gumbel 根目标：终选是候选集上 argmax σ(logit+g+c_visit·completedQ)，logit/g 不在日志读数里，
+                // 复算不了——这里只钉它指在合法清单上；「访问最多者、并列按先验」的复算合同属于回退路径（下面那段）。
+                Check(chosen < legal, $"step {d}: the gumbel pick names a legal action ({chosen} of {legal})");
+                continue;
+            }
+            // 并列裁决的合同（SOLOSTONE_GUMBEL=0 回退路径的 Search.ChosenIndex）：访问最多者中先验高者优先，再同取清单靠前的——
             // 动作多过模拟数时所有访问并列在 1，旧「取第一个最大」的断言会错怪先验裁决。
             int best = -1, bestVisits = 0;
             float bestPrior = -1f;

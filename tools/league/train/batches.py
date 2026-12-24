@@ -363,9 +363,31 @@ def _masked_mean(values: torch.Tensor, mask: torch.Tensor, weight: torch.Tensor 
     return (values * mask * weight).sum() / (mask * weight).sum().clamp(min=1)
 
 
-def _value_loss(out, batch):
-    return _masked_mean(F.binary_cross_entropy(out[HEAD_OUTPUTS["value"]], batch.outcome, reduction="none"),
-                        batch.has_outcome.float(), batch.sample_weight)
+def _two_hot(outcome: torch.Tensor, bins: int) -> torch.Tensor:
+    """价值标签落格：outcome y∈{0, 0.5, 1} 映到支持点上的连续位置 y·(B−1)，质量分给相邻两格（two-hot）。
+    y=0.5 且 B=17 时恰落在中间整格、单格；y=0、y=1 也是单格。回 [决定, B] 的概率行（每行和为 1）。"""
+    position = outcome.reshape(-1) * (bins - 1)              # 拍平成一维列：batch.outcome 的形状不该影响落格
+    low = torch.floor(position)
+    frac = position - low
+    low = low.long().clamp(0, bins - 1)
+    high = (low + 1).clamp(max=bins - 1)                     # y=1 时 low 已是末格，high 收到同一格、加的质量是 0
+    target = torch.zeros(position.shape[0], bins, device=outcome.device, dtype=outcome.dtype)
+    # src 也取成二维列：一维 [N] 对二维 index 在 scatter_ 里不广播（torch 2.2 直接报维度越界）。
+    target.scatter_(1, low[:, None], (1.0 - frac)[:, None])
+    return target.scatter_add_(1, high[:, None], frac[:, None])
+
+
+def _value_loss(out, batch, value_logits: torch.Tensor | None = None):
+    """value 头的损失。给了 value_logits（fit 的分布旗标开着，forward 多回的那个）就用交叉熵对 two-hot 标签；
+    没有就是过去那条 BCE（标量头、predict/score 的路径）。损失段固定单精度：将来 forward 进 autocast 时，
+    logits 的 .float() 把它摘出半精度，今天对 fp32 张量是原样返回、逐位不变。"""
+    if value_logits is None:
+        return _masked_mean(F.binary_cross_entropy(out[HEAD_OUTPUTS["value"]], batch.outcome, reduction="none"),
+                            batch.has_outcome.float(), batch.sample_weight)
+    value_logits = value_logits.float()
+    target = _two_hot(batch.outcome, value_logits.shape[1])
+    ce = F.cross_entropy(value_logits, target, reduction="none")   # 软目标：−(target·log_softmax) 按行求和
+    return _masked_mean(ce, batch.has_outcome.float(), batch.sample_weight)
 
 
 def _policy_loss(out, batch):
@@ -427,11 +449,16 @@ def loss_of(model: Net, batch: Batch, weights: dict, numbers: bool = True) -> tu
     模型的头集里没有的头、权重是 0 的头都不算；头名和输出名照头集表（heads.py）。回（总损失，各头没乘权重的损失）。
     numbers 为假时各头的损失回张量（已经 detach），调用方晚一点再读——fit 预取时这么用，主线程不用等这一步算完就能排
     下一步的核。"""
-    out = dict(zip(model.output_names, model(**batch.tensors)))
+    values = model(**batch.tensors)
+    names = model.output_names
+    # 损失段固定单精度：输出在进损失前 .float()（floating 的才转，unseen 是 int64 不动）。今天没有 autocast，
+    # .float() 对 fp32 张量原样返回、逐位一致；将来 forward 进 autocast 时这里就是损失段的退出点（§4 的约定）。
+    out = {name: (values[i].float() if values[i].is_floating_point() else values[i]) for i, name in enumerate(names)}
+    value_logits = values[len(names)].float() if len(values) > len(names) else None   # 分布旗标开着时 forward 多回的
     losses = {}
     for name in HEADS:
         if HEAD_OUTPUTS[name] in out and weights.get(name, 0) > 0:
-            losses[name] = _LOSSES[name](out, batch)
+            losses[name] = _value_loss(out, batch, value_logits) if name == "value" else _LOSSES[name](out, batch)
     total = sum(weights[name] * value for name, value in losses.items())
     each = {name: value.detach() for name, value in losses.items()}
     return total, ({name: float(value) for name, value in each.items()} if numbers else each)

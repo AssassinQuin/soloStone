@@ -29,6 +29,12 @@ public sealed record RootChildView(int ActionIndex, int Visits, double ValueSum,
 /// 槽位次序处理，同一个种子和模拟数走出同一棵树）。</para>
 /// <para>- 评估器报「没见过的卡」而 <see cref="NeuralPolicy.RefuseUnseenCards"/> 开着：值按 0.5 回传并计数。
 /// 评估抛异常、装世界失败、克隆失败、引擎拒绝动作：这一个槽作废并计数（走过的虚损失照撤）。</para>
+/// <para>- 根目标（Gumbel AlphaZero，round-6；<see cref="Gumbel"/> 缺省开，SOLOSTONE_GUMBEL=0 回退纯访问数）：
+/// 根展开时按 Gumbel-top-k 从根子里选候选集（k = max(2, min(16, 子数))，噪声从种子自带的独立 splitmix64 流出），
+/// 候选内 sequential halving 按 considered_visit 序列表分配访问（mctx seq_halving 同一算法；非根一律维持 PUCT）；
+/// 终选在候选集上取 σ(logit+g+c_visit·completedQ) 最大者，<see cref="VisitCounts"/> 给改进策略的量化计数（样本答案），
+/// <see cref="RawVisitCounts"/> 给原始访问数（对局日志和「候选访问和 = 根访问数」的合同），<see cref="ImprovedPolicy"/>
+/// 给未量化的混合分布。每个完成的模拟仍恰好访问一个根子（halving 只改选谁）。</para>
 /// <para>- 一次模拟至多走 <see cref="MaxDescentSteps"/> 步（防停不下来的截断线），到了按平局回传。</para>
 /// <para>- <see cref="Done"/> 有尝试上限（模拟数的 4 倍）：全部模拟都作废时循环有界，调用方的
 /// `while (!Done)` 不会永转（2026-12-18 全套 proof 空转事故的护栏）。</para>
@@ -45,6 +51,13 @@ public sealed class Search
 
     /// <summary>抽世界随机流的派生常数（搜索种子, 模拟序号 → 独立一条流，和副本对局的克隆种子分开；取值只要稳定）。</summary>
     private const long WorldSeedC = 2862933555777941757L, WorldSeedD = 3037000493L;
+
+    /// <summary>Gumbel 噪声流的派生常数（搜索种子 → 独立一条 splitmix64 流；另起一组，不碰克隆/抽世界那条流，
+    /// 两条既有流上钉住的抽样计数才不变；取值只要稳定）。</summary>
+    private const long GumbelSeedC = 5394551724818369573L, GumbelSeedD = 8273397635446321571L;
+
+    /// <summary>根候选打分的下限（mctx score_considered 的 low_logit；logit 被掩成 −1e9 的候选压到这条线上）。</summary>
+    private const double GumbelLowLogit = -1e9;
 
     private readonly Game _game;
     private readonly IReadOnlyList<PlayerTask> _legal;
@@ -80,6 +93,11 @@ public sealed class Search
                                                  // 比）。null 路径没有这一次评估，根评估照旧在第一次模拟里做（第 3 步行为）。
     private readonly float[] _rootLogits;        // 同一次评估的 logits（根建子的先验；null 路径没有）。
     private readonly IReadOnlyList<string> _theirTrueList;  // 对手真实主牌表；null = 不抽世界，行为和第 3 步一致。
+    private float[] _rootLogitsByLegal;          // 根评估的 logits 按传入合法清单对齐（Gumbel 候选打分用；没评估/没对上/被截断的是 −∞）。
+    private List<Node> _candidates;              // Gumbel 候选集（根子的子集，按 logit+g 的 top-k；根展开时建一次）。
+    private double[] _candidateGumbel;           // 候选的 Gumbel 噪声 g（候选序）。
+    private double[] _candidateLogits;           // 候选的 logit（候选序；终选与改进策略复用）。
+    private int[] _halvingSchedule;              // sequential halving 的 considered_visit 序列（下标 = 已发出的候选访问数）。
 
     /// <summary>搜索是一个对象。game/player/legal 是真实的决定点；evaluator 供叶子的先验和值；
     /// theirTrueList 传对手的真实主牌表（模拟器里两副牌都知道）就开抽世界，传 null 保持第 3 步的行为。</summary>
@@ -105,6 +123,7 @@ public sealed class Search
                 Controller me = _game.Player1.PlayerId == _rootPlayerId ? _game.Player1 : _game.Player2;
                 EvaluatorResult root = _evaluator.Evaluate(new Observation[] { Observation.Build(_game, me, _legal) })[0];
                 _rootLogits = root.Logits;
+                _rootLogitsByLegal = root.Logits;   // 抽世界路径的根评估本来就按传入合法清单出（Observation 用 _legal 建）
                 _rootBelief = root.Belief;
             }
             catch (Exception)
@@ -114,8 +133,19 @@ public sealed class Search
         }
     }
 
-    /// <summary>PUCT 的探索常数（沿用 1.4；MctsPolicy 把自己的同名读数带进来）。</summary>
+    /// <summary>PUCT 的探索常数（沿用 1.4；MctsPolicy 把自己的同名读数带进来）。Gumbel 开时只管非根节点。</summary>
     public double Exploration { get; set; } = 1.4;
+
+    private static readonly bool _gumbelDefault =
+        !string.Equals(Environment.GetEnvironmentVariable("SOLOSTONE_GUMBEL"), "0", StringComparison.Ordinal);
+
+    /// <summary>Gumbel 根目标开关（缺省开；SOLOSTONE_GUMBEL=0 回退纯访问数路径——终选回访问最大、样本写原始访问数）。
+    /// 实例可写：proof 钉住非根 PUCT 或回退路径时把它临时关掉再还原。</summary>
+    public static bool Gumbel { get; set; } = _gumbelDefault;
+
+    /// <summary>终选与改进策略里 completedQ 的权重（调研口径 σ(logit+g+c_visit·completedQ) 的 c_visit）。Q 本就在 0..1；
+    /// mctx 的 (maxvisit_init 50 + 最大访问数)×value_scale 0.1 在本仓 ≤128 模拟的预算段落在 5.0–6.6，钉 5.0 可调。</summary>
+    public double CVisit { get; set; } = 5.0;
 
     /// <summary>一波攒多少个叶子交一次评估（GPU 批 32 起划算；1 = 逐叶，第 3 步的行为）。</summary>
     public int WaveSize { get; set; } = 32;
@@ -206,8 +236,23 @@ public sealed class Search
     /// <summary>每次完成的模拟一条只读世界记录（第几个模拟、原型、版本、残差的实体号）。</summary>
     public IReadOnlyList<WorldRecord> WorldLog => _worldLog;
 
-    /// <summary>根子节点对传入合法清单的访问数（与 legal 同序；树外动作 0）。</summary>
+    /// <summary>根子节点对传入合法清单的访问数（与 legal 同序；树外动作 0）。Gumbel 开时这是<b>改进策略的量化计数</b>
+    /// （×256 取整、和 ≥ 合法数、每动作 ≥ 1——样本答案的形状，「和 = 根访问数」不再成立）；原始访问数在
+    /// <see cref="RawVisitCounts"/>。量化没有缓存的树状态：每次读都按当前树现算（决定读一次，成本低）。</summary>
     public int[] VisitCounts
+    {
+        get
+        {
+            if (!Gumbel) return RawVisitCounts;
+            var counts = new int[_legal.Count];
+            ComputeImproved(counts, new float[_legal.Count]);
+            return counts;
+        }
+    }
+
+    /// <summary>根子节点的原始访问数（与 legal 同序；树外动作 0）。对局日志与「候选访问数和 = 根访问数」的合同读它；
+    /// Gumbel 关时与 <see cref="VisitCounts"/> 同一个数组。</summary>
+    public int[] RawVisitCounts
     {
         get
         {
@@ -216,6 +261,20 @@ public sealed class Search
                 if (child.ActionIndex >= 0 && child.ActionIndex < counts.Length)
                     counts[child.ActionIndex] = child.Visits;
             return counts;
+        }
+    }
+
+    /// <summary>改进策略的混合分布（与 legal 同序；候选之外 0，和为 1）：σ(logit+g+c_visit·completedQ) 与访问分布按
+    /// ratio = n/(n+exp(logits_mean)) 加权（logits_mean 是候选 logit 的 log-mean-exp；n = 候选访问数和，n 为 0 或没有
+    /// logit 时纯 σ）。Gumbel 关时是空数组（那时没有改进策略，访问分布就是 <see cref="RawVisitCounts"/>）。</summary>
+    public float[] ImprovedPolicy
+    {
+        get
+        {
+            if (!Gumbel) return Array.Empty<float>();
+            var policy = new float[_legal.Count];
+            ComputeImproved(new int[_legal.Count], policy);
+            return policy;
         }
     }
 
@@ -233,13 +292,17 @@ public sealed class Search
         }
     }
 
-    /// <summary>访问最多的根子节点（全 0 或没有产出是 -1）。访问数并列时取先验高的（再同取清单靠前的）：
-    /// 2026-12-22 退化修复——动作多过模拟数时所有访问并列（每个子一次首访），按清单序恰好又把恒在 0 号的
-    /// END_TURN 选出来；并列落在先验上，决定回到策略头最喜欢的动作。</summary>
+    /// <summary>这次搜索选中的动作。Gumbel 开时：候选集上 argmax σ(logit+g+c_visit·completedQ)（σ 单调，argmax 用
+    /// 原始分；completedQ 用真值均值、无真值的子按根均值起底，对手行动的子取 1 − Q）；平票取候选序。没有候选
+    /// （根没展开/空根边缘）或一次模拟都没完成时 -1——与纯访问数路径一样，调用方按「the search produced nothing」
+    /// 退回。Gumbel 关时回退纯访问数路径：访问最多的根子节点（全 0 或没有产出是 -1），访问数并列时取先验高的
+    /// （再同取清单靠前的）——2026-12-22 退化修复：动作多过模拟数时所有访问并列（每个子一次首访），按清单序恰好
+    /// 又把恒在 0 号的 END_TURN 选出来；并列落在先验上，决定回到策略头最喜欢的动作。</summary>
     public int ChosenIndex
     {
         get
         {
+            if (Gumbel) return GumbelChosenIndex();
             int best = -1, bestVisits = 0;
             float bestPrior = -1f;
             foreach (Node child in _root.Children)
@@ -603,7 +666,13 @@ public sealed class Search
                 slot.EndKind = 0;
                 return;
             }
-            Node child = SelectForSlot(slot, slot.Node, moves, out PlayerTask toPlay);
+            // 根上 Gumbel 开着且有候选集时走 halving 选择（每个完成的模拟仍恰好访问一个根子）；其余一律 PUCT。
+            Node child;
+            PlayerTask toPlay;
+            if (Gumbel && ReferenceEquals(slot.Node, _root) && _candidates != null)
+                child = SelectRootForSlot(slot, moves, out toPlay);
+            else
+                child = SelectForSlot(slot, slot.Node, moves, out toPlay);
             if (child == null)
             {
                 // 这一个世界对不上任何子：当叶子问网络（不建新子）。
@@ -683,9 +752,19 @@ public sealed class Search
         }
         _evalTicks += Stopwatch.GetTimestamp() - evalStart;
         float[] priors = Priors(result.Logits, matched.Count);
+        if (Gumbel)
+        {
+            // 根这次评估的 logits 是按 matched 对的（先验也按它铺）：对回传入合法清单的下标，Gumbel 候选按它打分。
+            _rootLogitsByLegal = new float[_legal.Count];
+            Array.Fill(_rootLogitsByLegal, float.NegativeInfinity);
+            for (int k = 0; k < matched.Count; k++)
+                _rootLogitsByLegal[indexes[k]] = result.Logits != null && k < result.Logits.Length
+                    ? result.Logits[k] : float.NegativeInfinity;
+        }
         for (int k = 0; k < matched.Count; k++)
             _root.Children.Add(new Node { Parent = _root, Task = matched[k], ActionIndex = indexes[k], ActorId = matched[k].Controller.PlayerId, Prior = priors[k] });
         _root.Expanded = true;
+        InitGumbelCandidates();
         return true;
     }
 
@@ -731,6 +810,7 @@ public sealed class Search
             });
         }
         _root.Expanded = true;
+        InitGumbelCandidates();
         return true;
     }
 
@@ -808,6 +888,276 @@ public sealed class Search
         if (untried != null) { best = untried; bestTask = untriedTask; }
         toPlay = bestTask;
         return best;
+    }
+
+    // —— Gumbel 根目标（round-6；非根一律维持上面的 PUCT）——
+
+    /// <summary>根上建候选集（根展开收尾时调一次；Gumbel 关或根上没有子就不建）：k = max(2, min(16, 子数))，按
+    /// 「logit + g」从子序里取 top-k（平票取子序）。g 从种子自带的独立 splitmix64 流出（派生常数另起一组，
+    /// 克隆/抽世界那条流的抽样计数不受影响）。同时按 (k, 模拟数) 建好 halving 的 considered_visit 序列表。
+    /// 候选集整个搜索一份：Gumbel 噪声和 logit 都不随后续模拟变，变的只有候选的访问数和 completedQ。</summary>
+    private void InitGumbelCandidates()
+    {
+        if (!Gumbel || _root.Children.Count == 0) return;
+        var rng = new SplitMix64(unchecked((ulong)(_seedBase * GumbelSeedC) + (ulong)GumbelSeedD));
+        int count = _root.Children.Count;
+        int k = Math.Min(count, Math.Max(2, Math.Min(16, count)));
+        var gumbel = new double[count];
+        for (int i = 0; i < count; i++) gumbel[i] = GumbelDraw(rng);
+        _candidates = new List<Node>(k);
+        _candidateGumbel = new double[k];
+        _candidateLogits = new double[k];
+        var used = new bool[count];
+        for (int c = 0; c < k; c++)
+        {
+            int best = -1;
+            double bestScore = double.NegativeInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                if (used[i]) continue;
+                double score = LogitAt(_root.Children[i].ActionIndex) + gumbel[i];
+                if (score > bestScore) { bestScore = score; best = i; }
+            }
+            if (best < 0)
+                for (int i = 0; i < count; i++)
+                    if (!used[i]) { best = i; break; }   // 分数全是 −∞（没有 logit 的 V 模型）：按子序补位
+            used[best] = true;
+            _candidates.Add(_root.Children[best]);
+            _candidateLogits[c] = LogitAt(_root.Children[best].ActionIndex);
+            _candidateGumbel[c] = gumbel[best];
+        }
+        _halvingSchedule = BuildHalvingSchedule(k, _simulations);
+    }
+
+    /// <summary>根上的 Gumbel 选择（非根仍走 SelectForSlot 的 PUCT）：按 halving 序列取这一步的 considered_visit，
+    /// 在「访问数恰等」的可匹配候选里取 max(logit+g+c_visit·completedQ)（mctx score_considered 的口径，压
+    /// low_logit）；这个世界对不上的候选跳过。没有恰等的可匹配者时按同公式在可匹配者里降级取——mctx 在全无效
+    /// 时落第一个子，这里取排序最高者，保住「每个完成的模拟恰好访问一个根子」。一个都对不上返回 null
+    /// （当叶子问网络，同 SelectForSlot 的合同）。这一步已发出的候选访问数当序列下标（含在飞虚损失占住的，
+    /// 波内串行处理，同一个种子和模拟数走出同一棵树）。</summary>
+    private Node SelectRootForSlot(WaveSlot slot, List<PlayerTask> moves, out PlayerTask toPlay)
+    {
+        toPlay = null;
+        int k = _candidates.Count;
+        int simIndex = 0;
+        for (int i = 0; i < k; i++) simIndex += _candidates[i].Visits;
+        int consideredVisit = _halvingSchedule[Math.Min(simIndex, _halvingSchedule.Length - 1)];
+        double parentMean = RootParentMean();
+        // 抽世界路径的身份键一张表（同 SelectForSlot：每份合法动作算一次键，同键取靠前的），候选拿键查。
+        Dictionary<string, PlayerTask> byKey = null;
+        if (_theirTrueList != null)
+        {
+            byKey = new Dictionary<string, PlayerTask>(moves.Count, StringComparer.Ordinal);
+            long keyStart = Profile ? Stopwatch.GetTimestamp() : 0;
+            foreach (PlayerTask t in moves)
+            {
+                string key = string.Join(":", KeyParts(slot, t));
+                if (!byKey.ContainsKey(key)) byKey[key] = t;
+            }
+            if (Profile) ProfileKeyTicks += Stopwatch.GetTimestamp() - keyStart;
+        }
+        Node eligible = null, nextBest = null;
+        PlayerTask eligibleTask = null, nextBestTask = null;
+        double eligibleScore = double.NegativeInfinity, nextBestScore = double.NegativeInfinity;
+        for (int i = 0; i < k; i++)
+        {
+            Node child = _candidates[i];
+            PlayerTask match = byKey != null
+                ? byKey.TryGetValue(child.Key, out PlayerTask found) ? found : null
+                : MatchTask(moves, child.Task);
+            if (match == null) continue;   // 这个世界打不出这个候选：跳过
+            double score = Math.Max(GumbelLowLogit, _candidateLogits[i] + _candidateGumbel[i] + CVisit * CompletedQ(child, parentMean));
+            if (child.Visits == consideredVisit && score > eligibleScore)
+            {
+                eligibleScore = score; eligible = child; eligibleTask = match;
+            }
+            if (score > nextBestScore) { nextBestScore = score; nextBest = child; nextBestTask = match; }
+        }
+        if (eligible != null) { toPlay = eligibleTask; return eligible; }
+        if (nextBest != null) { toPlay = nextBestTask; return nextBest; }   // halving 降级：没有恰等的可匹配者
+        return null;
+    }
+
+    /// <summary>Gumbel 的终选：候选集上 argmax logit+g+c_visit·completedQ（σ 单调，argmax 用原始分；平票取候选序）。
+    /// 没有候选（根没展开/空根边缘）或一次模拟都没完成（根访问数 0）时 -1。</summary>
+    private int GumbelChosenIndex()
+    {
+        if (_candidates == null || _root.Visits == 0) return -1;
+        double parentMean = RootParentMean();
+        int best = -1;
+        double bestScore = double.NegativeInfinity;
+        for (int i = 0; i < _candidates.Count; i++)
+        {
+            Node child = _candidates[i];
+            if (child.ActionIndex < 0 || child.ActionIndex >= _legal.Count) continue;
+            double score = Math.Max(GumbelLowLogit, _candidateLogits[i] + _candidateGumbel[i] + CVisit * CompletedQ(child, parentMean));
+            if (score > bestScore) { bestScore = score; best = child.ActionIndex; }
+        }
+        return best;
+    }
+
+    /// <summary>候选的 completedQ（做选择的根方视角）：真值均值（扣在飞虚损失，同 SelectForSlot 的铁则②），
+    /// 还没有真值的子按根均值 FPU 起底（根也没有真值按 0.5）；行动方不是根方的子取 1 − Q——对手选自己最大的
+    /// 等于根方最小的（SelectForSlot 同一条翻转）。</summary>
+    private double CompletedQ(Node child, double parentMean)
+    {
+        double realVisits = child.Visits - child.VirtualVisits;
+        double q = realVisits > 0 ? (child.ValueSum + child.VirtualVisits) / realVisits : parentMean;
+        if (child.ActorId != _rootPlayerId) q = 1.0 - q;
+        return q;
+    }
+
+    /// <summary>根的真值均值（completedQ 的 FPU 起底值；扣在飞虚损失，还没有真值按 0.5）。</summary>
+    private double RootParentMean()
+    {
+        double realVisits = _root.Visits - _root.VirtualVisits;
+        return realVisits > 0 ? (_root.ValueSum + _root.VirtualVisits) / realVisits : 0.5;
+    }
+
+    /// <summary>传入合法清单下标的根 logit（Gumbel 打分用）：没有根评估、动作没对上、logits 被上限截断、NaN 都是
+    /// −∞——负无穷永远进不了候选 top-k，改进策略里权重为 0（非候选的动作最后按 1 质量抬底）。</summary>
+    private double LogitAt(int legalIndex)
+    {
+        if (_rootLogitsByLegal == null || legalIndex < 0 || legalIndex >= _rootLogitsByLegal.Length) return double.NegativeInfinity;
+        float logit = _rootLogitsByLegal[legalIndex];
+        return float.IsNaN(logit) ? double.NegativeInfinity : logit;
+    }
+
+    /// <summary>sequential halving 的 considered_visit 序列（mctx seq_halving.get_sequence_of_considered_visits 同一
+    /// 算法）：第 t 个模拟访问「访问数恰为 sequence[t]」的候选。候选一个时没有 halving，每个模拟顺次抬高门槛；
+    /// 多个时按轮生成——每轮每个在选候选先拿 extra = max(1, n/(log2(k)·在选数)) 次、再把在选集合减半（减到 2 个
+    /// 后在它们之间轮流分），直到预算排满。访问数恰等的候选可能一个都对不上（抽世界的世界缺那步棋）：降级路
+    /// 在 <see cref="SelectRootForSlot"/>。</summary>
+    private static int[] BuildHalvingSchedule(int considered, int simulations)
+    {
+        var sequence = new int[simulations];
+        if (considered <= 1)
+        {
+            for (int t = 0; t < simulations; t++) sequence[t] = t;
+            return sequence;
+        }
+        int log2max = (int)Math.Ceiling(Math.Log2(considered));
+        var visits = new int[considered];
+        int num = considered;
+        int at = 0;
+        while (at < simulations)
+        {
+            int extra = Math.Max(1, simulations / (log2max * num));
+            for (int e = 0; e < extra && at < simulations; e++)
+            {
+                for (int i = 0; i < num && at < simulations; i++)
+                    sequence[at++] = visits[i];
+                for (int i = 0; i < num; i++) visits[i]++;
+            }
+            num = Math.Max(2, num / 2);
+        }
+        return sequence;
+    }
+
+    /// <summary>改进策略的混合分布与它的量化计数（Gumbel 路径的样本答案和读数，<see cref="VisitCounts"/> /
+    /// <see cref="ImprovedPolicy"/> 的共同计算）：候选上先算 σ(logit+g+c_visit·completedQ)，再与访问分布按
+    /// ratio = n/(n+exp(logits_mean)) 加权（论文口径的混合比；logits_mean 是候选 logit 的 log-mean-exp，
+    /// n = 候选访问数和；n 为 0 或没有 logit 时纯 σ）。量化 ×256：floor 加最大余数法（和恰 256，余数按小数
+    /// 部分降序、平票取候选序），最后把 0 质量的合法动作抬到 1（「无一合法动作为 0 质量」，和 ≥ 合法数）。
+    /// counts 和 policy 按传入合法清单对齐；没有候选时不写（调用方初始化的数组本来就是 0——退回的决定照实写）。</summary>
+    private void ComputeImproved(int[] counts, float[] policy)
+    {
+        int k = _candidates?.Count ?? 0;
+        if (k == 0) return;
+        double parentMean = RootParentMean();
+        var scores = new double[k];
+        double maxScore = double.NegativeInfinity;
+        for (int i = 0; i < k; i++)
+        {
+            scores[i] = _candidateLogits[i] + _candidateGumbel[i] + CVisit * CompletedQ(_candidates[i], parentMean);
+            if (scores[i] > maxScore) maxScore = scores[i];
+        }
+        var weights = new double[k];
+        double weightSum = 0;
+        for (int i = 0; i < k; i++)
+        {
+            weights[i] = double.IsNegativeInfinity(maxScore) ? 1.0 : Math.Exp(scores[i] - maxScore);
+            weightSum += weights[i];
+        }
+        // 混合比：n 越大越信 σ（搜索的答案），logits_mean 越大越信访问数（先验本就强时少改）。论文（Danihelka 2022）
+        // 的改进策略就是「σ 分量随预算增长、访问分量退场」这个结构；mctx 的 action_weights 只用 softmax(logit+completedQ)
+        // 不掺 g 和访问数，这里的常数按计划定的论文形钉，round-6 若要逐字对齐伪代码再校。
+        double n = 0, maxLogit = double.NegativeInfinity, logitSum = 0;
+        for (int i = 0; i < k; i++)
+        {
+            n += _candidates[i].Visits;
+            double logit = _candidateLogits[i];
+            if (logit > maxLogit) maxLogit = logit;
+        }
+        if (double.IsNegativeInfinity(maxLogit)) maxLogit = 0;   // 没有 logit（V 模型）：exp 项全按 1 算
+        for (int i = 0; i < k; i++)
+            if (!double.IsNegativeInfinity(_candidateLogits[i]))
+                logitSum += Math.Exp(_candidateLogits[i] - maxLogit);
+        double ratio = 1.0;
+        if (n > 0 && logitSum > 0)
+        {
+            double logitsMean = maxLogit + Math.Log(logitSum / k);
+            ratio = n / (n + Math.Exp(logitsMean));
+        }
+        var mixed = new double[k];
+        for (int i = 0; i < k; i++)
+            mixed[i] = ratio * (weights[i] / weightSum) + (1 - ratio) * (n > 0 ? _candidates[i].Visits / n : 0.0);
+        // 量化 ×256：floor + 最大余数法（Σ floor ≤ 256 ≤ Σ floor + k，余数分得完）。
+        var order = new int[k];
+        var baseCounts = new int[k];
+        int assigned = 0;
+        for (int i = 0; i < k; i++)
+        {
+            order[i] = i;
+            baseCounts[i] = Math.Max(0, (int)Math.Floor(mixed[i] * 256.0));
+            assigned += baseCounts[i];
+        }
+        Array.Sort(order, (a, b) =>
+        {
+            int byFraction = (mixed[b] * 256.0 - baseCounts[b]).CompareTo(mixed[a] * 256.0 - baseCounts[a]);
+            return byFraction != 0 ? byFraction : a.CompareTo(b);
+        });
+        for (int r = 0; r < 256 - assigned && r < k; r++) baseCounts[order[r]]++;
+        for (int i = 0; i < k; i++)
+        {
+            int legalIndex = _candidates[i].ActionIndex;
+            if (legalIndex >= 0 && legalIndex < counts.Length)
+            {
+                counts[legalIndex] = Math.Max(1, baseCounts[i]);
+                policy[legalIndex] = (float)mixed[i];
+            }
+        }
+        for (int j = 0; j < counts.Length; j++)
+            if (counts[j] == 0) counts[j] = 1;   // 非候选（和 0 质量的候选）抬到 1：训练侧归一前没有 0 质量
+    }
+
+    /// <summary>一条 Gumbel(0,1) 噪声：g = −ln(−ln u)，u 从 splitmix64 流出（压到开区间，0 的概率 2⁻⁵³ 也不落 −∞）。</summary>
+    private static double GumbelDraw(SplitMix64 rng)
+    {
+        double u = rng.NextDouble();
+        if (u <= 0) u = 1.0 / 9007199254740992.0;
+        return -Math.Log(-Math.Log(u));
+    }
+
+    /// <summary>splitmix64（和 WorldSampler 里那条同族的流；这里只喂 Gumbel 噪声，不碰克隆/抽世界的派生流，
+    /// 两边钉住的抽样计数互不影响）。</summary>
+    private sealed class SplitMix64
+    {
+        private ulong _state;
+
+        public SplitMix64(ulong seed) => _state = seed;
+
+        public ulong Next()
+        {
+            _state += 0x9E3779B97F4A7C15UL;
+            ulong z = _state;
+            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+            z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+            return z ^ (z >> 31);
+        }
+
+        /// <summary>[0, 1) 的小数（53 位）。</summary>
+        public double NextDouble() => (Next() >> 11) * (1.0 / (1UL << 53));
     }
 
     /// <summary>在一份合法列表里找到与树节点记录的任务「同身份」的动作（同一个世界换个实体清单；第 3 步路径）。</summary>
