@@ -1392,6 +1392,16 @@ result). The store is local only.
 
 ## Workflow scripts on this host
 
+- **宿主 Git Bash 里起 Windows python，print 会向管道输出 CRLF**：`mapfile -t ARR < <(python -c/生成器)` 在
+  宿主跑时（Windows python），print 的 `\r\n` 过管道后 mapfile 剥 `\n` 留 `\r`——每行末尾（最后一个字段）
+  带回车，下游按字段比对/当参数必炸（2026-12-24 linepool 实测：`--vs db69f7397791\r` →「no deck」，四个
+  小坑叠加才定位：表文件本身干净、生成器肉眼看不出、`${arr[@]/$'\r'/}` 模式替换在 cygwin bash 5.3 实测
+  剥不掉、手工单发全是硬编码串从不触发）。
+  *Rule:* 宿主侧生成的行装进数组后，逐元素尾剥：`for i in "${!ARR[@]}"; do ARR[$i]=${ARR[$i]%$'\r'}; done`
+  （不是数组模式替换）。容器内跑 python 无此问题。
+  *Check:* 抓这类病用 `printf '%s' "${ARR[0]}" | od -c`，别信肉眼。
+## Workflow scripts on this host
+
 - **源码变化后的第一波并发任务必须先串行暖构建**：发波脚本（deconfound/linepool/sample/ab）里每个任务
   都过 `build_gate.sh`——源哈希一变，同一波的 N 个任务各自 `--no-incremental` 全量重编整条依赖链，
   在共享卷 `/cache/build-*` 上写竞争撞文件锁（MSB3026 复制重试→MSB4018 GenerateDepsFile「being used
