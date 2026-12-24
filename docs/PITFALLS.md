@@ -1392,6 +1392,14 @@ result). The store is local only.
 
 ## Workflow scripts on this host
 
+- **源码变化后的第一波并发任务必须先串行暖构建**：发波脚本（deconfound/linepool/sample/ab）里每个任务
+  都过 `build_gate.sh`——源哈希一变，同一波的 N 个任务各自 `--no-incremental` 全量重编整条依赖链，
+  在共享卷 `/cache/build-*` 上写竞争撞文件锁（MSB3026 复制重试→MSB4018 GenerateDepsFile「being used
+  by another process」），全波红。暖场时没撞是因为闸哈希一致全跳过；2026-12-24 五笔提交后首发
+  256-sims 标定链实测（WAVE=2 两任务同时重编引擎）。
+  *Rule:* lib.sh 的 `warm_build` 已插进四个发车脚本（起完常驻、发第一波之前）；新建发车脚本照抄。
+  *Check:* 波任务日志里出现「build-gate: … 重编」且同波 >1 任务 = 没暖场。## Workflow scripts on this host
+
 For whoever writes the next dynamic workflow here.
 
 - `world.run("bash", …)` starts WSL's bash, which has neither docker nor python, and absolute command paths fail with
