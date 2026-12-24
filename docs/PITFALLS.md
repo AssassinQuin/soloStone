@@ -1288,10 +1288,24 @@ these kinds.
   not exist in `git status`.
 
 - **全量 proof 闸不要在 GPU 注入的常驻里裸跑**：`resident.sh exec` 继承常驻的 `SOLOSTONE_GPU=1/ORT_DEVICE=cuda`
-  环境会漏进 proof——neural-policy 的 route parity 闸（1e-5 容差）被 CUDA 浮点打破，报 4.7e-4 的伪红
-  （2026-12-23 round-5 采样窗口实测；「proof 路径恒 CPU」的设计前提是 proof 不在 GPU 常驻里跑）。
-  *Rule:* 在 GPU 常驻里跑 proof 先 `unset SOLOSTONE_GPU SOLOSTONE_ORT_DEVICE`，或走 `--fast`/lane 路径。
+  环境会漏进 proof——neural-policy 的 route parity 闸（1e-5 容差）被 CUDA 批 GEMM 的归约序打破，报 4.7e-4 的伪红
+  （2026-12-23 round-5 采样窗口实测；**2026-12-24 又踩一次**——跑链前没读这节，proof 在常驻里直接红）。
+  *Rule:* 在 GPU 常驻里跑 proof 先 `unset SOLOSTONE_GPU SOLOSTONE_ORT_DEVICE`（或显式 `SOLOSTONE_ORT_DEVICE=cpu`），
+  或走 `--fast`/lane 路径。2026-12-24 起 `NeuralPolicyProof` 进程内自钉 CPU（设备在会话构造时读，时机可靠），
+  这一条伪红不再可能出现；env 卫生规则仍适用其它构造评估器的 proof。
   *Check:* proof 日志里出现 `CUDA execution provider enabled` 就是环境漏了，先清 env 再判红。
+- **ProjectReference 编译吃的是 ref 程序集，internal 成员对测试不可见**：SDK 给被引项目产 `obj/.../ref/` 副本，
+  编译引用方时用它，其内容与公开 API 一致、internal 成员不存在——测试里 `LeagueSim.SeatPolicies.RecordQ` 报
+  CS0117「does not contain a definition」，症状像「源码没这个成员」，极易往错方向查（2026-12-24 三特性集成实测：
+  源码、挂载视图、md5 全对，就是编不进；排除了陈旧 dll/符号链接/块注释才落到 ref 程序集）。
+  *Rule:* 测试要用 sim/league 的 internal 成员，在 `LeagueSim.csproj` 加 `<InternalsVisibleTo Include="LeagueProof" />`
+  （引擎 `SabberStoneCore.csproj` 早有同款）；引擎侧同理。CS0117 且源码确有该成员 → 先查 ref 程序集再查别的。
+  *Check:* `strings obj/**/ref/*.dll | grep <成员名>` 无命中即实锤。
+- **工具测试里起宿主进程的用例只能在宿主跑**：`test_scripts.py` 的干跑用例通过 Git Bash（`GITBASH` 路径）起
+  `bash private/train-run/loop/*.sh`——在 Linux 容器里跑 unittest 这 4 个用例 Popen 直接 FileNotFoundError
+  （LOOP_READY 只查 loop/ 目录在不在，查不出宿主工具缺失）。2026-12-24 实测：容器 4 errors、宿主 365 OK。
+  *Rule:* 工具测试的全绿判定以宿主为准（`python -I -B -m unittest discover -s tests/league-tools`）；
+  容器内跑只当作快速回归，4 个 scripts 用例的错不算红。
 
 ## Match logs
 
