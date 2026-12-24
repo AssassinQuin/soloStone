@@ -170,6 +170,15 @@ def fit(args) -> int:
         print(f"sample weights: {weights_note['decisions lowered']} of {s.decisions} decisions lowered to"
               f" {args.unimplemented_weight:g} (their action rows carry an unimplemented card; dump {weights_note['dump']});"
               f" the rest keep weight 1", flush=True)
+    crit_alpha = float(args.criticality_weight)
+    if crit_alpha != 0.0:                     # 缺省 0：整段跳过，不给权重数组，训练一个数字都不变
+        if crit_alpha < 0.0:
+            raise ValueError(f"--criticality-weight {crit_alpha:g} is negative")
+        crit_w = B.criticality_weights(s, crit_alpha)
+        sample_w = B.merge_weights(sample_w, crit_w)
+        print(f"criticality weights: alpha {crit_alpha:g}, {int((crit_w != 1.0).sum())} of {s.decisions} decisions"
+              f" carry a non-zero criticality, composed with"
+              f" {'the unimplemented-weight factor' if weights_note else 'no other factor'} by multiplication", flush=True)
     print(f"samples: {s.decisions} decisions in {s.games} records from {len(paths)} files ({len(train_idx)} decisions to train on,"
           f" {len(hold_idx)} held out of {int(hold_game.sum())} records; {len(all_idx)} of {s.decisions} fit the network);"
           f" vocabulary {len(s.vocab)} cards, {len(s.arch_names)} archetypes; holdout rule: seed mod {mod} < {below};"
@@ -294,6 +303,7 @@ def fit(args) -> int:
                   "patience": args.patience, "epoch cap": args.epochs, "seed": args.seed, "init": args.init,
                   "buckets": bool(args.buckets), "tf32": tf32, "prefetch": bool(args.prefetch), "cache": cache,
                   "identity dropout": float(args.identity_dropout), "sample weights": weights_note,
+                  "criticality alpha": float(args.criticality_weight),
                   "value_bins": int(model.value_bins), "value_gamma": (value_init or {}).get("gamma"),
                   "value init": value_init}
     data = {"files": len(paths), "samples": str(args.samples), "extra": args.extra, "records": s.games, "decisions": s.decisions,
@@ -638,6 +648,10 @@ def main(argv=None) -> int:
                      help="weight for decisions whose action rows carry an unimplemented card (implemented-dump.tsv);"
                           " 1 keeps every decision, which is the default")
     run.add_argument("--implemented-dump", default=None, help="the implemented-census TSV; default the one defshape.py names")
+    run.add_argument("--criticality-weight", type=float, default=0.0,
+                     help="weight decisions by how decided their root visits are: w = 1 + alpha*(1 - normalised entropy"
+                          " of the visits), renormalised to mean 1 over all decisions; 0 (default) leaves every weight"
+                          " alone; multiplies --unimplemented-weight when both are on")
     run.add_argument("--epochs", type=int, default=40, help="epoch cap (default 40)")
     run.add_argument("--batch", type=int, default=512)
     run.add_argument("--lr", type=float, default=3e-4)

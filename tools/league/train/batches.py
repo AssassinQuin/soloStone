@@ -352,6 +352,50 @@ def sample_weights(s: S.Samples, weight: float, dump=None) -> np.ndarray:
                          minlength=s.decisions)
     return np.where(counts > 0, np.float32(weight), np.float32(1.0)).astype(np.float32)
 
+
+def criticality_weights(s: S.Samples, alpha: float) -> np.ndarray:
+    """关键度加权（round-7 感知计划任务 2）：根访问分布越「已定」的决定权重越大，w = 1 + alpha·crit 再整批归一到
+    均值 1；crit_d = 1 − H(visits_d)/log(len(visits_d)) 是归一化熵的补（0=均匀、1=全部压在一个动作上），量的是树
+    搜索自己有多确定，给损失指出哪些决定值得学。熵只在访问和 >0 的决策上算；没有访问串（换牌、样本没记访问）和
+    访问和为 0 的决策 crit=0，只有一个动作的访问串没有均匀可言，crit=1。对数取自然底：H/log(len) 的比值与底无关，
+    写死一个只为算式唯一。alpha=0 返回全 1——cli 在旗标缺省 0 时根本不调这里（训练一个数字不变），这个早退是函数
+    自己守住「关=全 1」的语义。"""
+    column = s.visits
+    rows = [column[d] for d in range(len(column))]          # Ragged（缓存）和 object 数组（解码进内存）都按这一个读法
+    if not len(rows):
+        return np.zeros(0, dtype=np.float32)
+    crit = np.zeros(len(rows), dtype=np.float64)
+    by_length: dict[int, list[int]] = {}
+    for d, row in enumerate(rows):
+        if row is None or not len(row):
+            continue
+        row = np.asarray(row, dtype=np.float64)
+        if (row < 0).any():                                 # 访问次数是计数：负数说明样本坏了，响亮报错不静默
+            raise ValueError(f"decision {d}: visits hold a negative count: {row.tolist()}")
+        if float(row.sum()) <= 0:
+            continue
+        if len(row) == 1:
+            crit[d] = 1.0
+            continue
+        by_length.setdefault(len(row), []).append(d)
+    for length, ds in by_length.items():                    # 熵按长度分组整块算：一串小数组逐个调 numpy 慢一个量级
+        block = np.asarray([rows[d] for d in ds], dtype=np.float64)
+        p = block / block.sum(axis=1, keepdims=True)
+        logp = np.zeros_like(p)
+        positive = p > 0
+        logp[positive] = np.log(p[positive])                # 0 访问的动作对熵的贡献是 0：不进 log
+        crit[ds] = 1.0 - (-(p * logp).sum(axis=1)) / float(np.log(length))
+    w = (1.0 + alpha * crit).astype(np.float32)
+    return w / w.mean()
+
+
+def merge_weights(base: np.ndarray | None, crit: np.ndarray | None) -> np.ndarray | None:
+    """两条权重语义相乘合成（round-7 感知计划任务 2）：残差降权（sample_weights）和关键度加权互为独立的乘性因子，
+    合成取乘积两条都不丢；一道关着（None）就原样返回另一道，两道都关返回 None——调用方不给权重数组，训练走老路。"""
+    if crit is None:
+        return base
+    return crit if base is None else base * crit
+
 # ---- 损失、打分 -----------------------------------------------------------------------------
 
 def _masked_mean(values: torch.Tensor, mask: torch.Tensor, weight: torch.Tensor | None = None) -> torch.Tensor:
