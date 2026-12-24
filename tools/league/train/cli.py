@@ -221,6 +221,10 @@ def fit(args) -> int:
         if path == "migrated":
             print(f"value head warm start: the scalar tail was migrated to {model.value_bins} bins (gamma {value_init['gamma']:g});"
                   f" probe mean |delta value| {delta:.4f} < {M.VALUE_PROBE_TOL:g} — accepted", flush=True)
+        elif path == "calibrated":
+            print(f"value head warm start: the gamma migration missed the gate (mean |delta value| {delta:.4f});"
+                  f" the tail was calibrated on a train-side batch against the old head's outputs;"
+                  f" probe mean |delta value| {delta:.4f} < {M.VALUE_PROBE_TOL:g} — accepted", flush=True)
         elif path == "downgraded":
             print(f"value head warm start: the migration probe failed (mean |delta value| {delta:.4f} >= {M.VALUE_PROBE_TOL:g});"
                   f" downgraded to backbone only, the value tail is zero-initialised (E = 0.5 everywhere)", flush=True)
