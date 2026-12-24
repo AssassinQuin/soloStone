@@ -35,6 +35,14 @@ public sealed record RootChildView(int ActionIndex, int Visits, double ValueSum,
 /// 终选在候选集上取 σ(logit+g+c_visit·completedQ) 最大者，<see cref="VisitCounts"/> 给改进策略的量化计数（样本答案），
 /// <see cref="RawVisitCounts"/> 给原始访问数（对局日志和「候选访问和 = 根访问数」的合同），<see cref="ImprovedPolicy"/>
 /// 给未量化的混合分布。每个完成的模拟仍恰好访问一个根子（halving 只改选谁）。</para>
+/// <para>- 自博弈探索开关（环境变量门控，缺省全关——两个都关时既有对局逐位不变，ε=0 也逐位等于关）：
+/// SOLOSTONE_ROOT_NOISE=1 时根展开把先验掺成 p = (1−ε)·prior + ε·Dir(α)（<see cref="NoiseAlpha"/> 缺省 0.3、
+/// <see cref="NoiseEps"/> 缺省 0.25），混合后的概率取 log 当作根 logit——Gumbel 的候选、halving、终选、改进策略
+/// 和 PUCT 的先验吃同一份噪声（open_spiel alpha_zero 在先验上掺噪声的同形）；SOLOSTONE_PICK_TEMP &gt; 0 时终选
+/// 从原始访问分布 p_i ∝ visits^(1/τ) 抽一个（<see cref="PickTempMoves"/> &gt; 0 时只对每局前 N 个决定生效）。
+/// 噪声与采样各有一条从搜索种子派生的独立 splitmix64 流（常数另起两组，不碰克隆/抽世界/Gumbel 那三条——
+/// 它们钉住的抽样计数不动）；终选的签在第一次读 <see cref="ChosenIndex"/> 时抽一次并缓存（读多次同一动作）。
+/// 样本答案（改进策略量化计数/原始访问数）的写法不动：开关只换「终选选哪个动作」，不换「访问计数=样本答案」。</para>
 /// <para>- 一次模拟至多走 <see cref="MaxDescentSteps"/> 步（防停不下来的截断线），到了按平局回传。</para>
 /// <para>- <see cref="Done"/> 有尝试上限（模拟数的 4 倍）：全部模拟都作废时循环有界，调用方的
 /// `while (!Done)` 不会永转（2026-12-18 全套 proof 空转事故的护栏）。</para>
@@ -55,6 +63,13 @@ public sealed class Search
     /// <summary>Gumbel 噪声流的派生常数（搜索种子 → 独立一条 splitmix64 流；另起一组，不碰克隆/抽世界那条流，
     /// 两条既有流上钉住的抽样计数才不变；取值只要稳定）。</summary>
     private const long GumbelSeedC = 5394551724818369573L, GumbelSeedD = 8273397635446321571L;
+
+    /// <summary>根 Dirichlet 噪声流的派生常数（搜索种子 → 独立一条 splitmix64 流；另起一组，不碰克隆/抽世界/
+    /// Gumbel 那三条既有流——关掉旗标时那些流上钉住的抽样计数逐位不变；取值只要稳定）。</summary>
+    private const long NoiseSeedC = 6876146362674296757L, NoiseSeedD = 3765187290586136139L;
+
+    /// <summary>终选温度抽签流的派生常数（搜索种子 → 独立一条 splitmix64 流；同上，与既有三条流互不挪用）。</summary>
+    private const long PickSeedC = 4531755153125830851L, PickSeedD = 7514703104506161931L;
 
     /// <summary>根候选打分的下限（mctx score_considered 的 low_logit；logit 被掩成 −1e9 的候选压到这条线上）。</summary>
     private const double GumbelLowLogit = -1e9;
@@ -98,6 +113,8 @@ public sealed class Search
     private double[] _candidateGumbel;           // 候选的 Gumbel 噪声 g（候选序）。
     private double[] _candidateLogits;           // 候选的 logit（候选序；终选与改进策略复用）。
     private int[] _halvingSchedule;              // sequential halving 的 considered_visit 序列（下标 = 已发出的候选访问数）。
+    private bool _pickDrawn;                     // 温度终选的签抽过了没有（ChosenIndex 第一次读时抽一次并缓存）
+    private int _pickIndex = -1;                 // 温度终选抽中的合法清单下标（-1 = 没抽过/没得抽）
 
     /// <summary>搜索是一个对象。game/player/legal 是真实的决定点；evaluator 供叶子的先验和值；
     /// theirTrueList 传对手的真实主牌表（模拟器里两副牌都知道）就开抽世界，传 null 保持第 3 步的行为。</summary>
@@ -149,6 +166,43 @@ public sealed class Search
 
     /// <summary>一波攒多少个叶子交一次评估（GPU 批 32 起划算；1 = 逐叶，第 3 步的行为）。</summary>
     public int WaveSize { get; set; } = 32;
+
+    // —— 根 Dirichlet 噪声 + 终选温度采样（AlphaZero 自博弈探索；环境变量门控，缺省全关）——
+    // 静态配置照 Gumbel 的先例：类型装载时读一次环境变量，proof 钉噪声/采样路径时临时改属性、finally 还原。
+    // Search 是波次并发的对象，但一个搜索只在一个线程里推进（Gumbel 波内串行同一条语义）：噪声在根展开时
+    // 抽一次，终选签在第一次读 ChosenIndex 时抽一次并缓存——没有跨波共享的可变态。
+
+    private static readonly bool _rootNoiseDefault =
+        string.Equals(Environment.GetEnvironmentVariable("SOLOSTONE_ROOT_NOISE"), "1", StringComparison.Ordinal);
+
+    /// <summary>根噪声开关（缺省关；SOLOSTONE_ROOT_NOISE=1 开）。进程级可写：proof 钉噪声路径时临时开再还原。</summary>
+    public static bool RootNoise { get; set; } = _rootNoiseDefault;
+
+    /// <summary>根噪声的 Dirichlet α（SOLOSTONE_NOISE_ALPHA，缺省 0.3；≤ 0 视作不掺）。</summary>
+    public static double NoiseAlpha { get; set; } = EnvDouble("SOLOSTONE_NOISE_ALPHA", 0.3);
+
+    /// <summary>根噪声的混合比 ε（SOLOSTONE_NOISE_EPS，缺省 0.25；≤ 0 不掺＝逐位等于关）。</summary>
+    public static double NoiseEps { get; set; } = EnvDouble("SOLOSTONE_NOISE_EPS", 0.25);
+
+    /// <summary>终选温度 τ（SOLOSTONE_PICK_TEMP，缺省 0＝现状 argmax；&gt; 0 开访问分布采样）。</summary>
+    public static double PickTemp { get; set; } = EnvDouble("SOLOSTONE_PICK_TEMP", 0.0);
+
+    /// <summary>温度只对每局前 N 个该座位的决定生效（SOLOSTONE_PICK_TEMP_MOVES，缺省 0＝全程；
+    /// AlphaZero 前 30 手用 τ=1 的等价机制）。</summary>
+    public static int PickTempMoves { get; set; } = EnvInt("SOLOSTONE_PICK_TEMP_MOVES", 0);
+
+    /// <summary>这是本座位在本局的第几个可搜索决定（0 起；MctsPolicy 按局数好传进来，直接构造 Search 的调用方
+    /// 缺省 0——局数窗口把它算在窗口内）。只在 <see cref="PickTempMoves"/> &gt; 0 时参与温度是否生效的判断。</summary>
+    public int PickTempMoveIndex { get; set; }
+
+    /// <summary>环境变量读 double（InvariantCulture；缺/坏回到缺省——旗标参数坏了不把缺省关顶开）。</summary>
+    private static double EnvDouble(string name, double fallback) =>
+        double.TryParse(Environment.GetEnvironmentVariable(name), System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out double value) ? value : fallback;
+
+    /// <summary>环境变量读 int（同上）。</summary>
+    private static int EnvInt(string name, int fallback) =>
+        int.TryParse(Environment.GetEnvironmentVariable(name), out int value) ? value : fallback;
 
     private bool _rootEvalFailed;
 
@@ -279,7 +333,8 @@ public sealed class Search
     }
 
     /// <summary>根子节点的先验（与 legal 同序；树外/没建子的动作 0——没建子就没参与过并列裁决）。
-    /// 对拍日志拿它复算访问并列时的先验裁决（ChosenIndex 的并列规则）。</summary>
+    /// 对拍日志拿它复算访问并列时的先验裁决（ChosenIndex 的并列规则）。根噪声开着时这里是混合后的
+    /// p = (1−ε)·prior + ε·Dir(α)（和为 1、每动作 &gt; 0——不抽世界的路径上）。</summary>
     public float[] RootPriors
     {
         get
@@ -297,12 +352,19 @@ public sealed class Search
     /// （根没展开/空根边缘）或一次模拟都没完成时 -1——与纯访问数路径一样，调用方按「the search produced nothing」
     /// 退回。Gumbel 关时回退纯访问数路径：访问最多的根子节点（全 0 或没有产出是 -1），访问数并列时取先验高的
     /// （再同取清单靠前的）——退化修复：动作多过模拟数时所有访问并列（每个子一次首访），按清单序恰好
-    /// 又把恒在 0 号的 END_TURN 选出来；并列落在先验上，决定回到策略头最喜欢的动作。</summary>
+    /// 又把恒在 0 号的 END_TURN 选出来；并列落在先验上，决定回到策略头最喜欢的动作。
+    /// <see cref="PickTemp"/> &gt; 0 且这一次决定在温度窗口内时，终选换成从原始访问分布 p_i ∝ visits^(1/τ) 抽签
+    /// （τ=1 纯按访问比例；τ→0 逼近访问最大者），零访问的动作永不被抽中，没有产出仍是 -1；签在第一次读时抽一次
+    /// 并缓存——这个属性被读多次（MctsPolicy 一条语句读两回）返回的是同一个动作。</summary>
     public int ChosenIndex
     {
         get
         {
-            if (Gumbel) return GumbelChosenIndex();
+            if (Gumbel)
+            {
+                int gumbel = GumbelChosenIndex();
+                return gumbel >= 0 && PickTempActive() ? PickTempDraw() : gumbel;
+            }
             int best = -1, bestVisits = 0;
             float bestPrior = -1f;
             foreach (Node child in _root.Children)
@@ -315,7 +377,8 @@ public sealed class Search
                     best = child.ActionIndex;
                 }
             }
-            return bestVisits > 0 ? best : -1;
+            if (bestVisits == 0) return -1;
+            return PickTempActive() ? PickTempDraw() : best;
         }
     }
 
@@ -752,14 +815,21 @@ public sealed class Search
         }
         _evalTicks += Stopwatch.GetTimestamp() - evalStart;
         float[] priors = Priors(result.Logits, matched.Count);
+        // 根噪声（SOLOSTONE_ROOT_NOISE=1）：p = (1−ε)·prior + ε·Dir(α) 掺进先验；ε=0（或 α≤0）时 MixRootNoise
+        // 返回 null，这里走原路径——逐位等于关。
+        // out 变量先声明再传：三元真分支里的内联 out 声明在假分支不算已赋值（CS0165）。
+        float[] noisedPriors = null;
+        double[] noisedLogits = RootNoise ? MixRootNoise(priors, matched.Count, out noisedPriors) : null;
+        if (noisedPriors != null) priors = noisedPriors;
         if (Gumbel)
         {
             // 根这次评估的 logits 是按 matched 对的（先验也按它铺）：对回传入合法清单的下标，Gumbel 候选按它打分。
+            // 噪声开着时换成混合后的 logit（softmax 回概率即混合先验）——候选、halving、终选和改进策略都吃噪声。
             _rootLogitsByLegal = new float[_legal.Count];
             Array.Fill(_rootLogitsByLegal, float.NegativeInfinity);
             for (int k = 0; k < matched.Count; k++)
-                _rootLogitsByLegal[indexes[k]] = result.Logits != null && k < result.Logits.Length
-                    ? result.Logits[k] : float.NegativeInfinity;
+                _rootLogitsByLegal[indexes[k]] = noisedLogits != null ? (float)noisedLogits[k]
+                    : result.Logits != null && k < result.Logits.Length ? result.Logits[k] : float.NegativeInfinity;
         }
         for (int k = 0; k < matched.Count; k++)
             _root.Children.Add(new Node { Parent = _root, Task = matched[k], ActionIndex = indexes[k], ActorId = matched[k].Controller.PlayerId, Prior = priors[k] });
@@ -798,7 +868,17 @@ public sealed class Search
             return true;
         }
         // 先验从构造器那一次根评估出：softmax 铺满整份 legal，再按匹配上的下标取（对不上的动作没有子）。
+        // 根噪声开着时在整份 legal 上掺（对不上的动作拿不到候选位，噪声份量随子缺席，和先验和 < 1 的已知偏差同族），
+        // 根 logit 一并换成混合后的——Gumbel 候选打分吃同一份噪声。ε=0/α≤0 时 MixRootNoise 返回 null，走原路径。
         float[] full = Priors(_rootLogits, _legal.Count);
+        float[] noisedFull = null;
+        double[] worldNoised = RootNoise ? MixRootNoise(full, _legal.Count, out noisedFull) : null;
+        if (noisedFull != null)
+        {
+            full = noisedFull;
+            _rootLogitsByLegal = new float[_legal.Count];
+            for (int i = 0; i < _legal.Count; i++) _rootLogitsByLegal[i] = (float)worldNoised[i];
+        }
         for (int k = 0; k < matched.Count; k++)
         {
             string[] parts = KeyParts(slot, matched[k]);
@@ -1139,8 +1219,143 @@ public sealed class Search
         return -Math.Log(-Math.Log(u));
     }
 
-    /// <summary>splitmix64（和 WorldSampler 里那条同族的流；这里只喂 Gumbel 噪声，不碰克隆/抽世界的派生流，
-    /// 两边钉住的抽样计数互不影响）。</summary>
+    // —— 根 Dirichlet 噪声 + 终选温度采样（见类摘要的探索开关段；两条独立 splitmix64 流，缺省全关）——
+
+    /// <summary>根噪声的混合（RootNoise 开且 ε &gt; 0、α &gt; 0 时在根展开处调）：p = (1−ε)·prior + ε·Dir(α)，
+    /// 作用在概率上；noised 带回混合后的先验（建子的 Prior），返回 log p 作为混合后的根 logit——Gumbel 的候选、
+    /// halving、终选和改进策略都在 logit 域走，softmax 回概率即混合先验，PUCT 也吃同一份（open_spiel alpha_zero
+    /// 在先验上掺噪声再取 log 的同形）。不掺（ε ≤ 0 / α ≤ 0）返回 null，调用点照原路径走——ε=0 逐位等于关。
+    /// Dir(α) 从种子的独立 splitmix64 流出（<see cref="NoiseSeedC"/>/<see cref="NoiseSeedD"/>）：同种子同参数
+    /// 两次一致；期望值 E[Dir(α)] = 1/n 与 α 无关，掺噪声不改先验的期望。p 为 0 的分量（先验被掩成 0 且噪声
+    /// 分量下溢）log 成 −∞，Gumbel 打分那里本来就有 low_logit 的夹底，不出 NaN。</summary>
+    private double[] MixRootNoise(float[] priors, int count, out float[] noised)
+    {
+        noised = null;
+        double eps = NoiseEps, alpha = NoiseAlpha;
+        if (!(eps > 0) || !(alpha > 0)) return null;
+        double[] dir = DirichletDraw(count, alpha);
+        if (dir == null) return null;
+        noised = new float[count];
+        var logits = new double[count];
+        for (int i = 0; i < count; i++)
+        {
+            double p = (1.0 - eps) * priors[i] + eps * dir[i];
+            noised[i] = (float)p;
+            logits[i] = Math.Log(p);
+        }
+        return logits;
+    }
+
+    /// <summary>一条 Dir(α)（n 个分量）：n 个独立 Γ(α,1) 的 log 抽出、减最大分量再 exp 归一（log-sum-exp）——
+    /// α→0 时非最大分量按本意下溢成 0（退化到随机顶点），α 大时分量趋同（接近均匀），两条路都不出 NaN。
+    /// 全部分量 −∞（理论到不了：U 不落 0）或和为 0 时返回 null，调用方按「不掺」收尾。</summary>
+    private double[] DirichletDraw(int count, double alpha)
+    {
+        var rng = new SplitMix64(unchecked((ulong)(_seedBase * NoiseSeedC) + (ulong)NoiseSeedD));
+        var logs = new double[count];
+        double max = double.NegativeInfinity;
+        for (int i = 0; i < count; i++)
+        {
+            logs[i] = GammaLog(rng, alpha);
+            if (logs[i] > max) max = logs[i];
+        }
+        if (double.IsNegativeInfinity(max)) return null;
+        var dir = new double[count];
+        double sum = 0;
+        for (int i = 0; i < count; i++)
+        {
+            dir[i] = Math.Exp(logs[i] - max);
+            sum += dir[i];
+        }
+        if (!(sum > 0) || double.IsNaN(sum)) return null;
+        for (int i = 0; i < count; i++) dir[i] /= sum;
+        return dir;
+    }
+
+    /// <summary>ln Γ(α,1) 的一次抽样（Marsaglia-Tsang 2000）：α ≥ 1 直接取 ln(d·vᵈ) 的接受值；α &lt; 1 走 boost
+    /// Γ(α+1)·U^(1/α)，log 域就是 lnΓ(α+1) 那条递归加 ln(U)/α。正态用 Box-Muller（splitmix64 的两个均匀数）。
+    /// 拒绝步在流上多抽——同种子重放同一次数，逐位一致。</summary>
+    private static double GammaLog(SplitMix64 rng, double alpha)
+    {
+        if (alpha < 1.0)
+        {
+            double boosted = GammaLog(rng, alpha + 1.0);
+            double u = rng.NextDouble();
+            if (u <= 0) u = 1.0 / 9007199254740992.0;
+            return boosted + Math.Log(u) / alpha;
+        }
+        double d = alpha - 1.0 / 3.0;
+        double c = 1.0 / Math.Sqrt(9.0 * d);
+        while (true)
+        {
+            double x = NormalDraw(rng);
+            double v = 1.0 + c * x;
+            if (v <= 0) continue;
+            double u = rng.NextDouble();
+            if (u <= 0) u = 1.0 / 9007199254740992.0;
+            double vCube = v * v * v;
+            if (Math.Log(u) < 0.5 * x * x + d - d * vCube + d * Math.Log(vCube))
+                return Math.Log(d * vCube);
+        }
+    }
+
+    /// <summary>一条标准正态（Box-Muller：两个均匀数，u1 压到开区间防 ln(0)；只取 cos 分量，sin 分量丢弃换简单）。</summary>
+    private static double NormalDraw(SplitMix64 rng)
+    {
+        double u1 = rng.NextDouble();
+        if (u1 <= 0) u1 = 1.0 / 9007199254740992.0;
+        double u2 = rng.NextDouble();
+        return Math.Sqrt(-2.0 * Math.Log(u1)) * Math.Cos(2.0 * Math.PI * u2);
+    }
+
+    /// <summary>温度终选对这一次决定生效吗：τ &gt; 0，且（MOVES = 0 全程，或这是每局前 MOVES 个决定之一——
+    /// 局号见 <see cref="PickTempMoveIndex"/>，MctsPolicy 按局数好传入）。</summary>
+    private bool PickTempActive() =>
+        PickTemp > 0 && (PickTempMoves <= 0 || PickTempMoveIndex < PickTempMoves);
+
+    /// <summary>温度终选的抽签：从根子的原始访问分布 p_i ∝ visits^(1/τ) 抽一个（访问分布＝原始访问数那份——
+    /// Gumbel 开时只有候选有访问，抽签自然只在候选里）。权重在 log 域算（ln visits / τ 再减最大）小 τ 不溢出；
+    /// 抽签流的派生常数另起一组（<see cref="PickSeedC"/>/<see cref="PickSeedD"/>），同种子同访问态重放同一签。
+    /// 签只在第一次读时抽一次并缓存：ChosenIndex 会被读多次（MctsPolicy 一条语句读两回），返回的是同一个动作。
+    /// 没有访问过的子权重为 0 永不被抽中；一次模拟都没完成（没有带访问的子）返回 -1，调用方照旧退回。</summary>
+    private int PickTempDraw()
+    {
+        if (_pickDrawn) return _pickIndex;
+        _pickDrawn = true;
+        _pickIndex = -1;
+        var picks = new List<int>();
+        var weights = new List<double>();
+        double maxLog = double.NegativeInfinity;
+        foreach (Node child in _root.Children)
+        {
+            if (child.ActionIndex < 0 || child.ActionIndex >= _legal.Count || child.Visits <= 0) continue;
+            double logWeight = Math.Log(child.Visits) / PickTemp;
+            if (logWeight > maxLog) maxLog = logWeight;
+            picks.Add(child.ActionIndex);
+            weights.Add(logWeight);
+        }
+        if (picks.Count == 0) return -1;
+        double total = 0;
+        for (int i = 0; i < weights.Count; i++)
+        {
+            weights[i] = Math.Exp(weights[i] - maxLog);
+            total += weights[i];
+        }
+        var rng = new SplitMix64(unchecked((ulong)(_seedBase * PickSeedC) + (ulong)PickSeedD));
+        double draw = rng.NextDouble() * total;
+        int at = 0;
+        for (; at < picks.Count - 1; at++)
+        {
+            draw -= weights[at];
+            if (draw < 0) break;
+        }
+        _pickIndex = picks[at];
+        return _pickIndex;
+    }
+
+
+    /// <summary>splitmix64（和 WorldSampler 里那条同族的流；这里喂 Gumbel、根 Dirichlet 噪声和终选温度三条
+    /// 派生流，各用各的种子常数，不碰克隆/抽世界的派生流，两边钉住的抽样计数互不影响）。</summary>
     private sealed class SplitMix64
     {
         private ulong _state;

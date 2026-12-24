@@ -17,7 +17,8 @@ namespace LeagueSim;
 /// （spec docs/superpowers/specs/2026-12-18-search-world-sampling-design.md）；null ＝不抽世界（第 3 步行为）。
 /// 换牌走评估器的换牌头（合不成「留下哪几张」就全留，照 NeuralPolicy 的换牌路子），不搜索、不退回；唯一合法动作
 /// 直答；其余决定先过回合内的重复护栏（<see cref="RepeatGuard"/>，自己的计数表，换了局或回合先清——和 NeuralPolicy
-/// 同一条规则），过滤后的清单进搜索。</para>
+/// 同一条规则），过滤后的清单进搜索。终选温度的局数窗口（SOLOSTONE_PICK_TEMP_MOVES，缺省关）由这里数好
+/// 每局的第几个可搜索决定传给搜索（<see cref="Search.PickTempMoveIndex"/>）。</para>
 /// <para>兜底（§8）：全部模拟作废（克隆失败、装世界失败、评估失败、构造时的根评估失败）记 <c>"game clone failed"</c>；
 /// 搜索没有产出记 <c>"the search produced nothing"</c>；都取合法清单第一项并计一次回退（<see cref="Fallbacks"/>）。
 /// 读数（LastVisitCounts 等）全部保留，对局日志（SeatPolicies.LoggedPolicy）和汇总行照旧读；访问数和价值摆在
@@ -70,7 +71,8 @@ public sealed class MctsPolicy : IValuePolicy
     public float[] LastPriors { get; private set; } = Array.Empty<float>();
 
     /// <summary>上一次选择选中的动作在 legal 里的下标；退回时是 -1。换牌和唯一合法动作也记（它们没有搜索）：
-    /// 搜索座位的换牌样本答案就是 legal[<see cref="LastChosen"/>] 这一个 ChooseTask 留下的那几张。</summary>
+    /// 搜索座位的换牌样本答案就是 legal[<see cref="LastChosen"/>] 这一个 ChooseTask 留下的那几张。
+    /// SOLOSTONE_PICK_TEMP 开且决定在温度窗口内时这是采样到的动作（缺省 0＝argmax 的那一个）。</summary>
     public int LastChosen { get; private set; } = -1;
 
     /// <summary>上一次选择退回的原因；没退回是 null。</summary>
@@ -171,6 +173,8 @@ public sealed class MctsPolicy : IValuePolicy
     private readonly Dictionary<string, int> _repeats = new(StringComparer.Ordinal);
     private Game _game;
     private int _turn = -1;
+    private Game _decisionGame;                  // 温度终选局数窗口的换局标记（与护栏的 _game 各自记，互不耦合）
+    private int _gameDecisionIndex;              // 本局第几个可搜索决定（0 起；换牌/唯一合法动作不占号）
 
     public MctsPolicy(IEvaluator evaluator, int seed, int simulations = 64, IReadOnlyList<string> theirTrueList = null)
     {
@@ -208,6 +212,9 @@ public sealed class MctsPolicy : IValuePolicy
         }
 
         Decisions++;
+        // 温度终选的局数窗口（SOLOSTONE_PICK_TEMP_MOVES）：这是本局第几个可搜索决定（换局清零；换牌和唯一
+        // 合法动作不占号）。旗标缺省关时 Search 不读它，这个计数零影响。
+        if (!ReferenceEquals(game, _decisionGame)) { _decisionGame = game; _gameDecisionIndex = 0; }
         string visible = VisibleInfo(game, player);   // 树复用的候选：同一个回合、对手看得见的信息自上一次搜索以来没变
         if (game.Turn == _lastTurn && visible == _lastVisibleInfo) ReuseCandidates++;
         _lastTurn = game.Turn;
@@ -225,6 +232,7 @@ public sealed class MctsPolicy : IValuePolicy
         {
             Exploration = Exploration,
             WaveSize = WaveSize,
+            PickTempMoveIndex = _gameDecisionIndex,
         };
         search.RunBatch(WaveSize);   // 波次批评估：k 个模拟一批叶子一次评估调用（GPU 批 32 起划算）
 
@@ -313,6 +321,7 @@ public sealed class MctsPolicy : IValuePolicy
             task = legal[chosen];
         }
         if (game.Turn == _turn) RepeatGuard.Count(game, task, _repeats);
+        _gameDecisionIndex++;   // 下一个决定（含退回的决定）在局数窗口里后移一位
         return task;
     }
 

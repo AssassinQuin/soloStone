@@ -9,7 +9,8 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // mcts 内战的一局写出一个日志文件，头部带牌表、种子、先手、策略和复跑命令；
 // 每个可搜索的决定有一个决定块——每个候选一行（原始访问数、平均价值），访问数总和 = 根访问数，
 // 根价值和每个候选价值都在 0..1，没有退回；选中的下标是搜索自己的 ChosenIndex（Gumbel 根目标开时是候选集上
-// σ(logit+g+c_visit·completedQ) 的 argmax，日志读数复算不了；SOLOSTONE_GUMBEL=0 回退路径是访问最多者、并列按先验高者）；
+// σ(logit+g+c_visit·completedQ) 的 argmax，日志读数复算不了；SOLOSTONE_GUMBEL=0 回退路径是访问最多者、并列按先验高者；
+// SOLOSTONE_PICK_TEMP 开（缺省 0＝argmax）时换成访问分布的采样——这里的断言只钉缺省关的路径）；
 // 换牌记成「未搜索」；动作行数 = 对局的动作数，尾行和 GameResult 一致；
 // 同一份种子重打一遍，两个日志文件逐字节相同——日志能逐字节复现，就是「模拟是否正确」的可执行判据。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
@@ -138,7 +139,8 @@ internal static class GameLogProof
         Console.WriteLine($"PASS game log: an mcts mirror game wrote one log per game ({result.Actions} action lines, "
             + $"{blocks} searched decisions across 2 seats, both mulligans marked not searched, no fallback);"
             + " candidate visits add up to the root's, the pick is the search's chosen index"
-            + " (most-visited with ties by prior on the fallback path, the gumbel score argmax otherwise), values stay in 0..1;"
+            + " (most-visited with ties by prior on the fallback path, the gumbel score argmax otherwise,"
+            + " the visit-distribution sample only when SOLOSTONE_PICK_TEMP is on — these runs pin the default-off pick), values stay in 0..1;"
             + " every searched block carries one world readout line (step 5; -1/0 when no world is sampled);"
             + " a rerun with the same seed wrote a byte-identical file");
     }
