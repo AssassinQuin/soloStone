@@ -95,7 +95,7 @@ def four_decisions():
     """四种决定各一条：搜索过的（根值 0.62）、搜索了但没访问出的（回退，nan）、老师判下标的（value 是别家语义）、
     换牌的（留位掩码答案）。"""
     return [
-        decision(label=-2, value=0.62, visits=[3, 0, 7], turn=5, seed=1),
+        decision(label=-2, value=0.62, visits=[3, 0, 7], turn=5, actions=3, seed=1),
         decision(label=-2, value=float("nan"), visits=[0, 0], turn=7, seed=2),
         decision(label=1, value=0.9, turn=9, seed=3),
         decision(label=0b101, value=float("nan"), kind=0, turn=0, hand=3, mine=0, theirs=0, counts=0, actions=0, seed=4),

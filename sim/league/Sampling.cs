@@ -120,6 +120,11 @@ public sealed class SeatPolicies : IDisposable
     /// 合并文件的头，才和串行的文件逐字节一致。</summary>
     internal string SampleTag { get; private set; }
 
+    /// <summary>逐动作搜索均值的样本写入开关（SOLOSTONE_RECORD_Q=1 开，缺省关）：开了，搜索自博弈每个 -2 决定的
+    /// 访问段后面多写哨兵 -1 加每个动作一个单精度均值（MctsPolicy.LastMeanValues，和合法清单同序、没访问过是 NaN），
+    /// 文件头说明带「; record-q=1」；关着样本字节与旧文件逐位相同。proof 在进程里翻转它（所以不是 readonly）。</summary>
+    internal static bool RecordQ = string.Equals(Environment.GetEnvironmentVariable("SOLOSTONE_RECORD_Q"), "1", StringComparison.Ordinal);
+
     /// <summary>往后模拟标签这一段说明（进样本文件头，汇总行也用）；没配 --rollouts 是空串。</summary>
     public string RolloutDescription => _options.Rollouts > 0
         ? $"; roll-forward labels by {_options.RolloutPolicy}, K {_options.Rollouts}, one decision in {_options.RolloutEvery}, step cap {_options.RolloutSteps}"
@@ -141,7 +146,8 @@ public sealed class SeatPolicies : IDisposable
         Directory.CreateDirectory(options.SamplesDir);
         // 样本文件头里的说明：轮次的 tag 加配置说明（并行合并出的文件头照它写，才逐字节同串行）；
         // Gumbel 根目标开着时追加 gumbel=1——训练侧按它分桶、中途回退的混合语义样本目录靠它甄别（round-6）。
-        seats.SampleTag = tag + "; " + seats.Description + seats.RolloutDescription + (Search.Gumbel ? "; gumbel=1" : "");
+        seats.SampleTag = tag + "; " + seats.Description + seats.RolloutDescription + (Search.Gumbel ? "; gumbel=1" : "")
+            + (RecordQ ? "; record-q=1" : "");
         for (int seat = 1; seat <= 2; seat++)
         {
             int number = seat;
@@ -159,7 +165,9 @@ public sealed class SeatPolicies : IDisposable
                 // _decks 按座位存（下标是座位号 - 1）：对手座位的下标是 Other(number) - 1（先换座位，再减 1 变成下标）。
                 decks: (game, player) => (DeckId(seats._decks[number - 1]), DeckId(seats._decks[LeagueInvariants.Other(number) - 1])),
                 rollout: options.Rollouts > 0 ? (game, player, decision) => seats.Rollout(number, game, player, decision) : null,
-                visits: (game, player, legal) => seats.Visits(number, game, player, legal));
+                visits: (game, player, legal) => seats.Visits(number, game, player, legal),
+                // 逐动作均值（门开才接线；关着回调是 null，访问段照旧，字节不变）。
+                means: RecordQ ? (Func<Game, Controller, IReadOnlyList<PlayerTask>, float[]>)((game, player, legal) => seats.Means(number, game, player, legal)) : null);
         }
         return seats;
     }
@@ -290,6 +298,15 @@ public sealed class SeatPolicies : IDisposable
     {
         MctsPolicy search = _search[seat - 1];
         return search != null && player.Choice?.ChoiceType != ChoiceType.MULLIGAN ? search.LastImprovedCounts : null;
+    }
+
+    // 搜索自博弈座位的普通决定：这次搜索的逐动作根均值（和合法清单同序，没访问过的动作是 NaN），门开着（RecordQ）
+    // 才被接线；换牌没有搜索，返回 null。和 Visits 是同一时刻的同一份读数（MctsPolicy 每个决定一起刷新），
+    // 读侧拿它算「这张牌该不该出」（Q(出) − V(局面)）和动作间价值差。
+    private float[] Means(int seat, Game game, Controller player, IReadOnlyList<PlayerTask> legal)
+    {
+        MctsPolicy search = _search[seat - 1];
+        return search != null && player.Choice?.ChoiceType != ChoiceType.MULLIGAN ? search.LastMeanValues : null;
     }
 
     private void Watch(int seat, Game game, Controller player, PlayerTask task, int[] stats)

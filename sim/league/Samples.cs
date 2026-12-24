@@ -32,6 +32,10 @@ public interface IValuePolicy : IPolicy
 /// 排法同格式 2 的动作行，和合法清单同序）。</para>
 /// <para>答案：普通决定是合法清单里的下标，没有答案是 -1；换牌是手牌各行的「留」压成的位；第三种是各动作的访问次数
 /// ——答案写 -2，决定的尾巴上跟着 int 的个数和那几个 int（和合法清单同序），搜索自博弈各轮用它（设计第 3 节）。
+/// 写侧开了逐动作均值（SOLOSTONE_RECORD_Q=1，文件头说明带 record-q=1）时，访问数后面跟哨兵 int -1 和每个动作一个
+/// 单精度搜索均值（MctsPolicy.LastMeanValues，和合法清单同序，没访问过的动作是 NaN），尾巴的个数把整段数完
+/// = 2×动作数 + 1；没开时个数正好是动作数，字节与旧文件逐位相同。访问数非负，-1 不可能是访问数，读侧按个数与
+/// 哨兵认段；不知道这段的旧读侧按个数把整段读走，不炸。
 /// 阶段是标答案的那一方给的（线策略用到哪条规则），没有是 0。rollouts &gt; 0 的决定在尾巴上再有四个 int：
 /// 往后模拟里终结的局数、威胁的局数、崩了的局数、没打完的局数（「都不是」= rollouts 减这四个；
 /// 崩了的加没打完的超过一半，标签作废）。没标的决定两个尾巴都没有。</para>
@@ -94,17 +98,20 @@ public sealed class SampleWriter : IDisposable
     /// <summary>记一个决定。答案和阶段见类上的说明。rollout 是这个决定往后模拟的分格（没标传 null）。</summary>
     public void Decision(int step, int seat, int turn, Observation observation, int label, int phase, float value, RolloutLabel rollout = null)
     {
-        Write(step, seat, turn, observation, label, null, phase, value, rollout);
+        Write(step, seat, turn, observation, label, null, phase, value, rollout, null);
     }
 
-    /// <summary>搜索自博弈各轮的决定：答案是各动作的访问次数（和合法清单同序），样本里写成 -2 加决定尾巴上的一串数。</summary>
-    public void Decision(int step, int seat, int turn, Observation observation, int[] visits, int phase, float value, RolloutLabel rollout = null)
+    /// <summary>搜索自博弈各轮的决定：答案是各动作的访问次数（和合法清单同序），样本里写成 -2 加决定尾巴上的一串数。
+    /// means 是逐动作搜索均值（同序、没访问过的动作是 NaN；写侧的门开了才给，null 照旧不写均值段）。</summary>
+    public void Decision(int step, int seat, int turn, Observation observation, int[] visits, int phase, float value,
+        RolloutLabel rollout = null, float[] means = null)
     {
         if (visits == null) throw new ArgumentNullException(nameof(visits), "the visit counts of an answered decision are never null");
-        Write(step, seat, turn, observation, -2, visits, phase, value, rollout);
+        Write(step, seat, turn, observation, -2, visits, phase, value, rollout, means);
     }
 
-    private void Write(int step, int seat, int turn, Observation observation, int label, int[] visits, int phase, float value, RolloutLabel rollout)
+    private void Write(int step, int seat, int turn, Observation observation, int label, int[] visits, int phase, float value,
+        RolloutLabel rollout, float[] means)
     {
         if (rollout != null && rollout.K == 0)
             throw new ArgumentException("an unlabelled decision passes null, not an empty rollout", nameof(rollout));
@@ -115,6 +122,14 @@ public sealed class SampleWriter : IDisposable
             || observation.MineProfile == null || observation.MineProfile.Length != Observation.ProfileLen)
             throw new InvalidOperationException("the observation's action tensor or deck profile does not add up ("
                 + observation.ActionCount + " actions, " + (observation.ActionNum?.Length ?? -1) + " action numbers)");
+        // 答案按合同铺在合法清单上：个数不齐的访问数/均值段写不出去——读侧靠个数与哨兵认段，
+        // 一段错位的尾巴会把纯访问段误读成均值段（用 1 个动作写 3 个访问数就撞 3 = 2×1 + 1）。
+        if (visits != null && visits.Length != observation.ActionCount)
+            throw new InvalidOperationException("the visit counts lay out " + visits.Length + " numbers on "
+                + observation.ActionCount + " legal action(s)");
+        if (means != null && means.Length != observation.ActionCount)
+            throw new InvalidOperationException("the mean values lay out " + means.Length + " numbers on "
+                + observation.ActionCount + " legal action(s)");
         if (_decisions == 0) Array.Copy(observation.MineProfile, _mineProfile, Observation.ProfileLen);
         _pending.Write(step);
         _pending.Write(seat);
@@ -142,8 +157,15 @@ public sealed class SampleWriter : IDisposable
         foreach (short number in observation.ActionNum) _pending.Write(number);
         if (visits != null)
         {
-            _pending.Write(visits.Length);
+            // 访问段开头的个数把整段数完：写侧给了逐动作均值（SOLOSTONE_RECORD_Q 的门开）时把哨兵和均值也数进去
+            // （= 2×动作数 + 1），不知道均值段的旧读侧按个数把整段读走，不炸；没给时个数正好是动作数，字节照旧。
+            _pending.Write(visits.Length + (means == null ? 0 : 1 + means.Length));
             foreach (int visit in visits) _pending.Write(visit);
+            if (means != null)
+            {
+                _pending.Write(-1);   // 哨兵：访问数非负，-1 不可能是访问数，读侧拿它核对段从这里开始
+                foreach (float mean in means) _pending.Write(mean);
+            }
         }
         // 决定的尾巴（第 6 步）：标了往后模拟的再写四个分格，「都不是」= rollouts 减这四个。
         if (rollout != null && rollout.K > 0)
@@ -310,8 +332,12 @@ public sealed class SampleDecision
     public int[] Card, Card2;
     /// <summary>每一行的原型序号（候选行和我的卡组行之外是 -1）。</summary>
     public int[] Deck;
-    /// <summary>答案是访问次数（Label == -2）时的那一串数，和合法清单同序；其他答案是 null。</summary>
+    /// <summary>答案是访问次数（Label == -2）时的那一串数，和合法清单同序；其他答案是 null。写侧开了逐动作均值时
+    /// 尾巴里跟着的哨兵和均值已裁掉，长度照旧 = 动作数。</summary>
     public int[] Visits;
+    /// <summary>逐动作搜索均值（float[Actions]，和动作块同序；没访问过的动作是 NaN）：写侧开了 SOLOSTONE_RECORD_Q
+    /// 的 -2 决定才有，其余 null。</summary>
+    public float[] Means;
     /// <summary>状态行的数，行优先，每行 Width 个；动作行的数在 <see cref="ActionNum"/>。</summary>
     public short[] Num;
     /// <summary>动作块：和合法清单同序的动作行，行数是 <see cref="Actions"/>。</summary>
@@ -456,6 +482,19 @@ public sealed class SampleSet
                 {
                     decision.Visits = new int[reader.ReadInt32()];
                     for (int i = 0; i < decision.Visits.Length; i++) decision.Visits[i] = reader.ReadInt32();
+                    // 访问段的个数：老形状正好是动作数；写侧开了逐动作均值（SOLOSTONE_RECORD_Q）的是 2×动作数 + 1
+                    // ——访问数、哨兵 -1、每个动作一个均值（float 按 int 槽写）。都不是就不是这个写法写出来的。
+                    if (decision.Visits.Length != decision.Actions)
+                    {
+                        Check(decision.Visits.Length == 2 * decision.Actions + 1, "decision " + decision.Step
+                            + ": the visit tail holds " + decision.Visits.Length + " ints for " + decision.Actions + " action(s)");
+                        Check(decision.Visits[decision.Actions] == -1, "decision " + decision.Step
+                            + ": the mean-values segment does not start with the -1 sentinel (slot " + decision.Actions + " is "
+                            + decision.Visits[decision.Actions] + ")");
+                        decision.Means = new float[decision.Actions];
+                        Buffer.BlockCopy(decision.Visits, 4 * (decision.Actions + 1), decision.Means, 0, 4 * decision.Actions);
+                        Array.Resize(ref decision.Visits, decision.Actions);
+                    }
                 }
                 // 决定的尾巴（第 6 步）：标了往后模拟的再读四个分格，「都不是」= rollouts 减这四个。
                 if (decision.Rollouts > 0)
@@ -523,7 +562,9 @@ public sealed class SampleSet
 /// <para>label 和 visits 两种答案来源互斥，由接线的一方按座位的角色给（SeatPolicies 的 <see cref="AnswerSource"/>）：
 /// label 是老师或会判的策略给的「哪一个动作」（普通决定是合法清单里的下标，换牌是留下的那一个 ChooseTask，
 /// 录音策略换成留位）；visits 是搜索自博弈座位给的根访问分布——普通决定的答案写 -2，换牌没有访问分布，
-/// 答案仍是 label 给的留位（搜索座位的换牌不搜索，是它自己的换牌头留的）。两个都不给的决定没有答案（-1）。</para>
+/// 答案仍是 label 给的留位（搜索座位的换牌不搜索，是它自己的换牌头留的）。两个都不给的决定没有答案（-1）。
+/// means 是同一搜索座位的逐动作根均值（写侧的门 SOLOSTONE_RECORD_Q 开了才接线）：跟着 visits 一起取一起查长度，
+/// 落在 -2 决定访问段的后面（SampleWriter 的 Decision）。</para>
 /// </summary>
 public sealed class RecordingPolicy : IPolicy, IDisposable
 {
@@ -533,6 +574,8 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
     private readonly Func<Game, Controller, IReadOnlyList<PlayerTask>, (PlayerTask Task, int Phase)> _label;
     /// <summary>搜索自博弈座位的普通决定：这次搜索在根上各合法动作的访问次数（和合法清单同序）；不是搜索座位是 null。</summary>
     private readonly Func<Game, Controller, IReadOnlyList<PlayerTask>, int[]> _visits;
+    /// <summary>同一搜索座位的逐动作根均值（写侧的门开了才接线；关着或不是搜索座位是 null）。</summary>
+    private readonly Func<Game, Controller, IReadOnlyList<PlayerTask>, float[]> _means;
     private readonly Action<Game, Controller, PlayerTask, int[]> _watch;
     /// <summary>这一局的原型对（我的、对方的，从记录的座位看）：局完了写出去的时候问一次。</summary>
     private readonly Func<Game, Controller, (int Mine, int Theirs)> _archetypes;
@@ -556,7 +599,8 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
         Func<Game, Controller, (int Mine, int Theirs)> archetypes = null,
         Func<Game, Controller, (string Mine, string Theirs)> decks = null,
         Func<Game, Controller, int, RolloutLabel> rollout = null,
-        Func<Game, Controller, IReadOnlyList<PlayerTask>, int[]> visits = null)
+        Func<Game, Controller, IReadOnlyList<PlayerTask>, int[]> visits = null,
+        Func<Game, Controller, IReadOnlyList<PlayerTask>, float[]> means = null)
     {
         _seat = seat;
         _inner = inner;
@@ -567,6 +611,7 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
         _decks = decks;
         _rollout = rollout;
         _visits = visits;
+        _means = means;
     }
 
     public string Name => "recorded " + _inner.Name;
@@ -629,11 +674,16 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
         // 搜索自博弈座位的普通决定：答案是这次搜索的根访问分布（和合法清单同序，样本写 -2）；换牌没有访问分布，
         // 答案是上面那一条留位。不是搜索座位是 null。分布必须铺满合法清单，铺不满就不写：这是接线错了，不是数据。
         int[] visits = null;
+        float[] means = null;
         if (_visits != null && !observation.Mulligan)
         {
             visits = _visits(game, player, legal);
             if (visits != null && visits.Length != legal.Count)
                 throw new InvalidOperationException($"the search's visit counts lay out {visits.Length} numbers on {legal.Count} legal actions");
+            // 逐动作均值跟着访问数一起取（门开才接线）：同一份合法清单，长度对不上是接线错了，不是数据。
+            means = _means?.Invoke(game, player, legal);
+            if (means != null && means.Length != legal.Count)
+                throw new InvalidOperationException($"the search's mean values lay out {means.Length} numbers on {legal.Count} legal actions");
         }
         if (_writer != null)
         {
@@ -642,7 +692,7 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
             float value = _inner is IValuePolicy valued ? valued.LastValue : float.NaN;
             bool cut = !observation.Mulligan && (visits != null ? observation.ActionCount < legal.Count : label >= observation.ActionCount);
             if (cut) Skipped++;
-            else if (visits != null) _writer.Decision(_steps++, _seat, game.Turn, observation, visits, phase, value, rollout);
+            else if (visits != null) _writer.Decision(_steps++, _seat, game.Turn, observation, visits, phase, value, rollout, means);
             else _writer.Decision(_steps++, _seat, game.Turn, observation, label, phase, value, rollout);
         }
         _watch?.Invoke(game, player, task, _stats);

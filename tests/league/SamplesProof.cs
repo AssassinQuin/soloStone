@@ -11,6 +11,8 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 一个决定 = 52 字节头（末尾是 rollouts；actions 字段是动作张量的行数）+ 状态行块（行数 int + 每行 44 字节，没有种类 11 的动作行）
 // + 动作块（动作数 int + 每行 44 字节，行数和逐格等于观察的动作张量）+ 答案照旧。
 // 答案普通决定是合法清单的下标、换牌是「留」的位、搜索自博弈的访问次数是 -2 加决定尾巴上的一串数；
+// -2 的访问段在写侧开了逐动作均值（SOLOSTONE_RECORD_Q=1，头说明带 record-q=1）时扩成 访问数、哨兵 -1、每个动作一个
+// 单精度均值（个数 2×动作数 + 1，读侧裁回；门关字节逐位不变）；均值跟着搜索自己的 LastMeanValues 走；
 // 文件头带着原型词表，一局带着两个座位的原型序号；每一行的原型序号（候选行、我的卡组行之外是 -1）读写一样；
 // 每局的结果对得上模拟器的结果；同样的种子重跑写出同样的字节；落到磁盘上再读也一样。
 // 答案来源按配置定（SeatPolicies.SourceOf：线策略自己、--labeler 的老师、没配老师的 mcts 搜索自博弈、其余没有）：
@@ -174,7 +176,9 @@ internal static class SamplesProof
             + " on every plain decision (one count per action row; under the gumbel root the improved-policy counts keep mass on every"
             + " action, without it the raw visit counts add up per seat to the searches' root visits) and the keep mask on the mulligan,"
             + " never -1; decision by decision the counts equal the search's own readouts"
-            + " (length = legal count, and on the fallback path sum = root visits with the pick at the visit argmax); a labelled mcts answers with the teacher's index;"
+            + " (length = legal count, and on the fallback path sum = root visits with the pick at the visit argmax),"
+            + " and so do the per-action means behind the SOLOSTONE_RECORD_Q gate (bit for bit with LastMeanValues, the"
+            + " gate-off bytes untouched); a labelled mcts answers with the teacher's index;"
             + " a line policy behind the game-log wrapper keeps its answers; greedy answers -1");
     }
 
@@ -509,7 +513,8 @@ internal static class SamplesProof
     // 没有负数——Gumbel 根目标（缺省开）下答案是改进策略的量化计数（每动作 ≥ 1、和 ≥ 合法数），回退路径
     // （SOLOSTONE_GUMBEL=0）下是原始访问数（逐座位之和 = 搜索座位身上的 SumRootVisits 加唯一合法动作的决定数），
     // 没有 -1，换牌是全留的留位（fixture 的换牌头全留）；③ 手工接线逐决定对搜索自己的读数（和 = LastRootVisits、
-    // 长度 = 合法动作数；终选的复算合同按 Gumbel 与回退分开钉）；④ 配了 --labeler 答案回到老师的下标，没有 -2；
+    // 长度 = 合法动作数；终选的复算合同按 Gumbel 与回退分开钉——SOLOSTONE_PICK_TEMP 开（缺省 0＝argmax）时
+    // 终选是访问分布的采样，复算合同只钉缺省关的路径）；④ 配了 --labeler 答案回到老师的下标，没有 -2；
     // ⑤ 线策略带 --log-dir 答案不丢（壳不转发接口，按类型推会把它推成「没有答案」）；⑥ 贪心不配老师照旧 -1。
     private static void SearchSelfPlayAnswers()
     {
@@ -528,6 +533,7 @@ internal static class SamplesProof
         try
         {
             SearchedAnswersThroughSeatPolicies(boarlock, Path.Combine(root, "search"));
+            SearchedAnswersThroughSeatPolicies(boarlock, Path.Combine(root, "search-q"), recordQ: true);
             TeacherAnswersWithALabeler(boarlock, Path.Combine(root, "labelled"));
             LineAnswersSurviveTheLog(boarlock, Path.Combine(root, "logged"));
             GreedyHasNoAnswer(boarlock, Path.Combine(root, "greedy"));
@@ -577,19 +583,35 @@ internal static class SamplesProof
 
     // ②：mcts 对 mcts、没配老师。普通决定 -2 加访问数（和动作行同长、没有负数），换牌是留位，整份文件没有 -1；
     // 逐座位的访问数之和 = SumRootVisits（策略只累计搜过的决定）+ 唯一合法动作的决定数（没搜索，访问数是 { 1 }）。
-    private static void SearchedAnswersThroughSeatPolicies(DeckList deck, string dir)
+    // recordQ（门开）跑第二遍：头说明带 record-q=1，每个 -2 决定的均值段在（一个动作一个值），换牌没有；
+    // 门关的字节照旧（头说明没有这个标记、Means 全是 null）。
+    private static void SearchedAnswersThroughSeatPolicies(DeckList deck, string dir, bool recordQ = false)
     {
         string[] search = { "--policy", "mcts", "--opponent-policy", "mcts", "--model", TinyEvaluator(),
             "--mcts-simulations", SearchSimulations, "--mcts-wave", SearchWave };
-        (SampleSet[] sets, IReadOnlyList<MctsPolicy> seats) = PlayThroughSeatPolicies(
-            search.Concat(new[] { "--samples-dir", dir, "--check" }).ToArray(), deck, 5, "search");
+        bool was = SeatPolicies.RecordQ;
+        SeatPolicies.RecordQ = recordQ;
+        SampleSet[] sets;
+        IReadOnlyList<MctsPolicy> seats;
+        try
+        {
+            (sets, seats) = PlayThroughSeatPolicies(
+                search.Concat(new[] { "--samples-dir", dir, "--check" }).ToArray(), deck, 5, recordQ ? "search-q" : "search");
+        }
+        finally { SeatPolicies.RecordQ = was; }
         Check(seats.Count == 2, $"two mcts seats were built ({seats.Count})");
-        int plain = 0, mulligans = 0;
+        int plain = 0, mulligans = 0, finiteMeans = 0;
         for (int seat = 0; seat < 2; seat++)
         {
             SampleSet set = sets[seat];
             Check(set.Games.Count == 1 && set.Games[0].Finished == 1 && set.Games[0].Decisions.Count > 0,
                 $"seat {seat + 1}: one finished game block with decisions ({set.Games.Count} block, {set.Games.Sum(game => game.Decisions.Count)} decisions)");
+            if (recordQ)
+                Check(set.Tag.Contains("; record-q=1", StringComparison.Ordinal),
+                    $"seat {seat + 1}: the gate-on header names the mean values ({set.Tag})");
+            else
+                Check(!set.Tag.Contains("record-q", StringComparison.Ordinal),
+                    $"seat {seat + 1}: the gate-off header carries no mean marker ({set.Tag})");
             long written = 0;
             int singles = 0;
             foreach (SampleDecision decision in set.Games[0].Decisions)
@@ -597,9 +619,10 @@ internal static class SamplesProof
                 if (decision.Mulligan)
                 {
                     mulligans++;
-                    Check(decision.Label == (1 << decision.Hand) - 1 && decision.Actions == 0 && decision.Visits == null && decision.Phase == 0,
+                    Check(decision.Label == (1 << decision.Hand) - 1 && decision.Actions == 0 && decision.Visits == null && decision.Phase == 0
+                            && decision.Means == null,
                         $"seat {seat + 1}, step {decision.Step}: the mulligan answer is the keep mask of the whole hand"
-                        + $" ({decision.Label} over {decision.Hand} rows), no action rows, no visit counts");
+                        + $" ({decision.Label} over {decision.Hand} rows), no action rows, no visit counts, no means");
                     continue;
                 }
                 plain++;
@@ -607,6 +630,19 @@ internal static class SamplesProof
                     $"seat {seat + 1}, step {decision.Step}: a search self-play decision answers -2 with visit counts (label {decision.Label})");
                 Check(decision.Visits.Length == decision.Actions && decision.Actions >= 1 && decision.Visits.All(visit => visit >= 0),
                     $"seat {seat + 1}, step {decision.Step}: {decision.Visits.Length} visit counts, one per action row ({decision.Actions}), none negative");
+                if (recordQ)
+                {
+                    Check(decision.Means != null && decision.Means.Length == decision.Actions,
+                        $"seat {seat + 1}, step {decision.Step}: the mean tail carries one value per action"
+                        + $" ({decision.Means?.Length ?? -1} of {decision.Actions})");
+                    bool sane = true;
+                    foreach (float mean in decision.Means) sane &= float.IsNaN(mean) || !float.IsInfinity(mean);
+                    Check(sane, $"seat {seat + 1}, step {decision.Step}: every mean is NaN (never visited) or a finite value");
+                    if (decision.Means.Any(mean => !float.IsNaN(mean))) finiteMeans++;
+                }
+                else
+                    Check(decision.Means == null,
+                        $"seat {seat + 1}, step {decision.Step}: the gate-off file carries no per-action means");
                 // Gumbel 根目标（缺省开）：答案已换成改进策略的量化计数（每动作 ≥ 1、和 ≥ 合法数）；
                 // 回退的决定仍写全 0（有退回时这条让位，按上面的 ≥ 0 钉）。
                 if (Search.Gumbel && seats[seat].Fallbacks == 0)
@@ -624,6 +660,8 @@ internal static class SamplesProof
                     + $" {seats[seat].SumRootVisits} searched + {singles} single-action decisions)");
         }
         Check(plain > 20 && mulligans == 2, $"the mirror wrote {plain} plain decisions and {mulligans} mulligans");
+        if (recordQ)
+            Check(finiteMeans > 0, $"the gate-on run carried real per-action means in {finiteMeans} decision(s)");
     }
 
     // ④：mcts 对 mcts 配了 --labeler：答案来源是老师，普通决定是老师的下标、换牌是老师的留位，阶段是老师的，没有 -2。
@@ -702,7 +740,8 @@ internal static class SamplesProof
             // 照 SeatPolicies.Label 的搜索分支：换牌的答案是它留下的那一个 ChooseTask，普通决定不在这里答。
             (game, player, legal) => player.Choice?.ChoiceType == ChoiceType.MULLIGAN ? (legal[search.LastChosen], 0) : (null, 0),
             null, null, null, null,
-            visits: (game, player, legal) => search.LastVisitCounts);
+            visits: (game, player, legal) => search.LastVisitCounts,
+            means: (game, player, legal) => search.LastMeanValues);
         GameResult result = Runner.Play(new GameSpec(deck, deck, 9, 1), recorder, new GreedyPolicy(2), check: true);
         recorder.Dispose();
         Check(result.Finished && recorder.Skipped == 0, $"the probed game finished ({result.Error ?? "-"}) with nothing skipped ({recorder.Skipped})");
@@ -714,22 +753,27 @@ internal static class SamplesProof
         for (int d = 0; d < set.Games[0].Decisions.Count; d++)
         {
             SampleDecision decision = set.Games[0].Decisions[d];
-            (bool mulligan, int[] visits, float[] priors, int root, int chosen, int legal, int kept, float value) = probe.Readouts[d];
+            (bool mulligan, int[] visits, float[] priors, float[] means, int root, int chosen, int legal, int kept, float value) = probe.Readouts[d];
             Check(decision.Value.Equals(value), $"step {d}: the decision carries the search's root value ({decision.Value} against {value})");
             if (mulligan)
             {
-                Check(kept == decision.Hand && decision.Label == (1 << decision.Hand) - 1 && decision.Visits == null && visits.All(visit => visit == 0),
-                    $"step {d}: the mulligan kept {kept} of {decision.Hand}, answered by the keep mask {decision.Label}; the search visited nothing");
+                Check(kept == decision.Hand && decision.Label == (1 << decision.Hand) - 1 && decision.Visits == null && visits.All(visit => visit == 0)
+                        && decision.Means == null,
+                    $"step {d}: the mulligan kept {kept} of {decision.Hand}, answered by the keep mask {decision.Label};"
+                    + " the search visited nothing and carries no means");
                 continue;
             }
             plain++;
             Check(decision.Label == -2 && decision.Visits.SequenceEqual(visits) && decision.Visits.Length == legal && decision.Actions == legal,
                 $"step {d}: the answer is the search's visit counts in the legal order ({decision.Visits.Length} of {legal} legal actions)");
+            Check(decision.Means != null && SameMeans(decision.Means, means),
+                $"step {d}: the per-action means read back equal to the search's LastMeanValues bit for bit ({decision.Means?.Length ?? -1} of {legal})");
             Check(visits.Sum() == root, $"step {d}: the visit counts add up to the root's visits ({visits.Sum()} against {root})");
             if (Search.Gumbel)
             {
                 // Gumbel 根目标：终选是候选集上 argmax σ(logit+g+c_visit·completedQ)，logit/g 不在日志读数里，
                 // 复算不了——这里只钉它指在合法清单上；「访问最多者、并列按先验」的复算合同属于回退路径（下面那段）。
+                // SOLOSTONE_PICK_TEMP 开（缺省 0＝argmax）时终选换成访问分布的采样，复算合同同样只钉缺省关的路径。
                 Check(chosen < legal, $"step {d}: the gumbel pick names a legal action ({chosen} of {legal})");
                 continue;
             }
@@ -754,11 +798,11 @@ internal static class SamplesProof
         Check(plain >= 5, $"the probed seat wrote {plain} plain decisions");
     }
 
-    // 搜索探针：包着 MctsPolicy，每次它做完决定记下读数（是否换牌、访问数、先验、根访问数、选中的下标、合法动作数、换牌留下的张数、根价值）。
+    // 搜索探针：包着 MctsPolicy，每次它做完决定记下读数（是否换牌、访问数、先验、逐动作均值、根访问数、选中的下标、合法动作数、换牌留下的张数、根价值）。
     private sealed class SearchProbe : IValuePolicy
     {
         private readonly MctsPolicy _search;
-        public readonly List<(bool Mulligan, int[] Visits, float[] Priors, int Root, int Chosen, int Legal, int Kept, float Value)> Readouts = new();
+        public readonly List<(bool Mulligan, int[] Visits, float[] Priors, float[] Means, int Root, int Chosen, int Legal, int Kept, float Value)> Readouts = new();
         public SearchProbe(MctsPolicy search) { _search = search; }
         public string Name => "probe " + _search.Name;
         public float LastValue => _search.LastValue;
@@ -767,9 +811,19 @@ internal static class SamplesProof
         {
             PlayerTask task = _search.Choose(game, player, legal);
             Readouts.Add((player.Choice?.ChoiceType == ChoiceType.MULLIGAN, _search.LastVisitCounts.ToArray(), _search.LastPriors.ToArray(),
-                _search.LastRootVisits, _search.LastChosen, legal.Count, task is ChooseTask pick ? pick.Choices.Count : 0, _search.LastValue));
+                _search.LastMeanValues.ToArray(), _search.LastRootVisits, _search.LastChosen, legal.Count,
+                task is ChooseTask pick ? pick.Choices.Count : 0, _search.LastValue));
             return task;
         }
+    }
+
+    // float 的逐位相等（NaN == NaN 那一路）：均值段读回来的数要和搜索自己的读数逐位一致。
+    private static bool SameMeans(float[] a, float[] b)
+    {
+        if (a == null || b == null || a.Length != b.Length) return false;
+        for (int i = 0; i < a.Length; i++)
+            if (BitConverter.SingleToInt32Bits(a[i]) != BitConverter.SingleToInt32Bits(b[i])) return false;
+        return true;
     }
 
     // 样本文件尾（Samples.cs 的 Finish）：最后一局之后 int -1，然后 7 个 int（没打完、抛了、局数、决定数、
@@ -835,7 +889,7 @@ internal static class SamplesProof
         var stream = new MemoryStream();
         using (var writer = new SampleWriter(stream, "visits"))
         {
-            writer.Decision(0, 1, game.Turn, observation, new[] { 3, 0, 7 }, PlainPhase, 0.5f);
+            writer.Decision(0, 1, game.Turn, observation, new[] { 3 }, PlainPhase, 0.5f);
             writer.End(true, 1, game.Turn, 1, new int[SampleWriter.Stats], Archetypes.IndexOf("Boarlock"), Archetypes.IndexOf("XL Seedlock"));
         }
         stream.Position = 0;
@@ -845,7 +899,7 @@ internal static class SamplesProof
         Check(set.Games[0].MineProfile.SequenceEqual(observation.MineProfile),
             "the visit-count file's game block carries the observation's deck profile");
         SampleDecision decision = set.Games[0].Decisions.Single();
-        Check(decision.Label == -2 && decision.Visits.SequenceEqual(new[] { 3, 0, 7 }) && decision.Phase == PlainPhase && Math.Abs(decision.Value - 0.5f) < 1e-6,
+        Check(decision.Label == -2 && decision.Visits.SequenceEqual(new[] { 3 }) && decision.Phase == PlainPhase && Math.Abs(decision.Value - 0.5f) < 1e-6,
             "the visit-count answer reads back as -2 plus the counts, in order, with phase and value");
         Check(decision.Card.SequenceEqual(observation.Card) && decision.Card2.SequenceEqual(observation.Card2)
             && decision.Deck.SequenceEqual(observation.Deck) && decision.Num.SequenceEqual(observation.Num),
@@ -856,6 +910,39 @@ internal static class SamplesProof
         using (var writer = new SampleWriter(new MemoryStream(), "visits"))
             Check(Throws<ArgumentNullException>(() => writer.Decision(0, 1, 1, observation, (int[])null, 0, 0f)),
                 "a visit-count answer is never null");
+
+        // 逐动作均值（写侧 SOLOSTONE_RECORD_Q 的可选尾巴）：访问段扩成 访问数、哨兵 -1、每个动作一个均值（个数
+        // 2×动作数 + 1），读回来访问数裁回原长、均值逐位（含 NaN）一致；没给均值的同一决定逐字节照旧——门关的既有字节不变。
+        var plain = new MemoryStream();
+        var withMeans = new MemoryStream();
+        float[] means = { float.NaN };
+        using (var writer = new SampleWriter(plain, "visits"))
+        {
+            writer.Decision(0, 1, game.Turn, observation, new[] { 3 }, PlainPhase, 0.5f);
+            writer.End(true, 1, game.Turn, 1, new int[SampleWriter.Stats], Archetypes.IndexOf("Boarlock"), Archetypes.IndexOf("XL Seedlock"));
+        }
+        using (var writer = new SampleWriter(withMeans, "visits"))
+        {
+            writer.Decision(0, 1, game.Turn, observation, new[] { 3 }, PlainPhase, 0.5f, null, means);
+            writer.End(true, 1, game.Turn, 1, new int[SampleWriter.Stats], Archetypes.IndexOf("Boarlock"), Archetypes.IndexOf("XL Seedlock"));
+        }
+        byte[] plainBytes = plain.ToArray(), meanBytes = withMeans.ToArray();
+        Check(plainBytes.SequenceEqual(stream.ToArray()), "the same decision without means writes the old bytes exactly");
+        Check(meanBytes.Length == plainBytes.Length + 4 * (1 + 1),
+            "the mean tail adds exactly the sentinel and one float per action (4 x (1 + 1) bytes)");
+        using (var read = new MemoryStream(meanBytes)) set = SampleSet.Read(read);
+        SampleDecision meanDecision = set.Games[0].Decisions.Single();
+        Check(meanDecision.Label == -2 && meanDecision.Visits.SequenceEqual(new[] { 3 })
+                && meanDecision.Means != null && meanDecision.Means.Length == 1,
+            "the mean tail reads back with the visit counts cut back to the action count and the means split out");
+        bool bitEqual = meanDecision.Means.Length == means.Length;
+        for (int i = 0; bitEqual && i < means.Length; i++)
+            bitEqual = BitConverter.SingleToInt32Bits(meanDecision.Means[i]) == BitConverter.SingleToInt32Bits(means[i]);
+        Check(bitEqual, "the per-action means read back bit for bit, NaN included");
+        // 认段靠个数与哨兵，不是信任：哨兵槽不是 -1 的段读侧拒绝。
+        meanBytes[^(48 + 4 * 1 + 4)] = 0;   // 哨兵槽：文件尾是哨兵 -1 加 44 字节，均值 1 个、哨兵 1 个在它之前
+        Check(Throws<InvalidDataException>(() => { using var broken = new MemoryStream(meanBytes); SampleSet.Read(broken); }),
+            "a mean tail whose sentinel is not -1 is refused");
     }
 
     // 旧格式不再读：LSAMPLE1、LSAMPLE2 开头的流在词表之前就被拒。

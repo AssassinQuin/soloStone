@@ -11,8 +11,11 @@
 往后模拟了几局，没标是 0），然后是这个决定的状态行块：行数 int，行是 44 个字节（卡牌序号 int、第二张卡 int、
 原型序号 int、16 个 short），一行的四段在这个决定里按列排——先全部行的卡、全部行的第二卡、全部行的原型、全部的数；
 再是动作块：动作数 int，行是 40 个字节（卡牌序号 int、第二张卡 int、16 个 short——动作行没有原型列），
-排法和状态行一样按列排（换牌的决定动作数是 0）。尾巴的次序固定：答案是访问次数（-2）的决定先有访问次数
-（int 的个数加那几个 int），往后模拟了几局的决定再有四个 int：终结的局数、威胁的局数、崩了的局数、没打完的局数
+排法和状态行一样按列排（换牌的决定动作数是 0）。尾巴的次序固定：答案是访问次数（-2）的决定先有访问次数段
+（int 的个数把整段数完，个数之后先是那几个访问数；写侧开了逐动作均值 SOLOSTONE_RECORD_Q、说明串带 record-q=1
+时，访问数后面跟哨兵 -1 和每个动作一个 float32 搜索均值，个数 = 2×动作数 + 1，读侧照个数与哨兵认段、把访问数
+裁回动作数那么多——访问数非负，-1 不可能是访问数；没开时个数正好是动作数，字节与旧文件逐位相同），往后模拟了
+几局的决定再有四个 int：终结的局数、威胁的局数、崩了的局数、没打完的局数
 （「都不是」= 往后模拟的减这四个）；没标的决定两个尾巴都没有。头和块是一个决定一个决定挨着的，不是先写完
 所有的头。状态行里没有动作行：动作单独成张量（种类 11 只在网络那边当动作行的行种类用）。
 最后一局之后是文件尾：int -1，然后 7 个 int（没打完的局数、采集时抛了的局数、局数、决定数、往后模拟的局数、
@@ -35,8 +38,9 @@
 缓存里的行表，不解码。状态行是 int16 [行, 19] 的一张表（卡、第二卡、原型、16 个数各一列），动作行是 [行, 18] 的另一张：
 一个决定的状态行在文件里是连着的一块，按页读进来时一个决定只碰一两页（每列一个文件要碰七处，第 0 轮那样放不进内存的
 集合每 epoch 就要多读几倍）。Samples 的 card、card2、deck、num、acard、acard2、anum 是这两张表的列视图，别的代码照旧按列用。
-每个决定、每局的小数组加载时读进内存（第 0 轮不到两百兆）；访问次数（visits）是变长的，存成 int32 加偏移，取的时候才解
-（Ragged）。缓存目录是 samples-4-v<版本>/<清单的身份>-<内容的摘要>/：路径、座位筛选、缓存的版本定身份，文件的大小和修改
+每个决定、每局的小数组加载时读进内存（第 0 轮不到两百兆）；访问次数（visits）和逐动作搜索均值（means，写侧开了
+SOLOSTONE_RECORD_Q 才有）是变长的，各存一份（int32 / float32）加偏移，取的时候才解（Ragged）。缓存目录是
+samples-4-v<版本>/<清单的身份>-<内容的摘要>/：路径、座位筛选、缓存的版本定身份，文件的大小和修改
 时间定内容；内容换了就是另一个目录，旧的扫掉（还有进程映射着、删不掉的留给下一次见到这份清单的时候）；另一个目录下的
 硬链接是另一份缓存。建不了缓存（建不了目录、写不了）就退回整份解码进内存（decode）。
 Samples.release() 把行表的页从进程的工作集里放出去（训练时每隔一段批调一次）。SOLOSTONE_SAMPLE_CACHE 环境变量把缓存
@@ -109,11 +113,12 @@ GAME_BOXES = ("my_deck", "their_deck", "trace")
 KIND_CHUNK = 50_000        # row_kinds 每次算几个决定的行
 
 # 磁盘缓存（load 走它，说明在文件开头）
-CACHE_VERSION = 1                 # 缓存的格式：行表怎么排、哪个数组进哪个文件变了的加一，旧缓存自动作废
+CACHE_VERSION = 2                 # 缓存的格式：行表怎么排、哪个数组进哪个文件变了的加一，旧缓存自动作废
+                                  # v2：visits 裁回访问数、均值另存 ameans（2026-12-24 的逐动作搜索均值）
 CACHE_HOME = Path(__file__).resolve().parents[3] / "private" / "train-run" / "cache"   # 仓库的 private/ 下，不入库
 STATE_WIDTH = 3 + WIDTH           # 状态行表的一行：卡、第二卡、原型，加 16 个数（都是 int16）
 ACTION_WIDTH = 2 + WIDTH          # 动作行表的一行：卡、第二卡，加 16 个数
-BULK = ("state", "action", "visits")   # 内存映射的三个数组文件；其余的加载时读进内存
+BULK = ("state", "action", "visits", "ameans")   # 内存映射的数组文件；其余的加载时读进内存
 STALE_BUILD_SECONDS = 3600    # 正在建的缓存目录（.building-<pid>）这么久还没改名：是崩了留下的，扫掉
 VERBOSE = True                    # 建了还是用了缓存说一行（测试里关掉）
 
@@ -144,7 +149,8 @@ class Samples:
     seat: np.ndarray     # int8 [D]
     turn: np.ndarray     # int16 [D]：game.Turn，对局计数器的第几回合（先手的第一个回合是 1）
     value: np.ndarray    # float32 [D]：策略当时报的胜率（搜索座位是搜索的根均值，见 search_value()）；没报（退回了）是 nan
-    visits: np.ndarray | Ragged   # [D]：答案是访问次数时的那串数（int32 数组），其他答案 None；缓存来的是按需解出来的
+    visits: np.ndarray | Ragged   # [D]：答案是访问次数时的那串数（int32 数组），其他答案 None；缓存来的是按需解出来的。
+                                  # 写侧开了逐动作均值（SOLOSTONE_RECORD_Q）的 -2 决定，尾巴里的哨兵和均值已裁掉，长度照旧 = 动作数
     roll_k: np.ndarray   # int32 [D]：这个决定往后模拟了几局，没标是 0
     roll_finish: np.ndarray  # int32 [D]：往后模拟里终结的局数
     roll_threat: np.ndarray  # int32 [D]：往后模拟里威胁的局数
@@ -173,6 +179,9 @@ class Samples:
     state_table: np.ndarray | None = None   # 缓存来的：状态行表 int16 [行, STATE_WIDTH]；card、card2、deck、num 是它的列视图
     action_table: np.ndarray | None = None  # 缓存来的：动作行表 int16 [行, ACTION_WIDTH]
     cache: str | None = None                # 从哪个缓存目录读出来的（直接解码进内存的是 None）
+    means: np.ndarray | Ragged | None = None  # [D]：答案是访问次数且写侧开了逐动作均值（SOLOSTONE_RECORD_Q）的决策的
+                                  # 逐动作搜索均值（float32 数组，动作块同序，没访问是 nan），其余决策 None；缓存来的是
+                                  # 按需解出来的。search_action_values() 取它；手工构造的 Samples 不给就是没有（None）
 
     def release(self) -> None:
         """缓存来的样本：把两张行表的页从进程的工作集里放出去（页还在系统缓存里，再碰到是软缺页）。训练时每隔一段批
@@ -234,6 +243,17 @@ class Samples:
         out = np.full(self.decisions, np.nan, dtype=np.float32)
         out[mask] = self.value[mask]
         return out
+
+    def search_action_values(self) -> np.ndarray | Ragged:
+        """每个决策的逐动作搜索均值（object [D]）：答案是访问次数且写侧开了逐动作均值（SOLOSTONE_RECORD_Q）的决策
+        是一个 float32 数组，和动作块同序同长，没访问过的动作是 nan；其余决策 None。缓存来的按需解出（Ragged），
+        和 visits 同一个读法。文件里装它的是 -2 决定访问段后面的「哨兵 -1 + 每个动作一个 float」（SamplesProof
+        对拍写侧的 MctsPolicy.LastMeanValues）；旧文件、没开门的文件里全是 None。「跑过搜索」的凭据与
+        search_value() 同一关（label == -2）。有了它，回合重要性（动作间价值差）和「这张牌该不该出」
+        （Q(出) − 这里的 V = search_value()）全部离线可得（2026-12-24 调研第 5 节）。"""
+        if self.means is None:
+            return np.full(self.decisions, None, dtype=object)
+        return self.means
 
     def record_seat(self) -> np.ndarray:
         """每一份记录是几号座位记的（int8 [G]）：取它决定的座位（一份记录里的决定都是同一个座位的）。"""
@@ -383,9 +403,10 @@ def _action_block(data, at: int, rows: int):
 
 
 def _decisions(data, at: int, count: int, into: dict, place: dict, game: int) -> int:
-    """一局的决定写进 into：头（HEAD 的各列）、状态行四列、动作行三列、访问次数、往后模拟结果、每个决定的行数（start / astart）。
-    每个决定是头、状态行块（行数 int 加四列）、动作块（行数 int 加三列：动作行没有原型列）；
-    答案是 -2 的决定尾巴上先有访问次数（int 的个数加那几个 int），往后模拟了几局的决定再有四个 int
+    """一局的决定写进 into：头（HEAD 的各列）、状态行四列、动作行三列、访问次数、逐动作均值、往后模拟结果、
+    每个决定的行数（start / astart）。每个决定是头、状态行块（行数 int 加四列）、动作块（行数 int 加三列：
+    动作行没有原型列）；答案是 -2 的决定尾巴上先有访问次数段（int 的个数把整段数完——个数正好是动作数是老形状，
+    是 2×动作数 + 1 且哨兵 -1 在访问数之后是写侧开了逐动作均值的形状），往后模拟了几局的决定再有四个 int
     （终结、威胁、崩了、没打完；加起来不超过头里的 rollouts）。"""
     d0, r0, a0 = place["decisions"], place["rows"], place["arows"]
     into["start"][d0], into["astart"][d0] = r0, a0
@@ -413,10 +434,22 @@ def _decisions(data, at: int, count: int, into: dict, place: dict, game: int) ->
         into["anum"][a0:a0 + written] = anum
         if int(head["label"]) == -2:
             size, at = _int32(data, at)
-            into["visits"][d0 + i] = np.frombuffer(data, dtype="<i4", count=size, offset=at).copy()
+            actions = int(head["actions"])
+            block = np.frombuffer(data, dtype="<i4", count=size, offset=at).copy()
             at += size * 4
+            # 访问段的个数：正好是动作数是老形状（只有访问数）；2×动作数 + 1 是写侧开了逐动作均值的形状
+            # （访问数、哨兵 -1、每个动作一个 float32 均值）。都不是就不是这个写法写出来的。
+            if size == actions:
+                into["visits"][d0 + i], into["means"][d0 + i] = block, None
+            elif size == 2 * actions + 1 and int(block[actions]) == -1:
+                into["visits"][d0 + i] = block[:actions]
+                into["means"][d0 + i] = block[actions + 1:].view("<f4")
+            else:
+                raise ValueError(f"a -2 decision's visit tail holds {size} ints for {actions} action(s)"
+                                 + ("; the mean-values sentinel is not -1" if size == 2 * actions + 1 else ""))
         else:
             into["visits"][d0 + i] = None
+            into["means"][d0 + i] = None
         if int(head["rollouts"]) > 0:
             roll = struct.unpack_from("<4i", data, at)
             at += 16
@@ -447,7 +480,7 @@ def _walk(path, data: bytes, into: dict | None, place: dict, source: int = 0, se
     记录照旧全数。读不到、对不上的都报 ValueError，说出停在哪一字节。
     返回尺寸、文件头（卡表词表、原型词表、说明）、文件尾的位置和文件尾的九个数。"""
     vocab, arch, tag, at = _head(path, data)
-    games = decisions = rows = arows = visits = 0
+    games = decisions = rows = arows = visits = ameans = 0
     trailer = None
     try:
         while True:
@@ -484,10 +517,14 @@ def _walk(path, data: bytes, into: dict | None, place: dict, source: int = 0, se
                     at += HEAD_BYTES
                     held = FIXED_ROWS + ACTIVATION_ROWS + head[7] + head[8] + head[9] + head[10]
                     at += 4 + held * STATE_ROW_BYTES + 4 + head[11] * ACTION_ROW_BYTES
-                    size = 0
-                    if head[4] == -2:                # 答案是访问次数：int 的个数加那几个 int
+                    size = qsize = 0
+                    if head[4] == -2:                # 答案是访问次数：个数把整段数完；个数 = 2×动作数 + 1 是开了逐动作均值的形状
                         size, at = _int32(data, at)
                         at += 4 * size
+                        if size == 2 * head[11] + 1:
+                            size, qsize = head[11], head[11]
+                        elif size != head[11]:
+                            raise ValueError(f"a -2 decision's visit tail holds {size} ints for {head[11]} action(s)")
                     if head[12] > 0:                 # 往后模拟了几局：四个 int
                         at += 16
                     if seats is None or head[1] in seats:
@@ -495,19 +532,20 @@ def _walk(path, data: bytes, into: dict | None, place: dict, source: int = 0, se
                         rows += held
                         arows += head[11]
                         visits += size
+                        ameans += qsize
             games += 1
     except (ValueError, struct.error, IndexError) as error:
         raise ValueError(f"{path}: the games stop at byte {at} of {len(data)} ({error}): the layout is not the one this reader knows,"
                          " or the file is cut") from None
     trailer = _trailer_at(data, path, trailer, games)
-    return dict(games=games, decisions=decisions, rows=rows, arows=arows, visits=visits, trailer=trailer,
+    return dict(games=games, decisions=decisions, rows=rows, arows=arows, visits=visits, ameans=ameans, trailer=trailer,
                 run=dict(zip(TRAILER_FIELDS, struct.unpack_from("<7i2q", data, trailer))), vocab=vocab, arch=arch, tag=tag)
 
 
 def measure(path, seats=None) -> dict:
-    """一份文件的尺寸：几份记录、几个决定、几行状态行、几行动作行、几个访问次数的 int，加上文件头（卡表词表、原型词表、
-    说明）和文件尾（run）。只走每局的头和每个决定的头，不解块；没有文件尾的（截断的）文件在这里就报错。seats 给了只数
-    这几个座位的决定（记录照旧全数）。整个文件先读进内存（一份四百兆）。"""
+    """一份文件的尺寸：几份记录、几个决定、几行状态行、几行动作行、几个访问次数的 int、几个逐动作搜索均值，加上文件头
+    （卡表词表、原型词表、说明）和文件尾（run）。只走每局的头和每个决定的头，不解块；没有文件尾的（截断的）文件在这里
+    就报错。seats 给了只数这几个座位的决定（记录照旧全数）。整个文件先读进内存（一份四百兆）。"""
     return _walk(Path(path), Path(path).read_bytes(), None, _place(), seats=seats)
 
 
@@ -521,6 +559,7 @@ def _empty(plan: dict) -> dict:
     out["start"], out["astart"] = np.zeros(decisions + 1, dtype=np.int64), np.zeros(decisions + 1, dtype=np.int64)
     out.update({key: np.zeros(decisions, dtype=dtype) for key, dtype in DECISION_TYPES.items()})
     out["visits"] = np.empty(decisions, dtype=object)
+    out["means"] = np.empty(decisions, dtype=object)
     out.update({key: np.zeros(games, dtype=dtype) for key, dtype in GAME_TYPES.items()})
     out["mine_profile"] = np.zeros((games, PROFILE_LEN), dtype=np.int16)
     out["stats"] = np.zeros((games, STATS), dtype=np.int32)
@@ -544,6 +583,7 @@ def _views(into: dict, place: dict) -> dict:
     out["start"], out["astart"] = into["start"][:decisions + 1], into["astart"][:decisions + 1]
     out.update({key: into[key][:decisions] for key in DECISION_TYPES})
     out["visits"] = into["visits"][:decisions]
+    out["means"] = into["means"][:decisions]
     out.update({key: into[key][:games] for key in GAME_TYPES})
     out.update({key: into[key][:games] for key in ("mine_profile", "stats", *GAME_BOXES)})
     return out
@@ -627,7 +667,7 @@ def decode(paths, seats=None) -> Samples:
     return Samples(
         vocab=vocab, tag="; ".join(tags),
         **{key: into[key] for key in (*ROW_COLUMNS, "num", "start", *ACTION_COLUMNS, "anum", "astart", *DECISION_TYPES, *GAME_TYPES)},
-        visits=into["visits"], mine_profile=into["mine_profile"], stats=into["stats"], my_deck=into["my_deck"],
+        visits=into["visits"], means=into["means"], mine_profile=into["mine_profile"], stats=into["stats"], my_deck=into["my_deck"],
         their_deck=into["their_deck"], trace=into["trace"], arch_names=list(names), arch_classes=list(classes),
         arch_shares=list(shares), arch_profiles=np.array(profiles, dtype=np.int16).reshape(-1, PROFILE_LEN), run=runs)
 
@@ -669,6 +709,7 @@ def _append_columns(into: dict, c: dict, place: dict) -> None:
             into[key][at:at + d] = c[key]
         into["game"][at:at + d] = c["game"] + place["games"]
         into["visits"][at:at + d] = c["visits"]
+        into["means"][at:at + d] = c["means"]
         for key in ROW_COLUMNS:
             into[key][rows:rows + r] = c[key]
         into["num"][rows:rows + r] = c["num"]
@@ -703,6 +744,7 @@ def _only_seats(into: dict, seats: list) -> dict:
     for key in DECISION_TYPES:
         into[key] = into[key][keep]
     into["visits"] = into["visits"][keep]
+    into["means"] = into["means"][keep]
     into["start"] = np.concatenate([[0], np.cumsum(lengths[keep])]).astype(np.int64)
     into["astart"] = np.concatenate([[0], np.cumsum(action_lengths[keep])]).astype(np.int64)
     return into
@@ -719,12 +761,12 @@ def cache_root():
 
 
 class Ragged:
-    """定长文件里的变长数组：答案是访问次数的那串 int。data 是 int32 [全部的项]，offset[i] 是第 i 个决定的第一项在 data 的第几项，
-    has 说哪些决定有这样一串（其余是 None）。按下标取的时候才解出来，读法和原来的 object 数组一样（s.visits[i] 是一个
-    int32 数组或 None）；只读。"""
+    """定长文件里的变长数组：答案是访问次数的那串 int（dtype 默认 int32）和逐动作搜索均值的那串 float32。
+    data 是 [全部的项]，offset[i] 是第 i 个决定的第一项在 data 的第几项，has 说哪些决定有这样一串（其余是 None）。
+    按下标取的时候才解出来，读法和原来的 object 数组一样（s.visits[i] / s.means[i] 是一个数组或 None）；只读。"""
 
-    def __init__(self, data, offset, has):
-        self.data, self.offset, self.has = data, offset, np.asarray(has, dtype=bool)
+    def __init__(self, data, offset, has, dtype=np.int32):
+        self.data, self.offset, self.has, self.dtype = data, offset, np.asarray(has, dtype=bool), dtype
 
     def __len__(self) -> int:
         return len(self.has)
@@ -734,8 +776,8 @@ class Ragged:
         if i < 0:
             i += len(self)
         if not 0 <= i < len(self):
-            raise IndexError("visits index out of range")
-        return np.array(self.data[self.offset[i]:self.offset[i + 1]], dtype=np.int32) if self.has[i] else None
+            raise IndexError("ragged index out of range")
+        return np.array(self.data[self.offset[i]:self.offset[i + 1]], dtype=self.dtype) if self.has[i] else None
 
     def __getitem__(self, key):
         if np.ndim(key) == 0:
@@ -856,15 +898,23 @@ def _append(store: dict, c: dict, place: dict) -> None:
             store[key][at:at + d] = c[key]
         if d:
             store["game"][at:at + d] = c["game"] + place["games"]        # 局号接着前面的文件数（解码时每份文件从 0 起）
-        sizes = np.zeros(d, dtype=np.int64)
-        where = v0
+        sizes, qsizes = np.zeros(d, dtype=np.int64), np.zeros(d, dtype=np.int64)
+        where, qwhere = v0, place["ameans"]
+        q0 = qwhere                                   # 均值偏移的基点是这段的起点（qwhere 会在循环里推进）
         for i in np.nonzero(c["label"] == -2)[0]:
             visits = np.asarray(c["visits"][i], dtype=np.int32)
             sizes[i] = len(visits)
             store["visits"][where:where + len(visits)] = visits
             where += len(visits)
+            if c["means"][i] is not None:
+                means = np.asarray(c["means"][i], dtype=np.float32)
+                qsizes[i] = len(means)
+                store["ameans"][qwhere:qwhere + len(means)] = means
+                qwhere += len(means)
         store["visits_offset"][at:at + d + 1] = np.concatenate([[0], np.cumsum(sizes)]) + v0
+        store["ameans_offset"][at:at + d + 1] = np.concatenate([[0], np.cumsum(qsizes)]) + q0
         place["visits"] = where
+        place["ameans"] = qwhere
     if g:
         at = place["games"]
         for key in GAME_TYPES:
@@ -939,14 +989,16 @@ def _build(directory, paths, seats, digest, files) -> None:
     数组和原来逐字节一样，老缓存照用。"""
     plans = [measure(path, seats) for path in paths]
     union = _union_of(plans)
-    plan = {key: sum(piece[key] for piece in plans) for key in ("games", "decisions", "rows", "arows", "visits")}
+    plan = {key: sum(piece[key] for piece in plans) for key in ("games", "decisions", "rows", "arows", "visits", "ameans")}
     shapes = {"state": (plan["rows"], STATE_WIDTH), "action": (plan["arows"], ACTION_WIDTH), "visits": (plan["visits"],),
-              "visits_offset": (plan["decisions"] + 1,), "start": (plan["decisions"] + 1,), "astart": (plan["decisions"] + 1,),
+              "ameans": (plan["ameans"],), "visits_offset": (plan["decisions"] + 1,), "ameans_offset": (plan["decisions"] + 1,),
+              "start": (plan["decisions"] + 1,), "astart": (plan["decisions"] + 1,),
               "mine_profile": (plan["games"], PROFILE_LEN), "stats": (plan["games"], STATS)}
     shapes.update({key: (plan["decisions"],) for key in DECISION_TYPES})
     shapes.update({key: (plan["games"],) for key in GAME_TYPES})
-    dtypes = {"state": np.int16, "action": np.int16, "visits": np.int32, "visits_offset": np.int64, "start": np.int64,
-              "astart": np.int64, "mine_profile": np.int16, "stats": np.int32, **DECISION_TYPES, **GAME_TYPES}
+    dtypes = {"state": np.int16, "action": np.int16, "visits": np.int32, "ameans": np.float32, "visits_offset": np.int64,
+              "ameans_offset": np.int64, "start": np.int64, "astart": np.int64, "mine_profile": np.int16, "stats": np.int32,
+              **DECISION_TYPES, **GAME_TYPES}
     directory = Path(directory)
     directory.parent.mkdir(parents=True, exist_ok=True)
     building = directory.with_name(f"{directory.name}.building-{os.getpid()}")
@@ -956,7 +1008,7 @@ def _build(directory, paths, seats, digest, files) -> None:
         store = {key: np.lib.format.open_memmap(building / f"{key}.npy", mode="w+", dtype=dtypes[key],
                                                 shape=(max(shape[0], 1), *shape[1:]))      # 空的数组也占一项：空文件映射不了
                  for key, shape in shapes.items()}
-        place, tags, runs, decks, traces = dict(rows=0, arows=0, decisions=0, games=0, visits=0), [], [], [], []
+        place, tags, runs, decks, traces = dict(rows=0, arows=0, decisions=0, games=0, visits=0, ameans=0), [], [], [], []
         for _, path, tag, run, columns in _decode_files(paths, seats, union):
             _append(store, columns, place)
             tags.append(f"{Path(path).name}:{tag}")
@@ -1005,6 +1057,8 @@ def _open(directory, manifest) -> Samples:
         acard=action[:, 0], acard2=action[:, 1], anum=action[:, 2:],
         **{key: small[key] for key in ("start", "astart", *DECISION_TYPES, *GAME_TYPES)},
         visits=Ragged(bulk["visits"], small["visits_offset"], small["label"] == -2),
+        # 逐动作均值（ameans_offset 的差 > 0 的决定才有，其余 None——写侧只给 -2 决定写，且每条都是整长的动作数）。
+        means=Ragged(bulk["ameans"], small["ameans_offset"], np.diff(small["ameans_offset"]) > 0, np.float32),
         mine_profile=small["mine_profile"], stats=small["stats"],
         my_deck=np.array(meta["my_deck"], dtype=object), their_deck=np.array(meta["their_deck"], dtype=object), trace=trace,
         arch_names=list(meta["arch"]["names"]), arch_classes=list(meta["arch"]["classes"]), arch_shares=list(meta["arch"]["shares"]),
