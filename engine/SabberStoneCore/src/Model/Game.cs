@@ -1806,11 +1806,24 @@ namespace SabberStoneCore.Model
 		private void DrainTasks(bool drainDeathrattleTasks, bool batch = false)
 		{
             using var resolution = Resolution.Enter(ResolutionKind.TaskDrain);
+			// 外层排空起一份任务预算（同 DeathProcessingAndAuraUpdate 的周期预算先例）：一个动作的结算如果回灌
+			// 任务互演不收束，在这里截断、按平局收场——不然一次模拟就挂在引擎里（2026-12-24 采样第 10 局实证）。
+			if (_drainDepth++ == 0 && !CycleBudgetExhausted) _drainCycles = 0;
+			try
+			{
+				DrainTasksSteps(drainDeathrattleTasks, batch);
+			}
+			finally { _drainDepth--; }
+		}
+
+		private void DrainTasksSteps(bool drainDeathrattleTasks, bool batch)
+		{
 			TaskQueue queue = TaskQueue;
 			queue.ResumePendingTasks();
             queue.ObserveOrder();
 			while (!queue.IsEmpty)
 			{
+				if (++_drainCycles > MaxCleanupCycles) { EndUnboundedGame($"Task drain cycle limit={MaxCleanupCycles}"); break; }
 				// In a batch a task runs alone: a drain it starts itself cannot take the rest of the batch with it.
 				if (batch) queue.ParkRest();
 				if (queue.Process(drainDeathrattleTasks) != TaskState.COMPLETE)
@@ -1896,6 +1909,9 @@ namespace SabberStoneCore.Model
 		// Transient: a snapshot is taken only between cleanups.
 		[NonSerialized] private int _cleanupDepth;
 		[NonSerialized] private int _cleanupCycles;
+		// 任务排空的预算计数（同上，瞬态）：外层排空清零，内层与跨排空共享同一份上限。
+		[NonSerialized] private int _drainDepth;
+		[NonSerialized] private int _drainCycles;
 
 		/// <summary>
 		/// True once a cleanup ran out of <see cref="MaxCleanupCycles"/>: the game is over, and later cleanups resolve nothing.
@@ -1917,9 +1933,16 @@ namespace SabberStoneCore.Model
 			DeadBoardObjects.Clear();
 			SummonedMinions.Clear();
 			if (CycleBudgetExhausted) return false;
+			EndUnboundedGame($"Cleanup cycle limit={MaxCleanupCycles}");
+			return false;
+		}
+
+		/// <summary>无界循环（死亡结算互演、任务排空回灌）的共同收场：置排空与结算一概停摆的标志，游戏按平局
+		/// 收场（retail 的回合上限同样把打不完的对局记平局），除非本局已有胜负。预算模式的唯一出口。</summary>
+		private void EndUnboundedGame(string message)
+		{
 			CycleBudgetExhausted = true;
-			string message = $"Cleanup cycle limit={MaxCleanupCycles}";
-			Log(LogLevel.WARNING, BlockType.PLAY, "Game", !Logging ? "" : $"Cleanup stopped after {MaxCleanupCycles} Death Phases and Summon Resolution passes without settling; the game ends.");
+			Log(LogLevel.WARNING, BlockType.PLAY, "Game", !Logging ? "" : $"{message}: resolution did not settle; the game ends.");
 			if (State != State.COMPLETE)
 			{
 				bool decided = Player1.PlayState == PlayState.LOSING || Player1.PlayState == PlayState.CONCEDED
@@ -1933,7 +1956,6 @@ namespace SabberStoneCore.Model
 			}
 			try { CycleBudgetExhaustedDiagnostic?.Invoke(message); }
 			catch { } // Diagnostic sinks cannot interrupt an authoritative action.
-			return false;
 		}
 
 		// Summon Resolution Step: "whenever you summon" triggers for the summons of the Phase that just ended.
