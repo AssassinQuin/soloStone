@@ -42,6 +42,20 @@ internal static class NeuralPolicyProof
     [GroupProof("league-neural-policy")]
     internal static void Run()
     {
+        // proofs 不需要 GPU（AGENTS.md），这里的批 vs 单对拍容差（1e-5）只在 CPU 提供者下成立：CUDA 的批
+        // GEMM 归约序不同，route 头会差到 4.7e-4（常驻容器全局 SOLOSTONE_ORT_DEVICE=cuda 时整段红）。进程里
+        // 显式钉回 CPU，跑完还原。
+        string savedDevice = Environment.GetEnvironmentVariable("SOLOSTONE_ORT_DEVICE");
+        Environment.SetEnvironmentVariable("SOLOSTONE_ORT_DEVICE", "cpu");
+        try
+        {
+            Run2();
+        }
+        finally { Environment.SetEnvironmentVariable("SOLOSTONE_ORT_DEVICE", savedDevice); }
+    }
+
+    private static void Run2()
+    {
         string model = Model();
         Archetypes.Load(DeckList.FindFile(MetaFile));
         WithoutAModelItRefuses(model);
