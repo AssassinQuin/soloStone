@@ -143,7 +143,7 @@ class Samples:
     kind: np.ndarray     # int8 [D]：0 换牌，1 普通
     seat: np.ndarray     # int8 [D]
     turn: np.ndarray     # int16 [D]：game.Turn，对局计数器的第几回合（先手的第一个回合是 1）
-    value: np.ndarray    # float32 [D]：策略当时报的胜率；没报（退回了）是 nan
+    value: np.ndarray    # float32 [D]：策略当时报的胜率（搜索座位是搜索的根均值，见 search_value()）；没报（退回了）是 nan
     visits: np.ndarray | Ragged   # [D]：答案是访问次数时的那串数（int32 数组），其他答案 None；缓存来的是按需解出来的
     roll_k: np.ndarray   # int32 [D]：这个决定往后模拟了几局，没标是 0
     roll_finish: np.ndarray  # int32 [D]：往后模拟里终结的局数
@@ -222,6 +222,17 @@ class Samples:
         out[done & won] = 1.0
         out[done & lost] = 0.0
         out[done & (self.winner[self.game] == 0)] = 0.5
+        return out
+
+    def search_value(self) -> np.ndarray:
+        """每个决策的搜索根值（float32 [D]，搜索方视角的胜率），没跑搜索的决定是 nan。文件里装它的是决策头的 value
+        字段（RecordingPolicy 记 IValuePolicy.LastValue，MctsPolicy 上就是 Search.RootValue；SamplesProof 逐决定对拍），
+        「这个决定跑过搜索」的凭据是答案是访问次数（label == -2）——只有搜索自博弈座位这么答。换牌、唯一合法动作、
+        回退的决定 value 本来就是 nan；老师、重演转换、网络自己出手的记录 value 是别家语义，靠 -2 这一关挡在外面。
+        危险软蒸馏的座内差分和树内值蒸馏只吃这一路。"""
+        mask = self.label == -2
+        out = np.full(self.decisions, np.nan, dtype=np.float32)
+        out[mask] = self.value[mask]
         return out
 
     def record_seat(self) -> np.ndarray:
