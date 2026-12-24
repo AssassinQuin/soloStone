@@ -28,7 +28,7 @@ def read_checkpoint(path) -> dict:
 
 
 def load_model(path, device, card_ids=None, arch_names=None, heads=None, probe=None, value_bins=None,
-               gamma: float = VALUE_GAMMA) -> Net:
+               gamma: float = VALUE_GAMMA, calibrate=None) -> Net:
     """读检查点。card_ids / arch_names 给了就按卡牌 ID、按原型名对齐：两边都有的行照搬，新卡和原型是网络自己的
     小初值行（seen 是 0），检查点有而新词表没有的卡行留在 model.carried、原型行留在 model.carried_arch 里。
     不给就按存盘时的词表原样读。heads 给了就只算这些头，不给用检查点里训练过的头（trained）。
@@ -114,10 +114,55 @@ def load_model(path, device, card_ids=None, arch_names=None, heads=None, probe=N
             delta = float((new_value - old_value).abs().mean())
         model.value_init["mean_abs_delta"] = delta
         if delta >= VALUE_PROBE_TOL:
-            # 降级：只带主干，value 尾层零初始化——softmax(0) 在支持点上均匀，期望 E≡0.5。
-            with torch.no_grad():
-                model.value[tail].weight.zero_()
-                model.value[tail].bias.zero_()
-            model.value_init["path"] = "downgraded"
+            # γ 缩放映射到不了收留线（真实数据全族扫描 3–12 最优 0.0395+）：先试尾层校准——以旧头输出为目标的
+            # 小规模尾层解（特征一次前向预计算，只动 17×dim 尾层，几百步内敛；calibrate 批是训练侧决定，不碰
+            # 探针的留出批，检查仍是独立复核）。校准也到不了线才降级。
+            calibrated = False
+            if calibrate is not None and saved_bins == 1:
+                calibrated = _calibrate_value_tail(model, old, tail, calibrate, probe, device)
+                if calibrated:
+                    delta = model.value_init["mean_abs_delta"]
+            if not calibrated:
+                # 降级：只带主干，value 尾层零初始化——softmax(0) 在支持点上均匀，期望 E≡0.5。
+                with torch.no_grad():
+                    model.value[tail].weight.zero_()
+                    model.value[tail].bias.zero_()
+                model.value_init["path"] = "downgraded"
     model.set_heads(heads or trained)
     return model.eval()
+
+
+def _calibrate_value_tail(model: Net, old: Net, tail: int, calibrate, probe, device) -> bool:
+    """迁移尾层的净化式校准：把主干特征 f 一次前向预计算（value 头前两层不动，迁移只换了末层，f 对新旧头一致），
+    目标 = 旧标量头输出的 two-hot 分箱，只优化 17×dim 尾层到收敛；再在探针批上独立复核。过线返回 True 并把
+    mean_abs_delta / path 写进 model.value_init。"""
+    import torch
+    from .batches import _two_hot
+
+    captured = {}
+    hook = model.value[1].register_forward_hook(lambda _m, _i, out: captured.update(f=out.detach()))
+    try:
+        with torch.no_grad():
+            model(**calibrate)
+            old_v = dict(zip(old.output_names, old(**calibrate)))["value"].float()
+    finally:
+        hook.remove()
+    f = captured["f"]                                   # [N, dim]，主干特征（两代头共享）
+    q = _two_hot(old_v, model.value_bins).to(device)
+    weight = model.value[tail].weight.detach().clone().requires_grad_(True)
+    bias = model.value[tail].bias.detach().clone().requires_grad_(True)
+    opt = torch.optim.Adam([weight, bias], lr=0.02)
+    for _ in range(400):
+        opt.zero_grad()
+        loss = torch.nn.functional.cross_entropy(f @ weight.T + bias, q)
+        loss.backward()
+        opt.step()
+    with torch.no_grad():
+        model.value[tail].weight.copy_(weight)
+        model.value[tail].bias.copy_(bias)
+        new_value = dict(zip(model.output_names, model(**probe)))["value"]
+        old_value = dict(zip(old.output_names, old(**probe)))["value"]
+        delta = float((new_value - old_value).abs().mean())
+    model.value_init["mean_abs_delta"] = delta
+    model.value_init["path"] = "calibrated"
+    return delta < VALUE_PROBE_TOL

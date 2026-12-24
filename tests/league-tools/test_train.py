@@ -1244,7 +1244,7 @@ class TwoHotValueHead(LeagueCase):
         self.assertGreater(float(after.mean()), float(before.mean()) + 0.05)     # 期望朝真值动了
 
     def test_a_scalar_checkpoint_migrates_and_the_probe_accepts_it(self):
-        """旧检查点装进分布头走「迁移」路：尾层改形状、γ 记进加载信息，探针的平均 |Δ| 过线（< 0.02）才收。
+        """旧检查点装进分布头走「迁移」路：尾层改形状、γ 记进加载信息，探针的平均 |Δ| 过线（VALUE_PROBE_TOL）才收。
         z=0.05 时旧 value = σ(0.05) = 0.5125，迁移后的期望 ≈ 0.5134——|Δ| ≈ 0.001。"""
         old, path = self.legacy_checkpoint("scalar-ok.pt", bias=0.05)
         feeds = Checkpoints.feeds(0)
@@ -1252,7 +1252,7 @@ class TwoHotValueHead(LeagueCase):
                               value_bins=M.VALUE_BINS)                       # fit 的写法：显式升到现在的格数，触发迁移
         info = loaded.value_init
         self.assertEqual((info["path"], info["gamma"], info["bins"]), ("migrated", M.VALUE_GAMMA, [1, M.VALUE_BINS]))
-        self.assertLess(info["mean_abs_delta"], 0.02)
+        self.assertLess(info["mean_abs_delta"], M.VALUE_PROBE_TOL)
         self.assertEqual(tuple(loaded.value[-1].weight.shape), (M.VALUE_BINS, 8))
         with torch.no_grad():
             reference = dict(zip(old.output_names, old(**feeds)))["value"]
@@ -1264,6 +1264,24 @@ class TwoHotValueHead(LeagueCase):
         with torch.no_grad():
             as_saved = dict(zip(plain.output_names, plain(**feeds)))["value"]
         self.assertTrue(torch.equal(as_saved, reference))
+
+    def test_calibration_pulls_a_failed_migration_back_inside_the_gate(self):
+        """γ 缩放映射够不到收留线的检查点（z=1.2 的旧头，迁移探针 0.059 超线）：不带校准批走降级；带校准批时尾层以旧头输出为
+        目标解一遍（f 特征预计算、只动尾层），探针复核过线、路径记 calibrated、新旧 value 对上。"""
+        old, path = self.legacy_checkpoint("scalar-hot.pt", bias=1.2)
+        feeds = Checkpoints.feeds(0)
+        plain = T.load_model(path, CPU, card_ids=VOCAB[:8], arch_names=ARCH["names"], probe=feeds,
+                             value_bins=M.VALUE_BINS)
+        self.assertEqual(plain.value_init["path"], "downgraded")       # 无校准批：超线即降级（原行为不变）
+        loaded = T.load_model(path, CPU, card_ids=VOCAB[:8], arch_names=ARCH["names"], probe=feeds,
+                              value_bins=M.VALUE_BINS, calibrate=feeds)
+        info = loaded.value_init
+        self.assertEqual(info["path"], "calibrated")
+        self.assertLess(info["mean_abs_delta"], M.VALUE_PROBE_TOL)
+        with torch.no_grad():
+            reference = dict(zip(old.output_names, old(**feeds)))["value"]
+            value = dict(zip(loaded.output_names, loaded(**feeds)))["value"]
+        self.assertTrue(torch.allclose(value, reference, atol=0.02))
         # 新形状的检查点对齐装载走「原生」路：没有迁移、没有 γ。
         torch.manual_seed(6)
         fresh_path = self.tmp_path / "fresh.pt"

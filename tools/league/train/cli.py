@@ -188,8 +188,11 @@ def fit(args) -> int:
     # 迁移探针的一小批留出决定（--init 才有）：旧标量 value 尾层改形状装进分布头后，新旧 value 在它上面对比
     # （checkpoints.load_model 的校验闸），超线走降级；走了哪条路在下面的模型行明记出来。
     probe = B.Batch(s, kinds, hold_idx[:min(32, len(hold_idx))], device, t).tensors if init is not None else None
+    # 校准批：训练侧的前 512 个决定（不碰留出批——探针的复核必须独立）。γ 缩放映射够不到收留线时，尾层在这批上
+    # 以旧头输出为目标做小规模校准，探针复核过线才收。
+    calibrate = B.Batch(s, kinds, train_idx[:512], device, t).tensors if init is not None else None
     model = (load_model(Path(args.init), device, card_ids=s.vocab, arch_names=s.arch_names, heads=trained,
-                        probe=probe, value_bins=M.VALUE_BINS) if init is not None else
+                        probe=probe, value_bins=M.VALUE_BINS, gamma=args.value_gamma, calibrate=calibrate) if init is not None else
              Net(len(s.vocab), dim=dim, heads=attention, layers=layers, decks=max(1, len(s.arch_names)), head_set=trained).to(device))
     # 分布头的损失旗标只在 fit 里开着（forward 多回 value_logits 给交叉熵）；predict/score/export/parity 都缺省关。
     model.loss_mode = model.value_bins > 1
@@ -675,6 +678,7 @@ def main(argv=None) -> int:
                      help="training-time identity dropout: each decision loses its opponent-candidate identity, and separately its own"
                           " archetype identity, with this probability, so the value head must also read the board (default 0, off);"
                           " inference, scoring and export are unchanged")
+    run.add_argument("--value-gamma", type=float, default=4.0, help="旧标量检查点迁移成分布头的 γ；γ 越小迁移探针越容易过线（真实数据上 4.0 探到 0.0395，3.0 理论上限 0.016）")
     run.set_defaults(work=fit)
     look = commands.add_parser("evaluate", help="the evaluation table on the held-out seeds, several models side by side")
     look.add_argument("--models", nargs="+", required=True, help="checkpoints (.pt), e.g. V.pt v1.pt v2.pt")
