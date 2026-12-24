@@ -296,7 +296,7 @@ public sealed class Search
     /// 原始分；completedQ 用真值均值、无真值的子按根均值起底，对手行动的子取 1 − Q）；平票取候选序。没有候选
     /// （根没展开/空根边缘）或一次模拟都没完成时 -1——与纯访问数路径一样，调用方按「the search produced nothing」
     /// 退回。Gumbel 关时回退纯访问数路径：访问最多的根子节点（全 0 或没有产出是 -1），访问数并列时取先验高的
-    /// （再同取清单靠前的）——2026-12-22 退化修复：动作多过模拟数时所有访问并列（每个子一次首访），按清单序恰好
+    /// （再同取清单靠前的）——退化修复：动作多过模拟数时所有访问并列（每个子一次首访），按清单序恰好
     /// 又把恒在 0 号的 END_TURN 选出来；并列落在先验上，决定回到策略头最喜欢的动作。</summary>
     public int ChosenIndex
     {
@@ -817,7 +817,7 @@ public sealed class Search
     /// <summary>叶子（建子/不建子）的先验在批评估返回后由 RunWave 处理；这里没有单叶路径。</summary>
 
     /// <summary>已展开的节点：在「这个世界」的合法清单里能对上的子中按 PUCT 选。
-    /// 先访问后利用（2026-12-22 自博弈退化修复，两条铁则）：
+    /// 先访问后利用（自博弈退化修复的两条铁则）：
     /// ① 还有一次都没访问过的子时，先按先验挑它们（平票取清单靠前的）——第一波根访问数还是 0、探索项为 0，
     /// 旧写法在这里全平票按清单序通吃，而 END_TURN 恒在合法清单 0 号，整波访问全落它身上。
     /// ② q 只认真值：扣掉在飞的虚损失；还没有真值的子（从没访问过的，或这一波里只被虚损失占住边的）按 FPU
@@ -1359,7 +1359,7 @@ public sealed class Search
         string top = string.Join(" | ", frames.Take(3).Select(f => f.Trim()));
         string line = $"sim {slot.SimIndex} {where}: {ex.GetType().Name}: {ex.Message} @ {top}";
         // kind 里带消息签名（数字参数之前的那截，如 "Install: secret slot holds"）：同型不同参数的故障按型
-        // 分开计数——只按帧键会把 Install 全族折叠成首见原因（2026-12-24 采样诊断：104 个任务记成一种 kind）。
+        // 分开计数——只按帧键会把同族故障折叠成首见原因，逐族计数失真。
         string kind = $"{where}: {ex.GetType().Name} @ {Signature(ex.Message)} @ {(frames.Length == 0 ? "-" : frames[0].Trim())}";
         _faults[kind] = _faults.TryGetValue(kind, out var seen) ? (seen.Count + 1, seen.First) : (1, line);
         if (_faultLog.Count < 8) _faultLog.Add(line);

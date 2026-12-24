@@ -1807,7 +1807,7 @@ namespace SabberStoneCore.Model
 		{
             using var resolution = Resolution.Enter(ResolutionKind.TaskDrain);
 			// 外层排空起一份任务预算（同 DeathProcessingAndAuraUpdate 的周期预算先例）：一个动作的结算如果回灌
-			// 任务互演不收束，在这里截断、按平局收场——不然一次模拟就挂在引擎里（2026-12-24 采样第 10 局实证）。
+			// 任务互演不收束，在这里截断、按平局收场——不然一次模拟就挂在引擎里（采样回灌牌实证）。
 			if (_drainDepth++ == 0 && !CycleBudgetExhausted) _drainCycles = 0;
 			try
 			{

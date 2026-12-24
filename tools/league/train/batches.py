@@ -316,7 +316,7 @@ def dump_default():
 
 
 def sample_weights(s: S.Samples, weight: float, dump=None) -> np.ndarray:
-    """发现池残差偏斜的训练侧补偿（tracker 2.3 的 2026-12-21 定界：权重补偿在训练侧，不进引擎）。
+    """发现池残差偏斜的训练侧补偿（权重补偿在训练侧，不进引擎；定界见 tracker 2.3）。
     决定的动作行里带未实现卡（implemented-dump.tsv 的 implemented 列，严格二值）的降到 weight，其余 1；
     动作行没有卡的决定（换牌、无牌动作）不降。dump 文件不在、卡 ID 不在 dump 里、implemented 列不是 0/1，
     都响亮报错并给重建命令——没有近似回退（R12）。weight 为 1 时不该调这里：调用方直接不给权重数组，

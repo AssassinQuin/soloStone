@@ -926,6 +926,21 @@ these kinds.
   ticks in the segment fields and convert to ms only when read (`CloneMs`/`TreeMs`/... properties); a proof that checks
   a segment is non-zero is then stable. Check: `league-bench`.
 
+
+- **挂死先埋相位心跳，别盲猜单点探针。** A sampling task spun at 100% CPU growing 400 MB/min with zero output
+  lines; fresh-seed single-game probes were all healthy (the search's RNG stream sits at a different position in a
+  10-game run, so probe game N is a different game) and three blind loops over suspect functions found nothing. What
+  worked in one run: a heartbeat timer printing which segment the search is in (`clone`/`world-sample`/`install`/
+  `descend-legal`/`descend-select`/`descend-act`) every 10 s — it pinned the hang to one segment immediately. Two
+  traps worth remembering: anything printed through `RunOutput.Line` from a timer thread gets buffered away (print
+  diagnostics with `Console.WriteLine`), and `StackTrace(Thread)` does not exist on .NET Core — for a real stack,
+  `createdump` is blocked by ptrace in this container and the diagnostics IPC refuses connections, so segment
+  instrumentation is the only reliable witness here. The hang itself: `TTN_903t` 自行生长's unbounded draw loop
+  (`while (!hand.IsFull && !deck.IsEmpty)`) starves both stop conditions on a draw→cast→shuffle-back card — the fix
+  is a net-progress fuse (break when a draw neither grows the hand nor shrinks the deck; real records with legal
+  recycling draws replay identically, `league-replay-samples` is the gate). Check: `league-titan-growth-fuse`,
+  `league-task-drain-budget`.
+
 ## Facts and merging a batch
 
 - Every batch commit touches the same files, so each merge conflicts by design. `LeagueCards.cs` is gone (2026-12-20,
@@ -1549,6 +1564,12 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
   copy by full path before torch, so the process holds exactly one — **it must be the first import** (the trainer's
   entry point and `test_train` do it). A `0xC0000005` at `import onnxruntime` is the same class: the preloader also
   puts System32's newer `msvcp140.dll` ahead of anaconda's old one. Check: the docstring of `vc_runtime.py`.
+
+
+- **A resume that trusts file existence gets fooled by truncated files.** A sampling task killed mid-write left half
+  `.ls4` files behind; the relaunch counted them as done and the shortfall only surfaced at `verify_samples` (measure
+  reads the file trailer). `sample.sh` now deletes red files on verify failure before exiting so the next launch
+  re-fires those tasks — relaunch instead of hand-deleting.
 
 ## Replay records and the store
 

@@ -545,7 +545,7 @@ internal static class HiddenZonesProof
             $"the relabelled deck card drops the slot's cost modification (cost {cloneThem.DeckZone[deckIndex].Cost}, expected 2)");
     }
 
-    // 装填期的进手钩子豁免与 OOP 保留（2026-12-24 采样故障族修复）：换装经过 Generic.ChangeEntity 的手牌尾部，
+    // 装填期的进手钩子豁免与 OOP 保留（采样故障族修复）：换装经过 Generic.ChangeEntity 的手牌尾部，
     // 泰坦考据学家欧斯克的 Roll、教派分歧的分裂、手牌进度在真实对局里照跑，在 Install 里整块跳过——否则
     // 换上的定义当场被 Roll 改走、分裂插卡错位槽账，装填校验必炸。牌库换装的跨类型路径造新实体，
     // OrderOfPlay 是新构造的 0——牌库实体可带非零 OOP（进过场再回牌库），新实体要跟身份带走。

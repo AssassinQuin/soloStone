@@ -9,9 +9,8 @@ using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.PlayerTasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 
-// 任务排空的周期预算（Game.DrainTasks，2026-12-24）：一次排空里任务周期数超过 MaxCleanupCycles 就截断、
-// 按平局收场——一个动作的结算回灌任务互演不收束时，不然一次模拟就挂在引擎里（round-6 采样实证：
-// 一个任务卡 43 分钟、9.3GB）。金丝雀用 1200 个无副作用任务灌一次排空（>1000 的预算）钉机制本身：
+// 任务排空的周期预算（Game.DrainTasks）：一次排空里任务周期数超过 MaxCleanupCycles 就截断、
+// 按平局收场——一个动作的结算回灌任务互演不收束时，不然一次模拟就挂在引擎里（采样实证：一个任务卡 43 分钟、9.3GB）。金丝雀用 1200 个无副作用任务灌一次排空（>1000 的预算）钉机制本身：
 // 预算内终止、CycleBudgetExhausted 置位、平局收场、之后的死亡结算不再推进。检查信息用英文：有些
 // Windows 终端会把中文输出显示成乱码。
 internal static class TaskDrainBudgetProof
