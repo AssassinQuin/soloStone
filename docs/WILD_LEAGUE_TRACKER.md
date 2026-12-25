@@ -88,7 +88,7 @@
 
 ## 2. 现状（2026-12-10）
 
-### 2.1 现在的状态（做完一个单元就改这张表；最后一次：2026-12-26，**缺卡批次②收口＋词表三件套＋奇迹德线回归待修二轮**。缺卡批次②：11 主卡+21 衍生物入 facts（938→970 行），14 引擎卡文件+14 proof 全绿，全量 proofs **364 绿**；词表三件套（round5 重导出 aligned-20261222 对账 32 fresh/0 dropped、basesample 词表引用 20261226、tiny-evaluator/tiny-policy fixture 按新词表重生成——**词表闸红的自愈是三件不是一件**，教训在 PITFALLS）；重演 486→440 净改善零回归、15 全匹配保持。奇迹德线 gate 重采 **4/30=13.3%（基线 9/30 恶化）**：归因落 `private/train-run/expert-lines/attribution-miracle-regression-20261226.md`（三道新闸×贪心兜底的三种死法：Defend 烧错目标、疲劳闸+雷诺全额折算冻死斩杀窗口、HoldBurn 漏自脸没收），修二轮方案 7 条待做。训练类（B 层两臂采样、base-v1 fit）全部等负责人通知发车。上一条：round-7 全链收口（连续 2 轮无提升、剪刀差扩大），见 2.3。）
+### 2.1 现在的状态（做完一个单元就改这张表；最后一次：2026-12-26 晚，**野猪术 v2 线提交＋linepool 首线在闸**。v2 线 8501a19b：BoarlockLinePolicyV2（guide §8 八条分支+防归因三死法）+proof（修复 1 轮收敛：首轮三红全在断言侧，恩佐斯费用钉出三条引擎口径）+注册三处；gate 第 3 车在飞（**负责人口谕 admit 临时降 --concurrency 1，LOAD_CAP 80 红线不动，gate 结束恢复**；第 1/2 车宿主 CPU/内存超 admit 线合法等待被误杀，教训进 PITFALLS+skill）。线工厂基建齐：41 份 guide 全（覆盖判据达成）、review-queue 11 条勾销（sample.sh 闸转绿）、gate.sh LINE_ARCH 含 v2。挂账：奇迹德修二轮 agent 在飞（7 条方案落 MiracleDruidLinePolicy.cs，工作树未提交）；league-neural-policy 全量批跑红（单跑绿，worst 与词表事故同值）诊断待派。训练类（B 层两臂采样、base-v1 fit）全部等负责人通知发车。上一条：缺卡批次②+词表三件套+奇迹德线回归归因，见 2.3。）
 
 | 项 | 现状 |
 |---|---|
@@ -171,6 +171,8 @@
 | 「每当本随从攻击时」（读不到被打目标） | `Actions/AfterAttackRules.Register(dbfId, 步骤)`：AFTER_ATTACK 的事件只有攻击者，触发里挂它返回的任务，步骤在攻击结算完之后跑 | `stack.Number1` 是被打目标的实体号；TheLeviathan 同一条路 | `card-TTN_330`、`card-TOY_100` |
 
 ### 2.3 历史（按时间的叙述，2026-12-13 之前每一步一条；不必读，有疑问再按加粗的标题查）
+
+**野猪术 v2 线提交＋linepool 首线在闸（2026-12-26 晚）**：v2 线 8501a19b（guide §8 八条分支+防归因三死法+恩佐斯费用=15−亡语召唤数等三条引擎口径；proof 首轮三红全在断言侧，修复 1 轮收敛，策略文件零改动，12 局真实冒烟 0 未完成）；gate 30 局（@Boarlock/@XL 高奇术/@海盗战×10，seed-offset 10000）三车始发：1/2 车因宿主 CPU/内存超 admit 线处于合法等待（第 1 车被误判挂死杀掉——杀前必须核对读数的教训进 PITFALLS；vmmemWSL 是 docker-desktop 后端不可动），第 3 车按负责人口谕 `--concurrency 1` 发车（admit 临时口径，LOAD_CAP 80 红线不动，gate 结束恢复）。同日：41 份 guide 库齐（补 XL Highlander DH/XL HL Blood DK 两份，BBB 符文逐卡核对）、review-queue 11 条勾销（sample.sh 发车闸转绿）、lib.sh admit 等待留痕+读数失败放行+外部查询 timeout 三件防御固化。v1 仪式死代码核实（Story_09 恒不匹配真身 CS3_002，金丝雀不动；v1 的 29.7% 基线是缺仪式分支口径）。
 
 **缺卡批次②收口＋词表三件套＋奇迹德线回归（2026-12-26）**：缺卡批次②全链（见 2.1 表行）；奇迹德线修线 agent 落实 8 条（478→601 行）后 gate 重采 4/30 比基线 9/30 恶化（预测 35-45% 落空）——归因报告 `private/train-run/expert-lines/attribution-miracle-regression-20261226.md`：回归不是单条失败而是疲劳闸/雷诺有效血量/波闸三道新闸与贪心兜底（只按费用打分不认目标）交互出三种死法（Defend 把脸部燃料烧进 1 攻 token、高新术 2 血对面被疲劳闸+雷诺全额折算冻死 8 回合、HoldBurn 的 engineDown 分支漏「打自己脸」没收——7 局有自脸伤）；修二轮方案 7 条逐分支指名待做。自主模式机制化同日落地：滚动任务面板走脚本+hook（`tools/league/taskpanel.py` + `.claude/settings.json` UserPromptSubmit 注入/Stop 兜底巡检 exit 2 拦停；测试 3 绿），机器状态守护与工具化复盘纪律进 autonomous-mode skill。
 
