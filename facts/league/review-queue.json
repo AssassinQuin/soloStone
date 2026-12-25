@@ -1,0 +1,17 @@
+{
+  "format": "solostone-review-queue/1",
+  "note": "卡表欠账清单（2026-12-25 防再欠机制，负责人定）：kind=missing 是源表有而 tokens.txt/牌表池没有的卡（重演对账的 does-not-have-card NOTE 是发现源）；kind=stale 是 carddb.py update 时指纹过期的卡（工具自动补）。numbers.py --gauge 报总数；发车闸读它拦训练轮，SOLOSTONE_REVIEW_DEBT_OK=1 豁免。清完一条删一条。",
+  "cards": [
+    { "id": "ETC_078", "kind": "missing", "reason": "源表有(BATTLE_OF_THE_BANDS)而基础卡文件无；重演对账 filler 顶替", "added": "2026-12-25" },
+    { "id": "ETC_371", "kind": "missing", "reason": "源表有(BATTLE_OF_THE_BANDS)而基础卡文件无；重演对账 filler 顶替", "added": "2026-12-25" },
+    { "id": "LEG_CS3_017", "kind": "missing", "reason": "源表有(LEGACY)而基础卡文件无；重演对账 filler 顶替", "added": "2026-12-25" },
+    { "id": "SCH_159", "kind": "missing", "reason": "源表有(SCHOLOMANCE)而基础卡文件无；重演对账 filler 顶替", "added": "2026-12-25" },
+    { "id": "SW_323", "kind": "missing", "reason": "源表有(STORMWIND)而基础卡文件无；重演对账 filler 顶替", "added": "2026-12-25" },
+    { "id": "TOY_647", "kind": "missing", "reason": "源表有(WHIZBANGS_WORKSHOP)而基础卡文件无；重演对账 filler 顶替", "added": "2026-12-25" },
+    { "id": "TTN_842", "kind": "missing", "reason": "源表有(TITANS)而基础卡文件无；重演对账 filler 顶替", "added": "2026-12-25" },
+    { "id": "TTN_920", "kind": "missing", "reason": "源表有(TITANS)而基础卡文件无；重演对账 filler 顶替", "added": "2026-12-25" },
+    { "id": "VAC_420", "kind": "missing", "reason": "源表有(ISLAND_VACATION)而基础卡文件无；重演对账 filler 顶替", "added": "2026-12-25" },
+    { "id": "WW_421", "kind": "missing", "reason": "源表有(WILD_WEST)而基础卡文件无；重演对账 filler 顶替", "added": "2026-12-25" },
+    { "id": "WW_823", "kind": "missing", "reason": "源表有(WILD_WEST)而基础卡文件无；重演对账 filler 顶替", "added": "2026-12-25" }
+  ]
+}

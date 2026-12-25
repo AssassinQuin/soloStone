@@ -9,6 +9,7 @@ proof 和量具在容器里跑 (tools/league/container.sh --fast, Linux 卷)。�
 进容器的那两步把整份输出落到 private/logs/gauge/numbers-<时刻>/ (负责人 2026-12-18: docker 里跑的所有内容都要有日志; 2026-12-20 起统一在 private/logs/ 下)。
 """
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -145,6 +146,13 @@ def main(argv=None):
         # proof 恒 CPU（AGENTS 硬规矩）：显式 SOLOSTONE_GPU=0 压掉 container_common 的 GPU 自动判定，
         # 否则 CUDA 浮点打爆 route parity 1e-5 闸（league-neural-policy 伪红，2026-12-23 round-5 量具踩过）
         step("league proofs", container() + [PROOF_COMMAND], parse_proofs, env_override={"SOLOSTONE_GPU": "0"})
+        # 复核欠账（2026-12-25 防再欠机制）：review-queue.json 的条数进量具——清完一条删一条，
+        # 数字归零才是干净态；非零时训练发车闸会拦（SOLOSTONE_REVIEW_DEBT_OK=1 显式豁免）。
+        rq = ROOT / "facts" / "league" / "review-queue.json"
+        review_debt = 0
+        if rq.is_file():
+            review_debt = len(json.loads(rq.read_text(encoding="utf-8")).get("cards", []))
+        print(f"review debt\t{review_debt}")
         if args.gauge:
             step("gauge", container() + [GAUGE_COMMAND], parse_gauge)
 
@@ -160,6 +168,8 @@ def main(argv=None):
               f"{g['arch']} of {g['arch_total']} primary archetypes")
         print(f"联赛 proof {got['league proofs']} 个，联赛卡 {got['definitions']} 行，对手池里没有行为的卡 {g['cards']} 张，"
               f"能开的牌表 {g['decks']} 副，主版本能开的原型 {g['arch']} 个。")
+    if review_debt:
+        print(f"待复核卡 {review_debt} 张（facts/league/review-queue.json；训练发车被闸，SOLOSTONE_REVIEW_DEBT_OK=1 豁免）")
     return 0
 
 
