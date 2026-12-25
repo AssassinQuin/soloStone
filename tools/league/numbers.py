@@ -144,8 +144,10 @@ def main(argv=None):
             bad.append("carddb stale: " + (stale.stdout + stale.stderr).strip())
             print("carddb stale\tSTALE")
         # proof 恒 CPU（AGENTS 硬规矩）：显式 SOLOSTONE_GPU=0 压掉 container_common 的 GPU 自动判定，
-        # 否则 CUDA 浮点打爆 route parity 1e-5 闸（league-neural-policy 伪红，2026-12-23 round-5 量具踩过）
-        step("league proofs", container() + [PROOF_COMMAND], parse_proofs, env_override={"SOLOSTONE_GPU": "0"})
+        # SOLOSTONE_ORT_DEVICE 清空防宿主显式 export 穿透——CUDA 批/单归约序差打爆 route parity 1e-5 闸
+        # （league-neural-policy 伪红，2026-12-23 量具踩过、2026-12-26 定案会话级泄漏：advise 先建 CUDA 会话）
+        step("league proofs", container() + [PROOF_COMMAND], parse_proofs,
+             env_override={"SOLOSTONE_GPU": "0", "SOLOSTONE_ORT_DEVICE": ""})
         # 复核欠账（2026-12-25 防再欠机制）：review-queue.json 的条数进量具——清完一条删一条，
         # 数字归零才是干净态；非零时训练发车闸会拦（SOLOSTONE_REVIEW_DEBT_OK=1 显式豁免）。
         rq = ROOT / "facts" / "league" / "review-queue.json"

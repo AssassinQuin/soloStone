@@ -18,6 +18,11 @@ internal static class GroupProofs
     // 不带 --<name>-only 跑全部；带了只跑点名的。返回进程退出码：全部通过 0，有一个失败 1，名字不存在 2。
     internal static int Run(string[] args)
     {
+        // proof 恒 CPU（进程自保）：OnnxEvaluator.Session 按模型路径做进程级缓存、提供者在会话构造时读一次
+        // SOLOSTONE_ORT_DEVICE——容器常驻注入的 cuda 会让字母序靠前的 proof（league-advise）先建出 CUDA 会话，
+        // 后面 proof 的进程内钉 CPU 就晚了，批/单归约序差把 route 顶过 1e-5（league-neural-policy 批跑红，
+        // 2026-12-26 定案：会话级泄漏，非词表非负载）。在任何 proof、任何会话创建之前钉死。
+        Environment.SetEnvironmentVariable("SOLOSTONE_ORT_DEVICE", "cpu");
         // 每次运行先报构建身份：引擎 dll 的构建时刻和大小。源文件改了、dll 还是旧的时刻，第一行就看得见
         // （--fast 同步把 obj/ 戳成和源同一秒、MSBuild 跳过编译的坑踩过多次，2026-12-15 加）。
         var engine = System.IO.Path.Combine(AppContext.BaseDirectory, "SabberStoneCore.dll");
