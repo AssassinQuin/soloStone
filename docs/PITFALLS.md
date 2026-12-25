@@ -1390,7 +1390,12 @@ result). The store is local only.
   Section 2.1's "one session, one group then a fresh one" is the fix; the dispatch rules are in `AGENTS.md`,
   "Dispatching agents".
 
-## Workflow scripts on this host
+## Workflow scripts on host
+
+- **numbers.py --gauge 不要与容器长任务并发**：gauge 的两步走容器（proofs、gauge），而常驻容器持有
+  container 锁——gauge 会在锁上无限排队，后台任务看着像「一直在跑」其实零进展（2026-12-25 实测挂 24 分钟）。
+  *Rule:* gauge 只在容器空闲时跑，或改走 `resident.sh exec` 通道；发任务前想一下容器占用。
+  *Check:* 后台任务 >5 分钟无新输出且含 gauge/container 调用 = 先查锁。## Workflow scripts on this host
 
 - **宿主 Git Bash 里起 Windows python，print 会向管道输出 CRLF**：`mapfile -t ARR < <(python -c/生成器)` 在
   宿主跑时（Windows python），print 的 `\r\n` 过管道后 mapfile 剥 `\n` 留 `\r`——每行末尾（最后一个字段）
