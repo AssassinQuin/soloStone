@@ -1436,6 +1436,15 @@ result). The store is local only.
   `TraceDir`，且只写每对的前 `--trace-games` 局（缺省 3）+没打完的。传了 `--log-dir` 不报错、
   rc=0、一行日志不出。要全部逐局日志传 `--trace-dir DIR --trace-games $GAMES`。
   *Check:* 命令行里有 `--matrix` → 逐局日志用 `--trace-dir`，别用 `--log-dir`。
+- **杀进程树前先区分「合法等待」与「挂死」，等待循环要留痕**（2026-12-25 gate 实测，误杀一次）：
+  gate 停在 `admit` 26 分钟，被值守会话误判为 CIM 查询挂死、杀掉进程树——实际是宿主 CPU 73%/内存 82%
+  双超发车线，admit 在按设计每 20 秒重测等余量（合法等待）。误判的根源：等待循环不打印任何中间读数，
+  外部只能看到「进程在、无新输出」，与挂死不可区分。
+  *Rule:* 发车闸的等待/重试循环每 2-3 分钟打一行读数（`[admit] 等待中 cpu=X gpu=Y mem=Z（N/30min）`），
+  让「合法等待」从日志可辨认；杀进程前先跑一次读数函数（`host_load`）核对是否是等待条件成立。
+  宿主外部查询仍一律 `timeout` 化（host_load 15/10s，防御性——挂死形态一旦出现要快失败记 -1，
+  不许无界等待）。发车通道（detach）先 probe（`docker exec -d` 即返）再用于长跑。
+  *Check:* 判「挂死」要三件齐：无新输出 + 读数函数确认非等待 + 宿主/容器侧无推进；缺一件先按等待处理。
 
 For whoever writes the next dynamic workflow here.
 

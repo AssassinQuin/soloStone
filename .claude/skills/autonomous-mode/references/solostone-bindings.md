@@ -25,6 +25,7 @@
 - 日志统一 `private/logs/<域>/`（UTC 戳 + exit/duration 尾行），`docker logs -f solostone-logs` 一条流
 - 状态文件 `private/train-run/round<N>/status.json`（stage/pid/ts）；巡检只读状态文件三选一：推进/修复/静默，不拉全日志
 - 并发 2-8，负载自适应（21 个并发 mcts 碾碎 6 核 CPU、GPU 饿到 1% 的教训）；宿主 CPU/GPU 上限 80%（`lib.sh` 的 `admit`/`load_guard`）
+- 发车自证三件（发车后 2 分钟内核对）：`private/logs/container/` 出现新 detach 日志、容器内 `pgrep -af LeagueSim` 有进程、任务日志首行推进；判挂死杀进程前先跑 `host_load` 核对——`admit` 等宿主余量（20 秒重测、30 分钟窗）是合法等待
 - GPU 由 `container_common.sh` gpu_auto 自动判定；git 推送走本地代理 127.0.0.1:10809
 - 宿主 docker 命令带容器路径必须 `MSYS_NO_PATHCONV=1`
 
