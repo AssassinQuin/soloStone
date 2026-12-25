@@ -38,6 +38,7 @@ public static class Policies
         "random" => new RandomPolicy(seed),
         "greedy" => new GreedyPolicy(seed),
         "line-boarlock" => new BoarlockLinePolicy(new GreedyPolicy(seed)),
+        "line-miracle-druid" => new MiracleDruidLinePolicy(new GreedyPolicy(seed)),
         "neural" => new NeuralPolicy(Model(kind, settings), seed, settings?.Temperature ?? 0),
         "mcts" => new MctsPolicy(new OnnxEvaluator(Model(kind, settings)), seed,
             settings?.MctsSimulations > 0 ? settings.MctsSimulations : 64)

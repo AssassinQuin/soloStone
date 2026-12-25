@@ -178,6 +178,7 @@ public sealed class SeatPolicies : IDisposable
     public static AnswerSource SourceOf(string kind, string labeler) => kind switch
     {
         "line-boarlock" => AnswerSource.Self,
+        "line-miracle-druid" => AnswerSource.Self,
         _ when labeler != null => AnswerSource.Teacher,
         "mcts" => AnswerSource.Search,
         _ => AnswerSource.None,
