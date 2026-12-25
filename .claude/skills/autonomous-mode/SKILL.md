@@ -24,7 +24,7 @@ description: Use when 负责人授权离开期间全程主导（说「自主模�
 1. **上下文三级上限**：软 300k——最近阶段边界必须收口（tracker→commit→换会话或 /compact）；硬 500k——立即 /compact；800k 绝不越过（自动压缩经代理不可靠，有会话死在这）。
 2. **换会话是最大杠杆**：一个阶段的收口就是换会话点，交接靠 tracker+记忆+RESUME 文件，不靠上下文延续（实测一个长会话拆 3 段省 ~170M）。
 3. **委托优先**：大读取、长验证、不相交文件集的改动 → fresh 子 agent（一组一个，brief 带范围/指针/预算，交付即 TaskStop），主会话只收 ≤500 字报告。报告说过的不再亲读。
-4. **MCP-first**：批量巡检/检查走 context-compress batch_execute（输出压缩+自动索引），代码定位走 codebase-search；手动命令只留 MCP 覆盖不到的。每波收口报 MCP vs 手动占比，<30% = 纪律失败；豁免逐条亮账，不默默豁免。
+4. **MCP-first**：批量巡检/检查走 context-compress batch_execute（输出压缩+自动索引），代码定位走 codebase-search；手动命令只留 MCP 覆盖不到的。每波收口报 MCP vs 手动占比，<30% = 纪律失败；豁免逐条亮账，不默默豁免。**所有 agent 同样适用（负责人 2026-12-26 硬性要求）**：派工 brief 必带 MCP 规则条目（codebase-search 定位 / batch_execute 批读 / Read 只读必要范围 / 整文件一次性 Write），在跑 agent 用 SendMessage 补发。
 5. **每波收口跑 cost 报账**（命令在绑定文件），异常车道当场停。
 
 ## 工具化与复盘纪律（负责人 2026-12-26 定）
