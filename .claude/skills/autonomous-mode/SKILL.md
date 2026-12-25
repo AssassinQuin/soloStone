@@ -94,7 +94,7 @@ description: Use when 负责人授权离开期间全程主导（说「自主模�
 自主期间的任务推进、报告、监听**全部走机制，不走模型自觉**：
 
 1. **面板是脚本，不是文本**：状态在 `private/train-run/loop/panel.json`，唯一读写口 `python -I -B tools/league/taskpanel.py`（`push`/`set`/`del`/`show`）。每格四件：步骤、状态（`⏳跑/⇢待/✅绿/⛔红/⏸等通知`）、作用预期（含过闸数字）、note（任务号/卡点）。状态变化必须 `set`，报告开头必须贴 `show` 输出——**手写面板=违规**。
-2. **hook 强制**（本仓库 `.claude/settings.json`）：`UserPromptSubmit` 自动注入 `show`（用户消息回合面板必在眼前）；`Stop` 跑 `check` 快速巡检——硬指标超线（内存>92%、磁盘>90% 或 <20GB、容器堆积、面板有红格）exit 2 拦停，模型下一轮必须先处置。
+2. **hook 强制**（本仓库 `.claude/settings.json`）：`UserPromptSubmit` 自动注入 `show`（用户消息回合面板必在眼前）；`Stop` 跑 `check` 快速巡检——硬指标超线（内存>92%、磁盘>90% 或 <20GB、容器堆积、面板有红格）与**面板欠账**（活动+待办 <5 格，负责人 2026-12-26「每次都 5 个循环起来」——做完一格必须从排产路线补格，窗口缩水即拦停）exit 2 拦停，模型下一轮必须先处置。
 3. **收口报告走 `report`**：`python -I -B tools/league/taskpanel.py report` = 面板 + 完整机器巡检（CPU/内存/磁盘/容器）。收口必贴，不手写机器状态段。
 4. **监听兜底（Stop hook 的语义）**：模型想跳过巡检直接停 → hook 拦住；80% 发车线归 `gate.sh`/`sample.sh` 的 `[admit]`/`[load]` 管，92% 拦停线归 hook 管，两层各司其职。
 5. **循环推进**：每轮收口 = 推一格（`set`）+ 贴 `report`；一格没过闸，后面全部停在 ⇢，不静默跳格。全部完成时面板收空，报总账（各目标最终数字）。

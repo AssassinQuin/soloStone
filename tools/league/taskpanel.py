@@ -19,6 +19,7 @@ MEM_STOP = 92          # 内存 used %
 DISK_STOP = 90         # 磁盘 used %
 DISK_FREE_MIN = 20 * 2**30   # 磁盘绝对余量 20GB
 STRAY_CONTAINERS = 3   # 非 resident/logs 的容器堆积上限
+MIN_WINDOW = 5         # 面板欠账线（负责人 2026-12-26「每次都 5 个循环起来」）：活动+待办不足即拦停补格
 
 
 def machine_state(brief):
@@ -115,6 +116,17 @@ def render(data, window):
     return 0
 
 
+def queue_state(data):
+    """面板库存巡检：活格（非 done）不足 5 是排产欠账——从路线图补格，不让窗口缩水。
+    返回告警列表；空面板（全完成）只提醒不拦停。"""
+    live = [t for t in data["tasks"] if t["status"] != "done"]
+    if 0 < len(live) < MIN_WINDOW:
+        return [f"面板欠账：活动+待办 {len(live)} < {MIN_WINDOW} 格，从排产路线补格"]
+    if not live:
+        return ["面板空：全部完成则报总账收口，否则从路线图补格"]
+    return []
+
+
 def main():
     # Windows 宿主 stdout 默认 GBK（PS5.1 老坑），状态图标必须 UTF-8
     for stream in (sys.stdout, sys.stderr):
@@ -146,12 +158,19 @@ def main():
         return render(data, args.window)
     if args.cmd == "check":
         warns, _ = machine_state(brief=True)
-        for w in warns:
-            print(f"机器巡检告警：{w}", file=sys.stderr)
-        return 2 if warns else 0
+        qs = queue_state(data)
+        # 面板欠账（活格<5）同样拦停：强制从路线图补格，防止窗口缩水成 3 格没人管
+        hard = warns + [w for w in qs if "欠账" in w]
+        for w in hard:
+            print(f"巡检拦停：{w}", file=sys.stderr)
+        for w in qs:
+            if "欠账" not in w:
+                print(f"巡检提醒：{w}", file=sys.stderr)
+        return 2 if hard else 0
     if args.cmd == "report":
         rc = render(data, args.window if hasattr(args, "window") else 5)
         warns, nums = machine_state(brief=False)
+        warns += queue_state(data)
         print()
         print("### 机器巡检")
         for k, v in nums.items():

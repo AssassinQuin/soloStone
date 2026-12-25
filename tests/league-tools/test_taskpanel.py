@@ -63,6 +63,22 @@ class TaskPanelTest(unittest.TestCase):
         t2 = taskpanel.find(taskpanel.load(), "a")
         self.assertEqual((t2["status"], t2["note"]), ("running", "job-1"))
 
+    def test_queue_state_flags_underfilled_panel(self):
+        # 3 格活格 → 欠账告警（check 会拦停）；满 5 格 → 无告警；全 done → 只提醒不欠账
+        data = taskpanel.load()
+        for i in range(3):
+            data["tasks"].append({"id": f"t{i}", "step": "步", "expect": "期望", "status": "pending", "note": ""})
+        warns = taskpanel.queue_state(data)
+        self.assertEqual(len(warns), 1)
+        self.assertIn("欠账", warns[0])
+        data["tasks"] += [{"id": f"t{i}", "step": "步", "expect": "期望", "status": "pending", "note": ""} for i in range(3, 5)]
+        self.assertEqual(taskpanel.queue_state(data), [])
+        for t in data["tasks"]:
+            t["status"] = "done"
+        warns = taskpanel.queue_state(data)
+        self.assertEqual(len(warns), 1)
+        self.assertNotIn("欠账", warns[0])
+
 
 if __name__ == "__main__":
     unittest.main()
