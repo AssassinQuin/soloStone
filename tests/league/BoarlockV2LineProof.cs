@@ -46,8 +46,8 @@ internal static class BoarlockV2LineProof
             + $" per opponent kind, the counters read the engine (Boar deaths from the graveyard, N'Zoth at 15 minus the"
             + $" Deathrattle summons), the Ritual waits for the fifth minion and summons the Demon, Dark Pact executes Boars"
             + $" and heals, the aggro branch clears the one-health flood before it spends mana on the combo, the Welding"
-            + $" combo only fires while the top-cost card is Fuel or Hand, the Wavefinder discards Fuel and never N'Zoth,"
-            + $" full-price N'Zoth is held and a nine-cost one lands and activates; in {games} real games against greedy"
+            + $" combo only fires when the top-cost card is spendable (fuel, hand, or a usable N'Zoth line), the Wavefinder discards Fuel and never N'Zoth,"
+            + $" a full-price N'Zoth is held only while the mana can not pay it, and a payable (or nine-cost) one lands and activates; in {games} real games against greedy"
             + $" ({unfinished} not finished): mulligan {phases[BoarlockLinePolicyV2.PhaseMulligan]},"
             + $" dig {phases[BoarlockLinePolicyV2.PhaseDig]}, defend {phases[BoarlockLinePolicyV2.PhaseDefend]},"
             + $" kill {phases[BoarlockLinePolicyV2.PhaseKill]}, loop {phases[BoarlockLinePolicyV2.PhaseLoop]},"
@@ -294,7 +294,8 @@ internal static class BoarlockV2LineProof
         Check(me.HandZone.Any(card => card.Card.Id == Nzoth), "the N'Zoth stayed in the hand");
     }
 
-    // 断言 5（恩佐斯时机，指导分支 4/5）：15 费扣着不下；召唤六只亡语随从降到 9 费才下，下完当场激活进「召唤」的发现
+    // 断言 5（恩佐斯时机，指导分支 4/5）：付不起（10 费对着 15 费）扣着不下、当回合付得起就下——只认 9 费的闸
+    // 会把费用停在 10-15 的局整局等死；召唤六只亡语随从降到 9 费才下，下完当场激活进「召唤」的发现
     // （引擎口径：激活型 Old God，发现一只 5+ 费亡语随从——不是零售的全体亡语复活）。
     private static void TheComboPlaysNzothWhenCheap()
     {
@@ -302,10 +303,16 @@ internal static class BoarlockV2LineProof
         Controller heldSeat = heldGame.Player1;
         var heldLine = new BoarlockLinePolicyV2(new GreedyPolicy(41));
         LeagueCardsProof.SetHand(heldGame, heldSeat, Nzoth);
-        MechanicProof.Mana(heldSeat, 15);
+        MechanicProof.Mana(heldSeat, 10);
         (PlayerTask held, int heldPhase) = heldLine.Judge(heldGame, heldSeat, heldSeat.Options());
         Check(held.Source?.Card.Id != Nzoth && heldPhase == BoarlockLinePolicyV2.PhaseOrdinary,
-            "a full-price N'Zoth is held (got " + held.Source?.Card.Id + ", phase " + heldPhase + ")");
+            "a full-price N'Zoth that costs more than the mana left is held (got " + held.Source?.Card.Id
+            + ", phase " + heldPhase + ")");
+        MechanicProof.Mana(heldSeat, 15);
+        (PlayerTask rescue, int rescuePhase) = heldLine.Judge(heldGame, heldSeat, heldSeat.Options());
+        Check(rescuePhase == BoarlockLinePolicyV2.PhaseSetup && rescue.Source?.Card.Id == Nzoth,
+            "a payable full-price N'Zoth is played instead of waiting forever on the nine-cost gate (got "
+            + rescue.Source?.Card.Id + ", phase " + rescuePhase + ")");
 
         var game = LeagueCardsProof.NewGame(true, Boar);
         Controller me = game.Player1;
@@ -358,7 +365,7 @@ internal static class BoarlockV2LineProof
                     Check(stats[2] >= 0 && stats[4] >= 0 && stats[5] >= 0 && stats[7] >= 0,
                         "the counts are never negative (activations " + stats[2] + ", deaths " + stats[4]
                         + ", discarded minions " + stats[5] + ", weldings " + stats[7] + ")");
-                    Check(stats[6] is 0 or 1, "the discarded-N'Zoth flag is 0/1 and the line is not supposed to discard it (" + stats[6] + ")");
+                    Check(stats[6] is 0 or 1, "the discarded-N'Zoth flag is 0/1 and the line discards N'Zoth only into the resurrection pool (" + stats[6] + ")");
                     deaths += stats[4];
                 }
         Check(phases[BoarlockLinePolicyV2.PhaseMulligan] >= 6, $"{phases[BoarlockLinePolicyV2.PhaseMulligan]} mulligan decisions");

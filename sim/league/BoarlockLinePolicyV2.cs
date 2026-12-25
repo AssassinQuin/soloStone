@@ -22,11 +22,11 @@ namespace LeagueSim;
 /// <para>阶段（写进样本的 phase，训练按它加权、分阶段报吻合率）：
 /// 1 换牌，2 普通出牌（交给贪心），3 抽滤（咒怨之墓/液力压裂/燃料/古尔丹之手/窟穴/芬利和它们的发现、弃牌挑选），
 /// 4 快攻防守（亵渎/多米诺/绵羊清铺板、血线压力回血），5 处刑（黑暗契约/末日仪式点己方野猪与统领），
-/// 6 恩佐斯循环（激活与四技能的目标），7 站场（恩佐斯 ≤9 费下、统领弃过随从才下、魔眼/绵羊/野猪），
+/// 6 恩佐斯循环（激活与四技能的目标），7 站场（恩佐斯 ≤9 费或当回合付得起就下、统领弃过随从才下、魔眼/绵羊/野猪），
 /// 8 清场组合（焊装弃手、多米诺点杀、强力裁决拖大回合），9 剑已装（清路再走脸）。</para>
 /// <para>每局的统计（<see cref="Watch"/> 写的 8 个数）：0 恩佐斯上场的回合（0=没下），1 第一次激活的回合（0=没激活），
 /// 2 激活次数，3 剑装上的回合（0=没装），4 己方野猪死亡的峰值（=死亡数），5 本局弃掉过的随从数峰值，
-/// 6 恩佐斯被弃掉过（0/1——线的设计里不该发生，统计里留眼睛），7 焊装打过的次数。</para>
+/// 6 恩佐斯被弃掉过（0/1——只有焊装在统领当得上回收口时才许把它送进弃牌池，统计里留眼睛），7 焊装打过的次数。</para>
 /// </summary>
 public sealed class BoarlockLinePolicyV2 : IJudging
 {
@@ -43,7 +43,8 @@ public sealed class BoarlockLinePolicyV2 : IJudging
 
     /// <summary>野猪亡语装剑的死亡数：引擎口径是 10（零售 7——节奏换算按 10，引擎 Sets/League/SW_075.cs）。</summary>
     public const int SwordDeaths = 10;
-    /// <summary>恩佐斯下的费用线（指导分支 5：≤9 费才值得下，否则白花）——它的费用=15−本局召唤过的亡语随从数。</summary>
+    /// <summary>恩佐斯下的费用线（指导分支 5：≤9 费才值得下）——它的费用=15−本局召唤过的亡语随从数；
+    /// 当回合付得起时这条线放行（死数少时费用停在 10-15，只等 9 费会把整局等死）。</summary>
     public const int NzothMaxCost = 9;
     /// <summary>血线压力线：有效血低于它时黑暗契约优先回血（指导分支 1），对快攻的活命额度。</summary>
     public const int HealHold = 15, SafeHealth = 15, SafeThreat = 6;
@@ -213,8 +214,9 @@ public sealed class BoarlockLinePolicyV2 : IJudging
     // ---- 恩佐斯循环（阶段 6） ----
 
     // 恩佐斯在场：先激活它，技能和目标照下面的次序选。机器照 v1 线实证过的次序（league-boarlock-line proof 钉过八轮到剑），
-    // v2 的差别只在入口：恩佐斯从手里按 ≤9 费正着下（Setup），不先弃掉它。装剑以后只为「召唤」「领域」激活（各一次），
-    // 不再转——出剑之后死亡数到顶，循环只剩铺场价值。
+    // v2 的差别只在入口：恩佐斯从手里按 ≤9 费（或当回合付得起）正着下（Setup），不先弃掉它。装剑以后只为「召唤」
+    // 「领域」激活（各一次），不再转——出剑之后死亡数到顶，循环只剩铺场价值；召唤/领域都用尽时接大军（只补尸体），
+    // 只剩操纵也不接（操纵重复触发的是自己人的亡语，剑局被它炸输过；下面的激活跳闸已不让这种激活发生，这里兜的是多本体）。
     private PlayerTask OldGod(Game game, Controller me, IReadOnlyList<PlayerTask> legal)
     {
         if (OnBoard(me, Nzoth) == null) return null;
@@ -226,7 +228,7 @@ public sealed class BoarlockLinePolicyV2 : IJudging
         {
             bool Has(string ability) => options.Any(option => option.Id == ability);
             bool sheepUp = OnBoard(me, Sheep) != null, dinoUp = OnBoard(me, Dinomancer) != null, dinoDead = InGraveyard(me, Dinomancer);
-            string plan = armed ? Has(Call) ? Call : Has(Domain) ? Domain : options[0].Id
+            string plan = armed ? Has(Call) ? Call : Has(Domain) ? Domain : Has(Army) ? Army : null
                 : cycle && Has(Mastery) && sheepUp ? Mastery
                 : cycle && Has(Army) && dinoDead ? Army
                 : Has(Call) ? Call
@@ -234,6 +236,7 @@ public sealed class BoarlockLinePolicyV2 : IJudging
                 : cycle && Has(Mastery) && dinoUp ? Mastery
                 : Has(Army) && dinoDead ? Army
                 : options[0].Id;
+            if (plan == null) return null;   // 挂着的发现必须有人答：流到 Pick，答剩下那一个（没有第二条路，不算死闸）。
             return options.First(option => option.Id == plan).Task;
         }
         string asking = Asking(game, me);
@@ -285,19 +288,37 @@ public sealed class BoarlockLinePolicyV2 : IJudging
         int phase = asking == Call || asking == Army || asking == Domain || asking == Mastery ? PhaseLoop : PhaseDig;
         if (asking == Cave || options.All(option => option.Entity.Zone == me.HandZone))
             return (options.OrderBy(option => ThrowFirst(me, option.Id)).First().Task, phase);
-        return (options.OrderByDescending(option => Wanted(me, option.Id)).ThenBy(option => Cost(option.Entity)).First().Task, phase);
+        // 液力压裂的销毁拣选：三选一抽上来，另外两张当场烧掉——offer 里有野猪/统领/恩佐斯/仪式/黑暗契约就必救
+        // Wanted 最高的那张（选中=抽上来=免销毁；Wanted 表只答「想要哪张」不答「另外两张会死」，一把压裂把
+        // 恩佐斯+亵渎双双烧掉过；处刑器也在烧——仪式和契约是死亡数轨道本体，烧一张少一刀）。
+        if (asking == Fracking)
+        {
+            Option rescue = options.Where(option => option.Id is Boar or Dinomancer or Nzoth or Ritual or DarkPact)
+                .OrderByDescending(option => Wanted(me, option.Id)).FirstOrDefault();
+            if (rescue.Task != null) return (rescue.Task, phase);
+        }
+        // 咒怨之墓的发现是回合法力的临时复制，回合末没打就蒸发——只挑当前打得出的（T1 只有 1 费挑 2 费绵羊、
+        // 挑 4 费焊装的复制都直接蒸发，发现全浪费）；一张都打不出时维持原样。选项实体带的是实时费用（恩佐斯降价也在内）。
+        IEnumerable<Option> candidates = options;
+        if (asking == Tomb)
+        {
+            List<Option> castable = options.Where(option => option.Entity.Cost <= me.RemainingMana).ToList();
+            if (castable.Count != 0) candidates = castable;
+        }
+        return (candidates.OrderByDescending(option => Wanted(me, option.Id)).ThenBy(option => Cost(option.Entity)).First().Task, phase);
     }
 
-    // 要弃牌时的次序，数字小的先弃（指导分支 6：主动弃牌优先锅炉燃料/古尔丹之手——弃了还赚牌；绝不弃恩佐斯与野猪，
-    // 恐龙统领在场可例外——弃掉的随从会被它的亡语捞回来，野猪弃了等于先寄存再站场）。
+    // 要弃牌时的次序，数字小的先弃（指导分支 6：主动弃牌优先锅炉燃料/古尔丹之手——弃了还赚牌；绝不弃恩佐斯；
+    // 恐龙统领够近（在场或在手）时野猪可弃——弃了等于先寄存，统领一下场亡语把它们捞回来，10 死乘法器只此一条路）。
+    // 对快攻把裁决/亵渎压到仪式之后——魔眼/窟穴的弃牌口不得把它们抢在仪式前扔掉。
     private static int ThrowFirst(Controller me, string id)
     {
-        bool dinoUp = OnBoard(me, Dinomancer) != null;
+        bool dinoNear = DinoNear(me);
         if (id == Fuel) return 0;
         if (id == Hand) return 1;
-        if (id == Boar && dinoUp) return 2;
+        if (id == Boar && dinoNear) return 2;
         if (id == Coin) return 3;
-        if (id == Sentence || id == Defile) return 4;
+        if (id == Sentence || id == Defile) return OpponentKind(me) == OppKind.Aggro ? 8 : 4;
         if (id == Ritual) return 5;
         if (id == Finley) return 6;
         if (id == Tomb) return 7;
@@ -309,7 +330,7 @@ public sealed class BoarlockLinePolicyV2 : IJudging
         if (id == Wavefinder) return 13;
         if (id == Sheep) return 20;
         if (id == Dinomancer) return 21;
-        if (id == Boar) return 90;
+        if (id == Boar) return 90;   // 统领不在场也不在手：野猪不弃（弃了捞不回）。
         if (id == Nzoth) return 100;
         return 15;
     }
@@ -372,6 +393,13 @@ public sealed class BoarlockLinePolicyV2 : IJudging
             PlayerTask sheep = legal.FirstOrDefault(task => IsPlay(task, Sheep));
             if (sheep != null) return sheep;
         }
+        // 单只 3+ 攻的 1 血威胁（船载火炮这类站场输出点）不满足「铺板 ≥2」的清场闸——多米诺点掉它，拖着不管
+        // 就是每回合稳定的 3+ 输血（一把对局里火炮白站了 4 个回合没人管）。
+        if (ones.Any(minion => minion.AttackDamage >= 3))
+        {
+            PlayerTask domino = DominoOnLowest(me, legal, 1);
+            if (domino != null) return domino;
+        }
         // 血线压力：有效血 <15 且黑暗契约在手→回血优先于凑死数（对快攻它是第二张「绵羊」）。
         if (EffectiveHealth(me) < HealHold)
         {
@@ -382,20 +410,24 @@ public sealed class BoarlockLinePolicyV2 : IJudging
         return null;
     }
 
-    // 回血目标：野猪第一（死 +1 兼回血），其次绵羊（死了炸全场），再挑最弱的自己人。
+    // 回血目标：野猪第一（死 +1 兼回血），其次绵羊（死了炸全场），再挑最弱的自己人——恩佐斯不在候选里
+    //（黑暗契约处死目标：残血的恩佐斯克隆被这一发点掉=亲手拆了循环，处刑闸残余的漏点全来自这条）。
     private static Minion HealTarget(Controller me)
     {
         Minion boar = OnBoard(me, Boar);
         if (boar != null) return boar;
         Minion sheep = OnBoard(me, Sheep);
         if (sheep != null) return sheep;
-        return me.BoardZone.OrderBy(minion => minion.AttackDamage + minion.Health).FirstOrDefault();
+        return me.BoardZone.Where(minion => minion.Card.Id != Nzoth)
+            .OrderBy(minion => minion.AttackDamage + minion.Health).FirstOrDefault();
     }
 
     // ---- 处刑（阶段 5：死亡数是唯一取胜线，每只野猪的死都要发生在处刑器轨道上） ----
 
     // 黑暗契约点野猪（死 +1 兼回 8 血，指导：有黑暗契约+野猪同在→点掉）；末日仪式是 0 费处刑器——场面 5+（含被消灭
-    // 那只）送 5/5 恶魔，差 2 死以内不再等场面；恐龙统领在场且弃掉过野猪时点死它，亡语把野猪捞回来再死。
+    // 那只）送 5/5 恶魔，差 2 死以内不再等场面；恐龙统领在场且弃牌池里有随从可捞时点死它（亡语捞回——池里有野猪就
+    // +1 死，没有也把统领喂给大军做尸体），恩佐斯在场时无条件点死（v1 的「当回合下、当回合死」口径：旧谓词
+    // Discarded(Boar) 恒假，是死分支）。
     private static PlayerTask Kill(Controller me, OppKind opp, IReadOnlyList<PlayerTask> legal)
     {
         int deaths = BoarDeaths(me);
@@ -412,7 +444,7 @@ public sealed class BoarlockLinePolicyV2 : IJudging
             }
         }
         Minion dino = OnBoard(me, Dinomancer);
-        if (dino != null && Discarded(me, Boar))
+        if (dino != null && (DiscardedMinions(me) >= 1 || OnBoard(me, Nzoth) != null))
             return legal.FirstOrDefault(task => IsPlay(task, Ritual) && task.Target == dino)
                 ?? legal.FirstOrDefault(task => IsPlay(task, DarkPact) && task.Target == dino);
         return null;
@@ -420,12 +452,14 @@ public sealed class BoarlockLinePolicyV2 : IJudging
 
     // ---- 站场（阶段 7：资源规划，指导分支 4/5） ----
 
-    // 恩佐斯 ≤9 费才下（对快攻还要活命有把握）；恐龙统领只在弃过随从后下（空转上场是 5 费白板——指导错误 5）；
-    // 魔眼秘术师 3/6 嘲讽+战吼弃一张（弃牌方向挑抽牌件）；绵羊/野猪是身体兼亡语件，有法力就下。
+    // 恩佐斯 ≤9 费下，或当回合付得起也下（费用=15−亡语召唤数，死数少时停在 10-15——只认 9 费的闸等不到头，
+    // 整局就死在等上；出牌任务只在付得起时合法，第二支是把这条口子说破）。对快攻还要活命有把握；
+    // 恐龙统领只在弃过随从后下（空转上场是 5 费白板——指导错误 5）；魔眼秘术师 3/6 嘲讽+战吼弃一张（弃牌方向挑抽牌件）；
+    // 绵羊/野猪是身体兼亡语件，有法力就下。
     private static PlayerTask Setup(Controller me, OppKind opp, IReadOnlyList<PlayerTask> legal)
     {
         PlayerTask nzoth = legal.FirstOrDefault(task => IsPlay(task, Nzoth));
-        if (nzoth != null && InHand(me, Nzoth).Cost <= NzothMaxCost
+        if (nzoth != null && (InHand(me, Nzoth).Cost <= NzothMaxCost || InHand(me, Nzoth).Cost <= me.RemainingMana)
             && (opp != OppKind.Aggro || EffectiveHealth(me) >= SafeHealth && me.Opponent.BoardZone.Sum(minion => minion.AttackDamage) <= SafeThreat))
             return nzoth;
         PlayerTask dino = legal.FirstOrDefault(task => IsPlay(task, Dinomancer));
@@ -439,11 +473,17 @@ public sealed class BoarlockLinePolicyV2 : IJudging
         return null;
     }
 
-    // 魔眼秘术师的战吼弃牌方向：按弃牌次序挑（燃料/古尔丹之手在前，恩佐斯与没统领时的野猪在 <c>ThrowFirst</c> 里永不入选）。
-    private static PlayerTask WavefinderPlay(Controller me, IReadOnlyList<PlayerTask> legal) =>
-        legal.Where(task => IsPlay(task, Wavefinder) && ThrowFirst(me, task.ActionTarget?.Card.Id) < WavefinderThrowCutoff)
+    // 魔眼秘术师的战吼弃牌方向：按弃牌次序挑（燃料/古尔丹之手在前），且目标不得是 <c>UnsafeDiscardTarget</c> 的禁弃牌
+    //（恩佐斯、统领不在场/不在手时的野猪、对快攻的清场件）——Setup 这一层就跳过，别让带禁弃目标的战吼漏出去。
+    private static PlayerTask WavefinderPlay(Controller me, IReadOnlyList<PlayerTask> legal)
+    {
+        bool dinoNear = DinoNear(me);
+        return legal.Where(task => IsPlay(task, Wavefinder)
+                && ThrowFirst(me, task.ActionTarget?.Card.Id) < WavefinderThrowCutoff
+                && !UnsafeDiscardTarget(me, task.ActionTarget?.Card.Id, dinoNear))
             .OrderBy(task => ThrowFirst(me, task.ActionTarget?.Card.Id))
             .FirstOrDefault();
+    }
 
     // ---- 清场组合（阶段 8：对高新术/胀场与组合技，指导分支 2/3） ----
 
@@ -454,7 +494,9 @@ public sealed class BoarlockLinePolicyV2 : IJudging
         if (opp == OppKind.Aggro) return null;
         Controller foe = me.Opponent;
         PlayerTask welding = legal.FirstOrDefault(task => IsPlay(task, Welding));
-        if (welding != null && TopCostSafe(me) && foe.BoardZone.Count >= ClearBoard)
+        // 统领当得上回收口（在场，或在手且这回合点得起）时焊装放行——被弃掉的恩佐斯是随从，进弃牌池统领能捞回
+        //（v1 全循环即建于此）；顶价不安全的闸曾把这条清场一大半关在门外。
+        if (welding != null && (TopCostSafe(me) || DinoUsable(me)) && foe.BoardZone.Count >= ClearBoard)
             return welding;
         if (foe.BoardZone.Count >= DominoBoard)
         {
@@ -478,7 +520,8 @@ public sealed class BoarlockLinePolicyV2 : IJudging
 
     // ---- 抽滤（阶段 3：抽滤优先于站场，指导分支 3/5） ----
 
-    // 咒怨之墓 0 费每回合必打（对组合技的竞速线：把死亡配额从牌库里捞出来）；液力压裂越早信息越多；
+    // 咒怨之墓 0 费每回合必打（对组合技的竞速线：把死亡配额从牌库里捞出来）；液力压裂牌库厚（≥10）才开——
+    // 它烧掉另外两张，牌库薄了就是纯损耗（关键件被整把烧掉过、也抽到过 deck=0 疲劳死）；
     // 燃料/古尔丹之手打出抽 2/抽 3；窟穴弃 1 抽 2（弃到燃料=弃 1 抽 4）；芬利只在手牌枯竭且恩佐斯不在手时换牌库底
     // （别把降价中的恩佐斯埋回去）。
     private static PlayerTask Dig(Controller me, IReadOnlyList<PlayerTask> legal)
@@ -487,7 +530,7 @@ public sealed class BoarlockLinePolicyV2 : IJudging
         PlayerTask tomb = legal.FirstOrDefault(task => IsPlay(task, Tomb));
         if (tomb != null) return tomb;
         PlayerTask fracking = legal.FirstOrDefault(task => IsPlay(task, Fracking));
-        if (fracking != null) return fracking;
+        if (fracking != null && me.DeckZone.Count >= 10) return fracking;
         PlayerTask fuel = legal.FirstOrDefault(task => IsPlay(task, Fuel));
         if (fuel != null) return fuel;
         PlayerTask hand = legal.FirstOrDefault(task => IsPlay(task, Hand));
@@ -506,23 +549,37 @@ public sealed class BoarlockLinePolicyV2 : IJudging
     private PlayerTask Fallback(Game game, Controller me, IReadOnlyList<PlayerTask> legal)
     {
         var allowed = new List<PlayerTask>(legal);
-        // 焊装/爪弃「最高费」：手里顶价不是燃料/古尔丹之手时整把收走（弃掉恩佐斯=线断，指导分支 6；爪攻击同理收攻击）。
-        if (!TopCostSafe(me))
+        // 焊装弃「最高费」：手里顶价不是燃料/古尔丹之手、统领也当不上回收口时整把收走（弃掉恩佐斯=线断，指导分支 6；
+        // 统领在场、或在手且点得起时放行——弃掉的恩佐斯是随从，进弃牌池统领亡语捞回）。爪攻击照旧只看 TopCostSafe：
+        // 爪的弃口没有「弃了能捞回」的保险。
+        if (!TopCostSafe(me) && !DinoUsable(me))
             allowed.RemoveAll(task => IsPlay(task, Welding));
         if (me.Hero.Weapon?.Card.Id == Claw && !TopCostSafe(me))
             allowed.RemoveAll(task => task.PlayerTaskType == PlayerTaskType.HERO_ATTACK);
         if (InHand(me, Nzoth) != null)
             allowed.RemoveAll(task => IsPlay(task, Claw));
-        // 魔眼秘术师的弃牌目标：恩佐斯永不弃，野猪没有统领在场时不弃（弃了捞不回）。
-        bool dinoUp = OnBoard(me, Dinomancer) != null;
-        allowed.RemoveAll(task => IsPlay(task, Wavefinder) && UnsafeDiscardTarget(me, task.ActionTarget?.Card.Id, dinoUp));
-        // 黑暗契约/末日仪式不许点恩佐斯与恐龙统领（统领是活体回收口，点死它只在 Kill 的「弃过野猪」分支里做）。
+        // 剑已装时爪不许顶剑：15/3 三刀是取胜线本体（Finish 的每一刀都值 15），一副 4 攻爪把它顶掉就是白送三刀。
+        if (me.Hero.Weapon?.Card.Id == Sword)
+            allowed.RemoveAll(task => IsPlay(task, Claw));
+        // 魔眼秘术师的弃牌目标：恩佐斯永不弃；野猪统领不在场/不在手时不弃（弃了捞不回）；对快攻清场件不弃
+        //（一个回合里两个战吼把亵渎+裁决一回合扔光、死亡引擎只剩 1 的局面出过）。
+        bool dinoNear = DinoNear(me);
+        allowed.RemoveAll(task => IsPlay(task, Wavefinder) && UnsafeDiscardTarget(me, task.ActionTarget?.Card.Id, dinoNear));
+        // 液力压裂烧牌库底 2 张：牌库不厚（<10）时整把收走——Dig 的闸只管线自己，贪心不能替它开。
+        if (me.DeckZone.Count < 10)
+            allowed.RemoveAll(task => IsPlay(task, Fracking));
+        // 黑暗契约/末日仪式只许点野猪；恐龙统领还要 Kill 会认这发（弃牌池里有随从可捞，或恩佐斯在场）——
+        // 不然贪心把活体回收口白点掉。贪心的外泄（点到绵羊/魔眼/芬利）和点野猪的一样多，一发 0 费仪式点掉过
+        // 唯一的嘲讽魔眼。回血用途不受影响（Defend 的契约回血在它之前返回）。
+        bool nzothUp = OnBoard(me, Nzoth) != null;
         allowed.RemoveAll(task => (IsPlay(task, DarkPact) || IsPlay(task, Ritual))
-            && task.Target is Minion minion && (minion.Card.Id == Nzoth || minion.Card.Id == Dinomancer));
+            && task.Target is Minion minion
+            && (minion.Card.Id is not (Boar or Dinomancer)
+                || minion.Card.Id == Dinomancer && DiscardedMinions(me) < 1 && !nzothUp));
         // 恩佐斯、统领、强力裁决、芬利的下场只由 Setup/Combo/Dig 决定（贪心会把 15 费恩佐斯白下、统领空转上场、
         // 强力裁决当 2 费丢出去、芬利把恩佐斯埋回牌库底）。
         allowed.RemoveAll(task => IsPlay(task, Nzoth) || IsPlay(task, Dinomancer) || IsPlay(task, Sentence) || IsPlay(task, Finley));
-        // 通用自伤闸：任何指向自己英雄的出牌整把收走（归因：自伤血量比输差还多；本牌组没有指脸法术，这是保险丝）。
+        // 通用自伤闸：任何指向自己英雄的出牌整把收走（自伤血量比输差还多；本牌组没有指脸法术，这是保险丝）。
         allowed.RemoveAll(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD && task.Target == me.Hero);
         // 恩佐斯的激活只由上面的规则决定：线策略不激活的时候，贪心不能替它激活。
         allowed.RemoveAll(task => task.PlayerTaskType == PlayerTaskType.ACTIVATE_OLD_GOD && task.Source?.Card.Id == Nzoth);
@@ -530,9 +587,20 @@ public sealed class BoarlockLinePolicyV2 : IJudging
         return _fallback.Choose(game, me, allowed);
     }
 
-    // 魔眼秘术师战吼的不可弃目标：恩佐斯永远不可弃；野猪没有统领在场时不可弃。
-    private static bool UnsafeDiscardTarget(Controller me, string id, bool dinoUp) =>
-        id == Nzoth || id == Boar && !dinoUp;
+    // 魔眼秘术师战吼的不可弃目标：恩佐斯永远不可弃；野猪统领不在场/不在手时不可弃（弃了捞不回）；
+    // 对快攻的清场件（亵渎/多米诺/裁决）不可弃——快攻局它们是活命件，弃了就是白送节奏。
+    private static bool UnsafeDiscardTarget(Controller me, string id, bool dinoNear) =>
+        id == Nzoth
+        || id == Boar && !dinoNear
+        || OpponentKind(me) == OppKind.Aggro && id is Defile or Domino or Sentence;
+
+    // 恐龙统领够不够近（在场或在手）：够近时把野猪弃进弃牌池是「先寄存」——统领一下场，亡语把它们捞回来站场。
+    private static bool DinoNear(Controller me) =>
+        OnBoard(me, Dinomancer) != null || InHand(me, Dinomancer) != null;
+
+    // 恐龙统领当不当得上回收口：在场，或在手且这回合点得起——焊装的弃口在它够得着弃牌池时放行。
+    private static bool DinoUsable(Controller me) =>
+        OnBoard(me, Dinomancer) != null || InHand(me, Dinomancer) is IPlayable dino && dino.Cost <= me.RemainingMana;
 
     // 手里费用最高的牌是不是「弃了还赚」的：全都是燃料/古尔丹之手（弃掉触发抽 2/3）才算安全——焊装与爪弃的是当前
     // 费用最高的牌（并列时随机），有一张不安全就不能赌（恩佐斯降价后费用实时变，这里按现值看）。
