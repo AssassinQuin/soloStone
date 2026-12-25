@@ -70,7 +70,7 @@ internal static class MiracleLineProof
         Check(aggro != null && control != null, "the meta file has implemented Warrior and Priest lists to branch against");
         MulliganKeepsTheGuideTable(druid, aggro);
         PrepPaysTheAuctioneerDown(druid, control);
-        TheSpellLoopBurnsFace(druid, control);
+        TheSpellLoopBurnsFace(druid, aggro);
         TheBranchesFollowTheOpponent(druid, aggro, control);
         TheAggroBranchDefendsBeforeItPreps(druid, aggro);
         TheGuardrailsHoldWithoutTheEngine(druid, control);
@@ -173,9 +173,11 @@ internal static class MiracleLineProof
 
     // 断言 3（法术雪球）：拍卖师在场，一回合内照指导的顺序叠法强再燃面（四个循环决定，载体只吃改装师那 1 点）；
     // 雷霆绽放的引擎行为实机钉：花完钱拍它退回 2 点已花的法力、过载欠 2；没花过钱不拍。
-    private static void TheSpellLoopBurnsFace(DeckList druid, DeckList control)
+    // 夹具坐快攻路：慢速路的波闸在牌库 ≥10、法强没叠满时按设计持烧（见 HoldBurn 的 WavePoolHold），
+    // 这里的叠满即烧的顺序属性要在烧不被持住的路上钉。
+    private static void TheSpellLoopBurnsFace(DeckList druid, DeckList aggro)
     {
-        var game = Runner.NewGame(new GameSpec(druid, control, 9, 1));
+        var game = Runner.NewGame(new GameSpec(druid, aggro, 9, 1));
         Controller me = game.Player1, opp = game.Player2;
         AdvanceToDruidTurn(game, 1);   // 先答完换牌，不然第一次 Judge 拿到的是换牌的合法清单
         LeagueCardsProof.SetHand(game, me, Drift, Augmerchant, Ray, Moonfire, Bloom);

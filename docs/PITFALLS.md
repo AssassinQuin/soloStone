@@ -377,6 +377,12 @@ these kinds.
   assertion. Such a proof passes when the wiring is wrong. *Rule:* each card gets an assertion that fails if its numbers,
   target or timing are wrong. *Check:* before committing, confirm every ID of the batch appears in the proof outside the
   batch array.
+- **A fixed-deck fixture loads the list reversed: list head = deck TOP, and `Player1StartingHand` is additive**
+  (2026-12-26, cthun-priest fixture): with `Shuffle = false` the `Game` constructor fills the deck in reverse
+  (`Model/Game.cs`), so `Prepend`-ing a card to push it to the deck bottom actually puts it on TOP — the opening
+  hand then draws it, and a "deck contains only X" assertion sees an empty deck. And `Player1StartingHand` is dealt
+  ON TOP of the normal opening, not instead of it. *Rule:* `Append` for deck-bottom, and pin a hand only after
+  clearing it; re-derive every fixture that assumes a deck order.
 - **A dealt starting hand is longer than the list you pass.** `GameConfig.Player1StartingHand` seeds the hand, the
   game still deals its opening and turn-1 draws from the deck on top (batch 08, 2026-12-11). A proof that asserts hand
   contents after a plain `NewGame(hand1: ...)` sees those extra cards and a "random pick from hand" is not pinned to the
@@ -1035,6 +1041,19 @@ these kinds.
 ## Building and proving on this machine
 
 - The host has SDK 8 only. Builds and proofs run in the container; the commands are in the tracker's 常用命令 table.
+- **Agent WIP file on the shared tree + incremental build = silent stale measurement** (2026-12-26): the
+  Illusionist-line agent saved a file with a const/method name collision (`Pick`, CS0102) while v2's fixed policy sat
+  uncommitted; the tree no longer compiled, incremental `dotnet build` silently skipped CoreCompile — zero errors,
+  zero recompiles — and the gate replayed byte-identical traces from the previous day's DLL (v2 fix round 1's "0/20"
+  measured nothing). The mtime guard added hours earlier never fired because it ran `find /src` on the HOST, where
+  /src exists only in the container. *Recipe:* binary freshness is a **content-hash anchor**, not mtimes —
+  `private/train-run/linepool/sim_fresh_check.sh` (in-container: hashes `/src/sim/league/*.cs` against
+  `/cache/build-src/.sim-src.hash`, rebuilds `--no-incremental` on mismatch, refuses to fire on a red build); gate.sh
+  execs it before firing. Implementation agents keep **every save compilable** (skeleton + fill), and one sim/league
+  writer at a time — two WIP files poison the build either way. Verify "did my change get measured" by grepping the
+  DLL for a new-code identifier (`grep -c DinoNear LeagueSim.dll`) or by md5-comparing traces against the previous
+  run. Multi-line inline strings through `resident.sh exec` get eaten by the quoting layer — write the payload to a
+  script file (same family as the quoting bullet below).
 - **Growing `wild.json` shifts the card vocabulary, and every ONNX proof fixture carries that vocabulary** (2026-12-21):
   adding just 2 pool rows turned 11 proofs red (`game-log`/`league-advise`/`league-bench`/`league-determinism`/
   `league-eval-batch`/`league-evaluator`/`league-facts`/`league-neural-policy`/`league-samples`/`league-search`/

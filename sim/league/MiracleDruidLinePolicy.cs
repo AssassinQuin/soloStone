@@ -37,7 +37,8 @@ public sealed class MiracleDruidLinePolicy : IJudging
     public const int PrepFromTurn = 3;
     /// <summary>维斯塔重放窗口至少要灌进去的法术数（指导错误 7：灌不满就是空响）。</summary>
     public const int MinVistaFeed = 3;
-    /// <summary>挖牌停手线：牌库剩这么多张就不再抽（疲劳暴毙），手牌到上限不再抽（溢出）。</summary>
+    /// <summary>挖牌停手线（快攻路）：牌库剩这么多张就不再抽（疲劳暴毙），手牌到上限不再抽（溢出）；
+    /// 控制/组合技的停手线按牌库深度走 <see cref="WavePoolHold"/>（见 FatigueHoldFor）。</summary>
     public const int FatigueHold = 2, HandCap = 10;
     /// <summary>快攻局无脑下拍卖师要活命有把握：英雄有效血不低于这条线、对面全场攻击不超过它，二者同时成立才下。</summary>
     public const int SafeHealth = 15, SafeThreat = 6;
@@ -47,6 +48,10 @@ public sealed class MiracleDruidLinePolicy : IJudging
     public const int PrepSlack = 2;
     /// <summary>牌库剩这么多张就不再投资引擎：拍卖师的每张法术都在抽牌，没牌库的引擎只是加速疲劳。</summary>
     public const int SecondEngineHold = 3;
+    /// <summary>慢速路（控制/组合技）的波池深度：牌库剩这么多张以上才忍得住零散烧——引擎在场后每回合先吃光抽牌件，
+    /// 牌库 ≥10 说明 +4 一波还供得起，忍住等一波送 20-28 点而不是 10-15 点；也是慢速路的挖牌停手线
+    /// （不再与对面对挖到 d0），见 HoldBurn/FatigueHoldFor。</summary>
+    public const int WavePoolHold = 10;
 
     private readonly IPolicy _fallback;
     private Game _game;
@@ -156,6 +161,10 @@ public sealed class MiracleDruidLinePolicy : IJudging
         _ => OppKind.Control,
     };
 
+    // 挖牌/施法的停手线按对手分级：快攻维持 FatigueHold=2（活命路烧得快，牌库见底前就要兑现）；控制/组合技走
+    // WavePoolHold——不再与对面对挖到 d0（死时牌库抽空的自耗死法），牌库剩一波的量就停手省燃料。
+    private static int FatigueHoldFor(OppKind opp) => opp == OppKind.Aggro ? FatigueHold : WavePoolHold;
+
     // 换牌：该留的（和硬币）都留下，其余都换掉。合法清单里每一项是一种留法，找出正好是这一种的。
     private static PlayerTask KeepCards(Controller me, IReadOnlyList<PlayerTask> legal)
     {
@@ -236,7 +245,7 @@ public sealed class MiracleDruidLinePolicy : IJudging
         IPlayable vista = InHand(me, Vista);
         if (vista == null || vista.Cost > me.RemainingMana) return null;
         if (LethalDamage(me) >= EffectiveHealth(me.Opponent)) return null;
-        if (me.DeckZone.Count <= FatigueHold || me.HandZone.Count(card => card.Card.Type == CardType.SPELL) < MinVistaFeed) return null;
+        if (me.DeckZone.Count <= FatigueHoldFor(opp) || me.HandZone.Count(card => card.Card.Type == CardType.SPELL) < MinVistaFeed) return null;
         return legal.FirstOrDefault(task => IsPlay(task, Vista));
     }
 
@@ -250,19 +259,48 @@ public sealed class MiracleDruidLinePolicy : IJudging
 
     private static PlayerTask SpellLoopChoice(Controller me, OppKind opp, IReadOnlyList<PlayerTask> legal)
     {
-        // 疲劳闸：拍卖师在场后每张法术多抽一张——本回合凑不齐斩杀而牌库见底，再施法就是一张换一档疲劳。
-        // （201102/201100：雪球把 40 血打到 1 却抽空了牌库，接下来被疲劳 1-2-3 和对面直伤磨死。）
-        if (me.DeckZone.Count <= FatigueHold && LethalDamage(me) < EffectiveHealth(me.Opponent)) return null;
+        // 疲劳闸（改「比较照烧」）：拍卖师在场后每张法术多抽一张，停手线以下再施法是一张换一档疲劳，但不是一刀切禁——
+        // 停手线按对手分级走 FatigueHoldFor（快攻 2、控制/组合技 WavePoolHold：不再与对面对挖到 d0，牌库剩一波的量
+        // 就停手省燃料）；比较对象用对面实血+甲（雷诺余量不进这道闸，只留在 HoldBurn 的开波判断里），值得烧就照烧，
+        // 见 FatigueBurnWorthwhile。
+        if (me.DeckZone.Count <= FatigueHoldFor(opp) && LethalDamage(me) < me.Opponent.Hero.Health + me.Opponent.Hero.Armor
+            && !FatigueBurnWorthwhile(me)) return null;
         PlayerTask task = Ramp(me, opp, legal);
         if (task != null) return task;
         task = BloomRefill(me, legal);
         if (task != null) return task;
-        task = DrawChain(me, legal);
+        task = DrawChain(me, opp, legal);
         if (task != null) return task;
         task = StackSpellPower(me, legal);
         if (task != null) return task;
         if (HoldBurn(me, opp)) return null;
         return Burn(me, legal);
+    }
+
+    // 疲劳闸的「照烧」判定（四档）：(a) 对面实血+甲 ≤ 手里燃面总值——这就是收尾，照烧；
+    // (b) 部分烧：对面实血+甲 ≤ 8 且手里还有 ≥4 点燃面——断电局面每回合 4-6 点烧脸换 1 档疲劳仍是赢交换，
+    // (a) 要求一把烧干净，手里的 2-6 点燃面对 8-13 实血永远放不了行；(c) 双方牌库都见底——互进疲劳，
+    // 烧脸换疲劳档是赢交换（基线 201108 实证）；(d) 其余维持禁施法。
+    private static bool FatigueBurnWorthwhile(Controller me)
+    {
+        return me.Opponent.Hero.Health + me.Opponent.Hero.Armor <= HandBurnDamage(me)
+            || me.Opponent.Hero.Health + me.Opponent.Hero.Armor <= 8 && HandBurnDamage(me) >= 4
+            || me.DeckZone.Count <= FatigueHold && me.Opponent.DeckZone.Count <= FatigueHold;
+    }
+
+    // 手里燃面的总伤害（法强按现值，不扣费用预算——收尾线宁可放宽）：月光射线 2×(1+x)、月火 (1+x)、根须 (2+x)、炮台 (3+x)。
+    private static int HandBurnDamage(Controller me)
+    {
+        int x = me.CurrentSpellPower;
+        return me.HandZone.Where(card => IsBurnCard(card.Card.Id))
+            .Sum(card => card.Card.Id switch
+            {
+                Ray => 2 * (1 + x),
+                Moonfire => 1 + x,
+                Roots => 2 + x,
+                Cannon => 3 + x,
+                _ => 0,
+            });
     }
 
     // 回费：激活 +1 临时费、生物计划双方 +2 永久水晶（快攻不拍，送对面 2 费是自杀）。只在它能让手里本来
@@ -305,10 +343,11 @@ public sealed class MiracleDruidLinePolicy : IJudging
     private static int NextTurnMana(Controller me) => Math.Min(me.BaseMana + 1, 10) - me.OverloadOwed;
 
     // 抽牌链（每张都触发拍卖师抽牌）：水栖（0 费探底）> 波涛（发现，找什么在 Wanted）> 矿洞（抽最低找燃料）>
-    // 生命缚誓者（减费面只在它能救一张付不起的牌时走，否则拿两张自然法术当燃料）。抽前看牌库和手牌。
-    private static PlayerTask DrawChain(Controller me, IReadOnlyList<PlayerTask> legal)
+    // 生命缚誓者（减费面只在它能救一张付不起的牌时走，否则拿两张自然法术当燃料）。抽前看牌库（停手线走
+    // FatigueHoldFor 的分级）和手牌。
+    private static PlayerTask DrawChain(Controller me, OppKind opp, IReadOnlyList<PlayerTask> legal)
     {
-        if (me.HandZone.Count >= HandCap || me.DeckZone.Count <= FatigueHold) return null;
+        if (me.HandZone.Count >= HandCap || me.DeckZone.Count <= FatigueHoldFor(opp)) return null;
         foreach (string id in new[] { Aquatic, Waveshaping })
         {
             IPlayable card = InHand(me, id);
@@ -353,14 +392,18 @@ public sealed class MiracleDruidLinePolicy : IJudging
     }
 
     // 波闸：对手是控制/组合技（血厚、可能还有雷诺回满）时，法强没叠满、本回合又凑不齐斩杀、引擎还能长大
-    // （牌库有货、手里还有抽牌件、手牌没满）——零散烧就是把斩杀线浪费在对面回满之前，忍住等一波整的。
-    // 快攻局不禁（对快攻就是抢血）；叠满 +4 或斩杀线够了立即开烧。
+    // ——零散烧就是把斩杀线浪费在对面回满之前，忍住等一波整的。「引擎还能长大」的可信度看牌库深度
+    // （WavePoolHold）：DrawChain 每回合先吃光抽牌件，「手里还有抽牌件」在引擎在场后几乎恒假（空转闸），
+    // 牌库 ≥ WavePoolHold 才说明 +4 一波供得起——忍住等一波送 20-28 点，而不是 10-15 点的零头；手里真攥着
+    // 抽牌件仍作「或」支放行憋波。快攻局不禁（对快攻就是抢血）；叠满 +4 或斩杀线够了立即开烧；
+    // 牌库 ≤ FatigueHoldFor 就不再憋（改开烧）。
     private static bool HoldBurn(Controller me, OppKind opp)
     {
         if (opp == OppKind.Aggro || me.CurrentSpellPower >= SpellPowerTarget) return false;
         if (LethalDamage(me) >= EffectiveHealth(me.Opponent)) return false;
-        if (me.DeckZone.Count <= FatigueHold || me.HandZone.Count >= HandCap) return false;
-        return me.HandZone.Any(card => card.Card.Id is Aquatic or Waveshaping or Mine or Gift);
+        if (me.DeckZone.Count <= FatigueHoldFor(opp) || me.HandZone.Count >= HandCap) return false;
+        return me.DeckZone.Count >= WavePoolHold && me.CurrentSpellPower < SpellPowerTarget
+            || me.HandZone.Any(card => card.Card.Id is Aquatic or Waveshaping or Mine or Gift);
     }
 
     // 燃面（指导的数字表：法强 x 下月光射线 2×(1+x)、月火 (1+x)、根须 (2+x)、炮台 (3+x)）：
@@ -436,22 +479,24 @@ public sealed class MiracleDruidLinePolicy : IJudging
         if (OnBoard(me, Auctioneer) != null || WindowOpen(me)) return null;
         IPlayable auctioneer = InHand(me, Auctioneer);
         if (auctioneer != null && auctioneer.Cost <= me.RemainingMana && LandAllowed(me, opp)) return null;
-        // 清打得死的最大威胁：炮台 ≤3、根须 ≤2、射线两段 ≤2、月火 ≤1（法强按现值放大）。
+        // 清打得死的最大威胁：炮台 ≤3、根须 ≤2、月火 ≤1（法强按现值放大）。
+        // 归因③/报告修线1（省燃料）：射线不进清场（永远留给脸）、目标攻 ≥3 才值得烧——
+        // 211204 T3 把月光射线烧进 1 攻海盗，脸部燃料提前见底。
         int x = me.CurrentSpellPower;
-        Minion target = me.Opponent.BoardZone.Where(minion => minion.Health <= 3 + x)
+        Minion target = me.Opponent.BoardZone.Where(minion => minion.AttackDamage >= 3 && minion.Health <= 3 + x)
             .OrderByDescending(minion => minion.AttackDamage).FirstOrDefault();
         if (target != null)
         {
             PlayerTask hit = legal.Where(task => task.Target == target
                     && IsPlay(task, Cannon) && target.Health <= 3 + x
                     || task.Target == target && IsPlay(task, Roots) && Branch(task) == RootsDamage && target.Health <= 2 + x
-                    || task.Target == target && IsPlay(task, Ray) && target.Health <= 2 * (1 + x)
                     || task.Target == target && IsPlay(task, Moonfire) && target.Health <= 1 + x)
                 .OrderBy(task => Cost(task.Source)).FirstOrDefault();
             if (hit != null) return hit;
         }
         // 冻不住就冻：顺水漂流指敌随从是冻结，冻住最高的没被冻的攻。
-        Minion freezer = me.Opponent.BoardZone.Where(minion => !minion.IsFrozen)
+        // 归因③/报告修线1：只冻攻 ≥4 的怪，不把 +1 法强的载体浪费在 2 攻海盗身上。
+        Minion freezer = me.Opponent.BoardZone.Where(minion => !minion.IsFrozen && minion.AttackDamage >= 4)
             .OrderByDescending(minion => minion.AttackDamage).FirstOrDefault();
         return freezer == null ? null : legal.FirstOrDefault(task => IsPlay(task, Drift) && task.Target == freezer);
     }
@@ -463,13 +508,13 @@ public sealed class MiracleDruidLinePolicy : IJudging
     // ① 已预备且付得起（加回费也行）→ 当回合下（快攻先看活命）；② 差一点费 → 先拍回费牌，下一个决定落地；
     // ③ 第 3 回合起手里有闲法力 → 预备（9 费花 5 → 下回合 3 费落地），预备闸：全存进去后下回合要付得起
     // （差 ≤ PrepSlack 费也行），付不起就别存——费用拿去清场/挖牌，存一个永远差 2 费的引擎等于空过
-    // （201209：T6 对 7 随从还在预备，死时拍卖师还锁在预备里差 2 费）。牌库 ≤ SecondEngineHold 不再投资引擎。
+    // （201209：T6 对 7 随从还在预备，死时拍卖师还锁在预备里差 2 费）。牌库 ≤ SecondEngineHold 只拦预备，
+    // 不拦已付得起的落地（归因⑦）。快攻路的预备容差收 1，见 PrepSlackFor（归因④）。
     private static PlayerTask Setup(Controller me, OppKind opp, IReadOnlyList<PlayerTask> legal)
     {
         if (OnBoard(me, Auctioneer) != null) return null;
         IPlayable auctioneer = InHand(me, Auctioneer);
         if (auctioneer == null) return null;
-        if (me.DeckZone.Count <= SecondEngineHold) return null;
         if (auctioneer.Cost <= me.RemainingMana && auctioneer[GameTag.PREPARING] == 0 && LandAllowed(me, opp))
             return legal.FirstOrDefault(task => IsPlay(task, Auctioneer));
         int rampGain = (InHand(me, Innervate) != null ? 1 : 0) + (InHand(me, Bio) != null && opp != OppKind.Aggro ? 2 : 0);
@@ -479,9 +524,12 @@ public sealed class MiracleDruidLinePolicy : IJudging
                 ?? legal.FirstOrDefault(task => IsPlay(task, Bio) && opp != OppKind.Aggro);
             if (piece != null) return piece;
         }
+        // 归因⑦/报告修线8：牌库见底只拦预备（不再投资引擎），不拦已付得起的落地——
+        // 211100 T11-13 对面 2 血时，第二台拍卖师被这道闸冻在手里。
+        if (me.DeckZone.Count <= SecondEngineHold) return null;
         if (OwnTurn(me) >= PrepFromTurn && auctioneer[GameTag.PREPARED] == 0 && auctioneer[GameTag.PREPARING] == 0
             && auctioneer.Cost >= 1 && me.RemainingMana >= 1
-            && ProjectedLandingCost(auctioneer, me) <= NextTurnMana(me) + PrepSlack)
+            && ProjectedLandingCost(auctioneer, me) <= NextTurnMana(me) + PrepSlackFor(opp))
         {
             // 先拍生物计划再存（指导阶段二）：它的 +2 个水晶抬高这一回合能存进去的法力。
             PlayerTask bio = legal.FirstOrDefault(task => IsPlay(task, Bio) && opp != OppKind.Aggro);
@@ -495,13 +543,23 @@ public sealed class MiracleDruidLinePolicy : IJudging
     private static int ProjectedLandingCost(IPlayable auctioneer, Controller me) =>
         auctioneer.Cost - Math.Min(me.RemainingMana, auctioneer.Cost - 1) - 1;
 
+    // 预备闸的容差（归因④/报告修线6）：控制/组合技维持 PrepSlack=2；快攻路收 1——PrepSlack=2 放行「差 2 费」的
+    // 预备，而快攻路下回合能补的只有手里的激活（+1），差 2 没有任何补法，预备出的引擎要多锁一整个循环
+    // （211206：T7-T8 空过）。差 1 照许：miracle-line 钉死防完守后 3 费预备 9 费、下回合 4 费差 1 照存——
+    // 引擎扣在手里多等一循环更亏。
+    private static int PrepSlackFor(OppKind opp) => opp == OppKind.Aggro ? 1 : PrepSlack;
+
     // 快攻局的落地闸（指导错误 8）：对面没场面，或「有效血 ≥ SafeHealth 且对面全场攻 ≤ SafeThreat」，无脑交引擎；
     // 这两条都不成立时估下回合斩线（未冻结随从的攻 + 武器）：死不了且有效血 ≥ MinLandHealth 也交——
-    // 引擎永远锁死在手里是必输局（对照组：赢局形态全是拍卖师落地后的两波燃面）。
+    // 引擎永远锁死在手里是必输局（对照组：赢局形态全是拍卖师落地后的两波燃面；满血照交被 miracle-line 钉死）。
+    // 归因⑤/报告修线7：「手里燃面 ≥2 张」只压 MinLandHealth..SafeHealth 之间的裸下（211204/211200 落地时 12 血、
+    // 手里 0 燃面，落地后一回合也没烧出来）；满血局不受此限——引擎能长大，扣着等燃面反而锁死（死法②）。
     private static bool LandAllowed(Controller me, OppKind opp) => opp != OppKind.Aggro
         || me.Opponent.BoardZone.Count == 0
         || me.Hero.Health + me.Hero.Armor >= SafeHealth && me.Opponent.BoardZone.Sum(minion => minion.AttackDamage) <= SafeThreat
-        || me.Hero.Health + me.Hero.Armor >= MinLandHealth && NextTurnThreat(me) < me.Hero.Health + me.Hero.Armor;
+        || me.Hero.Health + me.Hero.Armor >= MinLandHealth && NextTurnThreat(me) < me.Hero.Health + me.Hero.Armor
+            && (me.Hero.Health + me.Hero.Armor >= SafeHealth
+                || me.HandZone.Count(card => IsBurnCard(card.Card.Id)) >= 2);
 
     // 对面下回合能打到我脸上的量：未冻结随从的攻 + 武器（引擎的 AttackDamage 只给当前回合的玩家算武器，
     // 估对面的下回合要手动加）。
@@ -515,12 +573,13 @@ public sealed class MiracleDruidLinePolicy : IJudging
     // ---- 摸牌期（阶段一，拍卖师还没下） ----
 
     // 生物计划（对手不是快攻时尽早拍：白送自己 2 个水晶，组合技局抢先）> 水栖（0 费探底）> 波涛（1 费发现找引擎件，
-    // 找什么在 Wanted）> 矿洞（抽最高费，大概率把 9 费拍卖师摸进手）。手牌到上限、牌库快空就停。
+    // 找什么在 Wanted）> 矿洞（抽最高费，大概率把 9 费拍卖师摸进手）。手牌到上限、牌库快空就停（停手线走
+    // FatigueHoldFor 的分级）。
     // 生命缚誓者的减费面这一期不拍（没有减费需求）。
     private static PlayerTask Dig(Controller me, OppKind opp, IReadOnlyList<PlayerTask> legal)
     {
         if (OnBoard(me, Auctioneer) != null || WindowOpen(me)) return null;
-        if (me.HandZone.Count >= HandCap || me.DeckZone.Count <= FatigueHold) return null;
+        if (me.HandZone.Count >= HandCap || me.DeckZone.Count <= FatigueHoldFor(opp)) return null;
         if (opp != OppKind.Aggro)
         {
             PlayerTask bio = legal.FirstOrDefault(task => IsPlay(task, Bio));
@@ -538,12 +597,14 @@ public sealed class MiracleDruidLinePolicy : IJudging
 
     // ---- 线以外的局面交给贪心，先拿走会弄坏线的动作 ----
 
-    // 拍卖师没下时不许烧脸（快攻的清怪打怪不打脸，还留着）；维斯塔不空下、拍卖师和预备由上面的阶段管；
-    // 回费件不许在拍卖师落地前被贪心烧掉；雷霆绽放不许在没花过钱时拍（复原不了还锁 2 费），预备中的拍卖师
-    // 也不许被它锁死落地（PREPARING/PREPARED 两个态都查）；改装师不许打对面（给对面法强）；
-    // 生命缚誓者的两个面只在雪球里拍。引擎在场后：疲劳期禁施法（凑不齐斩杀时每张法术都多挨一档疲劳）、
-    // 波闸没到时贪心不许零散烧脸；恢复对面英雄的随机法术整把收走（贪心把随机到的生命之树打出去，
-    // 对面 1→40，两波斩杀全白挨）。
+    // 拍卖师没下时不许烧脸（快攻的清怪打怪不打脸，还留着），敌方随从只留「打得死」的燃面（见 IsBurnKill——
+    // 削不死的一下把脸部燃料白撒在场上，引擎落地回合手里要有 2-4 张燃面等着兑现）；维斯塔不空下、拍卖师和预备
+    // 由上面的阶段管；回费件不许在拍卖师落地前被贪心烧掉；雷霆绽放不许在没花过钱时拍（复原不了还锁 2 费），
+    // 预备中的拍卖师也不许被它锁死落地（PREPARING/PREPARED 两个态都查）；改装师不许打对面（给对面法强）；
+    // 生命缚誓者的两个面只在雪球里拍；英雄不许拿脸去撞 4 血以上的随从（换不掉的攻击是白送节奏加自伤）。
+    // 引擎在场后：自脸/自随从的燃面整把没收（贪心不认目标，堵自伤）、疲劳闸不值得烧时禁施法（比较照烧见
+    // SpellLoopChoice）、波闸没到时贪心不许零散烧脸、快攻且拍卖师还在手里时不许拍 Bloom；恢复对面英雄的随机法术
+    // 整把收走（贪心把随机到的生命之树打出去，对面 1→40，两波斩杀全白挨）。
     private PlayerTask Fallback(Controller me, OppKind opp, IReadOnlyList<PlayerTask> legal)
     {
         var allowed = new List<PlayerTask>(legal);
@@ -551,27 +612,46 @@ public sealed class MiracleDruidLinePolicy : IJudging
         if (!engineDown)
         {
             // 烧脸燃料整把收走：打对面的脸不行，打自己人身上的更不行（贪心把 0 费的月火算成 10 分的出牌，
-            // 比技能和回合都高，会往自己脸上拍）。敌方随从的清场还留着——那是快攻局活命的例外（指导第 3 节）。
-            allowed.RemoveAll(task => (IsPlay(task, Ray) || IsPlay(task, Moonfire)
-                || IsPlay(task, Roots) && Branch(task) == RootsDamage || IsPlay(task, Cannon))
+            // 比技能和回合都高，会往自己脸上拍）。敌方随从只放行「打得死」的燃面：削不死的那一下是清不了场的
+            // 白撒燃料，杀得动的照杀——快攻局活命的清场例外（指导第 3 节）只留真正收人头的。
+            allowed.RemoveAll(task => IsBurn(task)
                 && (task.Target == me.Opponent.Hero || task.Target == me.Hero
-                    || task.Target is Minion own && own.Controller == me));
+                    || task.Target is Minion own && own.Controller == me
+                    || task.Target is Minion foe && foe.Controller != me && !IsBurnKill(me, task, foe)));
             allowed.RemoveAll(task => IsPlay(task, Innervate) || IsPlay(task, Bio));
             allowed.RemoveAll(task => IsPlay(task, Gift));
         }
         else
         {
-            // 疲劳闸/波闸的线外延伸：贪心不会数疲劳，也不会等斩杀回合。
-            if (me.DeckZone.Count <= FatigueHold && LethalDamage(me) < EffectiveHealth(me.Opponent))
+            // 归因①/报告修线3（堵自伤，一处收口）：engineDown 分支的波闸支原来只没收「打对面脸」的法术，
+            // 「打自己脸」「打自己随从」漏了（!engineDown 分支有，engineDown 没有——死法③对称漂移）。
+            // 贪心出牌只按 10+费用打分、不认目标，剩的法力拿去自射：211003 一局自伤 ~10 点、输差只有 4。
+            // 两条没收对疲劳闸支与波闸支都生效，照烧放行的回合也留着——死法①：新禁令必须先确认兜底
+            // 不把燃料烧进无效目标，这里正是把无效目标本身收走。
+            allowed.RemoveAll(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD
+                && task.Source?.Card.Type == CardType.SPELL && IsBurn(task)
+                && (task.Target == me.Hero || task.Target is Minion own && own.Controller == me));
+            // 疲劳闸/波闸的线外延伸：贪心不会数疲劳，也不会等斩杀回合（比较照烧同 SpellLoopChoice 的闸，
+            // 停手线同样走 FatigueHoldFor 的分级）。
+            if (me.DeckZone.Count <= FatigueHoldFor(opp) && LethalDamage(me) < me.Opponent.Hero.Health + me.Opponent.Hero.Armor
+                && !FatigueBurnWorthwhile(me))
                 allowed.RemoveAll(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD
                     && task.Source?.Card.Type == CardType.SPELL);
             else if (HoldBurn(me, opp))
                 allowed.RemoveAll(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD
                     && task.Source?.Card.Type == CardType.SPELL && task.Target == me.Opponent.Hero);
         }
+        // 英雄不许拿脸去撞 4 血以上的随从：这一下换不掉怪（自家技能口径里 4+ 血的怪烧面都吃不下），白送节奏
+        // 还自扣活命线；换得动的（≤3 血）照撞。
+        allowed.RemoveAll(task => task.PlayerTaskType == PlayerTaskType.HERO_ATTACK
+            && task.Target is Minion foe && foe.Health >= 4);
         allowed.RemoveAll(task => IsPlay(task, Vista) || IsPlay(task, Auctioneer));
         allowed.RemoveAll(task => task.PlayerTaskType == PlayerTaskType.PREPARE_CARD);
-        allowed.RemoveAll(task => IsPlay(task, Bloom) && (me.UsedMana < 2 || me.OverloadOwed != 0 || BlocksNextTurnLanding(me)));
+        // 归因⑥/报告修线4（Bloom 过载护栏补 pre-prep 缺口）：拍卖师还没预备过时 PREPARED/PREPARING 皆 0，
+        // BlocksNextTurnLanding 看不见它，贪心照样拍 Bloom → 下回合锁 2 费、预备推迟两回合（211201 T4 拍 → T6 空过）。
+        // 快攻且拍卖师还在手里未落地时，贪心的 Bloom 一律没收；线内的 BloomRefill 只在引擎在场后跑，不走这一条。
+        allowed.RemoveAll(task => IsPlay(task, Bloom) && (me.UsedMana < 2 || me.OverloadOwed != 0 || BlocksNextTurnLanding(me)
+            || opp == OppKind.Aggro && InHand(me, Auctioneer) != null));
         allowed.RemoveAll(task => IsPlay(task, Augmerchant) && task.Target is Minion minion && minion.Controller != me);
         allowed.RemoveAll(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD
             && (task.Source?.Card.Id == TreeOfLife
@@ -586,6 +666,18 @@ public sealed class MiracleDruidLinePolicy : IJudging
     private static int Cost(IPlayable entity) => entity?.Card.Cost ?? 0;
 
     private static bool IsPlay(PlayerTask task, string id) => task.PlayerTaskType == PlayerTaskType.PLAY_CARD && task.Source?.Card.Id == id;
+
+    // 燃面牌（脸伤燃料的识别）：月光射线/月火/根须/光子炮台；手里燃面计数与总伤害都按这套认。
+    private static bool IsBurnCard(string id) => id is Ray or Moonfire or Roots or Cannon;
+
+    // 燃面动作（能打出去的脸伤）：根须认伤害面（回复面不是燃料）。引擎不在场与在场两处分支共用同一套识别，防对称漂移。
+    private static bool IsBurn(PlayerTask task) => IsPlay(task, Ray) || IsPlay(task, Moonfire)
+        || IsPlay(task, Roots) && Branch(task) == RootsDamage || IsPlay(task, Cannon);
+
+    // 这门燃面对这只敌方随从是「杀」还是「削」（只许杀不许削的口径）：月火/射线/根须按 1+法强、炮台按 3+法强
+    // 的斩线看血——削不死的那一下不算清场，燃料留给脸。
+    private static bool IsBurnKill(Controller me, PlayerTask task, Minion foe) =>
+        foe.Health <= (task.Source?.Card.Id == Cannon ? 3 : task.Source?.Card.Id == Roots ? 2 : 1) + me.CurrentSpellPower;
 
     // 抉择牌打出时选的那个分支牌：按 ChooseOnePlayables 的次序认（1 起），不猜 a/b 的固定顺序。
     private static string Branch(PlayerTask task) => task.Source?.ChooseOnePlayables != null
