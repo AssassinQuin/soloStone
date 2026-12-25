@@ -28,7 +28,7 @@ public sealed class PolicySettings
 
 /// <summary>
 /// 按名字建一个策略。命令行和 proof 都从这里建；种子只决定它的随机部分。
-/// greedy、random 是不懂牌的；line-boarlock 是野猪术的线策略（老师）；neural 读一个 ONNX 模型文件，要 <see cref="PolicySettings.Model"/>；
+/// greedy、random 是不懂牌的；line-boarlock 是野猪术的线策略（老师），line-boarlock-v2 是它的重制版（v1 金丝雀不动，历史数字可比）；neural 读一个 ONNX 模型文件，要 <see cref="PolicySettings.Model"/>；
 /// mcts 是「网络先验 + 价值截断」的蒙卡树搜索（默认 64 次模拟，叶子的先验和价值问这个模型），也要 <see cref="PolicySettings.Model"/>。
 /// </summary>
 public static class Policies
@@ -38,6 +38,7 @@ public static class Policies
         "random" => new RandomPolicy(seed),
         "greedy" => new GreedyPolicy(seed),
         "line-boarlock" => new BoarlockLinePolicy(new GreedyPolicy(seed)),
+        "line-boarlock-v2" => new BoarlockLinePolicyV2(new GreedyPolicy(seed)),
         "line-miracle-druid" => new MiracleDruidLinePolicy(new GreedyPolicy(seed)),
         "neural" => new NeuralPolicy(Model(kind, settings), seed, settings?.Temperature ?? 0),
         "mcts" => new MctsPolicy(new OnnxEvaluator(Model(kind, settings)), seed,
@@ -45,7 +46,7 @@ public static class Policies
         {
             WaveSize = settings?.MctsWave > 0 ? settings.MctsWave : 32,
         },
-        _ => throw new ArgumentException("unknown policy '" + kind + "'; use greedy, random, line-boarlock, neural or mcts", nameof(kind))
+        _ => throw new ArgumentException("unknown policy '" + kind + "'; use greedy, random, line-boarlock, line-boarlock-v2, line-miracle-druid, neural or mcts", nameof(kind))
     };
 
     /// <summary>neural 和 mcts 都吃模型文件：没给（--model）就在建策略的地方抛，别等到评估器装载才报。</summary>
