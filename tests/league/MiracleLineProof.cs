@@ -20,12 +20,6 @@ internal static class MiracleLineProof
 
     private static void Check(bool value, string message) => Proof.Check(value, message);
 
-    private static void Die(Minion minion)
-    {
-        minion.ToBeDestroyed = true;
-        minion.Game.DeathProcessingAndAuraUpdate();
-    }
-
     // 把一局推到奇迹德（一号玩家）的第 turn 个回合：两边都只出结束回合，挂着的选择随手答一个。手牌要先摆好。
     private static void AdvanceToDruidTurn(Game game, int turn)
     {
@@ -78,16 +72,18 @@ internal static class MiracleLineProof
         PrepPaysTheAuctioneerDown(druid, control);
         TheSpellLoopBurnsFace(druid, control);
         TheBranchesFollowTheOpponent(druid, aggro, control);
+        TheAggroBranchDefendsBeforeItPreps(druid, aggro);
         TheGuardrailsHoldWithoutTheEngine(druid, control);
         (int[] phases, int games, int unfinished) = RealGames(druid, aggro, control);
         TheSampleChainLabelsTheDruid(druid);
         Console.WriteLine($"PASS league miracle druid line policy: the mulligan follows the guide's hsmonk table card by card,"
             + $" the Prepare instalment pays the 9-cost Auctioneer down (5 mana now, a 3-cost landing next turn, locked while preparing),"
-            + $" the spell loop stacks spell damage before burning the face, the branches hold the engine back against a 10-attack board"
-            + $" and play Mistah Vistah only outside aggro; in {games} real games against greedy ({unfinished} not finished):"
+            + $" the spell loop stacks spell damage before burning the face, the aggro branch clears a killable threat or freezes before"
+            + $" it preps, the engine lands through a 10-attack board once the hero is out of lethal range, Mistah Vistah only shows up"
+            + $" outside aggro; in {games} real games against greedy ({unfinished} not finished):"
             + $" mulligan {phases[MiracleDruidLinePolicy.PhaseMulligan]}, dig {phases[MiracleDruidLinePolicy.PhaseDig]},"
-            + $" setup {phases[MiracleDruidLinePolicy.PhaseSetup]}, loop {phases[MiracleDruidLinePolicy.PhaseLoop]},"
-            + $" recast {phases[MiracleDruidLinePolicy.PhaseRecast]} decisions");
+            + $" defend {phases[MiracleDruidLinePolicy.PhaseDefend]}, setup {phases[MiracleDruidLinePolicy.PhaseSetup]},"
+            + $" loop {phases[MiracleDruidLinePolicy.PhaseLoop]}, recast {phases[MiracleDruidLinePolicy.PhaseRecast]} decisions");
     }
 
     // 断言 1（换牌）：指导第 3 节的留牌表 16 张逐张钉（快攻一路、控制/组合技一路），再打一局真实换牌对一遍。
@@ -260,15 +256,60 @@ internal static class MiracleLineProof
         List<PlayerTask> legal = Runner.Legal(landingGame);
         Check(legal.Any(task => task is PlayCardTask play && play.Source.Card.Id == Auctioneer),
             "the discounted Auctioneer is affordable and legal against the threats");
+        // 裸下底线（对快攻塌方的修线）：10 点攻击站场、英雄只剩 7 点有效血——低于裸下血线，引擎扣着不交；
+        // 血量回满则下回合斩线估出来死不了，引擎照交（死等 SafeToLand、引擎永远锁在手里是输局形态）。
+        lander.Hero.Damage = 23;
         (PlayerTask held, int heldPhase) = aggroLine.Judge(landingGame, lander, legal);
         Check(held.PlayerTaskType != PlayerTaskType.PLAY_CARD || held.Source.Card.Id != Auctioneer,
-            "against a 10-attack board the line does not land the Auctioneer (phase " + heldPhase + ", got "
-            + held.Source?.Card.Id + ")");
-        foreach (Minion minion in landingGame.Player2.BoardZone.Where(board => board.Card.Id == Threat).ToArray()) Die(minion);
-        SendBack(lander, Vista);
+            "against a 10-attack board at 7 effective health the line does not land the Auctioneer (phase " + heldPhase
+            + ", got " + held.Source?.Card.Id + ")");
+        lander.Hero.Damage = 0;
         (PlayerTask landed, int landedPhase) = aggroLine.Judge(landingGame, lander, Runner.Legal(landingGame));
         Check(landedPhase == MiracleDruidLinePolicy.PhaseSetup && landed.Source.Card.Id == Auctioneer,
-            "with the threats gone the Auctioneer lands at once (got " + landed.Source?.Card.Id + ")");
+            "at full health the relaxed landing rule plays the Auctioneer through the 10-attack board (got "
+            + landed.Source?.Card.Id + ", phase " + landedPhase + ")");
+        Check(landingGame.Process(landed), "the Auctioneer enters play against the threats");
+    }
+
+    // 断言 4b（快攻防守）：预备之前先防守——1 血怪在场上时月火先收掉它（本回合的防守动作就这一个，
+    // 后面的决定让回预备）；冻不死的 5/5 站着时顺水漂流去冻它；对面没场面时防守不抢动作。
+    private static void TheAggroBranchDefendsBeforeItPreps(DeckList druid, DeckList aggro)
+    {
+        var game = Runner.NewGame(new GameSpec(druid, aggro, 11, 1));
+        Controller me = game.Player1, opp = game.Player2;
+        AdvanceToDruidTurn(game, 3);
+        LeagueCardsProof.SetHand(game, me, Moonfire, Drift, Auctioneer);
+        MechanicProof.Mana(me, 3);
+        SendBack(me, Vista, Bio);
+        Minion small = LeagueCardsProof.Summon(opp, Threat);
+        small.Damage = 4;   // 5/5 打剩 1 血：月火（0 费）收得掉
+        LeagueCardsProof.Summon(opp, Threat);
+        var line = new MiracleDruidLinePolicy(new GreedyPolicy(7));
+        List<PlayerTask> legal = Runner.Legal(game);
+        (PlayerTask defend, int phase) = line.Judge(game, me, legal);
+        Check(phase == MiracleDruidLinePolicy.PhaseDefend && defend.Source?.Card.Id == Moonfire && defend.Target == small,
+            "with a killable 1-health threat the defend phase clears it with the cheapest burn (got "
+            + defend.Source?.Card.Id + " on " + defend.Target?.Card?.Id + ", phase " + phase + ")");
+        Check(game.Process(defend), "the defensive Moonfire resolves");
+        Check(!ReferenceEquals(small.Zone, opp.BoardZone) || small.Health <= 0, "the 1-health threat died to the Moonfire");
+        (PlayerTask second, int secondPhase) = line.Judge(game, me, Runner.Legal(game));
+        Check(secondPhase == MiracleDruidLinePolicy.PhaseSetup && second.PlayerTaskType == PlayerTaskType.PREPARE_CARD
+            && second.Source.Card.Id == Auctioneer,
+            "after one defensive action the turn hands the mana back to the prep (got " + second.Source?.Card.Id
+            + ", phase " + secondPhase + ")");
+        Check(game.Process(second), "the prep goes through after the defence");
+
+        var freezeGame = Runner.NewGame(new GameSpec(druid, aggro, 11, 1));
+        Controller freezerSeat = freezeGame.Player1;
+        AdvanceToDruidTurn(freezeGame, 3);
+        LeagueCardsProof.SetHand(freezeGame, freezerSeat, Drift);
+        MechanicProof.Mana(freezerSeat, 1);
+        SendBack(freezerSeat, Vista, Bio);
+        Minion giant = LeagueCardsProof.Summon(freezeGame.Player2, Threat);
+        var freezeLine = new MiracleDruidLinePolicy(new GreedyPolicy(7));
+        (PlayerTask freeze, int freezePhase) = freezeLine.Judge(freezeGame, freezerSeat, Runner.Legal(freezeGame));
+        Check(freezePhase == MiracleDruidLinePolicy.PhaseDefend && freeze.Source?.Card.Id == Drift && freeze.Target == giant,
+            "a 5/5 it cannot kill gets frozen by the defensive Drift (got " + freeze.Source?.Card.Id + ", phase " + freezePhase + ")");
     }
 
     // 断言 5（护栏）：拍卖师没下、没有威胁要清时，线外局面交给贪心且烧脸被拿走——不烧脸，只结束回合或用技能。
@@ -325,6 +366,8 @@ internal static class MiracleLineProof
             && phases[MiracleDruidLinePolicy.PhaseLoop] >= 1,
             $"the line reaches the dig, the setup and the loop: dig {phases[MiracleDruidLinePolicy.PhaseDig]},"
             + $" setup {phases[MiracleDruidLinePolicy.PhaseSetup]}, loop {phases[MiracleDruidLinePolicy.PhaseLoop]}");
+        Check(phases[MiracleDruidLinePolicy.PhaseDefend] >= 1,
+            $"the aggro branch defends in the real games ({phases[MiracleDruidLinePolicy.PhaseDefend]} defend decisions)");
         Check(landed >= 1, $"the Auctioneer lands in {landed} of the {games} games");
         return (phases, games, unfinished);
     }

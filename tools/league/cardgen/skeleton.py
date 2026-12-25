@@ -77,6 +77,8 @@ def skeleton(card_id: str, fetch_wiki: bool = True) -> None:
     tags = dict(row.get("tags") or [])
     cost = tags.get(48); atk = tags.get(47); health = tags.get(45)
     name, text = zh.get("name", ""), _clean(zh.get("text", ""))
+    # proof 的文本断言用 enUS 文本：引擎 card.Text 装的是英文（gen_league_facts 的口径），断中文全红（2026-12-25 批次②实测）。
+    en_text = _clean(en.get("text", ""))
     en_name, card_class, ctype = en.get("name", ""), zh.get("cardClass", ""), zh.get("type", "")
     tag_map = _tag_of_mechanic()
     mechanics = [tag_map[m] for m in (zh.get("mechanics") or []) if m in tag_map]
@@ -108,7 +110,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {{
             card.Implemented = true;
-            card.ExcludeFromLegacyRandomPools = true;
+            // 排除出 Legacy 随机池不需要写：Cards.cs 的随机池过滤已按 LeagueFacts.IsLeagueAdded 排掉新增卡
+            // （ExcludeFromLegacyRandomPools 是只读计算属性，2026-12-25 骨架模板赋值过它，CS0200）。
             // TODO 代理填：Power（任务树/触发/光环），关键字在卡表行里（{kw}），不用补标签。
             card.Power = new Power
             {{
@@ -152,10 +155,10 @@ internal static class {en_name.replace("'", "").replace(",", "").replace(" ", ""
         var card = Cards.FromId(Id);
         Check(card.Type == CardType.{ctype.upper()} && card.Cost == {cost} && card[GameTag.ATK] == {atk} && card[GameTag.HEALTH] == {health}
             && card.Class == CardClass.{str(card_class).upper()} && card.Rarity == Rarity.{str(zh.get("rarity", "")).upper()},
-            $"{en_name} is a {cost} mana {{card[GameTag.ATK]}}/{{card[GameTag.HEALTH]}} {{zh.get("cardClass", "")}} {str(zh.get("rarity", "")).lower()}: {{card.Cost}} mana, {{card[GameTag.ATK]}}/{{card[GameTag.HEALTH]}}");
+            $"{en_name} is a {cost} mana {{card[GameTag.ATK]}}/{{card[GameTag.HEALTH]}} {str(card_class).lower()} {str(zh.get("rarity", "")).lower()}: {{card.Cost}} mana, {{card[GameTag.ATK]}}/{{card[GameTag.HEALTH]}}");
         string text = System.Text.RegularExpressions.Regex.Replace(
             card.Text.Replace("[x]", "").Replace("<b>", "").Replace("</b>", "").Replace("\\n", " "), @"\\s+", " ");
-        Check(text.Contains("{_clean(text)[:60]}"), $"its text: {{text}}");
+        Check(text.Contains("{en_text[:60]}"), $"its text: {{text}}");
     }}
 
     private static void Smoke()

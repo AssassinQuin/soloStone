@@ -943,6 +943,14 @@ these kinds.
 
 ## Facts and merging a batch
 
+- **给 wild.json 加新卡 = 词表漂移，模型相关的一切即刻红**（2026-12-25 实测）：引擎卡牌词表由 Cards
+  全集排序生成，11 张定义行进 wild.json 后词表重排，Evaluator 的词表闸（防静默错评的防御）硬拒全部
+  模型加载——gate 采集 core dumped（`card vocab differs at 4071`）、350 proofs 12 红（game-log/
+  determinism/evaluator/搜索全家族）。回滚 facts 即全绿。**顺序**：行为文件先写（卡文件带 fp 不依赖
+  facts 提交；卡 proof 用 greedy 对局不加载模型，词表闸不拦）→ facts+行为+词表重冻结（dump-vocab）
+  +模型重导出（train_league export）同一收口提交。中间态模型任务（采样/评估/gate）全停。
+  *Check:* 改 wild.json 前确认没有模型相关长跑在飞；提交点必须全量 proofs 绿+词表重冻结完成。
+
 - Every batch commit touches the same files, so each merge conflicts by design. `LeagueCards.cs` is gone (2026-12-20,
   registration is attribute-driven); `facts/league/tokens*.txt` resolves by union, card files by union of distinct files. `facts/league/wild.json` is generated: take either side and run
   `python -B tools/gen_league_facts.py`. `tests/league/LeagueFactsProof.cs` pins the overlay's card count, which is ours
@@ -1413,7 +1421,21 @@ result). The store is local only.
   by another process」），全波红。暖场时没撞是因为闸哈希一致全跳过；2026-12-24 五笔提交后首发
   256-sims 标定链实测（WAVE=2 两任务同时重编引擎）。
   *Rule:* lib.sh 的 `warm_build` 已插进四个发车脚本（起完常驻、发第一波之前）；新建发车脚本照抄。
-  *Check:* 波任务日志里出现「build-gate: … 重编」且同波 >1 任务 = 没暖场。## Workflow scripts on this host
+  *Check:* 波任务日志里出现「build-gate: … 重编」且同波 >1 任务 = 没暖场。
+
+## Workflow scripts on this host
+
+- **`${VAR#/src}` 剥容器前缀会留下前导斜杠，落成宿主绝对路径**（2026-12-25 实测）：`/src/private/...`
+  剥成 `/private/...`，`mkdir -p` 静默建到 Git Bash 的 MSYS 根（`D:\Program Files\Git\private\...`），
+  仓库里什么都没有——LeagueSim 拿到不存在的目录也静默不写（GameLog.Open 无报错），
+  30 局采集白跑、rc=0、只有胜率 TSV 没有逐局日志，靠「目录不存在」才发现。
+  *Rule:* 剥前缀一律 `${VAR#/src/}`（模式带尾斜杠，剥成仓库相对路径）；给引擎传目录前先建目录并
+  `ls -d` 验证。*Check:* 引擎侧「日志 0 文件但 rc=0」→ 先查宿主目录在不在，再查引擎。
+- **矩阵模式（`--matrix`）只认 `--trace-dir`，`--log-dir` 被静默忽略**（2026-12-25 实测，同一次排查的
+  第二层）：`--log-dir` 是普通对局路径的参数（Program.cs 的 L179 分支）；矩阵路径（L504）读
+  `TraceDir`，且只写每对的前 `--trace-games` 局（缺省 3）+没打完的。传了 `--log-dir` 不报错、
+  rc=0、一行日志不出。要全部逐局日志传 `--trace-dir DIR --trace-games $GAMES`。
+  *Check:* 命令行里有 `--matrix` → 逐局日志用 `--trace-dir`，别用 `--log-dir`。
 
 For whoever writes the next dynamic workflow here.
 

@@ -87,10 +87,10 @@ internal static class LeagueFactsProof
         // RLK_593e、TTN_753t）＋组 A 的 8 行（SW_031t/t2/t7/t7e/t8、SCH_270e、YOP_024t、SCH_301e）＝916。
         // 918（2026-12-21）：进池修复批（负责人拍板的队列①）经 tokens.txt 补进引擎整张没有的
         // REV_845、CORE_REV_845（不稳定的骷髅及其 Core 重印；Victor/Nefarius 的池串引用着它们）。
-        // 938（2026-12-22）：末日仪式统一到可收集真身 CS3_002（卡表 dbf 89144）——旧内部 id Story_09_RitualofDoom
+        // 970（2026-12-25）：缺卡批次② 11 主卡+21 衍生物（tokens.txt 三段新块）。938（2026-12-22）是末日仪式统一到可收集真身 CS3_002（卡表 dbf 89144）——旧内部 id Story_09_RitualofDoom
         // 的行只由旧 meta 的 card_ids 供给，牌表与重演库都迁到 CS3_002 后行随生成器退出（939→938）。
         // 939 是 938（2026-12-21 晨，11 张重演缺卡进 tokens.txt 那一轮）加 CS3_002 行的中间态。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 938, "938 league cards in the file");
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 970, "970 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、
