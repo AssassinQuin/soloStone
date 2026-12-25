@@ -986,7 +986,7 @@ namespace SabberStoneCore.CardSets
 			}));
 
 			// ---------------------------------------- SPELL - PALADIN
-			// [LOOT_093] Call to Arms - COST:5
+			// [LOOT_093] Call to Arms - COST:4
 			// - Set: lootapalooza, Rarity: epic
 			// --------------------------------------------------------
 			// Text: [x]<b>Recruit</b> 3 minions that

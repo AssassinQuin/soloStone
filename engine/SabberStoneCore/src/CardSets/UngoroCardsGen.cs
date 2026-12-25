@@ -1025,7 +1025,7 @@ namespace SabberStoneCore.CardSets
 			}));
 
 			// ---------------------------------------- SPELL - PALADIN
-			// [UNG_961] Adaptation - COST:1
+			// [UNG_961] Adaptation - COST:0
 			// - Set: ungoro, Rarity: common
 			// --------------------------------------------------------
 			// Text: <b>Adapt</b> a friendly minion.

@@ -755,7 +755,7 @@ namespace SabberStoneCore.CardSets
 		private static void Priest(IDictionary<string, CardDef> cards)
 		{
 			// ---------------------------------------- MINION - PRIEST
-			// [GVG_009] Shadowbomber - COST:1 [ATK:2/HP:1]
+			// [GVG_009] Shadowbomber - COST:1 [ATK:3/HP:1]
 			// - Set: gvg, Rarity: epic
 			// --------------------------------------------------------
 			// Text: <b>Battlecry:</b> Deal 3 damage to each hero.

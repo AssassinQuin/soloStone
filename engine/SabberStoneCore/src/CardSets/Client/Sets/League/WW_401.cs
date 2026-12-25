@@ -9,7 +9,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 枪手库尔特鲁斯（WW_401，dbf 98652）：5 费 4/4。「战吼：如果你的套牌里没有相同的牌，
+    /// 枪手库尔特鲁斯（WW_401，dbf 98652）：6 费 4/5。「战吼：如果你的套牌里没有相同的牌，
     /// 则对敌方手牌中的随从开六枪，每枪造成2点伤害。」
     /// 高地条件照深岩矿工布莱恩的写法：看开局那副牌表（Controller.DeckCards）有没有两张同身份的牌。
     /// 满足时开六枪：每枪随机命中敌方手牌里的一张随从（手牌里的随从是 Minion 实体，可以带伤下场）。
