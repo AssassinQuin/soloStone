@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""自主模式滚动任务面板（负责人 2026-12-26 定）：状态在 private/train-run/loop/panel.json，
+"""自主模式滚动任务面板：状态在 private/train-run/loop/panel.json，
 本脚本是唯一读写口。子命令：show 渲染当前窗口（活动格 + 待办凑满 5 格，done 滚出）；
 push 加任务；set 改状态；del 删任务；init 落空面板。每轮报告开头跑 show，
 状态变化必须走 set——不手写面板（机器可读状态源，不靠模型自觉）。
@@ -13,14 +13,14 @@ import sys
 PANEL = os.path.join("private", "train-run", "loop", "panel.json")
 ICON = {"running": "⏳ 跑", "pending": "⇢ 待", "done": "✅ 绿", "red": "⛔ 红", "wait": "⏸ 等通知"}
 STATUSES = ("pending", "running", "done", "red", "wait")
-# check 的拦停线（负责人 2026-12-26「任务异常不连坐机器」）：80% 是发车线（gate.sh admit 管），
+# check 的拦停线：80% 是发车线（gate.sh admit 管），
 # 这里是更硬的兜底线——超线即拦停模型收口，把异常顶到眼前。
 MEM_STOP = 92          # 内存 used %
 DISK_STOP = 90         # 磁盘 used %
 DISK_FREE_MIN = 20 * 2**30   # 磁盘绝对余量 20GB
 STRAY_CONTAINERS = 3   # 非 resident/logs 的容器堆积上限
-MIN_WINDOW = 5         # 面板欠账线（负责人 2026-12-26「每次都 5 个循环起来」）：活动+待办不足即拦停补格
-STALE_MIN = 60         # 状态陈旧线（负责人 2026-12-26「模型没按流程来」）：running/wait/red 超时未喂状态即拦停重核
+MIN_WINDOW = 5         # 面板欠账线：活动+待办不足即拦停补格
+STALE_MIN = 60         # 状态陈旧线：running/wait/red 超时未喂状态即拦停重核
 
 
 def machine_state(brief):
@@ -130,7 +130,7 @@ def queue_state(data):
 
 def stale_state(data):
     """状态陈旧巡检：running/wait/red 超过 STALE_MIN 分钟没 set 过 = 面板与现实脱钩，拦停重核。
-    完成与等待都要喂回状态与结果——不靠模型自觉（负责人 2026-12-26「现在模型没有按照这个流程来」）。"""
+    完成与等待都要喂回状态与结果——不靠模型自觉。"""
     now = datetime.datetime.now(datetime.timezone.utc)
     out = []
     for t in data["tasks"]:
