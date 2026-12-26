@@ -1460,6 +1460,19 @@ result). The store is local only.
   *Rule:* 注释/格式清扫只在没有任何进程执行该脚本时做；发车前清，发车后不动；「顺手优化」推迟到链收口。
   *Check:* 链 exit 码与最后业务行（gate done rc=0）不一致时，先对脚本 mtime 与链启动时间——mtime 更新即在跑中被动过。
 
+- **诊断批与标准 gate 共用 quick-<n>.tsv 文件名——不隔离会整批假完成**（2026-12-26 修线轮 2 实测）：诊断
+  跑（`--seed-offset 10000`）复用标准 gate 的 TSV 路径，旧判定数据在位时 skip 逻辑全跳、「发车 0 份」照常
+  rc=0「完成」——零诊断数据。停掉的 gate 批还会留半截 TSV 毒化下次续跑（对阵校验能报警「旧文件？删掉重
+  跑」却仍 exit 0）。*Rule:* 诊断跑用 gate.sh `--tag <标签>` 隔离文件名（diag_r2.sh 样板，归档舞已废）；
+  gate.sh 汇总段校验报警经 pipefail+`|| exit 1` 出非零（2026-12-26 修，tee 掩码与后续「完成」echo 双重
+  洗白都已封）。*Check:* 诊断日志见「skip 0:@…（已有 20/20 行）」
+  = 这批没跑，数据是旧的。
+
+- **agent 改源与诊断批并行时，诊断必须钉死二进制**（sim_fresh_check 的 `PIN=1`）：新鲜度闸看见源哈希
+  不匹配会中途 `--no-incremental` 重建，同一诊断批前半跑旧码后半跑新码——测量口径整个废掉。
+  *Rule:* 诊断会话 export `SOLOSTONE_FRESH_PIN=1`（gate.sh 已穿透进 exec），整批一个二进制；批完再走
+  正常闸。*Check:* 诊断日志出现「强制重建」行 = 批内口径已混，重跑。
+
 ## Workflow scripts on this host
 
 - **`${VAR#/src}` 剥容器前缀会留下前导斜杠，落成宿主绝对路径**（2026-12-25 实测）：`/src/private/...`
