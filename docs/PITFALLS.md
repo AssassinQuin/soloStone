@@ -383,6 +383,13 @@ these kinds.
   hand then draws it, and a "deck contains only X" assertion sees an empty deck. And `Player1StartingHand` is dealt
   ON TOP of the normal opening, not instead of it. *Rule:* `Append` for deck-bottom, and pin a hand only after
   clearing it; re-derive every fixture that assumes a deck order.
+- **A pending decision must be answered through `Runner.Act`, not `game.Process`** (2026-12-26, three line proofs):
+  while a suspended effect holds a decision open (new-style `DiscoverThenContinueTask`/`SelectEntityThenContinueTask`/
+  `SuspendableTask` — hero-power picks, gaze naming, orb keep/bury), `Game.Process` rejects every non-Concede task
+  (`Model/Game.cs`), so the fixture's answer silently becomes a rejection and the next assertion reads a stale board.
+  Old-style Choices still go through Process — the two look identical from the fixture side. *Rule:* in proofs, answer
+  every task the same way the runner does (`Runner.Act` → `TryAnswer`); when a red says "the ability pick resolves",
+  suspect this before suspecting the policy.
 - **A dealt starting hand is longer than the list you pass.** `GameConfig.Player1StartingHand` seeds the hand, the
   game still deals its opening and turn-1 draws from the deck on top (batch 08, 2026-12-11). A proof that asserts hand
   contents after a plain `NewGame(hand1: ...)` sees those extra cards and a "random pick from hand" is not pinned to the
@@ -1441,6 +1448,10 @@ result). The store is local only.
   256-sims 标定链实测（WAVE=2 两任务同时重编引擎）。
   *Rule:* lib.sh 的 `warm_build` 已插进四个发车脚本（起完常驻、发第一波之前）；新建发车脚本照抄。
   *Check:* 波任务日志里出现「build-gate: … 重编」且同波 >1 任务 = 没暖场。
+
+- **不许编辑运行中的 bash 脚本——包括「无害的」注释清扫**：bash 按字节偏移惰性读脚本，在跑时编辑（哪怕只删几个字符）让后续读错位。2026-12-26 深夜 gate 链跑到一半清注释日期戳，五个 gate 业务全部照常出数，最后一句 echo 上炸 `unexpected EOF while looking for matching '"'` exit 2——实质零损伤纯属错位落点运气。
+  *Rule:* 注释/格式清扫只在没有任何进程执行该脚本时做；发车前清，发车后不动；「顺手优化」推迟到链收口。
+  *Check:* 链 exit 码与最后业务行（gate done rc=0）不一致时，先对脚本 mtime 与链启动时间——mtime 更新即在跑中被动过。
 
 ## Workflow scripts on this host
 

@@ -40,13 +40,17 @@ public static class Policies
         "line-boarlock" => new BoarlockLinePolicy(new GreedyPolicy(seed)),
         "line-boarlock-v2" => new BoarlockLinePolicyV2(new GreedyPolicy(seed)),
         "line-miracle-druid" => new MiracleDruidLinePolicy(new GreedyPolicy(seed)),
+        "line-illusionist-rogue" => new IllusionistRogueLinePolicy(new GreedyPolicy(seed)),
+        "line-cthun-priest" => new CThunPriestLinePolicy(new GreedyPolicy(seed)),
+        "line-miracle-rogue" => new MiracleRogueLinePolicy(new GreedyPolicy(seed)),
+        "line-seedlock" => new SeedlockLinePolicy(new GreedyPolicy(seed)),
         "neural" => new NeuralPolicy(Model(kind, settings), seed, settings?.Temperature ?? 0),
         "mcts" => new MctsPolicy(new OnnxEvaluator(Model(kind, settings)), seed,
             settings?.MctsSimulations > 0 ? settings.MctsSimulations : 64)
         {
             WaveSize = settings?.MctsWave > 0 ? settings.MctsWave : 32,
         },
-        _ => throw new ArgumentException("unknown policy '" + kind + "'; use greedy, random, line-boarlock, line-boarlock-v2, line-miracle-druid, neural or mcts", nameof(kind))
+        _ => throw new ArgumentException("unknown policy '" + kind + "'; use greedy, random, line-boarlock, line-boarlock-v2, line-miracle-druid, line-illusionist-rogue, line-cthun-priest, line-miracle-rogue, line-seedlock, neural or mcts", nameof(kind))
     };
 
     /// <summary>neural 和 mcts 都吃模型文件：没给（--model）就在建策略的地方抛，别等到评估器装载才报。</summary>
