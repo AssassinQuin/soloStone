@@ -20,6 +20,7 @@ DISK_STOP = 90         # 磁盘 used %
 DISK_FREE_MIN = 20 * 2**30   # 磁盘绝对余量 20GB
 STRAY_CONTAINERS = 3   # 非 resident/logs 的容器堆积上限
 MIN_WINDOW = 5         # 面板欠账线（负责人 2026-12-26「每次都 5 个循环起来」）：活动+待办不足即拦停补格
+STALE_MIN = 60         # 状态陈旧线（负责人 2026-12-26「模型没按流程来」）：running/wait/red 超时未喂状态即拦停重核
 
 
 def machine_state(brief):
@@ -127,6 +128,26 @@ def queue_state(data):
     return []
 
 
+def stale_state(data):
+    """状态陈旧巡检：running/wait/red 超过 STALE_MIN 分钟没 set 过 = 面板与现实脱钩，拦停重核。
+    完成与等待都要喂回状态与结果——不靠模型自觉（负责人 2026-12-26「现在模型没有按照这个流程来」）。"""
+    now = datetime.datetime.now(datetime.timezone.utc)
+    out = []
+    for t in data["tasks"]:
+        if t["status"] not in ("running", "wait", "red"):
+            continue
+        stamp = t.get("updated") or t.get("pushed")
+        if not stamp:
+            continue
+        try:
+            age = now - datetime.datetime.fromisoformat(stamp)
+        except ValueError:
+            continue
+        if age.total_seconds() > STALE_MIN * 60:
+            out.append(f"面板陈旧：{t['id']}（{t['status']}）已 {int(age.total_seconds() // 60)} 分钟没喂状态——收口前先 set 真实状态与最新读数")
+    return out
+
+
 def main():
     # Windows 宿主 stdout 默认 GBK（PS5.1 老坑），状态图标必须 UTF-8
     for stream in (sys.stdout, sys.stderr):
@@ -159,8 +180,9 @@ def main():
     if args.cmd == "check":
         warns, _ = machine_state(brief=True)
         qs = queue_state(data)
-        # 面板欠账（活格<5）同样拦停：强制从路线图补格，防止窗口缩水成 3 格没人管
-        hard = warns + [w for w in qs if "欠账" in w]
+        ss = stale_state(data)
+        # 面板欠账（活格<5）与状态陈旧（超时没喂）同样拦停：强制从路线图补格、强制喂状态，不靠自觉
+        hard = warns + [w for w in qs if "欠账" in w] + ss
         for w in hard:
             print(f"巡检拦停：{w}", file=sys.stderr)
         for w in qs:
@@ -188,6 +210,8 @@ def main():
                               "pushed": datetime.datetime.now(datetime.timezone.utc).isoformat()})
     elif args.cmd == "set":
         t = find(data, args.id)
+        if args.status == "done" and not (args.note or t.get("note")):
+            raise SystemExit("set done 必须带 --note 结果（数字/判定线）——完成必须喂结果，空格不放行")
         t["status"] = args.status
         if args.note is not None:
             t["note"] = args.note
