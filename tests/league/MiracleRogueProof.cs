@@ -12,7 +12,10 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // （通用必留 8 张 + 快攻额外留掠夺者/经理）；大回合按真实对局钉——币喂 → 掠夺者清场连招 → 巨怪减费落地抽 2 →
 // 暗影步回手再抽（回手后 −2 费重算）→ 巨人随施法数掉价 → 一件不留随当回合抽牌数掉价 → 掠夺者二连；对快攻
 // 掠夺者垫段清场、致聋术沉默、鬼魅收 1 血；计划层（行动重心=逐对手时钟表 × 统一评估）：组合技一路按威胁度开
-// 清场门、牌库过停抽线转终结倾泻（巨人按放宽线落地）、压制窗口里 8+ 场攻全打脸、无减费进度的大件按住不砸；
+// 清场门、牌库过停抽线转终结倾泻（巨人按放宽线落地）、压制窗口里 8+ 场攻全打脸、到达量不足提前转压场逼解
+// （不等停抽线）、常驻威胁下场面差占优放行压制、无减费进度的大件按住不砸；断供线后引擎未上线转最小终结
+// 倾泻（挖牌停手、指脸零伤留给斩杀线）；清杂纪律：解件不点攻击下限之下的杂毛（真威胁在场留牌、纯铺场
+// 例外照点）、威胁门按总攻或单怪大件过线；
 // 贪心的护栏（大件/暗影步/伺机待发/殒命暗影/币/武器/交易/自伤）逐条钉。
 // 引擎口径差异（与 guide 文本不一致处，均以引擎为准）：
 // ① 奥术巨人 KAR_711 的减费按「自己」施放的法术数（KaraCardsGen 的 AdaptiveCostEffect 读
@@ -87,8 +90,12 @@ internal static class MiracleRogueProof
             + $" decisions, the Goliath landed in {goliaths} games, the Shadowstep bounced {bounces} times and the Plunderer"
             + $" cleared {plunders} times, and the plan layer shifts the weights by the opponent clock table (the combo-class"
             + $" threat opens the defend gate, the deck under the hold flips to the finish dump and lands the giant at its"
-            + $" relaxed price, a giant short of the strict gate stays held while the dig advances the discount, and the"
-            + $" eight-attack board goes face in the pressure window)");
+            + $" relaxed price, a giant short of the strict gate stays held while the dig advances the discount, the"
+            + $" eight-attack board goes face in the pressure window, the race income short of the foe's effective health"
+            + $" flips to pressure before the deck reaches the hold, a dominant board lead goes face even under a"
+            + $" persistent threat, the removal floor keeps the clear off the sub-floor tokens while a real threat"
+            + $" stands and returns it over a pure flood, a lone six-attack piece opens the defend gate on its own,"
+            + $" and a cut engine flips the seat to the finish dump that holds the dig and the face chip)");
     }
 
     // 奇迹贼（一号玩家）对牧师（二号玩家）的固定局：不洗牌、跳过换牌，职业定死（防守分支认对手职业）。
@@ -323,11 +330,40 @@ internal static class MiracleRogueProof
         PlayerTask silence = Move(game, me, line, stats, MiracleRogueLinePolicy.PhaseDefend, "the silence");
         Check(silence.Source?.Card.Id == Deafen && silence.Target == ogre,
             "the Deafen silences the biggest attacker (got " + silence.Source?.Card.Id + " on " + silence.Target?.Card?.Id + ")");
+
+        // 清杂纪律（重开一局到第 3 回合，控制已用牌数）：6 攻 ogre 挂着时解件不点 1/1 杂毛——掠夺者按攻击
+        // 下限留牌（差一段时连垫币凑段也不做，那段救不来下限之下的目标）；ogre 离场后全场只剩杂毛，纯铺场的
+        // 清场例外放行，掠夺者照点（快攻一路的活命清场不受下限影响）。
+        game = Runner.NewGame(new GameSpec(rogue, aggro, 11, 1));
+        me = game.Player1;
+        foe = game.Player2;
+        AdvanceToTurn(game, 3);
+        Minion big = LeagueCardsProof.Summon(foe, MechanicProof.Ogre);
+        LeagueCardsProof.Summon(foe, MechanicProof.Wisp);
+        LeagueCardsProof.SetHand(game, me, FakeCoin, Plunderer);
+        MechanicProof.Mana(me, 6);
+        for (int guard = 0; guard < 3 && MechanicProof.Hand(me).Contains(Plunderer); guard++)
+        {
+            PlayerTask floor = Move(game, me, line, stats, 0, "the removal floor");
+            Check(floor.Source?.Card?.Id != Plunderer, "the removal floor keeps the Plunderer off the 1/1 while the ogre stands (got "
+                + floor.Source?.Card?.Id + ")");
+        }
+        Check(MechanicProof.Hand(me).Contains(Plunderer), "the Plunderer stayed held over a killable wisp with a real threat up");
+        big.Destroy();
+        game.DeathProcessingAndAuraUpdate();
+        LeagueCardsProof.Summon(foe, MechanicProof.Wisp);
+        Check(foe.BoardZone.Count > 0 && foe.BoardZone.All(minion => minion.AttackDamage < MiracleRogueLinePolicy.RemovalMinAttack),
+            "the fixture now holds a pure flood under the removal floor");
+        int clearsBefore = stats[6];
+        for (int guard = 0; guard < 6 && stats[6] == clearsBefore; guard++)
+            Move(game, me, line, stats, 0, "the flood clear");
+        Check(stats[6] > clearsBefore, "the pure-flood exception returns the clear once every real threat is gone");
     }
 
     // 断言 4（计划层重心，逐对手时钟表 × 统一评估）：无威胁的组合技一路停在抽滤（Race），巨人没减费进度时按住
     // 不砸、抽牌推进减费；对面威胁过线 → BoardControl，清场门对组合技一路也开（致聋术在抽滤之前沉默）；
-    // 牌库过停抽线 → Finish（巨人按放宽线落地，不再等 ≤3 严门）。
+    // 到达量不足 → 提前转 Pressure（牌库还在停抽线之上、巨人按放宽线落地压场逼解）；常驻威胁下场面差占优
+    // → 压制可达全打脸，场面差不够 → 清场重心照旧；牌库过停抽线 → Finish（巨人按放宽线落地，不再等 ≤3 严门）。
     private static void ThePlanLayerShiftsTheWeights()
     {
         // ① Race 默认：安静盘面 + 手里巨人 12 费、行骗 2 费预算——抽滤先行，巨人按住。
@@ -381,6 +417,87 @@ internal static class MiracleRogueProof
         Check(giant.Source?.Card.Id == Giant, "the finish focus lands the giant at its relaxed price (got "
             + giant.Source?.Card?.Id + ")");
         Check(me.BoardZone.Any(minion => minion.Card.Id == Giant), "the giant is on the board past the strict gate");
+
+        // ④ 到达量钟：窗口开着而竞速收入（空刀、两鬼魅、空场 = 2 伤）到不了对面有效血 30 → 提前转压制，
+        //   此时牌库还在停抽线之上；巨人按放宽线落地（6 费 > 严门 3）压场逼解。
+        game = NewFixture();
+        me = game.Player1;
+        line = new MiracleRogueLinePolicy(new GreedyPolicy(47));
+        AdvanceToTurn(game, 8);
+        LeagueCardsProof.SetHand(game, me, Ghostly, Ghostly, Giant);
+        me.NumSpellsPlayedThisGame = 6;
+        game.DeathProcessingAndAuraUpdate();
+        int pressureGiantCost = MechanicProof.InHand(me, Giant)?.Cost ?? -1;
+        Check(line.EvaluatePlan(me, MiracleRogueLinePolicy.OppKind.Combo) == MiracleRogueLinePolicy.PlanFocus.Pressure,
+            "the race income short of the foe's effective health flips the open window to pressure");
+        Check(me.DeckZone.Count > MiracleRogueLinePolicy.PlanDeckHold,
+            "the arrival flip fires before the deck reaches the hold (" + me.DeckZone.Count + " left)");
+        Check(pressureGiantCost > MiracleRogueLinePolicy.GiantMaxCost && pressureGiantCost <= MiracleRogueLinePolicy.RelaxMaxCost,
+            "the fixture prices the pressure giant past the strict gate and inside the relaxed one (cost "
+            + pressureGiantCost + ")");
+        MechanicProof.Mana(me, 10);
+        PlayerTask pressureGiant = Move(game, me, line, stats, MiracleRogueLinePolicy.PhaseCombo, "the pressure giant");
+        Check(pressureGiant.Source?.Card.Id == Giant, "the pressure focus lands the giant at its relaxed price (got "
+            + pressureGiant.Source?.Card?.Id + ")");
+        Check(me.BoardZone.Any(minion => minion.Card.Id == Giant), "the giant is on the board as the pressure body");
+
+        // ⑤ 常驻威胁下压制可达：两只 6 攻 Ogre（威胁 12）挂着、我方双巨人 16 场攻——窗口开着、场面差占优 →
+        //   压制放行、全打脸；第三只 Ogre 把场面差翻负 → 清场重心照旧（防御先于压制）。
+        game = NewFixture();
+        me = game.Player1;
+        foe = game.Player2;
+        line = new MiracleRogueLinePolicy(new GreedyPolicy(49));
+        AdvanceToTurn(game, 7);
+        LeagueCardsProof.Summon(me, Giant);
+        LeagueCardsProof.Summon(me, Giant);
+        AdvanceToTurn(game, 8);
+        LeagueCardsProof.Summon(foe, MechanicProof.Ogre);
+        LeagueCardsProof.Summon(foe, MechanicProof.Ogre);
+        Check(line.EvaluatePlan(me, MiracleRogueLinePolicy.OppKind.Combo) == MiracleRogueLinePolicy.PlanFocus.Pressure,
+            "pressure is reachable under a persistent threat once the board lead is dominant");
+        PlayerTask leadFace = Move(game, me, line, stats, MiracleRogueLinePolicy.PhasePressure, "the lead face");
+        Check(leadFace.PlayerTaskType == PlayerTaskType.MINION_ATTACK && leadFace.Target == foe.Hero,
+            "the dominant board goes face under the persistent threat (got " + leadFace.PlayerTaskType
+            + " on " + leadFace.Target?.Card?.Id + ")");
+        LeagueCardsProof.Summon(foe, MechanicProof.Ogre);
+        Check(line.EvaluatePlan(me, MiracleRogueLinePolicy.OppKind.Combo) == MiracleRogueLinePolicy.PlanFocus.BoardControl,
+            "a board lead under the difference line keeps the defend focus under the persistent threat");
+
+        // ⑥ 断供降级：过断供线（第 13 回合）而巨怪引擎不在手也不在场上（牌库还在停抽线之上）→ 终结倾泻——
+        //    挖牌停手（行骗不落）、直伤不零敲（鬼魅的指脸留给斩杀线一起交）；线前一刻到达量钟照走，引擎
+        //    在手不判断供（巨怪还可能落地，组合路径没断）。
+        game = NewFixture();
+        me = game.Player1;
+        line = new MiracleRogueLinePolicy(new GreedyPolicy(51));
+        AdvanceToTurn(game, 12);
+        LeagueCardsProof.SetHand(game, me, Ghostly, Swindle);
+        MechanicProof.Mana(me, 10);
+        Check(me.DeckZone.Count > MiracleRogueLinePolicy.PlanDeckHold, "the cut fixture keeps its deck above the hold");
+        Check(line.EvaluatePlan(me, MiracleRogueLinePolicy.OppKind.Combo) == MiracleRogueLinePolicy.PlanFocus.Pressure,
+            "the turn before the supply line still runs the arrival clock (pressure, not the finish dump)");
+        AdvanceToTurn(game, 13);
+        Check(line.EvaluatePlan(me, MiracleRogueLinePolicy.OppKind.Combo) == MiracleRogueLinePolicy.PlanFocus.Finish,
+            "past the supply line with the engine gone the seat flips to the finish dump (deck still above the hold)");
+        PlayerTask cut = Move(game, me, line, stats, 0, "the cut hold");
+        Check(cut.Source?.Card?.Id != Swindle && cut.Source?.Card?.Id != Ghostly,
+            "the cut holds the dig and the face chip (got " + cut.Source?.Card?.Id + ")");
+        Check(MechanicProof.Hand(me).Contains(Swindle) && MechanicProof.Hand(me).Contains(Ghostly),
+            "the Swindle draw and the Ghostly strike stayed held at the cut");
+        LeagueCardsProof.SetHand(game, me, Goliath, Swindle);
+        Check(line.EvaluatePlan(me, MiracleRogueLinePolicy.OppKind.Combo) != MiracleRogueLinePolicy.PlanFocus.Finish,
+            "the engine still in hand keeps the seat off the cut");
+
+        // ⑦ 威胁门单怪兜底：一只 6 攻大件独自站场就过清场门（不论总数——总攻门对大件漏网的补口）。
+        game = NewFixture();
+        me = game.Player1;
+        foe = game.Player2;
+        line = new MiracleRogueLinePolicy(new GreedyPolicy(53));
+        AdvanceToTurn(game, 6);
+        LeagueCardsProof.Summon(foe, MechanicProof.Ogre);
+        Check(MiracleRogueLinePolicy.BigThreatOnBoard(me),
+            "a lone six-attack piece clears the single-minion floor of the defend gate");
+        Check(line.EvaluatePlan(me, MiracleRogueLinePolicy.OppKind.Combo) == MiracleRogueLinePolicy.PlanFocus.BoardControl,
+            "the lone big threat opens the defend gate on its own");
     }
 
     // 断言 4（贪心护栏，防归因三死法）：武器按 Setup 的换装闸走（弯刀先装、单张弯刀不交易、矿锄换装、武器在场时
@@ -426,6 +543,16 @@ internal static class MiracleRogueProof
         Check(hit.Source?.Card.Id == Ghostly
             && (hit.Target == foe.Hero || hit.Target is Minion victim && victim.Controller != me),
             "the Ghostly Strike never points at our own side (got " + hit.Target?.Card?.Id + ")");
+
+        // 清杂纪律（致聋术的贪心漏口）：真威胁（3 攻 raptor）在场时致聋术不点下限之下的杂毛——防守门自己
+        // 只开 ≥4 攻的威胁，这条堵的是门没开时贪心的目标选择。
+        LeagueCardsProof.Summon(foe, MechanicProof.Raptor);
+        LeagueCardsProof.SetHand(game, me, Deafen);
+        MechanicProof.Mana(me, 10);
+        PlayerTask mute = Move(game, me, line, stats, 0, "the deafen floor");
+        Check(!(mute.Source?.Card?.Id == Deafen && mute.Target is Minion trash && trash.Card.Id == MechanicProof.Wisp),
+            "the Deafen never lands on a sub-floor token while a real threat stands (got "
+            + mute.Source?.Card?.Id + " on " + mute.Target?.Card?.Id + ")");
 
         // ③ 手里的组合件全被扣住（2 费预算）：巨怪（8 费且垫料不在——没得垫的例外只在付得起时放行）、
         //    巨人（12 费）、一件不留（8 费）、暗影步（场上没有巨怪）、伺机待发、殒命暗影、币（没有连击牌可喂）
