@@ -19,8 +19,14 @@ namespace LeagueSim;
 /// 的 ReduceCost(2)，Expert1CardsGen 注释里的「(3) less」是死注释）；尤格的额外回合是自主回合
 /// （AutonomousTurnRules 由引擎替打，线不规划它，也指望不上它精准斩杀——指导决策点 2）。
 /// <para>线是看局面判断下一步的：网络走岔一步之后的局面，老师照样标得出答案。</para>
+/// <para>计划层（每个决定先评重心再进分支）：三条胜利路径各有 key 牌清单和时钟——搬运线（蹒跚者→幻术师→
+/// 暗影步收 1/1 尤格→8 费真身，死线 T5 裸幻术师/T7 完整线）、节奏线（联络人+连击链，T4-6）、斩杀池线
+/// （死亡之影洗阴影+疯狂的 10×n，T10+）。重心三档：BoardControl（对铺场快攻：活命第一，守场件阈值放宽、
+/// 线接管攻击清威胁，尤格机提前落当保底）、Race（快攻但威胁可清：防守照旧、组合照钟走）、Combo（慢速对手：
+/// 攒完全体竞速、疯狂点脸压血线、资源留给尤格机）。发现/探底的想要度按当前路径缺的 key 加权——抽牌优先级
+/// 指向缺失 key，不无条件抽。</para>
 /// <para>阶段（写进样本的 phase，训练按它加权、分阶段报吻合率）：
-/// 1 换牌，2 普通出牌（交给贪心），3 抽滤（行骗/挖掘宝藏/垂钓时光/异教地图和它们的发现、探底、交易挑选），
+/// 1 换牌，2 普通出牌（交给贪心；场面压制重心下攻击由线接管清威胁），3 抽滤（行骗/挖掘宝藏/垂钓时光/异教地图和它们的发现、探底、交易挑选），
 /// 4 快攻防守（掠夺者垫段清场、致聋术沉默大怪、鬼魅攻击收 1 血），5 搬运组合（蹒跚者→幻术师连拍、暗影步回收
 /// 1/1 尤格、8 费真身落地、死亡之影对尤格洗阴影），6 尤格技能机（激活与四技能的挑选、疯狂的指名），
 /// 7 站场（联络人先落、眼线变废、掠夺者/刀），8 斩杀倾泻（手里和场上的脸伤够斩就全下）。</para>
@@ -54,7 +60,27 @@ public sealed class IllusionistRogueLinePolicy : IJudging
     /// <summary>抽滤停手线：牌库剩这么多张不再抽（疲劳暴毙）、手牌到上限不再抽（溢出烧牌）。</summary>
     public const int FatigueHold = 2, HandCap = 10;
 
+    // 计划层的铺场识别（gate 对手是原型级，职业字段分不出暗影牧和 XL 牧）：前几个自己回合里对面铺出这么多只、
+    // 这么多攻、而我的脸已掉这么多血，就按快攻一路打。盯住就不回头（PlanLane）。
+    private const int PlanFloodTurn = 6, PlanFloodMinions = 2, PlanFloodAttack = 4, PlanFloodFace = 4;
+    // 场面压制的门槛（快攻一路）：对面场面威胁（随从攻+武器攻）到这么多，或我的有效血掉到这么多，重心转
+    // BoardControl——守场件阈值放宽、线接管攻击清威胁、尤格机提前落当保底。
+    private const int PlanDyingThreat = 6, PlanDyingHealth = 18;
+    // BoardControl 重心下尤格的裸打死线提前到 T7：机子早一回合落地，洪场就早一回合被按住。
+    private const int PlanYoggSaveTurn = 7;
+    // 场面压制下致聋术的沉默线从 4 攻放宽到 3 攻（洪场的 3 攻中怪每轮都在咬脸）。
+    private const int PlanDeafenAtk = 3;
+    // 慢速一路的抽滤停手线：牌库留这么多张（阴影和领域燃料压在库里，见底=自己拆了复制线）；快攻一路维持 FatigueHold。
+    private const int PlanSlowFatigueHold = 8;
+    // 竞速压血线（Combo 重心）的疯狂点脸条件：对面场面总攻到这么多以下、有效血压到这么多以下——威胁可扛时
+    // 10 伤点脸是每回合的固定竞速收入，把慢速对手压进斩杀线（恩佐斯贼/慢法的输局常差这一两段）。
+    private const int PlanMadnessRaceAttack = 3, PlanMadnessRaceFace = 20;
+    // 发现/探底的缺失 key 加权：搬运线 key 缺一件上提/已到手压下（重复件发现出来是废牌）；死亡之影与守场件提一半。
+    private const int PlanKeyMissing = 12, PlanKeyHave = -20, PlanKeyMissingHalf = 6, PlanKeyHaveHalf = -10;
+
     private readonly IPolicy _fallback;
+    private Game _planGame;
+    private bool _planAggroSeen;
     public string Name => "line-illusionist-rogue";
 
     public IllusionistRogueLinePolicy(IPolicy fallback) => _fallback = fallback;
@@ -70,21 +96,25 @@ public sealed class IllusionistRogueLinePolicy : IJudging
     {
         if (me.Choice?.ChoiceType == ChoiceType.MULLIGAN)
             return (KeepCards(me, legal), PhaseMulligan);
+        // 计划层先于一切分支：这局对手是哪一路、这一手按什么重心打。
+        OppKind opp = PlanLane(game, me);
+        PlanFocus focus = EvaluatePlan(me, opp);
         PlayerTask task = OldGod(game, me, legal);
         if (task != null) return (task, PhaseLoop);
         if (legal.Count != 0 && legal.All(option => option is ChooseTask))
-            return PickTask(game, me, legal);
-        OppKind opp = OpponentKind(me);
+            return PickTask(game, me, legal, focus);
         task = Finish(me, legal);
         if (task != null) return (task, PhaseFinish);
-        task = Defend(me, opp, legal);
+        task = Defend(me, opp, focus, legal);
         if (task != null) return (task, PhaseDefend);
         task = Setup(me, legal);
         if (task != null) return (task, PhaseSetup);
-        task = Carry(me, opp, legal);
+        task = Carry(me, opp, focus, legal);
         if (task != null) return (task, PhaseCarry);
-        task = Dig(me, legal);
+        task = Dig(me, opp, legal);
         if (task != null) return (task, PhaseDig);
+        task = PlanAttack(me, focus, legal);
+        if (task != null) return (task, PhaseOrdinary);
         return (Fallback(me, legal), PhaseOrdinary);
     }
 
@@ -110,15 +140,63 @@ public sealed class IllusionistRogueLinePolicy : IJudging
         if (AutonomousTurnRules.HasUsed(me)) stats[7] = 1;
     }
 
-    // ---- 对手分类与换牌 ----
+    // ---- 计划层：对手路与重心 ----
 
-    /// <summary>对局按对手职业分两路（指导 §3/§7 的胜率分档）：萨/猎/法/德是快攻铺场一路（清场撑组合），
-    /// 牧/术/贼内战/死骑是组合技控场一路（竞速抢尤格）；战士/恶魔猎手/骑士没进指导的对局表，按狂野里这三个
-    /// 职业的常见形态（海盗战、快攻骑、瞎）归到快攻一路。</summary>
-    internal static OppKind OpponentKind(Controller me) => ClassToKind(me.Opponent.HeroClass);
+    /// <summary>对局按对手分两路：快攻铺场一路（清场撑组合）与慢速组合一路（竞速抢尤格）。局内用的先验是
+    /// <see cref="PlayKind"/>（按对局形态修正职业二值）加开局铺场识别；换牌留牌表（Keeps）另走
+    /// <see cref="ClassToKind"/> 的职业快攻先验——留牌管起手，这里的分类管打路。</summary>
+    internal static OppKind OpponentKind(Controller me)
+    {
+        OppKind kind = PlayKind(me.Opponent.HeroClass);
+        if (kind == OppKind.Combo && IsFlood(me)) return OppKind.Aggro;
+        return kind;
+    }
 
     internal enum OppKind { Aggro, Combo }
 
+    internal enum PlanFocus { BoardControl, Race, Combo }
+
+    /// <summary>这一手按什么重心打（计划层统一评估，只用局面状态，不引墙钟/随机——对局日志字节可复现）：
+    /// 慢速一路竞速攒体；快攻一路按威胁与血线分场面压制与照表竞速。</summary>
+    internal static PlanFocus EvaluatePlan(Controller me, OppKind opp)
+    {
+        if (opp != OppKind.Aggro) return PlanFocus.Combo;
+        int threat = me.Opponent.BoardZone.Sum(minion => minion.AttackDamage) + (me.Opponent.Hero.Weapon?.AttackDamage ?? 0);
+        return threat >= PlanDyingThreat || EffectiveHealth(me) <= PlanDyingHealth ? PlanFocus.BoardControl : PlanFocus.Race;
+    }
+
+    /// <summary>这一局盯住的对手路：铺场型一旦认出就不回头——洪场快攻在中盘继续咬脸，中盘转慢线等于停防。</summary>
+    internal OppKind PlanLane(Game game, Controller me)
+    {
+        if (!ReferenceEquals(game, _planGame)) { _planGame = game; _planAggroSeen = false; }
+        if (!_planAggroSeen && IsFlood(me)) _planAggroSeen = true;
+        return _planAggroSeen ? OppKind.Aggro : OpponentKind(me);
+    }
+
+    // 局内的职业先验（guide §7 对局表按职业分档 + meta 原型形态）：法（XL 高奇术/慢法）、牧（大任务线/XL 牧）、
+    // 术、贼（恩佐斯/镜像）、死骑是慢速组合一路；狂野的萨/猎/德/战/瞎/骑开局就铺场。影牧这类洪场牧和快法由
+    // 铺场识别翻到快攻路。
+    private static OppKind PlayKind(CardClass heroClass) => heroClass switch
+    {
+        CardClass.MAGE or CardClass.PRIEST or CardClass.WARLOCK or CardClass.ROGUE or CardClass.DEATHKNIGHT => OppKind.Combo,
+        _ => OppKind.Aggro,
+    };
+
+    // 铺场识别：前几个自己回合里对面铺出 ≥2 只、合计 ≥4 攻，而我的脸已经掉了 ≥4 血——洪场快攻的指纹；
+    // 慢速对手（大任务线牧、XL 高奇术）开局不铺场、不打脸，不满足这条。
+    private static bool IsFlood(Controller me) => OwnTurn(me) <= PlanFloodTurn
+        && me.Hero.Damage >= PlanFloodFace
+        && me.Opponent.BoardZone.Count >= PlanFloodMinions
+        && me.Opponent.BoardZone.Sum(minion => minion.AttackDamage) >= PlanFloodAttack;
+
+    // 抽滤停手线按对手路分级（资源冻死归因：抽见底=自己把复制线拆了）；快攻一路维持 FatigueHold（活命局用不着深挖）。
+    internal static int PlanFatigueHold(OppKind opp) => opp == OppKind.Aggro ? FatigueHold : PlanSlowFatigueHold;
+
+    // ---- 对手分类（换牌用）与留牌表 ----
+
+    // 换牌按职业两路（指导 §3/§7 的胜率分档，留牌表按职业先验）：萨/猎/法/德是快攻铺场一路（清场撑组合），
+    // 牧/术/贼内战/死骑是组合技控场一路（竞速抢尤格）；战士/恶魔猎手/骑士没进指导的对局表，按狂野里这三个
+    // 职业的常见形态（海盗战、快攻骑、瞎）归到快攻一路。
     private static OppKind ClassToKind(CardClass heroClass) => heroClass switch
     {
         CardClass.SHAMAN or CardClass.HUNTER or CardClass.MAGE or CardClass.DRUID
@@ -236,36 +314,44 @@ public sealed class IllusionistRogueLinePolicy : IJudging
 
     // ---- 挂起选择的挑选（阶段 3/6/7 的续接） ----
 
-    // 疯狂的指名：只打对面（脸够斩先斩脸，否则点攻击最高的活随从，没有活随从打脸）；
-    // 选项里的自己人和自己的脸永远不选（疯狂的 10 伤打自己人=白送对面一段斩杀）。
-    private static (PlayerTask, int) PickTask(Game game, Controller me, IReadOnlyList<PlayerTask> legal)
+    // 疯狂的指名：只打对面（脸够斩先斩脸；Combo 重心且对面威胁可扛、血线已压低时点脸竞速；其余点攻击最高的
+    // 活随从，没有活随从打脸）；选项里的自己人和自己的脸永远不选（疯狂的 10 伤打自己人=白送对面一段斩杀）。
+    private static (PlayerTask, int) PickTask(Game game, Controller me, IReadOnlyList<PlayerTask> legal, PlanFocus focus)
     {
         List<Option> options = Options(game, legal);
         if (options.Count == 0) return (legal[0], PhaseOrdinary);
         if (options.All(option => Abilities.Contains(option.Id)))
             return (options.OrderByDescending(option => AbilityRank(me, option.Id)).First().Task, PhaseLoop);
-        // 疯狂的指名这一类「场上有英雄和随从」的目标选择才走只打对面的分支：探底/发现的候选是不在场的卡牌实体
-        // （垂钓时光给的三张都是自己人的随从卡，对面一个都没有）——没有 on-stage 门它会把 target 落到空的 face
-        // 上提名 null（vs mcts 2026-12-26 崩局种子 201009，step 4）。
+        // 疯狂的指名这一类「场上有英雄和随从」的目标选择才走只打对面的分支：候选是两边场面上的活体——探底/发现
+        // 的候选是不在场的卡牌实体（垂钓时光给的三张都是自己人的随从卡，两边场面都没有它），不设门它会把 target
+        // 落到空的 face 上提名 null（动作非法）。
         if (options.All(option => option.Entity is Hero
-            || option.Entity is Minion minion && me.BoardZone.Contains(minion)))
+            || option.Entity is Minion minion
+                && (me.BoardZone.Contains(minion) || me.Opponent.BoardZone.Contains(minion))))
         {
             Option face = options.FirstOrDefault(option => option.Entity == me.Opponent.Hero);
             if (face.Entity != null && EffectiveHealth(me.Opponent) <= MadnessDamage) return (face.Task, PhaseLoop);
+            // 竞速压血线（Combo 重心）：对面威胁可扛、血线已压低时，疯狂的 10 伤点脸是每回合的固定收入。
+            if (face.Entity != null && focus == PlanFocus.Combo
+                && me.Opponent.BoardZone.Sum(minion => minion.AttackDamage) <= PlanMadnessRaceAttack
+                && EffectiveHealth(me.Opponent) <= PlanMadnessRaceFace)
+                return (face.Task, PhaseLoop);
             Option threat = options.Where(option => option.Entity is Minion minion && minion.Controller != me)
                 .OrderByDescending(option => ((Minion)option.Entity).AttackDamage)
                 .ThenByDescending(option => ((Minion)option.Entity).Health).FirstOrDefault();
             Option target = threat.Id != null ? threat : face;
-            return (target.Task, PhaseLoop);
+            if (target.Entity != null) return (target.Task, PhaseLoop);
+            // 门内凑不出对面目标（对面英雄和对面活随从都不在选项里）不提名：到这里 target.Task 是 null，
+            // 提名出去就是非法动作——落回下面按想要度挑（选项本身全在合法清单里）。
         }
         if (Asking(game, me) == Agent)
             return (options.OrderBy(option => TransformWorst(me, option.Id)).ThenBy(option => Cost(option.Entity)).First().Task, PhaseSetup);
         return (options.OrderByDescending(option => Wanted(me, option.Id)).ThenBy(option => Cost(option.Entity)).First().Task, PhaseDig);
     }
 
-    // 现在多想要哪张（垂钓时光的探底、异教地图的发现与补选）：组合件最想要，过牌件其次；
-    // 连击开着的探底当场抽到的就是放在顶上的那张，跟不连击的次序一样。
-    private static int Wanted(Controller me, string id) => id switch
+    // 现在多想要哪张（垂钓时光的探底、异教地图的发现与补选）：组合件最想要，过牌件其次；再按计划层的缺失 key
+    // 加权重排——抽牌优先级指向当前路径缺的 key（暗影步不在基表里，缺它时靠这条把它提到废牌前面）。
+    private static int Wanted(Controller me, string id) => PlanKeyBonus(me, id) + id switch
     {
         Yogg => 100,
         Illusionist => 95,
@@ -286,6 +372,19 @@ public sealed class IllusionistRogueLinePolicy : IJudging
         Demise => 24,
         _ => Cards.FromId(id)?.Cost ?? 0,
     };
+
+    // 缺失 key 加权：搬运线 key（尤格/幻术师/蹒跚者/暗影步）缺一件大幅上提、已到手大幅下压——重复件发现出来
+    // 是废牌，把手里的件再「想要」一遍只会让发现空转；死亡之影与守场件（掠夺者/致聋术）提一半。在场上的同算已到手。
+    internal static int PlanKeyBonus(Controller me, string id)
+    {
+        bool have = InHand(me, id) != null || OnBoard(me, id) != null;
+        return id switch
+        {
+            Yogg or Illusionist or Shambler or Shadowstep => have ? PlanKeyHave : PlanKeyMissing,
+            Death or Plunderer or Deafen => have ? PlanKeyHaveHalf : PlanKeyMissingHalf,
+            _ => 0,
+        };
+    }
 
     // 眼线战吼的变形次序，数字小的先变（指导 §4：把冗余法术换成幸运币凑组合费）：重复的 0-1 费垫牌先变
     // （第 2 张伺机待发/暗影步/鬼魅/垂钓），币变币不亏，殒命暗影在有更好的法术可跟时是废件；组合件和抽滤
@@ -341,8 +440,8 @@ public sealed class IllusionistRogueLinePolicy : IJudging
 
     // 掠夺者的连击段数=本回合垫过的牌数（引擎口径：结算时它自己已计入 NumCardsPlayedThisTurn，段数是那个数减一），
     // 圣盾要多垫一段；打得死才出手，差一段就先垫伪造幸运币（币本来就是 0 费垫牌）。致聋术沉默攻最高的威胁
-    // （连击那一步圣盾先被沉默摘掉）。鬼魅攻击收 1 血（连击还抽一张）。
-    private static PlayerTask Defend(Controller me, OppKind opp, IReadOnlyList<PlayerTask> legal)
+    // （场面压制重心下 3 攻也算——洪场的 3 攻中怪每轮都在咬脸）。鬼魅攻击收 1 血（连击还抽一张）。
+    private static PlayerTask Defend(Controller me, OppKind opp, PlanFocus focus, IReadOnlyList<PlayerTask> legal)
     {
         if (opp != OppKind.Aggro) return null;
         Minion target = me.Opponent.BoardZone
@@ -359,8 +458,9 @@ public sealed class IllusionistRogueLinePolicy : IJudging
         });
         if (reachable && InHand(me, Plunderer) != null)
             return legal.FirstOrDefault(task => IsPlay(task, FakeCoin) || IsPlay(task, Coin));
-        // 致聋术：沉默攻 ≥4 的威胁（连击开着的顺手带 2 段）。
-        Minion noisy = me.Opponent.BoardZone.Where(minion => minion.AttackDamage >= 4)
+        // 致聋术：沉默攻最高的威胁；场面压制重心下 3 攻也算。
+        Minion noisy = me.Opponent.BoardZone
+            .Where(minion => minion.AttackDamage >= (focus == PlanFocus.BoardControl ? PlanDeafenAtk : 4))
             .OrderByDescending(minion => minion.AttackDamage).FirstOrDefault();
         if (noisy != null)
         {
@@ -371,6 +471,30 @@ public sealed class IllusionistRogueLinePolicy : IJudging
         Minion one = me.Opponent.BoardZone.Where(minion => minion.Health <= 1 && !minion.HasDivineShield)
             .OrderByDescending(minion => minion.AttackDamage).FirstOrDefault();
         return one == null ? null : legal.FirstOrDefault(task => IsPlay(task, Ghostly) && task.Target == one);
+    }
+
+    // ---- 场面压制的攻击接管（BoardControl 重心，阶段 2 记账） ----
+
+    // 贪心只按攻击/血算交换，不认「清了这只每轮少咬几口脸」——洪场对局里它的 2/1 撞脸比 1 换 1 的清场分高，
+    // 对面的铺场于是原样站到中盘。BoardControl 重心下线接管攻击：能杀对面随从的攻击里挑杀掉的攻最高的下手
+    // （1 换 1 也值——每清一只，对面的脸伤时钟就慢一拍）；一只都杀不动就全部打脸。尤格本体不拿去换杂毛
+    // （它是取胜引擎，攻击走打脸），只对 BoardControl 接管，Race/Combo 的攻击照旧归贪心；接管只从合法清单里挑，
+    // 凑不出就交回贪心。
+    private static PlayerTask PlanAttack(Controller me, PlanFocus focus, IReadOnlyList<PlayerTask> legal)
+    {
+        if (focus != PlanFocus.BoardControl) return null;
+        PlayerTask best = null;
+        int bestAtk = -1;
+        foreach (PlayerTask task in legal)
+        {
+            if (task.PlayerTaskType != PlayerTaskType.MINION_ATTACK) continue;
+            if (task.Target is not Minion defender || defender.Controller == me) continue;
+            if (task.Source is not Minion attacker || attacker.Card.Id == Yogg) continue;
+            if (attacker.AttackDamage < defender.Health + (defender.HasDivineShield ? 1 : 0)) continue;
+            if (defender.AttackDamage > bestAtk) { bestAtk = defender.AttackDamage; best = task; }
+        }
+        return best ?? legal.FirstOrDefault(task =>
+            (task.PlayerTaskType is PlayerTaskType.MINION_ATTACK or PlayerTaskType.HERO_ATTACK) && task.Target == me.Opponent.Hero);
     }
 
     // ---- 站场（阶段 7：联络人先落、眼线变废、掠夺者/刀） ----
@@ -397,13 +521,14 @@ public sealed class IllusionistRogueLinePolicy : IJudging
     // 次序：① 暗影步收回 1/1 尤格（回收后 8 费当回合付得起才收——收了打不出等于白送一回合场面）；
     // ② 8 费真身落地（回手清掉了 1/1 附魔，Minion.Reset，落地的是 7/5 本体，战吼给自主额外回合）；
     // ③ 弃线闸（对快攻 T6 血线 15 以下又没有掠夺者 → 组合线让位给节奏打脸，指导决策点 8——已到手的尤格
-    // 不受它管，①②在闸之前）；④ 10 费裸打（T8+ 或组合件已经不在手里）；⑤ 蹒跚者→幻术师连拍（手里除组合件——先拍的蹒跚者
+    // 不受它管，①②在闸之前）；④ 10 费裸打（T8+、组合件已经不在手里，或场面压制重心下 T7 保底死线——机子
+    // 落地才按得住洪场）；⑤ 蹒跚者→幻术师连拍（手里除组合件——先拍的蹒跚者
     // 和幻术师自己——外只剩尤格才开：亡语抽的是打出幻术师那刻的手牌随从池，蹒跚者那时已离手，多一只杂毛
     // 才是二选一赌命，指导错误 1/决策点 1；能连拍就连拍，
     // 拖一回合等于把组合整体推迟，指导错误 2）；⑥ 死亡之影对场上的尤格洗阴影（对快攻不花 4 费做长线，指导
     // 决策点 4；伺机待发只配它的 4→2，指导决策点 6）。蹒跚者的附魔不挑回合（引擎口径：挂到下一个亡语随从
     // 打出为止），但它只在连拍凑得齐时才打。
-    private PlayerTask Carry(Controller me, OppKind opp, IReadOnlyList<PlayerTask> legal)
+    private PlayerTask Carry(Controller me, OppKind opp, PlanFocus focus, IReadOnlyList<PlayerTask> legal)
     {
         // ① 暗影步收回 1/1 尤格。
         Minion small = me.BoardZone.FirstOrDefault(IsOneYogg);
@@ -419,6 +544,7 @@ public sealed class IllusionistRogueLinePolicy : IJudging
             return null;
         // ④ 10 费裸打。
         if (yogg != null && yogg.Cost <= me.RemainingMana && (OwnTurn(me) >= RawYoggFromTurn
+            || focus == PlanFocus.BoardControl && OwnTurn(me) >= PlanYoggSaveTurn
             || InHand(me, Illusionist) == null && InHand(me, Shambler) == null))
             return legal.FirstOrDefault(task => IsPlay(task, Yogg));
         // ⑤ 蹒跚者→幻术师连拍。
@@ -449,7 +575,7 @@ public sealed class IllusionistRogueLinePolicy : IJudging
     }
 
     // 手里除组合件（先拍的蹒跚者、幻术师自己）外的随从是不是恰好一只尤格：亡语的随机池是打出幻术师那一刻的
-    // 手牌随从，蹒跚者那时已经在场上；别的杂毛留在池里才是二选一赌命。
+    // 手牌随从，蹒跚者那时候已经在场上；别的杂毛留在池里才是二选一赌命。
     private static bool OnlyYoggBeyond(Controller me) =>
         me.HandZone.Any(card => card.Card.Id == Yogg)
         && me.HandZone.Where(card => card.Card.Type == CardType.MINION && card.Card.Id is not (Illusionist or Shambler))
@@ -463,9 +589,10 @@ public sealed class IllusionistRogueLinePolicy : IJudging
 
     // 行骗（单卡最强过牌）> 挖掘宝藏 > 垂钓时光（探底，连击抽 1）> 异教地图（发现找组合件）> 鬼魅攻击
     // （只在连击开着时当抽牌打：没连击的 1 伤不是抽牌的理由）> 黑水弯刀的交易（重复刀或矿锄已装时换减费）。
-    private static PlayerTask Dig(Controller me, IReadOnlyList<PlayerTask> legal)
+    // 停手线按对手路分级（PlanFatigueHold）：慢速一路给复制线留牌库深度，快攻一路活命局照旧。
+    private static PlayerTask Dig(Controller me, OppKind opp, IReadOnlyList<PlayerTask> legal)
     {
-        if (me.DeckZone.Count <= FatigueHold || me.HandZone.Count >= HandCap) return null;
+        if (me.DeckZone.Count <= PlanFatigueHold(opp) || me.HandZone.Count >= HandCap) return null;
         foreach (string id in new[] { Swindle, Treasure, Fishing, Map })
         {
             PlayerTask play = legal.FirstOrDefault(task => IsPlay(task, id));

@@ -58,6 +58,7 @@ internal static class IllusionistRogueProof
         TheCarryLineRunsTheCombo();
         TheDefendBranchClearsTheFlood(rogue, aggro);
         TheFallbackGuardsHold(rogue, control);
+        ThePlanLayerWeighsTheBranches();
         (int[] phases, int games, int unfinished, int yoggs, int pulls) = RealGames(rogue, aggro, control);
         Console.WriteLine($"PASS league illusionist rogue line policy: the mulligan follows the guide's hsmonk table card by card"
             + $" per opponent kind, the carry line runs for real (Shambler into the discounted Illusionist, the deathrattle pulls"
@@ -65,7 +66,10 @@ internal static class IllusionistRogueProof
             + $" engine-played extra turn, the machine clicks Madness first and only at the enemy side, the Shadow of Death"
             + $" shuffles the doubled Death's six Shadows onto the board Yogg), the aggro branch floats the coin for the Plunderer's segments and"
             + $" the fallback keeps the combo pieces, the Shadowstep, the Prep, the Demise, the self-hits, the idle coins and the"
-            + $" activations away from the greedy; in {games} real games against greedy ({unfinished} not finished): mulligan"
+            + $" activations away from the greedy; the plan layer reads the opponent lane and the clock: a flooding priest"
+            + $" seat is aggro and the lane sticks, a dying board-control seat widens the Deafen and takes the attacks over"
+            + $" from the greedy, the combo seat races the face with Madness, the discovery ranks the missing combo keys"
+            + $" first and the slow lane keeps the deck deep; in {games} real games against greedy ({unfinished} not finished): mulligan"
             + $" {phases[IllusionistRogueLinePolicy.PhaseMulligan]}, dig {phases[IllusionistRogueLinePolicy.PhaseDig]},"
             + $" defend {phases[IllusionistRogueLinePolicy.PhaseDefend]}, carry {phases[IllusionistRogueLinePolicy.PhaseCarry]},"
             + $" loop {phases[IllusionistRogueLinePolicy.PhaseLoop]}, setup {phases[IllusionistRogueLinePolicy.PhaseSetup]},"
@@ -421,7 +425,105 @@ internal static class IllusionistRogueProof
         Check(game.Process(hit), "the strike resolves");
     }
 
-    // 断言 5（真实联赛对局冒烟）：对快攻、控制、镜像各两个种子、两个座位，「线名的动作必须合法」在每个决定上；
+    // 断言 5（计划层，修线轮）：影牧这类洪场牧的坐席按开局铺场翻到快攻路且盯住不回头；垂死局的重心=场面压制，
+    // 致聋术的沉默线放宽到 3 攻、线接管攻击先清能杀的威胁再打脸；慢速一路的竞速重心让疯狂的指名点脸压血线；
+    // 发现的想要度按缺失 key 加权；抽滤停手线按对手路分级。
+    private static void ThePlanLayerWeighsTheBranches()
+    {
+        var line = new IllusionistRogueLinePolicy(new GreedyPolicy(41));
+        var game = NewFixture(MechanicProof.Wisp, MechanicProof.Wisp, MechanicProof.Wisp, MechanicProof.Wisp);
+        Controller me = game.Player1, foe = game.Player2;
+
+        // ① 洪场识别：对面两只 6/7、我的脸已掉 4 血 → 快攻一路；威胁 12 ≥ 门槛 → 重心=场面压制。
+        //   脸上的血退掉之后单发识别回到慢速一路，但这一局盯住的（PlanLane）不回头——过了识别窗（T7）仍是快攻。
+        Minion ogreA = LeagueCardsProof.Summon(foe, MechanicProof.Ogre);
+        Minion ogreB = LeagueCardsProof.Summon(foe, MechanicProof.Ogre);
+        me.Hero.Damage = 4;
+        Check(IllusionistRogueLinePolicy.OpponentKind(me) == IllusionistRogueLinePolicy.OppKind.Aggro,
+            "a flooding priest seat (two ogres, four face damage) is classified as aggro");
+        Check(IllusionistRogueLinePolicy.EvaluatePlan(me, IllusionistRogueLinePolicy.OppKind.Aggro) == IllusionistRogueLinePolicy.PlanFocus.BoardControl
+            && IllusionistRogueLinePolicy.EvaluatePlan(me, IllusionistRogueLinePolicy.OppKind.Combo) == IllusionistRogueLinePolicy.PlanFocus.Combo,
+            "the dying aggro board plans board control and the slow lane plans the race");
+        line.Judge(game, me, Runner.Legal(game));
+        me.Hero.Damage = 0;
+        Check(IllusionistRogueLinePolicy.OpponentKind(me) == IllusionistRogueLinePolicy.OppKind.Combo
+            && line.PlanLane(game, me) == IllusionistRogueLinePolicy.OppKind.Aggro,
+            "the one-shot read returns to combo once the flood signs fade but the lane of this game sticks to aggro");
+        AdvanceToTurn(game, 7);
+        Check(line.PlanLane(game, me) == IllusionistRogueLinePolicy.OppKind.Aggro,
+            "past the detection window the lane of this game still sticks to aggro");
+        Check(IllusionistRogueLinePolicy.PlanFatigueHold(IllusionistRogueLinePolicy.OppKind.Combo) == 8
+            && IllusionistRogueLinePolicy.PlanFatigueHold(IllusionistRogueLinePolicy.OppKind.Aggro)
+                == IllusionistRogueLinePolicy.FatigueHold,
+            "the dig stop line is graded by the lane: the slow lane keeps the deck deep, the aggro lane keeps the line's hold");
+
+        // ② 场面压制的防守放宽：两只 3 攻的中怪进不了旧 4 攻的沉默线，重心=BoardControl 时致聋术照样点名。
+        ogreA.AttackDamage = 3;
+        ogreB.AttackDamage = 3;
+        LeagueCardsProof.SetHand(game, me, Deafen);
+        (PlayerTask silence, int silencePhase) = line.Judge(game, me, Runner.Legal(game));
+        Check(silencePhase == IllusionistRogueLinePolicy.PhaseDefend && silence.Source?.Card.Id == Deafen
+            && silence.Target is Minion quiet && (quiet == ogreA || quiet == ogreB),
+            "under board control the Deafen silences a three-attack flooder (got " + silence.Source?.Card.Id + " on "
+            + silence.Target?.Card?.Id + ", phase " + silencePhase + ")");
+        Check(game.Process(silence), "the widened silence resolves");
+
+        // ③ 场面压制的攻击接管：能杀对面随从的攻击先杀（1 换 1 也值——每清一只，对面的脸伤时钟慢一拍），
+        //   杀不动了才全部打脸。Race 重心不接管（同一局面把威胁降到门槛之下就交回贪心）。
+        LeagueCardsProof.Summon(me, MechanicProof.Wisp);
+        LeagueCardsProof.Summon(me, MechanicProof.Wisp);
+        foreach (Minion mine in me.BoardZone) mine.IsExhausted = false;
+        LeagueCardsProof.Summon(foe, MechanicProof.Wisp);
+        (PlayerTask clear, int clearPhase) = line.Judge(game, me, Runner.Legal(game));
+        Check(clearPhase == IllusionistRogueLinePolicy.PhaseOrdinary && clear.PlayerTaskType == PlayerTaskType.MINION_ATTACK
+            && clear.Target is Minion dying && dying.Controller != me,
+            "board control takes the attacks over and clears a killable flooder first (got " + clear.Target?.Card?.Id
+            + ", phase " + clearPhase + ")");
+        Check(game.Process(clear), "the clear resolves");
+        (PlayerTask race, int racePhase) = line.Judge(game, me, Runner.Legal(game));
+        Check(racePhase == IllusionistRogueLinePolicy.PhaseOrdinary
+            && race.PlayerTaskType is PlayerTaskType.MINION_ATTACK or PlayerTaskType.HERO_ATTACK
+            && race.Target == foe.Hero,
+            "with nothing killable left the taken attacks go face (got " + race.Target?.Card?.Id + ", phase " + racePhase + ")");
+        Check(game.Process(race), "the face hit resolves");
+
+        // ④ 慢速一路的竞速（干净的固定局：对面一只 1/1、有效血压到 20 以下）→ 疯狂的指名点脸（旧分支点最大的随从）；
+        //   同一干净局里空场快攻先验的重心=照表竞速。
+        game = NewFixture(MechanicProof.Wisp, MechanicProof.Wisp, MechanicProof.Wisp, MechanicProof.Wisp);
+        me = game.Player1;
+        foe = game.Player2;
+        Check(IllusionistRogueLinePolicy.EvaluatePlan(me, IllusionistRogueLinePolicy.OppKind.Aggro) == IllusionistRogueLinePolicy.PlanFocus.Race,
+            "an aggro seat with a light board plans the on-schedule race");
+        foe.Hero.Damage = 12;
+        LeagueCardsProof.Summon(foe, MechanicProof.Wisp);
+        LeagueCardsProof.Summon(me, Yogg);
+        (PlayerTask activate, int loopPhase) = line.Judge(game, me, Runner.Legal(game));
+        Check(loopPhase == IllusionistRogueLinePolicy.PhaseLoop && activate.PlayerTaskType == PlayerTaskType.ACTIVATE_OLD_GOD,
+            "the machine activates the summoned Yogg (phase " + loopPhase + ")");
+        Check(game.Process(activate), "the activation resolves");
+        (PlayerTask ability, _) = line.Judge(game, me, Runner.Legal(game));
+        Check(ability is ChooseTask pickAbility && pickAbility.Choices.Count != 0
+            && game.IdEntityDic.TryGetValue(pickAbility.Choices[0], out IPlayable offered) && offered.Card.Id == Madness,
+            "madness is clicked first (got " + (ability is ChooseTask p && p.Choices.Count != 0
+                && game.IdEntityDic.TryGetValue(p.Choices[0], out IPlayable o) ? o.Card.Id : "-") + ")");
+        Check(Runner.Act(game, ability), "the ability pick resolves");
+        (PlayerTask name, int namePhase) = line.Judge(game, me, Runner.Legal(game));
+        Check(namePhase == IllusionistRogueLinePolicy.PhaseLoop && name is ChooseTask faceName
+            && faceName.Choices.Contains(foe.Hero.Id),
+            "under the race focus Madness points at the enemy hero while the lone wisp is tolerable (got "
+            + (name is ChooseTask named && named.Choices.Count != 0 && game.IdEntityDic.TryGetValue(named.Choices[0], out IPlayable victim)
+                ? victim.Card.Id : "-") + ")");
+
+        // ⑤ 缺失 key 加权：搬运线 key 缺一件上提、已到手压下（重复件是废牌），守场件提一半，别的牌不动。
+        Check(IllusionistRogueLinePolicy.PlanKeyBonus(me, Shadowstep) == 12 && IllusionistRogueLinePolicy.PlanKeyBonus(me, Illusionist) == 12,
+            "missing carry keys are lifted in the discovery ranking");
+        LeagueCardsProof.SetHand(game, me, Shadowstep, Illusionist);
+        Check(IllusionistRogueLinePolicy.PlanKeyBonus(me, Shadowstep) == -20 && IllusionistRogueLinePolicy.PlanKeyBonus(me, Illusionist) == -20
+            && IllusionistRogueLinePolicy.PlanKeyBonus(me, Swindle) == 0 && IllusionistRogueLinePolicy.PlanKeyBonus(me, Plunderer) == 6,
+            "keys already in hand sink and the defense keys get the half bonus");
+    }
+
+    // 断言 6（真实联赛对局冒烟）：对快攻、控制、镜像各两个种子、两个座位，「线名的动作必须合法」在每个决定上；
     // 阶段计数与每局统计照录音策略那样记并查范围。
     private static (int[] Phases, int Games, int Unfinished, int Yoggs, int Pulls) RealGames(DeckList rogue, DeckList aggro, DeckList control)
     {

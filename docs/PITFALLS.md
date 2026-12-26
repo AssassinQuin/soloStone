@@ -397,6 +397,9 @@ these kinds.
   cards away) and empty the deck with `DeckOfOnly` before acting; pad the deck with a single card type when a random
   choice must be deterministic (the coin the second player gets is a spell — assert "no minion in hand", not exact
   hand contents). *Check:* the first failing assertion of that shape names an unexpected card id in the message.
+- **`SetHand` 把现有手牌塞回牌库——「削牌库到阈值」必须排在它之后**（2026-12-26 奇迹贼 proof 实测）：先
+  `DeckOfOnly`/截断再 `SetHand`，SetHand 归还的手牌会把牌库加回去，阈值断言必红。顺序=SetHand → 归还牌
+  库账 → 再削到阈值。
 - **Pick test cards that can fail.** A proof built on the coin cannot see trigger, aura or hand-phase mistakes (Magatha
   above).
 - **A quest card needs its QUEST tag at load time.** `Card.IsQuest` is computed once from the definition's tags while the
@@ -727,6 +730,10 @@ these kinds.
 
 ## Simulation
 
+- **诊断局按「每局 ≈10 分钟（串行）」报预算**：mcts-64 对手+长局（XL 家族修前 T50+ 才死）下，gate 诊断
+  跑一批 20 局串行要 3 小时级——并发 1 跑诊断是错的（2026-12-26 奇迹贼诊断两批全中止）。*Rule:* 诊断/验
+  证跑 `--concurrency 2-4`（对手是 mcts 时），预算按并发数折算；只有判定性 gate 全量保持并发 1 口径。
+  *Check:* 诊断日志单局 >8 分钟且串行 = 该停了改并发。
 - **Wall-clock data in the per-game log breaks its byte-reproducibility.** The `game-log` proof pins that a rerun
   with the same seed writes a byte-identical log — that equality is the executable check for "the simulation is
   correct". The first version put the search's per-decision milliseconds into the decision block and the proof went

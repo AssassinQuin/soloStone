@@ -20,10 +20,13 @@ namespace LeagueSim;
 /// 的「(3) less」是死注释），挂在整手法术上、第一张法术结算后消失——0 费牌先打会白白吃掉它；殒命暗影是
 /// 滞留形态（HandEntryTask 注册 RLK_567e2），施放本体没有任何效果，永不主动打出。
 /// <para>线是看局面判断下一步的：网络走岔一步之后的局面，老师照样标得出答案。</para>
+/// <para>计划层（行动重心）：逐对手时钟表（<see cref="PlanRowFor"/>）+ 统一评估（<see cref="EvaluatePlan"/>）按局面挑
+/// 路线——快攻一路清场撑到中盘巨人压场（OTK 保底），组合技/控制一路竞速抽滤+压血线逼解、牌库过停抽线转终结倾泻；
+/// 重心只加权既有分支的门与阈值，分支顺序本身不动。</para>
 /// <para>阶段（写进样本的 phase，训练按它加权、分阶段报吻合率）：
 /// 1 换牌，2 普通出牌（交给贪心），3 抽滤（行骗/挖掘宝藏/垂钓时光/异教地图和它们的探底、发现挑选），
 /// 4 快攻防守（掠夺者垫段清场、致聋术沉默、鬼魅收 1 血），5 大件回合（币喂→掠夺者清场→巨怪→掠夺者二连→
-/// 回手巨怪→巨人→一件不留→伺机待发开路），6 斩杀倾泻，7 站场（矿锄换装、弯刀）。</para>
+/// 回手巨怪→巨人→一件不留→伺机待发开路），6 斩杀倾泻，7 站场（矿锄换装、弯刀），8 场面压制（8+ 场攻全打脸）。</para>
 /// <para>每局的统计（<see cref="Watch"/> 写的 8 个数）：0 巨怪首次上场的回合（0=没下），1 巨人首次上场的回合
 /// （0=没下），2 一件不留首次上场的回合（0=没下），3 暗影步回手巨怪的次数，4 峰值单回合用牌数，
 /// 5 峰值单回合抽牌数，6 掠夺者带目标打出的次数（清场连招发动数），7 本局施放法术总数（巨人燃料）。</para>
@@ -31,7 +34,7 @@ namespace LeagueSim;
 public sealed class MiracleRogueLinePolicy : IJudging
 {
     public const int PhaseMulligan = 1, PhaseOrdinary = 2, PhaseDig = 3, PhaseDefend = 4, PhaseCombo = 5,
-        PhaseFinish = 6, PhaseSetup = 7;
+        PhaseFinish = 6, PhaseSetup = 7, PhasePressure = 8;
 
     private const string Goliath = "BE_721", Plunderer = "DMF_519", Giant = "KAR_711", Leave = "TOY_519";
     private const string Shadowstep = "EX1_144", Prep = "EX1_145", Demise = "RLK_567";
@@ -58,6 +61,16 @@ public sealed class MiracleRogueLinePolicy : IJudging
     /// <summary>抽滤停手线：牌库剩这么多张不再抽（疲劳暴毙）、手牌到上限不再抽（溢出烧牌）、
     /// 手牌到这条线先甩 0 费牌腾位（指导决策点 7：大回合抽 4+ 张，爆牌=白丢资源）。</summary>
     public const int FatigueHold = 2, HandCap = 10, SpaceHold = 8;
+    /// <summary>慢速对手的牌库停抽线：低过这条不再抽滤，转终结倾泻（大件放宽落地+全打脸）——防资源冻死
+    /// （抽穿牌库后手牌空转、满费打不出，牌库 d0-d5 的死法）。</summary>
+    public const int PlanDeckHold = 7;
+    /// <summary>压制判据：场面总攻 ≥ 这条 → 随从全打脸（guide §4 T10+「能 8+ 场攻直接打脸不等斩杀线」）。</summary>
+    public const int PressureAttack = 8;
+    /// <summary>大件的压场放宽线：巨人/一件不留在这条费以内按场面件落地（严门仍是 ≤3）——快攻一路过中盘压场
+    /// （OTK 保底）与终结重心的倾泻共用一条线。</summary>
+    public const int RelaxMaxCost = 6;
+    /// <summary>XL 判据的牌库张数线：对面见过的最大牌库 &gt; 这条 = 资源深度对手（40 张 XL 家族），借慢速行的时钟。</summary>
+    public const int XlDeck = 30;
 
     private readonly IPolicy _fallback;
     public string Name => "line-miracle-rogue";
@@ -78,15 +91,18 @@ public sealed class MiracleRogueLinePolicy : IJudging
         if (legal.Count != 0 && legal.All(option => option is ChooseTask))
             return PickTask(game, me, legal);
         OppKind opp = OpponentKind(me);
+        PlanFocus focus = EvaluatePlan(me, opp);
         PlayerTask task = Finish(me, legal);
         if (task != null) return (task, PhaseFinish);
-        task = Defend(me, opp, legal);
+        task = Defend(me, opp, focus, legal);
         if (task != null) return (task, PhaseDefend);
-        task = Combo(me, legal);
+        task = Combo(me, opp, focus, legal);
         if (task != null) return (task, PhaseCombo);
         task = Setup(me, legal);
         if (task != null) return (task, PhaseSetup);
-        task = Dig(me, legal);
+        task = Press(me, focus, legal);
+        if (task != null) return (task, PhasePressure);
+        task = Dig(me, focus, legal);
         if (task != null) return (task, PhaseDig);
         return (Fallback(me, legal), PhaseOrdinary);
     }
@@ -133,6 +149,96 @@ public sealed class MiracleRogueLinePolicy : IJudging
             or CardClass.DEATHKNIGHT or CardClass.WARRIOR => OppKind.Aggro,
         _ => OppKind.Combo,
     };
+
+    // ---- 计划层（行动重心：候选胜利路径 × 各自时钟） ----
+
+    /// <summary>行动重心：计划层按对手时钟表+局面挑出的路线，加权 Defend 的门、压制分支、抽滤停手线与大件的
+    /// 压场放宽。斩杀不在重心里（Finish 恒最先判）；Race 是组合技一路的抽滤默认，Combo 是大件在手的大回合。</summary>
+    internal enum PlanFocus { BoardControl, Race, Pressure, Combo, Finish }
+
+    // 逐对手时钟表（静态数据）：两条路线一行，EvaluatePlan 按局面挑重心——计划=静态时钟表+统一评估函数，
+    // 不做单对手散点特判。
+    // 快攻一路（猎/萨/瞎/骑/死骑/战）：清场撑到中盘，巨人中盘压场（OTK 保底），压制窗口开得早；
+    // 组合技/控制一路（牧/术/贼/德/法）：竞速抽滤+压血线逼解，牌库到停抽线转终结倾泻（防资源冻死）。
+    private sealed class PlanRow
+    {
+        public readonly int BigTurnFrom, PressureFrom, DeckHold, ThreatTotal;
+
+        public PlanRow(int bigTurnFrom, int pressureFrom, int deckHold, int threatTotal)
+        {
+            BigTurnFrom = bigTurnFrom;
+            PressureFrom = pressureFrom;
+            DeckHold = deckHold;
+            ThreatTotal = threatTotal;
+        }
+    }
+
+    private static readonly PlanRow AggroRow = new PlanRow(5, 6, FatigueHold, 5);
+    private static readonly PlanRow ComboRow = new PlanRow(7, 8, PlanDeckHold, 5);
+
+    // 行选择：快攻一路走快行，其余走慢行；XL（见过的最大牌库过 XlDeck 线的对手，40 张 XL 家族——火成/高奇术）
+    // 借慢行——它们靠牌库深度熬，按快行的停抽线抽到 d2 正好喂它们的熬法。XL 判据按峰值定型（牌库数会随
+    // 双方抽牌掉过阈值，中途翻行会让时钟跳变）。
+    private PlanRow PlanRowFor(Controller me, OppKind opp) =>
+        opp == OppKind.Aggro && OppMaxDeck(me) <= XlDeck ? AggroRow : ComboRow;
+
+    /// <summary>计划层评估（只读局面，不引墙钟/随机——game-log proof 钉了日志字节可复现）。判定序：
+    /// 停机条件 → 大件在手 → 对面威胁 → 压制窗口 → 默认重心。</summary>
+    internal PlanFocus EvaluatePlan(Controller me, OppKind opp)
+    {
+        PlanRow row = PlanRowFor(me, opp);
+        int turn = OwnTurn(me);
+        // 停机条件：牌库到停抽线 → 终结倾泻（不再抽、大件放宽落地、全打脸）。
+        if (me.DeckZone.Count <= row.DeckHold) return PlanFocus.Finish;
+        // 大件在手且付得起 → 大件回合。
+        if (turn >= row.BigTurnFrom && BigPieceLive(me)) return PlanFocus.Combo;
+        // 对面威胁过线 → 清场重心（组合技一路的 Defend 门就挂在这里）。
+        if (BoardThreat(me) >= row.ThreatTotal) return PlanFocus.BoardControl;
+        // 压制窗口：起点之后场面 8+ 攻 → 全打脸逼解。
+        if (turn >= row.PressureFrom && BoardAttack(me) >= PressureAttack) return PlanFocus.Pressure;
+        return opp == OppKind.Aggro ? PlanFocus.BoardControl : PlanFocus.Race;
+    }
+
+    // 对面见过的最大牌库张数（XL 判据的稳定读数；换局重置——实例的其余状态在 Watch 里按局重置，这里同理）。
+    private int OppMaxDeck(Controller me)
+    {
+        if (!ReferenceEquals(me.Game, _planGame))
+        {
+            _planGame = me.Game;
+            _oppMaxDeck = 0;
+        }
+        if (me.Opponent.DeckZone.Count > _oppMaxDeck) _oppMaxDeck = me.Opponent.DeckZone.Count;
+        return _oppMaxDeck;
+    }
+
+    private Game _planGame;
+    private int _oppMaxDeck;
+
+    // 本方回合序号（Turn 数把双方回合连着数，换算回自己打到第几个回合）。
+    private static int OwnTurn(Controller me) => (me.Game.Turn + 1) / 2;
+
+    // 对面场面总攻（威胁度判据：Defend 的开门与清场重心共用一条读数）。
+    private static int BoardThreat(Controller me) => me.Opponent.BoardZone.Sum(minion => minion.AttackDamage);
+
+    // 我方场面总攻（压制判据；不筛疲劳——按站在场面上的东西计，不因一次攻击把重心翻回去）。
+    private static int BoardAttack(Controller me) =>
+        me.BoardZone.Where(minion => minion.AttackDamage > 0).Sum(minion => minion.AttackDamage);
+
+    // 大件在手且付得起（巨怪按减费落地价、巨人/一件不留按 ≤3 严门价）→ 大件回合重心。
+    private static bool BigPieceLive(Controller me)
+    {
+        IPlayable goliath = InHand(me, Goliath);
+        IPlayable giant = InHand(me, Giant);
+        IPlayable leave = InHand(me, Leave);
+        return goliath != null && goliath.Cost <= me.RemainingMana
+            || giant != null && giant.Cost <= GiantMaxCost && giant.Cost <= me.RemainingMana
+            || leave != null && leave.Cost <= LeaveMaxCost && leave.Cost <= me.RemainingMana;
+    }
+
+    // 大件的压场放宽判据：快攻一路过中盘（场面件压场，OTK 保底）或终结重心（过停抽线的倾泻），
+    // 都要过了 BigTurnFrom——此前仍按 ≤3 严门（指导错误 8：5-6 费早拍是白板）。
+    private bool BigPieceRelaxed(Controller me, OppKind opp, PlanFocus focus) =>
+        OwnTurn(me) >= PlanRowFor(me, opp).BigTurnFrom && (opp == OppKind.Aggro || focus == PlanFocus.Finish);
 
     // 换牌留牌表（指导第 3 节 hsmonk 1,391 局留牌表）：通用必留 8 张——矿锄(62%/90%)、垂钓(61%/91%)、行骗(60%/80%)、
     // 巨怪(60%/85%)、弯刀(60%/90%)、鬼魅(59%/80%)、挖掘宝藏(58%/93%)、伺机待发(58%/75)；快攻额外留掠夺者(56%)
@@ -240,15 +346,17 @@ public sealed class MiracleRogueLinePolicy : IJudging
             ?? legal.FirstOrDefault(task => task.PlayerTaskType == PlayerTaskType.MINION_ATTACK && task.Target == foe.Hero);
     }
 
-    // ---- 快攻防守（阶段 4：活命第一，指导 §3 快攻一路「清场 > 抽牌」） ----
+    // ---- 防守（阶段 4：活命第一，指导 §3 快攻一路「清场 > 抽牌」；组合技一路按威胁度开门） ----
 
     // 掠夺者的连击段数=它结算时的 NumCardsPlayedThisTurn−1（引擎口径：PlayCardBlock 付款后它自己已计入），
     // 所以现在打它的段数=当前已用牌数（打下去之后 +1 再 −1）；圣盾要多垫一段；打得死才出手。差一段时先垫
     // 伪造幸运币（币也是一张用过的牌，垫完段数 +1）。致聋术沉默攻最高的威胁（连击那一步沉默先摘圣盾再带
     // 2 伤）。鬼魅攻击收 1 血的无盾怪。
-    private static PlayerTask Defend(Controller me, OppKind opp, IReadOnlyList<PlayerTask> legal)
+    private static PlayerTask Defend(Controller me, OppKind opp, PlanFocus focus, IReadOnlyList<PlayerTask> legal)
     {
-        if (opp != OppKind.Aggro) return null;
+        // 清场门：快攻一路常开；其余对手按威胁度开（重心=BoardControl，即对面场面总攻过了时钟表的线）——
+        // 对控制对手的零星小怪不动手，鬼魅留着当抽牌打（指导 §3 组合技一路「不留解场件」）。
+        if (opp != OppKind.Aggro && focus != PlanFocus.BoardControl) return null;
         Minion target = Killable(me, me.NumCardsPlayedThisTurn);
         PlayerTask plunder = target == null ? null : legal.FirstOrDefault(task => IsPlay(task, Plunderer) && task.Target == target);
         if (plunder != null) return plunder;
@@ -263,8 +371,10 @@ public sealed class MiracleRogueLinePolicy : IJudging
             PlayerTask silence = legal.FirstOrDefault(task => IsPlay(task, Deafen) && task.Target == noisy);
             if (silence != null) return silence;
         }
-        // 鬼魅攻击收 1 血（圣盾的留给掠夺者/致聋术）。
-        Minion one = me.Opponent.BoardZone.Where(minion => minion.Health <= 1 && !minion.HasDivineShield)
+        // 鬼魅攻击收 1 血（圣盾的留给掠夺者/致聋术）；组合技一路只在连击开着或那小怪有攻时收——
+        // 连击开着这一下还抽一张，不白打；没连击也没攻就留去抽滤。
+        Minion one = me.Opponent.BoardZone.Where(minion => minion.Health <= 1 && !minion.HasDivineShield
+                && (opp == OppKind.Aggro || me.IsComboActive || minion.AttackDamage >= 2))
             .OrderByDescending(minion => minion.AttackDamage).FirstOrDefault();
         return one == null ? null : legal.FirstOrDefault(task => IsPlay(task, Ghostly) && task.Target == one);
     }
@@ -275,8 +385,9 @@ public sealed class MiracleRogueLinePolicy : IJudging
     // ② 币喂（0 费法术最前）；③ 掠夺者清场连招（伤害/解场在掠夺者位之前，段数吃满垫牌数）；
     // ④ 巨怪（付得起 + 垫牌料已甩完——连击牌先喂，减费才吃满）；⑤ 掠夺者二连（暗影步收回重打，窗口只有
     // 清完场这一刻）；⑥ 暗影步/街舞起跳回手巨怪（回手再抽 2，手牌没满才收——回手块在手牌满时把随从送进
-    // 墓地）；⑦ 巨人；⑧ 一件不留；⑨ 伺机待发开路（有正好差 2 费的 ≥2 费法术）。
-    private PlayerTask Combo(Controller me, IReadOnlyList<PlayerTask> legal)
+    // 墓地）；⑦ 巨人；⑧ 一件不留；⑨ 伺机待发开路（有正好差 2 费的 ≥2 费法术）。⑦⑧ 挂压场放宽线：
+    // 快攻一路过中盘当场面件压场（OTK 保底）、终结重心过停抽线的倾泻不再等 ≤3 严门。
+    private PlayerTask Combo(Controller me, OppKind opp, PlanFocus focus, IReadOnlyList<PlayerTask> legal)
     {
         // ① 伺机待发跟进：减费挂在整手法术上，第一张法术结算后就没了——先打 ≥2 费的那张（按费用从高到高吃）。
         if (PrepUp(me))
@@ -319,13 +430,15 @@ public sealed class MiracleRogueLinePolicy : IJudging
             if (dance != null && dance.Cost <= me.RemainingMana && replayByDance <= me.RemainingMana - dance.Cost)
                 return legal.FirstOrDefault(task => IsPlay(task, Breakdance) && task.Target == up);
         }
-        // ⑦ 巨人：全局施法数已经把它压到 ≤3 费才拍（错误 8）。
+        // ⑦ 巨人：严门 ≤3（错误 8）；压场放宽线 ≤6（快攻一路过中盘的场面件 / 终结重心的倾泻）。
         IPlayable giant = InHand(me, Giant);
-        if (giant != null && giant.Cost <= me.RemainingMana && giant.Cost <= GiantMaxCost)
+        if (giant != null && giant.Cost <= me.RemainingMana
+            && (giant.Cost <= GiantMaxCost || giant.Cost <= RelaxMaxCost && BigPieceRelaxed(me, opp, focus)))
             return legal.FirstOrDefault(task => IsPlay(task, Giant));
-        // ⑧ 一件不留：本回合抽的牌把它压到 ≤3 费才拍（§4：别按 8 费硬拍）。
+        // ⑧ 一件不留：本回合抽的牌把它压到 ≤3 费才拍（§4：别按 8 费硬拍）；压场放宽线同巨人。
         IPlayable leave = InHand(me, Leave);
-        if (leave != null && leave.Cost <= me.RemainingMana && leave.Cost <= LeaveMaxCost)
+        if (leave != null && leave.Cost <= me.RemainingMana
+            && (leave.Cost <= LeaveMaxCost || leave.Cost <= RelaxMaxCost && BigPieceRelaxed(me, opp, focus)))
             return legal.FirstOrDefault(task => IsPlay(task, Leave));
         // ⑨ 伺机待发开路：有正好差 2 费的 ≥2 费法术（行骗 2→0、一件不留 8→6，指导 §1/§5-1）。
         if (!PrepUp(me) && InHand(me, Prep) != null
@@ -345,14 +458,27 @@ public sealed class MiracleRogueLinePolicy : IJudging
         return me.Hero.Weapon == null ? legal.FirstOrDefault(task => IsPlay(task, Cutlass)) : null;
     }
 
+    // ---- 场面压制（阶段 8：guide §4 T10+「能 8+ 场攻直接打脸不等斩杀线」） ----
+
+    // 重心=Pressure（压制窗口+场面 8+ 攻）或 Finish（过停抽线的倾泻）时，随从与英雄全部指脸逼解；
+    // 嘲讽在场时合法清单里没有指脸项，分支空过，交给 Fallback 的贪心去换。
+    private static PlayerTask Press(Controller me, PlanFocus focus, IReadOnlyList<PlayerTask> legal)
+    {
+        if (focus != PlanFocus.Pressure && focus != PlanFocus.Finish) return null;
+        Controller foe = me.Opponent;
+        return legal.FirstOrDefault(task => task.PlayerTaskType == PlayerTaskType.MINION_ATTACK && task.Target == foe.Hero)
+            ?? legal.FirstOrDefault(task => task.PlayerTaskType == PlayerTaskType.HERO_ATTACK && task.Target == foe.Hero);
+    }
+
     // ---- 抽滤（阶段 3：连击牌链抽牌，指导 §4 T1-5/§5-1 连击排序） ----
 
     // 行骗（单卡最强过牌）> 挖掘宝藏 > 垂钓时光（探底）> 异教地图（发现找大件）> 鬼魅攻击（只在连击开着时
     // 当抽牌打）。回合第一张先放无连击抽牌（挖掘宝藏/异教地图），每张连击牌都要吃到连击收益（指导 §5-1）。
-    // 手牌快满先甩 0 费法术腾位（决策点 7）；牌库见底/手牌满停手；弯刀的 redundancy 交易（决策点 6）。
-    private static PlayerTask Dig(Controller me, IReadOnlyList<PlayerTask> legal)
+    // 手牌快满先甩 0 费法术腾位（决策点 7）；牌库到停抽线（终结重心）或手牌满停手；弯刀的 redundancy 交易（决策点 6）。
+    private static PlayerTask Dig(Controller me, PlanFocus focus, IReadOnlyList<PlayerTask> legal)
     {
-        if (me.DeckZone.Count <= FatigueHold || me.HandZone.Count >= HandCap) return null;
+        // 终结重心不再抽（牌库已过时钟表的停抽线——再挖就是把资源池提前消费完）；手牌满停手（溢出烧牌）。
+        if (focus == PlanFocus.Finish || me.HandZone.Count >= HandCap) return null;
         if (me.HandZone.Count >= SpaceHold)
         {
             PlayerTask space = legal.FirstOrDefault(task => IsPlay(task, FakeCoin)) ?? legal.FirstOrDefault(task => IsPlay(task, Coin));
@@ -424,10 +550,12 @@ public sealed class MiracleRogueLinePolicy : IJudging
     // ---- 判据 ----
 
     // 币什么时候值（指导 §1「0 费垫牌」的三种用处）：① 正好差这一费能兑现成出牌；② 手里还有连击牌可跟
-    // （币是一张用过的牌，喂掠夺者段数、开连击窗口）；③ 差一枚币就够掠夺者清一段场。
+    // （币是一张用过的牌，喂掠夺者段数、开连击窗口）；③ 差一枚币就够掠夺者清一段场；④ 手牌 ≥ 腾位线先甩
+    // （决策点 7：手牌卡死时每回合开局的抽牌把引擎件直接烧进墓地——甩币腾位、顺手给巨人记一笔施法减费，
+    // 与 Dig 的腾位分支同一判据，不许漂移）。
     private static bool CoinWanted(Controller me) =>
         me.HandZone.Any(card => card.Cost == me.RemainingMana + 1)
-        || FeedMaterial(me) || SegmentReachable(me);
+        || FeedMaterial(me) || SegmentReachable(me) || me.HandZone.Count >= SpaceHold;
 
     // 手里还有付得起的连击牌（巨怪不算——它的减费吃别人，它自己不是连击牌）。
     private static bool FeedMaterial(Controller me) =>

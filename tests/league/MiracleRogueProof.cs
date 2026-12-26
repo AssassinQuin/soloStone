@@ -11,7 +11,9 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 奇迹贼（亚基巨怪奇迹贼）的线策略（sim/league/MiracleRogueLinePolicy.cs）：换牌照指导 hsmonk 1,391 局留牌表逐张钉
 // （通用必留 8 张 + 快攻额外留掠夺者/经理）；大回合按真实对局钉——币喂 → 掠夺者清场连招 → 巨怪减费落地抽 2 →
 // 暗影步回手再抽（回手后 −2 费重算）→ 巨人随施法数掉价 → 一件不留随当回合抽牌数掉价 → 掠夺者二连；对快攻
-// 掠夺者垫段清场、致聋术沉默、鬼魅收 1 血；贪心的护栏（大件/暗影步/伺机待发/殒命暗影/币/武器/交易/自伤）逐条钉。
+// 掠夺者垫段清场、致聋术沉默、鬼魅收 1 血；计划层（行动重心=逐对手时钟表 × 统一评估）：组合技一路按威胁度开
+// 清场门、牌库过停抽线转终结倾泻（巨人按放宽线落地）、压制窗口里 8+ 场攻全打脸、无减费进度的大件按住不砸；
+// 贪心的护栏（大件/暗影步/伺机待发/殒命暗影/币/武器/交易/自伤）逐条钉。
 // 引擎口径差异（与 guide 文本不一致处，均以引擎为准）：
 // ① 奥术巨人 KAR_711 的减费按「自己」施放的法术数（KaraCardsGen 的 AdaptiveCostEffect 读
 //    Controller.NumSpellsPlayedThisGame，卡面原文「you've cast this game」）；guide §1 写「全局每施放过 1 个
@@ -68,6 +70,7 @@ internal static class MiracleRogueProof
         MulliganKeepsTheGuideTable(rogue, aggro);
         TheComboTurnRunsTheEngine();
         TheDefendBranchClearsTheFlood(rogue, aggro);
+        ThePlanLayerShiftsTheWeights();
         TheFallbackGuardsHold(rogue, control);
         (int[] phases, int games, int unfinished, int goliaths, int bounces, int plunders) = RealGames(rogue, aggro, control);
         Console.WriteLine($"PASS league miracle rogue line policy: the mulligan follows the guide's hsmonk table card by card"
@@ -82,7 +85,10 @@ internal static class MiracleRogueProof
             + $" defend {phases[MiracleRogueLinePolicy.PhaseDefend]}, combo {phases[MiracleRogueLinePolicy.PhaseCombo]},"
             + $" finish {phases[MiracleRogueLinePolicy.PhaseFinish]}, setup {phases[MiracleRogueLinePolicy.PhaseSetup]}"
             + $" decisions, the Goliath landed in {goliaths} games, the Shadowstep bounced {bounces} times and the Plunderer"
-            + $" cleared {plunders} times");
+            + $" cleared {plunders} times, and the plan layer shifts the weights by the opponent clock table (the combo-class"
+            + $" threat opens the defend gate, the deck under the hold flips to the finish dump and lands the giant at its"
+            + $" relaxed price, a giant short of the strict gate stays held while the dig advances the discount, and the"
+            + $" eight-attack board goes face in the pressure window)");
     }
 
     // 奇迹贼（一号玩家）对牧师（二号玩家）的固定局：不洗牌、跳过换牌，职业定死（防守分支认对手职业）。
@@ -126,7 +132,7 @@ internal static class MiracleRogueProof
         List<PlayerTask> legal = Runner.Legal(game);
         Check(legal.Count > 0, label + " ran out of legal actions (turn " + game.Turn + ")");
         (PlayerTask task, int phase) = line.Judge(game, me, legal);
-        Check(phase >= MiracleRogueLinePolicy.PhaseMulligan && phase <= MiracleRogueLinePolicy.PhaseSetup && legal.Contains(task),
+        Check(phase >= MiracleRogueLinePolicy.PhaseMulligan && phase <= MiracleRogueLinePolicy.PhasePressure && legal.Contains(task),
             label + " names a legal action (phase " + phase + ", got " + task.Source?.Card?.Id + " / " + task.PlayerTaskType + ")");
         if (expectPhase > 0)
             Check(phase == expectPhase, label + " runs in phase " + expectPhase + " (got " + phase + ")");
@@ -319,6 +325,64 @@ internal static class MiracleRogueProof
             "the Deafen silences the biggest attacker (got " + silence.Source?.Card.Id + " on " + silence.Target?.Card?.Id + ")");
     }
 
+    // 断言 4（计划层重心，逐对手时钟表 × 统一评估）：无威胁的组合技一路停在抽滤（Race），巨人没减费进度时按住
+    // 不砸、抽牌推进减费；对面威胁过线 → BoardControl，清场门对组合技一路也开（致聋术在抽滤之前沉默）；
+    // 牌库过停抽线 → Finish（巨人按放宽线落地，不再等 ≤3 严门）。
+    private static void ThePlanLayerShiftsTheWeights()
+    {
+        // ① Race 默认：安静盘面 + 手里巨人 12 费、行骗 2 费预算——抽滤先行，巨人按住。
+        var game = NewFixture();
+        Controller me = game.Player1;
+        var line = new MiracleRogueLinePolicy(new GreedyPolicy(41));
+        var stats = new int[SampleWriter.Stats];
+        AdvanceToTurn(game, 4);
+        Check(line.EvaluatePlan(me, MiracleRogueLinePolicy.OppKind.Combo) == MiracleRogueLinePolicy.PlanFocus.Race,
+            "a quiet combo-class board past the mulligan sits at the race default");
+        LeagueCardsProof.SetHand(game, me, Giant, Swindle);
+        MechanicProof.Mana(me, 2);
+        PlayerTask dig = Move(game, me, line, stats, MiracleRogueLinePolicy.PhaseDig, "the race dig");
+        Check(dig.Source?.Card.Id == Swindle && MechanicProof.InHand(me, Giant) != null,
+            "the giant short of the strict gate stays held while the dig advances the discount (got "
+            + dig.Source?.Card?.Id + ")");
+
+        // ② 威胁度开门：6 攻 Ogre 挂对面 → 重心=BoardControl，致聋术在抽滤之前沉默它（组合技一路的清场门按威胁度开）。
+        game = NewFixture();
+        me = game.Player1;
+        Controller foe = game.Player2;
+        line = new MiracleRogueLinePolicy(new GreedyPolicy(43));
+        AdvanceToTurn(game, 4);
+        LeagueCardsProof.Summon(foe, MechanicProof.Ogre);
+        LeagueCardsProof.SetHand(game, me, Deafen, Swindle);
+        MechanicProof.Mana(me, 10);
+        Check(line.EvaluatePlan(me, MiracleRogueLinePolicy.OppKind.Combo) == MiracleRogueLinePolicy.PlanFocus.BoardControl,
+            "the threat over the clock line flips the combo-class seat to board control");
+        PlayerTask silence = Move(game, me, line, stats, MiracleRogueLinePolicy.PhaseDefend, "the threat gate");
+        Check(silence.Source?.Card.Id == Deafen && silence.Target == foe.BoardZone[0],
+            "the defend gate opens for the combo-class seat and silences before the dig (got "
+            + silence.Source?.Card?.Id + " on " + silence.Target?.Card?.Id + ")");
+
+        // ③ 停抽线 → Finish：牌库削到停抽线、巨人按施法数压到放宽线内 → 终结重心放宽落地（不再等 ≤3 严门）。
+        game = NewFixture();
+        me = game.Player1;
+        line = new MiracleRogueLinePolicy(new GreedyPolicy(45));
+        AdvanceToTurn(game, 8);
+        LeagueCardsProof.SetHand(game, me, Giant);
+        while (me.DeckZone.Count > MiracleRogueLinePolicy.PlanDeckHold)
+            me.SetasideZone.Add(me.DeckZone.Remove(me.DeckZone.First()));
+        me.NumSpellsPlayedThisGame = 6;
+        game.DeathProcessingAndAuraUpdate();
+        MechanicProof.Mana(me, 10);
+        int giantCost = MechanicProof.InHand(me, Giant)?.Cost ?? -1;
+        Check(line.EvaluatePlan(me, MiracleRogueLinePolicy.OppKind.Combo) == MiracleRogueLinePolicy.PlanFocus.Finish,
+            "the deck under the hold flips the plan to the finish dump");
+        Check(giantCost > MiracleRogueLinePolicy.GiantMaxCost && giantCost <= MiracleRogueLinePolicy.RelaxMaxCost,
+            "the fixture prices the giant past the strict gate and inside the relaxed one (cost " + giantCost + ")");
+        PlayerTask giant = Move(game, me, line, stats, MiracleRogueLinePolicy.PhaseCombo, "the finish giant");
+        Check(giant.Source?.Card.Id == Giant, "the finish focus lands the giant at its relaxed price (got "
+            + giant.Source?.Card?.Id + ")");
+        Check(me.BoardZone.Any(minion => minion.Card.Id == Giant), "the giant is on the board past the strict gate");
+    }
+
     // 断言 4（贪心护栏，防归因三死法）：武器按 Setup 的换装闸走（弯刀先装、单张弯刀不交易、矿锄换装、武器在场时
     // 第二把刀被扣住）、币不白垫；大件、暗影步、伺机待发、殒命暗影、币全被扣住时手里只剩英雄技能和结束回合
     // （禁完不空）；伤害法术从不指自己人。
@@ -380,7 +444,7 @@ internal static class MiracleRogueProof
     private static (int[] Phases, int Games, int Unfinished, int Goliaths, int Bounces, int Plunders)
         RealGames(DeckList rogue, DeckList aggro, DeckList control)
     {
-        var phases = new int[8];
+        var phases = new int[9];
         int games = 0, unfinished = 0, goliaths = 0, bounces = 0, plunders = 0;
         foreach (DeckList other in new[] { aggro, control, rogue })
             for (int seed = 1; seed <= 2; seed++)
