@@ -41,7 +41,7 @@ def machine_state(brief):
         out = subprocess.run(
             ["powershell", "-NoProfile", "-Command",
              'Get-CimInstance Win32_OperatingSystem | ForEach-Object { "{0:N2} {1:N2}" -f (($_.TotalVisibleMemorySize - $_.FreePhysicalMemory)/1MB), ($_.TotalVisibleMemorySize/1MB) }'],
-            capture_output=True, text=True, timeout=15)
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15)
         if out.returncode == 0 and out.stdout.strip():
             used, total = (float(x) for x in out.stdout.strip().split())
             pct = used / total * 100
@@ -52,7 +52,7 @@ def machine_state(brief):
         pass
     try:
         out = subprocess.run(["docker", "ps", "--format", "{{.Names}}"],
-                             capture_output=True, text=True, timeout=15)
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15)
         names = [n for n in out.stdout.split() if n]
         nums["containers"] = ", ".join(names) or "无"
         stray = [n for n in names if "resident" not in n and n != "solostone-logs"]
@@ -65,7 +65,7 @@ def machine_state(brief):
             out = subprocess.run(
                 ["powershell", "-NoProfile", "-Command",
                  "[math]::Round((Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average)"],
-                capture_output=True, text=True, timeout=15)
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15)
             if out.returncode == 0 and out.stdout.strip():
                 nums["cpu"] = f"{int(out.stdout.strip())}%"
         except (OSError, subprocess.TimeoutExpired, ValueError):
