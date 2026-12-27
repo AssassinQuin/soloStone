@@ -1559,6 +1559,18 @@ For whoever writes the next dynamic workflow here.
   each file from HEAD and re-ran the tool. The tool uses Roslyn node spans, is idempotent, and supports `--dry-run`.
   *Check:* one compile gate after a run — not a compile-iterate loop per regex patch.
 
+- **`pkill -f` 的模式匹配到杀命令自己的命令行，把自己的 shell 杀了**（2026-12-27 basesample 停车实测）：容器里
+  `bash -c 'pkill -f "LeagueSim.dll"; …'` 的命令行本身含同串，pkill 连自己一起 TERM（外层 docker exec 回
+  143，任务死没死透无从判断）。*Rule:* 括号技巧让自串不匹配正则——`pkill -f "LeagueSim[.]dll"`；杀完
+  `pgrep -cf` 核归零再谈下一步。*Check:* 杀进程的命令自己退出码 143 = 自匹配，重杀。
+
+- **自适应并发机制存在、派生脚本没接 = 串行白烧墙钟**（2026-12-27 basesample 实测，串行 6h vs 3 车道 2.5h）：
+  `loop/sample.sh` 有完整 WAVE 波屏障自调（CPU <60% +1 顶 8、>88% -1、wave_step 防重叠），basesample 的
+  `run.sh` 自己写的波循环写死每波 1 任务——机制在旁边落灰，恢复续跑时按脚本现状走成串行。
+  *Rule:* 新发车脚本的波循环照抄 sample.sh 的 WAVE/admit/load_guard 位，不手写派发；内存/VM 约束维
+  （6GB WSL VM）在波屏障处单独读数（容器内 `free -m`）单独降档——CPU 自适应不保证内存安全。
+  *Check:* 长跑发车后看第一波 fired 行数，1 行 = 串行，先问一句再跑完。
+
 - **Never edit a shell script while a background call is executing it** (2026-12-21): bash reads a script incrementally
   and re-seeks by byte offset after every command — an edit that shifts bytes ahead of the running line makes the live
   shell resume mid-token and execute garbage. A gauge run was holding `container.sh` when the `ensure_logstream` wiring
