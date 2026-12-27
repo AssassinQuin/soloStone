@@ -42,7 +42,7 @@ def machine_state(brief):
         def _vmmem_gb():
             q = subprocess.run(
                 ["powershell", "-NoProfile", "-Command",
-                 '(Get-Process vmmemWSL -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum/1MB'],
+                 '(Get-Process vmmemWSL -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum/1GB'],
                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15)
             return float(q.stdout.strip()) if q.returncode == 0 and q.stdout.strip() else None
         out = subprocess.run(
