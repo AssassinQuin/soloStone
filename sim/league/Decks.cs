@@ -16,7 +16,7 @@ namespace LeagueSim;
 public sealed class DeckList
 {
     public string Id { get; }
-    /// <summary>牌表代码的指纹（SHA-1 的前 12 位）。环境统计文件里有 36 副牌表没有 deck_id（2026-12-13 的那份），名字还会
+    /// <summary>牌表代码的指纹（SHA-1 的前 12 位）。环境统计文件里有 36 副牌表没有 deck_id，名字还会
     /// 重复（同一个名字在「全部」「传说」「传说前 20 天」下各是一副不同的牌表），所以命令行点名一副牌表，用 deck_id 或这个键都行。</summary>
     public string Key { get; }
     public string Archetype { get; }
@@ -41,6 +41,11 @@ public sealed class DeckList
         Key = KeyOf(Code);
         var deck = DeckSerializer.Deserialize(Code);
         Hero = deck.GetHero() ?? throw new ArgumentException("the deck string names a hero the engine does not have", nameof(Code));
+        // 缺定义先点名再炸：FromAssetId 对未知 dbf 返 null，裸 NRE 只会给「哪里炸」不给「哪张卡」。
+        var unknown = deck.CardDbfIds.Keys.Where(id => CardTable.FromAssetId(id) == null).ToList();
+        if (unknown.Count > 0)
+            throw new ArgumentException(
+                $"the deck carries cards the engine facts do not have (dbf: {string.Join(", ", unknown)}; deck {Id} {Name})", nameof(Code));
         Cards = deck.CardDbfIds.OrderBy(pair => pair.Key)
             .SelectMany(pair => Enumerable.Repeat(CardTable.FromAssetId(pair.Key), pair.Value)).ToList();
         Sideboards = ReadSideboards(entry, Cards.Select(card => card.Id).ToHashSet());
