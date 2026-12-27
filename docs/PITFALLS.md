@@ -1499,6 +1499,16 @@ result). The store is local only.
   宿主外部查询仍一律 `timeout` 化（host_load 15/10s，防御性——挂死形态一旦出现要快失败记 -1，
   不许无界等待）。发车通道（detach）先 probe（`docker exec -d` 即返）再用于长跑。
   *Check:* 判「挂死」要三件齐：无新输出 + 读数函数确认非等待 + 宿主/容器侧无推进；缺一件先按等待处理。
+- **detach 静默死 + barrier 把尸体当「在跑」空等封顶**（2026-12-27 basesample 实测，第三次同类事故的公共根）：
+  两臂 sim 被宿主内存挤压 SIGKILL（日志停在 ORT 初始化行，无异常无收尾行，.ls4 截断在 ~44%），barrier_wait
+  只认 logsetup 收尾行当完成信号，尸体被当「在跑」数到 240 分钟封顶才红——而 `ps` 一步就能验明死亡。
+  同根事故：锁等待零输出（8 小时锁死）、env 漏带慢 4 倍（慢≠死的第三形态）。另注意：pending 扫描以文件
+  存在判「已完成」（`-s` 测试），截断文件会静默入数据集，重发前必须先删。
+  *Rule:* 发车（detach）命令串自写 pid 文件（`echo $$ > 文件`），barrier 对没出收尾行的日志先 `kill -0`
+  验尸（`BARRIER_PIDS` 与日志同序），死即当场红退；收尾行缺失 + 进程消失 = 快速失败，不耗封顶。
+  活体探测要容器内 pid 命名空间里的真 pid（宿主 pid 对容器不可见）。
+  *Check:* 长跑链「在跑 N/N」连续几十分钟不动 → 先 `ps` 验尸再等；截断文件（尺寸 < 同批完整文件的 ~50%）
+  → 删 + 重发，不许靠链尾 verify 兜底。
 
 For whoever writes the next dynamic workflow here.
 
