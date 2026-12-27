@@ -1079,6 +1079,12 @@ these kinds.
   without those flags — a bare run produces a small file that fails differently. The `league-facts` pinned card count
   moves with the batch (say why in its comment). Bigger pool additions mean the trainer's exported models and the
   recorded samples are stale the same way (known consequence, tracker 2.3).
+- **`numbers.py --gauge` behind a running resident waits on the lock in silence** (2026-12-28): its container steps
+  call `container.sh --fast`, which queues on the resident's lock; the lock-wait's 30-second progress lines never
+  reach the caller when stdout is piped (`| tail` buffers), so 40 minutes of healthy waiting looks exactly like a
+  hang — the "三件齐" death test falsely convicts. *Recipe:* stop the resident (`resident.sh stop`) before the
+  gauge when nothing else needs it, restart after; or expect the wait and check `private/logs/container/` for a
+  fresh `-call.log` to tell "queued" from "dead" before killing anything.
 - **Inline grep/glob arguments shred through the PowerShell → bash.exe → resident.sh → docker exec quoting chain**
   (2026-12-22): `grep -E "^FAIL|error CS"` inside the chain lost its quotes — bash split the pattern at `|` into three
   commands (`error: command not found`); `git config --global --add safe.directory "*"` glob-expanded the `*` into file
