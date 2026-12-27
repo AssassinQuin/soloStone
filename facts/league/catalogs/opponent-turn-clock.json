@@ -1,0 +1,327 @@
+{
+  "source": "round-7 采样 mcts-vs-mcts 4200 局普查（数据源 private/train-run/round7/turn-census.txt，per-arch 段）",
+  "note": "对手爆发回合时钟先验：p50=该原型出场对局的中位终结回合；竞速/控制类看 p25 与 ge30_share 的双峰；le19_share 为 19 回合内结束占比",
+  "games_census": 4200,
+  "archetypes": {
+    "Big Questline Priest": {
+      "n": 450,
+      "p25": 16,
+      "p50": 21,
+      "p75": 24,
+      "min": 8,
+      "max": 71,
+      "le19_share": 0.43,
+      "ge30_share": 0.12
+    },
+    "Boarlock": {
+      "n": 1200,
+      "p25": 17,
+      "p50": 20,
+      "p75": 22,
+      "min": 7,
+      "max": 65,
+      "le19_share": 0.47,
+      "ge30_share": 0.03
+    },
+    "C'Thun Priest": {
+      "n": 60,
+      "p25": 11,
+      "p50": 17,
+      "p75": 20,
+      "min": 7,
+      "max": 34,
+      "le19_share": 0.75,
+      "ge30_share": 0.03
+    },
+    "Clone Mech Paladin": {
+      "n": 90,
+      "p25": 11,
+      "p50": 13,
+      "p75": 17,
+      "min": 9,
+      "max": 88,
+      "le19_share": 0.86,
+      "ge30_share": 0.04
+    },
+    "Highlander DH": {
+      "n": 180,
+      "p25": 14,
+      "p50": 18,
+      "p75": 24,
+      "min": 9,
+      "max": 56,
+      "le19_share": 0.57,
+      "ge30_share": 0.06
+    },
+    "Highlander Hunter": {
+      "n": 30,
+      "p25": 11,
+      "p50": 14,
+      "p75": 19,
+      "min": 10,
+      "max": 27,
+      "le19_share": 0.8,
+      "ge30_share": 0.0
+    },
+    "Hostage Mage": {
+      "n": 30,
+      "p25": 22,
+      "p50": 27,
+      "p75": 30,
+      "min": 17,
+      "max": 59,
+      "le19_share": 0.2,
+      "ge30_share": 0.27
+    },
+    "Igneous Odyn Warrior": {
+      "n": 90,
+      "p25": 18,
+      "p50": 20,
+      "p75": 23,
+      "min": 7,
+      "max": 38,
+      "le19_share": 0.44,
+      "ge30_share": 0.06
+    },
+    "Igneous Warrior": {
+      "n": 390,
+      "p25": 18,
+      "p50": 22,
+      "p75": 29,
+      "min": 8,
+      "max": 81,
+      "le19_share": 0.33,
+      "ge30_share": 0.25
+    },
+    "Illusionist Rogue": {
+      "n": 60,
+      "p25": 16,
+      "p50": 19,
+      "p75": 22,
+      "min": 12,
+      "max": 54,
+      "le19_share": 0.52,
+      "ge30_share": 0.05
+    },
+    "Lynessa Libram Paladin": {
+      "n": 210,
+      "p25": 12,
+      "p50": 15,
+      "p75": 18,
+      "min": 6,
+      "max": 69,
+      "le19_share": 0.79,
+      "ge30_share": 0.03
+    },
+    "Miracle Druid": {
+      "n": 240,
+      "p25": 12,
+      "p50": 15,
+      "p75": 18,
+      "min": 7,
+      "max": 69,
+      "le19_share": 0.79,
+      "ge30_share": 0.03
+    },
+    "Miracle Rogue": {
+      "n": 480,
+      "p25": 13,
+      "p50": 16,
+      "p75": 20,
+      "min": 7,
+      "max": 68,
+      "le19_share": 0.73,
+      "ge30_share": 0.02
+    },
+    "N'Zoth Rogue": {
+      "n": 270,
+      "p25": 15,
+      "p50": 19,
+      "p75": 21,
+      "min": 7,
+      "max": 68,
+      "le19_share": 0.58,
+      "ge30_share": 0.05
+    },
+    "Pirate Warrior": {
+      "n": 600,
+      "p25": 9,
+      "p50": 12,
+      "p75": 16,
+      "min": 6,
+      "max": 74,
+      "le19_share": 0.86,
+      "ge30_share": 0.03
+    },
+    "Shadow Priest": {
+      "n": 870,
+      "p25": 10,
+      "p50": 12,
+      "p75": 16,
+      "min": 7,
+      "max": 68,
+      "le19_share": 0.9,
+      "ge30_share": 0.01
+    },
+    "Thief Priest": {
+      "n": 300,
+      "p25": 17,
+      "p50": 23,
+      "p75": 31,
+      "min": 5,
+      "max": 90,
+      "le19_share": 0.36,
+      "ge30_share": 0.28
+    },
+    "Token DH": {
+      "n": 30,
+      "p25": 19,
+      "p50": 22,
+      "p75": 27,
+      "min": 15,
+      "max": 31,
+      "le19_share": 0.27,
+      "ge30_share": 0.17
+    },
+    "XL Blood DK": {
+      "n": 30,
+      "p25": 21,
+      "p50": 26,
+      "p75": 34,
+      "min": 13,
+      "max": 80,
+      "le19_share": 0.2,
+      "ge30_share": 0.33
+    },
+    "XL Deios Druid": {
+      "n": 330,
+      "p25": 15,
+      "p50": 19,
+      "p75": 22,
+      "min": 8,
+      "max": 90,
+      "le19_share": 0.57,
+      "ge30_share": 0.11
+    },
+    "XL HL Blood DK": {
+      "n": 30,
+      "p25": 15,
+      "p50": 18,
+      "p75": 20,
+      "min": 12,
+      "max": 25,
+      "le19_share": 0.7,
+      "ge30_share": 0.0
+    },
+    "XL HL Exodia Mage": {
+      "n": 240,
+      "p25": 20,
+      "p50": 26,
+      "p75": 37,
+      "min": 4,
+      "max": 84,
+      "le19_share": 0.22,
+      "ge30_share": 0.39
+    },
+    "XL HL Igneous Warrior": {
+      "n": 630,
+      "p25": 19,
+      "p50": 24,
+      "p75": 34,
+      "min": 4,
+      "max": 92,
+      "le19_share": 0.28,
+      "ge30_share": 0.33
+    },
+    "XL HL Lpg Mage": {
+      "n": 60,
+      "p25": 13,
+      "p50": 18,
+      "p75": 23,
+      "min": 7,
+      "max": 33,
+      "le19_share": 0.58,
+      "ge30_share": 0.1
+    },
+    "XL HL N Roll Warrior": {
+      "n": 180,
+      "p25": 17,
+      "p50": 19,
+      "p75": 25,
+      "min": 9,
+      "max": 90,
+      "le19_share": 0.51,
+      "ge30_share": 0.15
+    },
+    "XL HL Rainbow DK": {
+      "n": 30,
+      "p25": 18,
+      "p50": 24,
+      "p75": 31,
+      "min": 14,
+      "max": 51,
+      "le19_share": 0.3,
+      "ge30_share": 0.27
+    },
+    "XL HL Shudder Shaman": {
+      "n": 180,
+      "p25": 16,
+      "p50": 22,
+      "p75": 30,
+      "min": 9,
+      "max": 91,
+      "le19_share": 0.41,
+      "ge30_share": 0.26
+    },
+    "XL Highlander DH": {
+      "n": 30,
+      "p25": 25,
+      "p50": 28,
+      "p75": 35,
+      "min": 13,
+      "max": 47,
+      "le19_share": 0.07,
+      "ge30_share": 0.47
+    },
+    "XL Highlander Druid": {
+      "n": 240,
+      "p25": 15,
+      "p50": 20,
+      "p75": 26,
+      "min": 7,
+      "max": 80,
+      "le19_share": 0.46,
+      "ge30_share": 0.15
+    },
+    "XL Highlander Hunter": {
+      "n": 30,
+      "p25": 11,
+      "p50": 14,
+      "p75": 17,
+      "min": 9,
+      "max": 21,
+      "le19_share": 0.93,
+      "ge30_share": 0.0
+    },
+    "XL Highlander Warlock": {
+      "n": 690,
+      "p25": 17,
+      "p50": 22,
+      "p75": 29,
+      "min": 8,
+      "max": 92,
+      "le19_share": 0.37,
+      "ge30_share": 0.23
+    },
+    "XL Seedlock": {
+      "n": 120,
+      "p25": 13,
+      "p50": 16,
+      "p75": 18,
+      "min": 9,
+      "max": 26,
+      "le19_share": 0.81,
+      "ge30_share": 0.0
+    }
+  }
+}

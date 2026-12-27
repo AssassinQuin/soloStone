@@ -362,5 +362,27 @@ internal static class CatalogsProof
             throw new InvalidOperationException("catalogs: FollowRules does not read EDR_469e as trigger-visual.");
         if (SabberStoneCore.Actions.FollowRules.IsGrantCard("GBL_999e"))
             throw new InvalidOperationException("catalogs: IsGrantCard must not claim the card-state row GBL_999e.");
+
+        // opponent-turn-clock：逐原型终结回合分布（round-7 采样 4200 局普查的先验表，对抗轮的对手时钟特征原料）。
+        // 原型名不进卡表，只验字段齐、行数、分位数单调与占比范围。
+        if (!SabberStoneCore.Loader.Catalogs.TryGet("opponent-turn-clock", out var clock)
+            || !clock.TryGetProperty("archetypes", out var clockRows))
+            throw new InvalidOperationException("catalogs: opponent-turn-clock is missing or has no archetypes section.");
+        int clockN = 0;
+        foreach (var row in clockRows.EnumerateObject())
+        {
+            clockN++;
+            if (!row.Value.TryGetProperty("n", out var n) || n.GetInt32() <= 0)
+                throw new InvalidOperationException("catalogs: opponent-turn-clock row without positive n: " + row.Name);
+            if (!row.Value.TryGetProperty("p25", out var p25) || !row.Value.TryGetProperty("p50", out var p50)
+                || !row.Value.TryGetProperty("p75", out var p75))
+                throw new InvalidOperationException("catalogs: opponent-turn-clock row missing quantiles: " + row.Name);
+            if (p25.GetInt32() > p50.GetInt32() || p50.GetInt32() > p75.GetInt32() || p25.GetInt32() < 1 || p75.GetInt32() > 100)
+                throw new InvalidOperationException("catalogs: opponent-turn-clock quantiles not monotonic or out of range: " + row.Name);
+            if (!row.Value.TryGetProperty("ge30_share", out var ge) || ge.GetDouble() is < 0 or > 1)
+                throw new InvalidOperationException("catalogs: opponent-turn-clock ge30_share out of [0,1]: " + row.Name);
+        }
+        if (clockN != 32)
+            throw new InvalidOperationException($"catalogs: opponent-turn-clock has {clockN} archetype rows, expected 32.");
     }
 }
