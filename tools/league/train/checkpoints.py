@@ -37,7 +37,8 @@ def load_model(path, device, card_ids=None, arch_names=None, heads=None, probe=N
     末层 [1,dim]），调用方给了 value_bins（fit 传现在的 VALUE_BINS）就升到那个格数建新网络——先在 state dict
     里改尾层形状再 strict 装载：weight 每行 = γ·s_b 乘旧的 [1,dim] 行（logits_b = γ·s_b·z，z=0 时期望 0.5，单调性靠 γ）、
     bias_b = γ·(s_b−0.5)·b_old（softmax 里常数项不变，等价于 γ·s_b·z_old）。不给 value_bins 就按存盘形状建，evaluate、
-    parity、export 的缺省路径和过去逐位一致。probe 是一小批决定的原样输入（13 个张量）：
+    parity、export 的缺省路径和过去逐位一致。probe 是一小批决定的原样输入（13 个张量，新词表索引空间；
+    喂旧模型前自动映射回旧词表空间）：
     给了就在它上面对比新旧 value，平均 |Δ| < VALUE_PROBE_TOL 才收；超线降级「只带主干」，value 尾层零初始化（E≡0.5）。
     走了哪条路记在 model.value_init（fit 抄进 fit_record）：path 是 native（形状相同原样装载）/ migrated / downgraded，
     带格数、γ 和探针的平均 |Δ|。"""
@@ -108,8 +109,37 @@ def load_model(path, device, card_ids=None, arch_names=None, heads=None, probe=N
                         "gamma": float(gamma) if migrated else None}
     model.load_state_dict(state)
     if migrated and probe is not None and "value" in model.heads and "value" in old.heads:
+        # 探针/校准批是新词表索引空间的张量，旧模型的嵌入与 seen 表按存盘词表建——喂 old 前先把卡牌与原型
+        # 索引映射回旧空间（照 ID/名字对齐的换位，新卡与新原型置 -1 走「无」哨兵）；不映射则词表一扩就索引越界，
+        # 没扩时索引平移也让新旧 value 的对比读错行，闸就失效了。
+        card_map = torch.full((len(ids),), -1, dtype=torch.long)
+        for j, cid in enumerate(ids):
+            i = rows.get(cid)
+            if i is not None:
+                card_map[j] = i
+        seat_map = None
+        if align_arch and saved_arch is not None:
+            seat_rows = {name: k for k, name in enumerate(saved_arch)}
+            seat_map = torch.full((len(arch_names),), -1, dtype=torch.long)
+            for j, name in enumerate(arch_names):
+                k = seat_rows.get(name)
+                if k is not None:
+                    seat_map[j] = k
+
+        def to_old_space(feeds):
+            out = dict(feeds)
+            cmap = card_map.to(out["card"].device)
+            for key in ("card", "card2", "a_card", "a_card2"):
+                t = out[key]
+                out[key] = torch.where(t < 0, t, cmap[t.clamp_min(0)])
+            if seat_map is not None and "deck" in out:
+                smap = seat_map.to(out["deck"].device)
+                t = out["deck"]
+                out["deck"] = torch.where(t < 0, t, smap[t.clamp_min(0)])
+            return out
+
         with torch.no_grad():
-            old_value = dict(zip(old.output_names, old(**probe)))["value"]
+            old_value = dict(zip(old.output_names, old(**to_old_space(probe))))["value"]
             new_value = dict(zip(model.output_names, model(**probe)))["value"]
             delta = float((new_value - old_value).abs().mean())
         model.value_init["mean_abs_delta"] = delta
@@ -119,7 +149,8 @@ def load_model(path, device, card_ids=None, arch_names=None, heads=None, probe=N
             # 探针的留出批，检查仍是独立复核）。校准也到不了线才降级。
             calibrated = False
             if calibrate is not None and saved_bins == 1:
-                calibrated = _calibrate_value_tail(model, old, tail, calibrate, probe, device)
+                calibrated = _calibrate_value_tail(model, old, tail, calibrate, to_old_space(calibrate), probe,
+                                                   to_old_space(probe), device)
                 if calibrated:
                     delta = model.value_init["mean_abs_delta"]
             if not calibrated:
@@ -132,10 +163,11 @@ def load_model(path, device, card_ids=None, arch_names=None, heads=None, probe=N
     return model.eval()
 
 
-def _calibrate_value_tail(model: Net, old: Net, tail: int, calibrate, probe, device) -> bool:
+def _calibrate_value_tail(model: Net, old: Net, tail: int, calibrate, old_calibrate, probe, old_probe, device) -> bool:
     """迁移尾层的净化式校准：把主干特征 f 一次前向预计算（value 头前两层不动，迁移只换了末层，f 对新旧头一致），
     目标 = 旧标量头输出的 two-hot 分箱，只优化 17×dim 尾层到收敛；再在探针批上独立复核。过线返回 True 并把
-    mean_abs_delta / path 写进 model.value_init。"""
+    mean_abs_delta / path 写进 model.value_init。calibrate/probe 是新词表空间的批（喂 model），
+    old_calibrate/old_probe 是 load_model 映射回旧词表空间的同内容批（喂 old）。"""
     import torch
     from .batches import _two_hot
 
@@ -144,7 +176,7 @@ def _calibrate_value_tail(model: Net, old: Net, tail: int, calibrate, probe, dev
     try:
         with torch.no_grad():
             model(**calibrate)
-            old_v = dict(zip(old.output_names, old(**calibrate)))["value"].float()
+            old_v = dict(zip(old.output_names, old(**old_calibrate)))["value"].float()
     finally:
         hook.remove()
     f = captured["f"]                                   # [N, dim]，主干特征（两代头共享）
@@ -161,7 +193,7 @@ def _calibrate_value_tail(model: Net, old: Net, tail: int, calibrate, probe, dev
         model.value[tail].weight.copy_(weight)
         model.value[tail].bias.copy_(bias)
         new_value = dict(zip(model.output_names, model(**probe)))["value"]
-        old_value = dict(zip(old.output_names, old(**probe)))["value"]
+        old_value = dict(zip(old.output_names, old(**old_probe)))["value"]
         delta = float((new_value - old_value).abs().mean())
     model.value_init["mean_abs_delta"] = delta
     model.value_init["path"] = "calibrated"

@@ -57,7 +57,7 @@ NO_RUNTIME = "onnx and onnxruntime are not both in this Python (the training ven
 VOCAB = [f"CARD_{i:02d}" for i in range(20)]
 SVOCAB = [f"SYN_{i:02d}" for i in range(40)]      # 合成数据的卡：0–9 是状态行和正确动作的卡，11–12 是诱饵动作的，20 起是局号
 # 合成数据的原型画像，量级照真实文件头量的（第 0 轮的 32 个原型：0 到 82、均值 3.7、四成是 0）。画像投影在卡组行和候选行的
-# 向量里本来就占大头：画像的数再大一个量级，候选行里的证据（第 0 格）就被它淹没，信念头学不动（2026-12-19 的探针：
+# 向量里本来就占大头：画像的数再大一个量级，候选行里的证据（第 0 格）就被它淹没，信念头学不动（探针实测：
 # 画像 rms 150 时信念停在 0.20，rms 11 时到 1.0）。
 SYN_PROFILES = np.array([[82 if j == 0 else 48 if j == 2 else (3 * i + j) % 17 for j in range(52)] for i in range(3)], dtype=np.int16)
 SYN_PROFILES[:, ::9] = 0
@@ -675,7 +675,7 @@ class SampleFiles(LeagueCase):
 
 @unittest.skipIf(torch is None, MISSING)
 class VocabularyUnion(LeagueCase):
-    """词表不同的两份样本按卡牌 ID 合到并集（2026-12-19：引擎换了词表以后，第 0 轮和第 1 轮的样本天然是两套字典）：
+    """词表不同的两份样本按卡牌 ID 合到并集（引擎换了词表以后，两轮的样本天然是两套字典）：
     并集先第一份原序、别的文件多出来的 ID 接在后面；同一张卡在两份里落到同一个下标；原型词表同理，新原型的画像
     取自它自己那份文件；词表相同的组合不过查表，老缓存照用。"""
 
@@ -795,7 +795,7 @@ class TargetsAndBatches(LeagueCase):
             alone = T.loss_of(model, T.Batch(s, self.kinds, answered, CPU, t), {"policy": 1.0})[1]["policy"]
             row = T.agreement_rows(np.full((40, 8), -1.0e9), s, np.arange(40), s.label >= 0)
         # 没答案的在不在批里，策略的损失都一样：批形状不同（40 行对 38 行）时 GEMM 的累加次序不同，float32 下差到 1 个 ulp
-        # （2026-12-19 量到 1.2e-7），所以比到小数 5 位，和上面那条一样。
+        # （量到 1.2e-7），所以比到小数 5 位，和上面那条一样。
         self.assertAlmostEqual(float(whole), float(alone), places=5)
         self.assertEqual(row["decisions"], 38)                           # 40 个里去掉 2 个没答案的
         self.assertTrue(math.isnan(T.agreement_rows(np.zeros((0, 3)), s, np.array([], dtype=np.int64), [])["agreement"]))
@@ -948,7 +948,7 @@ class TargetsAndBatches(LeagueCase):
 
 @unittest.skipIf(torch is None, MISSING)
 class SampleWeights(LeagueCase):
-    """样本权重（tracker 2.3，2026-12-21 定界：发现池残差偏斜的训练侧补偿，不进引擎）：动作行里带未实现卡的决定降权，
+    """样本权重（tracker 2.3 定界：发现池残差偏斜的训练侧补偿，不进引擎）：动作行里带未实现卡的决定降权，
     实现判定吃 implemented-dump.tsv 的二值 implemented 列；开关不开（不给权重数组）时损失一个数字都不变。"""
 
     def setUp(self):
@@ -1303,6 +1303,31 @@ class TwoHotValueHead(LeagueCase):
         with torch.no_grad():
             value = dict(zip(loaded.output_names, loaded(**feeds)))["value"]
         self.assertTrue(torch.allclose(value, torch.full_like(value, 0.5), atol=1e-6))
+
+    def test_a_grown_vocabulary_probe_maps_back_into_the_old_space(self):
+        """词表扩张后的迁移探针：probe 在新词表空间（带新卡行、新原型行），喂旧模型前映射回旧空间——
+        不映射是索引越界（新卡序号撞进旧嵌入表的哨兵行之外）或读错行（平移的序号），闸就失效。
+        断言 mean_abs_delta 等于手算的「old 在映射后输入上」与「new 在原 probe 上」的差，映射读错行就露馅。"""
+        old, path = self.legacy_checkpoint("scalar-grow.pt", bias=0.05)
+        new_vocab = VOCAB[:8] + ["NEW_A", "NEW_B"]
+        new_arch = ["Arch B", "Arch A", "NEW_ARCH"]
+        feeds = Checkpoints.feeds(0)                          # 新空间：座 0 = "Arch B"，座 2 = 新原型
+        feeds["deck"] = torch.full_like(feeds["deck"], 2)     # 整批都坐在旧表没有的座上
+        feeds["card"][:, 1] = len(VOCAB[:8]) + 1              # 一行新卡（旧嵌入表越界的序号）
+        feeds["card2"][:, 2] = -1                             # 一行 -1 哨兵，映射后仍是 -1
+        loaded = T.load_model(path, CPU, card_ids=new_vocab, arch_names=new_arch, probe=feeds,
+                              value_bins=M.VALUE_BINS)
+        info = loaded.value_init
+        self.assertEqual(info["path"], "migrated")
+        old_space = dict(feeds)
+        old_space["deck"] = torch.full_like(feeds["deck"], 1)         # "Arch B" 在旧表的座
+        old_space["card"][:, 1] = -1                                  # 新卡进旧空间是「无」
+        old_space["card2"][:, 2] = -1
+        with torch.no_grad():
+            reference = dict(zip(old.output_names, old(**old_space)))["value"]
+            value = dict(zip(loaded.output_names, loaded(**feeds)))["value"]
+        self.assertAlmostEqual(info["mean_abs_delta"], float((value - reference).abs().mean()), places=6)
+        self.assertLess(info["mean_abs_delta"], M.VALUE_PROBE_TOL)
 
     @unittest.skipIf(onnx is None or onnxruntime is None, NO_RUNTIME)
     def test_default_flags_keep_the_export_and_the_outputs_exactly_as_before(self):
@@ -2555,7 +2580,7 @@ class Export(LeagueCase):
 class ExportAligned(LeagueCase):
     """export 命令：检查点按卡牌 ID / 原型名对齐到引擎现在的词表。带过来的行一位不差、新来的行是初值 seen 0、
     丢掉的行留在账里只数个数；同一份检查点同一份词表同一颗种子导出的一模一样；对齐后的前缀 parity 能对拍。
-    （第 0 轮样本里有 56 个皮肤英雄/技能的别名 ID，引擎 2026-12-19 的词表并掉了它们、添了 10 张新卡：
+    （第 0 轮样本里有 56 个皮肤英雄/技能的别名 ID，引擎的词表并掉了它们、添了 10 张新卡：
     训练在样本词表上，交给模拟器的 ONNX 按引擎词表导，模拟器的 NeuralPolicy.Session 才肯装。）"""
 
     def build_source(self):
