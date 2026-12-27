@@ -1587,6 +1587,16 @@ For whoever writes the next dynamic workflow here.
   连续两轮 + 文件/局数不全）缺一不可；driver 退出后先 grep 任务日志的 `| exit=` 再下任何死亡结论。
   *Check:* 「静默死」定罪前先查任务日志 footer——有 `| exit=0` 就没死过，查的应是屏障为什么误判。
 
+- **barrier 的 pid↔日志位置配对：索引不逐日志前进 + 排序依赖，两样都咬人**（2026-12-28 蒸馏四发实测）：
+  barrier_wait 的循环变量 i 只在「宽限一轮」分支自增——日志[i]出了收尾行被跳过后 i 原地不动，第二个无收尾行
+  日志永远拿 pids[0] 探活；恰好 lane A 先完工（pid 退出）+新 footer 经宿主挂载晚几秒可见，lane B 的日志就配着
+  lane A 的 pid 被判死，整波误 abort。死因排查还被自己带偏过一轮：`.pids/` 里混着上一会话的 `*-arm2.pid`，
+  `cat *.pid` 按文件名排序把新旧值错位对号，凭空多出一个不存在的 pid 之谜。
+  *Rule:* 探活配对要么按内容键（日志头自带 `--seed`，pid 文件 `<seed>.pid`，与任何排序无关——LeagueSim 车道
+  都走这条），要么位置模式必须逐日志 i++；发车方换 pid 键方案时旧 pid 文件预清（`rm -f .pids/*.pid`）。
+  driver 因 barrier 失败退出前先 pkill 同波 sim——孤儿 sim 是下一发同种子双写撞死的毒源。
+  *Check:* 「配对错位」定罪前先数 pid 文件个数对上任务数——`cat .pids/*.pid` 的输出顺序是文件名序不是发车序。
+
 - **Never edit a shell script while a background call is executing it** (2026-12-21): bash reads a script incrementally
   and re-seeks by byte offset after every command — an edit that shifts bytes ahead of the running line makes the live
   shell resume mid-token and execute garbage. A gauge run was holding `container.sh` when the `ensure_logstream` wiring
