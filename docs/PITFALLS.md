@@ -1571,6 +1571,16 @@ For whoever writes the next dynamic workflow here.
   （6GB WSL VM）在波屏障处单独读数（容器内 `free -m`）单独降档——CPU 自适应不保证内存安全。
   *Check:* 长跑发车后看第一波 fired 行数，1 行 = 串行，先问一句再跑完。
 
+- **判死先验尸：barrier 探针把 exec 失败反相成死亡，误判一整波还带歪全部归因**（2026-12-27 basesample 实测）：
+  barrier_wait 活体探测 `! docker exec kill -0` 把探针自身失败（docker/容器瞬时错，rc≥2）和「真无此进程」
+  （rc=1）一锅端，连续两轮 exec 失败就把健康任务判死、driver 自杀——被「判死」的任务 detach 着继续跑完
+  落盘（当天的 15:05/15:26 两波全是这种误判），层层误读成「静默死×7 → VM 顶爆 → GPU 异常」，尾巴还被
+  错误地压成单车道；事后 opt agent 验尸：全部任务 `| exit=0` 完整收尾。真死只有两类：确定性崩种子
+  （SKIP_SEEDS 管）和运行中改了引擎数据文件（Archetypes.Load 134）。
+  *Rule:* 探针区分 rc=1（死）与 rc≥2（探针失败，按存活重测+留痕）；判死三件齐（无收尾行 + kill -0 rc=1
+  连续两轮 + 文件/局数不全）缺一不可；driver 退出后先 grep 任务日志的 `| exit=` 再下任何死亡结论。
+  *Check:* 「静默死」定罪前先查任务日志 footer——有 `| exit=0` 就没死过，查的应是屏障为什么误判。
+
 - **Never edit a shell script while a background call is executing it** (2026-12-21): bash reads a script incrementally
   and re-seeks by byte offset after every command — an edit that shifts bytes ahead of the running line makes the live
   shell resume mid-token and execute garbage. A gauge run was holding `container.sh` when the `ensure_logstream` wiring

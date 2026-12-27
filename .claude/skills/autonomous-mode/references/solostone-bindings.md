@@ -27,7 +27,7 @@
 - 状态文件 `private/train-run/round<N>/status.json`（stage/pid/ts）；巡检只读状态文件三选一：推进/修复/静默，不拉全日志
 - 并发 2-8，负载自适应（21 个并发 mcts 碾碎 6 核 CPU、GPU 饿到 1% 的教训）；宿主 CPU/GPU 上限 80%（`lib.sh` 的 `admit`/`load_guard`）
 - 「最低任务」配招（负责人 2026-12-27 定）：负责人要玩游戏会说「最低任务」——长跑发车一律压到单车道（basesample `WAVE=1`）+ 按需 `SOLOSTONE_ADMIT_SKIP_MEM/CPU=1` 维豁免（留痕在 admit 行）；其余时候发车默认动态自适应（WAVE 波屏障按宿主 CPU 与 VM 内存自调，basesample/loop 两个采样脚本都有）。
-- VM 内存档位（负责人 2026-12-27 授权）：仅训练、无其他服务时 VM 可提高——`private/train-run/loop/vmmem.sh 10` 切 10GB（切档在 WSL 空闲边界做，`wsl --shutdown` 杀容器，先停 driver 与 resident）；10GB 档采样 `WAVE_MAX=6`，6GB 档 `WAVE_MAX=4`（5 车道 15:05 三连静默死的峰值口径：每任务 ~1.15GB）。游戏/其他服务在场回 6GB。
+- VM 内存档位（负责人 2026-12-27 授权）：仅训练、无其他服务时 VM 可提高——`private/train-run/loop/vmmem.sh 10` 切 10GB（切档在 WSL 空闲边界做，`wsl --shutdown` 杀容器，先停 driver 与 resident）；10GB 档采样 `WAVE_MAX=6`，6GB 档 `WAVE_MAX=4`（余量口径：每任务峰值实测 ~1.15GB，并发×峰值对 VM 上限算）。游戏/其他服务在场回 6GB。
 - 发车自证四件（发车后 2 分钟内核对）：`private/logs/container/` 出现新 detach 日志、容器内 `pgrep -af LeagueSim` 有进程、任务日志首行推进、**推理后端与预期一致**（日志里 `CUDA execution provider enabled` 出现=GPU，2026-12-27 basesample 漏 GPU env 全程 CPU 慢 4 倍的实证——自证三件全绿照样是错口径）；判挂死杀进程前先跑 `host_load` 核对——`admit` 等宿主余量（20 秒重测、30 分钟窗）是合法等待
 - GPU 由 `container_common.sh` gpu_auto 自动判定；git 推送走本地代理 127.0.0.1:10809
 - 宿主 docker 命令带容器路径必须 `MSYS_NO_PATHCONV=1`
