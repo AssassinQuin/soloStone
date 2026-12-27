@@ -546,6 +546,33 @@ internal static class CThunPriestProof
             "healing our own side stays open to the greedy (the line only guards the side, the greedy picks the target;"
             + " got " + heal.Target?.Card?.Id + ", phase " + healPhase + ")");
         Check(game.Process(heal), "the heal resolves");
+
+        // 僵局兜底（高胜探针的四败全是 t37 之后的僵局疲劳死）：停手线以下贪心想空过时，有产出动作就不许
+        // 空过——组合件被禁也要开发（裸打克苏恩胜过疲劳死）、能攻先攻、有法术施法；停手线以上贪心照旧
+        //（上面的护栏局牌库还满，裸打克苏恩照样被拦，两条不相扰）。
+        LeagueCardsProof.SetHand(game, me, Cthun, Servitude);
+        MechanicProof.Mana(me, 10);
+        while (me.DeckZone.Count > CThunPriestLinePolicy.FatigueHold)
+            me.DeckZone.Remove(me.DeckZone[me.DeckZone.Count - 1]);
+        (PlayerTask stall, int stallPhase) = line.Judge(game, me, Runner.Legal(game));
+        Check(stallPhase == CThunPriestLinePolicy.PhaseOrdinary && stall.PlayerTaskType == PlayerTaskType.PLAY_CARD
+                && stall.Source?.Card.Id == Cthun,
+            "below the fatigue hold a stalled hand develops the naked C'Thun instead of passing (got "
+            + stall.Source?.Card.Id + ", " + stall.PlayerTaskType + ", phase " + stallPhase + ")");
+        AdvanceToTurn(game, 6);
+        PlayerTask breakerAttack = CThunPriestLinePolicy.StallBreaker(me, Runner.Legal(game));
+        Check(breakerAttack != null && breakerAttack.PlayerTaskType is (PlayerTaskType.MINION_ATTACK
+                or PlayerTaskType.HERO_ATTACK),
+            "the stall breaker attacks with a ready minion instead of passing (got " + breakerAttack?.PlayerTaskType + ")");
+        LeagueCardsProof.SetHand(game, me, Ascent);
+        while (me.DeckZone.Count > CThunPriestLinePolicy.FatigueHold)
+            me.DeckZone.Remove(me.DeckZone[me.DeckZone.Count - 1]);
+        me.BoardZone.Remove(ours);
+        game.DeathProcessingAndAuraUpdate();
+        PlayerTask breakerSpell = CThunPriestLinePolicy.StallBreaker(me, Runner.Legal(game));
+        Check(breakerSpell != null && breakerSpell.PlayerTaskType == PlayerTaskType.PLAY_CARD
+                && breakerSpell.Source?.Card.Id == Ascent,
+            "the stall breaker casts a spell when nothing can attack (got " + breakerSpell?.Source?.Card.Id + ")");
     }
 
     // 断言 7（真实联赛对局冒烟）：对快攻、控制、镜像各两个种子、两个座位，「线名的动作必须合法」在每个决定上；

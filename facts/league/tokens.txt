@@ -196,6 +196,8 @@ TTN_430t
 TTN_302t
 # 腐化(corrupt)版（Actions/HandProgressRules 的 HigherCostPlayed）：提克特斯。
 DMF_118t
+# 腐化(corrupt)版（同上）：洞察。
+DMF_054t
 # 微型化/巨型化：从手牌打出时加进手里的那一版（Actions/OnPlayRules）：滑冰元素、绒绒虎的微型版，水宝宝鱼人的巨型版。
 TOY_375t
 TOY_811t

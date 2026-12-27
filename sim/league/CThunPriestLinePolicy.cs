@@ -532,7 +532,28 @@ public sealed class CThunPriestLinePolicy : IJudging
         // 克苏恩的激活只由技能机决定：线不点的时候，贪心不能替它点（贪心给这类动作 9 分，比结束回合高）。
         allowed.RemoveAll(task => task.PlayerTaskType == PlayerTaskType.ACTIVATE_OLD_GOD);
         if (allowed.Count == 0) allowed.Add(legal.FirstOrDefault(task => task.PlayerTaskType == PlayerTaskType.END_TURN) ?? legal[0]);
-        return _fallback.Choose(me.Game, me, allowed);
+        PlayerTask pick = _fallback.Choose(me.Game, me, allowed);
+        // 僵局兜底：贪心想空过，盘面就真没事干了——组合件被禁/抽滤停手之后一路空过到疲劳死是这条线
+        // 输掉僵局的方式（高胜探针的四败全是 t37 之后的僵局疲劳死），停手线以下不许空过，有产出动作就近打一个。
+        return pick.PlayerTaskType == PlayerTaskType.END_TURN ? StallBreaker(me, legal) ?? pick : pick;
+    }
+
+    // 僵局兜底：抽滤停手线以下（牌库快见底、没有值得等的下一回合）才生效，贪心想结束回合时拿它顶上。
+    // 次序：能攻先攻（先打脸后换随从）> 开发随从（最便宜，含被禁的组合件——裸打胜过疲劳死）> 施法（最便宜）。
+    internal static PlayerTask StallBreaker(Controller me, IReadOnlyList<PlayerTask> legal)
+    {
+        if (me.DeckZone.Count > FatigueHold) return null;
+        Controller foe = me.Opponent;
+        PlayerTask attack = legal.FirstOrDefault(task => task.PlayerTaskType is (PlayerTaskType.MINION_ATTACK
+                or PlayerTaskType.HERO_ATTACK) && task.Target == foe.Hero)
+            ?? legal.FirstOrDefault(task => task.PlayerTaskType is (PlayerTaskType.MINION_ATTACK
+                or PlayerTaskType.HERO_ATTACK) && task.Target != null);
+        if (attack != null) return attack;
+        PlayerTask develop = legal.Where(task => IsPlay(task) && task.Source?.Card.Type == CardType.MINION)
+            .OrderBy(task => Cost(task.Source)).FirstOrDefault();
+        if (develop != null) return develop;
+        return legal.Where(task => IsPlay(task) && task.Source?.Card.Type == CardType.SPELL && Cost(task.Source) <= me.RemainingMana)
+            .OrderBy(task => Cost(task.Source)).FirstOrDefault();
     }
 
     // ---- 小工具 ----

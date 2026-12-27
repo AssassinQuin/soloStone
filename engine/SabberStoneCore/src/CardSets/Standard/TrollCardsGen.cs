@@ -908,7 +908,7 @@ namespace SabberStoneCore.CardSets.Standard
 					{
 						if (c.BoardZone.IsFull) return;
 						// 虎的数值记在它自己的实体上（写法同灌注的魔像），不改共享的定义；并且走引擎的召唤：
-						// 0 费法术召出来的 0/0 当场死掉。以前直接放进战场，0 血的虎一直留在场上（2026-12-13 的 39,060 局里 7 局）。
+						// 0 费法术召出来的 0/0 当场死掉。直接放进战场会让 0 血的虎一直留在场上。
 						int n = t[GameTag.TAG_LAST_KNOWN_COST_IN_HAND];
 						var tiger = (Minion)Entity.FromCard(in c, Cards.FromId("TRL_309t"),
 							new EntityData { [GameTag.ATK] = n, [GameTag.HEALTH] = n, [GameTag.CREATOR] = s.Id });
@@ -3434,7 +3434,6 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				TopdeckTask = ComplexTask.Create(
 					new DamageTask(3, EntityType.HERO),
-					new DrawTask(),
 					new CopyTask(EntityType.SOURCE, Zone.DECK, 2))
 			}));
 
