@@ -1536,6 +1536,14 @@ For whoever writes the next dynamic workflow here.
   wanted to land; the edit waited for the run to finish. *Rule:* edits to `tools/league/*.sh` wait out any call that
   sourced them — the same byte-stable discipline as AGENTS.md's mid-run rule, applied to our own scripts.
 
+- **Quoted conditional words in command substitution yield a bare empty word on Git Bash 5.3** (2026-12-27): inside
+  `cmd=$(helper … "${var:+text=$var}" …)` with `var` empty, this host's bash 5.3.9 expands to ONE empty argument
+  (stock bash drops the word entirely) — a `key=value` validating helper then dies on the empty arg. *Rule:* call sites
+  pass whole-word quoted empties instead — `extra="$var"`, `fp16="${VAR:-}"` — and the helper treats an empty optional
+  value as absent (`lib.sh` fire_sim does). A pure-argument fire_sim selftest on all five call sites is what caught it;
+  syntax checks (`bash -n`) do not see argument-level shape.
+
+
 ## Training, samples and the evaluator
 
 The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samples.cs` (every decision to a file),

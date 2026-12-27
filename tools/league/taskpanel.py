@@ -16,6 +16,7 @@ STATUSES = ("pending", "running", "done", "red", "wait")
 # check 的拦停线：80% 是发车线（gate.sh admit 管），
 # 这里是更硬的兜底线——超线即拦停模型收口，把异常顶到眼前。
 MEM_STOP = 92          # 内存 used %
+OURS_MEM_STOP_GB = 3.0  # 全局内存超线时我方 vmmem 的拦停额度（低于它=外部进程所致，只提示）
 DISK_STOP = 90         # 磁盘 used %
 DISK_FREE_MIN = 20 * 2**30   # 磁盘绝对余量 20GB
 STRAY_CONTAINERS = 3   # 非 resident/logs 的容器堆积上限
@@ -38,6 +39,12 @@ def machine_state(brief):
         except OSError:
             pass
     try:
+        def _vmmem_gb():
+            q = subprocess.run(
+                ["powershell", "-NoProfile", "-Command",
+                 '(Get-Process vmmemWSL -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum/1MB'],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15)
+            return float(q.stdout.strip()) if q.returncode == 0 and q.stdout.strip() else None
         out = subprocess.run(
             ["powershell", "-NoProfile", "-Command",
              'Get-CimInstance Win32_OperatingSystem | ForEach-Object { "{0:N2} {1:N2}" -f (($_.TotalVisibleMemorySize - $_.FreePhysicalMemory)/1MB), ($_.TotalVisibleMemorySize/1MB) }'],
@@ -47,7 +54,14 @@ def machine_state(brief):
             pct = used / total * 100
             nums["mem"] = f"{pct:.0f}% ({used:.1f}/{total:.1f}GB)"
             if pct > MEM_STOP:
-                warns.append(f"内存 {pct:.0f}%（{used:.1f}/{total:.1f}GB）超拦停线")
+                # 全局内存超线先归因：源不是 vmmem（我方容器，游戏等外部进程吃满全局）只提示不拦停，
+                # 我方 vmmem 超额度才拦——「任务异常不连坐机器」的双向语义。
+                ours = _vmmem_gb()
+                if ours is None or ours > OURS_MEM_STOP_GB:
+                    tag = f"（我方 vmmem {ours:.1f}GB）" if ours is not None else "（vmmem 读数失败按我方处理）"
+                    warns.append(f"内存 {pct:.0f}%（{used:.1f}/{total:.1f}GB）超拦停线{tag}")
+                else:
+                    print(f"# 巡检：全局内存 {pct:.0f}% 超线，源非我方（vmmem {ours:.1f}GB<{OURS_MEM_STOP_GB:.0f}），不拦停")
     except (OSError, subprocess.TimeoutExpired, ValueError):
         pass
     try:
