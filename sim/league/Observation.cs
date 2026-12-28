@@ -8,11 +8,12 @@ namespace LeagueSim;
 
 /// <summary>
 /// 词表：引擎的整张卡表，卡牌 ID 按字符序排好，一张卡的序号就是它在这个次序里的位置。
-/// 样本文件里写的是这个序号，网络也按它取向量；训练器只在样本文件的开头读到这份次序，不需要引擎。
+/// 运行时构造定义（facts 无行的附魔/token，Card.IsRuntimeDefined）不进词表：词表序与冻结模型的卡序对齐，
+/// 多一张就整体错位。样本文件里写的是这个序号，网络也按它取向量；训练器只在样本文件的开头读到这份次序，不需要引擎。
 /// </summary>
 public static class CardIndex
 {
-    private static readonly Lazy<string[]> Table = new(() => Cards.All.Select(card => card.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray());
+    private static readonly Lazy<string[]> Table = new(() => Cards.All.Where(card => !card.IsRuntimeDefined).Select(card => card.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray());
 
     public static IReadOnlyList<string> Ids => Table.Value;
 
@@ -380,7 +381,7 @@ public sealed class Observation
     /// 见 Actions/CorpseRules.cs），5 水晶数（BaseMana），6 剩余法力（RemainingMana），7 临时法力（TemporaryMana），
     /// 8 本局用掉的尸体（CORPSES_SPENT_THIS_GAME），9 本局锁过的法力合计（OverloadThisGame），10–15 为 0。
     /// 两边都编：护甲、疲劳、过载、尸体都是客户端摆在对方面前的公开数；尸体的可见性按 wiki 的 Corpse 页核实过
-    /// （2026-12-17 下载）：死骑的计数随时可见，别的职业出了死骑牌才显示，总数等于对面公开的随从死亡数——两格都是
+    /// （死骑的计数随时可见，别的职业出了死骑牌才显示，总数等于对面公开的随从死亡数）——两格都是
     /// 公开信息，对方的两格编真值，不写 0。
     /// </summary>
     private static void ResourceRow(Controller player, short[] n)

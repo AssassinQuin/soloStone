@@ -166,7 +166,7 @@ namespace SabberStoneCore.Model
 			// Basic Totems
             BasicTotems = LegacyGenerationV1.Get("BasicTotems");
 
-			// 纯摆设卡不进卡表（HERO Deathwing）：剔除清单迁 card-table-removals 目录（2026-12-21 W1）。
+			// 纯摆设卡不进卡表（HERO Deathwing）：剔除清单在 card-table-removals 目录。
 			foreach (string removedId in LoadCardTableRemovals())
 				Data.Cards.Remove(removedId);
 		}
@@ -288,7 +288,7 @@ namespace SabberStoneCore.Model
 		public static Card HeroCard(CardClass cardClass)
 		{
 			//return All.FirstOrDefault(c => c.Type == CardType.HERO && c.Id.StartsWith("HERO") && c.Class == cardClass);
-			// 职业 → 默认英雄卡：查 default-heroes 目录（数据迁 catalogs，2026-12-21 W1）；未列职业照旧抛错。
+			// 职业 → 默认英雄卡：查 default-heroes 目录；未列职业照旧抛错。
 			if (DefaultHeroes.TryGetValue(cardClass, out string heroId))
 				return FromId(heroId);
 			throw new NotImplementedException();
@@ -306,7 +306,7 @@ namespace SabberStoneCore.Model
 		/// <summary>
 		/// 老式随机池（冻结快照时代）收不收这张卡：上游数据自带的排除（tag 2936/4445，只读）之外，
 		/// 联赛后补的卡一律留在联赛（SabberStoneCore.Loader.LeagueFacts.IsLeagueAdded）。归属的版本口径
-		/// 在 SabberStoneCore.Loader.StandardSets（Card.PoolMode）；卡文件不再手写归属标志（2026-12-20 退役）。
+		/// 在 SabberStoneCore.Loader.StandardSets（Card.PoolMode）；卡文件不手写归属标志。
 		/// </summary>
 		// 引擎侧登记「不进老式随机池」的特殊卡（机制衍生物、VAN_ 重印、活动卡的 Configure）：归属标志退役后，
 		// 这类机械卡的排除按类别在 Configure 里声明（普通收集卡的归属按版本派生，卡文件不许再手写标志）。
@@ -314,6 +314,25 @@ namespace SabberStoneCore.Model
 
 		/// <summary>引擎的 Configure 给特殊卡声明老式池排除；与 LeagueAddedIds 同一时序（Configure 先于池构建）。</summary>
 		internal static void DeclareLegacyPoolExclusion(Card card) => LegacyExcludedIds.Add(card.Id);
+
+		/// <summary>DeclareRuntimeDefinition 登进表的 id（facts 无行的运行时构造定义）——注册表来源审计用。</summary>
+		private static readonly HashSet<string> RuntimeDeclaredIds = new HashSet<string>(StringComparer.Ordinal);
+
+		/// <summary>
+		/// facts 无行的运行时构造卡（联赛 token/附魔）登记进卡表：快照序列化按 FromId 短路成 CardDefinition，
+		/// ContinuationRegistry 构造遍历才能键其 Power 图里的委托（只认 Power 图里登记过的委托）。
+		/// 须在任何对局开始前（Configure 期）调用；重复登记幂等。
+		/// </summary>
+		internal static void DeclareRuntimeDefinition(Card card)
+		{
+			if (card == null) throw new ArgumentNullException(nameof(card));
+			Data.Cards[card.Id] = card;
+			card.IsRuntimeDefined = true;
+			RuntimeDeclaredIds.Add(card.Id);
+		}
+
+		/// <summary>facts 无行、由卡文件运行时构造登记的定义 id 集合（只读）——封闭性审计的第三类来源。</summary>
+		internal static IReadOnlyCollection<string> RuntimeDefinedIds => RuntimeDeclaredIds;
 
 		internal static bool InLegacyRandomPools(Card card) =>
 			!card.ExcludeFromLegacyRandomPools && !LeagueFacts.IsLeagueAdded(card.Id) && !LegacyExcludedIds.Contains(card.Id);
@@ -323,8 +342,7 @@ namespace SabberStoneCore.Model
 		/// </summary>
 		public static Card GetHeroPower(int assetId)
 		{
-			// 客户端 asset id → 英雄技能卡：旧 DK 硬编码映射迁 hero-power-assets 目录（2026-12-21 W1），
-			// 先查目录，未命中走 FromAssetId 兜底——与原 switch 顺序一致。
+			// 客户端 asset id → 英雄技能卡：映射在 hero-power-assets 目录，先查目录，未命中走 FromAssetId 兜底。
 			if (HeroPowerAssets.TryGetValue(assetId, out string powerId))
 				return FromId(powerId);
 				// New client Hero cards carry a real dbfId rather than a hardcoded DK mapping.
@@ -376,7 +394,7 @@ namespace SabberStoneCore.Model
 		public static Card FromAssetId(int assetId)
 		{
 			// asset id 冲突时点名具体卡（多卡共用一个 asset id，索引先到先得）：迁 asset-id-overrides 目录
-			// （2026-12-21 W1），命中直接返回，未命中走索引——与原两处特判顺序一致。
+			// 命中目录直接返回，未命中走索引——与原有特判顺序一致。
 			if (AssetIdOverrides.TryGetValue(assetId, out string overriddenId))
 				return FromId(overriddenId);
 			var index = _assetIndex;

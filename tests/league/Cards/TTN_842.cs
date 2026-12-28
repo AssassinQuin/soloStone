@@ -1,3 +1,5 @@
+// TTN_842（永恒者尤顿）逐卡证明：行为、快照往返回归闸（五发实爆回归）与冒烟局。
+// 挂钩点：GroupProof("card-TTN_842")；引擎侧行为文件 Sets/League/TTN_842.cs。
 using System;
 using System.Linq;
 using SabberStoneCore.Actions;
@@ -6,9 +8,9 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 
 // 永恒者尤顿（TTN_842，引擎文件 Sets/League/TTN_842.cs）的逐卡证明：卡表数值、卡面文本、
-// 持续附魔不在注册表（运行时构造）、抽到第一张法术即对敌人施放复制（法术本身的费用不花）、
-// 每回合只对第一张生效（同回合第二张不施放、随从不算）、下个回合重置（再抽再施放）、末尾一行冒烟局。
-// 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
+// 抽到第一张法术即对敌人施放复制（法术本身的费用不花）、每回合只对第一张生效（同回合第二张不施放、
+// 随从不算）、下个回合重置（再抽再施放）、附魔激活的局快照往返不炸（五发 seed 927000 实爆的回归闸）、
+// 末尾一行冒烟局。检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class JotuntheEternalProof
 {
     private const string Id = "TTN_842";
@@ -24,6 +26,7 @@ internal static class JotuntheEternalProof
         FirstSpellDrawnIsCastAtEnemies();
         OnlyTheFirstSpellEachTurn();
         TheNextTurnResetsTheMarker();
+        SnapshotKeepsWorking();
         Smoke();
     }
 
@@ -38,7 +41,7 @@ internal static class JotuntheEternalProof
             card.Text.Replace("[x]", "").Replace("<b>", "").Replace("</b>", "").Replace("\n", " "), @"\s+", " ");
         Check(text.Contains("Battlecry: For the rest of the game, cast a copy of the first spell you draw each turn at enemies."), $"its text: {text}");
         Check(Cards.FromId(Enchant) != null,
-            "the playerbound enchantment TTN_842t1 has a league row (facts definition; its behaviour lives in the main card's runtime construction)");
+            "the playerbound enchantment TTN_842t1 has a league row (facts definition; its behaviour is declared on the card-table instance)");
     }
 
     // 抽到的第一张法术被复制施放：火球打在对手英雄脸上（场上没有敌人随从，合法敌人只有英雄），
@@ -96,6 +99,24 @@ internal static class JotuntheEternalProof
         MechanicProof.EndTurn(foe);
         Generic.Draw(player);
         Check(foe.Hero.Damage == 6, "the effect resets each turn: the next turn's first spell is cast again");
+    }
+
+    // 快照回归闸：附魔激活的局必须能存快照并回读——TTN_842t1 曾是运行时构造卡，注册表键不到它
+    // Power 图里的委托，SaveSnapshot 抛 "Unsupported snapshot continuation"（五发 seed 927000 实爆）。
+    private static void SnapshotKeepsWorking()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        var foe = game.Player2;
+        MechanicProof.SetHand(player, Id, Fireball);
+        PutOnTop(player, Fireball);
+        MechanicProof.Mana(player, 10);
+        MechanicProof.Play(player, MechanicProof.InHand(player, Id));
+        Generic.Draw(player);                       // 附魔触发：施放复制
+        byte[] bytes = game.SaveSnapshot();
+        Game loaded = Game.LoadSnapshot(bytes);
+        Check(loaded != null && loaded.Player1.HandZone.Count == player.HandZone.Count,
+            "a game with the playerbound enchantment survives a snapshot round-trip");
     }
 
     // 冒烟：他在贪心对局里打完一整局。

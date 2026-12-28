@@ -19,6 +19,12 @@ namespace SabberStoneCore.Model.Snapshots
     internal sealed class SnapshotCodec
     {
         private const int MaxItems = 1000000;
+
+        // 超限诊断环：记录最近写入的 10 个复合类型名与峰值深度——爆栈局靠它定位包装链源头（快照须
+        // step-exact 可还原，不截断不抬上限，先让异常自己报出链条）。
+        private readonly string[] _recentTypes = new string[10];
+        private int _recentIndex;
+        private int _maxDepth;
         internal const int MaxBytes = 64 * 1024 * 1024;
         private readonly Dictionary<object, int> _written = new Dictionary<object, int>(ReferenceEquality.Instance);
         private readonly List<object> _read = new List<object>();
@@ -190,7 +196,11 @@ namespace SabberStoneCore.Model.Snapshots
 
         private void Write(object value, int depth)
         {
-            if (depth > 256 || _written.Count > MaxItems) throw new NotSupportedException("Snapshot state exceeds graph limits.");
+            if (depth > _maxDepth) _maxDepth = depth;
+            if (depth > 256 || _written.Count > MaxItems)
+                throw new NotSupportedException(
+                    $"Snapshot state exceeds graph limits (depth={depth}, maxDepth={_maxDepth}, items={_written.Count}, " +
+                    $"recent=[{string.Join(", ", RecentTypes())}]).");
             if (value == null) { _writer.Write((byte)Kind.Null); return; }
             Type type = value.GetType();
             // Legacy card scripts use reference equality (notably Kazakus exclusion sampling).
@@ -218,6 +228,8 @@ namespace SabberStoneCore.Model.Snapshots
             }
             if (value is Delegate callbacks)
             {
+                _recentTypes[_recentIndex] = type.Name;
+                _recentIndex = (_recentIndex + 1) % _recentTypes.Length;
                 _writer.Write((byte)Kind.Callback);
                 Delegate[] list = _continuations.IsDefinition(callbacks) ? new[] { callbacks } : callbacks.GetInvocationList();
                 _writer.Write(list.Length);
@@ -243,6 +255,8 @@ namespace SabberStoneCore.Model.Snapshots
                 _writer.Write(bytes);
                 return;
             }
+            _recentTypes[_recentIndex] = type.Name;
+            _recentIndex = (_recentIndex + 1) % _recentTypes.Length;
             _writer.Write((byte)(value is ISimpleTask ? Kind.TaskRecipe : Collection(type) ? Kind.Collection : Kind.Object));
             if (value is ISimpleTask) _writer.Write(_continuations.TaskKey(type));
             else WriteType(type);
@@ -273,6 +287,14 @@ namespace SabberStoneCore.Model.Snapshots
                     }
                 foreach (FieldInfo field in Fields(type)) Write(field.GetValue(value), depth + 1);
             }
+        }
+
+        private string[] RecentTypes()
+        {
+            string[] ordered = new string[_recentTypes.Length];
+            for (int i = 0; i < _recentTypes.Length; i++)
+                ordered[i] = _recentTypes[(_recentIndex + i) % _recentTypes.Length] ?? "—";
+            return ordered;
         }
 
         private static bool Batch15DefinitionField(FieldInfo field) =>

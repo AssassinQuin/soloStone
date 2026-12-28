@@ -1,3 +1,5 @@
+// 活体利刃蕾茉妮雅（REV_316 + 武器本体 REV_316t + 附魔 REV_316e）单卡行为文件：随从↔武器互转带增量。
+// 挂钩点：LeagueCardAttribute 自动登记；REV_316e 本树 facts 无行，运行时构造经 Cards.DeclareRuntimeDefinition 登记。
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -11,18 +13,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
     /// 活体利刃蕾茉妮雅（REV_316，dbf 77704）：7 费 5/10 的战士传说随从，突袭。「在本随从攻击后，装备它。」
-    /// 规则出处（Hearthstone Wiki 的 Remornia, Living Blade 页和 Remornia, Living Blade (weapon) 页，
-    /// 2026-12-20 下载原页读过）：两个页面都没有备注一节，下面的读法全部按卡面文本；页面补丁记录
-    /// 36.0.0.245258（2026-06-30）「Fixed a bug where Remornia, Living Blade did not retain Mega-Windfury
-    /// from Air Support」说明官方设计是随从和武器之间保留增益。
     /// 随从攻击结算完（AFTER_ATTACK、战斗之后）还活着，就按当时的攻血记一份快照：随从走
     /// Generic.RemoveMinionFromGame（不触发亡语、不算死亡，实体离开对局），装备武器本体 REV_316t，
     /// 快照写到武器的攻击/剩余耐久上。增益的增量随这次转换一起走：离开前把她身上附魔（AppliedEnchantments
     /// 的 Enchant 效果）的攻/血增量加总记到武器身上（私有标签 32329/32330，UseScriptTag 的读 NUM_1/NUM_2）；
-    /// 移回战场时先按「武器数值 − 增量」写新随从的攻/血，再把这份增量用卡表附魔 REV_316e（dbf 77707，
-    /// 「Has the stats of Remornia」）的构造定义重新挂上（它不进注册表——联赛 facts 没有这一行，行落地后换
-    /// 正规登记）。数值总量两种走法完全一致，重挂的附魔是真实实体：沉默剥得掉、转回去还会再带一轮——这是
-    /// 36.0 补丁记录的官方读法。近似（声明）：光照类增益（不在附魔里）冻进武器的那一份随回场写在基础里，
+    /// 移回战场时先按「武器数值 − 增量」写新随从的攻/血，再把这份增量用附魔 REV_316e（dbf 77707，
+    /// 「Has the stats of Remornia」）重新挂上（行为声明在卡表实例上——快照序列化按 FromId 短路、
+    /// ContinuationRegistry 键它 Power 图里的委托）。数值总量两种走法
+    /// 完全一致，重挂的附魔是真实实体：沉默剥得掉、转回去还会再带一轮。近似（声明）：光照类增益（不在附魔里）
+    /// 冻进武器的那一份随回场写在基础里，
     /// 还活着的光照会再叠一遍；一回合附魔的增量同样照冻；「风怒」这类关键词条增益不在这条 carry 里
     /// （引擎没有跨实体保留词条的路）；SET/CAP 位的附魔效果不折增量。战斗里被打死（反击先到）就不装备，
     /// 照常进墓地。
@@ -37,7 +36,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int WeaponDbfId = 77705;
         internal const string Id = "REV_316";
         internal const string WeaponId = "REV_316t";
-        /// <summary>构造附魔的卡牌 ID：卡表行有它（dbf 77707），联赛 facts 没有这一行。</summary>
+        /// <summary>附魔的卡牌 ID：本树 facts 无任何可装载行（dbf 77707 只在零售源表），运行时构造+注册面登记。</summary>
         internal const string CarryId = "REV_316e";
         /// <summary>私有标签：随从→武器→随从路上要重挂的附魔攻/血增量（记在武器上）。</summary>
         private const GameTag CarriedAtk = (GameTag)32329;
@@ -47,6 +46,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
+            // REV_316e 运行时构造（本树 facts 无行，[LeagueCard] 会因 HasCardTableRow 无行可钉而不可用）：
+            // Configure 期经 Cards.DeclareRuntimeDefinition 登进卡表——快照按 FromId 短路、ContinuationRegistry
+            // 构造遍历才能键它 Power 图里的委托（TTN_842t1 漏登记的实爆先例）。
+            Cards.DeclareRuntimeDefinition(CarryEnchant);
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
                     TriggerSource = TriggerSource.SELF,
@@ -125,9 +128,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             return (atk, health);
         }
 
-        // 构造附魔（REV_316e，dbf 77707，卡表行「Has the stats of Remornia.」）：联赛 facts 没有这一行，
-        // 在本文件里按行值构造（不挂 [LeagueCard]、不进注册表、不进任何池）；攻/血增量走 NUM_1/NUM_2
-        // （初版池文件构造定义的同一形状）。行落地后换成正规登记。
+        // 构造附魔（REV_316e，dbf 77707，零售卡表行「Has the stats of Remornia.」）：本树 facts 无行，
+        // 按行值在本文件构造，Configure 期经 Cards.DeclareRuntimeDefinition 登进卡表；攻/血增量走
+        // NUM_1/NUM_2（初版池文件构造定义的同一形状）。league 行落地后换成正规的 [LeagueCard] 单卡文件登记。
         private static Card _carry;
         private static Card CarryEnchant => _carry ??= BuildCarryEnchant();
 

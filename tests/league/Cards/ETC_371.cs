@@ -1,12 +1,12 @@
+// 因扎（ETC_371，引擎文件 Sets/League/ETC_371.cs）的逐卡证明：卡表数值、卡面文本、
+// 持续附魔的行在 facts、行为在它自己的单卡文件、打过载牌本局减 1 费（手上原价的过载牌立刻降价、
+// 打出去按减过的价付钱）、非过载牌不降、换回合仍然有效（本局口径）、末尾一行冒烟局。
+// 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 using System;
 using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 
-// 因扎（ETC_371，引擎文件 Sets/League/ETC_371.cs）的逐卡证明：卡表数值、卡面文本、
-// 持续附魔不在注册表（运行时构造）、打过载牌本局减 1 费（手上原价的过载牌立刻降价、
-// 打出去按减过的价付钱）、非过载牌不降、换回合仍然有效（本局口径）、末尾一行冒烟局。
-// 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class InzahProof
 {
     private const string Id = "ETC_371";
@@ -36,7 +36,7 @@ internal static class InzahProof
             card.Text.Replace("[x]", "").Replace("<b>", "").Replace("</b>", "").Replace("\n", " "), @"\s+", " ");
         Check(text.Contains("Battlecry: For the rest of the game, your Overload cards cost (1) less."), $"its text: {text}");
         Check(Cards.FromId(Enchant) != null,
-            "the playerbound enchantment ETC_371e1 has a league row (facts definition; its behaviour lives in the main card's runtime construction)");
+            "the playerbound enchantment ETC_371e1 has a league row (facts definition; its behaviour is declared in its own card file)");
     }
 
     // 打出因扎：手上的图腾魔像 2→1、打出去付 1；火球 4 费不降。

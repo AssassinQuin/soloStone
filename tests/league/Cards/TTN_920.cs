@@ -1,3 +1,8 @@
+// 天才米米尔隆（TTN_920，引擎文件 Sets/League/TTN_920.cs）的逐卡证明：卡表数值、卡面文本、
+// 打机械给小工具（本体机械也触发、随从不给）、
+// 六个小工具逐个的行为面（冷却液减费且只管下一张、隐形力场 +3 攻并潜行到下回合、交换互换属性、
+// 喇叭给嘲讽圣盾、倒带器收回手牌、利刃随机敌人 3 点）、末尾一行冒烟局。
+// 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 using System;
 using System.Linq;
 using SabberStoneCore.Actions;
@@ -6,11 +11,6 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-// 天才米米尔隆（TTN_920，引擎文件 Sets/League/TTN_920.cs）的逐卡证明：卡表数值、卡面文本、
-// 小工具与支持附魔不在注册表（运行时构造）、打机械给小工具（本体机械也触发、随从不给）、
-// 六个小工具逐个的行为面（冷却液减费且只管下一张、隐形力场 +3 攻并潜行到下回合、交换互换属性、
-// 喇叭给嘲讽圣盾、倒带器收回手牌、利刃随机敌人 3 点）、末尾一行冒烟局。
-// 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class MimirontheMastermindProof
 {
     private const string Id = "TTN_920";
@@ -44,9 +44,9 @@ internal static class MimirontheMastermindProof
             card.Text.Replace("[x]", "").Replace("<b>", "").Replace("</b>", "").Replace("\n", " "), @"\s+", " ");
         Check(text.Contains("After you play a Mech, get a random one of Mimiron's Gadgets."), $"its text: {text}");
         Check(Gadgets.All(g => Cards.FromId(g) != null),
-            "the six gadgets have league rows (facts definitions; their behaviours live in this card's runtime construction)");
+            "the six gadgets have league rows (facts definitions; their behaviours are declared in their own card files)");
         Check(new[] { "TTN_920e1", "TTN_920e2", "TTN_920t6e1", "TTN_920t7e" }.All(e => Cards.FromId(e) != null),
-            "the gadget support enchantments have league rows too");
+            "the gadget support enchantments have league rows and their own card files too");
     }
 
     // 打机械（包括本体米米尔隆）给一张小工具（六选一）；打随从不给。

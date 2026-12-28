@@ -1,3 +1,9 @@
+// 活体利刃蕾茉妮雅（REV_316，引擎文件 Sets/League/REV_316.cs）：7 费 5/10 突袭的战士传说随从，
+// 「在本随从攻击后，装备它。」；武器本体 REV_316t「在你的英雄攻击后，将这把剑移回战场。」
+// 一组断言：卡表数值（随从和武器）、攻击后装备（攻血快照进武器）、直写的增益和已受伤害顺着
+// 随从→武器→随从传下去、附魔增益（ULD_183e 的 +3/+3）也顺着走且回场时作为真实附魔重挂
+// （沉默剥得掉）、战斗里被打死的不装备、冒烟。
+// 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 using System;
 using System.Linq;
 using SabberStoneCore.Actions;
@@ -7,12 +13,6 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-// 活体利刃蕾茉妮雅（REV_316，引擎文件 Sets/League/REV_316.cs）：7 费 5/10 突袭的战士传说随从，
-// 「在本随从攻击后，装备它。」；武器本体 REV_316t「在你的英雄攻击后，将这把剑移回战场。」
-// 一组断言：卡表数值（随从和武器）、攻击后装备（攻血快照进武器）、直写的增益和已受伤害顺着
-// 随从→武器→随从传下去、附魔增益（ULD_183e 的 +3/+3）也顺着走且回场时作为真实附魔重挂
-// （沉默剥得掉）、战斗里被打死的不装备、冒烟。
-// 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class RemorniaLivingBladeProof
 {
     private const string Id = "REV_316", Weapon = "REV_316t", Carry = "REV_316e";
@@ -43,8 +43,12 @@ internal static class RemorniaLivingBladeProof
             $"the weapon form is a 7 mana 5/10 weapon (Health is the durability slot): {weaponCard.Cost} mana, {weaponCard[GameTag.ATK]}/{weaponCard[GameTag.HEALTH]}");
         string weaponText = System.Text.RegularExpressions.Regex.Replace(weaponCard.Text, @"\s+", " ");
         Check(weaponText.Contains("After your hero attacks, return this to the battlefield."), $"its text: {weaponText}");
-        Check(Cards.FromId(Carry) == null,
-            "the stats enchantment REV_316e has no league row: it is a constructed definition, not in the registry");
+        // REV_316e 没有联赛行（无 fp，不挂 [LeagueCard]）：行为声明在卡表实例上，Power 与 Implemented 都在。
+        var carry = Cards.FromId(Carry);
+        Check(carry != null && carry.Power != null && carry.Implemented,
+            "the stats enchantment REV_316e declares its behaviour on the card-table instance (Power and Implemented set)");
+        Check(!SabberStoneCore.Loader.LeagueFacts.HasCardTableRow(Carry),
+            "REV_316e still has no league row: it is not a registered league module");
         Check(Cards.FromId(Bless).Implemented, "the proof's +3/+3 enchantment ULD_183e is implemented");
     }
 
@@ -83,7 +87,7 @@ internal static class RemorniaLivingBladeProof
     }
 
     // 附魔增益跟着走：+3/+3 的附魔（阿努比萨斯之力）在身的 8/13 打小精灵（反击 1）剩 12 血 → 武器 8/12；
-    // 英雄挥一次（耐久 11），移回战场时 8/11，且增量以真实附魔（REV_316e 的构造定义）重挂——
+    // 英雄挥一次（耐久 11），移回战场时 8/11，且增量以真实附魔（REV_316e，行为声明在卡表实例上）重挂——
     // 沉默剥掉后回到本来的 5/10。
     private static void AnEnchantedRemorniaCarriesTheBuff()
     {
@@ -112,7 +116,7 @@ internal static class RemorniaLivingBladeProof
         Check(returned.AttackDamage == 8 && returned.Health == 11,
             $"she returns with the buff carried across the weapon trip (12 durability minus the hero's swing): {returned.AttackDamage}/{returned.Health}");
         Check(returned.AppliedEnchantments.Any(e => e.Card.Id == Carry),
-            "the carried buff is a real enchantment entity again (constructed REV_316e)");
+            "the carried buff is a real enchantment entity again (REV_316e, declared on the card-table instance)");
         returned.Silence();
         Check(returned.AttackDamage == 5 && returned.Health == 10,
             $"silence strips the carried enchantment back to her printed stats: {returned.AttackDamage}/{returned.Health}");

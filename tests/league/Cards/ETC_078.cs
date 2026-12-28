@@ -1,3 +1,8 @@
+// MC布林顿（ETC_078，引擎文件 Sets/League/ETC_078.cs）的逐卡证明：卡表数值、卡面文本、
+// 两把麦克风的行在 facts、行为在它们各自的单卡文件、战吼双方各装备一把 1/2 麦克风（自己黄金、对手破损）、
+// 破损麦克风使对手受到的所有伤害 +1（0 点伤害不加）、自己不受这加成、麦克风离手即失效、
+// 末尾一行冒烟局。
+// 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 using System;
 using System.Linq;
 using SabberStoneCore.Enums;
@@ -5,11 +10,6 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-// MC布林顿（ETC_078，引擎文件 Sets/League/ETC_078.cs）的逐卡证明：卡表数值、卡面文本、
-// 麦克风不在注册表（运行时构造）、战吼双方各装备一把 1/2 麦克风（自己黄金、对手破损）、
-// 破损麦克风使对手受到的所有伤害 +1（0 点伤害不加）、自己不受这加成、麦克风离手即失效、
-// 末尾一行冒烟局。
-// 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class MCBlingtronProof
 {
     private const string Id = "ETC_078";
@@ -38,7 +38,7 @@ internal static class MCBlingtronProof
             card.Text.Replace("[x]", "").Replace("<b>", "").Replace("</b>", "").Replace("\n", " "), @"\s+", " ");
         Check(text.Contains("Battlecry: Both players equip 1/2 Microphones. Your opponent's increases all damage they take by 1!"), $"its text: {text}");
         Check(Cards.FromId(BrokenMic) != null && Cards.FromId(GoldenMic) != null,
-            "both microphone weapons have league rows (facts definitions; their behaviour lives in this card's runtime construction)");
+            "both microphone weapons have league rows (facts definitions; their behaviour is declared in their own card files)");
     }
 
     // 战吼：自己拿黄金麦克风（1 攻 2 耐久，无文本），对手拿破损麦克风。

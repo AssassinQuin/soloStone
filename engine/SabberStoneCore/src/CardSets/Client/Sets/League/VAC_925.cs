@@ -1,3 +1,5 @@
+// 伞降咒符（VAC_925）单卡行为文件：回合开始触发召唤两个 1/1 冲锋海盗（VAC_925t 运行时构造+注册面登记）。
+// 挂钩点：LeagueCardAttribute 自动登记；快照安全走 Cards.DeclareRuntimeDefinition。
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Enums;
@@ -17,12 +19,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 咒符打法照 league 里已有的三张咒符（时间咒符 SigilOfTime、沉默咒符 SigilOfSilence）：
     /// 施放时当场激活一个回合开始触发（RemoveAfterTriggered，只响一次），到我方下个回合开始时召唤。
     /// 召唤走引擎的 SummonTask（满场时停下，有几个空位召几个）。
-    /// 代币「1/1 并具有冲锋的海盗」（VAC_925t）：卡表里没有这一行（HearthstoneJSON 无此卡，tokens.txt
-    /// 生成不了行），按卡扎库斯药水/恶魔兽的构造定义配方在本文件里造（见 BuildToken 的注释）：不挂
-    /// [LeagueCard]、不进注册表、不进任何池，召唤时经 <see cref="Entity.FromCard"/> 直接建实体。
-    /// 构造在登记时（Configure）一次做齐，不留在第一次召唤的半路。
-    /// 规则来源：hearthstone.wiki.gg 的 Sigil of Skydiving 词条（2026-12-20 读取）：没有
-    /// Rulings/Notes 节；31.2.2 从三只削到两只，与卡面「两个」一致。
+    /// 代币「1/1 并具有冲锋的海盗」（VAC_925t）：HearthstoneJSON 无此卡（tokens.txt 生成不了行），
+    /// 按卡扎库斯药水/恶魔兽的构造定义配方在本文件里造（见 BuildToken 的注释），Configure 期经
+    /// Cards.DeclareRuntimeDefinition 登进卡表：快照按 FromId 短路、ContinuationRegistry 构造遍历可达，
+    /// 召唤时经 <see cref="Entity.FromCard"/> 直接建实体。构造在登记时一次做齐，不留在第一次召唤的半路。
+    /// 规则来源：hearthstone.wiki.gg 的 Sigil of Skydiving 词条：没有 Rulings/Notes 节；
+    /// 31.2.2 从三只削到两只，与卡面「两个」一致。
     /// </summary>
     internal static class SigilOfSkydiving
     {
@@ -33,7 +35,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static void Configure(Card card)
         {
             card.Implemented = true;
-            Token = BuildToken();                          // 登记时一次做齐（见类注释）
+            // 代币登记进卡表（facts 无行，Cards.DeclareRuntimeDefinition）：快照按 FromId 短路、注册表
+            // 构造遍历可达——dbf 0 使 FromAssetId 永远查不到它，随机池按 Collectible=0 也收不进。
+            Cards.DeclareRuntimeDefinition(Token = BuildToken());
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 new Trigger(TriggerType.TURN_START) {
                     RemoveAfterTriggered = true,
@@ -43,8 +47,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         /// <summary>构造代币，登记时建好、全程只建一次（Card 是引用，对局克隆按实体复制、携带它的
-        /// 克隆与录制照常——初版池 TOY_400t3 的第二刀同一条注释）。dbf 给 0：注册表里没有 0 号，
-        /// FromAssetId 永远查不到它，它也不进注册表。行哪天落地（先得卡表有行）就换成 [LeagueCard] 正规登记。</summary>
+        /// 克隆与录制照常——初版池 TOY_400t3 的第二刀同一条注释）。dbf 给 0：FromAssetId 永远查不到它。</summary>
         internal static Card Token { get; private set; }
 
         // 配方照卡扎库斯药水（GeneratedDefinitionRules.Build）与恶魔兽（Card.CreateZombeastCard 的

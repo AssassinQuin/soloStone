@@ -1,3 +1,9 @@
+// 伞降咒符（VAC_925，引擎文件 Sets/League/VAC_925.cs）：2 费邪能法术（恶魔猎手），
+// 「在你的下个回合开始时，召唤两个1/1并具有冲锋的海盗。」一组断言：卡表数值与卡面文本、
+// 构造代币（VAC_925t：卡表没有任何行，Configure 期经 Cards.DeclareRuntimeDefinition 登进注册表，
+// dbf 0——FromId 解析得到、Power 白板非空）、打出的当回合不召唤、我方下个回合开始时两个
+// 1/1 冲锋海盗落地、冲锋海盗当回合就能打英雄的脸、满场只召空位数、全满一个不召、冒烟。
+// 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 using System.Linq;
 using SabberStoneCore.CardSets.Client;
 using SabberStoneCore.Enums;
@@ -5,12 +11,6 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-// 伞降咒符（VAC_925，引擎文件 Sets/League/VAC_925.cs）：2 费邪能法术（恶魔猎手），
-// 「在你的下个回合开始时，召唤两个1/1并具有冲锋的海盗。」一组断言：卡表数值与卡面文本、
-// 构造代币（VAC_925t：卡表没有冲锋海盗代币的行，定义在本文件里构造——不进注册表，断言走召唤出的实体）、
-// 打出的当回合不召唤、我方下个回合开始时两个 1/1 冲锋海盗落地、冲锋海盗当回合就能打英雄的脸、
-// 满场只召空位数、全满一个不召、冒烟。
-// 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class SigilOfSkydivingProof
 {
     private const string Id = "VAC_925", Token = "VAC_925t";
@@ -34,8 +34,12 @@ internal static class SigilOfSkydivingProof
             $"Sigil of Skydiving is a 2 mana Demon Hunter Fel spell: {card.Cost} mana, school {card[GameTag.SPELL_SCHOOL]}");
         Check(Text(card).Contains("At the start of your next turn, summon two 1/1 Pirates with Charge."),
             $"its text: {Text(card)}");
-        Check(Cards.FromId(Token) == null,
-            "the Charge pirate token has no card-table row: it is a constructed definition, not in the registry");
+        // 代 token 走 DeclareRuntimeDefinition（dbf 0，卡表/HearthstoneJSON 都没有行）：FromId 解析得到
+        // 注册进卡表的实例，Implemented 且挂着白板 Power。
+        var token = Cards.FromId(Token);
+        Check(token != null && token.AssetId == 0 && token.Implemented && token.Power != null,
+            $"the Charge pirate token is registered via DeclareRuntimeDefinition (dbf 0, no row anywhere): " +
+            $"FromId resolves it, implemented {token != null && token.Implemented}, power {(token != null && token.Power != null ? "present" : "missing")}");
     }
 
     // 打出的当回合不召唤；下个我方回合开始时两个 1/1 冲锋海盗落地。

@@ -784,7 +784,7 @@ namespace SabberStoneCore.Model
 		public CardSet Set => (CardSet)this[GameTag.CARD_SET];
 
 		/// <summary>
-		/// 卡池归属（负责人 2026-12-20 的版本维护）：版本在标准轮换配置 facts/league/sets.json 里就是标准，
+		/// 卡池归属：版本在标准轮换配置 facts/league/sets.json 里就是标准，
 		/// 否则狂野；配置与解析见 <see cref="Loader.StandardSets"/>。由版本派生，卡上没有可写的归属标志。
 		/// </summary>
 		internal Loader.CardPoolMode PoolMode => Loader.StandardSets.PoolMode(this);
@@ -859,6 +859,12 @@ namespace SabberStoneCore.Model
 		/// True if the effects of this card are implemented.
 		/// </summary>
 		public bool Implemented { get; set; }
+
+		/// <summary>
+		/// facts 无行的运行时构造定义（Cards.DeclareRuntimeDefinition 登记面）：不进词表/池等全表面
+		/// （词表与冻结模型的卡序对齐，多一张就错位）。
+		/// </summary>
+		public bool IsRuntimeDefined { get; internal set; }
 
 		// New explicit-deck printings can preserve the accepted legacy random-generation corpus.
 		// 上游冻结快照里自带「不进老随机池」的卡（定义行 tag 2936/4445）——只读数据事实，不是可写的归属标志：
@@ -1356,12 +1362,12 @@ namespace SabberStoneCore.Model
                 var beast = new Card("ICC_828t", 46119, raw, new Dictionary<PlayReq,int>(result.PlayRequirements),
                     result.Entourage, result.RefTags.Select(x => new Tag(x.Key,x.Value)).ToArray(), preserveText:true);
                 beast.Power = result.Power; beast.Implemented = true;
-                beast.Dormant = result.Dormant; // Unpinned (owner ruling 2026-11-18, #181): Creation carries a Dormant part's definition.
+                beast.Dormant = result.Dormant; // Unpinned (owner ruling): Creation carries a Dormant part's definition.
                 beast.UseGeneratedTargeting();
                 return beast;
             }
             Card zombeast = firstCard.Clone();
-			zombeast.Dormant = firstCard.Dormant ?? secondCard.Dormant; // Unpinned (owner ruling 2026-11-18, #181): the first part's Dormant by clone, else the second's.
+			zombeast.Dormant = firstCard.Dormant ?? secondCard.Dormant; // Unpinned (owner ruling): the first part's Dormant by clone, else the second's.
 			zombeast.ATK += secondCard.ATK;
 			zombeast.Health += secondCard.Health;
 			zombeast.Cost += secondCard.Cost;
