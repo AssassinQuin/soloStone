@@ -970,6 +970,16 @@ these kinds.
   facts 提交；卡 proof 用 greedy 对局不加载模型，词表闸不拦）→ facts+行为+词表重冻结（dump-vocab）
   +模型重导出（train_league export）同一收口提交。中间态模型任务（采样/评估/gate）全停。
   *Check:* 改 wild.json 前确认没有模型相关长跑在飞；提交点必须全量 proofs 绿+词表重冻结完成。
+  第二形态（2026-12-28 实测）：不经 facts、把运行时构造卡登记进卡表（Cards.DeclareRuntimeDefinition）
+  同样重排词表（REV_316e 插队一位，11 个模型消费者 proof 全红）——结构性修复=Card.IsRuntimeDefined
+  旗标，词表与老式池按旗标排除运行时构造定义；新卡若真要进词表，走 facts+词表重冻结的老顺序。
+
+- **gate.sh `--vs` 的对手名必须是 meta 原型名或 deck 键**（2026-12-28 实测）：kebab 串（`boarlock`、
+  `cthun-otk-priest`）meta 里没有，fire 1 秒退场 `the meta file has no deck boarlock`，`|| exit 1` 杀全链。
+  *Rule:* 名字用 `data/league/wild-meta-*.json` 的 archetype name 原样（含大小写与撇号），CJK 名
+  （克苏恩法术OTK牧）走 `--vs <deck键>` 绕开引号与编码——键是 archetype versions 里 games 最高的
+  deck_id（新卡组 filter=local 的键 games=0 也合法，sim 认 deck_id）。*Check:* 发车前
+  `python -c` 打一遍 meta 名/键对上 vs 串。
 
 - Every batch commit touches the same files, so each merge conflicts by design. `LeagueCards.cs` is gone (2026-12-20,
   registration is attribute-driven); `facts/league/tokens*.txt` resolves by union, card files by union of distinct files. `facts/league/wild.json` is generated: take either side and run
