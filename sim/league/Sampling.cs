@@ -185,6 +185,7 @@ public sealed class SeatPolicies : IDisposable
         "line-miracle-rogue" => AnswerSource.Self,
         "line-seedlock" => AnswerSource.Self,
         "line-highlander-dh" => AnswerSource.Self,
+        "line-blood-dk" => AnswerSource.Self,
         _ when labeler != null => AnswerSource.Teacher,
         "mcts" => AnswerSource.Search,
         _ => AnswerSource.None,
