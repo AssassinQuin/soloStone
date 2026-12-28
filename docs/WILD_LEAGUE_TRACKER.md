@@ -88,7 +88,7 @@
 
 ## 2. 现状（2026-12-10）
 
-### 2.1 现在的状态（做完一个单元就改这张表；最后一次：2026-12-28，**round-8 基座链推进中**——A 层蒸馏收口（镜像 1200 局+池 5920 局红 0，=设计 1.9 倍）、SnapshotCodec 快照崩修复收口（73cb571c：运行时构造卡登记面+14 张正规单卡文件，proofs 374→388 绿，复现局 927000 20/20 零抛）、gate 链 admit 死局停发待重发；下一步=空费统计→base-v1 三层 fit→首测停机判定，队列与环境事实在 `private/train-run/loop/RESUME-round8.md`。上一条：round-8 恢复链（两臂采样+fit 判定+卡修批+词表轮换），见 2.3。）
+### 2.1 现在的状态（做完一个单元就改这张表；最后一次：2026-12-28，**round-8 基座链停机等负责人**——base-v1 三层 fit 收口（best=e1，holdout Brier 0.10732）但首测同基 gate Δ=−2.5pp 噪声内持平偏负＋OTK 探针 5%/5% 零差 → 停机计数 2→3 触发，方案 A/B/C/D 在面板 halt3 格等点名；停机期间机器停载。上一条：A 层蒸馏+SnapshotCodec 修复收口，见 2.3。）
 
 | 项 | 现状 |
 |---|---|
@@ -171,6 +171,8 @@
 | 「每当本随从攻击时」（读不到被打目标） | `Actions/AfterAttackRules.Register(dbfId, 步骤)`：AFTER_ATTACK 的事件只有攻击者，触发里挂它返回的任务，步骤在攻击结算完之后跑 | `stack.Number1` 是被打目标的实体号；TheLeviathan 同一条路 | `card-TTN_330`、`card-TOY_100` |
 
 ### 2.3 历史（按时间的叙述，2026-12-13 之前每一步一条；不必读，有疑问再按加粗的标题查）
+
+**base-v1 三层 fit＋首测停机（2026-12-28）**：base-v1 三层混合 fit 收口——1692 份 1,299,287 决定（arm1 232＋A 层蒸馏镜像 60＋池 296＋C 层历史 1104 硬链改名进 `selfplay/c-layer-fit/` 解种子段同名碰撞），空费降权 415 局@0.25，LR=1e-4 --init round5.pt；**best=e1**（pooled-Brier 选型）：holdout Brier **0.10732**／logloss 0.33833／agr 0.726，e6 早停（value 头 6 连降 0.1073→0.1254，behavior 头 5 连升 agr→0.841、mulligan→0.898——**增益不在交付权重里**）。首测（同基 gate：bv1/r5 两遍同种子配对，我驾 Boarlock 金丝雀，对手恒 round5-mcts 64/32，10 对手＋OTK 探针×20×2=880 局零崩）：**bv1 14.5% [10.3,20.0] vs r5 17.0% [12.4,22.8]，Δ=−2.5pp 噪声内持平偏负**（200 局/遍 Wilson ±5pp，<3pp 效应不可测）；OTK 探针 **5%/5% 零差**（双模型均空费 90、拖回合 34，时钟盲区无收敛）。按既定线触发**停机计数 2→3，停机报负责人**，方案 A（agreement 选型交付 e6 行为头）/B（砍 C 层重 fit）/C（转对抗轮）/D（首测放大压噪声线）在面板 halt3 格。核心发现：**holdout Brier 0.107 远优于两臂 0.196-0.208 档但胜率不动——校准增益不转化为对局增益**；且 brier_within 也 e1 最优（0.142），现有 `--select` 口径旋不动，e6 权重未随轮保存（只留 best_state）。过程坑：首测首发即爆 vocab 核对（exit 134，position 284）——round5 aligned 是卡修批+73cb571c 表构成之前导的陈旧文件，用轮换词表重导修（36 fresh＋OTK 原型；base-v1 fit 导出本嵌样本词表，重导全携带 0 fresh）；.wslconfig 降到 4GB 档 fit 关后 `wsl --shutdown` 生效（vmmem 850MB、宿主余 9.8GB）。
 
 **A 层蒸馏收口＋SnapshotCodec 快照崩修复（2026-12-28）**：A 层蒸馏采样收口——镜像 60 份/1200 局＋池 296 份/5920 局红 0（合计 7120 局=设计 1.9 倍；SKIP_SEEDS=528000+927000）。蒸馏链五发死于 seed 927000 真崩定罪：SnapshotCodec 抛「Unsupported snapshot continuation: JotuntheEternal.CastFirstSpellCopy」（turn 55 HERO_POWER，19/20 局后）——depth-256 是误诊（MaxItems 百万级不可达、环被 `_written` 引用去重排除），真根因=**运行时构造卡漏登记**：league 卡文件 `new Card(...)` 造的附魔/token 实例不在 `Cards.All`，ContinuationRegistry 构造遍历键不到它 Power 图里的委托，快照按 FromId 短路失败。修复三层（73cb571c，45 文件）：①有 facts overlay 行的 14 个附魔/token（TTN_842t1/ETC_078t/t2/ETC_371e1/TTN_920 全家）转正规单卡文件 [LeagueCard] 钉 fp（league-facts 不变量 Implemented⟺EffectModules 的正解）；②无行的 REV_316e（dbf 77707 只在零售源表）/VAC_925t（dbf 0）走新 API `Cards.DeclareRuntimeDefinition` 登记面＋`Card.IsRuntimeDefined` 旗标——词表（CardIndex）与老式池排除运行时构造定义，保冻结模型卡序不错位（词表错位曾打死 11 个模型消费者 proof）；league-facts 封闭性期望集并入 RuntimeDefinedIds 第三类来源；③SnapshotCodec 越限异常带 depth/峰值/近 10 类型诊断环。验收：全量 proofs 374→**388 绿**（+14 卡 proof），复现局 927000 20/20 局零抛（300s，样本双座位落盘）。过程坑：agent 批量转文件丢 using 三波修齐（using 语句 vs 指令的词法碰撞让兜底锚点插错位一次）；gate 链（p40② 四线交叉 120 局＋p47 探针 40 局）admit 死局——gate.sh admit 线与宿主常载（mem 69-78% 贴线）互锁，30 分钟超时杀全链且 0 局已跑，停链待引擎定型后重发。barrier pid↔日志配对双坑与修复（seed 键控 pid＋统一 i++）在 d27fc22c。
 

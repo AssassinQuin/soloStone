@@ -1777,6 +1777,21 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
   `.ls4` files behind; the relaunch counted them as done and the shortfall only surfaced at `verify_samples` (measure
   reads the file trailer). `sample.sh` now deletes red files on verify failure before exiting so the next launch
   re-fires those tasks — relaunch instead of hand-deleting.
+- **Every engine card-table change invalidates every frozen ONNX export.** The first-test launch died at
+  `OnnxEvaluator` load with `card vocab differs at 284` (2026-12-28): the round-5 aligned model had been exported
+  before the card-fix batch (2e292bc2) and the SnapshotCodec runtime-declaration change (73cb571c) altered the
+  engine table's composition, and `CheckVocabulary` compares position by position. A fit's own export embeds the
+  samples' vocabulary (fresh 0-drift), but any model that must load against a *newer* engine than its export needs
+  re-export. *Rule:* after any commit that changes `CardIndex.Ids` composition (card files added/renamed, runtime
+  declarations), re-export every aligned model against the current rotation vocab
+  (`tools/train_league.py export --card-vocab/--arch-vocab`) before any sim/gate/test run; a gate that loads one
+  model may pass while a two-model matrix (seat2 `--model2`) crashes — the mismatch surfaces at whichever model
+  loads stale, so check all models in the chain, not just the one being tested.
+- **Orchestration scripts that fire sim waves are host-side; never run them inside the container.** `gate.sh` and
+  `first-test.sh` assemble commands from the host and drive the resident via `resident.sh exec/detach`; run through
+  `resident.sh detach` they die on `docker: command not found` (the container has no docker CLI) and its heredocs
+  assumed host tooling. *Rule:* fire wave-orchestration scripts from the host (background task), only the leaf
+  commands they build run inside the container; a host python path with spaces needs quoting at call sites.
 
 ## Replay records and the store
 
