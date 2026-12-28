@@ -44,13 +44,14 @@ public static class Policies
         "line-cthun-priest" => new CThunPriestLinePolicy(new GreedyPolicy(seed)),
         "line-miracle-rogue" => new MiracleRogueLinePolicy(new GreedyPolicy(seed)),
         "line-seedlock" => new SeedlockLinePolicy(new GreedyPolicy(seed)),
+        "line-highlander-dh" => new HighlanderDhLinePolicy(new GreedyPolicy(seed)),
         "neural" => new NeuralPolicy(Model(kind, settings), seed, settings?.Temperature ?? 0),
         "mcts" => new MctsPolicy(new OnnxEvaluator(Model(kind, settings)), seed,
             settings?.MctsSimulations > 0 ? settings.MctsSimulations : 64)
         {
             WaveSize = settings?.MctsWave > 0 ? settings.MctsWave : 32,
         },
-        _ => throw new ArgumentException("unknown policy '" + kind + "'; use greedy, random, line-boarlock, line-boarlock-v2, line-miracle-druid, line-illusionist-rogue, line-cthun-priest, line-miracle-rogue, line-seedlock, neural or mcts", nameof(kind))
+        _ => throw new ArgumentException("unknown policy '" + kind + "'; use greedy, random, line-boarlock, line-boarlock-v2, line-miracle-druid, line-illusionist-rogue, line-cthun-priest, line-miracle-rogue, line-seedlock, line-highlander-dh, neural or mcts", nameof(kind))
     };
 
     /// <summary>neural 和 mcts 都吃模型文件：没给（--model）就在建策略的地方抛，别等到评估器装载才报。</summary>
@@ -84,12 +85,12 @@ public sealed class RandomPolicy : IPolicy
 /// 能换掉对面随从又不死就换，不然打脸。它不懂具体的卡，也不看隐藏信息。
 /// 空转保护：一张牌打出后对局里什么都看不到变化（0 费的「可重复」法术，场上又没有它要打的目标），
 /// 这一回合里就不再出它。没有这条，它会一直出下去，一个回合几百个动作，对局被判成卡住
-/// （2026-12-12 扫描术士牌表，种子 270：AV_285 连打了三百多次）。
+/// （实测：AV_285 连打了三百多次）。
 /// 回手的牌：打出去又回到手里的牌（无穷香蕉）每打一次目标都变大一点，空转保护拦不住它，它不花法力时也停不下来
-/// （2026-12-13 整张矩阵，第 25 回合同一个动作三十次）。一回合里最多打 <see cref="RepeatablePlays"/> 次，之后当它空闲。
+/// （实测：整张矩阵，第 25 回合同一个动作三十次）。一回合里最多打 <see cref="RepeatablePlays"/> 次，之后当它空闲。
 /// 循环保护：一回合里到过的局面又回来了（按卡牌和数值认，不按实体号：死了又生出一张新的，样子不变），
-/// 说明从上一次到这里什么都没推进，上一次做的那个动作这一回合里不再做（2026-12-14 第一代对 N'Zoth Rogue，种子 14 和 17：
-/// 盗贼的假面狂欢者撞野猪术的恐龙统领，两边死了各自又生出一张新的，统领还是满血，同一个攻击三十次，对局没打完）。
+/// 说明从上一次到这里什么都没推进，上一次做的那个动作这一回合里不再做（实测：假面狂欢者撞恐龙统领，
+/// 两边死了各自又生出一张新的，统领还是满血，同一个攻击三十次，对局没打完）。
 /// </summary>
 public sealed class GreedyPolicy : IPolicy
 {

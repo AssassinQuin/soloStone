@@ -184,6 +184,7 @@ public sealed class SeatPolicies : IDisposable
         "line-cthun-priest" => AnswerSource.Self,
         "line-miracle-rogue" => AnswerSource.Self,
         "line-seedlock" => AnswerSource.Self,
+        "line-highlander-dh" => AnswerSource.Self,
         _ when labeler != null => AnswerSource.Teacher,
         "mcts" => AnswerSource.Search,
         _ => AnswerSource.None,
@@ -238,7 +239,7 @@ public sealed class SeatPolicies : IDisposable
         return _recorders[seat - 1];
     }
 
-    /// <summary>搜索内部故障的日志（负责人 2026-12-18：容器里跑的时候要看得见）。一种故障（哪一步 + 异常类型 +
+    /// <summary>搜索内部故障的日志（负责人定：容器里跑的时候要看得见）。一种故障（哪一步 + 异常类型 +
     /// 最顶一帧）整轮只在第一次见到时打一行，前 8 种逐条打，后面的只计数——系统性的故障不会每个决定刷一遍，
     /// 汇总行列每种的总次数。</summary>
     private void NoteFault(string line)
@@ -350,7 +351,7 @@ public sealed class SeatPolicies : IDisposable
         {
             int number = ++_count;
             int turn = game.Turn;
-            // 选择类决定（发现、恩佐斯的技能和目标……）把全部候选记一行（负责人 2026-12-18：发现哪些卡、关联操纵全部都要给出）；
+            // 选择类决定（发现、恩佐斯的技能和目标……）把全部候选记一行（负责人定：发现哪些卡、关联操纵全部都要给出）；
             // 在里面那个策略挑之前记，候选这时还挂在 Choice 上。换牌不算（它的「留」清单在决定行里）。
             GameLog offerLog = _owner.Log;
             if (offerLog != null && player.Choice != null && player.Choice.ChoiceType != ChoiceType.MULLIGAN)
