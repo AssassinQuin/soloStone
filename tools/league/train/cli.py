@@ -213,7 +213,7 @@ def fit(args) -> int:
         torch.set_float32_matmul_precision("high" if args.tf32 else "highest")
     tf32 = bool(args.tf32) and device.type == "cuda"
     started = time.time()
-    paths = S.files_in(Path(args.samples)) + (S.files_in(Path(args.extra)) if args.extra else [])
+    paths = S.files_in(Path(args.samples)) + [p for e in (args.extra or []) for p in S.files_in(Path(e))]
     s = S.load(paths, seats=[int(x) for x in args.seats] if args.seats else None)
     kinds = s.row_kinds()
     mod, below = split_rule(args.holdout_frac)
@@ -766,7 +766,8 @@ def main(argv=None) -> int:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     run = commands.add_parser("fit", help="fit the heads on sample files; holdout split by seed; writes .pt, .onnx and .json")
     run.add_argument("--samples", required=True)
-    run.add_argument("--extra", help="more sample files; every game in them takes the same seed rule and mostly trains")
+    run.add_argument("--extra", nargs="*", default=None,
+                     help="more sample directories; every game in them takes the same seed rule and mostly trains")
     run.add_argument("--out", required=True, help="path prefix: <out>.pt, <out>.onnx and <out>.json are written")
     run.add_argument("--seats", nargs="*", help="only these seats' decisions (1, 2); default both")
     run.add_argument("--heads", type=heads_arg, default=HEAD_SETS["v2"], help="value (V), v1 (value, policy, keep), v2 (all seven), or head names joined by '+'")
