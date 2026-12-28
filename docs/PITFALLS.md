@@ -974,12 +974,12 @@ these kinds.
   同样重排词表（REV_316e 插队一位，11 个模型消费者 proof 全红）——结构性修复=Card.IsRuntimeDefined
   旗标，词表与老式池按旗标排除运行时构造定义；新卡若真要进词表，走 facts+词表重冻结的老顺序。
 
-- **gate.sh `--vs` 的对手名必须是 meta 原型名或 deck 键**（2026-12-28 实测）：kebab 串（`boarlock`、
-  `cthun-otk-priest`）meta 里没有，fire 1 秒退场 `the meta file has no deck boarlock`，`|| exit 1` 杀全链。
-  *Rule:* 名字用 `data/league/wild-meta-*.json` 的 archetype name 原样（含大小写与撇号），CJK 名
-  （克苏恩法术OTK牧）走 `--vs <deck键>` 绕开引号与编码——键是 archetype versions 里 games 最高的
-  deck_id（新卡组 filter=local 的键 games=0 也合法，sim 认 deck_id）。*Check:* 发车前
-  `python -c` 打一遍 meta 名/键对上 vs 串。
+- **gate.sh `--vs` 的对手名必须是 `@原型名`**（2026-12-28 三连实测）：kebab 串（`boarlock`）meta 里没有，
+  fire 1 秒退场 `the meta file has no deck boarlock`；meta deck_id（如 067cbecd0b99）也不行——它是并池重编码
+  哈希，引擎行写的是 sha1(原始 code)（c11a7e82796a），30 局打完对不上阵被校验杀（校验闸干对了活）。
+  *Rule:* 一律 `--vs @原型名`（gate.sh key_of 解析到 sha1(code)[:12]，与 sim 写行同空间；`@Boarlock` 有
+  CANARY 锚=0.810 基线版 e79e47d1e5e0，走顶版的局不可比）。CJK 名直接写（Python -X utf8 解析）。
+  *Check:* 发车前想一层键空间：文件里见到的对手键 = sha1(meta versions 顶版的原始 code)，不是 deck_id。
 
 - Every batch commit touches the same files, so each merge conflicts by design. `LeagueCards.cs` is gone (2026-12-20,
   registration is attribute-driven); `facts/league/tokens*.txt` resolves by union, card files by union of distinct files. `facts/league/wild.json` is generated: take either side and run
