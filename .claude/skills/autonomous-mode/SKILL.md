@@ -5,6 +5,8 @@ description: Use when 负责人授权离开期间全程主导（说「自主模�
 
 # 自主模式（Autonomous Mode）
 
+> **后继机制已落地（2026-12-28）**：通用自主循环插件 autoloop（https://github.com/AssassinQuin/autoloop ，本仓库绑定 `autoloop.json`，skill 触发词同「自主模式」）。负责人说「自主模式/继续跑」时优先走 autoloop 插件的 skill；本文件是旧机制，待 Windows 验收通过后退役（tracker 2.1）。
+
 ## Overview
 
 授权离开期间的作业纪律，跨任务通用。三条铁律：
