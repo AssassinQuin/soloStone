@@ -68,7 +68,7 @@ class Targets:
         self.route_class = classes[s.game].astype(np.int64)   # 每个决定：它那一局的类号
         self.has_route = (s.won() & (classes >= 0))[s.game]
         # 信念：对方的原型在候选 8 行里是第几行（没有候选行带着它就没有标签）。候选行在状态行表里，一段一段地取、取完一段
-        # 把页放出去：整份的表有几 GB，一次全取工作集一下涨到 4.4 GB（2026-12-19 在第 0 轮上量的）。
+        # 把页放出去：整份的表有几 GB，一次全取工作集一下涨到 4.4 GB（在第 0 轮上量的）。
         fixed = np.arange(S.CANDIDATE_START, S.CANDIDATE_START + 8)
         candidate = np.empty((s.decisions, 8), dtype=np.int64)
         for lo in range(0, s.decisions, LABEL_CHUNK):
@@ -226,7 +226,7 @@ class Batch:
 def bucketed(order, lengths, action_lengths, size: int) -> list:
     """按长度分桶的一个 epoch 的批次（下标数组，次序还没打乱）。order 是打乱过的决定，每 BUCKET_BATCHES × size 个为一段，段里：
     换牌的决定（动作行数 0）按段里的整批数均分，每批 k 个、前几批多一个——换牌头每一步都有梯度，和不分桶时一样（挨着排序
-    它们会挤成几批纯换牌的，一轮只有几步在训换牌头：2026-12-19 在分片上量到整手留对 1.000 掉到 0.295）；
+    它们会挤成几批纯换牌的，一轮只有几步在训换牌头：在分片上量到整手留对 1.000 掉到 0.295）；
     其余的决定按（状态行带、动作行带）稳定排序，状态行每 BUCKET_ROWS 行一条带、动作行按 2 的幂——同一条带里保持进来的随机
     次序，一批是这条带里随机的一份；按长短细排再切的话一批里多是同一局挨着的决定（纯一批一种动作数的决定也不利于各个头：
     同一次量到留出的 Brier 0.2045 变 0.2097、吻合 0.818 变 0.791）。再切成连续的一批、每批补到 size 个。每段剩下的那几个并进
@@ -432,6 +432,32 @@ def merge_weights(base: np.ndarray | None, crit: np.ndarray | None) -> np.ndarra
     if crit is None:
         return base
     return crit if base is None else base * crit
+
+
+def waste_weights(s: S.Samples, files, manifest: dict, factor: float) -> np.ndarray | None:
+    """空费降权（负责人定的口径）：空费超阈值的局整局降权。manifest 是 tools/league/mana_waste.py 落的
+    solostone-mana-waste/1（每文件每局 seat1/seat2 空费、flagged、factor），阈值在造清单时已经用掉，
+    这里只认 flagged；files 是 fit 装载的文件名（S.files_in 的序，对齐 s.source 的下标），清单的 files 键按
+    文件名对上才生效——清单里没有的文件一个数字不动（向后兼容）。清单记的局数和这份样本文件的局数对不上
+    是清单过时，响亮报错：静默对齐会降错局。一个局都没降返回 None——调用方不给权重数组，训练一个数字不变。"""
+    entries = manifest.get("files", {})
+    weights = np.ones(s.decisions, dtype=np.float32)
+    flagged = 0
+    for source, name in enumerate(files):
+        entry = entries.get(name)
+        if entry is None:
+            continue
+        games = np.nonzero(s.source == source)[0]
+        records = entry.get("records", [])
+        if len(records) != len(games):
+            raise ValueError(f"{name}: the waste manifest holds {len(records)} games, this sample file has {len(games)};"
+                             f" regenerate the manifest with mana_waste.py")
+        for k, record in enumerate(records):
+            if not record.get("flagged"):
+                continue
+            weights[s.game == games[k]] *= factor
+            flagged += 1
+    return weights if flagged else None
 
 # ---- 损失、打分 -----------------------------------------------------------------------------
 

@@ -17,7 +17,7 @@ import numpy as np
 import torch
 
 try:
-    # 官方进度条（负责人 2026-12-20：训练日志用 tqdm 这类官方进度条，不手搓）。disable=False 常开：
+    # 官方进度条（负责人定的：训练日志用 tqdm 这类官方进度条，不手搓）。disable=False 常开：
     # 终端上是真进度条，重定向进日志文件时 tqdm 自己降级成定期的进度行——日志里也看得到训练在走。
     from tqdm import tqdm
 except ImportError:  # requirements 里有 tqdm；没有它的环境退化为直通，不画条。
@@ -58,7 +58,7 @@ GPU_CAP_ROUNDS = 20                 # 超线后最多重测这么多轮（20×50
 
 def nvml_gpu_util_reader():
     """nvidia-smi 子进程读 0 号卡利用率（百分比 float）。不走 NVML 的 ctypes 直读：那台 GPU 宿主的 WDDM
-    驱动映射上 nvmlDeviceGetHandleByIndex_v2 直接段错误（nvmlInit 都正常，2026-12-24 影子 fit 实测
+    驱动映射上 nvmlDeviceGetHandleByIndex_v2 直接段错误（nvmlInit 都正常，影子 fit 实测
     SIGSEGV——进程级崩溃 try/except 拦不住），命令行是同一驱动信息的稳定口，lib.sh 的 host_load 也走它。
     命令不在/读失败抛异常，调用方降级成不节流。每次读都起新进程（每 32 步一次，~100ms，占比可忽略）；
     创建时先试读一次，命令不在当场抛。"""
@@ -263,6 +263,28 @@ def fit(args) -> int:
         print(f"criticality weights: alpha {crit_alpha:g}, {int((crit_w != 1.0).sum())} of {s.decisions} decisions"
               f" carry a non-zero criticality, composed with"
               f" {'the unimplemented-weight factor' if weights_note else 'no other factor'} by multiplication", flush=True)
+    waste_note = None
+    if args.waste_manifest:                   # 缺省 None：整段跳过，不给权重数组，训练一个数字不变
+        waste_factor = float(args.waste_factor)
+        if not 0.0 <= waste_factor <= 1.0:
+            raise ValueError(f"--waste-factor {waste_factor:g} is outside 0..1")
+        names = [Path(p).name for p in paths]
+        if len(set(names)) != len(names):
+            raise ValueError("the sample files hold duplicate names; a waste manifest keys by file name and would match both")
+        manifest = json.loads(Path(args.waste_manifest).read_text(encoding="utf-8"))
+        waste_w = B.waste_weights(s, names, manifest, waste_factor)
+        if waste_w is not None:
+            lowered = waste_w != 1.0
+            waste_note = {"manifest": args.waste_manifest, "factor": waste_factor,
+                          "games lowered": int(np.unique(s.game[lowered]).size), "decisions lowered": int(lowered.sum())}
+            print(f"waste weights: {waste_note['games lowered']} of {s.games} records flagged by {args.waste_manifest}"
+                  f" (wasted mana above the manifest's threshold), their {waste_note['decisions lowered']} decisions"
+                  f" lowered to {waste_factor:g}, composed with"
+                  f" {'earlier factors' if weights_note else 'no other factor'} by multiplication", flush=True)
+        else:
+            waste_note = {"manifest": args.waste_manifest, "factor": waste_factor, "games lowered": 0, "decisions lowered": 0}
+            print(f"waste weights: {args.waste_manifest} flags no game in this sample set; no decision changes weight", flush=True)
+        sample_w = B.merge_weights(sample_w, waste_w)
     print(f"samples: {s.decisions} decisions in {s.games} records from {len(paths)} files ({len(train_idx)} decisions to train on,"
           f" {len(hold_idx)} held out of {int(hold_game.sum())} records; {len(all_idx)} of {s.decisions} fit the network);"
           f" vocabulary {len(s.vocab)} cards, {len(s.arch_names)} archetypes; holdout rule: seed mod {mod} < {below};"
@@ -407,7 +429,7 @@ def fit(args) -> int:
                   "patience": args.patience, "epoch cap": args.epochs, "seed": args.seed, "init": args.init,
                   "buckets": bool(args.buckets), "tf32": tf32, "prefetch": bool(args.prefetch), "cache": cache,
                   "identity dropout": float(args.identity_dropout), "sample weights": weights_note,
-                  "criticality alpha": float(args.criticality_weight),
+                  "criticality alpha": float(args.criticality_weight), "waste weights": waste_note,
                   "value_lambda": float(args.value_lambda), "select": args.select,
                   "value_bins": int(model.value_bins), "value_gamma": (value_init or {}).get("gamma"),
                   "value init": value_init}
@@ -757,6 +779,13 @@ def main(argv=None) -> int:
                      help="weight decisions by how decided their root visits are: w = 1 + alpha*(1 - normalised entropy"
                           " of the visits), renormalised to mean 1 over all decisions; 0 (default) leaves every weight"
                           " alone; multiplies --unimplemented-weight when both are on")
+    run.add_argument("--waste-manifest", default=None,
+                     help="mana_waste.py's manifest (solostone-mana-waste/1): every game whose wasted mana exceeds"
+                          " the manifest's threshold gets each of its decisions' weight multiplied by --waste-factor;"
+                          " files the manifest does not name are untouched, which is also the default")
+    run.add_argument("--waste-factor", type=float, default=0.25,
+                     help="weight for the waste manifest's flagged games (default 0.25); multiplies"
+                          " --unimplemented-weight and --criticality-weight when they are on")
     run.add_argument("--epochs", type=int, default=40, help="epoch cap (default 40)")
     run.add_argument("--batch", type=int, default=512)
     run.add_argument("--lr", type=float, default=3e-4)
