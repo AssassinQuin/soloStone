@@ -6,6 +6,7 @@
 打出来的任务行算每个座位的局数份额。
 """
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -13,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LOOP = ROOT / "private" / "train-run" / "loop"
-GITBASH = Path("D:/Program Files/Git/bin/bash.exe")
+GITBASH = shutil.which("bash") or "bash"
 
 LOOP_READY = LOOP.is_dir() and any(LOOP.glob("*.sh"))
 

@@ -185,10 +185,17 @@ def evaluate(args) -> int:
 
 # ---- fit ------------------------------------------------------------------------------------
 
-def improved(result, best, key: str) -> bool:
-    """早停与 best 的比较式，两口径（--select）共用一处：没有上一轮就收，比上一轮小 1e-6 以上才算进步
-    （浮点噪声不算）。"""
-    return best is None or result[key] < best[key] - 1e-6
+# 选型口径表（--select）：留出读数的键 + 方向（Brier 越低越好，agreement 越高越好）。
+SELECT = {"pooled": ("brier", False), "within": ("brier_within", False), "agreement": ("agreement", True)}
+SELECT_NAME = {"pooled": "Brier", "within": "within-matchup Brier", "agreement": "behavior agreement"}
+
+
+def improved(result, best, key: str, higher: bool = False) -> bool:
+    """早停与 best 的比较式，三个口径（--select）共用一处：没有上一轮就收；Brier 口径比上一轮小 1e-6 以上、
+    agreement 口径比上一轮大 1e-6 以上才算进步（浮点噪声不算）。"""
+    if best is None:
+        return True
+    return result[key] > best[key] + 1e-6 if higher else result[key] < best[key] - 1e-6
 
 
 def routes_line(routes: S.Routes, carried: bool = False) -> str:
@@ -323,7 +330,7 @@ def fit(args) -> int:
           f" {int(t.has_roll[train_idx].sum())} carry rollout labels, {int(t.has_route[train_idx].sum())} are in won games with a route class,"
           f" {int(t.has_belief[train_idx].sum())} carry a belief target; {per_epoch} steps per epoch of batch {args.batch};"
           f" AdamW lr {args.lr:g} on a cosine schedule, weight decay {args.decay:g} (0 on the two embedding tables), clip {args.clip};"
-          f" stops when the held-out {'within-matchup Brier' if args.select == 'within' else 'Brier'} has not improved"
+          f" stops when the held-out {SELECT_NAME[args.select]} has not improved"
           f" for {args.patience} epochs (selection {args.select}); identity dropout {args.identity_dropout:g}"
           + value_line
           + (f"; continuing from {args.init}" if init is not None else ""), flush=True)
@@ -347,7 +354,7 @@ def fit(args) -> int:
           f" samples {'memory-mapped from ' + s.cache if s.cache else 'decoded into memory'}"
           + (f"; gpu cap: throttle above {gpu_cap.cap:g}% (checked every {GPU_CAP_EVERY} steps)" if gpu_cap else "; gpu cap off"),
           flush=True)
-    select_key = "brier_within" if args.select == "within" else "brier"     # 早停与 best 一起换口径（--select）
+    select_key, select_higher = SELECT[args.select]     # 早停与 best 一起换口径（--select）
     best, best_state, best_epoch, stale, history = None, None, 0, 0, []
     epochs_bar = tqdm(range(1, args.epochs + 1), desc="fit", unit="epoch", disable=False, mininterval=2.0)
     for epoch in epochs_bar:
@@ -403,14 +410,13 @@ def fit(args) -> int:
               f" ({', '.join(f'{key} {value:.4f}' for key, value in result['train losses'].items())}); held out: {brief(result)};"
               f" {result['train seconds']} s train, {result['evaluate seconds']} s evaluate", flush=True)
         epochs_bar.set_postfix_str(f"loss {result['train loss']:.4f}, held out {brief(result)}")
-        if improved(result, best, select_key):
+        if improved(result, best, select_key, select_higher):
             best, best_epoch, stale = result, epoch, 0
             best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
         else:
             stale += 1
             if stale >= args.patience:
-                metric = "within-matchup Brier" if args.select == "within" else "Brier"
-                print(f"stopped early: the held-out {metric} has not improved for {stale} epochs"
+                print(f"stopped early: the held-out {SELECT_NAME[args.select]} has not improved for {stale} epochs"
                       f" (best {best[select_key]:.4f} at epoch {best_epoch})", flush=True)
                 break
     model.load_state_dict(best_state)
@@ -815,9 +821,11 @@ def main(argv=None) -> int:
                      help="价值目标的 λ 混合：target = λ·终局两热 + (1−λ)·搜索根值单点（search_value 非 NaN 的决定，"
                           "质量放到根值四舍五入到的支持点上；NaN 的决定照旧纯终局）。1.0（缺省）逐位现状；"
                           "只作用于分布头的交叉熵路")
-    run.add_argument("--select", choices=("pooled", "within"), default="pooled",
+    run.add_argument("--select", choices=tuple(SELECT), default="pooled",
                      help="早停与 best 选模看的留出读数：pooled = 总体 Brier（缺省，逐位现状）；within = 层内 Brier"
-                          "（brier_within：按我方×对方原型分组、组内均值等权平均——认对阵表的大阵收益不再主导口径）")
+                          "（brier_within：按我方×对方原型分组、组内均值等权平均——认对阵表的大阵收益不再主导口径）；"
+                          "agreement = 行为头总一致率（越高越好——Brier 口径留 e1 时 value 头早熟退化会把 behavior"
+                          " 头仍在爬的权重一起丢掉，base-v1 首测的教训）")
     run.set_defaults(work=fit)
     look = commands.add_parser("evaluate", help="the evaluation table on the held-out seeds, several models side by side")
     look.add_argument("--models", nargs="+", required=True, help="checkpoints (.pt), e.g. V.pt v1.pt v2.pt")

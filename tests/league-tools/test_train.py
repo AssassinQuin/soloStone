@@ -2847,6 +2847,36 @@ class SelectWithin(LeagueCase):
         self.assertIn("selection within", printed.getvalue())
 
 
+class AgreementSelect(LeagueCase):
+    """行为头一致率选模（--select agreement）：方向反转（越高越好）、1e-6 门槛同在、fit 把口径记进训练记录
+    并真的按它选、早停话术带上行为头。"""
+
+    def test_improved_flips_direction_for_agreement(self):
+        # agreement 越高越好：第 2 轮更高才收；完全持平（lr 0 的实况）不收——1e-6 门槛两个方向都挡浮点噪声。
+        first = {"agreement": 0.7264, "brier": 0.10732}
+        second = {"agreement": 0.8412, "brier": 0.12539}
+        self.assertTrue(C.improved(first, None, "brier"))                    # 第 1 轮总收（缺省方向不变）
+        self.assertFalse(C.improved(second, first, "brier"))                 # Brier 口径：第 1 轮守住
+        self.assertTrue(C.improved(second, first, "agreement", higher=True))  # agreement 口径：第 2 轮更好
+        self.assertFalse(C.improved({"agreement": 0.7264005}, first, "agreement", higher=True))  # 1e-6 内不算
+        self.assertTrue(C.improved(first, None, "agreement", higher=True))
+
+    def test_fit_records_the_agreement_selection(self):
+        data = write_seeded(self.tmp_path / "samples")
+        out = self.tmp_path / "fit" / "agreement"
+        with small_rows(), quiet() as printed:
+            self.assertEqual(T.main(["fit", "--out", str(out), "--samples", str(data), "--size", "S", "--epochs", "3",
+                                     "--patience", "1", "--lr", "0", "--select", "agreement", *CommandLine.FLAGS]), 0)
+        record = T.read_checkpoint(out.with_suffix(".pt"))["fit"]
+        summary = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+        self.assertEqual((record["select"], summary["fit"]["select"]), ("agreement", "agreement"))   # 口径记进两处
+        # 学习率 0：三轮读数一模一样，agreement 没涨——和 within 口径同停（旗标只换口径，不换训练）。
+        self.assertEqual(record["best epoch"], 1)
+        self.assertTrue(all("agreement" in row for row in record["history"]))
+        self.assertIn("held-out behavior agreement has not improved", printed.getvalue())
+        self.assertIn("selection agreement", printed.getvalue())
+
+
 class GpuCapThrottle(LeagueCase):
     """fit 的 GPU 节流（SOLOSTONE_GPU_CAP）：env 未设零开销；超线睡、在线不睡、到轮数放行；坏读数降级一次。
     read/sleep 都是注入的假件，不碰真 GPU。"""
