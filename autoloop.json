@@ -1,0 +1,15 @@
+{
+  "workdir": "private/autoloop",
+  "binding": "private/autoloop/binding-solostone.md",
+  "shell": "/bin/bash",
+  "preflight": [
+    "bash tools/league/container.sh --fast 'dotnet run -c Release --project tests/league/LeagueProof.csproj'",
+    "python -I -B -m unittest discover -s tests/league-tools -p \"test_*.py\""
+  ],
+  "agent": {
+    "cmd": "claude -p",
+    "permission_mode": "auto",
+    "max_turns": 200,
+    "disallowed_tools": ["AskUserQuestion"]
+  }
+}
