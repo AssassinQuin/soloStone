@@ -47,3 +47,4 @@ ClientOverlay.xml
 /.devcontainer
 /.playwright-mcp
 /.zcode
+autoloop.json
