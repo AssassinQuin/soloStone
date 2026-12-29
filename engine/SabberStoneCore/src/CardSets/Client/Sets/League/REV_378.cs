@@ -1,3 +1,4 @@
+// REV_378 的联赛单卡行为文件：[LeagueCard] 反射自动注册，挂钩点见 LeagueCardAttribute。
 ﻿using SabberStoneCore.Auras;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
@@ -23,8 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 对手的额外回合也只吃一轮）。光环跟着手牌区走：战吼之后才进对手手牌的随从牌同样加 1 费。
     /// 注意没有直接用 EnemySpellTax.ConfigureTax——那份把光环限定在法术上（IsSpell），这里按卡面只看随从，
     /// 结构照抄 CORE 异教低阶牧师（Sets/CORE/NeutralA/CultNeophyte.cs）的税附魔。
-    /// 税附魔的一行（REV_378e，fp 23b2967719e8）已在 facts/league/tokens.txt（2026-12-20），
-    /// 并在 LeagueCards 登记 register(TaxDbfId, TaxId, ConfigureTax)。
+    /// 税附魔的一行（REV_378e，fp 23b2967719e8）已在 facts/league/tokens.txt，登记走现行注册面。
     /// </summary>
     internal static class ForensicDuster
     {

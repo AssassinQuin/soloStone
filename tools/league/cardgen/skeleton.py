@@ -1,4 +1,4 @@
-"""卡牌生成的机械段一条龙（负责人 2026-12-20：能清洗的都脚本化）。
+"""卡牌生成的机械段一条龙（负责人定：能清洗的都脚本化）。
 
 `python -I -B tools/league/cardgen/skeleton.py <ID> [ID...] [--no-wiki]` 对每张卡：
   1. 从 facts（cards.zh.json 中文名/文本、cards.en.json 英文名、wild.json 行的 dbf/fp/数值）拉全部机械事实；
@@ -6,7 +6,7 @@
      （注释头带真值、[LeagueCard] 属性行、Implemented/Exclude 行、Power 骨架）——已存在则跳过不覆盖；
   3. 直接写 proof 骨架 tests/league/Cards/<ID>.cs（Numbers() 预填真实数值断言——代理首稿 50% 红的
      「凭记忆抄数值」从根上消掉；场景留 TODO 给代理）——已存在则跳过；
-  4. --no-wiki 关掉时跳过；默认用 curl 抓 wiki 的 wikitext（action=raw，含 Notes/Rulings 全文）存
+  4. --no-wiki 关掉时跳过；默认抓 wiki 的 wikitext（action=raw，含 Notes/Rulings 全文）存
      private/wiki-cache/<ID>.txt，代理读本地文件，不各自烧 WebFetch。
 代理之后只做判断类工作：规则判读、任务树编排、场景设计。判断类不脚本化。
 """
@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 import sys
 import urllib.request
 from pathlib import Path
@@ -77,7 +76,7 @@ def skeleton(card_id: str, fetch_wiki: bool = True) -> None:
     tags = dict(row.get("tags") or [])
     cost = tags.get(48); atk = tags.get(47); health = tags.get(45)
     name, text = zh.get("name", ""), _clean(zh.get("text", ""))
-    # proof 的文本断言用 enUS 文本：引擎 card.Text 装的是英文（gen_league_facts 的口径），断中文全红（2026-12-25 批次②实测）。
+    # proof 的文本断言用 enUS 文本：引擎 card.Text 装的是英文（gen_league_facts 的口径），断中文全红（实测）。
     en_text = _clean(en.get("text", ""))
     en_name, card_class, ctype = en.get("name", ""), zh.get("cardClass", ""), zh.get("type", "")
     tag_map = _tag_of_mechanic()
@@ -100,7 +99,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>
     /// {name}（{card_id}，dbf {dbf}）：照卡表行写（成本 {cost}，攻/血 {atk}/{health}，{ctype}）。
     /// 卡面文本「{text}」。
-    /// 规则出处（Hearthstone Wiki 的 {en_name} 页，2026-12-20 下载原页读过）：TODO 代理填——引用 Notes/Rulings
+    /// 规则出处（Hearthstone Wiki 的 {en_name} 页，下载原页读过）：TODO 代理填——引用 Notes/Rulings
     /// 原句；页面没有裁定的写「页面无 Rulings，按卡面文本实现」。
     /// 读法：TODO 代理填（页面没写明的地方，按引擎既有口径，写明哪条口径）。
     /// </summary>
@@ -111,7 +110,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         {{
             card.Implemented = true;
             // 排除出 Legacy 随机池不需要写：Cards.cs 的随机池过滤已按 LeagueFacts.IsLeagueAdded 排掉新增卡
-            // （ExcludeFromLegacyRandomPools 是只读计算属性，2026-12-25 骨架模板赋值过它，CS0200）。
+            // （ExcludeFromLegacyRandomPools 是只读计算属性，骨架模板赋值过它，CS0200）。
             // TODO 代理填：Power（任务树/触发/光环），关键字在卡表行里（{kw}），不用补标签。
             card.Power = new Power
             {{
@@ -174,7 +173,7 @@ internal static class {en_name.replace("'", "").replace(",", "").replace(" ", ""
     if fetch_wiki and en_name:
         out = _wiki(en_name, card_id)
         if out:
-            print(f"{card_id}: wiki 缓存 → {out.relative_to(ROOT)}（{{len(out.read_text(encoding='utf-8'))}} 字）")
+            print(f"{card_id}: wiki 缓存 → {out.relative_to(ROOT)}（{len(out.read_text(encoding='utf-8'))} 字）")
 
 
 def main(argv):
@@ -189,5 +188,8 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
+    # 捕获/管道下的 stdout 没有 reconfigure（unittest、pytest capture），有才调。
+    reconf = getattr(sys.stdout, "reconfigure", None)
+    if reconf is not None:
+        reconf(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

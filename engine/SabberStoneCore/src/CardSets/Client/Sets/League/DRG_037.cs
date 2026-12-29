@@ -1,3 +1,4 @@
+// DRG_037 的联赛单卡行为文件：[LeagueCard] 反射自动注册，挂钩点见 LeagueCardAttribute。
 ﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -24,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <item>「Dormant minions are not destroyed」——休眠的随从不消灭。本文件照写这个跳过；休眠局面的断言没有摆
     /// （休眠要走一整轮回合），按近似在 proof 头里声明（Tar Slick 的先例）。</item>
     /// </list>
-    /// 定义在引擎自带的卡牌文件里，数值和卡表一致，所以联赛没有它的行、没有指纹可钉：不挂 [LeagueCard]，登记在 LeagueCards.cs。
+    /// 定义在引擎自带的卡牌文件里，数值和卡表一致，所以联赛没有它的行、没有指纹可钉：挂无版本 [LeagueCard] 自动注册。
     /// 消灭走两条引擎路：战场上的复制记死亡上下文后标 ToBeDestroyed（DestroyTask 同款，死亡阶段统一结算，
     /// 复制的亡语照发）；手牌和牌库里的复制走 Generic.DestroyCardBlock（离场进墓地，'被销毁'的触发照发）。
     /// 复制按 Card.Name 认：卡表名字（标签 185），变形卡（沃特芬改名的、变形药的）身上是新名字，照名单认正是零售规则。

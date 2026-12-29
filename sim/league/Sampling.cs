@@ -142,7 +142,11 @@ public sealed class SeatPolicies : IDisposable
     public static SeatPolicies Open(CommandLine options, string tag, string fileTag = null)
     {
         var seats = new SeatPolicies(options);
-        if (options.SamplesDir == null) return seats;
+        if (options.SamplesDir == null)
+        {
+            if (options.Rollouts > 0) throw new ArgumentException("--rollouts needs --samples-dir: without it the labeler is never built and every rollout label would be silently dropped");
+            return seats;
+        }
         Directory.CreateDirectory(options.SamplesDir);
         // 样本文件头里的说明：轮次的 tag 加配置说明（并行合并出的文件头照它写，才逐字节同串行）；
         // Gumbel 根目标开着时追加 gumbel=1——训练侧按它分桶、中途回退的混合语义样本目录靠它甄别（round-6）。

@@ -1,3 +1,4 @@
+// ULD_139 的联赛单卡行为文件：[LeagueCard] 反射自动注册，挂钩点见 LeagueCardAttribute。
 ﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Conditions;
@@ -18,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 「如果你的牌库里没有相同的牌」看打出去那一刻的牌库：Highlander 页的 Notes（同日下载读过）「Highlander Battlecries
     /// check for your current deck state when played.」，引擎对这句话的现成读法是 SelfCondition.IsNoDupeInDeck
     /// （雷诺 CORE_LOE_011 同一读法）。
-    /// 定义在引擎自带的卡牌文件里，数值和卡表一致，所以联赛没有它的行、没有指纹可钉：不挂 [LeagueCard]，登记在 LeagueCards.cs
+    /// 定义在引擎自带的卡牌文件里，数值和卡表一致，所以联赛没有它的行、没有指纹可钉：挂无版本 [LeagueCard] 自动注册
     /// （ULD_208 同一条路）。手里的每张牌按从左到右各复制一张置入手牌（补丁 15.2.0 的读法）；满手时多出来的烧掉
     /// （Generic.AddHandPhase 自带）。
     /// </summary>

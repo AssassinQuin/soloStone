@@ -1,3 +1,4 @@
+// LeagueCardAttribute：单卡文件的注册入口，反射扫描全程序集，无中央登记表。
 using System;
 using System.Linq;
 using System.Reflection;
@@ -7,12 +8,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
     /// 单卡文件自己登记行为：把 <c>[LeagueCard("ID", dbfId, Version = "指纹")]</c> 挂在 <c>static void Configure(Card)</c> 上，
-    /// 一张卡一个文件，反射自动扫描全部程序集，不用再往任何登记表里加一行。编译器生成的文件在 Sets/League/Compiled。
+    /// 一张卡一个文件，反射自动扫描全部程序集，不用再往任何登记表里加一行。单卡文件由 tools/league/cardgen/generate.py 生成。
     /// 基础定义卡（无卡表行、无指纹）写 <c>[LeagueCard("ID", dbfId)]</c>，不带 Version。
     /// 指纹是这张卡在卡表里的版本（tools/league/carddb.py 的 card_version：数值和文本）。卡表改了卡，指纹就对不上：
     /// 编译器生成的文件由它重新生成（tools/league/cardgen），手写的由 league-versions 这个 proof 一次列全。
-    /// 行为一律配在注册表那张上：卡表（狂野）是唯一数据源，每张卡只有一份定义（2026-12-21 双版本退役，
-    /// Corrected 标记和校正版的 RegisterId 渠道都删了）。
+    /// 行为一律配在注册表那张上：卡表（狂野）是唯一数据源，每张卡只有一份定义。
     /// </summary>
     [AttributeUsage(AttributeTargets.Method)]
     internal sealed class LeagueCardAttribute : Attribute

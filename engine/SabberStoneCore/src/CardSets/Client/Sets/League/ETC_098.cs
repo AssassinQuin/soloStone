@@ -1,3 +1,4 @@
+// ETC_098 的联赛单卡行为文件：[LeagueCard] 反射自动注册，挂钩点见 LeagueCardAttribute。
 ﻿using System;
 using System.Linq;
 using SabberStoneCore.Actions;
@@ -25,7 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// OnRandomHappened(true) 记一笔（ETC_540 烟火技师的同一模板）；来路记 RandomCard（类型=武器），
     /// 世界抽样照同一个池重抽。手牌满了武器在进手路上烧掉（AddHandPhase 的规矩）。池子薄厚由 card-ETC_098
     /// 打印并报告：它随「有行为的武器」数量增长，不是定数。
-    /// 衍生物的两行（ETC_098t）还没有进 facts/league/tokens.txt：等行生成后在 LeagueCards 登记
+    /// 衍生物的两行（ETC_098t）还没有进 facts/league/tokens.txt：等行生成后补 [LeagueCard]
     /// register(CaseDbfId, CaseId, ConfigureCase)。
     /// </summary>
     internal static class WorgenRoadie

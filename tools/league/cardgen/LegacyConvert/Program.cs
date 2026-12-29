@@ -6,14 +6,14 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-// 存量卡清洗·原位版（负责人 2026-12-20：「现在进行重构，在代价最小的时候」）：给 LeagueCards.cs 里
+// 存量卡清洗·原位版：给 LeagueCards.cs 里
 // 旧式登记（register / registerId）的卡，在它的 Configure 方法上原位注入 [LeagueCard("ID", dbf, Version = "fp")]
 // 指纹钉（校正过的卡取基文件里刷新过的行），并删掉已转换的那几条登记行。不搬文件、不改命名空间、不拆成员——
-// 整类搬移会把跨命名空间引用网和 CORE 重印的双属性（StandardCard+LeagueCard）全部牵动，2026-12-20
-// 实测 3,932 个编译错；原位注入只动两处：方法前的属性行、LeagueCards 的对应行。
+// 整类搬移会把跨命名空间引用网和 CORE 重印的双属性（StandardCard+LeagueCard）全部牵动（实测 3,932 个编译错）；
+// 原位注入只动两处：方法前的属性行、LeagueCards 的对应行。
 // 处理的形态：
 //   - 字面 id + Class.Method（原有形态）；
-//   - registerId("ID", Class.Method)：取基文件里刷新过的行（dbf + fp）；卡表是唯一数据源，属性不带 Corrected（2026-12-21 双版本退役）；
+//   - registerId("ID", Class.Method)：取基文件里刷新过的行（dbf + fp）；卡表是唯一数据源，属性不带 Corrected；
 //   - const / static readonly 字符串字段作 id（如 Class.Field）；方法目标支持带命名空间前缀的
 //     Sets.FirstFlame.Configure（取最后两段作类名 + 方法名，类名按简单类名查 classIndex）；
 //   - lambda 登记（card => ...）且 id 在 wild.json 有 overlay fp 行：生成新文件
@@ -83,7 +83,7 @@ internal static class Program
         if (baseRows)
             return ConvertBaseRows(root, setsDir, league, cardsPath, dry);
 
-        // 2026-12-20：旧式登记表清空后删除，所有卡走 [LeagueCard] 反射自动登记；工具无事可做（幂等）。
+        // 旧式登记表清空后删除，所有卡走 [LeagueCard] 反射自动登记；工具无事可做（幂等）。
         if (!File.Exists(cardsPath))
         {
             Console.WriteLine("LeagueCards.cs is gone: all league cards register through [LeagueCard]; nothing to convert (cards converted: 0, register lines removed: 0)");
@@ -315,7 +315,7 @@ internal static class Program
             {
                 var indent = IndentOf(text, mnode.SpanStart);
                 inserts.TryAdd(methodLine, new List<string>());
-                inserts[methodLine].Add(indent + $"// 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 {t.Version}）。");
+                inserts[methodLine].Add(indent + $"// tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 {t.Version}）。");
                 inserts[methodLine].Add(indent + $"[{attrName}(\"{t.Id}\", {t.Dbf}, Version = \"{t.Version}\")]");
                 converted.Add($"{t.Id} <- {Path.GetFileName(path)}:{t.Class}.{t.Method}");
             }
@@ -474,7 +474,7 @@ internal static class Program
         return false;
     }
 
-    // 卡表行的 fp/dbf：wild.json 的行，或基文件里刷新过的行（带 fp；2026-12-21 单一数据源，两者不相交）。
+    // 卡表行的 fp/dbf：wild.json 的行，或基文件里刷新过的行（带 fp；单一数据源，两者不相交）。
     private static bool TryOverlayRow(string id, Dictionary<string, JsonElement> wild,
         Dictionary<string, JsonElement> refreshed, out int dbf, out string version)
     {

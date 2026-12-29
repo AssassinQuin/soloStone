@@ -232,8 +232,9 @@ def fit(args) -> int:
     heads = tuple(args.heads)
     weights = {**DEFAULT_WEIGHTS, **args.weights}
     trained = tuple(head for head in HEADS if head in heads and weights.get(head, 0) > 0)
-    if "value" not in trained:
-        raise ValueError("the head set has no value head to fit: the holdout Brier is the stop rule")
+    need = "policy" if args.select == "agreement" else "value"
+    if need not in trained:
+        raise ValueError(f"the head set has no {need} head to fit: the holdout {args.select} reading is the stop rule")
     if not len(train_idx) or not len(hold_idx):
         raise ValueError(f"nothing to {'train on' if not len(train_idx) else 'hold out'}: {len(train_idx)} training decisions,"
                          f" {len(hold_idx)} held-out; check --holdout-frac and the seeds")
@@ -457,7 +458,7 @@ def fit(args) -> int:
                "routes": {key: routes.representatives(s.vocab)[key] for key in routes.keys}, "fit": fit_record}
     out.with_suffix(".json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"wrote {out.with_suffix('.pt')}, {exported or 'no .onnx (onnx missing)'} and {out.with_suffix('.json')}; best held-out brier {best['brier']:.4f}"
-          f" at epoch {best_epoch} of {len(history)}; {time.time() - started:.1f} s", flush=True)
+          f" (select {args.select}) at epoch {best_epoch} of {len(history)}; {time.time() - started:.1f} s", flush=True)
     print(f"fit exports in the samples' vocabulary ({len(s.vocab):,} cards); for the engine's current one align it by card ID:"
           f" python -I -B tools/train_league.py export --model {out.with_suffix('.pt')} --card-vocab <the engine's card ids, one a line>"
           f" --arch-vocab <its archetype names, one a line> --out <prefix>", flush=True)
@@ -770,6 +771,9 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="train the league's value network (seven heads) from simulator samples")
     commands = parser.add_subparsers(dest="command", required=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
+    if device == "cpu":
+        print("warning: cuda is not available, fit falls back to cpu (an order of magnitude slower);"
+              " set it up or pass --device explicitly", file=sys.stderr)
     run = commands.add_parser("fit", help="fit the heads on sample files; holdout split by seed; writes .pt, .onnx and .json")
     run.add_argument("--samples", required=True)
     run.add_argument("--extra", nargs="*", default=None,
@@ -798,7 +802,7 @@ def main(argv=None) -> int:
     run.add_argument("--lr", type=float, default=3e-4)
     run.add_argument("--decay", type=float, default=0.01, help="AdamW weight decay; the two embedding tables always get 0")
     run.add_argument("--clip", type=float, default=1.0)
-    run.add_argument("--patience", type=int, default=5, help="stop when the held-out Brier has not improved for this many epochs")
+    run.add_argument("--patience", type=int, default=5, help="stop when the held-out selection reading (--select) has not improved for this many epochs")
     run.add_argument("--holdout-frac", type=float, default=HOLDOUT_FRACTION, help="share of seeds held out (the rule is written into the checkpoint)")
     run.add_argument("--size", choices=sorted(M.SIZES), default="M")
     run.add_argument("--init", help="continue from this checkpoint (.pt): weights aligned by card ID and archetype name, route centres carried")

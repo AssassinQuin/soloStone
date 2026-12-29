@@ -1,3 +1,4 @@
+// ULD_172 的联赛单卡行为文件：[LeagueCard] 反射自动注册，挂钩点见 LeagueCardAttribute。
 ﻿using System.Linq;
 using SabberStoneCore.CardSets.Client;
 using SabberStoneCore.EffectSystem;
@@ -21,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 拉斯维克斯的莫古尔戈 Prime「随机召唤鱼人」的同一口池、同一写法，只取中立的鱼人）里随机挑一张变过去，
     /// 可以变出重复的卡；池空时这个随从不变。变形走引擎的 TransformTask（ctx.Transform）。
     /// 定义在引擎自带的卡牌文件里，数值和卡表一致，联赛没有它的行、没有指纹可钉：不挂 [LeagueCard]，
-    /// 照 ULD_208 的做法在 LeagueCards.cs 登记（register 行见批次报告）。
+    /// 照 ULD_208 的做法挂 [LeagueCard] 自动注册。
     /// </summary>
     internal static class PlagueOfMurlocs
     {

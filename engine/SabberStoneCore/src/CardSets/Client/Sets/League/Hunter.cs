@@ -1,3 +1,4 @@
+// 猎人多卡聚合文件（拆单卡走 LegacyConvert --rename-single 批次）；[LeagueCard] 反射自动注册。
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,7 +17,7 @@ using SabberStoneCore.Triggers;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 猎人这一批（batch-19-hunter）。一卡一个类，登记在 LeagueCards.Apply 末尾；
+    /// 猎人这一批。一卡一个类，[LeagueCard] 自动注册；
     /// 灵种（REV_360 一族）的休眠走引擎现成的 DormantRules（Card.Dormant 定义，召唤时自动入眠、
     /// 回合开始跳表、Accelerate 提前唤醒）；「无论它们在哪」按结算那一刻牌库、手牌、战场上的实体挂附魔，
     /// 之后才新产生的复制不挂（近似，见各卡注释）。

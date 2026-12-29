@@ -1,3 +1,4 @@
+// ULD_706 的联赛单卡行为文件：[LeagueCard] 反射自动注册，挂钩点见 LeagueCardAttribute。
 ﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
@@ -15,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// lowest Cost minion from their hand.」；补丁记录里没有卡面改动；页面没有备注一节。
     /// 双方各从自己手里挑法力值消耗最低的随从（原实体离场召唤；几只并列最低时随机一只——页面上没有备注，按「随机一只」的
     /// 最直接读法）；手里没有随从的那家什么都不发生；场满不召唤。定义在引擎自带的卡牌文件里、数值和卡表一致，
-    /// 联赛没有它的行：不挂 [LeagueCard]，登记在 LeagueCards.cs。
+    /// 联赛没有它的行：挂无版本 [LeagueCard] 自动注册。
     /// </summary>
     internal static class BlatantDecoy
     {

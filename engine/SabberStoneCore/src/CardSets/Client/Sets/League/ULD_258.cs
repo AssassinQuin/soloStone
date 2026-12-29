@@ -1,3 +1,4 @@
+// ULD_258 的联赛单卡行为文件：[LeagueCard] 反射自动注册，挂钩点见 LeagueCardAttribute。
 ﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -17,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 「Patch 26.0.0.170824 (2023-04-04): Now has 8 health (Up from 7)」——8 血是现行值，定义标签里已是 8。
     /// 「Your turn」是自己的回合结束（触发器不设 EitherTurn，对面回合结束不发）； buff 是手牌上的永久数值附魔
     /// （坚不可摧 ULD_258e 的 +2/+2），打出后跟着实体走；回合结束时恰好在手里的嘲讽随从牌各加一次，之后抽到的不追溯。
-    /// 定义在引擎自带的卡牌文件里，数值和卡表一致，所以联赛没有它的行、没有指纹可钉：不挂 [LeagueCard]，登记在 LeagueCards.cs。
+    /// 定义在引擎自带的卡牌文件里，数值和卡表一致，所以联赛没有它的行、没有指纹可钉：挂无版本 [LeagueCard] 自动注册。
     /// </summary>
     internal static class Armagedillo
     {
@@ -40,7 +41,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 坚不可摧（ULD_258e，dbf 53801）：「硕铠鼠使其获得属性值提高。」+2/+2 的数值附魔。定义在引擎自带的卡牌文件里、
-        // 和卡表一致，没有带指纹的联赛行，挂不了 [LeagueCard]：登记在 LeagueCards.cs（阿努比萨斯之力 ULD_183e 同一条路）。
+        // 和卡表一致，没有带指纹的联赛行：挂无版本 [LeagueCard] 自动注册（阿努比萨斯之力 ULD_183e 同一条路）。
         [LeagueCard("ULD_258e", 53801)]
         internal static void ConfigureEnchant(Card card)
         {

@@ -1,3 +1,4 @@
+// MAW_005 的联赛单卡行为文件：[LeagueCard] 反射自动注册，挂钩点见 LeagueCardAttribute。
 ﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -22,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 卡表行自带，也点亮一次不依赖行。引擎的抽牌流程（Actions.Draw）对带 TopdeckTask 的牌，抽进手牌后先挪到
     /// 搁置区再结算；TopdeckTask 里走 Generic.CastSpell 真施放这张法术——过载由施放路径的 OverloadBlock 记在
     /// 抽牌人（施法者）身上，施放完这张牌进墓地。抽到时手牌已经满了（被烧掉）就不结算，和别的抽到时施放的牌一样。
-    /// 衍生物的一行（MAW_005t）还没有进 facts/league/tokens.txt：等行生成后在 LeagueCards 登记
+    /// 衍生物的一行（MAW_005t）还没有进 facts/league/tokens.txt：等行生成后补 [LeagueCard]
     /// register(FramedDbfId, FramedId, ConfigureFramed)。
     /// </summary>
     internal static class Framester

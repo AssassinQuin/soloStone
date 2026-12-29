@@ -38,7 +38,7 @@ from league.cards import (DOWNLOAD_TIMEOUT, KEEP, RETRIES, URL, URL_EN, _atomic_
 log = logging.getLogger(__name__)
 
 SOURCE = "hearthstonejson/latest"
-# referencedTags 是给客户端的提示列表, 不是卡牌自己的属性(2026-12-10 英文表给它补齐了 4229 张卡, 卡其实没变), 不算改动
+# referencedTags 是给客户端的提示列表, 不是卡牌自己的属性(英文表给它补齐了 4229 张卡, 卡其实没变), 不算改动
 TRACKED = tuple(k for k in KEEP if k != "referencedTags")
 # 战棋、佣兵有自己的平衡补丁, 狂野联赛用不到: 它们的变化只记张数, 不记记录
 OUT_OF_SCOPE = ("BATTLEGROUNDS", "LETTUCE")
@@ -57,7 +57,7 @@ def paths(root: Path) -> dict:
     return {
         "zh": league / "source" / "cards.zh.json", "en": league / "source" / "cards.en.json",
         "db": league / "db",
-        # 卡牌定义: wild.json 是联赛新卡; 基文件里刷新过的行(带 fp)也算卡表行(2026-12-21 单一数据源)。
+        # 卡牌定义: wild.json 是联赛新卡; 基文件里刷新过的行(带 fp)也算卡表行(单一数据源)。
         "facts": [league / "wild.json", root / "facts" / "violet-hold-2026-09.json"],
         "sets": root / "engine" / "SabberStoneCore" / "src" / "CardSets" / "Client" / "Sets" / "League",
         "pool": sorted((root / "data" / "league").glob("wild-meta-*.json")),
@@ -281,7 +281,12 @@ def bump(p: dict, ids: list) -> list:
             def swap(m: re.Match, cid=cid) -> str:
                 return VERSION.sub(f'Version = "{now[cid]}"', m.group(0)) if m.group(1) == cid else m.group(0)
 
-            path.write_bytes(PIN.sub(swap, path.read_bytes().decode("utf-8")).encode("utf-8"))
+            text = path.read_bytes().decode("utf-8")
+            swapped = PIN.sub(swap, text)
+            if swapped == text:
+                print(f"{cid}: {path.name} 里没有可替换的指纹行（属性形状变了？），拒写——改用卡文件手改", file=sys.stderr)
+                continue
+            path.write_bytes(swapped.encode("utf-8"))
             done.append((cid, path, pinned, now[cid]))
             print(f"{cid}: {pinned or '(没有)'} -> {now[cid]}  ({path.name})")
     return done

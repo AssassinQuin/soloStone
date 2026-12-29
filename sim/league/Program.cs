@@ -14,6 +14,8 @@ using SabberStoneCore.Model;
 //       [--parallel N]
 //       [--deck @原型名] [--opponent @原型名] [--rollouts K --rollout-policy NAME [--rollout-every N] [--rollout-steps CAP]]
 //       [--advise-record FILE [--seat 1|2] --model FILE [--out FILE]]
+//       [--model2 FILE] [--dump-model FILE --dump-decisions N] [--dump-vocab FILE]
+//       [--samples-from-replay DIR --samples-out DIR]
 // --deck / --opponent 点了 "@原型名"（如 @Boarlock）：每局每个座位从这个原型的版本牌表里按局数占比各抽一副，种子定。
 // --rollouts：每个抽中的决定往后模拟 K 局（克隆当前局面，两边用 --rollout-policy 打到结束或 --rollout-steps），记终结 / 威胁 /
 //     都不是 / 崩了 / 没打完五格进样本（sim/league/RolloutLabels.cs）；只标轮到这个座位出牌的普通决定，每 --rollout-every 个抽 1 个。

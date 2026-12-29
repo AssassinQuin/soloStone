@@ -1,3 +1,4 @@
+// ULD_208 的联赛单卡行为文件：[LeagueCard] 反射自动注册，挂钩点见 LeagueCardAttribute。
 ﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Model;
 using SabberStoneCore.Tasks.SimpleTasks;
@@ -9,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 规则出处（Hearthstone Wiki 的 Khartut Defender 页，2026-12-14 下载原页读过）：卡面「Deathrattle: Restore 3 Health to your
     /// hero.」；补丁记录里卡面的最后一条改动是「Patch 25.0.0.158725 (2022-11-29): Minion type is now Undead (previously: no minion type).」；
     /// 页面没有备注一节。
-    /// 定义在引擎自带的卡牌文件里，数值和卡表一致，所以联赛没有它的行、没有指纹可钉：不挂 [LeagueCard]，登记在 LeagueCards.cs。
+    /// 定义在引擎自带的卡牌文件里，数值和卡表一致，所以联赛没有它的行、没有指纹可钉：挂无版本 [LeagueCard] 自动注册。
     /// 嘲讽和复生在定义标签里；亡语回 3 点血，按生命上限封顶。死亡结算里亡语先于复生（Model/Game.cs 的 GraveYard）。
     /// </summary>
     internal static class KhartutDefender

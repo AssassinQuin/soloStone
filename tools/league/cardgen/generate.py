@@ -149,7 +149,6 @@ def parse_spec(path: Path) -> list:
     """读 spec TSV → [{'id','dbf','fp','template','params'}]，跳过注释行与空行；坏行抛 ValueError。"""
     rows = []
     for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        line = line.rstrip("\n")
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         parts = line.split("\t")

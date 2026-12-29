@@ -1,3 +1,4 @@
+// LEG_CS3_033 的联赛单卡行为文件：[LeagueCard] 反射自动注册，挂钩点见 LeagueCardAttribute。
 ﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
@@ -13,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 沉睡者伊瑟拉（LEG_CS3_033，dbf 113184）：9 费 4/12 的中立传说龙。卡表文本「战吼：将每种梦境牌各一张置入你的手牌。」
     /// 规则出处（Hearthstone Wiki 的 Ysera the Dreamer 页，2026-12-15 下载原页读过）：卡面「Battlecry: Add one of each Dream
     /// card to your hand.」；页面没有 Notes 一节；卡面的最后一条补丁只改了草稿池的出现率（Patch 24.4.0.150659），不改卡面。
-    /// 定义在引擎自带的卡牌文件里，数值和卡表一致，所以联赛没有它的行、没有指纹可钉：不挂 [LeagueCard]，登记在 LeagueCards.cs（ULD_208 同一条路）。
+    /// 定义在引擎自带的卡牌文件里，数值和卡表一致，所以联赛没有它的行、没有指纹可钉：挂无版本 [LeagueCard] 自动注册（ULD_208 同一条路）。
     /// 梦境牌是伊瑟拉的五种衍生法术（DREAM_01 到 DREAM_05），引擎里已有定义和行为（EMERALD_DREAM 的 Shaladrassil.cs
     /// 以 [StandardCard] 配置了这五张）。进手的顺序照引擎先例（Shaladrassil 同一读法）洗牌，随机事件记一笔；
     /// 满手时多出来的牌在路上烧掉（Generic.AddHandPhase 自带）。

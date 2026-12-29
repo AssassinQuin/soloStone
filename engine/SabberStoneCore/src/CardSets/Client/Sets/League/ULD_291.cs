@@ -1,3 +1,4 @@
+// ULD_291 的联赛单卡行为文件：[LeagueCard] 反射自动注册，挂钩点见 LeagueCardAttribute。
 ﻿using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Conditions;
@@ -33,7 +34,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 个标签，出牌路径照常把战吼多结算一次（PlayCard 的 ExtraBattlecry 分支）；一回合附魔（自带行带
     /// TAG_ONE_TURN_EFFECT 338）回合结束随引擎的一回合附魔一起收走。深岩矿工布莱恩（DEEP_020e）同一写法。
     /// 三张定义都在引擎自带的卡牌文件里，联赛没有行、没有指纹可钉：不挂 [LeagueCard]，照 ULD_208 的做法
-    /// 在 LeagueCards.cs 登记（三个 register 行见批次报告）。
+    /// 挂 [LeagueCard] 自动注册。
     /// </summary>
     internal static class CorruptTheWaters
     {

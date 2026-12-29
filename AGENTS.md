@@ -94,19 +94,19 @@ you finish; 2.3 is history and is read only where a question points into it.
   official name; a description goes after it (`官方名（ID，说明）`).
 - Card numbers and identity come from the HearthstoneJSON card table in `facts/league/source/`. Refresh it with
   `python tools/league/carddb.py update`: it records what the update changed under `facts/league/db/` and lists the cards
-  whose behaviour needs review. `python tools/gen_league_facts.py` regenerates `facts/league/wild.json` and
-  `facts/league/wild-patch.json` from it; the output must match the committed files byte for byte.
+  whose behaviour needs review. `python tools/gen_league_facts.py` regenerates `facts/league/wild.json` from it; the output must match the committed
+  files byte for byte.
 - `facts/violet-hold-2026-09.json` is the engine's base card file. It is never edited by hand.
 - A card's stats come from `facts/`; its behaviour is written in `engine/SabberStoneCore/src/CardSets/Client/Sets/`.
   How to write one is in the tracker's section 5. Every Wild league behaviour lives in its own file:
-  `Sets/League/<ID>.cs` with `[LeagueCard("ID", dbfId, Version = "<fp>", Corrected = …)]` on `static void Configure(Card)`,
+  `Sets/League/<ID>.cs` with `[LeagueCard("ID", dbfId, Version = "<fp>")]` on `static void Configure(Card)`,
   and its proof in `tests/league/Cards/<ID>.cs` (`card-<ID>`). Registration is automatic: `LeagueCardAttribute.Apply`
   reflects every static `[LeagueCard]` method (there is no central registry file; `LeagueCards.cs` is gone). `Version`
-  is the row's `fp`; `league-versions` lists the files whose fingerprint is stale. A corrected card (one in
-  `wild-patch.json`) sets `Corrected = true`. A base-file card with no definition row (see below) writes
-  `[LeagueCard("ID", dbfId)]` without `Version`.
+  is the row's `fp`; `league-versions` lists the files whose fingerprint is stale. A base-file card with no definition
+  row (see below) writes `[LeagueCard("ID", dbfId)]` without `Version`; the card table (wild) is the single source of
+  truth and every card has exactly one definition.
 - From 2026-12-14 (the owner's rule) a change to an existing card's behaviour is made on the card in the standard form:
-  its own file with `[LeagueCard("ID", dbfId, Version = "<fp>", Corrected = ...)]` and its own proof
+  its own file with `[LeagueCard("ID", dbfId, Version = "<fp>")]` and its own proof
   `tests/league/Cards/<ID>.cs`. An upstream `*CardsGen.cs` registration is not patched in place. An engine-level fault
   is fixed in `Actions/<Mechanic>Rules.cs` with a proof and no card file changes. Mechanical normalization of old card
   files (attribute injection, base-row attributes, unused registration constants, single-card file naming) runs

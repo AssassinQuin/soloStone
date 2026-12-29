@@ -1,3 +1,4 @@
+// DRG_302 的联赛单卡行为文件：[LeagueCard] 反射自动注册，挂钩点见 LeagueCardAttribute。
 ﻿using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -13,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 规则出处（Hearthstone Wiki 的 Grave Rune 页，2026-12-19 下载原页读过）：备注一节只有一条——「Grave Rune's applied
     /// Deathrattle effect summons new copies of the target minion, rather than a strict copy with current enchantments」；
     /// 补丁记录：2021-03-25（Patch 20.0.0.77662）起法术派系是暗影（定义标签里已有 1635=6）。
-    /// 定义在引擎自带的卡牌文件里，数值和卡表一致，所以联赛没有它的行、没有指纹可钉：不挂 [LeagueCard]，登记在 LeagueCards.cs。
+    /// 定义在引擎自带的卡牌文件里，数值和卡表一致，所以联赛没有它的行、没有指纹可钉：挂无版本 [LeagueCard] 自动注册。
     /// 给目标挂墓地符文（DRG_302e）的附魔：引擎的附魔亡语路（Enchantment 里 DeathrattleTask 非空就点亮目标
     /// HasDeathrattle，到墓地才发，被沉默随附魔一起拆掉）。亡语召唤的两个复制是「新的复制」——附魔和临伤不带
     /// （wiki 的备注），走引擎自己的 SummonCopyTask：死者已在墓地，从卡定义生成新随从入场，场上满了就不召唤。
@@ -37,7 +38,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 墓地符文（DRG_302e，dbf 55938）：「亡语：召唤本随从的两个复制。」定义在引擎自带的卡牌文件里、和卡表一致，
-        // 没有带指纹的联赛行，挂不了 [LeagueCard]：登记在 LeagueCards.cs（阿努比萨斯之力 ULD_183e 同一条路）。
+        // 没有带指纹的联赛行：挂无版本 [LeagueCard] 自动注册（阿努比萨斯之力 ULD_183e 同一条路）。
         // 亡语的 source 是进墓地的那个随从（引擎附魔亡语的入参约定），召唤它的两个新复制。
         [LeagueCard("DRG_302e", 55938)]
         internal static void ConfigureEnchant(Card card)

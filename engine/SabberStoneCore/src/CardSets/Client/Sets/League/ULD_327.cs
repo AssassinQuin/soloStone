@@ -1,3 +1,4 @@
+// ULD_327 的联赛单卡行为文件：[LeagueCard] 反射自动注册，挂钩点见 LeagueCardAttribute。
 ﻿using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
@@ -16,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 突袭在定义标签里（RUSH），进场当回合的可攻击由引擎自己处理。另一职业 = 不是本方职业也不是中立的随从牌：
     /// 离线池的 OtherClass 模式就是这个判定（Matches 排除 NEUTRAL），类型再收窄到 MINION；离线池只收可收集且已实现的卡。
     /// 随机取牌走 game.Random + OnRandomHappened（AnimaExtractor 的 Extract 同一模板）。
-    /// 定义在引擎自带的卡牌文件里，数值和卡表一致，所以联赛没有它的行、没有指纹可钉：不挂 [LeagueCard]，登记在 LeagueCards.cs
+    /// 定义在引擎自带的卡牌文件里，数值和卡表一致，所以联赛没有它的行、没有指纹可钉：挂无版本 [LeagueCard] 自动注册
     /// （ULD_208 同一条路）。
     /// </summary>
     internal static class BazaarMugger

@@ -139,7 +139,7 @@
 
 ### 2.2 挂钩点索引（引擎里要加一样东西，从哪里进）
 
-路径都在 `engine/SabberStoneCore/src/` 下。站点按符号搜，不记行号：`git grep -n -F '<符号>' origin/main -- engine/SabberStoneCore/src`，或者 codebase-search，读命中的那几处再动手。引擎代码里不点卡牌 ID：卡在自己的文件里声明（`card.<属性>` 或一个标签），只有一张卡有的规则是一个声明出来的机制（`Actions/<Mechanic>Rules.cs`），闸是 `engine-ids`（现基线 **530**，见 G 节）。
+路径都在 `engine/SabberStoneCore/src/` 下。站点按符号搜，不记行号：`git grep -n -F '<符号>' origin/main -- engine/SabberStoneCore/src`，或者 codebase-search，读命中的那几处再动手。引擎代码里不点卡牌 ID：卡在自己的文件里声明（`card.<属性>` 或一个标签），只有一张卡有的规则是一个声明出来的机制（`Actions/<Mechanic>Rules.cs`），闸是 `engine-ids`（现基线 **489**，见 G 节）。
 
 | 要加的东西 | 入口 | 还要看 | 搜这个符号（先例） |
 |---|---|---|---|
@@ -981,6 +981,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - **快照和克隆**：`game.SaveSnapshot()`、`Game.LoadSnapshot(...)` 和 `game.CloneForSimulation(种子)` 引擎里都有，模拟器现在不用；`game.TryAnswer(...)` 模拟器在用（见上面“执行”）。`league-fracking-viscidus` 验过挂着的选择存快照再读回还能作答，`league-pool` 验过克隆带着联赛池。
 - **牌表准入**：`Game` 构造时什么卡都能装进去，狂野格式不检查扩展包；`Cards.IsFormatLegal`（`Model/Cards.cs`）另外要求可收集、有行为。别的牌表还有没有缺行为的卡，`--describe` 会逐张标出来；第 3 节量过缺口，补卡之后没有重新量过。
 - **重放**：有了（2026-12-10）。`dotnet run -c Release --project sim/league/LeagueSim.csproj -- --replay <文件> ... [--replay-dir 目录] [--verbose]` 把记录在引擎里重演，每步之前比可见状态；记录格式以 `tools/league/replay_from_log.py` 开头的 RECORD FORMAT 为准，摆牌库底的约定见第 2 节“液压压裂的结算”，试跑的现状也见第 2 节“日志校验”。引擎自己写的记录（`--record-dir`）重演要求全部步骤对上；对不上的报告第一处差异，不算异常。2026-12-13 加了两个开关：`--replay-report <文件>` 把这次重演的结果写成 JSON（一局一条，读不了的、抛了的也各有一条），`--cards <清单>` 在引擎自己的进程里回答清单里每张卡有没有、有没有行为（每行：卡牌 ID、implemented / no-behaviour / missing、职业、费用、类型）。两样都并进本机记录库的索引（第 0 节常用命令）。
+- **当前口径更正（2026-12-29 代码审计，以代码为准）**：样本格式已是 `solostone-samples/4`（`Samples.cs`）；编码已是 171 行/动作行上限 512/计数段上限 128（`Observation.MaxHand=10, MaxBoard=7, MaxCounts=128, MaxActions=512`）；命令行旗子全集以 `sim/league/Program.cs` 头注与 `CommandLine.cs` 为权威（新增 --model2、--dump-model/--dump-decisions/--dump-vocab、--samples-from-replay/--samples-out、--record-dir/--replay-continue、--parallel、--mcts-wave、--rollouts 系列、--advise-record、--dump-vocab 等，上文各条写于其落地之前）；网络规模现为 M 档约 240 万参数七头。
 
 ## 7. 踩过的坑
 

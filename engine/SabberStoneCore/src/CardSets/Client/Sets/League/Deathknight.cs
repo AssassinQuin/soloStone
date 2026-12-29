@@ -1,3 +1,4 @@
+// 死亡骑士多卡聚合文件（拆单卡走 LegacyConvert --rename-single 批次）；[LeagueCard] 反射自动注册。
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,7 +17,7 @@ using SabberStoneCore.Triggers;
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
-    /// 死亡骑士这一批（batch-18-deathknight）。一卡一个类，登记在 LeagueCards.Apply 末尾；
+    /// 死亡骑士这一批。一卡一个类，[LeagueCard] 自动注册；
     /// 残骸走引擎现成的 CorpseRules（Available / TrySpend / Gain），对局要用 EnableCorpses = true 才有残骸。
     /// </summary>
 
