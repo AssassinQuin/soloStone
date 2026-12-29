@@ -126,6 +126,7 @@ you finish; 2.3 is history and is read only where a question points into it.
   - `facts/league/catalogs/*.json` 纯数据，不写字段级注释；目录的说明（谁读、行序语义）放装载器一行中文。
   - 规则文件与单卡文件带 1–3 行文件头（这是什么 + 挂钩点）；单卡文件缺头的随下次触碰补。
   - tracker 2.1 头注只留最新一条（≤3 行）+ 指针，历史全在 2.3；2.1 数字行只保当前值，旧值随历史走。plan 文档收尾后进度块压成一行指针，不与 tracker 双写。AGENTS.md 是唯一规范源。
+  - 行文去 AI 味（负责人 2026-12-29 定，口径按 skill `lieflat-less-ai-tone`）：叙述句不写机械句式与填充词（「说白了」「这意味着」类）、分模型指纹（破折号/分号堆叠）能拆就拆；句长节长这类整篇分布特征不逐处造参差；表格/清单型运维文档（binding、lessons、tracker 表行）信息密度优先，散文口径不硬套；skill 的 X 级清单（实测非 AI 味）永不改。增量执行，改到哪个文件顺手带。
 - 声明写到哪，按这条线分（2026-12-21 定的惯例）：引擎核心语义读的声明留在 `Card` 的属性上（TitanAbilities、
   RetainedSpellId、BonusKeyword 这批）；机制专属的声明走机制文件自己的注册面（`FamilyRules.Declare(card, …)`、
   `AfterAttackRules.Register(dbfId, …)`、BonusEffects 按附魔声明登记那批）——机制文件拥有自己的声明，`Card`
