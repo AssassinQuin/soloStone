@@ -50,7 +50,9 @@ public static class ReplaySamples
             writers[seat] = new SampleWriter(streams[seat], $"owner-replay-{baseName}");
 
         int emitted = 0;
-        // 重试会把同一步重执行一遍：一个决定只采第一次（按「行动方 + 步号」去重，换牌的步号记 -1）。
+        // 重试会把同一步重执行一遍：一个决定只采第一次「成功执行」的那遍（按「行动方 + 步号」去重，
+        // 换牌的步号记 -1）。钩子只在动作被引擎真正接受后才发（ReplayExecute/ReplayMulligans 同一条
+        // 语义），被拒的尝试不会到这里。
         var seen = new HashSet<(int Actor, int Step)>();
         void Emit(ReplayDecision point)
         {

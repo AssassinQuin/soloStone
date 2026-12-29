@@ -527,14 +527,17 @@ public sealed class Observation
     private static int Relation(Controller me, IPlayable entity)
     {
         if (entity == null) return 0;
-        bool mine = entity.Controller == me;
+        // 判「谁家的」按 PlayerId 不按引用：合法清单的任务绑着原局面实体、局面本身可能是那份局面的快照克隆
+        // （采样钩子的决定带快照、重试路径的 walked 也带），克隆保实体号不保对象引用。
+        bool mine = entity.Controller.PlayerId == me.PlayerId;
         if (entity is Hero) return mine ? 3 : 5;
         if (entity is Minion && entity.Zone != null && entity.Zone.Type == Zone.PLAY) return mine ? 2 : 4;
         return mine && entity.Zone != null && entity.Zone.Type == Zone.HAND ? 1 : 7;
     }
 
-    /// <summary>一个实体是谁的：0 没有，1 我，2 对方。</summary>
-    private static int Side(Controller me, IPlayable entity) => entity == null ? 0 : entity.Controller == me ? 1 : 2;
+    /// <summary>一个实体是谁的：0 没有，1 我，2 对方（按 PlayerId 判，见 <see cref="Relation"/> 的理由）。</summary>
+    private static int Side(Controller me, IPlayable entity) =>
+        entity == null ? 0 : entity.Controller.PlayerId == me.PlayerId ? 1 : 2;
 
     /// <summary>
     /// 动作的一行 16 个数（现在进 <see cref="ActionNum"/>，不再占状态行）：<see cref="ActionCard"/> 是做出动作的那张卡

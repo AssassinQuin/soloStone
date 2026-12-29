@@ -76,7 +76,11 @@ internal static class ReplayExecute
                 }
             }
             // 采样钩子：这一步的决定已经对上（局面已校齐、动作已找到），观察和答案都从这一刻取。
-            onDecision?.Invoke(new ReplayDecision(game, step.Actor, task, legal, false, step, s));
+            // 决定带局面快照、Act 成功之后才发：引擎拒绝的动作不留样——先发后执行会让第一次被拒的
+            // 答案留在样本里，重试成功的好样本反被按步去重丢弃（外审指出的漏样口）；重试路径的
+            // walked 收集（成功才发）是同一条语义。快照只在真有采样钩子时付（重放转换/建议报告）。
+            ReplayDecision decision = onDecision == null ? null
+                : new ReplayDecision(game.CloneExact(), step.Actor, task, legal, false, step, s);
             // 挖底这类「选项替身绑着牌库真身」：答案落下那一刻效果就读真身，先把真身换成点名的牌。
             if (adoptEntity.HasValue)
                 PrepareBoundEntity(game, Player(game, step.Actor), adoptEntity.Value, adoptWant);
@@ -84,9 +88,10 @@ internal static class ReplayExecute
             if (!Runner.Act(game, task))
                 return $"cannot replay step {number} (turn {step.Turn}): the engine rejected the action"
                     + $" ({ReplayCapture.DescribeTask(task, game)}); legal were: {DescribeLegal(game, legal)}";
+            if (decision != null) onDecision(decision);
             NoteSummons(game, before);
             // 单独的 choice 步上记录点名的牌不在选项里：照占位的那份答完（FindPick 给出），把被答掉的那张
-            // 实体换成点名的牌，记一笔发现（owner 2026-12-18：记录揭晓的牌就是那一张唯一的牌；占位答一下、
+            // 实体换成点名的牌，记一笔发现（负责人定的口径：记录揭晓的牌就是那一张唯一的牌；占位答一下、
             // 再换成它，不算对不上）。引擎根本没有这张卡时 FindPick 已经照旧报了。
             if (adoptEntity.HasValue)
             {
@@ -186,10 +191,10 @@ internal static class ReplayExecute
                             }
                             // 这一步的抽牌记录说是从牌库里挑走的（DeckPick）：不换——这一步的效果读的是牌库
                             // 内容（从牌库里发现、从牌库里施放那类），占位牌库喂不出过滤的候选，后面的选择
-                            // 就开不出来（2026-12-19 的 game-2026_12_12_10_50_39-11：三连从牌库里发现）。照旧
+                            // 就开不出来（三连从牌库里发现的那局坐实）。照旧
                             // 报出去，重试的路上把点名的牌补种进牌库重做（TryRetry 的 plant）。
                             var deckPick = DeckPick(record, s);
-                            // 混合策略（2026-12-19 整库重演的账）：挂起的选择在，就现场采用（-03/-10/-04 的链
+                            // 混合策略（整库重演的账）：挂起的选择在，就现场采用（-03/-10/-04 的链
                             // 比梯子植牌多拿 60 步）；挂起的不在（-11 的三连卡组发现，下一发选择开不出来），
                             // 才报出去走梯子的植牌重做。
                             if (deckPick.HasValue && !HasPendingChoice(game) && ReplayCapture.SameCard(deckPick.Value.Card, want))
@@ -235,7 +240,7 @@ internal static class ReplayExecute
             or InvalidCastException)
         {
             // InvalidCastException 也收：重演照记录种下的手牌（记录点名的牌就该是那张）落进引擎里某个
-            // 假定 Character 的路径时，引擎的类型假定不当就在这里炸（2026-12-19 的两局 store：魔眼秘术师
+            // 假定 Character 的路径时，引擎的类型假定不当就在这里炸（商店对局里坐实：魔眼秘术师
             // 弃掉种进去的法术）。照旧按「这一步做不了」报出，不炸整局。
             return $"the engine threw {caught.GetType().Name} at step {number} (turn {step.Turn}): {caught.Message}";
         }
@@ -360,7 +365,7 @@ internal static class ReplayExecute
             // draws 带第三项的不摆到牌库顶："bottom" 已经由 deck_bottom 摆在牌库底，"deck" 是从牌库中间挑走的（见 DeckPick）。
             // 记录方把「牌库→战场」的不经过手的召唤（亡语从牌库召唤、抽到即召唤的复本）也按牌库前后差补记成
             // 抽牌。引擎自己写的记录带牌表、发牌次序确定，这一步的自然执行本来就会送出同一张——把它摆上牌库顶
-            // 反而改了牌序，同一步里的随机召唤就抽中别的了（2026-12-19，泰坦记录重放：食物大战主菜的亡语）。
+            // 反而改了牌序，同一步里的随机召唤就抽中别的了（泰坦记录重放坐实：食物大战主菜的亡语）。
             // 认法：这张牌在下一段状态里在这一方战场上而不在这方手里。引擎记录的手牌逐格点名，认得出；
             // 日志记录的对手手牌全是 null 认不出，照旧摆顶（那边的牌库是占位卡，跟着重试梯子走）。
             var after = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;

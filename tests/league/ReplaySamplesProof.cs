@@ -81,7 +81,11 @@ internal static class ReplaySamplesProof
                     // 动作块（动作张量，和合法清单同序）。
                     Check(want.ActionCard.SequenceEqual(got.ActionCard) && want.ActionCard2.SequenceEqual(got.ActionCard2)
                         && want.ActionNum.SequenceEqual(got.ActionNum),
-                        $"seed {seed}, seat {seat + 1}, decision {d}: the action block differs ({want.Actions} action rows)");
+                        $"seed {seed}, seat {seat + 1}, decision {d}: the action block differs ({want.Actions} action rows);"
+                        + $" want ac=[{string.Join(",", want.ActionCard)}] ac2=[{string.Join(",", want.ActionCard2)}]"
+                        + $" an=[{string.Join(",", want.ActionNum)}];"
+                        + $" got ac=[{string.Join(",", got.ActionCard)}] ac2=[{string.Join(",", got.ActionCard2)}]"
+                        + $" an=[{string.Join(",", got.ActionNum)}]");
                     Check(got.Rollouts == 0 && !got.Labelled,
                         $"seed {seed}, seat {seat + 1}, decision {d}: a converted decision carries no roll-forward label (rollouts {got.Rollouts})");
                     if (got.Mulligan)

@@ -35,7 +35,7 @@ internal static class ReplayMulligans
         internal List<string> Keep = new();
         internal List<string> Top = new();
         // 照手牌重推时留牌占的手牌位置（1 起，硬币不在内）。开局手里有同名的两份时，MatchKeepTask 按它挑
-        // 留下的是哪一份——实体号的次序和发牌次序相反，按数量挑会挑错副本（2026-12-16 的 -29）。
+        // 留下的是哪一份——实体号的次序和发牌次序相反，按数量挑会挑错副本（换牌对不上实录坐实）。
         internal List<int> KeepSlots = new();
     }
 
@@ -101,9 +101,9 @@ internal static class ReplayMulligans
             plan.Keep.AddRange((info.Keep ?? new List<string>()).Select(id => id == null || ReplayCapture.CardOf(id) == null
                 ? DeckScripting.FillerCard().Id : id));
             var opening = info.Opening;
-            // 记录的留牌和第一步之前的手牌对不上（2026-12-16 的 game-2026_12_16_19_43_12-29：日志里换牌的回答比
+            // 记录的留牌和第一步之前的手牌对不上（实录坐实：日志里换牌的回答比
             // 换牌的结算先记下来，换掉那张在回答里还是旧牌，烧随机数永远对不上）：看得见的手牌才是一局的实情
-            // （owner 2026-12-18：记录揭晓的状态是权威），照手牌重推留牌和抽牌，记一笔矛盾。
+            // （负责人定的口径：记录揭晓的状态是权威），照手牌重推留牌和抽牌，记一笔矛盾。
             var hand = record.StartState?.Player(player)?.Hand;
             if (player == record.LocalPlayer && hand != null && hand.All(id => id != null)
                 && !PlanMatchesHand(opening, plan.Keep, info, player, record.FirstPlayer, hand))
@@ -239,8 +239,11 @@ internal static class ReplayMulligans
             if (chosen == null)
                 return $"cannot replay mulligan of p{plan.Player}: keep [{string.Join(", ", plan.Keep)}] is not among the engine's keep choices";
             // 采样钩子：只取记录里真有的换牌决定（NoRecord 是默认全留，不是负责人做过的决定）。
-            if (!plan.NoRecord) onDecision?.Invoke(new ReplayDecision(game, plan.Player, chosen, offers, true, null, -1));
+            // 同普通步一条语义：决定带局面快照、Act 成功之后才发——引擎拒绝了就不留样。
+            ReplayDecision decision = onDecision == null || plan.NoRecord ? null
+                : new ReplayDecision(game.CloneExact(), plan.Player, chosen, offers, true, null, -1);
             if (!Runner.Act(game, chosen)) return "the engine rejected the mulligan answer";
+            if (decision != null) onDecision(decision);
         }
         return null;
     }
@@ -257,7 +260,7 @@ internal static class ReplayMulligans
         {
             // 同一批非硬币留牌对上好几个选项（开局手里有同名的两份）：真实对局留的是记录那些手牌位置上的
             // 实体。Game 建开局时把牌表倒过来建实体（Model/Game.cs），实体号的次序和发牌次序相反——按数量
-            // 挑会挑错副本，换掉的格子就错（2026-12-16 的 game-2026_12_16_19_43_12-29：留第 1 格的
+            // 挑会挑错副本，换掉的格子就错（实录坐实：留第 1 格的
             // VAC_460、换第 4 格，按数量挑成了留第 4 格）。留下的实体正好占着记录那些手牌位置的优先；
             // 没有正好对上的（位置推不出）照旧按数量挑。
             bool PositionsMatch(ChooseTask task) => task.Choices
