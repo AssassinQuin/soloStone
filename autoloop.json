@@ -32,8 +32,8 @@
   },
   "agents": {
     "worker": {
-      "model": "sonnet",
-      "retry_model": "opus",
+      "model": "gpt-6.2-sol",
+      "retry_model": "gpt-6.3-astra",
       "context_chars": 2048,
       "mcp_allow": [
         "context-mode",
@@ -41,24 +41,16 @@
         "context7"
       ],
       "subagent_models": {
-        "lookup": "haiku",
-        "coder": "sonnet",
-        "reviewer": "opus"
+        "lookup": "gpt-6-luna",
+        "coder": "gpt-6.2-sol",
+        "reviewer": "gpt-6.3-astra"
       },
-      "subagent_mcp": {
-        "lookup": [
-          "context7"
-        ],
-        "coder": [
-          "context-mode",
-          "codebase-memory-mcp"
-        ],
-        "reviewer": []
-      }
+      "provider": "codex",
+      "cmd": "codex exec",
+      "sandbox": "workspace-write"
     },
     "planner": {
-      "model": "opus",
-      "max_turns": 40,
+      "model": "gpt-6.3-astra",
       "max_wall_minutes": 15,
       "context_chars": 1536,
       "mcp_allow": [
@@ -66,11 +58,11 @@
         "codebase-memory-mcp"
       ],
       "subagent_models": {
-        "lookup": "haiku"
+        "lookup": "gpt-6-luna"
       },
-      "subagent_mcp": {
-        "lookup": []
-      }
+      "provider": "codex",
+      "cmd": "codex exec",
+      "sandbox": "workspace-write"
     }
   },
   "retro_every": 5,
