@@ -138,6 +138,8 @@
 5. 收尾：整套 proof（`--fast`，约 28 秒，当后台命令跑）；`python -I -B tools/league/numbers.py --gauge` 出数字；改这张表；新坑写进 `docs/PITFALLS.md` 和 `AGENTS.md` 各一条；第 8 节勾掉。
 6. 提交（标题一句话）并推送。证明里的数字从卡表读，不靠记。
 
+| 自主循环插件 autoloop（2026-12-28；负责人令优化重构自主模式为通用插件，独立仓库单独推远程） | **插件落地**（https://github.com/AssassinQuin/autoloop，独立仓库独立远端）：Go 驱动器——队列逐格执行、每格一个全新 headless 短会话（规则全文每次重读，治约束衰减）、完成判定只认格子自己的 verify 命令（模型无入口标完成）、红了不跳格、基础设施故障（claude 起不来/无结果 JSON）不烧格子重试、giveup 放弃通道只能更早停、补格任务驱动器内置判定（补不出记 refill-miss 不算红）；六命令 CLI（validate 是目标机验收入口）、三平台零安装分发（Mac 交叉编译，Windows 免装 Go）、薄 skill+rules.md+绑定模板。设计 spec/plan 在 docs/superpowers/specs+plans/2026-12-28-autoloop*.md（插件仓库 docs/ 有副本）。验证：src `go test` 全绿含 e2e 四情形（正常完成/红到拦停/基础设施二连停/崩溃重启续跑）+信号停机（SIGINT/SIGTERM 整组杀、格子退回 pending 不烧重试）、三平台交叉编译绿、插件校验过；终审五个 Critical/Important 全修+缺口测试补齐（会话后重读合并队列防覆盖、cwd=配置所在项目根、admit 进每轮循环、result is_error:true 归基础设施故障、validate 真探 agent.cmd、空队列文件可读报错），修复细节在插件仓库 commit 9093788。本仓库使用已安装的 autoloop 0.7.0 插件及其配套规则，项目不留驱动副本。配置见 `autoloop.json`，本机任务、验证和推送约定见 `private/autoloop/binding-solostone.md`。macOS 预检用项目训练虚拟环境和容器挂载模式，逐格串行验证。待办：Windows 侧 validate+两格冒烟+后台存活+2 小时零调用等待由负责人验收（spec §13）；旧机制（.claude/skills/autonomous-mode、tools/league/taskpanel.py 及测试、机器上的 settings hook）验收通过后退役，删除前列清单等确认。 |
+
 ### 2.2 挂钩点索引（引擎里要加一样东西，从哪里进）
 
 路径都在 `engine/SabberStoneCore/src/` 下。站点按符号搜，不记行号：`git grep -n -F '<符号>' origin/main -- engine/SabberStoneCore/src`，或者 codebase-search，读命中的那几处再动手。引擎代码里不点卡牌 ID：卡在自己的文件里声明（`card.<属性>` 或一个标签），只有一张卡有的规则是一个声明出来的机制（`Actions/<Mechanic>Rules.cs`），闸是 `engine-ids`（现基线 **489**，见 G 节）。
