@@ -7,6 +7,7 @@ import queue
 import threading
 from collections import defaultdict
 from fractions import Fraction
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -364,14 +365,9 @@ def dump_default():
     return defshape.DUMP
 
 
-def sample_weights(s: S.Samples, weight: float, dump=None) -> np.ndarray:
-    """发现池残差偏斜的训练侧补偿（权重补偿在训练侧，不进引擎；定界见 tracker 2.3）。
-    决定的动作行里带未实现卡（implemented-dump.tsv 的 implemented 列，严格二值）的降到 weight，其余 1；
-    动作行没有卡的决定（换牌、无牌动作）不降。dump 文件不在、卡 ID 不在 dump 里、implemented 列不是 0/1，
-    都响亮报错并给重建命令——没有近似回退（R12）。weight 为 1 时不该调这里：调用方直接不给权重数组，
-    现有训练一个数字都不变。"""
+def _dump_status(path: str) -> dict[str, int]:
+    """implemented dump 读成 {卡ID: 0/1}；缺文件、列不是二值都响亮报错并给重建命令——没有近似回退（R12）。"""
     from league import defshape
-    path = defshape.DUMP if dump is None else dump
     try:
         with open(path, encoding="utf-8") as handle:
             lines = handle.read().splitlines()
@@ -386,9 +382,15 @@ def sample_weights(s: S.Samples, weight: float, dump=None) -> np.ndarray:
             raise ValueError(f"{path}: the implemented column is not a binary 0/1 at {line[:80]!r};"
                              f" rebuild with: {defshape._DUMP_REBUILD}")
         status[fields[0]] = int(fields[1])
+    return status
+
+
+def _unimplemented_mask(s: S.Samples, status: dict[str, int], path: str) -> np.ndarray:
+    """[决定] 布尔：动作行里带未实现卡。卡 ID 不在 dump 里响亮报错。"""
+    from league import defshape
     at = np.nonzero(s.acard >= 0)[0]            # 动作行里有卡的那些行（s.acard 是整份样本的动作行表）
     if len(at) == 0:
-        return np.ones(s.decisions, dtype=np.float32)
+        return np.zeros(s.decisions, dtype=bool)
     ids = np.asarray(s.vocab, dtype=object)[s.acard[at]]
     uniq, inverse = np.unique(ids, return_inverse=True)
     missing = [str(value) for value in uniq if str(value) not in status]
@@ -397,9 +399,42 @@ def sample_weights(s: S.Samples, weight: float, dump=None) -> np.ndarray:
         raise ValueError(f"{path}: card ids in the samples are missing from the implemented dump: {shown};"
                          f" rebuild it with: {defshape._DUMP_REBUILD}")
     unimplemented = np.array([status[str(value)] == 0 for value in uniq])
-    counts = np.bincount(owner_of := np.repeat(np.arange(s.decisions), s.action_lengths())[at][unimplemented[inverse]],
+    counts = np.bincount(np.repeat(np.arange(s.decisions), s.action_lengths())[at][unimplemented[inverse]],
                          minlength=s.decisions)
-    return np.where(counts > 0, np.float32(weight), np.float32(1.0)).astype(np.float32)
+    return counts > 0
+
+
+def sample_weights(s: S.Samples, weight: float, dump=None) -> np.ndarray:
+    """发现池残差偏斜的训练侧补偿（权重补偿在训练侧，不进引擎；定界见 tracker 2.3）。
+    决定的动作行里带未实现卡（implemented-dump.tsv 的 implemented 列，严格二值）的降到 weight，其余 1；
+    动作行没有卡的决定（换牌、无牌动作）不降。dump 文件不在、卡 ID 不在 dump 里、implemented 列不是 0/1，
+    都响亮报错并给重建命令——没有近似回退（R12）。weight 为 1 时不该调这里：调用方直接不给权重数组，
+    现有训练一个数字都不变。"""
+    from league import defshape
+    path = defshape.DUMP if dump is None else dump
+    mask = _unimplemented_mask(s, _dump_status(path), path)
+    return np.where(mask, np.float32(weight), np.float32(1.0)).astype(np.float32)
+
+
+def unimplemented_exposure(s: S.Samples, dump=None) -> int | None:
+    """动作行带未实现卡的决定数——--unimplemented-weight 关着时的准入报告（外审：这些决定不该默默全量进训练）。
+    dump 不在、或样本里的卡对不上 dump（测试样本的合成卡牌这类），都返 None（报告写「查不了」）：
+    报告不许反过来把 fit 杀掉，响亮报错是降权开关（sample_weights）自己的语义。"""
+    from league import defshape
+    path = defshape.DUMP if dump is None else dump
+    if not Path(path).exists():
+        return None
+    try:
+        return int(_unimplemented_mask(s, _dump_status(path), path).sum())
+    except ValueError:
+        return None
+
+
+def unfinished_weights(s: S.Samples, weight: float) -> np.ndarray:
+    """没打完的局（卡住/崩溃被记成 unfinished 的）的决定降到 weight，打完的 1；weight 为 1 时调用方不该调这里。
+    这些决定的行为标签仍然自洽（局面是真的），但终局收益烂掉了（价值标签已是 NaN），卡住局的重复动作更是把
+    坏习惯反复喂给行为头——准入缺口堵法与 unimplemented/waste 同一条乘性权重路。"""
+    return np.where(s.finished[s.game] == 0, np.float32(weight), np.float32(1.0)).astype(np.float32)
 
 
 def criticality_weights(s: S.Samples, alpha: float) -> np.ndarray:

@@ -1027,6 +1027,19 @@ class SampleWeights(LeagueCase):
         full.write_text("\n".join(rows) + "\n", encoding="utf-8")
         self.assertTrue((B.sample_weights(s, 0.5, full) == 1.0).all())
 
+    def test_exposure_reports_and_an_absent_dump_returns_none(self):
+        self.assertEqual(B.unimplemented_exposure(self.s, self.dump()), 0)          # 全实现词表：敞口 0
+        self.assertEqual(B.unimplemented_exposure(self.s, self.dump(**{"SYN_07": 0})), 4)
+        self.assertIsNone(B.unimplemented_exposure(self.s, self.tmp_path / "absent.tsv"))
+
+    def test_unfinished_records_decisions_are_lowered(self):
+        write_samples(self.tmp_path / "a.ls4", VOCAB, "shard0", two_games(), ARCH)
+        s = S.load([self.tmp_path / "a.ls4"])
+        weights = B.unfinished_weights(s, 0.25)
+        hold = s.finished[s.game] == 0
+        self.assertEqual(int(hold.sum()), 1)                          # 两局里一局没打完（fixture 的第二局）
+        self.assertTrue((weights[hold] == 0.25).all() and (weights[~hold] == 1.0).all())
+
     def test_iterate_carries_the_weights_into_every_batch(self):
         weights = B.sample_weights(self.s, 0.5, self.dump(**{"SYN_07": 0}))
         for batch in B.iterate(self.s, self.kinds, np.arange(40), 16, CPU, weights=weights):

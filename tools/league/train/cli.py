@@ -265,6 +265,24 @@ def fit(args) -> int:
         print(f"sample weights: {weights_note['decisions lowered']} of {s.decisions} decisions lowered to"
               f" {args.unimplemented_weight:g} (their action rows carry an unimplemented card; dump {weights_note['dump']});"
               f" the rest keep weight 1", flush=True)
+    else:
+        # 降权关着也要看得见敞口：这批样本里有多少决定带着未实现卡（dump 不在就明说查不了）。
+        exposed = B.unimplemented_exposure(s, Path(args.implemented_dump) if args.implemented_dump else None)
+        if exposed is None:
+            print("admission: the implemented dump is missing; the unimplemented-card exposure is unknown"
+                  " (rebuild it to measure it)", flush=True)
+        elif exposed:
+            print(f"admission: {exposed} of {s.decisions} decisions carry an unimplemented card in their action rows"
+                  " and are trained at full weight; pass --unimplemented-weight to lower them", flush=True)
+    if args.unfinished_weight != 1.0:
+        if not 0.0 <= args.unfinished_weight <= 1.0:
+            raise ValueError(f"--unfinished-weight {args.unfinished_weight:g} is outside 0..1")
+        unfinished = B.unfinished_weights(s, args.unfinished_weight)
+        lowered = unfinished != 1.0
+        print(f"unfinished weights: {int(np.unique(s.game[lowered]).size)} of {s.games} records never finished;"
+              f" their {int(lowered.sum())} decisions lowered to {args.unfinished_weight:g}, composed with"
+              f" {'earlier factors' if sample_w is not None else 'no other factor'} by multiplication", flush=True)
+        sample_w = B.merge_weights(sample_w, unfinished)
     crit_alpha = float(args.criticality_weight)
     if crit_alpha != 0.0:                     # 缺省 0：整段跳过，不给权重数组，训练一个数字都不变
         if crit_alpha < 0.0:
@@ -785,6 +803,9 @@ def main(argv=None) -> int:
     run.add_argument("--weights", type=weights, default={}, help="head weights, e.g. route=0,belief=0.5; a head with weight 0 is not trained or exported")
     run.add_argument("--unimplemented-weight", type=float, default=1.0,
                      help="weight for decisions whose action rows carry an unimplemented card (implemented-dump.tsv);"
+                          " 1 keeps every decision, which is the default")
+    run.add_argument("--unfinished-weight", type=float, default=1.0,
+                     help="weight for decisions in records that never finished (stalled or crashed);"
                           " 1 keeps every decision, which is the default")
     run.add_argument("--implemented-dump", default=None, help="the implemented-census TSV; default the one defshape.py names")
     run.add_argument("--criticality-weight", type=float, default=0.0,
