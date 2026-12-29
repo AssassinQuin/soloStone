@@ -1800,6 +1800,16 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
   `.ls4` files behind; the relaunch counted them as done and the shortfall only surfaced at `verify_samples` (measure
   reads the file trailer). `sample.sh` now deletes red files on verify failure before exiting so the next launch
   re-fires those tasks — relaunch instead of hand-deleting.
+
+- **Self-play rounds and the base corpus share file names; the fit-side duplicate check rejects them by design**
+  (2026-12-29/30, r8-fit 实测)：采样文件的 `games-<seed>-seat<k>.ls4` 只在种子上区分轮次，而种子区间跨代重叠
+  （round-8 的 294000–662000 撞上 basesample arm1 的 500000+）；fit 带 waste manifest 时按文件名 key，
+  重名会误配降权，所以 cli.py 见重名直接 ValueError——新采样目录直加进 `--extra` 必炸，且死在数据装载尾
+  （起跑约 9 分钟后），轮询格还会继续傻等 json。*Rule:* 重采样目录进 fit 前先硬链成带轮次前缀的 staging
+  （`basesample/arm1-r8stage/` 的 `r8-games-*.ls4`，原目录不动，续采去重逻辑不破），EXTRA_DIRS 指 staging；
+  对抗轮每轮固定这个动作。治本（manifest 改按目录+文件名 key）挂账。*Check:* fit 死于
+  `duplicate names` → 别去改 fit 的检查，把新目录前缀化；fit 红后驱动器轮询格要手工重发 fit（.launched
+  护栏先摘再补）。
 - **Every engine card-table change invalidates every frozen ONNX export.** The first-test launch died at
   `OnnxEvaluator` load with `card vocab differs at 284` (2026-12-28): the round-5 aligned model had been exported
   before the card-fix batch (2e292bc2) and the SnapshotCodec runtime-declaration change (73cb571c) altered the
