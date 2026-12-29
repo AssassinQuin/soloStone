@@ -3,13 +3,31 @@
   "binding": "private/autoloop/binding-solostone.md",
   "shell": "/bin/bash",
   "preflight": [
-    "bash tools/league/container.sh --fast 'dotnet run -c Release --project tests/league/LeagueProof.csproj'",
-    "python -I -B -m unittest discover -s tests/league-tools -p \"test_*.py\""
+    "test \"$(git branch --show-current)\" = main && git diff --check && docker image inspect solostone-dev >/dev/null",
+    "private/train-venv/bin/python -I -B -m unittest discover -s tests/league-tools -p \"test_*.py\"",
+    "bash tools/league/container.sh 'dotnet run -c Release --project tests/league/LeagueProof.csproj'"
   ],
   "agent": {
     "cmd": "claude -p",
     "permission_mode": "auto",
     "max_turns": 200,
-    "disallowed_tools": ["AskUserQuestion"]
+    "disallowed_tools": [
+      "AskUserQuestion"
+    ],
+    "max_wall_minutes": 60,
+    "quiet_minutes": 10
+  },
+  "min_window": 2,
+  "max_attempts": 60,
+  "max_retries": 2,
+  "verify_timeout_sec": 1800,
+  "env": {
+    "COPYFILE_DISABLE": "1",
+    "SOLOSTONE_GUMBEL": "0"
+  },
+  "admit": {
+    "cmd": "docker info >/dev/null 2>&1 && test \"$(df -Pk . | awk 'NR==2 {print $4}')\" -ge 5242880",
+    "interval_sec": 60,
+    "max_wait_sec": 600
   }
 }
