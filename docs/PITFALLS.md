@@ -1551,6 +1551,22 @@ result). The store is local only.
   `[IO.File]::WriteAllText($path, $msg, [Text.UTF8Encoding]::new($false))` 写无 BOM UTF-8 消息文件，再
   `git commit -F`（钩子只拦 Write/Edit，不拦 PS 落盘）；顺带绕开 PS 5.1 给原生 exe 传长中文参数会碎的老坑。
   *Check:* Write 被 lint_hook 拒且命中的是路径/消息里的日期 → 换 PS 落盘，不要改消息内容迁就钩子。
+- **Windows pid 复用让 `kill -0` 活锁检查误判「另一实例在跑」**（2026-12-29 sample-r8 实测）：编排被杀后
+  残锁里记的 pid 号被原生进程复用，`lock_acquire` 的 `kill -0` 只验号不验人，陈旧锁清不掉，采样每发
+  11 秒即红；而 20:58 验尸时该 pid 还不存在，21:05 才被复用——「当时查过是死的」不能当凭证。
+  *Rule:* lib.sh 的 `lock_acquire` 加第二道防线：锁的持有者恒为 MSYS bash，`kill -0` 活但 MSYS
+  `ps -p`（不带 -W，看不见原生进程）看不到该 pid 即判陈旧清掉；容器侧是 Linux procps，活 pid 必可见，
+  不受影响。*Check:* 锁报「另一个实例在跑」但锁龄异常大 → `ps -p <pid> --no-headers -o comm` 核对
+  MSYS 可见性再动手，别手删锁了事。
+- **autoloop 恢复三契约：exec 不拉 resident、blocked 格要先改 pending、尝试计数跨 run 累计**
+  （2026-12-29 sample-r8 恢复实测）：resident 死后格命令里的 `resident.sh exec` 不自动拉起，1 秒即红；
+  驱动器每烧尽一格格子重试（max_retries 按格生命周期计）就写 NEEDS-ATTENTION 退出，重启驱动器**不会**
+  自动重跑 blocked 队首格——NA 写明「改回 pending 或删格后再发车」；queue.json 的面板尝试计数跨 run
+  累计，max_attempts 是全局闸，链长+重试多时会在中段顶格停机。
+  *Rule:* 恢复顺序=先查 resident 活着（`resident.sh status`）→ 清陈旧锁/修红因 → 改格状态 pending
+  （attempts 归零给满额重试）→ 核对面板余量够整条链 → 再发车；全局余量不足直接抬 max_attempts（热安全键）
+  并留痕。*Check:* 驱动器「静默退」先看 workdir/NEEDS-ATTENTION.md 的原因行，再查最新一格 aN 日志的
+  红因——三次红三次红因不同（resident 死 / 锁误判 / max_retries）是这条链的真实形态。
 
 For whoever writes the next dynamic workflow here.
 
