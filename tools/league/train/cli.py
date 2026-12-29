@@ -130,13 +130,13 @@ def evaluate(args) -> int:
     device = torch.device(args.device)
     paths = [Path(path) for path in args.models]
     checkpoints = [read_checkpoint(path) for path in paths]
-    rules = {(c["split"]["mod"], c["split"]["below"]) for c in checkpoints if c.get("split")}
+    rules = {(c["split"].get("rule", "mod"), c["split"]["mod"], c["split"]["below"]) for c in checkpoints if c.get("split")}
     if len(rules) > 1:
         raise ValueError(f"the checkpoints were fitted on different holdout splits: {sorted(rules)}; the table would compare different decisions")
-    mod, below = rules.pop() if rules else split_rule(HOLDOUT_FRACTION)
+    rule, mod, below = rules.pop() if rules else ("hash", *split_rule(HOLDOUT_FRACTION))
     s = S.load(S.files_in(Path(args.samples)), seats=[int(x) for x in args.seats] if args.seats else None)
     kinds = s.row_kinds()
-    hold_game = holdout_mask(s.seed, mod, below)
+    hold_game = holdout_mask(s.seed, mod, below, rule=rule)
     all_idx = usable(s)
     idx = all_idx[hold_game[s.game[all_idx]]]
     routes = next((S.Routes.from_json(c["route"], s.vocab) for c in checkpoints if c.get("route")), None)
@@ -156,7 +156,7 @@ def evaluate(args) -> int:
     result["held out"] = {"seeds": int(len(np.unique(s.seed[held_records]))), "records": int(len(held_records)),
                           "decisions": int(len(idx)), "train seeds": int(len(np.unique(s.seed[~hold_game]))),
                           "train records": int((~hold_game).sum())}
-    result["split"] = {"mod": mod, "below": below, "from checkpoints": any(c.get("split") for c in checkpoints)}
+    result["split"] = {"mod": mod, "below": below, "rule": rule, "from checkpoints": any(c.get("split") for c in checkpoints)}
     fits = np.zeros(s.decisions, dtype=bool)
     fits[all_idx] = True
     result["dropped"] = {"over 512 actions": int((hold_game[s.game] & ~fits & (s.action_lengths() > B.ACTION_ROWS)).sum()),
@@ -224,7 +224,12 @@ def fit(args) -> int:
     s = S.load(paths, seats=[int(x) for x in args.seats] if args.seats else None)
     kinds = s.row_kinds()
     mod, below = split_rule(args.holdout_frac)
-    hold_game = holdout_mask(s.seed, mod, below)
+    # 纯参数的范围校验放在数据检查之前：空留出这类数据问题不该抢在参数错前面报错。
+    if not 0.0 <= args.identity_dropout <= 1.0:
+        raise ValueError(f"--identity-dropout {args.identity_dropout:g} is outside [0, 1]")
+    if not 0.0 <= args.value_lambda <= 1.0:
+        raise ValueError(f"--value-lambda {args.value_lambda:g} is outside [0, 1]")
+    hold_game = holdout_mask(s.seed, mod, below, rule="hash")   # 连号种子×奇偶先手：mod 直切留出会单边
     all_idx = usable(s)
     hold = hold_game[s.game[all_idx]]
     train_idx, hold_idx = all_idx[~hold], all_idx[hold]
@@ -248,8 +253,6 @@ def fit(args) -> int:
     else:
         routes = S.Routes.fit(s, train_won, M.ROUTE_CLASSES, seed=args.seed)
     # 价值目标的 λ 混合（--value-lambda，缺省 1.0）：1.0 时 targets 不建混合目标，训练一个数字不变。
-    if not 0.0 <= args.value_lambda <= 1.0:
-        raise ValueError(f"--value-lambda {args.value_lambda:g} is outside [0, 1]")
     t = targets(s, routes, value_lambda=args.value_lambda)
     sample_w, weights_note = None, None
     if args.unimplemented_weight != 1.0:
@@ -295,7 +298,7 @@ def fit(args) -> int:
         sample_w = B.merge_weights(sample_w, waste_w)
     print(f"samples: {s.decisions} decisions in {s.games} records from {len(paths)} files ({len(train_idx)} decisions to train on,"
           f" {len(hold_idx)} held out of {int(hold_game.sum())} records; {len(all_idx)} of {s.decisions} fit the network);"
-          f" vocabulary {len(s.vocab)} cards, {len(s.arch_names)} archetypes; holdout rule: seed mod {mod} < {below};"
+          f" vocabulary {len(s.vocab)} cards, {len(s.arch_names)} archetypes; holdout rule: splitmix64(seed) mod {mod} < {below};"
           f" loaded and labelled in {time.time() - started:.1f} s", flush=True)
     print(routes_line(routes, carried=init is not None and bool(init.get("route"))), flush=True)
     torch.manual_seed(args.seed)
@@ -311,8 +314,6 @@ def fit(args) -> int:
     # 分布头的损失旗标只在 fit 里开着（forward 多回 value_logits 给交叉熵）；predict/score/export/parity 都缺省关。
     model.loss_mode = model.value_bins > 1
     value_init = getattr(model, "value_init", None)
-    if not 0.0 <= args.identity_dropout <= 1.0:
-        raise ValueError(f"--identity-dropout {args.identity_dropout:g} is outside [0, 1]")
     model.identity_dropout = float(args.identity_dropout)
     model.mark_seen(training_cards(s, train_idx))
     decay, free = model.decay_parameters()
@@ -442,7 +443,7 @@ def fit(args) -> int:
                   "value init": value_init}
     data = {"files": len(paths), "samples": str(args.samples), "extra": args.extra, "records": s.games, "decisions": s.decisions,
             "trained decisions": len(train_idx), "held-out decisions": len(hold_idx)}
-    save_model(model, out.with_suffix(".pt"), s.vocab, s.arch_names, split={"mod": mod, "below": below, "fraction": below / mod},
+    save_model(model, out.with_suffix(".pt"), s.vocab, s.arch_names, split={"mod": mod, "below": below, "fraction": below / mod, "rule": "hash"},
                route=routes_json, weights={head: weights[head] for head in trained}, fit=fit_record, data=data)
     if importlib.util.find_spec("onnx") is None:      # 系统的 Python 没有 onnx：检查点照常存，导出要在训练用的虚拟环境里做
         exported = None
@@ -454,7 +455,7 @@ def fit(args) -> int:
         exported = str(out.with_suffix(".onnx"))
     names = card_names()
     summary = {"model": str(out), "onnx": exported, "checkpoint": str(out.with_suffix(".pt")), "size": args.size,
-               "heads": list(trained), "outputs": list(model.output_names), "split": {"mod": mod, "below": below}, "data": data,
+               "heads": list(trained), "outputs": list(model.output_names), "split": {"mod": mod, "below": below, "rule": "hash"}, "data": data,
                "routes": {key: routes.representatives(s.vocab)[key] for key in routes.keys}, "fit": fit_record}
     out.with_suffix(".json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"wrote {out.with_suffix('.pt')}, {exported or 'no .onnx (onnx missing)'} and {out.with_suffix('.json')}; best held-out brier {best['brier']:.4f}"

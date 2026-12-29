@@ -1049,15 +1049,36 @@ class HoldoutSplit(LeagueCase):
         self.assertEqual(T.split_rule(0.125), (8, 1))
         self.assertEqual(T.split_rule(0.2), (5, 1))
         self.assertEqual(T.split_rule(0.75), (4, 3))
-        self.assertEqual(T.holdout_mask(np.array([1, 10, 11, 20, 7]), 10, 1).tolist(), [False, True, False, True, False])
+        self.assertEqual(T.holdout_mask(np.array([1, 10, 11, 20, 7]), 10, 1, rule="mod").tolist(),
+                         [False, True, False, True, False])
         with self.assertRaises(ValueError):
             T.split_rule(1.0)
+
+    def test_the_hash_rule_does_not_collapse_onto_one_first_player(self):
+        # 模拟器连号发种子、先手按局号奇偶交替：种子号直接 mod 会把留出全撞在同一侧先手上
+        # （外审坐实），哈希规则必须在两侧先手都留出。
+        seeds = np.arange(294000, 294100)                     # 局号 1..100，奇局先手 1 偶局先手 2
+        hold = T.holdout_mask(seeds, *T.split_rule(0.1), rule="hash")
+        held_firsts = {(int((seed - 294000 + 1)) % 2) for seed in seeds[hold]}
+        self.assertTrue(hold.any(), "哈希留出空")
+        self.assertEqual(len(held_firsts), 2, f"留出只落在先手一侧：{held_firsts}")
+        near = {int(x) for x in seeds[hold]}
+        self.assertEqual(len(near), int(hold.sum()))          # 留出的种子各不相同
+
+    def test_the_hash_rule_keeps_a_seed_on_one_side(self):
+        seeds = np.array([294000, 294000, 294007, 294007, 294013])
+        hold = T.holdout_mask(seeds, 10, 1, rule="hash")
+        for seed in np.unique(seeds):
+            self.assertEqual(len(set(hold[seeds == seed].tolist())), 1, seed)   # 同一种子的记录在同一边
+        self.assertTrue(hold.any() and (~hold).any())
+        again = T.holdout_mask(seeds, 10, 1, rule="hash")
+        self.assertTrue((hold == again).all())                # 同一种子重读同一边（无状态、确定性）
 
     def test_no_seed_straddles_the_split(self):
         self.write()
         s = S.load([self.tmp_path / "a.ls4", self.tmp_path / "b.ls4"])
         self.assertEqual(len(np.unique(s.seed)), 20)                    # 一个种子两份记录
-        hold = T.holdout_mask(s.seed, *T.split_rule(0.1))
+        hold = T.holdout_mask(s.seed, *T.split_rule(0.1), rule="mod")
         self.assertTrue(hold.any() and (~hold).any())
         for seed in np.unique(s.seed):
             self.assertEqual(len(set(hold[s.seed == seed].tolist())), 1, seed)   # 同一种子的记录在同一边
@@ -1069,7 +1090,7 @@ class HoldoutSplit(LeagueCase):
         forward = S.load([self.tmp_path / "a.ls4", self.tmp_path / "b.ls4"])
         backward = S.load([self.tmp_path / "b.ls4", self.tmp_path / "a.ls4"])
         rule = T.split_rule(0.1)
-        held = [T.holdout_mask(s.seed, *rule) for s in (forward, backward)]
+        held = [T.holdout_mask(s.seed, *rule, rule="mod") for s in (forward, backward)]
         self.assertEqual(sorted(forward.seed[held[0]].tolist()), sorted(backward.seed[held[1]].tolist()))
         self.assertEqual(sorted(backward.seed[held[1]].tolist()), [1000, 1000, 1010, 1010])
         self.assertEqual({(int(a), int(b)) for a, b in zip(backward.seed[held[1]], backward.first[held[1]])},
@@ -2223,19 +2244,20 @@ class CommandLine(LeagueCase):
             code = T.main(["fit", "--out", str(out), "--samples", str(data), "--size", "S", "--epochs", "2", *self.FLAGS])
         self.assertEqual(code, 0)
         text = printed.getvalue()
-        self.assertIn("holdout rule: seed mod 2 < 1", text)
+        self.assertIn("holdout rule: splitmix64(seed) mod 2 < 1", text)
         self.assertIn("epoch 2/2", text)
         self.assertTrue(out.with_suffix(".pt").is_file() and out.with_suffix(".json").is_file())
         self.assertEqual(out.with_suffix(".onnx").is_file(), onnx is not None)     # 系统 Python 没有 onnx：只写检查点
         summary = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
         self.assertEqual(summary["heads"], list(T.HEADS))
         self.assertEqual(summary["outputs"], list(OUTPUTS))
-        self.assertEqual(summary["split"], {"mod": 2, "below": 1})
+        self.assertEqual(summary["split"], {"mod": 2, "below": 1, "rule": "hash"})
         self.assertEqual((summary["fit"]["epochs run"], summary["fit"]["epoch cap"], summary["fit"]["init"]), (2, 2, None))
         self.assertEqual(summary["data"]["records"], 40)
-        self.assertEqual((summary["data"]["trained decisions"], summary["data"]["held-out decisions"]), (40, 40))
+        # 哈希规则在这 20 个种子上的实际切分（36/44，不再像 mod 2/1 那样正好对半）。
+        self.assertEqual((summary["data"]["trained decisions"], summary["data"]["held-out decisions"]), (36, 44))
         saved = T.read_checkpoint(out.with_suffix(".pt"))
-        self.assertEqual(saved["split"], {"mod": 2, "below": 1, "fraction": 0.5})
+        self.assertEqual(saved["split"], {"mod": 2, "below": 1, "fraction": 0.5, "rule": "hash"})
         self.assertEqual((saved["card_ids"], saved["arch_names"]), (VOCAB, ARCH["names"]))
         self.assertEqual(saved["trained"], sorted(T.HEADS))
         self.assertEqual(saved["weights"], {head: T.DEFAULT_WEIGHTS[head] for head in T.HEADS})
@@ -2321,7 +2343,7 @@ class CommandLine(LeagueCase):
         result = json.loads(table.read_text(encoding="utf-8"))
         self.assertEqual(([m["label"] for m in result["models"]], [m["head_set"] for m in result["models"]]), (["V", "v1", "v2"], ["value", "v1", "v2"]))
         self.assertEqual(result["held out"]["seeds"], 2)
-        self.assertEqual(result["split"], {"mod": 10, "below": 1, "from checkpoints": True})
+        self.assertEqual(result["split"], {"mod": 10, "below": 1, "rule": "mod", "from checkpoints": True})
         self.assertEqual(list(result["acceptance"]), ["v2"])
         self.assertEqual(sorted(result["line"]), ["seat 1", "seat 2"])
         self.assertEqual(sorted(result["within matchup"]), ["V", "v1", "v2"])       # 层内配对和身份消融列三个带价值头的模型都有

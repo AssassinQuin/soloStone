@@ -36,17 +36,29 @@ PREFETCH_DEPTH = 2                # 预取：队列里最多攒几批
 # ---- 留出的切分 -----------------------------------------------------------------------------
 
 def split_rule(fraction: float) -> tuple[int, int]:
-    """留出比例写成最简分数 N/D：种子 mod D 小于 N 的局留出。0.1 是 (10, 1)：种子个位是 0 的局。"""
+    """留出比例写成最简分数 N/D：规则键 mod D 小于 N 的局留出。0.1 是 (10, 1)：十分之一的局。"""
     ratio = Fraction(fraction).limit_denominator(100)
     if ratio <= 0 or ratio >= 1:
         raise ValueError(f"the holdout fraction must be between 0 and 1, got {fraction}")
     return ratio.denominator, ratio.numerator
 
 
-def holdout_mask(seeds, mod: int, below: int) -> np.ndarray:
-    """留出的规则，只此一处（fit 写进检查点，evaluate、parity 从检查点读回来）：种子 mod mod 小于 below 的局留出。
+def holdout_mask(seeds, mod: int, below: int, rule: str = "mod") -> np.ndarray:
+    """留出的规则，只此一处（fit 写进检查点带 rule 键，evaluate、parity 从检查点读回来；旧检查点缺 rule 键按 "mod" 读）。
+    rule="hash"（fit 现役，fit 发车点显式传）：种子过 splitmix64 再 mod D。种子是连号生成的、先手又按局号奇偶交替，
+    直接对种子号 mod 会把留出撞在同一个奇偶上（外审坐实：0.1 留出的验证整段全是同一侧先手），
+    早停和选型的 Brier 被先手差污染；哈希把规则和种子数值解耦，两侧先手都按比例进留出。
+    rule="mod"（缺省，历史口径）：种子 mod mod 小于 below，旧检查点的数字不变。
     同一个种子的所有记录——两个座位、先后手——种子相同，所以在同一边。"""
-    return (np.asarray(seeds, dtype=np.int64) % mod) < below
+    seeds = np.asarray(seeds, dtype=np.int64)
+    if rule == "hash":
+        x = seeds.astype(np.uint64)
+        x = x + np.uint64(0x9E3779B97F4A7C15)
+        x = (x ^ (x >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
+        x = (x ^ (x >> np.uint64(27))) * np.uint64(0x94D049BB133111EB)
+        x = x ^ (x >> np.uint64(31))
+        return (x % np.uint64(mod)) < np.uint64(below)
+    return (seeds % mod) < below
 
 
 # ---- 标签 -----------------------------------------------------------------------------------

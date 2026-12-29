@@ -229,17 +229,18 @@ def layer3_distribution(s: S.Samples, alarms, floor: int = ARCH_FLOOR) -> dict:
     return stats
 
 
-def layer2_discrimination(s: S.Samples, kinds: np.ndarray, model, split, device, alarms, batch: int = 512) -> dict:
+def layer2_discrimination(s: S.Samples, kinds: np.ndarray, model, split, device, alarms, batch: int = 512, rule: str = "mod") -> dict:
     """L2 指标判别力：留出决定上池化 vs 层内 concordance 的落差、对手身份消融探针、平凡基线
-    （常数 0.5、固定胜率、对阵表先验）。split 是 (mod, below)；torch 不在的环境不会走到这里（main 拦下）。"""
+    （常数 0.5、固定胜率、对阵表先验）。split 是 (mod, below)，rule 是检查点里的切分规则键；
+    torch 不在的环境不会走到这里（main 拦下）。"""
     from league.train import batches as B          # batches/evaluation 都拉着 torch：用到才 import（无 torch 的环境只跑 L1/L3）
     from league.train import evaluation as E
 
     mod, below = split
-    hold_game = B.holdout_mask(s.seed, mod, below)
+    hold_game = B.holdout_mask(s.seed, mod, below, rule=rule)
     all_idx = B.usable(s)
     hold_idx = all_idx[hold_game[s.game[all_idx]]]
-    stats = {"split": {"mod": int(mod), "below": int(below)}, "holdout_records": int(hold_game.sum()),
+    stats = {"split": {"mod": int(mod), "below": int(below), "rule": rule}, "holdout_records": int(hold_game.sum()),
              "holdout_decisions": int(len(hold_idx))}
     if not len(hold_idx):
         alarms.append(alarm("L2", "holdout-empty", "留出侧没有可用的决定（切分规则对不上这批种子？）", "warn"))
@@ -447,13 +448,14 @@ def main(argv=None) -> int:
                 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
                 saved = read_checkpoint(args.model)
                 split = (int(saved["split"]["mod"]), int(saved["split"]["below"])) if saved.get("split") else None
+                rule = saved["split"].get("rule", "mod") if saved.get("split") else "mod"
                 if split is None:
                     from league.train.batches import HOLDOUT_FRACTION, split_rule
                     split = split_rule(HOLDOUT_FRACTION)
-                print(f"[diagnostics] model {args.model} on {device}, split mod {split[0]} below {split[1]}", flush=True)
+                print(f"[diagnostics] model {args.model} on {device}, split mod {split[0]} below {split[1]} rule {rule}", flush=True)
                 model = load_model(Path(args.model), device, card_ids=s.vocab, arch_names=s.arch_names, heads=("value",))
                 print("[diagnostics] L2 (predict on held-out, ablation probe)...", flush=True)
-                stats["L2"] = layer2_discrimination(s, kinds, model, split, device, alarms, args.batch)
+                stats["L2"] = layer2_discrimination(s, kinds, model, split, device, alarms, args.batch, rule=rule)
             except (OSError, KeyError, ValueError, RuntimeError) as error:
                 alarms.append(alarm("L2", "model-load", f"检查点读不出来或装不上：{error}", "critical"))
                 return finish(1)
