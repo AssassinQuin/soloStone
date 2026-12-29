@@ -165,6 +165,9 @@ internal static class SearchInvariantsProof
         // ⑥ 抽世界：先验和分布如实打印，不断言（已知偏差：对不上的根动作不重归一）。
         PriorSumWithWorlds(model, mine, theirs, theirsList);
 
+        // ⑮ 建子唯一性：单波满槽（WaveSize = Simulations）是同叶重复到达的最坏形态，任何节点下不得有同 Key 孩子。
+        ChildKeysStayUnique(model, mine, theirs, theirsList);
+
         // ⑥ 价值域：256 份观察，Value / WinNow / LoseSoon 都在 [0, 1]。
         ValueDomain(model, mine, theirs);
 
@@ -177,7 +180,7 @@ internal static class SearchInvariantsProof
         // ⑨ 区域不变量在搜索的每个克隆上成立，也在世界装进副本之后成立。
         int zoneViolations = ZoneInvariantsOnClones(model, mine, theirs, theirsList, mineList);
 
-        Console.WriteLine("PASS league search invariants: virtual losses are conserved across every wave (six worlds mcts games leave no loss on either seat;"
+        Console.WriteLine("PASS league search invariants: single-wave full-slot collisions never re-expand an already-expanded leaf; virtual losses are conserved across every wave (six worlds mcts games leave no loss on either seat;"
             + " an evaluator that throws at evaluations 3, 5 and 9 voids the wave and still removes every virtual loss, with EvalFailures > 0);"
             + " root priors without sampled worlds sum to one, the with-worlds prior-sum distribution is printed (not asserted),"
             + " state outputs stay in 0..1 over 256 observations, and opponent-action root children select through the 1 - Q flip (recomputed from public readings);"
@@ -185,6 +188,43 @@ internal static class SearchInvariantsProof
             + " a direct clone plus sampled-world install also checks clean); under the gumbel root the raw candidate visits still add up"
             + " to the root's while the quantized improved-policy counts keep mass on every legal action, the improved policy sums to one,"
             + " and the same seed rebuilds all of it identically");
+    }
+
+    // ⑮ 展开唯一性：波内多个槽可以前后停在同一个未展开叶上（展开全在波末收尾），收尾建子必须去重——
+    // 非 keyed 已展开不重挂，keyed 已展开按 Key 取并集（同 Key 子共存是设计内行为：同名牌同键）。单波满槽是最坏形态，
+    // 跑完断言 DuplicateExpansions == 0。
+    private static void ChildKeysStayUnique(string model, DeckList mine, DeckList theirs, IReadOnlyList<string> theirsList)
+    {
+        using var evaluator = new OnnxEvaluator(model);
+        int runs = 0;
+        // 非 keyed：单波 16 槽全量碰撞（对手表传 null → Search 不抽世界）。
+        {
+            var (game, actor, legal) = Decision(mine, theirs, 11);
+            var search = new Search(game, actor, legal, evaluator, 11 * 7919 + 1, Simulations) { WaveSize = Simulations };
+            while (!search.Done) search.Step();
+            Check(search.Completed == Simulations && search.Voided == 0,
+                $"non-keyed single wave completes ({search.Completed} of {Simulations}, {search.Voided} voided)");
+            Check(search.RootChildren.Count == legal.Count,
+                $"non-keyed: every legal action has exactly one root child ({search.RootChildren.Count} of {legal.Count})");
+            Check(search.DuplicateExpansions == 0,
+                $"non-keyed: the leaf was never re-expanded as a whole ({search.DuplicateExpansions})");
+            runs++;
+        }
+        // keyed 抽世界：三个种子各跑一次单波满槽。
+        foreach (int decisionSeed in new[] { 11, 12, 13 })
+        {
+            var (game, actor, legal) = Decision(mine, theirs, decisionSeed);
+            IReadOnlyList<string> theirList = actor.PlayerId == 1 ? theirsList : mine.Cards.Select(card => card.Id).ToList();
+            var search = new Search(game, actor, legal, evaluator, 90000 + decisionSeed * 100 + 1, Simulations, theirList)
+            { WaveSize = Simulations };
+            while (!search.Done) search.Step();
+            Check(search.Completed == Simulations && search.Voided == 0,
+                $"keyed seed {decisionSeed}: single wave completes ({search.Completed} of {Simulations}, {search.Voided} voided)");
+            Check(search.DuplicateExpansions == 0,
+                $"keyed seed {decisionSeed}: the leaf was never re-expanded as a whole ({search.DuplicateExpansions})");
+            runs++;
+        }
+        Check(runs == 4, $"the child-uniqueness scenario ran all four searches ({runs})");
     }
 
     // ⑥ 先验和（不抽世界）：Search 根的孩子建好后 RootPriorSum 为 1；根展开前是 0。

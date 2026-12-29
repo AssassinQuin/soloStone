@@ -271,6 +271,12 @@ public sealed class Search
     /// <summary>虚拟损失守恒的反例累计：每波收尾后还占着边的槽留下的虚拟损失数（正常恒为 0）。</summary>
     public int VirtualLossLeft => _virtualLossLeft;
 
+    /// <summary>未展开叶被二次整批建子的次数：展开守卫（!Expanded 才建子）被绕开时大于 0——同 Key 子节点
+    /// 共存本身是设计内行为（同一手牌两张同名牌映射同一身份键），禁的是整份子集重复挂与真值按份数重复回传
+    /// （proof：league-search-invariants 的 ChildKeysStayUnique）。</summary>
+    public int DuplicateExpansions => _duplicateExpansions;
+    private int _duplicateExpansions;
+
     /// <summary>最近几条内部故障（诊断日志：异常类型＋消息＋哪个模拟；封顶 8 条，训练跑起来直接看原因）。</summary>
     public IReadOnlyList<string> FaultLog => _faultLog;
 
@@ -666,20 +672,47 @@ public sealed class Search
                         value = 1f - value;   // 行动方不是根方：零和取反
                     if (slot.EndKind == 0)
                     {
-                        float[] priors = Priors(result.Logits, slot.Moves.Count);
-                        bool keyed = _theirTrueList != null;
-                        for (int i = 0; i < slot.Moves.Count; i++)
+                        // 同一波的多个槽可以前后停在同一个未展开叶上（展开都在波末收尾才发生）：
+                        // 未展开才建子；keyed 抽世界已展开的按 Key 取并集（不同世界动作不同，同键跳过），
+                        // 非 keyed 已展开直接跳过——否则子集整份重复、真值按重复份数回传。
+                        if (!slot.Node.Expanded)
                         {
-                            PlayerTask move = slot.Moves[i];
-                            string[] parts = keyed ? KeyParts(slot, move) : null;
-                            slot.Node.Children.Add(new Node
+                            if (slot.Node.Children.Count != 0) _duplicateExpansions++;
+                            float[] priors = Priors(result.Logits, slot.Moves.Count);
+                            bool keyed = _theirTrueList != null;
+                            for (int i = 0; i < slot.Moves.Count; i++)
                             {
-                                Parent = slot.Node, Task = move, ActionIndex = -1,
-                                ActorId = move.Controller.PlayerId, Prior = priors[i],
-                                KeyParts = parts, Key = parts != null ? string.Join(":", parts) : null,
-                            });
+                                PlayerTask move = slot.Moves[i];
+                                string[] parts = keyed ? KeyParts(slot, move) : null;
+                                slot.Node.Children.Add(new Node
+                                {
+                                    Parent = slot.Node, Task = move, ActionIndex = -1,
+                                    ActorId = move.Controller.PlayerId, Prior = priors[i],
+                                    KeyParts = parts, Key = parts != null ? string.Join(":", parts) : null,
+                                });
+                            }
+                            slot.Node.Expanded = true;
                         }
-                        slot.Node.Expanded = true;
+                        else if (_theirTrueList != null)
+                        {
+                            var seen = new HashSet<string>(StringComparer.Ordinal);
+                            foreach (Node c in slot.Node.Children)
+                                if (c.Key != null) seen.Add(c.Key);
+                            float[] priors = Priors(result.Logits, slot.Moves.Count);
+                            for (int i = 0; i < slot.Moves.Count; i++)
+                            {
+                                string key = string.Join(":", KeyParts(slot, slot.Moves[i]));
+                                if (!seen.Add(key)) continue;
+                                PlayerTask move = slot.Moves[i];
+                                string[] parts = KeyParts(slot, move);
+                                slot.Node.Children.Add(new Node
+                                {
+                                    Parent = slot.Node, Task = move, ActionIndex = -1,
+                                    ActorId = move.Controller.PlayerId, Prior = priors[i],
+                                    KeyParts = parts, Key = key,
+                                });
+                            }
+                        }
                     }
                     break;
                 }
@@ -908,7 +941,12 @@ public sealed class Search
     /// 一个都对不上返回 null。</summary>
     private Node SelectForSlot(WaveSlot slot, Node node, List<PlayerTask> moves, out PlayerTask toPlay)
     {
-        double sqrtLog = Math.Sqrt(Math.Log(Math.Max(1, node.Visits)));
+        // 根自己的 Visits 到波末回传才涨（根没有入边收虚损失），波内恒 0 会把探索项压成 0、全按先验决胜；
+        // 波内用子的访问数和当分母（回传完成后它本来就等于根的 Visits）。非根节点的 Visits 在下行时就吃虚损失，直接用。
+        int parentN = node.Visits;
+        if (ReferenceEquals(node, _root))
+            foreach (Node child in node.Children) parentN += child.Visits;
+        double sqrtLog = Math.Sqrt(Math.Log(Math.Max(1, parentN)));
         // FPU 的父均值：父节点自己的真值均值（扣掉它身上在飞的虚损失），还没有真值按 0.5（根方视角）。
         double parentRealVisits = node.Visits - node.VirtualVisits;
         double parentMean = parentRealVisits > 0 ? (node.ValueSum + node.VirtualVisits) / parentRealVisits : 0.5;
