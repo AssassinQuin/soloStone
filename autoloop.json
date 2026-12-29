@@ -26,8 +26,55 @@
     "SOLOSTONE_GUMBEL": "0"
   },
   "admit": {
-    "cmd": "docker info >/dev/null 2>&1 && test \"$(df -Pk . | awk 'NR==2 {print $4}')\" -ge 5242880",
+    "cmd": "docker info >/dev/null 2>&1 && test \"$(df -Pk . | awk 'NR==2 {print $4}')\" -ge 5242880 && { [ \"$(uname -s)\" != Darwin ] || { sysctl -n vm.loadavg hw.ncpu | awk 'NR==1 {load=$2} NR==2 {cores=$1} END {exit !(cores>0 && load!=\"\" && load<1.5*cores)}' && memory_pressure -Q | awk '/System-wide memory free percentage/ {ok=($NF+0>=15)} END {exit !ok}'; }; }",
     "interval_sec": 60,
     "max_wait_sec": 600
-  }
+  },
+  "agents": {
+    "worker": {
+      "model": "sonnet",
+      "retry_model": "opus",
+      "context_chars": 2048,
+      "mcp_allow": [
+        "context-mode",
+        "codebase-memory-mcp",
+        "context7"
+      ],
+      "subagent_models": {
+        "lookup": "haiku",
+        "coder": "sonnet",
+        "reviewer": "opus"
+      },
+      "subagent_mcp": {
+        "lookup": [
+          "context7"
+        ],
+        "coder": [
+          "context-mode",
+          "codebase-memory-mcp"
+        ],
+        "reviewer": []
+      }
+    },
+    "planner": {
+      "model": "opus",
+      "max_turns": 40,
+      "max_wall_minutes": 15,
+      "context_chars": 1536,
+      "mcp_allow": [
+        "context-mode",
+        "codebase-memory-mcp"
+      ],
+      "subagent_models": {
+        "lookup": "haiku"
+      },
+      "subagent_mcp": {
+        "lookup": []
+      }
+    }
+  },
+  "retro_every": 5,
+  "max_retros": 4,
+  "report_minutes": 30,
+  "notify": "private/train-venv/bin/python -I -B -c 'import json,sys,subprocess; e=json.load(sys.stdin); print(json.dumps({k:e[k] for k in (\"event\",\"cell_id\",\"attempt\",\"reason\",\"panel\") if k in e},ensure_ascii=False)); e[\"event\"] in (\"cell-red\",\"stopped\") and sys.platform==\"darwin\" and subprocess.run([\"osascript\",\"-e\",\"display notification \\\"请检查本地任务状态\\\" with title \\\"SoloStone autoloop\\\"\"],check=True)' >> private/autoloop/events.jsonl"
 }
