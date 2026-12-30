@@ -32,7 +32,7 @@ internal static class LeagueDemonhunterProof
     // 衍生（会进场的代币/附魔/任务阶段/奖励随从）。
     private static readonly string[] Derived = {
         "BT_753e", "REV_507e", "SW_039t", "SW_039t3", "SW_039te", "SW_039t3_t", "SW_039t3_te",
-        "VAC_933t", "SW_041e2", "ETC_399e", "CAP_105t", "BT_922t"
+        "VAC_933t", "VAC_926t", "SW_041e2", "ETC_399e", "CAP_105t", "BT_922t"
     };
 
     [GroupProof("league-demonhunter")]
@@ -399,19 +399,52 @@ internal static class LeagueDemonhunterProof
 
     // ------------------------------------------------------------------ 飞行员帕奇斯
 
-    // 帕奇斯（VAC_933）：六张降落伞洗进牌库；抽到降落伞当场召唤近似海盗（1/1 突袭）。
+    // 帕奇斯（VAC_933）：战吼洗入六张降落伞。
     private static void PatchesThePilot()
     {
         var game = NewGame(hand1: new[] { "VAC_933" });
         var player = game.Player1;
         Play(game, player, "VAC_933");
         Check(player.DeckZone.Count(c => c.Card.Id == "VAC_933t") == 6, "six Parachutes are in the deck");
+
+        CheckParachuteDraw(game);
+    }
+
+    [GroupProof("card-VAC_933t")]
+    private static void Parachute()
+    {
+        var game = NewGame();
+        AddParachute(game.Player1);
+        CheckParachuteDraw(game);
+
+        var player = game.Player1;
+        for (int i = 0; i < 6; i++)
+            Summon(player, "CS2_168");
+        Check(player.BoardZone.IsFull, "the Parachute capacity fixture has a full board");
+        var board = player.BoardZone.Select(m => m.Id).ToArray();
+        Generic.Draw(player, AddParachute(player));
+        game.DeathProcessingAndAuraUpdate();
+        Check(player.BoardZone.Select(m => m.Id).SequenceEqual(board)
+            && !player.HandZone.Any(c => c.Card.Id == "VAC_933t"),
+            "a Parachute on a full board still casts when drawn and leaves the board intact");
+    }
+
+    private static IPlayable AddParachute(Controller player)
+    {
+        var parachute = Entity.FromCard(player, Cards.FromId("VAC_933t"));
+        Check(Generic.ShuffleIntoDeck(player, null, parachute), "the fixture shuffles a Parachute into the deck");
+        return parachute;
+    }
+
+    private static void CheckParachuteDraw(Game game)
+    {
+        var player = game.Player1;
+        var before = player.BoardZone.Select(m => m.Id).ToHashSet();
         Generic.Draw(player, player.DeckZone.First(c => c.Card.Id == "VAC_933t"));
         game.DeathProcessingAndAuraUpdate();
         Check(!player.HandZone.Any(c => c.Card.Id == "VAC_933t"), "the Parachute casts when drawn");
-        var pirate = player.BoardZone.Single(m => m.Card.Id == "CAP_105t");
-        Check(pirate.AttackDamage == 1 && pirate.Health == 1 && pirate.IsRush,
-            "a 1/1 Rush Pirate was summoned (the charge token is approximated)");
+        var pirate = player.BoardZone.OfType<Minion>().Single(m => !before.Contains(m.Id));
+        CheckChargingPirate(game, pirate);
     }
 
     // ------------------------------------------------------------------ 时间咒符
@@ -483,6 +516,7 @@ internal static class LeagueDemonhunterProof
     // ------------------------------------------------------------------ 惊险悬崖
 
     // 惊险悬崖（VAC_929）：激活召唤两个 1/1 海盗；英雄攻击后重新开启。
+    [GroupProof("card-VAC_929")]
     private static void DangerousCliffside()
     {
         var game = NewGame(hand1: new[] { "VAC_929" });
@@ -493,13 +527,53 @@ internal static class LeagueDemonhunterProof
         var activation = player.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.ACTIVATE_LOCATION
             && t.Source?.Id == cliff.Id);
         Check(activation != null && game.Process(activation), "the location activates");
-        Check(player.BoardZone.Count(m => m.Card.Id == "CAP_105t") == 2, "two 1/1 Pirates were summoned");
-        Check(!player.Options().Any(t => t.PlayerTaskType == PlayerTaskType.ACTIVATE_LOCATION && t.Source?.Id == cliff.Id),
+        var pirates = player.BoardZone.OfType<Minion>().ToArray();
+        Check(pirates.Length == 2, "two Pirates were summoned");
+        foreach (var pirate in pirates)
+            CheckChargingPirate(game, pirate);
+        Check(cliff.Durability == 2 && cliff[GameTag.LOCATION_ACTION_COOLDOWN] == 1
+            && !player.Options().Any(t => t.PlayerTaskType == PlayerTaskType.ACTIVATE_LOCATION && t.Source?.Id == cliff.Id),
             "it is on cooldown right after");
         HeroAttack(game, player);
         activation = player.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.ACTIVATE_LOCATION
             && t.Source?.Id == cliff.Id);
-        Check(activation != null, "the hero attacking reopened the location");
+        Check(activation != null && cliff[GameTag.LOCATION_ACTION_COOLDOWN] == 0,
+            "the hero attacking reopened the location");
+
+        for (int i = 0; i < 3; i++)
+            Summon(player, "CS2_168");
+        Check(game.Process(activation), "the reopened location can be used with one space left");
+        Check(player.BoardZone.IsFull && cliff.Durability == 1
+            && cliff[GameTag.LOCATION_ACTION_COOLDOWN] == 1
+            && player.BoardZone.Count(m => m.Card.Id == "VAC_926t") == 3,
+            "the second use adds only one Pirate and spends one durability");
+    }
+
+    [GroupProof("audit-charge")]
+    private static void AuditCharge()
+    {
+        var game = NewGame();
+        var player = game.Player1;
+        var rush = Summon(player, "CAP_105t");
+        var target = Summon(player.Opponent, "CS2_168");
+        Check(!player.Options().Any(t => t.PlayerTaskType == PlayerTaskType.MINION_ATTACK
+            && t.Source?.Id == rush.Id && t.Target?.Id == player.Opponent.Hero.Id),
+            "the same-turn Rush Pirate cannot attack the enemy hero");
+        Attack(game, rush, target);
+
+        DangerousCliffside();
+        Parachute();
+    }
+
+    private static void CheckChargingPirate(Game game, Minion pirate)
+    {
+        var enemy = pirate.Controller.Opponent.Hero;
+        int health = enemy.Health;
+        Attack(game, pirate, enemy);
+        Check(enemy.Health == health - 1, "the summoned Pirate hits the enemy hero this turn");
+        Check(pirate.Card.Id == "VAC_926t" && pirate.AttackDamage == 1 && pirate.Health == 1
+            && pirate.IsRace(Race.PIRATE) && pirate.HasCharge,
+            "the summoned minion is Falling Illidari, a 1/1 Pirate with Charge");
     }
 
     // ------------------------------------------------------------------ 枪手库尔特鲁斯
