@@ -1,0 +1,3020 @@
+{
+ "format": "solostone-replay/1",
+ "source": {
+  "session": "2026_12_27_21_29_04",
+  "game": 5,
+  "start": "21:56:59.256",
+  "gametype": "GT_RANKED",
+  "format": "FT_WILD"
+ },
+ "first_player": 1,
+ "local_player": 1,
+ "players": {
+  "1": {
+   "hero": "HERO_06bi",
+   "power": "HERO_06ebp",
+   "local": true
+  },
+  "2": {
+   "hero": "HERO_09aa",
+   "power": "HERO_09dbp",
+   "local": false
+  }
+ },
+ "mulligan": {
+  "1": {
+   "opening": [
+    "SC_753",
+    "BOT_054",
+    "TIME_701"
+   ],
+   "keep": [
+    "BOT_054",
+    "TIME_701"
+   ],
+   "draws": [
+    [
+     1,
+     "SC_755"
+    ],
+    [
+     1,
+     "VAC_428"
+    ]
+   ]
+  },
+  "2": {
+   "opening": [
+    "BE_013",
+    null,
+    "BAR_080",
+    null,
+    "EDR_COIN2"
+   ],
+   "keep": [
+    "BE_013"
+   ],
+   "draws": [
+    [
+     2,
+     "TSC_828"
+    ],
+    [
+     2,
+     "LEG_CS3_028"
+    ],
+    [
+     2,
+     null
+    ]
+   ]
+  }
+ },
+ "steps": [
+  {
+   "actor": 1,
+   "kind": "option",
+   "source": {
+    "player": 1,
+    "zone": "HAND",
+    "kind": "SPELL",
+    "pos": 3,
+    "card": "TIME_701"
+   },
+   "target": null,
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "BOT_054"
+    ],
+    [
+     "SPELL",
+     "TIME_701"
+    ],
+    [
+     "SPELL",
+     "SC_755"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 1,
+   "draws": [],
+   "state": {
+    "turn": 1,
+    "p1": {
+     "mana": 1,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "TIME_701",
+      "VAC_428"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      1
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 26,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 0,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 26,
+     "secrets": 0
+    }
+   },
+   "block": "PLAY",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 1,
+   "kind": "choice",
+   "choice": "GENERAL",
+   "pick": [
+    "TTN_955"
+   ],
+   "source": null,
+   "target": null,
+   "position": null,
+   "branch": null,
+   "legal": null,
+   "turn": 1,
+   "draws": [
+    [
+     1,
+     "TTN_955",
+     "deck"
+    ]
+   ],
+   "state": {
+    "turn": 1,
+    "p1": {
+     "mana": 1,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428"
+     ],
+     "costs": [
+      null,
+      1,
+      1
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 26,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 0,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 26,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 1,
+   "kind": "end_turn",
+   "source": null,
+   "legal": [
+    [
+     "SPELL",
+     "SC_755"
+    ]
+   ],
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "turn": 1,
+   "draws": [
+    [
+     2,
+     null
+    ]
+   ],
+   "state": {
+    "turn": 1,
+    "p1": {
+     "mana": 1,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 25,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 0,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 26,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "end_turn",
+   "source": null,
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 2,
+   "draws": [
+    [
+     1,
+     "TID_001"
+    ]
+   ],
+   "state": {
+    "turn": 2,
+    "p1": {
+     "mana": 1,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 25,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 1,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 25,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 1,
+   "kind": "option",
+   "source": {
+    "player": 1,
+    "zone": "PLAY",
+    "kind": "HERO_POWER",
+    "pos": 0,
+    "card": "HERO_06ebp"
+   },
+   "target": null,
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "BOT_054"
+    ],
+    [
+     "SPELL",
+     "SC_755"
+    ],
+    [
+     "SPELL",
+     "TTN_955"
+    ],
+    [
+     "SPELL",
+     "TID_001"
+    ],
+    [
+     "HERO_POWER",
+     "HERO_06ebp"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 3,
+   "draws": [],
+   "state": {
+    "turn": 3,
+    "p1": {
+     "mana": 2,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 1,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 25,
+     "secrets": 0
+    }
+   },
+   "block": "PLAY",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 1,
+   "kind": "option",
+   "source": {
+    "player": 1,
+    "zone": "PLAY",
+    "kind": "HERO",
+    "pos": 0,
+    "card": "HERO_06bi"
+   },
+   "target": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "HERO",
+    "pos": 0,
+    "card": "HERO_09aa"
+   },
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "SC_755"
+    ],
+    [
+     "HERO",
+     "HERO_06bi"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 3,
+   "draws": [],
+   "state": {
+    "turn": 3,
+    "p1": {
+     "mana": 2,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 1,
+      "health": 30,
+      "armor": 1,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 1,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 30,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 25,
+     "secrets": 0
+    }
+   },
+   "block": "ATTACK",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 1,
+   "kind": "end_turn",
+   "source": null,
+   "legal": [
+    [
+     "SPELL",
+     "SC_755"
+    ]
+   ],
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "turn": 3,
+   "draws": [
+    [
+     2,
+     "BE_221"
+    ]
+   ],
+   "state": {
+    "turn": 3,
+    "p1": {
+     "mana": 2,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 1,
+      "health": 30,
+      "armor": 1,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 1,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 29,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 25,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "block",
+   "block": "PLAY",
+   "source": {
+    "player": 2,
+    "zone": "HAND",
+    "kind": "SPELL",
+    "pos": 3,
+    "card": "LEG_CS3_028"
+   },
+   "target": null,
+   "position": null,
+   "pick": [
+    "TSC_210"
+   ],
+   "branch": null,
+   "legal": null,
+   "turn": 4,
+   "draws": [
+    [
+     2,
+     "TSC_210"
+    ]
+   ],
+   "state": {
+    "turn": 4,
+    "p1": {
+     "mana": 2,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 1,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 2,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 29,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "block",
+   "block": "PLAY",
+   "source": {
+    "player": 2,
+    "zone": "HAND",
+    "kind": "SPELL",
+    "pos": 7,
+    "card": "TSC_210"
+   },
+   "target": null,
+   "position": null,
+   "pick": [
+    "TTN_430"
+   ],
+   "branch": null,
+   "legal": null,
+   "turn": 4,
+   "draws": [],
+   "state": {
+    "turn": 4,
+    "p1": {
+     "mana": 2,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 1,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 2,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 29,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "end_turn",
+   "source": null,
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 4,
+   "draws": [
+    [
+     1,
+     "CORE_EX1_169"
+    ]
+   ],
+   "state": {
+    "turn": 4,
+    "p1": {
+     "mana": 2,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 1,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 24,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 2,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 29,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 1,
+   "kind": "option",
+   "source": {
+    "player": 1,
+    "zone": "PLAY",
+    "kind": "HERO_POWER",
+    "pos": 0,
+    "card": "HERO_06ebp"
+   },
+   "target": null,
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "BOT_054"
+    ],
+    [
+     "SPELL",
+     "SC_755"
+    ],
+    [
+     "SPELL",
+     "TTN_955"
+    ],
+    [
+     "SPELL",
+     "TID_001"
+    ],
+    [
+     "SPELL",
+     "CORE_EX1_169"
+    ],
+    [
+     "HERO_POWER",
+     "HERO_06ebp"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 5,
+   "draws": [],
+   "state": {
+    "turn": 5,
+    "p1": {
+     "mana": 3,
+     "mana_left": 3,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 1,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001",
+      "CORE_EX1_169"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1,
+      null
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 2,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 29,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    }
+   },
+   "block": "PLAY",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 1,
+   "kind": "option",
+   "source": {
+    "player": 1,
+    "zone": "PLAY",
+    "kind": "HERO",
+    "pos": 0,
+    "card": "HERO_06bi"
+   },
+   "target": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "HERO",
+    "pos": 0,
+    "card": "HERO_09aa"
+   },
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "BOT_054"
+    ],
+    [
+     "SPELL",
+     "SC_755"
+    ],
+    [
+     "SPELL",
+     "TID_001"
+    ],
+    [
+     "SPELL",
+     "CORE_EX1_169"
+    ],
+    [
+     "HERO",
+     "HERO_06bi"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 5,
+   "draws": [],
+   "state": {
+    "turn": 5,
+    "p1": {
+     "mana": 3,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 1,
+      "health": 30,
+      "armor": 2,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001",
+      "CORE_EX1_169"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1,
+      null
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 2,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 29,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    }
+   },
+   "block": "ATTACK",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 1,
+   "kind": "end_turn",
+   "source": null,
+   "legal": [
+    [
+     "SPELL",
+     "BOT_054"
+    ],
+    [
+     "SPELL",
+     "SC_755"
+    ],
+    [
+     "SPELL",
+     "TID_001"
+    ],
+    [
+     "SPELL",
+     "CORE_EX1_169"
+    ]
+   ],
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "turn": 5,
+   "draws": [
+    [
+     2,
+     null
+    ]
+   ],
+   "state": {
+    "turn": 5,
+    "p1": {
+     "mana": 3,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 1,
+      "health": 30,
+      "armor": 2,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001",
+      "CORE_EX1_169"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1,
+      null
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 2,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 28,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "block",
+   "block": "PLAY",
+   "source": {
+    "player": 2,
+    "zone": "HAND",
+    "kind": "SPELL",
+    "pos": 6,
+    "card": "BE_221"
+   },
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 6,
+   "draws": [
+    [
+     2,
+     "DMF_054t"
+    ]
+   ],
+   "state": {
+    "turn": 6,
+    "p1": {
+     "mana": 3,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 2,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001",
+      "CORE_EX1_169"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1,
+      null
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 3,
+     "mana_left": 3,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 28,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "block",
+   "block": "PLAY",
+   "source": {
+    "player": 2,
+    "zone": "HAND",
+    "kind": "SPELL",
+    "pos": 4,
+    "card": "EDR_COIN2"
+   },
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 6,
+   "draws": [],
+   "state": {
+    "turn": 6,
+    "p1": {
+     "mana": 3,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 2,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001",
+      "CORE_EX1_169"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1,
+      null
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 3,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 28,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 21,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "end_turn",
+   "source": null,
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 6,
+   "draws": [
+    [
+     1,
+     "SC_753"
+    ]
+   ],
+   "state": {
+    "turn": 6,
+    "p1": {
+     "mana": 3,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 2,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001",
+      "CORE_EX1_169"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1,
+      null
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 23,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 3,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 28,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 21,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 1,
+   "kind": "option",
+   "source": {
+    "player": 1,
+    "zone": "PLAY",
+    "kind": "HERO_POWER",
+    "pos": 0,
+    "card": "HERO_06ebp"
+   },
+   "target": null,
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "BOT_054"
+    ],
+    [
+     "SPELL",
+     "SC_755"
+    ],
+    [
+     "SPELL",
+     "TTN_955"
+    ],
+    [
+     "SPELL",
+     "TID_001"
+    ],
+    [
+     "SPELL",
+     "CORE_EX1_169"
+    ],
+    [
+     "SPELL",
+     "SC_753"
+    ],
+    [
+     "HERO_POWER",
+     "HERO_06ebp"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 7,
+   "draws": [],
+   "state": {
+    "turn": 7,
+    "p1": {
+     "mana": 4,
+     "mana_left": 4,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 2,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001",
+      "CORE_EX1_169",
+      "SC_753"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1,
+      null,
+      2
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 3,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 28,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 21,
+     "secrets": 0
+    }
+   },
+   "block": "PLAY",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 1,
+   "kind": "option",
+   "source": {
+    "player": 1,
+    "zone": "PLAY",
+    "kind": "HERO",
+    "pos": 0,
+    "card": "HERO_06bi"
+   },
+   "target": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "HERO",
+    "pos": 0,
+    "card": "HERO_09aa"
+   },
+   "position": null,
+   "legal": [
+    [
+     "SPELL",
+     "BOT_054"
+    ],
+    [
+     "SPELL",
+     "SC_755"
+    ],
+    [
+     "SPELL",
+     "TTN_955"
+    ],
+    [
+     "SPELL",
+     "TID_001"
+    ],
+    [
+     "SPELL",
+     "CORE_EX1_169"
+    ],
+    [
+     "SPELL",
+     "SC_753"
+    ],
+    [
+     "HERO",
+     "HERO_06bi"
+    ]
+   ],
+   "branch": null,
+   "pick": null,
+   "turn": 7,
+   "draws": [],
+   "state": {
+    "turn": 7,
+    "p1": {
+     "mana": 4,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 1,
+      "health": 30,
+      "armor": 3,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001",
+      "CORE_EX1_169",
+      "SC_753"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1,
+      null,
+      2
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 3,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 28,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 21,
+     "secrets": 0
+    }
+   },
+   "block": "ATTACK",
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 1,
+   "kind": "end_turn",
+   "source": null,
+   "legal": [
+    [
+     "SPELL",
+     "BOT_054"
+    ],
+    [
+     "SPELL",
+     "SC_755"
+    ],
+    [
+     "SPELL",
+     "TTN_955"
+    ],
+    [
+     "SPELL",
+     "TID_001"
+    ],
+    [
+     "SPELL",
+     "CORE_EX1_169"
+    ],
+    [
+     "SPELL",
+     "SC_753"
+    ]
+   ],
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "turn": 7,
+   "draws": [
+    [
+     2,
+     null
+    ]
+   ],
+   "state": {
+    "turn": 7,
+    "p1": {
+     "mana": 4,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 1,
+      "health": 30,
+      "armor": 3,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001",
+      "CORE_EX1_169",
+      "SC_753"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1,
+      null,
+      2
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 3,
+     "mana_left": 1,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 27,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 21,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "block",
+   "block": "PLAY",
+   "source": {
+    "player": 2,
+    "zone": "HAND",
+    "kind": "MINION",
+    "pos": 2,
+    "card": "TSC_828"
+   },
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 8,
+   "draws": [],
+   "state": {
+    "turn": 8,
+    "p1": {
+     "mana": 4,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 3,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001",
+      "CORE_EX1_169",
+      "SC_753"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1,
+      null,
+      2
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 4,
+     "mana_left": 4,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 27,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 20,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "block",
+   "block": "PLAY",
+   "source": {
+    "player": 2,
+    "zone": "HAND",
+    "kind": "SPELL",
+    "pos": 5,
+    "card": "DMF_054t"
+   },
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 8,
+   "draws": [
+    [
+     2,
+     "BAR_080"
+    ],
+    [
+     2,
+     null
+    ]
+   ],
+   "state": {
+    "turn": 8,
+    "p1": {
+     "mana": 4,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 3,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001",
+      "CORE_EX1_169",
+      "SC_753"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1,
+      null,
+      2
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 4,
+     "mana_left": 3,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 27,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TSC_828",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 1,
+       "taunt": false,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 20,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "block",
+   "block": "PLAY",
+   "source": {
+    "player": 2,
+    "zone": "HAND",
+    "kind": "MINION",
+    "pos": 6,
+    "card": "BAR_080"
+   },
+   "target": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "MINION",
+    "pos": 1,
+    "card": "TSC_828"
+   },
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 8,
+   "draws": [],
+   "state": {
+    "turn": 8,
+    "p1": {
+     "mana": 4,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 3,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001",
+      "CORE_EX1_169",
+      "SC_753"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1,
+      null,
+      2
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 4,
+     "mana_left": 3,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 27,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "TSC_828",
+       "kind": "MINION",
+       "atk": 1,
+       "health": 1,
+       "pos": 1,
+       "taunt": false,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 18,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "block",
+   "block": "PLAY",
+   "source": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "MINION",
+    "pos": 1,
+    "card": "BE_013"
+   },
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 8,
+   "draws": [],
+   "state": {
+    "turn": 8,
+    "p1": {
+     "mana": 4,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 3,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001",
+      "CORE_EX1_169",
+      "SC_753"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1,
+      null,
+      2
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 4,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 27,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "BE_013",
+       "kind": "MINION",
+       "atk": 12,
+       "health": 12,
+       "pos": 1,
+       "taunt": false,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BAR_080",
+       "kind": "MINION",
+       "atk": 3,
+       "health": 6,
+       "pos": 2,
+       "taunt": false,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "TSC_828",
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      1,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 18,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "block",
+   "block": "PLAY",
+   "source": {
+    "player": 2,
+    "zone": "PLAY",
+    "kind": "MINION",
+    "pos": 1,
+    "card": "BE_013"
+   },
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 8,
+   "draws": [],
+   "state": {
+    "turn": 8,
+    "p1": {
+     "mana": 4,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 3,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001",
+      "CORE_EX1_169",
+      "SC_753"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1,
+      null,
+      2
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 4,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 27,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "BE_013",
+       "kind": "MINION",
+       "atk": 12,
+       "health": 12,
+       "pos": 1,
+       "taunt": false,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": false,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BAR_080",
+       "kind": "MINION",
+       "atk": 3,
+       "health": 6,
+       "pos": 2,
+       "taunt": false,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "TSC_828",
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      1,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 18,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  },
+  {
+   "actor": 2,
+   "kind": "end_turn",
+   "source": null,
+   "target": null,
+   "position": null,
+   "pick": null,
+   "branch": null,
+   "legal": null,
+   "turn": 8,
+   "draws": [
+    [
+     1,
+     "CORE_EX1_169"
+    ]
+   ],
+   "state": {
+    "turn": 8,
+    "p1": {
+     "mana": 4,
+     "mana_left": 2,
+     "hero": {
+      "card": "HERO_06bi",
+      "atk": 0,
+      "health": 30,
+      "armor": 3,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [],
+     "hand": [
+      "SC_755",
+      "BOT_054",
+      "VAC_428",
+      "TTN_955",
+      "TID_001",
+      "CORE_EX1_169",
+      "SC_753"
+     ],
+     "costs": [
+      null,
+      1,
+      1,
+      2,
+      1,
+      null,
+      2
+     ],
+     "power": {
+      "card": "HERO_06ebp",
+      "used": true
+     },
+     "weapon": null,
+     "deck": 22,
+     "secrets": 0
+    },
+    "p2": {
+     "mana": 4,
+     "mana_left": 0,
+     "hero": {
+      "card": "HERO_09aa",
+      "atk": 0,
+      "health": 27,
+      "armor": 0,
+      "frozen": false,
+      "immune": false
+     },
+     "board": [
+      {
+       "card": "BE_013t5",
+       "kind": "MINION",
+       "atk": 2,
+       "health": 2,
+       "pos": 1,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_013",
+       "kind": "MINION",
+       "atk": 12,
+       "health": 12,
+       "pos": 2,
+       "taunt": false,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BE_013t5",
+       "kind": "MINION",
+       "atk": 2,
+       "health": 2,
+       "pos": 3,
+       "taunt": true,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      },
+      {
+       "card": "BAR_080",
+       "kind": "MINION",
+       "atk": 3,
+       "health": 6,
+       "pos": 4,
+       "taunt": false,
+       "shield": false,
+       "stealth": false,
+       "frozen": false,
+       "silenced": false,
+       "immune": false,
+       "exhausted": true,
+       "reborn": false,
+       "windfury": false
+      }
+     ],
+     "hand": [
+      "TSC_828",
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "costs": [
+      1,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "power": {
+      "card": "HERO_09dbp",
+      "used": false
+     },
+     "weapon": null,
+     "deck": 18,
+     "secrets": 0
+    }
+   },
+   "deck_out": null,
+   "deck_bottom": null
+  }
+ ],
+ "final": {
+  "turn": 9,
+  "p1": {
+   "mana": 5,
+   "mana_left": 5,
+   "hero": {
+    "card": "HERO_06bi",
+    "atk": 0,
+    "health": 30,
+    "armor": 3,
+    "frozen": false,
+    "immune": false
+   },
+   "board": [],
+   "hand": [
+    "SC_755",
+    "BOT_054",
+    "VAC_428",
+    "TTN_955",
+    "TID_001",
+    "CORE_EX1_169",
+    "SC_753",
+    "CORE_EX1_169"
+   ],
+   "costs": [
+    null,
+    1,
+    1,
+    2,
+    1,
+    null,
+    2,
+    null
+   ],
+   "power": {
+    "card": "HERO_06ebp",
+    "used": false
+   },
+   "weapon": null,
+   "deck": 21,
+   "secrets": 0
+  },
+  "p2": {
+   "mana": 4,
+   "mana_left": 0,
+   "hero": {
+    "card": "HERO_09aa",
+    "atk": 0,
+    "health": 27,
+    "armor": 0,
+    "frozen": false,
+    "immune": false
+   },
+   "board": [
+    {
+     "card": "BE_013t5",
+     "kind": "MINION",
+     "atk": 2,
+     "health": 2,
+     "pos": 1,
+     "taunt": true,
+     "shield": false,
+     "stealth": false,
+     "frozen": false,
+     "silenced": false,
+     "immune": false,
+     "exhausted": true,
+     "reborn": false,
+     "windfury": false
+    },
+    {
+     "card": "BE_013",
+     "kind": "MINION",
+     "atk": 12,
+     "health": 12,
+     "pos": 2,
+     "taunt": false,
+     "shield": false,
+     "stealth": false,
+     "frozen": false,
+     "silenced": false,
+     "immune": false,
+     "exhausted": true,
+     "reborn": false,
+     "windfury": false
+    },
+    {
+     "card": "BE_013t5",
+     "kind": "MINION",
+     "atk": 2,
+     "health": 2,
+     "pos": 3,
+     "taunt": true,
+     "shield": false,
+     "stealth": false,
+     "frozen": false,
+     "silenced": false,
+     "immune": false,
+     "exhausted": true,
+     "reborn": false,
+     "windfury": false
+    },
+    {
+     "card": "BAR_080",
+     "kind": "MINION",
+     "atk": 3,
+     "health": 6,
+     "pos": 4,
+     "taunt": false,
+     "shield": false,
+     "stealth": false,
+     "frozen": false,
+     "silenced": false,
+     "immune": false,
+     "exhausted": true,
+     "reborn": false,
+     "windfury": false
+    }
+   ],
+   "hand": [
+    "TSC_828",
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "costs": [
+    1,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "power": {
+    "card": "HERO_09dbp",
+    "used": false
+   },
+   "weapon": null,
+   "deck": 18,
+   "secrets": 0
+  }
+ },
+ "result": {
+  "winner": 2
+ },
+ "skipped_lines": 9,
+ "block_types": {
+  "TRIGGER": 108,
+  "PLAY": 13,
+  "POWER": 15,
+  "ATTACK": 3
+ }
+}
