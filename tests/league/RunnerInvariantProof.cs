@@ -9,7 +9,7 @@ using SabberStoneCore.Model.Zones;
 using SabberStoneCore.Tasks.PlayerTasks;
 
 // 模拟器每一步之后查的不变量（sim/league/Runner.cs 的 Invariants）：0 血还在场上的随从，标着「待销毁」、又在等一个选择的时候不算错。
-// 2026-12-13 法师的冒烟局（种子 38）翻出来的：冰霜打击（RLK_025）打死随从以后先开发现、选择答完才清场（零售的次序，见 FrostStrike.cs），
+// 冰霜打击（RLK_025）打死随从以后先开发现、选择答完才清场（零售的次序，见 FrostStrike.cs），
 // 这个等待是旧式的选择（Controller.Choice），不在 Resolution 的可挂起效果里，不变量原来只认后一种。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class RunnerInvariantProof
@@ -27,15 +27,17 @@ internal static class RunnerInvariantProof
         ACardListedWhereItIsNotIsReported();
         HandCostsStayAtOrAboveTheFloor();
         ZoneInvariantsSurviveGamesClonesAndSnapshots();
+        ASharedWalkReportsCrashesWithContext();
         Console.WriteLine("PASS runner invariant: a dead minion that waits for a choice is left alone, one that waits for nothing is reported;"
             + " a card a deck or hand lists while it is elsewhere is reported;"
             + " hand costs stay at or above zero and the current cost floor (Razorscale's floor is read from the engine, and a cost under the floor or below zero is reported);"
             + " zone invariants hold after every step of seeded Boarlock games, and clones and snapshot round-trips keep the same"
-            + " zone membership and stay valid for the decisions that follow");
+            + " zone membership and stay valid for the decisions that follow;"
+            + " the shared walk reports a policy crash with the waiting state and the record keeps its final state");
     }
 
     // 牌库或手牌的列表里列着一张不在这里的牌：报出来。引擎的 Add 不会把牌从原来的区域摘掉（PITFALLS），哪一条路召唤牌的时候
-    // 忘了先摘，牌库里就留下一张「幽灵」（2026-12-13：Madam Goya 召唤的黄金狗头人带着旧伤被再次抽到）。这里直接往牌库里加一张
+    // 忘了先摘，牌库里就留下一张「幽灵」（召唤的随从带着旧伤被再次抽到就是这种）。这里直接往牌库里加一张
     // 手牌，不把它从手牌里摘掉。
     private static void ACardListedWhereItIsNotIsReported()
     {
@@ -116,7 +118,7 @@ internal static class RunnerInvariantProof
         Check(LeagueInvariants.HandCostProblem("player 1", coin, 2, 2) == null, "a cost equal to the floor is accepted");
     }
 
-    // 区域不变量做成属性测试（2026-12-20）：固定种子的野猪术贪心镜像局，每做一步检查一边 Invariants.Check 和下面的
+    // 区域不变量做成属性测试：固定种子的野猪术贪心镜像局，每做一步检查一边 Invariants.Check 和下面的
     // 区域检查（每个区域里的牌都还指着这个区域、区域位置按序、同一实体号不出现在两个格子里——Madam Goya 那种
     // 牌库和场上同时列着同一张牌的幽灵，以及场上的空槽/幻影槽都会被点出来）。
     // 每局挑三个干净的决定边界做快照往返（SaveSnapshot/LoadSnapshot）和克隆（CloneExact）：副本的区域成员要跟原局
@@ -147,6 +149,33 @@ internal static class RunnerInvariantProof
 
     // 快照只能存干净的（静止的）决定边界：没有挂起效果、没人等着回答选择、没有未结算的死亡/召唤/武器清理。
     // 换牌阶段和回合切换的中间步骤跳过，等下一个干净的主行动边界再量。
+    // 共用走局（GameWalk）的崩溃路有现场：实走和写记录的局里策略一抛，GameResult 报 Crashed、Error 里带着
+    // 当时挂起的状态（Runner.Waiting），写记录方的终局痕迹（Final/Result）照落。两条路共用一份循环，语义必须一致。
+    private static void ASharedWalkReportsCrashesWithContext()
+    {
+        string meta = DeckList.FindFile(MetaFile);
+        var deck = DeckList.FromMetaFile(meta, CommandLine.Boarlock);
+        var spec = new GameSpec(deck, deck, 11, 1) { Shuffled = false };
+        GameResult runner = Runner.Play(spec, new ThrowAtTurn2(), new ThrowAtTurn2());
+        Check(runner.Crashed && !runner.Finished && runner.Error != null
+            && runner.Error.Contains("InvalidOperationException: boom") && runner.Error.Contains("suspended effect"),
+            "a runner game whose policy throws reports the crash with the waiting state: " + (runner.Error ?? "no error"));
+        GameResult recorded = RecordedGame.Play(spec, new ThrowAtTurn2(), new ThrowAtTurn2(), out ReplayRecord record);
+        Check(recorded.Crashed && !recorded.Finished && recorded.Error != null
+            && recorded.Error.Contains("InvalidOperationException: boom") && recorded.Error.Contains("suspended effect"),
+            "a recorded game whose policy throws reports the crash with the waiting state: " + (recorded.Error ?? "no error"));
+        Check(record.Final != null && record.Result != null && record.Result.Winner == 0 && record.Steps.Count > 0,
+            $"the record of the crashed game still carries its final state ({record.Final == null}),"
+            + $" its result ({record.Result == null}) and the steps played so far ({record.Steps.Count})");
+    }
+
+    // 第二回合起抛的策略：换牌照答（换牌在第一回合），一进第二回合的决定就炸。
+    private sealed class ThrowAtTurn2 : IPolicy
+    {
+        public string Name => "throw-at-turn-2";
+        public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal) =>
+            game.Turn >= 2 ? throw new InvalidOperationException("boom") : legal[0];
+    }
     private static bool AtCleanBoundary(Game game) =>
         game.State == State.RUNNING && game.Step == Step.MAIN_ACTION
         && game.Player1.Choice == null && game.Player2.Choice == null

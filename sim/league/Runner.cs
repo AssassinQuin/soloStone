@@ -34,8 +34,9 @@ public sealed class GameResult
 }
 
 /// <summary>
-/// 把一局打到结束的循环。决定全部走引擎自己的入口：待回答的选择、换牌和普通动作。
-/// 写法照被删掉的上游模拟器（sim/HsSim/Simulation.cs，在 git 历史里）。
+/// 开一局和打完一局的入口：NewGame/Legal/Act 是全部决定（待回答的选择、换牌、普通动作）走引擎的通道，
+/// Describe/BlankId 是动作的身份与白板判定，上限常数也在这里。走局循环本体在 <see cref="GameWalk"/>，
+/// 和 RecordedGame 共用一份。
 /// </summary>
 public static class Runner
 {
@@ -48,7 +49,7 @@ public static class Runner
     public static Game NewGame(GameSpec spec)
     {
         // 先手只能是 1 或 2。不先查的话，引擎在开局时按下标取玩家，报的是一处越界和一串引擎里的调用栈，看不出是这里传错了
-        // （2026-12-14，一个 proof 把种子当成了先手）。
+        // （有过 proof 把种子当成了先手）。
         if (spec.FirstPlayer != 1 && spec.FirstPlayer != 2)
             throw new ArgumentException("the first player is 1 or 2, not " + spec.FirstPlayer, nameof(spec));
         var game = new Game(new GameConfig {
@@ -145,97 +146,14 @@ public static class Runner
         Action<Game, PlayerTask, int, string> traced = null) =>
         Play(NewGame(spec), policy1, policy2, afterStep, check, traced);
 
-    /// <summary>把一局已经开好的对局打完（proof 里先摆好场面再交给它）。</summary>
+    /// <summary>把一局已经开好的对局打完（proof 里先摆好场面再交给它）。循环本体在 <see cref="GameWalk"/>。</summary>
     public static GameResult Play(Game game, IPolicy policy1, IPolicy policy2, Action<Game, PlayerTask, int> afterStep = null, bool check = false,
-        Action<Game, PlayerTask, int, string> traced = null, int maxActions = MaxActions)
-    {
-        int step = 0, turnStart = 0, turn = game.Turn;
-        string stalled = null, lastAction = null, doing = null;
-        int repeats = 0;
-        var blanks = new SortedSet<string>(StringComparer.Ordinal);
-        int blankPlays = 0;
-        try
-        {
-            while (game.State != State.COMPLETE)
-            {
-                if (game.Turn > MaxTurns) { stalled = $"turn {game.Turn} exceeds {MaxTurns}"; break; }
-                if (step >= maxActions) { stalled = $"more than {maxActions} actions; the last one was {lastAction}"; break; }
-                if (game.Turn != turn) { turn = game.Turn; turnStart = step; }
-                else if (step - turnStart > MaxActionsPerTurn) { stalled = $"turn {game.Turn} took more than {MaxActionsPerTurn} actions; the last one was {lastAction}"; break; }
+        Action<Game, PlayerTask, int, string> traced = null, int maxActions = MaxActions) =>
+        new GameWalk(game, policy1, policy2, WalkStep, afterStep, traced, null, check, maxActions).Run();
 
-                var legal = Legal(game);
-                if (legal.Count == 0) { stalled = $"no legal action at step {step}, turn {game.Turn}"; break; }
-                Controller actor = legal[0].Controller;
-                PlayerTask task = (actor == game.Player1 ? policy1 : policy2).Choose(game, actor, legal);
-                if (task == null || !legal.Contains(task)) { stalled = $"the policy named an action that is not legal at step {step}"; break; }
-                // 玩家是几号看 PlayerId：Controller.Id 是实体的号（Game.cs 构造时定成 2 和 3），2026-12-13 之前的报错里写的都是它。
-                string done = Describe(actor.PlayerId, task, game);     // 做完之后实体的位置就不可靠了，动作要在做之前记
-                doing = done;
-                if (!Act(game, task)) { stalled = $"the engine rejected the chosen action at step {step}: {done}; waiting: {Waiting(game)}"; break; }
-                step++;
-                // 白板照常结算（数值进场、文字不发生），这里只记一笔，run 汇总点名（和 ReplayPlayer.ExecuteStep 同一条判定）。
-                string blank = BlankId(task);
-                if (blank != null) { blanks.Add(blank); blankPlays++; }
-                // 同一个玩家连着做三十次一模一样的动作就是在空转：不等单回合的上限，现在就报，并说出是哪一个动作
-                // （2026-12-12 恶魔猎手、中立三两批的冒烟局各自卡了三百多个动作才报，还得二分牌表才知道是哪个动作）。
-                repeats = done == lastAction ? repeats + 1 : 1;
-                lastAction = done;
-                if (repeats >= MaxRepeats) { stalled = $"turn {game.Turn}: the same action {repeats} times in a row: {done}" + AttackState(game, done); break; }
-                if (check)
-                {
-                    var problems = Invariants.Check(game);
-                    if (problems.Count != 0) throw new InvalidOperationException($"after step {step}: {string.Join("; ", problems)}");
-                }
-                afterStep?.Invoke(game, task, step);
-                traced?.Invoke(game, task, step, done);
-            }
-        }
-        catch (Exception error)
-        {
-            // 抛异常也要说出在做哪一步（和停摆一样）：只报异常名的时候，还得二分牌表才知道是哪张牌（2026-12-13 两个冒烟局）。
-            // 引擎里最靠上的几帧一并给出，文件和行号来自构建出来的符号。
-            var frames = (error.StackTrace ?? "").Split('\n')
-                .Select(line => line.Trim()).Where(line => line.Contains(".cs:")).Take(6).ToList();
-            string waiting;
-            try { waiting = Waiting(game); }
-            catch { waiting = "（崩得太深，挂起状态读不出来）"; }
-            return new GameResult {
-                Crashed = true,
-                Turns = game.Turn, Actions = step,
-                BlankCards = blanks, BlankPlays = blankPlays,
-                Error = $"{error.GetType().Name}: {error.Message} (turn {game.Turn}, action {step + 1}: {doing ?? "before the first action"})"
-                    + "\n    " + waiting
-                    + (frames.Count == 0 ? "" : "\n    " + string.Join("\n    ", frames))
-            };
-        }
-        bool finished = game.State == State.COMPLETE;
-        return new GameResult {
-            Finished = finished, Turns = game.Turn, Actions = step,
-            BlankCards = blanks, BlankPlays = blankPlays,
-            Winner = game.Player1.PlayState == PlayState.WON ? 1 : game.Player2.PlayState == PlayState.WON ? 2 : 0,
-            Tied = finished && game.Player1.PlayState == PlayState.TIED,
-            Hero1Health = game.Player1.Hero.Health, Hero2Health = game.Player2.Hero.Health,
-            Error = stalled
-        };
-    }
-
-    /// <summary>空转的是一次攻击时，把攻击方、被打方的现场写出来（0 血不死的「僵尸」是这类空转最常见的原因，
-    /// 2026-12-14 假面狂欢者打恐龙统领的空转就是这样定的）。</summary>
-    private static string AttackState(Game game, string done)
-    {
-        var parts = done.Split(' ');
-        if (parts.Length < 4 || parts[1] != "MINION_ATTACK") return "";
-        string State(Minion m) => m == null ? "-"
-            : $"{m.Card.Id} a{m.AttackDamage} h{m.Health}/{m.BaseHealth} dmg{m.Damage} tbd={m.ToBeDestroyed} zone={m.Zone.Type}"
-            + $" dormant={m[GameTag.DORMANT]} untouch={m[GameTag.UNTOUCHABLE]}";
-        var ids = new[] { parts[2], parts[3] };
-        var named = game.Player1.BoardZone.Concat(game.Player2.BoardZone)
-            .Where(m => ids.Contains(m.Card.Id)).Select(State).ToList();
-        string waiting;
-        try { waiting = Waiting(game); }
-        catch { waiting = "（崩得太深，挂起状态读不出来）"; }
-        return "\n    " + string.Join("; ", named) + "\n    " + waiting;
-    }
+    // 实走方落一个决定：执行，引擎拒绝是停摆（写记录方在同一处也是停摆，同一个故障同一条报法）。
+    private static StepOutcome WalkStep(Game game, PlayerTask task, IReadOnlyList<PlayerTask> legal, int step, string done) =>
+        Act(game, task) ? StepOutcome.Step : StepOutcome.Rejected(GameWalk.RejectedAt(game, step, done));
 
     /// <summary>一个动作的身份：谁的、哪一种、哪张牌或哪个随从、打谁；是一个选择（CHOOSE）时，最后多写选中的是哪几张牌
     /// （发现选了哪张、恩佐斯用了哪个技能、技能打谁），实体号要在动作做之前查。不用 PlayerTask.ToString()：动作做完之后它可能抛异常。
@@ -282,7 +200,7 @@ public static class Invariants
             if (player.RemainingMana < -overLocked) problems.Add($"{who} has {player.RemainingMana} mana left");
             if (game.State == State.RUNNING && player.Hero.Health <= 0) problems.Add($"{who} is at {player.Hero.Health} health in a running game");
             // 牌库或手牌的列表里列着一张不在这里的牌：引擎的 Add 不会把牌从原来的区域摘掉（docs/PITFALLS.md），哪一条路忘了先摘，
-            // 牌库里就留下一张“幽灵”——之后抽到的是同一个实体，带着它在战场上受过的伤（2026-12-13：Madam Goya 召唤的黄金狗头人）。
+            // 牌库里就留下一张“幽灵”——之后抽到的是同一个实体，带着它在战场上受过的伤（Madam Goya 召唤的黄金狗头人就是这种）。
             foreach (var (zone, name) in new[] { ((SabberStoneCore.Model.Zones.LimitedZone<IPlayable>)player.DeckZone, "deck"), (player.HandZone, "hand") })
                 foreach (var card in zone)
                     if (card.Zone != zone)
@@ -294,9 +212,9 @@ public static class Invariants
                 if (costProblem != null) problems.Add(costProblem);
             }
             // 0 血还在场上的随从：引擎没发现它死了（没标「待销毁」），或者效果已经做完却没跑死亡结算。两种都是引擎错了：
-            // 留着它，打它的攻击每次都白做，对局要卡满三百个动作才报出来（2026-12-12 恶魔猎手那批的冒烟局）。
+            // 留着它，打它的攻击每次都白做，对局要卡满三百个动作才报出来。
             // 效果中途的等待不算：多米诺效应先打 2 点再问往哪边，这期间被击倒的随从带着「待销毁」留在场上是合法的。
-            // 等待有两种（2026-12-13 法师的冒烟局种子 38 翻出来的）：挂在 Resolution 上的可挂起效果，和旧式的选择——
+            // 等待有两种：挂在 Resolution 上的可挂起效果，和旧式的选择——
             // 冰霜打击（RLK_025）打死随从以后先开发现、答完才清场（FrostStrike.cs：零售的次序），这个等待是 Controller.Choice。
             if (game.State == State.RUNNING)
             {

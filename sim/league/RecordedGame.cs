@@ -7,8 +7,9 @@ using SabberStoneCore.Tasks.PlayerTasks;
 namespace LeagueSim;
 
 /// <summary>
-/// 一边打一边把对局写成回放记录。循环写法照 Runner.Play，决定一样只走 Runner.Legal / Runner.Act。
-/// 记录里只有日志能看到的信息：卡牌 ID、区、位置，没有引擎实体号。
+/// 一边打一边把对局写成回放记录。走局循环和 Runner.Play 共用 GameWalk 一份（守护、分发、停摆、崩溃现场同一条），
+/// 决定一样只走 Runner.Legal / Runner.Act；记录方的差异全在钩子上：换牌在 Execute 里拦截（先抄答前手牌，不计步），
+/// 每步落笔在 RecordStep。记录里只有日志能看到的信息：卡牌 ID、区、位置，没有引擎实体号。
 /// 一局必须用不洗牌的 GameSpec（Shuffled = false）：写记录和回放是两个游戏，随机数要同流才有同样的
 /// 洗回牌库、随机发现，开局不洗牌两边都不发随机数，第一条岔路就不存在。
 /// </summary>
@@ -32,7 +33,8 @@ public static class RecordedGame
     public static StepInfo RecordStep(Game game, PlayerTask task)
     {
         var recorder = new Recorder(game, null, false);
-        recorder.RecordStep(task, Runner.Legal(game));
+        StepOutcome outcome = recorder.RecordStep(task, Runner.Legal(game), 0, Runner.Describe(0, task, game));
+        if (outcome.Stalled != null) throw new InvalidOperationException(outcome.Stalled);
         return recorder.Record.Steps[0];
     }
 
@@ -75,60 +77,21 @@ public static class RecordedGame
             };
         }
 
-        internal GameResult Run(IPolicy policy1, IPolicy policy2)
+        // 走局循环在 GameWalk（和 Runner.Play 共用一份）：守护、分发、白板、空转守卫、崩溃现场、GameResult
+        // 组装都是同一条。记录方的差异全在钩子上：换牌在 Execute 拦截，收局前由 Finish 落终局痕迹。
+        internal GameResult Run(IPolicy policy1, IPolicy policy2) =>
+            new GameWalk(_game, policy1, policy2, Execute, null, null, Finish, _check, Runner.MaxActions).Run();
+
+        // 落一个决定。换牌不进记录（记的是 keep 和换上来的抽牌，见 AnswerMulligan）：先抄答前手牌、答掉，
+        // 不计步；其余照 RecordStep 记着执行，引擎拒绝和实走同一条停摆（这一步不会追加进记录）。
+        private StepOutcome Execute(Game game, PlayerTask task, IReadOnlyList<PlayerTask> legal, int step, string done)
         {
-            int step = 0, turnStart = 0, turn = _game.Turn;
-            string stalled = null;
-            var blanks = new SortedSet<string>(StringComparer.Ordinal);
-            int blankPlays = 0;
-            try
+            if (task is ChooseTask keep && task.Controller.Choice?.ChoiceType == ChoiceType.MULLIGAN)
             {
-                while (_game.State != State.COMPLETE)
-                {
-                    if (_game.Turn > Runner.MaxTurns) { stalled = $"turn {_game.Turn} exceeds {Runner.MaxTurns}"; break; }
-                    if (step >= Runner.MaxActions) { stalled = $"more than {Runner.MaxActions} actions"; break; }
-                    if (_game.Turn != turn) { turn = _game.Turn; turnStart = step; }
-                    else if (step - turnStart > Runner.MaxActionsPerTurn) { stalled = $"turn {_game.Turn} took more than {Runner.MaxActionsPerTurn} actions"; break; }
-
-                    var legal = Runner.Legal(_game);
-                    if (legal.Count == 0) { stalled = $"no legal action at step {step}, turn {_game.Turn}"; break; }
-                    Controller actor = legal[0].Controller;
-                    PlayerTask task = (actor == _game.Player1 ? policy1 : policy2).Choose(_game, actor, legal);
-                    if (task == null || !legal.Contains(task)) { stalled = $"the policy named an action that is not legal at step {step}"; break; }
-
-                    if (task is ChooseTask keep && actor.Choice?.ChoiceType == ChoiceType.MULLIGAN)
-                    {
-                        AnswerMulligan(keep);
-                        continue;
-                    }
-                    if (_check)
-                    {
-                        var problems = Invariants.Check(_game);
-                        if (problems.Count != 0) throw new InvalidOperationException($"before step {step + 1}: {string.Join("; ", problems)}");
-                    }
-                    step++;
-                    RecordStep(task, legal);
-                    // 白板记一笔，run 汇总点名（和 Runner.Play 同一条判定）。
-                    string blank = Runner.BlankId(task);
-                    if (blank != null) { blanks.Add(blank); blankPlays++; }
-                }
+                AnswerMulligan(keep);
+                return StepOutcome.NotAStep;
             }
-            catch (Exception error)
-            {
-                Finish(stalled);
-                return new GameResult { Turns = _game.Turn, Actions = step, BlankCards = blanks, BlankPlays = blankPlays,
-                    Error = $"{error.GetType().Name}: {error.Message}" };
-            }
-            Finish(stalled);
-            bool finished = _game.State == State.COMPLETE;
-            return new GameResult {
-                Finished = finished, Turns = _game.Turn, Actions = step,
-                BlankCards = blanks, BlankPlays = blankPlays,
-                Winner = _game.Player1.PlayState == PlayState.WON ? 1 : _game.Player2.PlayState == PlayState.WON ? 2 : 0,
-                Tied = finished && _game.Player1.PlayState == PlayState.TIED,
-                Hero1Health = _game.Player1.Hero.Health, Hero2Health = _game.Player2.Hero.Health,
-                Error = stalled
-            };
+            return RecordStep(task, legal, step, done);
         }
 
         private void Finish(string stalled)
@@ -182,8 +145,8 @@ public static class RecordedGame
         }
 
         // 一个决定 = 记录里的一个步骤。state/legal 记执行之前，draws 和 deck_bottom 靠执行前后
-        // 的手牌、牌库差算出来。
-        internal void RecordStep(PlayerTask task, IReadOnlyList<PlayerTask> legal)
+        // 的手牌、牌库差算出来。引擎拒绝返回停摆（GameWalk 收局），这一步不进记录。
+        internal StepOutcome RecordStep(PlayerTask task, IReadOnlyList<PlayerTask> legal, int index, string done)
         {
             var handsBefore = HandEntities();
             var decksBefore = DeckEntities();
@@ -199,9 +162,8 @@ public static class RecordedGame
             int frackingPickEntity = task is ChooseTask && PendingChoiceSourceId() == FrackingCardId
                 ? ((ChooseTask)task).Choices[0]
                 : -1;
-            // 这一步挂着的压裂选项（实体号）：没选中的会被销毁。其中「抽到即召唤」的牌（下面 boardDraws 那一段）
-            // 离开的是牌库底那一段，要标 bottom，重演方才不会去牌库顶找它（2026-12-14，league-replay 种子 102：
-            // 候选是 [液力压裂, 小鬼]，重演方报 p2 的牌库里没有填充卡可换成小鬼）。
+            // 这一步挂着的压裂选项（实体号）：没选中的会被销毁。其中「抽到即召唤」的牌（下面 boardDraws 那段）
+            // 离开的是牌库底那一段，要标 bottom，重演方才不会去牌库顶找它。
             HashSet<int> frackingOfferEntities = frackingPickEntity != -1 ? PendingChoiceEntities() : null;
             // 一般选择里选中的那个实体：它要是这一步里从牌库进的手牌，就是从牌库中间挑走的（诅咒阁楼、
             // 时光之潮这类从牌库里发现），照 RECORD FORMAT 标 "deck"。这类选择的选项是替身（真身在牌库里），
@@ -247,12 +209,7 @@ public static class RecordedGame
             };
 
             bool accepted = Runner.Act(_game, task);
-            if (!accepted) throw new InvalidOperationException($"the engine rejected the chosen action: {task.PlayerTaskType}");
-            if (_check)
-            {
-                var problems = Invariants.Check(_game);
-                if (problems.Count != 0) throw new InvalidOperationException($"after step {Record.Steps.Count + 1}: {string.Join("; ", problems)}");
-            }
+            if (!accepted) return StepOutcome.Rejected(GameWalk.RejectedAt(_game, index, done));
 
             if (frackingOffers != null && PendingChoiceSourceId() == FrackingCardId)
                 step.DeckBottom = new Dictionary<string, List<string>> { [step.Actor.ToString()] = frackingOffers };
@@ -305,13 +262,13 @@ public static class RecordedGame
                     for (int i = fromBottom; i > 0; i--) boardDraws.Add(new DrawEntry(player, pair.Key, DrawEntry.Bottom));
                     if (recorded > 0) boardRecorded.Add(pair.Key);
                 }
-                // 牌库差分补录（2026-12-16，league-replay 种子 104）：「抽到即施放」的牌（堕落之血 TRL_541t）当步
-                // 进手又当步施放（TopdeckTask：受 3 点伤害、补抽一张、洗两张副本），手牌的净差看不见它——引擎
-                // 记录的重演在第一次抽到它时 diverge。离开的实体里：进手牌的（deckSourced）、压裂销毁的
-                // （frackingOfferEntities）、按卡牌 ID 记过抽到即召唤的（boardRecorded）都跳过；带「抽到即施放」
-                // 的记成普通抽牌——它们占更早的抽牌深度（堕落之血的补抽链：抽到 CB、CB 的补抽又抽到下一张、
-                // 最后才轮到进手的那张），插在进手牌的抽牌之前；重演方摆上牌库顶后，引擎抽到时同样走 topdeck
-                // 链。其余记 deck_out（重演方 TryDeckOuts 现成的补种路径）。
+                // 牌库差分补录：「抽到即施放」的牌（堕落之血 TRL_541t）当步进手又当步施放（TopdeckTask：受 3 点
+                // 伤害、补抽一张、洗两张副本），手牌的净差看不见它——引擎记录的重演在第一次抽到它时 diverge。
+                // 离开的实体里：进手牌的（deckSourced）、压裂销毁的（frackingOfferEntities）、按卡牌 ID 记过
+                // 抽到即召唤的（boardRecorded）都跳过；带「抽到即施放」的记成普通抽牌——它们占更早的抽牌深度
+                // （堕落之血的补抽链：抽到 CB、CB 的补抽又抽到下一张、最后才轮到进手的那张），插在进手牌的
+                // 抽牌之前；重演方摆上牌库顶后，引擎抽到时同样走 topdeck 链。其余记 deck_out（重演方
+                // TryDeckOuts 现成的补种路径）。
                 var deckIdsAfter = new HashSet<int>(deckAfter.Select(card => card.Id));
                 var transients = new List<DrawEntry>();
                 var outs = new List<string>();
@@ -336,9 +293,10 @@ public static class RecordedGame
                     step.DeckOut[player.ToString()] = outs;
                 }
                 // 洗进牌库底的牌（哈卡的堕落之血、严重判决的衍生物）不记：重演执行同一个动作，效果自己把它们
-                // 加回来，摆段反而会抢在动作之前把牌库里根本还没有的位次摆出来（2026-12-16，seed 101 越界）。
+                // 加回来，摆段反而会抢在动作之前把牌库里根本还没有的位次摆出来。
             }
             Record.Steps.Add(step);
+            return StepOutcome.Step;
         }
 
         // 现在挂着的 GENERAL 选择的来源卡牌 ID；没有挂着的选择时是 null。
