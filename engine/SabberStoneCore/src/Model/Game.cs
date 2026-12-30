@@ -1438,6 +1438,7 @@ namespace SabberStoneCore.Model
 
 			// Cost applications have one expiry owner; never enter the generic inverse list.
             Actions.CostRules.ExpireTurn(this, Turn);
+            Actions.CombatRules.ExpireTurnMinionDamage(this);
 
 			// Removing one-turn-effects
 			if (OneTurnEffectEnchantments.Count > 0)
