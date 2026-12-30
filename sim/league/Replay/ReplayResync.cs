@@ -64,7 +64,7 @@ internal static class ReplayResync
                 hero.HeroPower[GameTag.EXHAUSTED] = want.Power.Used ? 1 : 0;
             }
             player[GameTag.TEMP_RESOURCES] = 0;
-            // 水晶可以超过 10（owner 2026-12-20 的裁决）：贴记录的法力时把上限也抬到不低于它，不然回合
+            // 水晶可以超过 10（owner 的裁决）：贴记录的法力时把上限也抬到不低于它，不然回合
             // 开始长水晶又把总水晶压回引擎的 10，下一步照旧对不上（AdoptHiddenMana 同一条路）。
             if (want.Mana > player[GameTag.MAXRESOURCES]) player[GameTag.MAXRESOURCES] = want.Mana;
             player[GameTag.RESOURCES] = want.Mana;
@@ -90,7 +90,7 @@ internal static class ReplayResync
         for (int i = 0; i < names.Count; i++)
         {
             IPlayable pick = null;
-            // 记录点名的牌（哪一方都一样：对手被亮过的手牌日志里也有名字）就种那张——owner 2026-12-18 的
+            // 记录点名的牌（哪一方都一样：对手被亮过的手牌日志里也有名字）就种那张——owner 的
             // 规矩：后续出现过的卡就是那一张。named 只在名字解析不出来时决定要不要记 MissingCards。
             if (names[i] != null)
                 pick = pool.Where(card => !used.Contains(card.Id) && Fits(card, names[i]))
@@ -127,7 +127,7 @@ internal static class ReplayResync
         foreach (var card in target)
             if (card.Zone != null) player.HandZone.Remove(card);
         // 每摘一张牌都可能触发引擎的延迟动作（任务奖励、补抽队列 DeliverPendingRewards/DeliverBacklog）往手里
-        // 补牌；清完一轮再看，直到手里真的空了（2026-12-20 的 19_15_50_05-20：清完仍被补进的牌占满，加第 11 张
+        // 补牌；清完一轮再看，直到手里真的空了（ 19_15_50_05-20：清完仍被补进的牌占满，加第 11 张
         // 抛 ZoneException）。补进来的牌收进搁置区，按记录的 target 重排。
         for (int pass = 0; pass < 32 && player.HandZone.Count != 0; pass++)
             foreach (var card in player.HandZone.ToArray())
@@ -144,7 +144,7 @@ internal static class ReplayResync
         }
         // 重排手牌是恢复布局，不是真的让这些牌「进手」：压住手牌入场触发和 ZONE 事件（棋盘上的请柬信使
         // REV_377 会在外职业牌进手时复制一张，重排时把每张新放进去的牌再复制一次，手牌瞬间撑满——
-        // 2026-12-20 的 19_15_50_05-20）。光环和费用照常生效。
+        // （19_15_50_05-20）。光环和费用照常生效。
         player.HandZone.SuppressAddTriggers = true;
         try
         {
@@ -236,11 +236,11 @@ internal static class ReplayResync
         planted.IsExhausted = false;
     }
 
-    // 战场次序采纳（古神激活的落位差，owner 2026-12-18 裁决 #2「召唤落位以记录为准」的落位版）：
+    // 战场次序采纳（古神激活的落位差，owner 裁决 #2「召唤落位以记录为准」的落位版）：
     // 恩佐斯（BE_017）激活之后，引擎的棋盘和记录下一状态是同一批实体、只是次序不同时，把棋盘重排成
     // 记录的次序。形状来自 Army of N'Zoth（BE_017t5）：引擎的军团分支把死了的亡语随从召在场尾
-    // （NzothDreamsEnd 的 ctx.Summon 走 DEFAULT 落点），零售落在恩佐斯身旁——patch 37.2（2026-12-01
-    // 上线）修过「Army of N'Zoth 的随从召唤在错误的位置」，12 月 8-20 日的记录都在修复后的客户端上，
+    // （NzothDreamsEnd 的 ctx.Summon 走 DEFAULT 落点），零售落在恩佐斯身旁——patch 37.2 修过「Army of N'Zoth 的随从召唤在错误的位置」，
+    // 这批记录都在修复后的客户端上，
     // 落位以记录为准（证据：game-2026_12_18_20_40_04-04 第 42 步：引擎 [SW_075, GVG_076, WON_103,
     // UNG_830] 对记录 [UNG_830, SW_075, GVG_076, WON_103]；game-2026_12_11_22_11_40-03 第 37 步同形）。
     // 随从挪位走 BoardZone.Swap：只换物理格，不写召唤失调、不写 BoardEntryTurn/OrderOfPlay、不记召唤

@@ -39,7 +39,7 @@ public sealed class CThunPriestLinePolicy : IJudging
     public const int PhaseMulligan = 1, PhaseOrdinary = 2, PhaseDig = 3, PhaseDefend = 4, PhaseCombo = 5,
         PhaseLoop = 6, PhaseFinish = 7;
 
-    private const string Cthun = "BE_013", Wrath = "BE_013t1", Domain = "BE_013t2", Glare = "BE_013t6", Servants = "BE_013t4";
+    private const string Cthun = "BE_013", Wrath = "BE_013t1", Domain = "BE_013t2", Glare = "BE_013t3", Servants = "BE_013t4";
     private const string Barnes = "KAR_114", Essence = "ICC_235", Servitude = "ICC_213", Rest = "VAC_457", Pendant = "DEEP_026";
     private const string Sphere = "SCH_259", NewFate = "SCH_259t", Illuminate = "TSC_210", Visions = "UNG_029";
     private const string Thrive = "LEG_CS3_028", Palm = "DMF_187", Luminance = "SCH_302", Love = "ETC_335", Sunbloom = "TLC_816";

@@ -28,10 +28,18 @@ public sealed class ReplayRecord
     /// <summary>两副牌的牌表（按发牌顺序的卡牌 ID 和构筑类卡的边栏选件）；只有引擎自己写的记录带。
     /// 重演方照单建牌：同种子同顺序，重演是确定性的，不需要占位卡和补种。日志写的记录结构上没有牌表，没有这一项。</summary>
     [JsonPropertyName("decks")] public Dictionary<string, DeckInfo> Decks { get; set; }
+    /// <summary>两副牌的已知组成（卡牌 ID，可重复，硬币不在内；转换器按「从牌库离开过的实体」回填，同一张
+    /// 实体洗回再离开只记一份）。只有日志写的记录带；加载方这一版不读它（开局照旧开局手牌加占位卡），
+    /// 字段留着是惰性增量，未知字段对加载方本就无害。</summary>
+    [JsonPropertyName("deck_lists")] public Dictionary<string, List<string>> DeckLists { get; set; }
 
     /// <summary>这一方的牌表；记录没带就是 null（重演方按开局手牌加占位卡重建）。</summary>
     public DeckInfo DeckOf(int player) =>
         Decks != null && Decks.TryGetValue(player.ToString(), out var info) ? info : null;
+
+    /// <summary>这一方的已知牌库组成；记录没带就是 null（重演方从记录自身内容回填）。</summary>
+    public List<string> DeckListOf(int player) =>
+        DeckLists != null && DeckLists.TryGetValue(player.ToString(), out var ids) ? ids : null;
 
     /// <summary>按玩家号（1、2）取 mulligan 记录；没有这一方就是 null（等于全留）。</summary>
     public MulliganInfo MulliganOf(int player) =>

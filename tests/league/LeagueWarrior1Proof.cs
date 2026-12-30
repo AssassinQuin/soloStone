@@ -528,7 +528,8 @@ internal static class LeagueWarrior1Proof
 
     // ------------------------------------------------------------------ 冰血要塞
 
-    // 冰血要塞（AV_660）：自己的回合结束时对所有随从造成 1 点，持续 3 回合。
+    // 冰血要塞（AV_660）：目标（Objective）形态——施放进自己奥秘区，自己的回合结束时对所有随从
+    // 造成 1 点，共 3 次，第三次扫完离场进墓地。
     private static void IcebloodGarrison()
     {
         var game = NewGame(hand1: new[] { "AV_660" });
@@ -540,8 +541,10 @@ internal static class LeagueWarrior1Proof
         Play(game, player, "AV_660");
         Check(player.UsedMana == 2, $"Iceblood Garrison costs 2: {player.UsedMana} used");
         Check(ogre.Health == 7 && grunt.Health == 2 && theirs.Health == 7, "casting it deals no damage by itself");
-        int timers = Enchantments(player, "AV_660");
-        Check(timers == 1, $"casting it attaches one 3-turn timer to its controller: {timers}");
+        // 目标住在奥秘区的光环架列表（SecretZoneEnumerator 全量枚举到它）；但 Zone.Any 是实例方法、只扫普通
+        // 奥秘数组，SecretZone.Auras 属性又只过滤 IsAura——目标两者都不可见，读点走显式 LINQ 全量枚举。
+        Check(Enumerable.Any(player.SecretZone, s => s.Card.Id == "AV_660"),
+            "casting it installs the objective in the secret zone (the record's form)");
 
         Pass(game, player);                                         // 回合 1 结束：第一次
         Check(ogre.Health == 6 && grunt.Health == 1 && theirs.Health == 6,
@@ -555,7 +558,8 @@ internal static class LeagueWarrior1Proof
         Check(ogre.Health == 5 && theirs.Health == 5, "the enemy's end of turn still deals nothing");
         Pass(game, player);                                         // 回合 5 结束：第三次
         Check(ogre.Health == 4 && theirs.Health == 4, $"the third end of turn deals 1 a third time: {ogre.Health}, {theirs.Health}");
-        Check(Enchantments(player, "AV_660") == 0, "the timer is gone after three end of turn");
+        Check(!Enumerable.Any(player.SecretZone, s => s.Card.Id == "AV_660") && player.GraveyardZone.Any(s => s.Card.Id == "AV_660"),
+            "after three end of turns the objective leaves the secret zone to the graveyard");
         Pass(game, game.Player2);
         Pass(game, player);                                         // 回合 7 结束：已过期
         Check(ogre.Health == 4 && theirs.Health == 4, "after three turns nothing more is dealt");

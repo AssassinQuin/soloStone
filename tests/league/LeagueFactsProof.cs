@@ -91,7 +91,12 @@ internal static class LeagueFactsProof
         // 的行只由旧 meta 的 card_ids 供给，牌表与重演库都迁到 CS3_002 后行随生成器退出（939→938）。
         // 939 是 938（ 晨，11 张重演缺卡进 tokens.txt 那一轮）加 CS3_002 行的中间态。
         // 烈焰猛兽、水晶海湾和克罗米的五张牌共增加七行。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 985, "985 league cards in the file");
+        // 1008：重演对账的 22 张缺卡进 wild.json（真局打到了它们）：超脱 AV_315、银叶草药膏 BAR_318、泽瑞拉
+        // BAR_735、复苏 BT_252、玛维·影歌 BT_737、流放者奥图里斯 BT_937、“赤烟”腾武 DMF_071、马戏团融合怪
+        // DMF_532、领舞 ETC_328、夜影花茶 VAC_404+t1/t2、迪菲亚炸鱼手 DED_007、吸盘钩手 DED_511、
+        // 义肢假手 DEEP_015+它的附魔 DEEP_015e、血帆征兵员 VAC_430、恐惧的逃亡者 VAC_447、袋底藏沙 WW_403、
+        // 远古图腾 TTN_710、货物保镖 SW_030、可疑的海盗 REV_006、粉笔美术家 TOY_388，所以是 1008。
+        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 1008, "1008 league cards in the file");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、

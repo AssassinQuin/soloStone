@@ -36,6 +36,12 @@ RECORD FORMAT (solostone-replay/1), 每局一个 JSON 对象:
                                               两副牌的牌表(按发牌顺序)和构筑类卡的边栏选件。只有引擎自己写的记录带
                                               (sim/league 的 RecordedGame), 重演方照单建牌, 同种子同顺序, 重演是
                                               确定性的; 日志写的记录没有这一项(牌库的内容客户端看不见)
+  deck_lists{"1": [卡牌 ID, ...], ...}         两副牌里重演方回填得出的已知组成(可重复, 硬币不在内): 从牌库离开过的
+                                              实体各记一份(开局发到的、换牌补抽、每一步的抽牌和被施放的、被销毁的、
+                                              被召唤的), 按离开的先后排; 同一张实体洗回牌库再离开只记一份。日志写的
+                                              记录带这一项; 引擎自己写的记录没有(它的 decks 就是完整牌表)。加载方
+                                              按记录第一步之前的牌库张数收口(超出的部分和传说卡的第二份是洗回的
+                                              重复记账); 没有这一项的老记录从离开事件自己推, 推完同样收口。
 每一步(step):
   actor, kind                                 谁做的(玩家编号)、哪一类: option(本地玩家发了一个选项: 打出、攻击、
                                               用英雄技能、交易……)、choice(回答了一次一般选择)、end_turn(结束回合,
@@ -126,6 +132,12 @@ def new_mulligan() -> dict:
     return {"opening": [], "keep": [], "draws": []}
 
 
+def _is_coin(card_id: str) -> bool:
+    """硬币不是牌库里的牌: GAME_005, 或者尾巴是 COIN 加数字(别的活动币)。认法和重演方的引擎一致。"""
+    return card_id == "GAME_005" or card_id.rsplit("_", 1)[-1].startswith("COIN") \
+        and card_id.rsplit("_", 1)[-1][4:].isdigit()
+
+
 class _Card:
     """日志里的一个实体: 卡牌 ID(没揭晓就是 None)和到此刻为止的标签。"""
 
@@ -156,6 +168,7 @@ class _Game:
         self.first_player = None
         self.local_player = None
         self.mulligans: dict[int, dict] = {}           # 玩家编号 → 开局发到的、留下的、补抽的(实体号)
+        self.deck_reveals: dict[int, int] = {}         # 实体号 → 控制者: 从牌库离开过一次的实体(按先后)
         self.steps: list[dict] = []
         self.step: dict | None = None
         self.options: Options | None = None            # 最近的一份选项(只有本地玩家的会打印)
@@ -181,15 +194,19 @@ class _Game:
         return self.numbers.get(ref)
 
     def set_tag(self, key: int, tag, value):
-        """记一个标签。牌从牌库进手牌的同时记一笔, 供引擎照着摆牌库顶。"""
+        """记一个标签。牌从牌库进手牌的同时记一笔, 供引擎照着摆牌库顶; 从牌库离开的实体登记一次(按先后),
+        牌库的已知组成按实体记, 不按离开事件记——同一张实体洗回牌库再离开不加第二份。"""
         card = self.card(key)
         was_in_deck = tag == GameTag.ZONE and card.tags.get(GameTag.ZONE) == Zone.DECK
         card.tags[tag] = value
         if tag == GameTag.ZONE and was_in_deck:
+            number = self.controller(key)
+            if number is not None:
+                self.deck_reveals.setdefault(key, number)
             if value == Zone.HAND:
                 self.note_draw(key)
-            elif value != Zone.DECK and self.step is not None and self.controller(key) is not None:
-                self.step["deck_out"].setdefault(self.controller(key), []).append(key)
+            elif value != Zone.DECK and self.step is not None and number is not None:
+                self.step["deck_out"].setdefault(number, []).append(key)
         number = self.numbers.get(key)
         if number is None:
             return
@@ -429,10 +446,13 @@ class _Game:
                 self.note_nested_power(packet)
 
     def note_opening_hand(self, packet: Choices):
-        """换牌时提供出来的清单就是开局发到的牌(按手牌位置)。"""
+        """换牌时提供出来的清单就是开局发到的牌(按手牌位置); 这些实体也登记进牌库的已知组成
+        (发牌的区域步万一没走 deck→hand 那条路, 开局的牌也不漏)。"""
         number = self.player_number(packet.entity)
         if packet.type == ChoiceType.MULLIGAN and number is not None:
             self.mulligans.setdefault(number, new_mulligan())["opening"] = list(packet.choices)
+            for key in packet.choices:
+                self.deck_reveals.setdefault(key, number)
 
     def find_local_player(self, packet: Options):
         """选项里区域是手牌的实体只属于本地玩家。"""
@@ -460,7 +480,7 @@ class _Game:
         source = entity_id(option.entity) if option is not None else None
         # 分支（古神激活那类）：POWER 选项的子选项里选中的那一个，实体就是分支技能牌（如 BE_017t5 军团）。
         # 日志把它写得明明白白（DebugPrintOptions 的 subOption + SendOption 的 selectedSubOption），
-        # 重演方不用再猜（2026-12-19 的第三批：多段激活的分支序列从此按记录作答）。
+        # 重演方不用再猜（第三批：多段激活的分支序列从此按记录作答）。
         branch = None
         if option is not None and 0 <= packet.suboption < len(option.options):
             branch_key = entity_id(option.options[packet.suboption].entity)
@@ -521,7 +541,7 @@ class _Game:
         if len(self.player_entities) != 2:
             return "not_two_players"
         if sorted(self.player_entities) != [1, 2]:
-            # 大厅里坐过别人的对局(2026-12-12 的一局日志: 本地是 1 号, 对手是 3 号, 没有模式, 一局里 12 个 GAME_RESET)。
+            # 大厅里坐过别人的对局(大厅里见过的一局日志: 本地是 1 号, 对手是 3 号, 没有模式, 一局里 12 个 GAME_RESET)。
             # 记录里的玩家编号就是日志里的, 引擎的重放器只认 1、2 号。
             return "player_numbers_not_1_and_2"
         offered = sum(1 for entry in self.mulligans.values() if entry["opening"])
@@ -545,7 +565,7 @@ class _Game:
             if step["kind"] == "choice" and picked is not None and picked not in marks:
                 marks[picked] = "deck"      # 从牌库里挑的(不在顶上也不在底下): 挑中哪张见 pick
             step["draws"] = [[who, card_of(key)] + ([marks[key]] if key in marks else []) for who, key in step["draws"]]
-            # 这一步里自己从牌库离开的牌(被施放的、被销毁的——TLC_438 从牌库里施放法术、2026-12-14): 卡牌 ID 按
+            # 这一步里自己从牌库离开的牌(被施放的、被销毁的——TLC_438 从牌库里施放法术的记录): 卡牌 ID 按
             # 玩家给出去, 重演方把它们补种回牌库再重做这一步。
             outs = step.pop("deck_out", None) or {}
             step["deck_out"] = {str(player): [card_of(key) for key in keys] for player, keys in outs.items()} or None
@@ -556,6 +576,7 @@ class _Game:
             mulligan[str(number)] = {"opening": [card_of(key) for key in entry["opening"]],
                                      "keep": [card_of(key) for key in entry["keep"]],
                                      "draws": [[who, card_of(key)] for who, key in entry["draws"]]}
+        deck_lists = {number: self.deck_list(number) for number in self.player_entities}
         players = {}
         for number, entity in self.player_entities.items():
             power = next((key for key, card in self.cards.items()
@@ -569,12 +590,27 @@ class _Game:
                 "first_player": self.first_player, "local_player": self.local_player, "players": players,
                 "mulligan": mulligan, "steps": self.steps, "final": self.state(),
                 "result": {"winner": won[0] if len(won) == 1 else 0},
-                "skipped_lines": self.skipped, "block_types": dict(self.block_types)}
+                "skipped_lines": self.skipped, "block_types": dict(self.block_types),
+                "deck_lists": {str(number): ids for number, ids in sorted(deck_lists.items())}}
+
+    def deck_list(self, number):
+        """这一方的牌库里重演方回填得出的已知组成: 从牌库离开过一次的实体各记一份(按离开先后), 可重复
+        (两份真牌是两个实体); 硬币不是牌库里的, 不算——认法和重演方 ReplayCapture.IsCoin 一致。同一张
+        实体洗回牌库再离开(恩佐斯死了洗回、再抽起、再死那族)不加第二份, 所以可重复的清单仍是真牌库组成
+        的下界; 没揭晓的实体还是不知道, 不进清单, 重演方拿填充卡补足。"""
+        known = []
+        for key, controller in self.deck_reveals.items():
+            if controller != number:
+                continue
+            card_id = self.cards[key].card_id if key in self.cards else None
+            if card_id and not _is_coin(card_id):
+                known.append(card_id)
+        return known
 
 
 class PlayerNames:
     """读一局日志时顺带记下每个玩家叫过什么(名字 → 玩家编号), 给裁剪日志换代号用(replay_store.py)。
-    日志里同一个玩家可能不止一个名字: DebugPrintGame 报的名字和别的行里用的昵称不一样(2026-12-11 的一局里一个玩家
+    日志里同一个玩家可能不止一个名字: DebugPrintGame 报的名字和别的行里用的昵称不一样(见过的一局里一个玩家
     一个 20 个字符、不带 #, 另一个 11 个字符、带 #)。只认 DebugPrintGame 那一个的话, 别的写法里的名字换不掉, 换过
     代号的日志里同一个玩家就成了两个人(那一局对手的留牌因此记不上)。所以不自己认名字: hslog 把它们归到了同一个
     玩家上, 只在它按名字建玩家、找玩家的那个入口上(create_or_update_player, 名字的查找就在它里面)各记一笔——

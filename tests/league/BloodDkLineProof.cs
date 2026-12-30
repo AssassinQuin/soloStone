@@ -391,7 +391,7 @@ internal static class BloodDkLineProof
         Check(me.Hero.Weapon == null, "the staff ran out of durability");
         Check(game.Player2.BoardZone.Count == 0, "the enemy board died to the staff's deathrattle");
 
-        // 麦芽岩浆：对面 4 个 wisp 的全脸扫，下一杯洗进牌库。
+        // 麦芽岩浆：对面 4 个 wisp 的全脸扫，下一杯进手牌。
         LeagueCardsProof.SetHand(game, me, Magma);
         MechanicProof.Mana(me, 2);
         for (int i = 0; i < 4; i++) LeagueCardsProof.Summon(game.Player2, Wisp);
@@ -400,7 +400,7 @@ internal static class BloodDkLineProof
             "with four enemies the Malted Magma sweeps them all (got " + magma.Source?.Card.Id + ", phase " + magmaPhase + ")");
         Check(Runner.Act(game, magma), "the Magma resolves");
         Check(game.Player2.BoardZone.Count == 0, "the wisps died to the first cup");
-        Check(me.DeckZone.Any(card => card.Card.Id == "VAC_323t"), "the next cup shuffled itself into the deck");
+        Check(me.HandZone.Any(card => card.Card.Id == "VAC_323t"), "the next cup went into the hand");
 
         // 吞噬：对面 ≥2 的随机两个各 3 点（wisp 一击死）。
         LeagueCardsProof.SetHand(game, me, Devour);

@@ -65,8 +65,8 @@ internal static class LeagueShamanProof
         WishUponAStar();
         EyeOfTheStorm();
         Smoke();
-        Console.WriteLine("PASS league shaman: Malted Magma deals 1 to all enemies and shuffles the next drink"
-            + " into the deck until the last drink is gone; Thrall's Gift discovers Lightning Storm, Hex or Bloodlust;"
+        Console.WriteLine("PASS league shaman: Malted Magma deals 1 to all enemies and puts the next drink"
+            + " into the hand until the last drink is gone; Thrall's Gift discovers Lightning Storm, Hex or Bloodlust;"
             + " Cold Storage and Windchill freeze their minion (Cold Storage copying it into hand, Windchill drawing);"
             + " Baking Soda Volcano splits 10 damage over all minions (a minion that dies mid-split stops absorbing)"
             + " and heals for what was dealt with Overload (1);"
@@ -129,7 +129,7 @@ internal static class LeagueShamanProof
 
     // ---- 每张卡 ----
 
-    // 麦芽岩浆（VAC_323/t/t2）：对所有敌人 1 点伤害；打完把下一杯洗进牌库，最后一杯不再洗。
+    // 麦芽岩浆（VAC_323/t/t2）：对所有敌人 1 点伤害；打完把下一杯放进手牌，最后一杯不再补。
     private static void MaltedMagma()
     {
         var game = NewGame();
@@ -141,17 +141,15 @@ internal static class LeagueShamanProof
         Play(player, "VAC_323");
         Check(enemy.Damage == 1 && opponent.Hero.Health == opponent.Hero.BaseHealth - 1,
             "Malted Magma dealt 1 to every enemy (minion and hero)");
-        Check(CountIn(player, "VAC_323t", deck: true) == 1, "the deck now holds the 2-Drinks version");
+        Check(CountIn(player, "VAC_323t") == 1, "the hand now holds the 2-Drinks version");
 
-        Generic.Draw(player, player.DeckZone.First(c => c.Card.Id == "VAC_323t"));
         Play(player, "VAC_323t");
-        Check(CountIn(player, "VAC_323t2", deck: true) == 1, "the 2-Drinks version shuffles the Last Drink into the deck");
-        Generic.Draw(player, player.DeckZone.First(c => c.Card.Id == "VAC_323t2"));
+        Check(CountIn(player, "VAC_323t2") == 1, "the 2-Drinks version puts the Last Drink into the hand");
         Play(player, "VAC_323t2");
         Check(enemy.Zone.Type == Zone.GRAVEYARD && opponent.Hero.Health == opponent.Hero.BaseHealth - 3,
             "the third drink dealt its damage too (the minion died from the three 1-damage hits)");
-        Check(CountIn(player, "VAC_323t2", deck: true) == 0 && CountIn(player, "VAC_323t", deck: true) == 0,
-            "the Last Drink leaves nothing in the deck");
+        Check(CountIn(player, "VAC_323t2") == 0 && CountIn(player, "VAC_323t") == 0,
+            "the Last Drink leaves nothing in the hand");
     }
 
     // 萨尔的礼物（GIFT_06 / CORE_GIFT_06）：发现闪电风暴、妖术或嗜血（临时近似成正牌，见类说明）。
@@ -457,7 +455,7 @@ internal static class LeagueShamanProof
             "the location drew a Battlecry minion whose cost is 1 less");
     }
 
-    // 间歇热泉（TSC_637）：对一个随从 2 点伤害；探底。
+    // 间歇热泉（TSC_637）：对一个目标 2 点伤害（随从和英雄都行）；探底。
     private static void ScaldingGeyser()
     {
         var game = NewGame();
@@ -472,6 +470,12 @@ internal static class LeagueShamanProof
         Answer(player, offers[0].Id);
         Check(minion.Zone.Type == Zone.GRAVEYARD, "the minion died once the pending dredge choice was answered");
         Check(DeckTop(player).Card.Id == offers[0].Card.Id, "the chosen dredge card went back on top of the deck");
+
+        // 卡面只说「对一个目标」：打英雄也行（真局里直接打过英雄）。
+        var game2 = NewGame();
+        SetHand(game2, game2.Player1, "TSC_637");
+        Play(game2.Player1, "TSC_637", game2.Player2.Hero.Id);
+        Check(game2.Player2.Hero.Damage == 2, "Scalding Geyser can hit the enemy hero for 2");
     }
 
     // 步移山丘（WW_382）：突袭、吸血、超级风怒（卡表漏了，代码补上）、过载（2）；4/16。

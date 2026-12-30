@@ -122,7 +122,8 @@ internal static class CthunProof
         if (firstBait != null) MechanicProof.Damage(game, firstBait, 1);
         Check(enemy.BoardZone.Count == 0, "the enemy board is empty before the on-board assertions");
 
-        // 凝视 ×4（场上是 BE_013t6）：20 点打在敌随从身上，吸血照伤害量回 20——先把英雄打到 5，回满到 25。
+        // 凝视 ×4（场上分支是 BE_013t3，OldGodRules.Catalog 的场上目录行）：20 点打在敌随从身上，
+        // 吸血照伤害量回 20——先把英雄打到 5，回满到 25。
         LeagueCardsProof.Summon(enemy, MechanicProof.Wisp);
         int heroBefore = player.Hero.Health;
         MechanicProof.Damage(game, player.Hero, heroBefore - 5);
@@ -130,7 +131,13 @@ internal static class CthunProof
 
         Check(game.Process(new SabberStoneCore.Tasks.PlayerTasks.ActivateOldGodTask(player, cthun)),
             "the Old-God activation processes");
-        AnswerCthunChoice(game, player, "BE_013t6", "the quadrupled Glare");
+        // 场上目录的凝视分支是 t3（真局分支记录；t6 是同卡旧 dbf，只留在 Resolve 的兼容口）。
+        var onBoardOffers = game.GetPendingDecisions().SingleOrDefault(d => d.Kind != DecisionKind.Options)?.Options
+            .Select(o => game.IdEntityDic[o.EntityId].Card.Id).ToArray();
+        Check(onBoardOffers != null && onBoardOffers.Contains("BE_013t3") && !onBoardOffers.Contains("BE_013t6"),
+            "the on-board activation offers the Glare branch as BE_013t3: "
+            + string.Join(", ", onBoardOffers ?? Array.Empty<string>()));
+        AnswerCthunChoice(game, player, "BE_013t3", "the quadrupled Glare");
         AnswerFirstPending(game, player, "the quadrupled Glare target");
         Check(player.Hero.Health == 25, $"the quadrupled Glare dealt 20 (wiki article_notes) and its lifesteal healed 20: {player.Hero.Health}");
         PassTurn(game);

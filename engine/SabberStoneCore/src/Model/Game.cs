@@ -970,6 +970,10 @@ namespace SabberStoneCore.Model
 				card.NativeTags.Remove(StartOfGameRules.StartingHand);
 				player.SetasideZone.Remove(card);
 				Generic.AddHandPhase.Invoke(player, card);
+				// 配置型开局手牌不算「这回合进手」：快枪类判定读 EnteredHandTurn，开局发的牌必须留 0
+				// （AddHandPhase 的记入守卫只认 BEGIN_DRAW 一步，配置手牌从换牌阶段进手会误记成 Turn+1；
+				// 换牌换进来的照记，不在此列）。
+				card[Actions.KeywordRules.EnteredHandTurn] = 0;
 			}
 		}
 
@@ -1395,7 +1399,7 @@ namespace SabberStoneCore.Model
 
 			// "Damage taken this turn" is this turn for both heroes: both counters are cleared here, so every turn starts at zero.
 			// Clearing only the current player's left the damage a hero took on the opponent's turn inside "this turn" on its own
-			// next turn (2026-12-13). Pinned by a league card proof: damage taken on the opponent's turn is not restored.
+			// next turn; pinned by a league card proof (damage taken on the opponent's turn is not restored).
 			Player1.Hero.DamageTakenThisTurn = 0;
 			Player2.Hero.DamageTakenThisTurn = 0;
 

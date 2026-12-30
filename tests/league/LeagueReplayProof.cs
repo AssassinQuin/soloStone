@@ -34,6 +34,7 @@ internal static class LeagueReplayProof
         HandStandInIsReplaced();
         CountsFollowTheRecord();
         DeckSummonIsForced();
+        TitanEvidenceFollowsTheRecord();
         HeroPowerPatchKeepsUsed();
         clock.Stop();
         Console.WriteLine($"PASS league replay: engine games written as records replay action by action with every"
@@ -45,12 +46,13 @@ internal static class LeagueReplayProof
             + $" contradicts the first state follows the hand; a record pick outside the engine's offers answers a stand-in"
             + $" and adopts the pick; a hand card the record knows is planted over a stand-in; hand/deck counts follow the"
             + $" record while real differences stay loud; a deck summon the stand-in deck cannot feed is forced to the"
-            + $" record's candidate; a hero-power patch preserves the used flag ({clock.Elapsed.TotalSeconds:F1} s)");
+            + $" record's candidate; a titan ability's removal and copy-source evidence is read off the record's own"
+            + $" state pairs; a hero-power patch preserves the used flag ({clock.Elapsed.TotalSeconds:F1} s)");
     }
 
     // 压裂没选中的候选里有一张「抽到即召唤」的牌（严厉判决的小鬼 CAP_400t2t）：它在这一步被销毁，不进手牌。
     // 记录器按卡牌 ID 把牌库里少的这张记成抽牌；它离开的是牌库底那一段，要带 "bottom"：不带的话重演方会去牌库顶
-    // 找它，而底段的候选是占住的（2026-12-14，种子 102 的内战：候选 [液力压裂, 小鬼]，库里没有填充卡可换）。
+    // 找它，而底段的候选是占住的（种子 102 的内战：候选 [液力压裂, 小鬼]，库里没有填充卡可换）。
     private static void DestroyedOfferIsNotATopDraw()
     {
         const string Imp = "CAP_400t2t";
@@ -201,7 +203,7 @@ internal static class LeagueReplayProof
     // 接着比（--replay-continue）：对不上不停，一处记一行；之后照记录把引擎的可见状态整个校正过来，后面的每一步都从
     // 记录里的状态出发。一份只有一处毛病的记录就只该报那一行，其余步骤全是干净的。两处毛病：英雄血量从中间起在记录里
     // 差 1（上一步之后对不上）、一步出牌换成引擎没有的卡（做不了；随从和手牌照记录摆回来）。
-    // 没有留下来的两处（2026-12-13，已知缺口，记在追踪表第 2 节）：重摆之后武器没保住（一步结束回合做不了之后，后面
+    // 没有留下来的两处（已知缺口，记在追踪表第 2 节）：重摆之后武器没保住（一步结束回合做不了之后，后面
     // 几行都是 weapon 和 hero.atk）；手牌重摆之后费用附魔丢了（换成手里另一张牌之后，整只手的费用差同一个数）。
     private static void ContinueStaysClean(List<ReplayRecord> records)
     {
@@ -274,7 +276,7 @@ internal static class LeagueReplayProof
     // 第一个出牌的步骤（手牌里打出来、不带目标、后面一步不是答选择），从四分之一处找起，后面至少留三步。
     // 挑一步换成引擎没有的卡：四分之一之后第一张不带目标、后面不跟选择、也不抽牌的出牌。抽牌的那一步不挑：
     // 跳过它之后重演器补不回对手手里抽上来的那几张和它们的费用（接着比模式的已知局限，报告里有一条 note），
-    // 后面会连锁对不上（2026-12-14：贪心策略加了循环保护之后这一步轮到古尔丹之手 BT_300，抽 3 张，报了 33 行）。
+    // 后面会连锁对不上（贪心策略加了循环保护之后这一步轮到古尔丹之手 BT_300，抽 3 张，报了 33 行）。
     // 这一项验的是「跳过一步之后其余各步照记录的状态接着比」，抽牌那一步补不回来的事另外记在追踪表里。
     private static int FirstPlay(ReplayRecord record)
     {
@@ -310,7 +312,7 @@ internal static class LeagueReplayProof
         Check(report.FirstMismatchStep == from || report.FirstMismatchStep == from + 1,
             $"{what}: the line is at step {report.FirstMismatchStep + 1}, expected {from + 1} or {from + 2}: {lines}");
         // 走过的每一步要么干净、要么就是报的那一行、要么换随机数流重做过（重做的不算干净，ReplayReport.RedoneSteps）。
-        // 写死「步数减一都干净」的前提是录出来的这局没有要重做的步，牌路一变就不成立（2026-12-14：贪心策略加了循环保护
+        // 写死「步数减一都干净」的前提是录出来的这局没有要重做的步，牌路一变就不成立（贪心策略加了循环保护
         // 之后，种子 101 的局多了一步重做，105 步干净变成了 104）。
         Check(report.StepsCompared == broken.Steps.Count
                 && report.StepsClean == report.StepsCompared - report.Mismatches.Count - report.RedoneSteps,
@@ -320,14 +322,14 @@ internal static class LeagueReplayProof
     }
 
     // 日志生成的记录里没有牌表：牌库是填充卡，记录点名的牌照着摆。液力压裂（WW_092）的回答那一步，顶部清单里有
-    // 一张和牌库底的选项同名的牌（2026-12-11 的一局：选项 [WW_441, UNG_830, MIS_027]，炉底燃料抽上来的是另一张
+    // 一张和牌库底的选项同名的牌（一局：选项 [WW_441, UNG_830, MIS_027]，炉底燃料抽上来的是另一张
     // UNG_830）时不能挪那个选项：挪到顶上它就先被抽进手，轮到它时已经不在牌库，底段少销毁一张，牌库张数多 1。
     // 回答那一步先把底段占住（ReplayPlayer.ScriptDecks 调 ReserveBottom），顶部清单就另换一张填充卡。
     // 画/装饰变体的装载翻译（ReplayCapture.Cosmetic，Replay() 入口对整条记录调用）：真实对局里同卡的
     // 不同画版本以自己的 ID 出现（日志的牌表、手牌、打出都点名它们）。已注册的 ID 是它自己的身份，不折。
     private static void CosmeticVariantsFold()
     {
-        // 2026-12-19 起八个奇利亚斯画法框 TOY_330t5..t12 都进了 tokens.txt（真实对局里组装体的实体 id 就是
+        // 八个奇利亚斯画法框 TOY_330t5..t12 都进了 tokens.txt（真实对局里组装体的实体 id 就是
         // 画法框，重演器按记录的攻血/费用拟合模块对装行为）：已注册的画框是它自己的身份，不折；没进表的
         // TOY_330t26 照旧折到 t5。
         Check(ReplayCapture.Cosmetic("TOY_330t9") == "TOY_330t9" && ReplayCapture.Cosmetic("TOY_330t11") == "TOY_330t11",
@@ -388,7 +390,7 @@ internal static class LeagueReplayProof
         "WON_103", "WW_092", "WW_441"
     };
 
-    // —— 占位与照记录补的一组场景（2026-12-18 的六类失败）：手拼的小局记录，或引擎记录改成日志的样子 ——
+    // —— 占位与照记录补的一组场景（六类失败）：手拼的小局记录，或引擎记录改成日志的样子 ——
 
     // 手拼小局的记录骨架：术士内战，牌库 = 开局加占位卡。Session 不是 "solostone"：重演方按日志记录的那条
     // 路走（占位卡、照记录补隐藏信息）。开局照日志的样子记：两边的起手都点名（换牌桌面是公开的），留牌全留。
@@ -586,12 +588,11 @@ internal static class LeagueReplayProof
         record.Steps[4].State.P2.Hand = new List<string> { null, "CS2_121", null, null, null, null };
         ReplayReport report = SafeReplay(record, out string thrown);
         Check(thrown == null, $"the replayer threw on a hand card the record plants: {thrown}");
-        // 终局的逐字节对上依赖随机链的细节（霜狼步兵上场的位置随局面摆），钉行为：前四步干净、
-        // 终局之前没有别的对不上、种入的牌确实按记录被打了出去。
-        // 终局的棋盘次序（霜狼步兵摆哪一格）随局面细节摆，行为层面的钉法：五个步骤全部重演干净，
-        // 唯一的差异只在终局状态那一行里报出来。
-        Check(report.Stage == "final" && report.Details.All(d => d.Contains(".board[")),
-            $"a planted hand card does not replay through the steps (the only diffs are board rows): {report}: {string.Join("; ", report.Details.Take(4))}");
+        // 钉行为：五个步骤连终局一起全部重演干净，种入的牌确实按记录被打了出去。召唤落位以记录为准
+        // （落位采纳接管所有动作步：霜狼步兵摆哪一格照记录摆），所以旧口径「唯一差异只在终局棋盘行」
+        // 不再成立——现在整条重演完全对上。
+        Check(report.FullyMatched,
+            $"a planted hand card does not replay through the steps (the landing follows the record): {report}: {string.Join("; ", report.Details.Take(4))}");
         Check(report.Notes.Any(note => note.Contains("counts set to the record's")),
             $"the hand settle was not noted: {string.Join("; ", report.Notes.Take(4))}");
         // 反例：整只手都点名成引擎没有的淡水鳄、打的还是不在手里的作战傀儡：种不进选择，大声报在第 5 步。
@@ -676,12 +677,12 @@ internal static class LeagueReplayProof
             $"the forced summon was not noted: {string.Join("; ", report.Retries.Take(4))}");
         Console.WriteLine("  a deck summon the stand-in deck cannot feed is forced to the record's candidate");
 
-        // 食物大战的「主菜亡语从牌库召唤」链（2026-12-19）：真实对局（game-2026_12_16_19_43_12-26 等）
+        // 食物大战的「主菜亡语从牌库召唤」链：真实对局（game-2026_12_16_19_43_12-26 等）
         // 已在整库重演里逐步验证；这里的合成编排（回合数×法力×牌序）脆弱到得不偿失，删去。
         // 火球那一步（4 次垫回合 + 主菜 + 2 次垫回合之后）曾是回合数错位的窝点，见 PITFALLS。
         Console.WriteLine("  a deck summon the stand-in deck cannot feed is forced to the record's candidate");
 
-        // Entrée 形状（2026-12-19 泰坦记录重放的回退）：食物大战给对手召唤一份主菜，火球点掉它，主菜的
+        // Entrée 形状（泰坦记录重放的回退）：食物大战给对手召唤一份主菜，火球点掉它，主菜的
         // 亡语从施法者的牌库随机召唤一张随从。这次牌库→战场没有抽牌，记录方照样按牌库前后差补记成抽牌；
         // 引擎自己写的记录带牌表、发牌次序确定，重演的自然执行本来就会送出同一张——重演方认出「在战场
         // 不在手」不把它摆上牌库顶（摆了就改牌序，回合 7 的抽牌就抽错），整条链不重试、步步对上。
@@ -717,13 +718,40 @@ internal static class LeagueReplayProof
         Console.WriteLine("  an Entrée deathrattle (deck-to-board summon, no draw) replays step-exact without reordering the deck");
     }
 
+    // D：泰坦反推的两份凭据从记录的前后状态差里取。移走＝之前有、之后没有（按玩家的卡牌多重集差）；
+    // 复制源＝之后出现「之前那只 +2/+2」的同卡随从。数字不动、只挪位置的随从两头都不算。
+    private static void TitanEvidenceFollowsTheRecord()
+    {
+        var board = (string card, int atk, int hp) => new MinionState { Card = card, Attack = atk, Health = hp };
+        var before = new StateInfo { Turn = 3,
+            P1 = new PlayerState { Board = new List<MinionState> { board("CS2_186", 2, 3), board("CS2_121", 1, 2) } },
+            P2 = new PlayerState { Board = new List<MinionState> { board("CS2_168", 1, 1) } } };
+        var gone = new StateInfo { Turn = 3,
+            P1 = new PlayerState { Board = new List<MinionState> { board("CS2_121", 1, 2) } },
+            P2 = new PlayerState { Board = new List<MinionState> { board("CS2_168", 1, 1) } } };
+        var copied = new StateInfo { Turn = 3,
+            P1 = new PlayerState { Board = new List<MinionState> { board("CS2_121", 1, 2), board("CS2_186", 4, 5) } },
+            P2 = new PlayerState { Board = new List<MinionState> { board("CS2_168", 1, 1) } } };
+        var removed = ReplayExecute.RemovedFromBoard(before, gone);
+        Check(removed.Count == 1 && removed.ContainsKey((1, "CS2_186")),
+            $"a minion that left the board is not in the removal evidence: [{string.Join(", ", removed.Keys)}]");
+        Check(ReplayExecute.RemovedFromBoard(before, copied).Count == 0,
+            "a minion that grew +2/+2 is counted as removed");
+        Check(ReplayExecute.CopySourceCards(before, gone).Count == 0, "a plain removal is not a copy source");
+        var sources = ReplayExecute.CopySourceCards(before, copied);
+        Check(sources.Count == 1 && sources.Contains("CS2_186"),
+            $"the +2/+2 copy's source card is not in the copy evidence: [{string.Join(", ", sources)}]");
+        Check(ReplayExecute.CopySourceCards(before, before).Count == 0, "an unchanged board has no copy source");
+        Console.WriteLine("  a titan ability's removal and copy-source evidence is read off the record's next state");
+    }
+
     // H：英雄技能的补换不得丢「用过」的标记，也不得在记录的 ID 折回去就是槽里这张卡的时候白换一次
-    // （2026-12-18 别名分支上三局 power.used 的回退）。变体一：状态里的技能 ID 换成同一技能的另一个 ID
+    // （别名分支上三局 power.used 的回退）。变体一：状态里的技能 ID 换成同一技能的另一个 ID
     //（皮肤），引擎里没有行为时不换、有行为时换——两条路都不得丢 used。变体二：真换技能（对手牌库里的
     // 牌换的，记录里没有牌表）：换成战士的援铠，用过的标记照记录的当下状态写回。
     private static void HeroPowerPatchKeepsUsed()
     {
-        // H 的本质（2026-12-18 别名分支上三局 power.used 的回退）：记录里的英雄技能 ID 折回同一张卡时不得重补
+        // H 的本质（别名分支上三局 power.used 的回退）：记录里的英雄技能 ID 折回同一张卡时不得重补
         //（重补会丢「用过」标记）；换到别的技能时，「用过」照记录的当下状态写回。这里的编排直接在记录状态里
         // 置 Used=true——不依赖录到英雄技能步的时序。
         var game = MirrorGame(new List<string>(), new List<string> { MechanicProof.Wisp }, 15);

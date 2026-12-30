@@ -59,7 +59,7 @@ internal static class ReplaySubstitute
         var known = Multiset((step.State?.Player(step.Actor)?.Hand ?? new List<string>()).Where(id => id != null));
         var engineCounts = Multiset(actor.HandZone.Select(item => item.Card.Id));
         // 替身的人选：记录没点名的槽位（null）照旧让；点名的 ID 引擎里多出来的那份也可以让——那是重演方自己
-        // 生成的替身，记录点名的份数别的副本已经满足了（2026-12-18：对手手里全是引擎生成的牌、没有「没揭晓的
+        // 生成的替身，记录点名的份数别的副本已经满足了（对手手里全是引擎生成的牌、没有「没揭晓的
         // 槽位」可换的那一类）。同分时先填充卡、先引擎生成的牌，起手发到的真牌最后；记录说的那个手牌位置上的
         // 永远最优先（打了另一张，之后的手牌次序就对不上）。
         IPlayable victim = null;
@@ -70,7 +70,7 @@ internal static class ReplaySubstitute
             bool named = known.TryGetValue(id, out int wanted) && wanted > 0;
             if (named && (!engineCounts.TryGetValue(id, out int copies) || copies <= wanted)) continue;
             // 带着附魔的替身优先（明澈圣契抽到并 +2/+1 的那张，牌被点名打出时要带着加成换过去——
-            // 2026-12-20 的两局 TID_077/ETC_418）：附魔越多越优先于没附魔的填充卡；记录的手牌位置只是
+            // 两局 TID_077/ETC_418）：附魔越多越优先于没附魔的填充卡；记录的手牌位置只是
             // 同分时的先后（对手的手牌次序日志不记，按集合比）。
             int enchantments = held.AppliedEnchantments?.Count ?? 0;
             int score = (named ? 4 : 0)
@@ -85,7 +85,7 @@ internal static class ReplaySubstitute
         // 记录点名奇利亚斯画框（组装体的实体 id 就是画法框，比卡时按 TOY_330 认，ReplayCapture.EngineId）：
         // 从记录的攻血（和嘲讽）拟合模块对，走引擎自己的合成装上真正的组装卡——Pylon 的「其他随从 +1 攻击」
         // 光环、Ticking 的按随从降费这些异能跟着模块一起回来（卡表的画框行是 0/0 占位，数值全在实体标签里，
-        // 2026-12-19 的 game-2026_12_14_22_03_28-01 就是它）。拟合不中（状态没出现、八模块两两都齐不上的）
+        // game-2026_12_14_22_03_28-01 就是它）。拟合不中（状态没出现、八模块两两都齐不上的）
         // 照旧落画框架、把攻血写上——那一版残余的差异由状态对齐和法力采纳兜着。
         Card build = card;
         MinionState zilliax = null;
@@ -180,7 +180,7 @@ internal static class ReplaySubstitute
     }
 
     // 从记录的出场数值拟合奇利亚斯的模块对：八个模块两两合成，攻血都对上、嘲讽一致的候选里，
-    // 先取合成卡没有触发器的那对（2026-12-19 的 game-2026_12_14_22_03_28-01：3/5 有两对——
+    // 先取合成卡没有触发器的那对（ game-2026_12_14_22_03_28-01：3/5 有两对——
     // 能量+避雷针和上发条+避雷针，两对都带避雷针的光环分不出；能量模块「回合开始翻倍攻击」的
     // 触发器会把攻翻到 6，记录里它一直是 3，所以排除带触发的），再取带光环的（避雷针的
     // 「你的其他随从 +1 攻击」是状态里看得见的那条异能）。分不出就取第一个候选（模块按卡表序）。
@@ -239,7 +239,7 @@ internal static class ReplaySubstitute
         // 原位换卡（ChangeEntityBlock，removeEnchantments=false）：保留替身身上的附魔和费用修正——
         // 发现时挂上的减费（远古雕文 UNG_941 的 -2、伊利达雷研习 YOP_001 的 -1 那类）和效果加过的属性
         // 都跟着这张牌。以前手牌/牌库走「拿走旧的、照定义另起一张」，减费和加成全丢，下一打不出去
-        // （2026-12-20 的 12_08_18_56_32-15 YOP_019、12_09_19_44_28-14 DMF_187、19_10_50_36-04 TOY_913）。
+        // （ 12_08_18_56_32-15 YOP_019、12_09_19_44_28-14 DMF_187、19_10_50_36-04 TOY_913）。
         if (entity.Zone == actor.HandZone || entity.Zone == actor.DeckZone)
             Generic.ChangeEntityBlock(actor, entity, card, false);
         else
@@ -253,7 +253,7 @@ internal static class ReplaySubstitute
     /// <summary>
     /// 答一个「选项替身」之前先把它绑定的牌库真身换成记录点名的牌：挖底（TID_714）的护甲在答案落下的
     /// 那一刻就读真身的当前费用，晚一步换读到的是替身牌库里的填充卡（6 费），护甲多给 5 点
-    /// （2026-12-20 的 16_19_43_12-26、14_19_14_53-17、20_10_32_41-60）。
+    /// （ 16_19_43_12-26、14_19_14_53-17、20_10_32_41-60）。
     /// </summary>
     internal static void PrepareBoundEntity(Game game, Controller actor, int offerEntityId, string want)
     {
@@ -383,18 +383,18 @@ internal static class ReplaySubstitute
         }
     }
 
-    // 古神激活之后的落位采纳：这一步的来源是场上的一只古神本体（OldGodRules.Catalog 认的四个之一，
-    // 旧格式记录没记分支的激活也是它）时，引擎的棋盘若与记录下一状态是同一批实体、只是次序不同，
-    // 照记录重排（ReplayResync.AdoptBoardOrder）。军团分支（BE_017t5）的召唤引擎落在场尾、零售
-    // （patch 37.2 修过「Army of N'Zoth 的随从召唤在错误的位置」）落在恩佐斯身旁，记录是修复后的
-    // 行为；亡语级联里死者亡语召唤的落格同理。挂着的选择不动：旧格式记录里激活的选择留给后面的步答
-    // ——那时引擎还没召出记录里的随从，次序差无从谈起（真对不上的，比较照旧报，换答梯子去救）。
+    // 动作结算之后的落位采纳：引擎的棋盘若与记录下一状态是同一批随从、只是次序不同，照记录重排
+    // （ReplayResync.AdoptBoardOrder）。形状最早在古神激活上认出（军团分支 BE_017t5 的召唤引擎落在
+    // 场尾、零售 patch 37.2 修过「Army of N'Zoth 的随从召唤在错误的位置」，记录是修复后的行为），
+    // 亡语级联、战吼召唤的夹位（新召的两只一只在打出者左侧、一只在右侧那类）是同一族：落位以记录为准
+    // （owner 裁决 #2）。挂着的选择不动：激活的分支留给后面的步答——那时引擎还没召出记录里的随从，
+    // 次序差无从谈起（真对不上的，比较照旧报，换答梯子去救）。只认棋盘完全同一批的形状：多一只、
+    // 少一只、卡不同都不动（那是召唤数目的事，TryForcedSummon 管）。
     internal static void AdoptActivationLanding(Game game, ReplayRecord record, int s, ReplayReport report)
     {
         if (IsEngineRecord(record) || report == null) return;
         var step = record.Steps[s];
-        var src = step.Source;
-        if (src == null || src.Zone != "PLAY" || src.Kind != "MINION" || OldGodRules.Catalog(src.Card).Length == 0) return;
+        if (step.Source == null) return;
         if (HasPendingChoice(game)) return;
         var want = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
         if (want == null) return;

@@ -9,6 +9,7 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Model.Zones;
 using System.Reflection;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using SabberStoneCore.Tasks.PlayerTasks;
 using static LeagueSim.ReplayCommon;
@@ -58,12 +59,16 @@ internal static class ReplayExecute
             // 泰坦激活的分支没有记录（旧格式记录不带 branch、对手的块步也带不上）：老口径按首个可用的技能猜，
             // 猜错耗一串。改成从记录的后续状态反推：每个候选技能在克隆上走一遍，能走到记录下一段状态的算它
             // （证据 game-2026_12_11_08_46_21-07 第 50 步、12_08_18_56_32-13 第 53 步：引擎的技能和记录差一截）。
-            if (task is TitanTask guessed && step.Branch == null && step.PickedCard == null
+            // 记录的 pick 若正是其中一个技能号（旧口径把技能答在 pick 上），那 pick 就是技能答案本身，不验证；
+            // 别的 pick（「用了泰坦技能之后」的发现结果）不挡验证——技能号和第一目标照记录的下一段状态反推。
+            if (task is TitanTask guessed && step.Branch == null
                 && src?.Zone == "PLAY" && src.Kind == "MINION")
             {
                 var candidates = legal.OfType<TitanTask>()
                     .Where(t => t.Controller == Player(game, step.Actor) && t.Source == guessed.Source).ToList();
-                if (candidates.Count > 1)
+                bool pickIsAbility = step.PickedCard != null
+                    && candidates.Any(t => ReplayCapture.SameCard(t.Ability.Id, step.PickedCard));
+                if (candidates.Count > 1 && !pickIsAbility)
                 {
                     var verified = VerifiedTitan(game, record, s, candidates);
                     if (verified != null)
@@ -123,7 +128,20 @@ internal static class ReplayExecute
                     var offers = Runner.Legal(game).OfType<ChooseTask>()
                         .Where(t => t.Controller.Choice?.ChoiceType is ChoiceType.GENERAL or ChoiceType.TARGET)
                         .Where(t => NumberOf(game, t.Controller) == step.Actor).ToList();
-                    if (offers.Count == 0) break;
+                    if (offers.Count == 0)
+                    {
+                        // 分支激活挂着的续接选择没有任何合法目标（无敌方随从的空放那类）：引擎里谁也答不了它，
+                        // 挂着会卡住后面每一步的动作匹配。摘掉它——放空本来就什么都没做；可答的选择不受影响。
+                        var stuck = Player(game, step.Actor).Choice;
+                        if (stuck != null)
+                        {
+                            Player(game, step.Actor).Choice = null;
+                            NoteOnce(report, $"no-offer choice {s}", $"step {number}: the pending choice of p{step.Actor}"
+                                + " has no legal offers (the activation had nothing to target); it was cleared so the"
+                                + " replay could go on");
+                        }
+                        break;
+                    }
                     string CardOfOffer(ChooseTask offer) => offer.Choices.Count != 0 && game.IdEntityDic.ContainsKey(offer.Choices[0])
                         ? game.IdEntityDic[offer.Choices[0]].Card.Id : "?";
                     // 第一轮照记录答：分支激活用 branch（日志 SendOption 的 selectedSubOption），普通选择用
@@ -138,19 +156,43 @@ internal static class ReplayExecute
                     ChooseTask chosen;
                     if (round > 0 && step.Actor == record.LocalPlayer)
                     {
-                        // 本地玩家的后续轮（恩佐斯那类分支激活：分支选择答完还挂着第二轮的目标选择）：
-                        // 只答 TARGET 型、且记录的目标牌就在选项里的；发现那类的 GENERAL 选择不动——它
-                        // 有自己的 choice 步，blind 答第一项会把那一步偷走。答不了就把挂着的选择留给它。
+                        // 本地玩家的后续轮（恩佐斯那类分支激活：分支选择答完还挂着第二轮）：TARGET 型只答
+                        // 记录的目标牌就在选项里的；GENERAL 型（分支激活里还开着的发现）记录若有自己的
+                        // choice 步就留着不动——blind 答第一项会把那一步偷走。没有自己的 choice 步（日志
+                        // 在对局结束前来不及记这次回答）时照记录的下一段状态/终局反推，答中了才算——
+                        // 反推不出照旧留白（那一步之后的比较会把差的报出来）。
                         string targetCard = step.Target?.Card;
-                        if (Player(game, step.Actor).Choice?.ChoiceType != ChoiceType.TARGET || targetCard == null
-                            || offers.All(offer => !ReplayCapture.SameCard(CardOfOffer(offer), targetCard)))
+                        bool isTarget = Player(game, step.Actor).Choice?.ChoiceType == ChoiceType.TARGET;
+                        if (isTarget)
                         {
-                            NoteOnce(report, $"fold round {round} p{step.Actor}@{number}",
-                                $"step {number}: round {round + 1} of the choices this action opened is left pending;"
-                                + " the record's own choice step answers it");
-                            break;
+                            if (targetCard == null
+                                || offers.All(offer => !ReplayCapture.SameCard(CardOfOffer(offer), targetCard)))
+                            {
+                                NoteOnce(report, $"fold round {round} p{step.Actor}@{number}",
+                                    $"step {number}: round {round + 1} of the choices this action opened is left pending;"
+                                    + " the record's own choice step answers it");
+                                break;
+                            }
+                            chosen = offers.First(offer => ReplayCapture.SameCard(CardOfOffer(offer), targetCard));
                         }
-                        chosen = offers.First(offer => ReplayCapture.SameCard(CardOfOffer(offer), targetCard));
+                        else
+                        {
+                            bool hasOwnStep = s + 1 < record.Steps.Count && record.Steps[s + 1].Kind == "choice"
+                                && record.Steps[s + 1].Actor == step.Actor;
+                            ChooseTask verified = !hasOwnStep && offers.Count > 1
+                                ? VerifiedOffer(game, record, s, offers, step.Actor) : null;
+                            if (verified == null)
+                            {
+                                NoteOnce(report, $"fold round {round} p{step.Actor}@{number}",
+                                    $"step {number}: round {round + 1} of the choices this action opened is left pending;"
+                                    + (hasOwnStep ? " the record's own choice step answers it" : " no answer can be verified"));
+                                break;
+                            }
+                            chosen = verified;
+                            NoteOnce(report, $"inner answer {s}", $"step {number}: round {round + 1} of the choices this"
+                                + " action opened was verified against the record's next state (p" + step.Actor
+                                + $" answered {CardOfOffer(chosen)})");
+                        }
                     }
                     else if (want == null)
                     {
@@ -278,17 +320,50 @@ internal static class ReplayExecute
             catch (Exception caught) when (caught is InvalidOperationException or ArgumentException
                 or NullReferenceException or InvalidCastException) { continue; }
         }
+        // 古神的空放：分支对着不存在的目标放空、记录下一段状态和这一步之前一模一样时，「答了之后引擎
+        // 的局面也不动」的候选就是有效答案——再往下的盲答第一项可能答到一支真的动了局面的分支上。
+        // 只认激活古神本体的步（分支效果是对着场上随从的那族）；局面动了的记录照旧不认（真差异不许被抹）。
+        var src = record.Steps[s].Source;
+        if (src == null || src.Zone != "PLAY" || src.Kind != "MINION" || OldGodRules.Catalog(src.Card).Length == 0) return null;
+        if (JsonStateOf(record.Steps[s].State) != JsonStateOf(next)) return null;
+        var before = ReplayCapture.CaptureState(game);
+        for (int i = 0; i < cap; i++)
+        {
+            if (offers[i].Choices.Count == 0) continue;
+            Game clone;
+            try { clone = game.CloneExact(); }
+            catch (Exception caught) when (caught is NotSupportedException or InvalidOperationException) { return null; }
+            try
+            {
+                var cloneOffers = Runner.Legal(clone).OfType<ChooseTask>()
+                    .Where(t => t.Controller.Choice?.ChoiceType is ChoiceType.GENERAL or ChoiceType.TARGET)
+                    .Where(t => NumberOf(clone, t.Controller) == actor).ToList();
+                var pick = cloneOffers.FirstOrDefault(t => t.Choices.Count > 0 && t.Choices[0] == offers[i].Choices[0]);
+                if (pick == null || !Runner.Act(clone, pick)) continue;
+                SettleChoices(clone, actor, record, s);
+                if (JsonStateOf(before) == JsonStateOf(ReplayCapture.CaptureState(clone))) return offers[i];
+            }
+            catch (Exception caught) when (caught is InvalidOperationException or ArgumentException
+                or NullReferenceException or InvalidCastException) { continue; }
+        }
         return null;
     }
 
-    // 泰坦的技能没有记录（旧格式记录不带 branch）：每个候选在克隆上从这一步之前走一遍，能走到记录
-    // 下一段状态的算它。
+    // 两份状态的字节级相等（记录对记录、快照对快照）：模型就是记录文件用的那一份，序列化是稳定的。
+    private static string JsonStateOf(StateInfo state) => state == null ? null : JsonSerializer.Serialize(state, ReplayJson.Options);
+
+    // 泰坦的技能没有记录（旧格式记录不带 branch，技能激活后的第一目标也常没揭晓）：每个候选在克隆上从
+    // 这一步之前走一遍，能走到记录下一段状态的算它。候选激活之后挂着的续接选择（选一个随从复制、
+    // 点名一个敌方随从移走那类）不再盲答第一项：记录点名的发现结果优先，其余照记录下一状态的棋盘差
+    // 反推——被移走的随从（移走类的技能）、或带 +2/+2 复制出现的随从（塑星那类）就是该答的目标。
     private static TitanTask VerifiedTitan(Game game, ReplayRecord record, int s, List<TitanTask> candidates)
     {
         var next = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
         if (next == null || IsEngineRecord(record) || candidates[0].Source == null) return null;
         int actor = record.Steps[s].Actor;
         int sourceId = candidates[0].Source.Id;
+        var removed = RemovedFromBoard(record.Steps[s].State, next);
+        var sources = CopySourceCards(record.Steps[s].State, next);
         foreach (var candidate in candidates)
         {
             Game clone;
@@ -301,13 +376,76 @@ internal static class ReplayExecute
                     .Where(t => t.Controller == Player(clone, actor) && t.Source != null && t.Source.Id == sourceId).ToList();
                 var pick = cloneTasks.FirstOrDefault(t => ReplayCapture.SameCard(t.Ability.Id, candidate.Ability.Id));
                 if (pick == null || !Runner.Act(clone, pick)) continue;
-                SettleChoices(clone, actor, record, s);
+                AnswerFollowUps(clone, actor, record.Steps[s].PickedCard, removed, sources);
                 if (CompareState(clone, next, record.LocalPlayer, null, true).Count == 0) return candidate;
             }
             catch (Exception caught) when (caught is InvalidOperationException or ArgumentException
                 or NullReferenceException or InvalidCastException) { continue; }
         }
         return null;
+    }
+
+    // 记录里这一步移走的随从：之前状态里有、之后状态里没有的（卡牌 ID 多重集的差，按玩家）。
+    internal static Dictionary<(int Player, string Card), int> RemovedFromBoard(StateInfo before, StateInfo after)
+    {
+        var removed = new Dictionary<(int Player, string Card), int>();
+        if (before == null || after == null) return removed;
+        foreach (int p in new[] { 1, 2 })
+        {
+            var was = Multiset(before.Player(p)?.Board?.Select(minion => minion.Card) ?? Enumerable.Empty<string>());
+            foreach (var pair in Multiset(after.Player(p)?.Board?.Select(minion => minion.Card) ?? Enumerable.Empty<string>()))
+                if (was.TryGetValue(pair.Key, out int count) && count > 0) was[pair.Key] = count - 1;
+            foreach (var pair in was)
+                if (pair.Value > 0 && pair.Key != null) removed[(p, pair.Key)] = pair.Value;
+        }
+        return removed;
+    }
+
+    // 塑星那类的复制源：下一状态里出现了「之前那只 +2/+2」的同卡随从时，之前那只的卡就是复制源
+    // （召唤并 +2/+2 的技能要选中的目标）。可能匹配出好几张时都收进候选，验证自己会分对错。
+    internal static HashSet<string> CopySourceCards(StateInfo before, StateInfo after)
+    {
+        var sources = new HashSet<string>();
+        if (before == null || after == null) return sources;
+        foreach (int p in new[] { 1, 2 })
+        {
+            var was = before.Player(p)?.Board;
+            var now = after.Player(p)?.Board;
+            if (was == null || now == null) continue;
+            foreach (var added in now)
+                foreach (var origin in was)
+                    if (ReplayCapture.SameCard(added.Card, origin.Card)
+                        && added.Attack == origin.Attack + 2 && added.Health == origin.Health + 2)
+                        sources.Add(origin.Card);
+        }
+        return sources;
+    }
+
+    // 挂着的续接选择照凭据答：记录点名的发现结果优先；其次目标选择照棋盘差反推（被移走的、复制源的）；
+    // 都认不出才照第一项答。答不动就停（验证只会因此不中，不会走得更差）。
+    private static void AnswerFollowUps(Game clone, int actor, string pick,
+        Dictionary<(int Player, string Card), int> removed, HashSet<string> sources)
+    {
+        for (int i = 0; i < 4 && HasPendingChoice(clone); i++)
+        {
+            var pending = Runner.Legal(clone).OfType<ChooseTask>()
+                .Where(t => t.Controller.Choice?.ChoiceType is ChoiceType.GENERAL or ChoiceType.TARGET)
+                .Where(t => NumberOf(clone, t.Controller) == actor).ToList();
+            if (pending.Count == 0) break;
+            ChooseTask chosen = null;
+            foreach (var offer in pending)
+            {
+                if (offer.Choices.Count == 0) continue;
+                string card = clone.IdEntityDic.TryGetValue(offer.Choices[0], out var entity) ? entity.Card.Id : null;
+                if (card == null) continue;
+                if (pick != null && ReplayCapture.SameCard(card, pick)) { chosen = offer; break; }
+                var owner = clone.IdEntityDic[offer.Choices[0]] is Character figure ? NumberOf(clone, figure.Controller) : actor;
+                if (removed.TryGetValue((owner, card), out int left) && left > 0) { chosen = offer; break; }
+                if (sources.Contains(card)) { chosen = offer; break; }
+            }
+            if (chosen == null) chosen = pending[0];
+            if (!Runner.Act(clone, chosen)) break;
+        }
     }
 
     // 验证走里把这一步剩下的挂起选择答掉：记录的下一步若是同一方的 choice 步，那一段留给它（那一步
@@ -332,6 +470,12 @@ internal static class ReplayExecute
     {
         var step = record.Steps[s];
         var reserved = new HashSet<int>();
+        var notes = new List<string>();
+        var demands = new Dictionary<int, IReadOnlyDictionary<string, int>>
+        {
+            [1] = DeckScripting.DemandProfile(record, 1),
+            [2] = DeckScripting.DemandProfile(record, 2)
+        };
         // 引擎没有的卡摆不了，记一笔；抽到它时状态会对不上。
         if (report != null)
             foreach (string id in (step.Draws ?? new List<DrawEntry>()).Select(draw => draw.Card)
@@ -346,8 +490,8 @@ internal static class ReplayExecute
             // 那一步是从这一段的上面往下面排，最后一张在最底下。按打出的牌分。
             bool offers = ReplayCapture.SameCard(step.Source?.Card, RecordedGame.FrackingCardId);
             string error = offers
-                ? DeckScripting.ScriptBottomOffers(game, Player(game, player), segment, reserved)
-                : DeckScripting.ScriptBottom(game, Player(game, player), segment, reserved);
+                ? DeckScripting.ScriptBottomOffers(game, Player(game, player), segment, reserved, demands[player], notes)
+                : DeckScripting.ScriptBottom(game, Player(game, player), segment, reserved, demands[player], notes);
             if (error != null) return $"p{player}'s deck bottom: {error}";
         }
         // 挑选的回答那一步（上一步打出的是 WW_092）：上一步摆在牌库底的选项还在底段等着按次序结算，先占住。
@@ -380,9 +524,11 @@ internal static class ReplayExecute
                 tops.Add(entry.Card);
             }
             if (tops.Count == 0) continue;
-            string error = DeckScripting.ScriptTop(game, Player(game, player), tops, reserved);
+            string error = DeckScripting.ScriptTop(game, Player(game, player), tops, reserved, demands[player], notes);
             if (error != null) return $"p{player}'s deck top: {error}";
         }
+        foreach (string note in notes)
+            report?.Notes.Add($"step {s + 1}: {note}");
         return null;
     }
 }

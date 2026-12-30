@@ -27,7 +27,7 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // ④ 安息 VAC_457 双方各召唤自己「死时费用最高」的死亡事件（先施法者后对手；并列随机）。死时是 1/1 的克苏恩
 //    复制复活出来是 12/12 全身材（SummonRecordedDeath：实体不在墓地里就按死时定义重建）——「哪只克苏恩死了」
 //    不重要，坟里有 dbf 132339 的死亡事件就够；
-// ⑤ 克苏恩的凝视 BE_013t6 只开「敌方随从」的指名（SelectEntityThenContinueTask 限敌方 BOARD MINION）——
+// ⑤ 克苏恩的凝视 BE_013t3 只开「敌方随从」的指名（SelectEntityThenContinueTask 限敌方 BOARD MINION）——
 //    对面没场面时点凝视是白费一跳进度（进度位在指名前已记），线的技能挑选给空场凝视 0 分；
 // ⑥ 克苏恩的激活不耗蓝、计入攻击次数（一体一回合只能点一次）；四技能没点满时引擎自己禁它攻击
 //    （OldGodRules.BlocksAttack），攻击分支根本不进合法清单，线不用也不能替贪心收攻击；
@@ -45,7 +45,7 @@ internal static class CThunPriestProof
 {
     private const string MetaFile = "data/league/wild-meta-2026-12.json";
     private const string CthunId = "3f56c41beaa3";
-    private const string Cthun = "BE_013", Wrath = "BE_013t1", Glare = "BE_013t6";
+    private const string Cthun = "BE_013", Wrath = "BE_013t1", Glare = "BE_013t3";
     private const string Barnes = "KAR_114", Essence = "ICC_235", Servitude = "ICC_213", Rest = "VAC_457", Pendant = "DEEP_026";
     private const string Sphere = "SCH_259", NewFate = "SCH_259t", Illuminate = "TSC_210", Visions = "UNG_029";
     private const string Palm = "DMF_187", Luminance = "SCH_302", Love = "ETC_335", Ascent = "FIR_916";

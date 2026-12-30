@@ -43,7 +43,8 @@ internal static class ReplayRetry
             {
                 var seeded = plant.Value;
                 clone = snapshot.Game.CloneExact();
-                if (!DeckScripting.PlantBottom(clone, seeded.Player, seeded.Cards)) return null;
+                if (!DeckScripting.PlantBottom(clone, seeded.Player, seeded.Cards,
+                    DeckScripting.DemandProfile(record, seeded.Player))) return null;
                 BurnRandom(clone, k - 1);
                 how = $"{k - 1} random draws burned, [{string.Join(", ", seeded.Cards)}] planted in p{seeded.Player}'s deck";
             }
@@ -137,7 +138,7 @@ internal static class ReplayRetry
     }
 
     // 随机召唤的烧随机数搜索撞不中大池：记录与重演同一副卡表，记录里被召出的那张必然在池里，只是
-    // 64 次烧加 65 次重播种的样本量在几百张的池里碰不到它（2026-12-15，恩佐斯批次 25 张可收集卡进池后
+    // 64 次烧加 65 次重播种的样本量在几百张的池里碰不到它（恩佐斯批次 25 张可收集卡进池后
     // league-replay 的 seed 103 第 81 步就是这一类）。走强制：把上一步执行出来，对「上一步之前不在场上、
     // 这一步才出现」的位置，把随从按记录换成记录里那张（ChangeEntity，新到的随从没有附着 enchantment），
     // 再照常比这一步。只有「全部差异都落在这样的新位置上」才收——每个出的位置先要有 card 一行，同位置
@@ -154,7 +155,7 @@ internal static class ReplayRetry
         // 找到一条这样的流就把新到的随从按记录换卡（ChangeEntity，新到的随从没有附着 enchantment），再照常
         // 比这一步；换完仍对不上（记录里还有附着加成之类）就试下一条流，全部不行就照常报差异。
         string declined = null;   // 第一条流的拒绝原因：全败时记一笔（这些形状的差异为什么不收，要能查）
-        // 换答与强制合流（2026-12-19 的 game-2026_12_16_19_43_12-28 第 25 步）：上一步要是一次记录没有
+        // 换答与强制合流（ game-2026_12_16_19_43_12-28 第 25 步）：上一步要是一次记录没有
         // 答案的分支选择（古神激活那类），只换卡不换答时下一步的技能序列还是错位的——恩佐斯的军团分支
         // 没答对，后面的激活就对不上。alt 0 是照旧的「不换答」，1..4 照 TryAlternateAnswer 的次序换一项。
         // 每档 alt 只试 16 条流：换过答之后召唤的结果本来就要被强制成记录的候选，烧随机数只为别的
@@ -181,6 +182,7 @@ internal static class ReplayRetry
             var diffs = CompareState(clone, record.Steps[s].State, record.LocalPlayer, null, !IsEngineRecord(record));
             var countShort = new Dictionary<int, int>();
             var recorded = new Dictionary<(int Player, int Slot), string>();
+            var statSlots = new HashSet<(int Player, int Slot)>();
             var mana = new List<string>();
             bool shaped = true;
             foreach (string diff in diffs)
@@ -202,7 +204,7 @@ internal static class ReplayRetry
                 // 一起来）。收下的法力行在采纳之后单独记一笔，照旧算账。
                 // 只放宽日志记录：引擎自己写的记录里付价是确定的，法力行跟着召唤格一起来只能是真差异——
                 // 放过它，「少一步」的坏记录（league-replay 删一步）会被这边把记录点名的随从强召出来、
-                // 法力差推迟一步才报（2026-12-21 的三红之一）：引擎记录的法力行照旧大声报。
+                // 法力差推迟一步才报（三红之一）：引擎记录的法力行照旧大声报。
                 if (IsManaRow(diff) && !IsEngineRecord(record)) { mana.Add(diff); continue; }
                 if (Reconcilable(diff)) continue;
                 var m = Regex.Match(diff, @"^p([12])\.board\[(\d+)\]\.([a-z_]+) engine (.*) vs record (.*)$");
@@ -214,6 +216,7 @@ internal static class ReplayRetry
                 }
                 var key = (int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value) - 1);   // diff 文本是 1 基
                 if (m.Groups[3].Value == "card") recorded[key] = m.Groups[5].Value;
+                else if (!IsEngineRecord(record)) statSlots.Add(key);   // 卡对得上、只有数字差的格（采纳前先记账）
             }
             if (!shaped) continue;
             // 没有逐格的 card 行、只有「战场少了几只」时（召唤效果在占位牌库里一只都召不出来——TOY_518 这类）：
@@ -256,7 +259,7 @@ internal static class ReplayRetry
                 var controller = Player(clone, key.Item1);
                 var board = controller.BoardZone;
                 // 差异文本里的棋盘下标是物理位（含地标）：地标模式下区域下标器数的是随从、会错位/越界，
-                // 必须走 GetSlot（2026-12-16，seed 103 第 81 步：地标在场，强制换卡全部被静默拒绝）。
+                // 必须走 GetSlot（seed 103 第 81 步：地标在场，强制换卡全部被静默拒绝）。
                 if (definition == null) { shaped = false; declined ??= "the record's card is not in the engine: " + card; break; }
                 var recordBoard = record.Steps[s].State?.Player(key.Item1)?.Board;
                 MinionState wantMinion = recordBoard != null && key.Item2 < recordBoard.Count ? recordBoard[key.Item2] : null;
@@ -264,7 +267,7 @@ internal static class ReplayRetry
                 {
                     var victim = board.GetSlot(key.Item2);
                     // 强制换卡是「同一召唤事件换候选」，不是真变身；换上的是替身，替身的可见状态照记录摆
-                    // （owner 2026-12-18 的裁决 #2：攻血、旗标、失调以记录为准，下面的发现行注明）。
+                    // （owner 的裁决 #2：攻血、旗标、失调以记录为准，下面的发现行注明）。
                     Generic.ChangeEntityBlock(controller, victim, definition, true);
                     if (wantMinion != null && board.GetSlot(key.Item2) != null) Fit(board.GetSlot(key.Item2), wantMinion);
                     WakePlantedMinion(board, record, s, key.Item1, key.Item2, wantMinion);
@@ -281,6 +284,30 @@ internal static class ReplayRetry
                 }
             }
             if (!shaped) continue;
+            // 没有 card 行的属性行（那一格卡牌本来就对得上、只是攻血/旗标差——召唤带进来的在手加成那类，
+            // 重演看不见）：两边的棋盘是同一批随从（张数一样、卡牌多重集一样）时照记录贴上——同一批随从，
+            // 数字差只能来自重演方补不回的加成；棋盘上有引擎多出来的随从时数字差可能是真引擎差异，不贴，
+            // 照旧报出去。只放宽日志记录：引擎自己写的记录数字是确定的，属性行跟着换格走（Fit）就够了。
+            if (statSlots.Count != 0 && countShort.Count == 0 && !IsEngineRecord(record))
+            {
+                bool sameBatch = true;
+                foreach (int p in new[] { 1, 2 })
+                {
+                    var have = Multiset(Player(clone, p).BoardZone.Slots.Select(slot => slot.Card.Id));
+                    var want = record.Steps[s].State?.Player(p)?.Board ?? new List<MinionState>();
+                    foreach (var pair in Multiset(want.Select(minion => minion.Card)))
+                        if (!have.TryGetValue(pair.Key, out int n) || n < pair.Value) { sameBatch = false; break; }
+                    if (!sameBatch) break;
+                }
+                if (!sameBatch) { declined ??= "a stat-only slot stays loud (the boards are not the same batch of minions)"; continue; }
+                foreach (var key in statSlots.OrderBy(key => key.Item1).ThenBy(key => key.Item2))
+                {
+                    var recordBoard = record.Steps[s].State?.Player(key.Item1)?.Board;
+                    if (recordBoard == null || key.Item2 >= recordBoard.Count) continue;
+                    var entity = Player(clone, key.Item1).BoardZone.GetSlot(key.Item2);
+                    if (entity != null) Fit(entity, recordBoard[key.Item2]);
+                }
+            }
             SettleCounts(clone, record, s, null);   // 召唤吃掉的牌库张数照记录凑上（TOY_518 的 deck −2）
             var after = new Snapshot { StepIndex = s, Game = clone.CloneExact() };
             if (!ReplayOneAllowingMana(clone, record, s, walked, mana)) { declined ??= "after the forced swap the re-executed step still diverged"; continue; }
@@ -295,6 +322,9 @@ internal static class ReplayRetry
                 NoteOnce(report, $"forced mana {s}", $"step {s + 1}: the mana row(s) ({string.Join("; ", mana)}) stay as"
                     + " the engine has them (the price came from an effect the replay cannot see); the random"
                     + " summon(s) were still forced to the record's candidate(s)");
+            if (statSlots.Count != 0 && countShort.Count == 0 && !IsEngineRecord(record))
+                NoteOnce(report, $"forced stats {s}", $"step {s + 1}: the bodies of the same batch of minions were fitted"
+                    + " to the record's numbers (the summon carried hand-time buffs the replay cannot see)");
             if (walked != null) foreach (var decision in walked) onDecision(decision);
             return clone;
         }
@@ -383,7 +413,7 @@ internal static class ReplayRetry
         if (s == 0 || IsEngineRecord(record)) return plants;
         var step = record.Steps[s - 1];
         // 这一步里自己从牌库离开的牌（记录认得的：被施放的、被销毁的——TLC_438 从牌库里施放法术就是这一类，
-        // 2026-12-14 起记录带 deck_out），和同一步里带着 ID 的普通抽牌一起沉到牌库底（有的效果读的是牌库底那几
+        // 后来记录带 deck_out），和同一步里带着 ID 的普通抽牌一起沉到牌库底（有的效果读的是牌库底那几
         // 张，摆在顶上没用）；PlantBottom 一张换一张填充卡，牌库张数不动。
         foreach (int player in new[] { 1, 2 })
         {

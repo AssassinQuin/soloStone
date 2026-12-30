@@ -1562,6 +1562,14 @@ result). The store is local only.
   `ps -p`（不带 -W，看不见原生进程）看不到该 pid 即判陈旧清掉；容器侧是 Linux procps，活 pid 必可见，
   不受影响。*Check:* 锁报「另一个实例在跑」但锁龄异常大 → `ps -p <pid> --no-headers -o comm` 核对
   MSYS 可见性再动手，别手删锁了事。
+- **Git Bash 的 `$!` 是 MSYS pid，宿主侧 PowerShell 守护拿它当 Windows pid 查必假报「进程退了」**
+  （2026-12-31 adv-lambda-ab 实测）：`nohup bash chain.sh & echo $!` 发车自证拿到的号进
+  `Get-Process -Id` 查不到号（MSYS 与 Windows pid 两套编号），守护 10 分钟就误判链死退 2，而链与
+  容器内 fit 都好端端在跑。
+  *Rule:* 宿主侧守护判活用 `Get-CimInstance Win32_Process -Filter "Name='bash.exe'"` 按
+  CommandLine 匹配脚本名（lambda-run / sample 等），不查 `$!` 的号；要落 pid 文件就落 Windows 侧
+  可验的凭据。*Check:* 守护报「链死」先进容器 `ps` / `Win32_Process` 核对真实进程再动手，别按
+  死链重发。
 - **autoloop 恢复三契约：exec 不拉 resident、blocked 格要先改 pending、尝试计数跨 run 累计**
   （2026-12-29 sample-r8 恢复实测）：resident 死后格命令里的 `resident.sh exec` 不自动拉起，1 秒即红；
   驱动器每烧尽一格格子重试（max_retries 按格生命周期计）就写 NEEDS-ATTENTION 退出，重启驱动器**不会**
@@ -1866,6 +1874,21 @@ under `private/replay-store` is local and never committed.
 - **Raw Power.logs are training material now (the owner's rule).** `replay_store.py update` archives every session's
   Power.log under `raw-logs/` before converting; the name-scan test exempts that directory (names are allowed only
   there) and asserts the archive exists.
+
+- **牌库清单收口只管张数，不管补种需求（教训留给回填重启）。** 清单是下界；同一实体洗回再离开的重复记账
+  会把清单推到恰好 30 张真牌、0 填充卡，而记录后期揭示已离开的牌（牌库底段、洗回再抽）时牌库里得有它——
+  摆库那一步当场报「no filler left」，一步炸出成串差异。当时的三层修法（加载器收口 `TrimToDeckSize` 按
+  摆牌路径事件算补种需求、运行时 `DeckScripting` 的置换兜底、转换器 deck_lists 记账）随真牌库回填链一起
+  回退了，置换兜底的代码留在 `DeckScripting`（占位牌库语义下近乎不触发）；哪天重啔回填，这三层要一起回。
+  从牌库中间挑走的（"deck" 记号）和牌库离开的走重做与补种路，不在摆库这一下要填充卡，不算这份需求。
+
+- **换牌留牌清单里的没揭晓格是通配，不是填充卡点名。** keep 里的 null（对手留的实体日志没亮出来）照填充卡
+  换算成 CS2_200 之后逐张点名，只在占位牌库时凑巧成立——那一格发出来的就是填充卡；哪天重启真牌库回填，
+  那一格发出来的就是已知余牌，逐张点名永远对不上，整局卡在换牌（stepsCompared=0），而且 mismatches=0 在
+  按差异数排形态的报表里是隐形的（fixbatch 一族的「no filler left」主形态底下压着一整层这种局，19→14 的
+  全对齐回退全是它，连跑三批才被看见）。当时的修法（MatchKeepTask 精确对不上按通配兜底）随回填链一起
+  回退了；重啔回填时这条要连着换牌匹配一起做。加载器现状：开局照旧开局手牌加占位卡，deck_lists 字段
+  转换器照发、加载方不读。
 
 - Replay completeness lives in the replayer: hidden draws get candidate plants, `deck_out` cards are planted back at
   the deck's bottom, the local hand is aligned to the record before every compare (`AlignLocalHand`,

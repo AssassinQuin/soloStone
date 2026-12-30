@@ -15,6 +15,10 @@ using static LeagueSim.ReplayCommon;
 
 namespace LeagueSim;
 
+/// <summary>
+/// 记录的开局：建牌库（带牌表照单建，日志记录用开局手牌加占位卡）、换牌前把开局手牌
+/// 对到记录的次序、装饰变体 ID 的装载翻译。回放入口见 ReplayPlayer。
+/// </summary>
 internal static class ReplayOpening
 {
     // —— 开局 ——
@@ -55,8 +59,7 @@ internal static class ReplayOpening
         // 日志记录没有牌表：牌库是用同一张填充卡补到 30 张的，开局牌表（DeckCards）里于是满是重复，任何
         // 「套牌里没有相同的牌」的牌（孤胆游侠雷诺 WW_0700 等）都会被判成有重复而不生效。只改开局牌表的
         // 账（不动牌库实体）：把重复的填充卡换成别的实现过的随从定义，记录自己开局发到的重复真牌不动
-        // （那才说明真牌表有重复）。2026-12-20 的三局雷诺（18_56_32-13、18_20_40_04-04、19_15_50_05-20）
-        // 记录里都清场了，引擎清不动。引擎自己写的记录（带牌表）不走这一步。
+        // （那才说明真牌表有重复）。三局雷诺的记录里都清场了，引擎清不动。引擎自己写的记录（带牌表）不走这一步。
         if (record.DeckOf(1) == null) MakeStandInDeckDistinct(game.Player1);
         if (record.DeckOf(2) == null) MakeStandInDeckDistinct(game.Player2);
         foreach (int player in new[] { 1, 2 })

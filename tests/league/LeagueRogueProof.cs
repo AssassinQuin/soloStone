@@ -711,6 +711,25 @@ internal static class LeagueRogueProof
         var copy = player.BoardZone.Single(m => m.Card.Id == "EX1_016");
         Check(copy.AttackDamage == 4 && copy.Health == 4, $"the copy is a 4/4: {copy.AttackDamage}/{copy.Health}");
 
+        // 真局形态（1225-01 第 24 步）：供体是 6 费的化装狂欢者 REV_015，亡语复制 2 费进手；
+        // 减费是持久的（不是 one-turn），下一回合打出去只付 2 费。
+        game = NewGame();
+        player = game.Player1;
+        LeagueCardsProof.SetHand(game, player, "RLK_217");
+        SetDeck(player, "REV_015", "RLK_217", "CS2_168");
+        Play(game, player, "RLK_217");
+        player.BoardZone.Single(m => m.Card.Id == "RLK_217").Destroy();
+        game.DeathProcessingAndAuraUpdate();
+        var reveler = player.HandZone.Single(c => c.Card.Id == "REV_015");
+        Check(reveler.Cost == 2 && reveler.Card.Cost == 6,
+            $"the Masked Reveler copy costs 4 off its printed 6 (the record's mana 5 -> 3): {reveler.Cost}");
+        EndTurn(game, player);
+        EndTurn(game, game.Player2);
+        Check(reveler.Cost == 2, "the reduction is not one-turn only: still 2 on the next turn");
+        Play(game, player, "REV_015");
+        Check(player.UsedMana == 2 && player.BoardZone.Any(m => m.Card.Id == "REV_015"),
+            $"playing the copy pays 2, not the printed 6: {player.UsedMana} used");
+
         game = NewGame();
         player = game.Player1;
         LeagueCardsProof.SetHand(game, player, "RLK_217");

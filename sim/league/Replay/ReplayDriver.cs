@@ -45,7 +45,7 @@ internal static class ReplayDriver
             bool arrived = false;
             // 地点的那一段（只限日志记录）：动作步结算到一半（引擎的冷却已挂上、选择还开着），记录里
             // 「选择」那一步的状态是块开着那一刻拍的（冷却还没写进状态）：照它比必然对不上（Chamber of
-            // Viscidus 那几局，2026-12-18 诊断 a 的第 7 条）。这一步之前不比，延迟到选择答完的下一段状态
+            // Viscidus 那几局，诊断 a 的第 7 条）。这一步之前不比，延迟到选择答完的下一段状态
             // 再比——记录在那里的状态和引擎结算完的状态是同一刻的。引擎自己的记录不跳：它的选择步状态
             // 就是结算拍的，跳了反而把该重试的一步放过（league-replay 的 seed 101 就是这么红的）。
             bool deferredChoice = !IsEngineRecord(record) && step.Kind == "choice" && HasPendingChoice(game);
@@ -252,7 +252,16 @@ internal static class ReplayDriver
         for (int i = 0; i < 4 && HasPendingChoice(game); i++)
         {
             var offer = Runner.Legal(game).OfType<ChooseTask>().FirstOrDefault();
-            if (offer == null || !Runner.Act(game, offer)) return;
+            if (offer == null)
+            {
+                // 合法项为空时的挂起选择（零 offer 空放，同 ExecuteStep 的口径）在这里同样无人能答：清掉之后
+                // 由循环条件重新判定；清不掉的（选项非空却没有合法任务的怪态）照旧停在这里。
+                foreach (var player in new[] { game.Player1, game.Player2 })
+                    if (player.Choice != null && player.Choice.Choices.Count == 0)
+                        player.Choice = null;
+                return;
+            }
+            if (!Runner.Act(game, offer)) return;
         }
     }
 
@@ -285,9 +294,9 @@ internal static class ReplayDriver
             if (want == null || current == null || ReplayCapture.SameCard(current.Card.Id, want)) continue;
             Card card = ReplayCapture.CardOf(want);
             // 记录里的 ID 折回去就是槽里这张卡（别名把皮肤技能 ID 解析到了本体）：不换——换会另起一个实体，
-            // 用没用过的标记就丢了（2026-12-18 别名分支上三局 power.used 的回退就是这个）。
+            // 用没用过的标记就丢了（别名分支上三局 power.used 的回退就是这个）。
             if (card == null || !card.Implemented || card == current.Card) continue;
-            // 用没用过的标记照记录换牌前的那一刻写回（owner 2026-12-18 的裁决 #4：从记录的状态拿，和 Resync
+            // 用没用过的标记照记录换牌前的那一刻写回（owner 的裁决 #4：从记录的状态拿，和 Resync
             // 同一条规矩）；ReplaceHeroPower 另起新实体、旧的那个带着 used 一起进了旁区，不写回就是 False。
             // 这一步的动作要用它的话引擎自己会再写 1。
             bool used = power.Used;

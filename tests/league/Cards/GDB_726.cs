@@ -1,3 +1,4 @@
+// 无界空宇（GDB_726）proof：费用随抽/打/灭计数衰减、战吼清场。
 using System;
 using System.Linq;
 using SabberStoneCore.Enums;
@@ -18,6 +19,7 @@ internal static class InterstellarStarslicerProof
         MechanicProof.Registered(Id, Enchant);
         Numbers();
         BattlecryAndDeathrattle();
+        DurabilityExhaustion();
         Smoke();
     }
 
@@ -51,6 +53,34 @@ internal static class InterstellarStarslicerProof
         Check(first.Zone == player.GraveyardZone && !ReferenceEquals(player.Hero.Weapon, first), "the first weapon was replaced");
         Check(Cost(player, Divinity) == 1,
             $"the second Battlecry and the first weapon's Deathrattle take another 2: {Cost(player, Divinity)} mana");
+    }
+
+    // 打出后分两刀把 2 点耐久用完（英雄一回合一刀）：武器进墓地、英雄空手，亡语恰好发一次——
+    // 圣契从 4 费到 2 费（战吼 1 + 亡语 1，不是 3 层）；再过一轮死亡结算不多减。
+    private static void DurabilityExhaustion()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        var foe = game.Player2;
+        MechanicProof.Mana(player, 10);
+        MechanicProof.SetHand(player, Id, Divinity);
+        MechanicProof.Play(player, First(player, Id));
+        var weapon = player.Hero.Weapon;
+        Check(Cost(player, Divinity) == 3, "the Battlecry takes 1 off the Libram: 3 mana");
+        Check(game.Process(SabberStoneCore.Tasks.PlayerTasks.HeroAttackTask.Any(player, foe.Hero)),
+            "the first hero attack resolves");
+        Check(weapon.Damage == 1 && player.Hero.Weapon == weapon, "the first attack used one durability");
+        MechanicProof.EndTurn(player);
+        MechanicProof.EndTurn(foe);
+        Check(game.Process(SabberStoneCore.Tasks.PlayerTasks.HeroAttackTask.Any(player, foe.Hero)),
+            "the second hero attack resolves");
+        game.DeathProcessingAndAuraUpdate();
+        Check(player.Hero.Weapon == null && weapon.Zone == player.GraveyardZone,
+            "the second attack exhausts the durability and the weapon goes to the graveyard");
+        Check(Cost(player, Divinity) == 2,
+            $"the deathrattle fires exactly once, the Libram sits at 2 mana: {Cost(player, Divinity)}");
+        game.DeathProcessingAndAuraUpdate();
+        Check(Cost(player, Divinity) == 2, "another death-processing pass adds nothing");
     }
 
     private static void Smoke()

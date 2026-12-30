@@ -60,7 +60,7 @@ CARDS = {
 HEROES = {1: ("HERO_07", "HERO_07bp"), 2: ("HERO_08", "HERO_08bp")}
 # RECORD FORMAT 里列的字段; 步骤上的 block、choice 只在有的步上有。
 RECORD_FIELDS = {"format", "source", "first_player", "local_player", "players", "mulligan", "steps", "final",
-                 "result", "skipped_lines", "block_types"}
+                 "result", "skipped_lines", "block_types", "deck_lists"}
 STEP_FIELDS = {"actor", "kind", "source", "target", "position", "pick", "branch", "legal", "draws", "deck_bottom",
                "deck_out", "turn", "state", "block", "choice"}
 VIEW_FIELDS = {"mana", "mana_left", "hero", "board", "hand", "costs", "power", "weapon", "deck", "secrets"}
@@ -611,6 +611,37 @@ def _pick_game(log, *, order=(0, 1, 2), picked=1, rest=None, whole=True):
     return {"deck": deck, "enemy": enemy, "enemy_deck": enemy_deck}
 
 
+def _cycle_game(log):
+    """本地玩家(Ann, 1 号, 先手)第一回合打出 CS2_168, 开局抽到的那张 LOOT_017 第三回合被洗回牌库又抽回来:
+    同一张实体两次离开牌库, 牌库的已知组成里只记一份(洗回再抽的循环不重复记账)。"""
+    g = _Game(log, names={1: ANN, 2: BOB}, first=1, local=1, start="10:00:00")
+    g.create()
+    deck = g.deck(1, ["LOOT_017", "DAL_602"] + [None] * 25)
+    enemy_deck = g.deck(2, [None] * 26)
+    hand, enemy = g.deal(1, ["CS2_168", "TSC_908"]), g.deal(2, ["SW_075", "CS2_120"])
+    g.mulligan(keep={1: hand, 2: enemy})                # 两边都不换
+    g.turn_start(1, 1, draw=deck[0])
+    playable = [(key, None if CARDS[g.card(key)][1] <= 1 else TOO_EXPENSIVE) for key in g.hand[1]]
+    g.options(playable + [(g.power[1], TOO_EXPENSIVE)])
+    g.send_option(_option_of(playable, hand[0]))
+    log.block("PLAY", hand[0])
+    g.from_hand(1, hand[0], "PLAY", pos=1)
+    log.ptag(1, "RESOURCES_USED", 1)
+    log.end_block()
+    g.options([(g.power[1], TOO_EXPENSIVE)])
+    g.end_turn()
+    g.turn_start(2, 1, draw=enemy_deck[0])
+    _opponent_plays(g, enemy[0], 1)
+    g.turn_start(1, 3)                                  # 那张还在牌库里(刚被洗回): 回合开始不抽
+    g.from_hand(1, deck[0], "DECK")                     # 效果的前一半: 洗回牌库
+    g.to_hand(1, deck[0])                               # 后一半: 同一张实体再抽上来
+    g.options([(g.power[1], None)])
+    g.end_turn()
+    g.turn_start(2, 2, draw=enemy_deck[1])
+    _opponent_plays(g, enemy[1], 1)
+    g.end_game(1)
+
+
 def _damage_game(log):
     """本地玩家(Ann, 1 号, 先手)第一回合打出 CS2_168, 第三回合装上武器 CS2_106, 第五回合先用武器砍了对面的英雄,
     再用自己的 CS2_168 撞对面的 CS2_120(自己死了, 对面剩 1 血)。日志里受伤、用掉耐久只改 DAMAGE, 不改
@@ -780,6 +811,27 @@ class ReplayFromLogTests(LeagueCase):
                 if isinstance(view, dict):
                     self.assertEqual(set(view), VIEW_FIELDS)
 
+    def test_deck_lists_carry_each_side_s_known_deck(self):
+        """记录末尾给每一方一份牌库的已知组成(转换器派生, 重演方回填用): 开局发到的牌、换牌补抽、
+        每一步的抽牌按出现先后, 可重复; 硬币不是牌库里的牌(建在手牌里), 不进清单; 没揭晓的牌(None)
+        也不进——重演方拿填充卡补足那一格。"""
+        record, _ = self._mirror_record()
+        self.assertEqual(record["deck_lists"], {
+            # 本地: 开局三张 + 换牌补抽两张 + 第 1/3 回合的抽牌
+            "1": ["CS2_168", "TSC_908", "LOOT_017", "WW_441", "MIS_027", "BT_300", "LOOT_017"],
+            # 对手: 开局四张里只揭晓过打出的那一张(别的牌日志从头到尾没翻面), 硬币不在
+            "2": ["CS2_168"]})
+        self.assertNotIn(COIN, [c for ids in record["deck_lists"].values() for c in ids])
+
+    def test_deck_list_counts_a_returned_card_once(self):
+        """牌库的已知组成按实体记, 不按离开事件记: 同一张牌洗回牌库又抽起来, 清单里只有一份。按事件记会把
+        恩佐斯那类死了洗回、再抽起、再死的循环记成好几份, 回填出来的牌库比记录超发, 第一步的张数就错了。"""
+        log = _Log()
+        _cycle_game(log)
+        record = self._build(self._write(log))[0]
+        self.assertEqual(record["deck_lists"]["1"], ["CS2_168", "TSC_908", "LOOT_017"])
+        self.assertEqual(record["deck_lists"]["2"], ["SW_075", "CS2_120"])
+
     # ---------- 2. 匿名 ----------
 
     def test_record_text_carries_no_player_name_or_account(self):
@@ -906,7 +958,7 @@ class ReplayFromLogTests(LeagueCase):
         self.assertEqual((reason, len(record["steps"])), (None, 5))
 
     def test_a_game_whose_players_are_not_numbered_1_and_2_is_skipped(self):
-        """大厅里坐过别人的对局, 日志里的玩家编号是 1 和 3(2026-12-12 见过一局, 没有模式、一局里 12 个 GAME_RESET):
+        """大厅里坐过别人的对局, 日志里的玩家编号是 1 和 3(见过一局, 没有模式、一局里 12 个 GAME_RESET):
         记录里的玩家编号就是日志里的, 引擎的重放器只认 1、2 号, 这样的局不成记录。"""
         game = replay._Game(None, 0)
         game.player_entities, game.local_player = {1: 11, 3: 12}, 1
