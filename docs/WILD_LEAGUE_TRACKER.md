@@ -88,7 +88,7 @@
 
 ## 2. 现状（2026-12-10）
 
-### 2.1 现在的状态（做完一个单元就改这张表；最后一次：2026-12-30，**外审 P1 p1-mcts-lifetime 审计收口：MCTS 对象生命周期查实无缺陷，零修复零落码**——节点池/键表/跨实例残留/引用悬空逐项带证据排除，无残留合同由双尺度 determinism proof 钉住、proofs 390 绿复跑，两条有界滞留记账不修；详见 2.3 审计条目。上一条：r8 首测判定过线，base-v1-r8 立新基、停机计数清零，见 2.3。）
+### 2.1 现在的状态（做完一个单元就改这张表；最后一次：2026-12-30，**外审 P1 p1-double-loop 收口：Runner/RecordedGame 双循环收敛，GameWalk 共用走局循环落地**——守护/分发/白板/空转守卫/崩溃现场/GameResult 组装只此一份，两处循环变薄壳、差异全在钩子；写记录方补齐空转守卫与崩溃现场、引擎拒绝改同一条停摆；记录字节面不变，league-replay-samples 逐决定一致绿，proofs 390 绿复跑；详见 2.3。上一条：外审 P1 p1-mcts-lifetime 审计收口，零修复零落码，见 2.3。）
 
 | 项 | 现状 |
 |---|---|
@@ -174,6 +174,8 @@
 | 「每当本随从攻击时」（读不到被打目标） | `Actions/AfterAttackRules.Register(dbfId, 步骤)`：AFTER_ATTACK 的事件只有攻击者，触发里挂它返回的任务，步骤在攻击结算完之后跑 | `stack.Number1` 是被打目标的实体号；TheLeviathan 同一条路 | `card-TTN_330`、`card-TOY_100` |
 
 ### 2.3 历史（按时间的叙述，2026-12-13 之前每一步一条；不必读，有疑问再按加粗的标题查）
+
+**外审 P1 p1-double-loop 收口：Runner/RecordedGame 双循环收敛（2026-12-30，fix f70cc284）**：外审第二轮 P1 条（实走与重演两套走局/状态推进路径，漂移风险）。盘点坐实决策通道上一轮已合一（RecordedGame 的 Legal/Act/BlankId 全走 Runner 的），真正的双循环是外层控制流——Runner.Play 与 Recorder.Run 各自一份 while 循环，且已漂移四处：**空转守卫**（MaxRepeats 连发 30 次同动作即停）只在实走有，写记录方没有（训练样本的写入循环反而没有防空转）；**崩溃报告**——实走 Crashed=true＋doing＋Waiting＋栈帧，写记录方只报异常名＋消息、Crashed 恒 false（record 模式 seats.Finish 的崩溃计数一直漏记）；**停摆消息**——动作上限类不带最后动作名；**引擎拒绝语义**——实走=停摆、写记录=抛异常（故障归类不一致）。收敛落地：新 `sim/league/GameWalk.cs`，共用走局循环一份（守护/分发/白板/空转/不变量检查/异常现场/最终 GameResult），Runner.Play 与 Recorder.Run 变薄壳，差异全在钩子（实走 WalkStep＋afterStep/traced；记录方 Execute 换牌拦截不计步＋Finish 落 Record.Final/Result），四处漂移全部对齐。记录字节面不变（RecordStep 的前后差分照旧；mulligan 拦截步照旧不查不计），league-replay-samples 逐决定一致绿坐实；check 口径对齐成骨架统一的步后查（同一状态点、同一报文编号，写记录方原来的步前查去掉）。GameResult.Actions 口径不变（换牌不计步，仍等于记录步数）。**不收编的边界**：ReplayPlayer/ReplayExecute 是重演消费方（按记录固定步执行，无策略分发），归重演复原战役（第一优先）所有，本格不碰。新增断言（runner-invariant）：实走与写记录两路策略抛异常都报 Crashed＋waiting 现场，记录的 Final/Result 照落。proofs 390 绿复跑（含重演对账）。
 
 **外审 P1 p1-mcts-lifetime 审计收口：MCTS 对象生命周期查实无缺陷（2026-12-30）**：外审第二轮 P1 条（「节点/表跨 playout 或跨波残留、复用未清、引用悬空」）按格任务逐项审计；searchfix 三面（访问分母/同叶重挂/虚损失，b1535ea4）不重开，凡动访问/评分语义的发现不落码。指控逐项排除：**节点池归还**——树无节点池，Node 普通堆分配，Search 每决定一个对象整体丢弃（MctsPolicy.cs:231 每决定 `new Search`，无跨决定复用路径），Parent↔Children 环引用由 GC 回收；**键表清理**——Node.Key/KeyParts 建子算一次后只读，CreatedIds 是 spec §9 路径映射的原型空间锚点（设计内跨模拟状态，随 Search 决定级丢弃），slot.PathMap 一槽一份波末即丢，Archetypes.Load 三表整表替换无累积（Archetypes.cs:183-185）；**跨 Search 实例残留**——静态可变态全量核对（模拟器 grep + 搜索链路逐文件）：只剩配置开关（Gumbel/RootNoise 族，有意进程级、proof 触点全带 try/finally 还原）、Profile 计数器（诊断，ResetProfile）、AfterClone 钩子（proof 专用）与评估器会话缓存（OnnxEvaluator.Dispose 是空实现=会话进程级共享的有意设计，无 disposed 悬空），Runner/Observation/HiddenZoneRules/ProvenancePools/RepeatGuard 零静态缓存；唯一真全局标志 `HiddenZoneRules._installing` 有 try/finally 保护（HiddenZoneRules.cs:239-277），Install 中途抛（Search 作废计数的预期路径）也还原。**无残留合同已被 proof 双尺度钉住**：决策级同种子同树逐位一致（SearchProof.cs:170-173、league-search-invariants 场景九、SearchRootNoiseProof:110/200/204——同进程顺序两实例，正是跨实例残留会打红的形状），游戏级同种子同策略两局 winner/turns/actions 一致（SearchProof.cs:106-109）；收口时全量 proofs **390 绿复跑**坐实（含虚损失守恒故障注入、单波满槽 DuplicateExpansions==0）。**两条有界滞留记账不修**：①Node.Task（PlayerTask→Entity→Controller→Game）把创建它的那个克隆 Game 图钉到 Search 丢弃为止，每决定有界、优化轮量具实测过线，改它=动 MatchTask/RegisterPath 匹配语义=搜索行为变化，按边界要走 ≥600 局同模型 A/B 协议；②MctsPolicy._game/_decisionGame 持上一局引用到本座位下一决定（ReferenceEquals 换局检测的代价），每座位一份有界。零修复零落码，格任务「查实无问题就带证据收口，不硬造修复」的字面执行。
 
