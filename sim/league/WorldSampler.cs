@@ -6,27 +6,17 @@ using SabberStoneCore.Model.Entities;
 namespace LeagueSim;
 
 /// <summary>
-/// 抽世界（搜索抽世界的设计第 6 节的发牌算法，第 2–4 节的规则）：真局面 + 候选行上的信念分布 + 对手真实主牌表
-/// + 种子 → 一个 <see cref="WorldSample"/>（对手三个暗区每个槽是哪张牌、牌库和奥秘的重排、计数、残差实体号）。
-/// 纯函数：不克隆、不装——装是 <see cref="HiddenZoneRules.Install"/> 的事，调用方（Search）先克隆再装。
-/// <para>读的只按设计第 8 节的边界：公开的牌（打牌历史 ∪ 墓地 ∪ 身份标记在的暗牌，按实体去重）；三个暗区的
-/// 张数和位置；身份/位置标记；来路标记；以及残差那一步要的判断——没有来路的未知槽，真牌在不在候选牌表并集里。
-/// 除此之外真牌是哪张、排在哪，不读；未知槽上带着的状态（减费那些）随槽位走，不读它属于哪张牌。
-/// 池发不满的槽随机留真牌并单独计数（负责人的裁定）。随机数是种子自带的 splitmix64（设计第 8 节），
-/// 不引引擎的 Random 也不引 System.Random——同一个种子抽出的世界逐槽相同。</para>
+/// 根据公开证据和信念分布抽取对手世界，由搜索装入副本。
+/// <para>严格模式仅保留已标记为对手可见的身份和位置。其余槽按公开牌池发牌，
+/// 不读取暗牌身份或私有来路，无法填满则作废该次模拟。兼容模式按来路重抽，
+/// 候选范围外和发不满的槽保留原牌。</para>
 /// </summary>
 public static class WorldSampler
 {
     /// <summary>
-    /// 抽一个对手世界。strictPool 只使用公开版本牌表，池不足时抛出异常，由搜索作废该次模拟。
-    /// <paramref name="belief"/>：候选行上的分布（和评估器 belief 输出同序，长 MaxCandidates）；不是分布
-    /// （null、行数不够、负数、NaN 或无穷、全 0）退成占比，再退成均匀（设计第 2 节）。
-    /// <paramref name="theirTrueList"/>：对手真实主牌表——仅兼容模式下没有候选行时原型就是它（权重 1，设计第 2 节）；
-    /// 候选和真表都没有时，没有来路的未知槽全部按残差留真牌。
-    /// 返回的世界只说每个槽是哪张牌（设计第 5 节：世界不表达状态）：手牌原槽换（null = 这个槽不换）；
-    /// 牌库和奥秘按实体下标的排列重排。身份标记在的牌按第 3 节放：位置标记在的原槽；只有身份的在牌库和
-    /// 奥秘里走重排随机散开，在手牌里留原槽（Install 的核对不许换身份标记实体的定义、手牌不重排，
-    /// 第 3 节的「偷来的手牌槽位随机」这条现在表达不了）。
+    /// 使用给定种子抽取一个对手世界。
+    /// <remarks>严格模式忽略真实牌表，公开池不足时抛出异常。兼容模式在缺少版本时回退到真实牌表。
+    /// 信念无效时按原型占比抽样，占比也无效时均匀抽样。返回的空槽表示保留实体定义。</remarks>
     /// </summary>
     public static WorldSample Sample(Game real, Controller them, float[] belief,
         IReadOnlyList<string> theirTrueList, ulong seed, bool strictPool = false)
@@ -37,7 +27,7 @@ public static class WorldSampler
 
         // 候选牌表并集：残差那一判只用它（设计第 8 节的边界）。没有候选行时，对手真实主牌表就是那一张候选行
         // （设计第 2 节）；两者都没有时并集是空的——所有无来路的未知槽都算残差。
-        var candidateUnion = candidates.Count != 0
+        var candidateUnion = strictPool ? null : candidates.Count != 0
             ? new HashSet<string>(candidates.SelectMany(entry => entry.CardIds), StringComparer.Ordinal)
             : theirTrueList != null
                 ? new HashSet<string>(theirTrueList, StringComparer.Ordinal)
@@ -268,7 +258,7 @@ public static class WorldSampler
     }
 
     /// <summary>
-    /// 三个暗区逐实体分类（设计第 6 节）：位置标记在的原槽留真牌，只有身份标记的走重排；来路不是开局的走重抽；
+    /// 严格模式只区分公开与未知，兼容模式按以下规则分类：位置标记在的原槽留真牌，只有身份标记的走重排；来路不是开局的走重抽；
     /// 剩下没有来路的，定义换不动（英雄牌这类——HiddenZoneRules.DefinitionSwappable 的排除清单，换不动的槽
     /// 发出去只会被 Install 拒掉）或真牌不在候选牌表并集里的，是残差、留真牌；其余进发牌。真牌只在这里为
     /// 残差那一判读一次（设计第 8 节的边界），别处不读；类型的读取只为装填契约服务，不进世界、不进信念。
@@ -278,11 +268,11 @@ public static class WorldSampler
         var slots = new ZoneSlots(entities);
         foreach (IPlayable entity in entities)
         {
-            // 位置标记在就算位置已知，不看身份标记：引擎 Install 的契约是位置标记在的槽不许换牌、不许挪
-        // （league-hidden-zones 钉住），采样器要是把这种槽发出去，每个世界都会被 Install 拒掉。
-        // 设计里位置标记总跟身份标记一起设（spec 第 3 节），只有位置的标记现在没有布点会设。
-        if (HiddenZoneRules.PositionKnownToOpponent(entity)) slots.KnownPosition.Add(entity);
+            // 安装器禁止改动位置已知的槽，先判位置再判身份。
+            if (HiddenZoneRules.PositionKnownToOpponent(entity)) slots.KnownPosition.Add(entity);
             else if (HiddenZoneRules.KnownToOpponent(entity)) slots.KnownIdentity.Add(entity);
+            // 严格模式没有残差表。先按可见性分槽，不能用真实身份或生成来路决定哪些牌留在原位。
+            else if (candidateUnion == null) slots.Deal.Add(entity);
             else if (!HiddenZoneRules.ProvenanceOf(entity).IsOpening) slots.Provenance.Add(entity);
             else if (!HiddenZoneRules.DefinitionSwappable(entity.Card)
                 || !candidateUnion.Contains(entity.Card.Id)) slots.Residual.Add(entity);

@@ -12,9 +12,8 @@ namespace LeagueSim;
 /// <see cref="Search"/>——策略头给叶子的先验、价值头在叶子上截断、终局用真实结果，没有 rollout，也不引用贪心或
 /// 随机策略（设计表 docs/superpowers/specs/2026-12-17-value-network-v2-revision-design.md 的 §8）。
 /// <para>每个可搜索的决定建一个 <see cref="Search"/>：评估器从构造进来（<c>--model</c> 的 ONNX 模型），
-/// 模拟数 <see cref="Simulations"/>、探索常数 <see cref="Exploration"/> 照旧可调。对手的真实主牌表
-/// （<see cref="TheirTrueList"/>，构造器收或由 SeatPolicies 按座位给）非空时搜索每次模拟抽一个对手的世界装进副本
-/// （spec docs/superpowers/specs/2026-12-18-search-world-sampling-design.md）；null ＝不抽世界（第 3 步行为）。
+/// 模拟数 <see cref="Simulations"/>、探索常数 <see cref="Exploration"/> 照旧可调。严格模式由 <see cref="StrictPool"/> 开启公开采样。
+/// 兼容模式在提供 <see cref="TheirTrueList"/> 时抽样，未提供时直接在副本中搜索。
 /// 换牌走评估器的换牌头（合不成「留下哪几张」就全留，照 NeuralPolicy 的换牌路子），不搜索、不退回；唯一合法动作
 /// 直答；其余决定先过回合内的重复护栏（<see cref="RepeatGuard"/>，自己的计数表，换了局或回合先清——和 NeuralPolicy
 /// 同一条规则），过滤后的清单进搜索。终选温度的局数窗口（SOLOSTONE_PICK_TEMP_MOVES，缺省关）由这里数好
@@ -40,7 +39,7 @@ public sealed class MctsPolicy : IValuePolicy
     /// <summary>PUCT 探索常数（进 Search）。</summary>
     public double Exploration { get; set; } = 1.4;
 
-    /// <summary>对手的真实主牌表（按座位；null ＝搜索不抽世界，第 3 步行为）。构造器给，或 SeatPolicies 按座位给
+    /// <summary>对手的真实主牌表（仅兼容模式使用，null 表示不抽世界）。构造器给，或 SeatPolicies 按座位给
     /// （Policies.Create 不知道牌表，Program 把每个座位的对手牌表经 Seat 递进来）。</summary>
     public IReadOnlyList<string> TheirTrueList { get; set; }
 
