@@ -21,6 +21,8 @@ One section per task type; find yours here:
 
 ## Writing a card's behaviour
 
+- **两步瞄准先核对回答者。** 混乱吞噬（TTN_932）的任务链初次执行时仍带着敌方目标，`LeagueChoices.Deliver` 能将它送到回答回调。回调必须按法术控制者核验祭品，先断言等待回答时双方都活着，再验证最终去向。只查双方都进墓地会漏掉提前结算。见 `audit-dual`。
+
 From the independent reviews of the first card batches on 2026-12-10: five of the first seven came back with findings of
 these kinds.
 
