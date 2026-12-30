@@ -173,9 +173,9 @@ public sealed class MctsPolicy : IValuePolicy
 
     /// <summary>回合内的重复护栏计数（这一回合同一种动作做过几次；换了局或回合先清）。</summary>
     private readonly Dictionary<string, int> _repeats = new(StringComparer.Ordinal);
-    private Game _game;
+    // 整轮汇总保留策略实例，换局判定只需对象身份，不能让统计表持有整局。
+    private WeakReference<Game> _game;
     private int _turn = -1;
-    private Game _decisionGame;                  // 温度终选局数窗口的换局标记（与护栏的 _game 各自记，互不耦合）
     private int _gameDecisionIndex;              // 本局第几个可搜索决定（0 起；换牌/唯一合法动作不占号）
 
     public MctsPolicy(IEvaluator evaluator, int seed, int simulations = 64, IReadOnlyList<string> theirTrueList = null)
@@ -191,6 +191,14 @@ public sealed class MctsPolicy : IValuePolicy
     {
         if (legal == null || legal.Count == 0)
             throw new InvalidOperationException("MCTS received an empty legal list");
+
+        if (_game == null || !_game.TryGetTarget(out Game previous) || !ReferenceEquals(previous, game))
+        {
+            _game = new WeakReference<Game>(game);
+            _gameDecisionIndex = 0;
+            _turn = -1;
+            _lastVisibleInfo = null;
+        }
 
         // 换牌：不搜索。评估器的换牌头说留哪几张，合成「留下哪几张」的合法决定；合不成全留。
         if (player.Choice?.ChoiceType == ChoiceType.MULLIGAN)
@@ -214,9 +222,6 @@ public sealed class MctsPolicy : IValuePolicy
         }
 
         Decisions++;
-        // 温度终选的局数窗口（SOLOSTONE_PICK_TEMP_MOVES）：这是本局第几个可搜索决定（换局清零；换牌和唯一
-        // 合法动作不占号）。旗标缺省关时 Search 不读它，这个计数零影响。
-        if (!ReferenceEquals(game, _decisionGame)) { _decisionGame = game; _gameDecisionIndex = 0; }
         string visible = VisibleInfo(game, player);   // 树复用的候选：同一个回合、对手看得见的信息自上一次搜索以来没变
         if (game.Turn == _lastTurn && visible == _lastVisibleInfo) ReuseCandidates++;
         _lastTurn = game.Turn;
@@ -354,9 +359,8 @@ public sealed class MctsPolicy : IValuePolicy
     // 计数表是自己的：换了局或回合先清。
     private IReadOnlyList<PlayerTask> Allowed(Game game, IReadOnlyList<PlayerTask> legal)
     {
-        if (!ReferenceEquals(game, _game) || game.Turn != _turn)
+        if (game.Turn != _turn)
         {
-            _game = game;
             _turn = game.Turn;
             _repeats.Clear();
         }
