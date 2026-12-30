@@ -77,6 +77,23 @@ class ReplayStoreTests(LeagueCase):
         self.assertIn(f"{SESSION}: 2 record(s), 0 game(s) skipped", out)
         self.assertEqual(self._records(), [f"game-{SESSION}-01.json", f"game-{SESSION}-02.json"])
 
+    def test_update_reads_the_logs_dir_from_local_json_without_a_flag(self):
+        """--logs 缺省读库旁 local.json 的 logs_dir; 旗标在时旗标优先; 两处都没有报错并指路。"""
+        self._session()
+        (self.store / "local.json").parent.mkdir(parents=True, exist_ok=True)
+        (self.store / "local.json").write_text(json.dumps({"logs_dir": str(self.logs)}), encoding="utf-8")
+        self.assertIn(f"{SESSION}: 1 record(s), 0 game(s) skipped",
+                      self._main("update", self.store))
+        other = self.tmp_path / "EmptyLogs"
+        other.mkdir()
+        # 旗标指向空目录: 若配置赢了这里会扫到会话报 unchanged, 所以只见索引行就是旗标优先的证据
+        out = self._main("update", self.store, "--logs", other)
+        self.assertNotIn(f"{SESSION}:", out)
+        bare = self.tmp_path / "bare-store"
+        with self.assertRaises(SystemExit) as caught:
+            self._main("update", bare)
+        self.assertIn("local.json", str(caught.exception))
+
     def test_nothing_named_after_a_person_reaches_the_store_or_the_output(self):
         """目录名可能是人随手起的: 会话名换成 log- 加路径的摘要, 目录名不进 sessions.json、index.json 和标准输出。
         玩家名和账号在记录里就没有。"""

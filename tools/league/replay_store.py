@@ -6,9 +6,10 @@
 客户端只留最近几个会话的 Power.log, 旧的自己滚掉(2026-12-13 看: 留 6 个会话, 12-10 试跑用的那批已经没了):
 转出来的记录和裁开的日志是那些对局留下的唯一一份, 所以存在库里, 不放临时目录。
 
-    python -I -B tools/league/replay_store.py update <记录库> --logs <客户端的 Logs 目录> [--force]
+    python -I -B tools/league/replay_store.py update <记录库> [--logs <客户端的 Logs 目录>] [--force]
         扫描 Logs 目录下的会话(每个子目录里的 Power.log)。上次转过、日志没再变长的跳过; 其余的逐局裁开、转成记录,
         然后重写索引。客户端正在写的那个会话日志还在长, 下次 update 发现字节数变了会重转一遍。
+        --logs 缺省时读库旁的 local.json(键 logs_dir, 本机路径不入库); 两处都没有才报错。
     python -I -B tools/league/replay_store.py add <记录库> <记录文件或目录> ...
         收进别处生成的记录(格式 solostone-replay/1, 文件名 game-<会话>-<第几局>.json): 日志已经滚掉、
         只剩记录的那些对局。
@@ -462,7 +463,7 @@ def main(argv=None) -> int:
     commands = ap.add_subparsers(dest="command", required=True)
     update = commands.add_parser("update", help="把 Logs 目录下的会话转成记录, 重写索引")
     update.add_argument("store", type=Path)
-    update.add_argument("--logs", type=Path, required=True, help="客户端的 Logs 目录(每个会话一个子目录)")
+    update.add_argument("--logs", type=Path, help="客户端的 Logs 目录(每个会话一个子目录); 缺省读库旁 local.json 的 logs_dir")
     update.add_argument("--force", action="store_true", help="日志没变的也重转")
     add = commands.add_parser("add", help="收进别处生成的记录")
     add.add_argument("store", type=Path)
@@ -482,6 +483,12 @@ def main(argv=None) -> int:
     store.logs.mkdir(parents=True, exist_ok=True)
     summary = None
     if args.command == "update":
+        if args.logs is None:
+            local = store.root / "local.json"
+            if local.is_file():
+                args.logs = Path(json.loads(local.read_text(encoding="utf-8"))["logs_dir"])
+        if args.logs is None:
+            raise SystemExit('no Logs directory: pass --logs, or write {"logs_dir": "..."} into <库>/local.json (库里, 不入库)')
         if not args.logs.is_dir():
             raise SystemExit("the Logs directory was not found")
         print("\n".join(store.update(args.logs, args.force)))
