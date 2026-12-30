@@ -851,6 +851,9 @@ namespace SabberStoneCore.Model.Entities
 			if (value != 0) _data[GameTag.DAMAGE] = value;
 		}
 
+		/// <summary>记录手牌伤势，保留伤害标签和历史，不把随从加入战场死亡队列。</summary>
+		internal void WoundInHand(int amount) => SetDamage(Actions.DamageArithmetic.Add(Damage, amount), destroyOnLethal: false);
+
 		private void SetDamage(int value, bool destroyOnLethal = true)
 		{
                 int historyHealthBefore = this is Hero && ReferenceEquals(Controller.Hero,this) ? Health : 0;

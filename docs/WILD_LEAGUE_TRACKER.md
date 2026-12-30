@@ -92,6 +92,7 @@
 
 | 项 | 现状 |
 |---|---|
+| 手牌伤害（audit-damage） | 枪手库尔特鲁斯（WW_401）每枪重新选取手牌随从。手牌伤害不消耗圣盾，致死只移出手牌，不计销毁或战场死亡。存活伤势随实体上场。依据见 [规则说明](https://hearthstone.wiki.gg/wiki/Gunslinger_Kurtrus)。 |
 | 先手裁决（audit-hooks） | 开局先取指定或随机先手，再由 StartOfGameRules 处理后手声明，只标记最终先手。双方都带或都不带时保留原结果。engine-ids 实测基线 489，卡牌文件内的声明不计入。 |
 | 搜索统计（audit-memory） | 搜索策略仅用弱引用判断换局。保留多局座位统计时，正常结束和异常中止的对局都可回收。 |
 | 重演合法动作（audit-legal） | `ReplayCapture.LegalSignature` 收录手牌锻造。亮石旋岩虫（DEEP_024）满场或仅有 2 费时可以锻造，1 费时不可锻造。出牌、快枪与锻造版战吼沿用单卡规则。 |
