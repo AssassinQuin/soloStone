@@ -114,7 +114,7 @@ KIND_CHUNK = 50_000        # row_kinds 每次算几个决定的行
 
 # 磁盘缓存（load 走它，说明在文件开头）
 CACHE_VERSION = 2                 # 缓存的格式：行表怎么排、哪个数组进哪个文件变了的加一，旧缓存自动作废
-                                  # v2：visits 裁回访问数、均值另存 ameans（2026-12-24 的逐动作搜索均值）
+                                  # v2：visits 裁回访问数、均值另存 ameans（逐动作搜索均值）
 CACHE_HOME = Path(__file__).resolve().parents[3] / "private" / "train-run" / "cache"   # 仓库的 private/ 下，不入库
 STATE_WIDTH = 3 + WIDTH           # 状态行表的一行：卡、第二卡、原型，加 16 个数（都是 int16）
 ACTION_WIDTH = 2 + WIDTH          # 动作行表的一行：卡、第二卡，加 16 个数
@@ -144,7 +144,7 @@ class Samples:
     counts: np.ndarray
     actions: np.ndarray  # int16 [D]：动作块的行数（和 astart 的差一致，读的时候核对过）
     label: np.ndarray    # int32 [D]：合法清单里的下标（-2 是访问次数），没有答案是 -1
-    phase: np.ndarray    # int8 [D]
+    phase: np.ndarray    # int8 [D]：0 无、1 换牌、2 普通，3 起各来源自定义
     kind: np.ndarray     # int8 [D]：0 换牌，1 普通
     seat: np.ndarray     # int8 [D]
     turn: np.ndarray     # int16 [D]：game.Turn，对局计数器的第几回合（先手的第一个回合是 1）
@@ -250,7 +250,7 @@ class Samples:
         和 visits 同一个读法。文件里装它的是 -2 决定访问段后面的「哨兵 -1 + 每个动作一个 float」（SamplesProof
         对拍写侧的 MctsPolicy.LastMeanValues）；旧文件、没开门的文件里全是 None。「跑过搜索」的凭据与
         search_value() 同一关（label == -2）。有了它，回合重要性（动作间价值差）和「这张牌该不该出」
-        （Q(出) − 这里的 V = search_value()）全部离线可得（2026-12-24 调研第 5 节）。"""
+        （Q(出) - 这里的 V = search_value()）全部离线可得。"""
         if self.means is None:
             return np.full(self.decisions, None, dtype=object)
         return self.means
@@ -795,8 +795,7 @@ class Ragged:
 
 def _release_pages(table) -> None:
     """把一个内存映射数组占的页从进程的工作集里放出去。Windows 上是 VirtualUnlock（它回「没锁住」，可工作集确实降下来：
-    2026-12-19 在这台机器上量的，2 GB 的映射，工作集 2.03 GB → 0.03 GB，0.16 秒，再读一遍是软缺页）；类 Unix 是
-    madvise(MADV_DONTNEED)。做不到就算了。"""
+    2 GB 的映射量过，工作集 2 GB → 0.03 GB，再读一遍是软缺页）；类 Unix 是 madvise(MADV_DONTNEED)。做不到就算了。"""
     mapping = getattr(table, "_mmap", None)
     if mapping is None:
         return
@@ -983,7 +982,7 @@ def _build(directory, paths, seats, digest, files) -> None:
     """流式地建一份缓存：先只走头量出尺寸（座位筛选之后的），按尺寸用 open_memmap 建好各个 .npy，再一份文件一份文件地
     解码，把这个文件的块写进去就放掉——内存里任何时刻只有一份文件解码出来的列。建在旁边的临时目录里，好了改名；
     中途出错就把临时目录删掉，不留半份。
-    词表不同的文件不再拒收（2026-12-19）：引擎换了（别名并掉、新卡进来）之后，第 0 轮和第 1 轮的样本天然是两套词表，
+    词表不同的文件不再拒收：引擎换了（别名并掉、新卡进来）之后，第 0 轮和第 1 轮的样本天然是两套词表，
     而每份文件头里都带着自己的字典——按卡牌 ID 换算到并集就是安全的。并集的次序：第一份文件的词表原序在前，后面的文件
     多出来的 ID 按各自次序接在后面；原型同理（画像、份额、职业取第一次出现的那份）。词表相同的组合不建并集、不过查表，
     数组和原来逐字节一样，老缓存照用。"""

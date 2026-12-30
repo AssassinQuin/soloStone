@@ -36,7 +36,8 @@ public interface IValuePolicy : IPolicy
 /// 单精度搜索均值（MctsPolicy.LastMeanValues，和合法清单同序，没访问过的动作是 NaN），尾巴的个数把整段数完
 /// = 2×动作数 + 1；没开时个数正好是动作数，字节与旧文件逐位相同。访问数非负，-1 不可能是访问数，读侧按个数与
 /// 哨兵认段；不知道这段的旧读侧按个数把整段读走，不炸。
-/// 阶段是标答案的那一方给的（线策略用到哪条规则），没有是 0。rollouts &gt; 0 的决定在尾巴上再有四个 int：
+/// 阶段是标答案的那一方给的（线策略用到哪条规则），没有是 0；下限各来源一致——1 换牌、2 普通，3 起是各线
+/// 自己的阶段号（文件头 tag 认来源）。rollouts &gt; 0 的决定在尾巴上再有四个 int：
 /// 往后模拟里终结的局数、威胁的局数、崩了的局数、没打完的局数（「都不是」= rollouts 减这四个；
 /// 崩了的加没打完的超过一半，标签作废）。没标的决定两个尾巴都没有。</para>
 /// <para>文件尾（最后一局之后）：int -1，然后 7 个 int——没打完的局数（这一份文件里 finished == 0 的局）、
@@ -639,9 +640,8 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
             Close();
             _game = game;
             // 原型对和牌表号对都在这局开始时读定、存住：Close 要等下一局的第一个决定才跑，到那时真实接线里
-            // SeatPolicies 的牌表已被下一局覆写，再读就是下一局的一对（2026-12-17 终审发现 2；牌表号对是
-            // 并行采样的分片比对翻出来的同一类——串行里下一局的牌表盖了上一局写出去的 deck_id，@原型抽牌时
-            // 局局不同就看得出，固定牌表看不见）。
+            // SeatPolicies 的牌表已被下一局覆写，再读就是下一局的一对（牌表号对同坑：串行里下一局的牌表盖了
+            // 上一局写出去的 deck_id，@原型抽牌时局局不同就看得出，固定牌表看不见）。
             (_mineArch, _theirArch) = _archetypes != null ? _archetypes(game, player) : (-1, -1);
             (_mineDeck, _theirDeck) = _decks != null ? _decks(game, player) : ("", "");
             _player = player;
@@ -734,7 +734,7 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
             .ToArray();
 
     /// <summary>采集端收尾（这一批跑完了）：先把还没落盘的最后一局关掉（Close 是懒的，要等下一局的第一个决定或 Dispose，
-    /// 直接写文件尾会把整局块留在文件尾后面——2026-12-18 采集的真实文件被读侧抓出来），再写文件尾。崩了的局数和打局的墙钟毫秒由调用方给。</summary>
+    /// 直接写文件尾会把整局块留在文件尾后面），再写文件尾。崩了的局数和打局的墙钟毫秒由调用方给。</summary>
     public void Finish(int gamesCrashed, long gameMs)
     {
         Close();

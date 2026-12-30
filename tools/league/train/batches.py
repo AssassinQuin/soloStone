@@ -26,6 +26,7 @@ if (M.STATE_ROWS, M.ACTION_ROWS, M.HAND_OFFSET, M.DECK_SLOTS, M.CANDIDATE_START)
 if (S.FIXED_KINDS[1], S.FIXED_KINDS[2], S.FIXED_KINDS[3], S.FIXED_KINDS[5], S.FIXED_KINDS[6], S.FIXED_KINDS[8]) != \
         (S.MY_RESOURCE_KIND, S.THEIR_RESOURCE_KIND, 1, 3, 4, 6):
     raise RuntimeError("the damage control reads fixed rows 1, 2, 3, 5, 6, 8 by kind; Observation.FixedRows changed")
+# 分阶段报吻合率的阶段名：Boarlock V1 的 2–6（换牌单报不走这里；phase 3 起各来源自定义，文件 tag 认来源）。
 PHASES = {2: "ordinary", 3: "discard", 4: "feed", 5: "setup", 6: "loop"}
 HOLDOUT_FRACTION = 0.1           # 留出多少（按种子）
 BUCKET_BATCHES = 64               # 按长度分桶：每这么多批的决定为一段

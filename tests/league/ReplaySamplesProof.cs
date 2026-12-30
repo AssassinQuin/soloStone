@@ -13,7 +13,7 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class ReplaySamplesProof
 {
-    private const int MulliganPhase = 1, PlainPhase = 3;
+    private const int MulliganPhase = 1, PlainPhase = 2;
 
     [GroupProof("league-replay-samples")]
     internal static void Run()

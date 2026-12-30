@@ -10,7 +10,7 @@ namespace LeagueSim;
 // 打出、攻击、英雄技能、回合结束、选择）在动作执行前取观察和答案，写成两个座位的 .ls4。
 // 文件的 tag 带 owner-replay：evaluate 读到这个 tag 就把它的吻合率作为「负责人吻合率」一行报出来。
 // 重放走「接着比」模式：做不了的决定不写样本，按数和原因报出来（不静默）。
-// 答案的写法和 RecordingPolicy 一致：普通决定是合法清单的下标，换牌是「留」的位掩码；阶段 1（换牌）、3（普通）。
+// 答案的写法和 RecordingPolicy 一致：普通决定是合法清单的下标，换牌是「留」的位掩码；阶段走全来源的下限：1（换牌）、2（普通）。
 // 卡组画像（设计第 2 节）：每个座位的画像优先从记录的内嵌牌表算（ReplayRecord.DeckInfo → Archetypes.Profile），
 // 显式传给 Build——每局一份，这个座位的全部决定共用，writer 存这局第一个决定的那份写进每局块；记录没带牌表
 // （日志写的记录就没有）传 null，观察自己从可见段现算（Archetypes.ProfileOf），Notes 里按方说明。
@@ -75,7 +75,7 @@ public static class ReplaySamples
                 return;
             }
             writers[seat].Decision(steps[seat]++, seat + 1, point.Game.Turn, observation, label,
-                observation.Mulligan ? 1 : 3, float.NaN);
+                observation.Mulligan ? 1 : 2, float.NaN);
             result.Decisions[seat]++;
             emitted++;
         }

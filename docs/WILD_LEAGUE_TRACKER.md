@@ -88,7 +88,7 @@
 
 ## 2. 现状（2026-12-10）
 
-### 2.1 现在的状态（做完一个单元就改这张表；最后一次：2026-12-30，**外审 P1 p1-double-loop 收口：Runner/RecordedGame 双循环收敛，GameWalk 共用走局循环落地**——守护/分发/白板/空转守卫/崩溃现场/GameResult 组装只此一份，两处循环变薄壳、差异全在钩子；写记录方补齐空转守卫与崩溃现场、引擎拒绝改同一条停摆；记录字节面不变，league-replay-samples 逐决定一致绿，proofs 390 绿复跑；详见 2.3。上一条：外审 P1 p1-mcts-lifetime 审计收口，零修复零落码，见 2.3。）
+### 2.1 现在的状态（做完一个单元就改这张表；最后一次：2026-12-30，**外审 P1 p1-snapshot-numbering 收口：重演转换的类型编号口径修齐**——重演转换的普通决定 phase 3→2（下限全来源一致：0 无、1 换牌、2 普通，3 起各线自定义），原 3 撞各老师线的挖/弃牌段、fit 分阶段负责人吻合率把重演普通决定全记进 discard 桶；proof 镜像常数同改、三处读点补 phase 词表口径，两格式读写两端逐类型字段审计过、其余口径全一致；proofs 390 绿复跑；详见 2.3。上一条：外审 P1 p1-double-loop 收口，GameWalk 共用走局循环落地，见 2.3。）
 
 | 项 | 现状 |
 |---|---|
@@ -174,6 +174,8 @@
 | 「每当本随从攻击时」（读不到被打目标） | `Actions/AfterAttackRules.Register(dbfId, 步骤)`：AFTER_ATTACK 的事件只有攻击者，触发里挂它返回的任务，步骤在攻击结算完之后跑 | `stack.Number1` 是被打目标的实体号；TheLeviathan 同一条路 | `card-TTN_330`、`card-TOY_100` |
 
 ### 2.3 历史（按时间的叙述，2026-12-13 之前每一步一条；不必读，有疑问再按加粗的标题查）
+
+**外审 P1 p1-snapshot-numbering 收口：重演转换的类型编号口径修齐（2026-12-30）**：外审第二轮 P2 条（solostone-replay/1 与 solostone-samples/4 的类型字段冲突/复用/缺口）。两格式读写两端逐类型字段审计（replay_from_log.py/ReplayRecord.cs 写读、Samples.cs/samples.py 写读、data/replay-records/ 现存记录抽查）：replay 侧 step.kind 四值（option/choice/end_turn/block，写侧只发这四值）、block 三值（PLAY/ATTACK/POWER，写侧 depth-0 ACTION_BLOCKS 闸住）、draws tag（bottom/deck）、实体 kind（CardType 名）、choice（GENERAL 类）、decks/sideboards、samples 侧 kind 0/1、label -2/-1/>=0（换牌的 >=0 是留位掩码，写读两端都写明）、文件尾 -1 哨兵、访问段 -1 哨兵、first 0/1/2（读侧断言）、arch −1、magic LSAMPLE4↔solostone-samples/4（读侧还替 LSAMPLE3 报一条说了原因的错）——全部两端一致、无缺口；坐实的问题只有一个字段：**重演转换的普通决定 phase=3**。phase 的口径是「标答案的那一方给的」，但下限全来源一致（0 无、1 换牌、2 普通）——九条老师线全部 PhaseOrdinary=2、fit 侧 PHASES={2 ordinary, 3 discard, 4 feed, 5 setup, 6 loop}（Boarlock V1 词表）、Python 测试语料 np.where(kind==0,1,2)；转换器写的 3 撞 V1 的弃牌段（V2/BloodDk 等线是挖牌段），fit/evaluate 分阶段负责人吻合率把重演普通决定全部记进 discard 桶（phase 不进模型输入张量，训练无损、纯诊断错位）；league-replay-samples 的镜像常数 PlainPhase=3 同错，等值断言两边一起错所以从没红过。修：ReplaySamples 普通决定 3→2（换牌 1 不动）、proof 常数同改（等值断言语义不变——钉的是转换忠实于直记）、Samples.cs 类说明/samples.py 字段注释/batches.py PHASES 三处读点把词表口径写死（3 起各来源自定义、文件 tag 认来源）。升格式才加版本：phase 字段从无版本化词表、读侧不校验值域，旧记录兼容读不破——旧 owner-replay 转换文件的 phase 3 照读照算（错位归旧数据），新转换起正确，solostone-samples/4 不 bump。顺手带（增量执行）：Samples.cs 两处、samples.py 三处日期戳注释出位，samples.py 一处 U+2212 minus（GBK 终端打印即崩，format_lint 自己打印它就栽过）。proofs 390 绿复跑（含 league-replay-samples 逐决定一致）、工具测试 389 绿。
 
 **外审 P1 p1-double-loop 收口：Runner/RecordedGame 双循环收敛（2026-12-30，fix f70cc284）**：外审第二轮 P1 条（实走与重演两套走局/状态推进路径，漂移风险）。盘点坐实决策通道上一轮已合一（RecordedGame 的 Legal/Act/BlankId 全走 Runner 的），真正的双循环是外层控制流——Runner.Play 与 Recorder.Run 各自一份 while 循环，且已漂移四处：**空转守卫**（MaxRepeats 连发 30 次同动作即停）只在实走有，写记录方没有（训练样本的写入循环反而没有防空转）；**崩溃报告**——实走 Crashed=true＋doing＋Waiting＋栈帧，写记录方只报异常名＋消息、Crashed 恒 false（record 模式 seats.Finish 的崩溃计数一直漏记）；**停摆消息**——动作上限类不带最后动作名；**引擎拒绝语义**——实走=停摆、写记录=抛异常（故障归类不一致）。收敛落地：新 `sim/league/GameWalk.cs`，共用走局循环一份（守护/分发/白板/空转/不变量检查/异常现场/最终 GameResult），Runner.Play 与 Recorder.Run 变薄壳，差异全在钩子（实走 WalkStep＋afterStep/traced；记录方 Execute 换牌拦截不计步＋Finish 落 Record.Final/Result），四处漂移全部对齐。记录字节面不变（RecordStep 的前后差分照旧；mulligan 拦截步照旧不查不计），league-replay-samples 逐决定一致绿坐实；check 口径对齐成骨架统一的步后查（同一状态点、同一报文编号，写记录方原来的步前查去掉）。GameResult.Actions 口径不变（换牌不计步，仍等于记录步数）。**不收编的边界**：ReplayPlayer/ReplayExecute 是重演消费方（按记录固定步执行，无策略分发），归重演复原战役（第一优先）所有，本格不碰。新增断言（runner-invariant）：实走与写记录两路策略抛异常都报 Crashed＋waiting 现场，记录的 Final/Result 照落。proofs 390 绿复跑（含重演对账）。
 
