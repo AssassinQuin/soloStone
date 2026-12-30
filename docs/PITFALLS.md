@@ -1802,6 +1802,8 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
 
 ## Replay records and the store
 
+- **重演清单缺随从时，先查手牌动作。** 两局亮石旋岩虫（DEEP_024）分别满场和仅剩 2 费，下一步都少了 2 费，手牌原位变为 DEEP_024t。引擎已提供 `HandActionTask`，`ReplayCapture.LegalSignature` 漏列了它。对照动作前后手牌、费用和场位，再判断是否要改出牌规则。回归见 `audit-legal`。
+
 Records come from the owner's logs (`tools/league/replay_from_log.py`) and from the engine (`--record-dir`); the store
 under `private/replay-store` is local and never committed.
 

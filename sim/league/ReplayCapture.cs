@@ -183,6 +183,10 @@ public static class ReplayCapture
                 case TradeCardTask trade:
                     (kind, id) = SignatureOf(trade.Source);
                     break;
+                // 满场或付不起出牌费用时仍可能锻造。记录按动作发生前的手牌身份列出它。
+                case HandActionTask hand:
+                    (kind, id) = SignatureOf(hand.Source);
+                    break;
                 case PrepareCardTask prepare:
                     (kind, id) = SignatureOf(prepare.Source);
                     break;
