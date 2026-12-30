@@ -1473,6 +1473,13 @@ result). The store is local only.
   在共享卷 `/cache/build-*` 上写竞争撞文件锁（MSB3026 复制重试→MSB4018 GenerateDepsFile「being used
   by another process」），全波红。暖场时没撞是因为闸哈希一致全跳过；2026-12-24 五笔提交后首发
   256-sims 标定链实测（WAVE=2 两任务同时重编引擎）。
+
+- **查活进程别跨命名空间，更别拿另一个命名空间的号去 kill**：Git Bash（MSYS）的 `$$`/pidfile 是 MSYS pid，
+  PowerShell `Get-Process -Id` 吃的是 Windows pid——两套编号不同，拿 MSYS pid 去 PowerShell 查会误判
+  「进程已死」（2026-12-31：lambda 链其实活着，误判后重发造出三条并发轮询链；随后按错号盲 kill，
+  又打中无辜 shell）。判活用同命名空间：bash 里 `kill -0 <msys_pid>`，或 PowerShell 按
+  `Get-CimInstance Win32_Process` 的 CommandLine 过滤（排除本会话自己的 shell-snapshots 行）后再
+  Stop-Process。杀重复实例前先数清有几条、哪条是原始的，宁可留旧的清新的。
   *Rule:* lib.sh 的 `warm_build` 已插进四个发车脚本（起完常驻、发第一波之前）；新建发车脚本照抄。
   *Check:* 波任务日志里出现「build-gate: … 重编」且同波 >1 任务 = 没暖场。
 
