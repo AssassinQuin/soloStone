@@ -1,4 +1,5 @@
-﻿using System.Linq;
+﻿// 安息（VAC_457）：按双方随从死亡历史决定能否施放，并在结算时各自选最高费用。
+using System.Linq;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Model;
 using SabberStoneCore.Tasks;
@@ -6,22 +7,18 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
-    /// <summary>
-    /// 安息（VAC_457）：「每个玩家分别召唤其在本局对战中死亡的法力值消耗最高的随从。」
-    /// 先施法者、后对手。各自的候选是本局死过的自己的随从（对局历史事实，引擎的 FriendlyDeaths），
-    /// 取死时费用最高的那些；并列时随机选一个死亡事件。召唤走引擎的 SummonRecordedDeath（复活类效果共用：
-    /// 实体还在墓地里就带着可带回的状态复活，不在了按死时的定义建）。没有死过的随从、或战场已满，那一边就不召唤。
-    /// </summary>
     internal static class RestInPeace
     {
         internal const int DbfId = 109260;
 
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 57ab218b5fad）。
+        /// <summary>登记安息的施放条件和双方复活结算。</summary>
         [LeagueCard("VAC_457", 109260, Version = "57ab218b5fad")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.ConsumesHistory = true;
+            // 任一方有随从死亡即可施放，战场空位由各方结算时分别检查。
+            card.PlayAvailabilityPredicate = (controller, _) => controller.Game.HistoryFacts.Query.Deaths().Any();
             card.Power = new Power {
                 PowerTask = new CustomTask((g, c, s, t, stack) => {
                     foreach (var player in new[] { c, c.Opponent })
