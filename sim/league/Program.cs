@@ -189,6 +189,7 @@ static GameResult PlayOne(CommandLine options, SeatPolicies seats, string meta, 
     if (options.RecordDir != null)
     {
         result = RecordedGame.Play(spec, policy1, policy2, out var record, check: options.Check);
+        seats.CompleteGame(result);
         Directory.CreateDirectory(options.RecordDir);
         string path = Path.Combine(options.RecordDir, $"game-{game:0000}.json");
         File.WriteAllText(path, ReplayJson.Write(record));
@@ -199,6 +200,7 @@ static GameResult PlayOne(CommandLine options, SeatPolicies seats, string meta, 
     {
         result = Runner.Play(spec, policy1, policy2, check: options.Check,
             traced: log == null ? null : (g, task, step, done) => log.Action(step, g.Turn, done, g));
+        seats.CompleteGame(result);
         if (options.Verbose)
             RunOutput.Line($"game {game} seed {seed} first {spec.FirstPlayer}: {(result.Finished ? "finished" : "STALLED")}"
                 + $" turns {result.Turns} actions {result.Actions} winner {result.Winner} health {result.Hero1Health}/{result.Hero2Health}"

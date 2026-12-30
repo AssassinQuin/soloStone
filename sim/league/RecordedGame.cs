@@ -107,16 +107,16 @@ public static class RecordedGame
                         if (problems.Count != 0) throw new InvalidOperationException($"before step {step + 1}: {string.Join("; ", problems)}");
                     }
                     step++;
-                    RecordStep(task, legal);
                     // 白板记一笔，run 汇总点名（和 Runner.Play 同一条判定）。
                     string blank = Runner.BlankId(task);
+                    RecordStep(task, legal);
                     if (blank != null) { blanks.Add(blank); blankPlays++; }
                 }
             }
             catch (Exception error)
             {
                 Finish(stalled);
-                return new GameResult { Turns = _game.Turn, Actions = step, BlankCards = blanks, BlankPlays = blankPlays,
+                return new GameResult { Crashed = true, Turns = _game.Turn, Actions = step, BlankCards = blanks, BlankPlays = blankPlays,
                     Error = $"{error.GetType().Name}: {error.Message}" };
             }
             Finish(stalled);

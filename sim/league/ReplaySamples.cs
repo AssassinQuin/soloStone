@@ -32,7 +32,7 @@ public static class ReplaySamples
     private sealed class Pending(short[] profile1, short[] profile2)
     {
         // 普通步被撤销后，重试器只发布采纳分支的决定。按记录步号替换已编码的样本，重演结束再顺序写入。
-        internal SortedDictionary<(int Step, int Seat), (Observation Observation, int Label, int Turn)> Rows { get; } = new();
+        internal SortedDictionary<(int Step, int Seat), (Observation Observation, int Label, int Turn, bool BlankPlay)> Rows { get; } = new();
         internal void Collect(ReplayDecision point)
         {
             int seat = point.Actor - 1;
@@ -47,7 +47,7 @@ public static class ReplaySamples
                 ? RecordingPolicy.KeepOrIndex(observation, point.Chosen, point.Legal)
                 : IndexOf(point.Legal, point.Chosen);
             if (label < 0) throw new InvalidOperationException($"the record's action at turn {point.Game.Turn} is not among the engine's legal list");
-            Rows[key] = (observation, label, point.Game.Turn);
+            Rows[key] = (observation, label, point.Game.Turn, point.BlankPlay);
         }
     }
 
@@ -77,7 +77,7 @@ public static class ReplaySamples
         foreach (var (key, sample) in pending)
         {
             int seat = key.Seat;
-            var (observation, label, turn) = sample;
+            var (observation, label, turn, _) = sample;
             // 换牌的答案是手牌的「留」位，不指动作；普通决定的答案是动作张量里的下标，
             // 动作被上限截掉之后的答案没法落盘（和 RecordingPolicy 的口径一致，两边跳的才是同一批）。
             if (!observation.Mulligan && label >= observation.ActionCount)
@@ -110,13 +110,17 @@ public static class ReplaySamples
 
         int winner = record.Result?.Winner ?? 0;
         bool finished = winner != 0;
+        SampleQuality quality = SampleQuality.Known;
+        if (pending.Values.Any(sample => sample.BlankPlay)) quality |= SampleQuality.BlankPlayed;
+        if (!report.FullyMatched || report.LegalFindings.Count != 0 || report.MissingCards.Count != 0 || notTaken > 0)
+            quality |= SampleQuality.ReplayUnaligned;
         int turns = record.Final?.Turn ?? (record.Steps is { Count: > 0 } ? record.Steps[^1].State?.Turn ?? 0 : 0);
         var files = new string[2];
         for (int seat = 0; seat < 2; seat++)
         {
             writers[seat].End(finished, winner, turns, steps[seat], new int[SampleWriter.Stats],
                 seat == 0 ? arch1 : arch2, seat == 0 ? arch2 : arch1,
-                seed: record.Source?.Game ?? 0, first: record.FirstPlayer);
+                seed: record.Source?.Game ?? 0, first: record.FirstPlayer, quality: quality);
             // 重演转换不做往后模拟：文件尾照写一份全 0 的（读得出，读数不可信）。
             writers[seat].Finish(new SampleRunSummary());
             files[seat] = Path.Combine(outDir, $"{baseName}-seat{seat + 1}.ls4");

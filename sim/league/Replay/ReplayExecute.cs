@@ -80,7 +80,8 @@ internal static class ReplayExecute
             // 答案留在样本里，重试成功的好样本反被按步去重丢弃（外审指出的漏样口）；重试路径的
             // walked 收集（成功才发）是同一条语义。快照只在真有采样钩子时付（重放转换/建议报告）。
             ReplayDecision decision = onDecision == null ? null
-                : new ReplayDecision(game.CloneExact(), step.Actor, task, legal, false, step, s);
+                : new ReplayDecision(game.CloneExact(), step.Actor, task, legal, false, step, s)
+                    { BlankPlay = Runner.BlankId(task) != null };
             // 挖底这类「选项替身绑着牌库真身」：答案落下那一刻效果就读真身，先把真身换成点名的牌。
             if (adoptEntity.HasValue)
                 PrepareBoundEntity(game, Player(game, step.Actor), adoptEntity.Value, adoptWant);

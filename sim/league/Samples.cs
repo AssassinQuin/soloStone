@@ -12,13 +12,25 @@ public interface IValuePolicy : IPolicy
     float LastValue { get; }
 }
 
+/// <summary>逐局质量标志，写在完成位上方，两个座位共用。</summary>
+[Flags]
+public enum SampleQuality
+{
+    Unknown = 0,
+    Known = 2,
+    Crashed = 4,
+    BlankPlayed = 8,
+    ReplayUnaligned = 16,
+}
+
 /// <summary>
 /// 样本文件，格式 solostone-samples/4，小端。一个文件是一串对局，一局是一串决定，文件以文件尾收束（第 6 步起）。
 /// <para>开头：8 个字节 "LSAMPLE4"，每行的数的个数（int），卡表词表（int 张数，每张一个 .NET 的长度前缀串，就是
 /// <see cref="CardIndex"/> 的次序），原型词表（int 个数；每个是名字串、职业串、在该职业里的占比万分比 int、
 /// 这副牌表的画像 <see cref="Observation.ProfileLen"/> 个 short，次序同统计文件的 archetypes，
 /// <see cref="Archetypes"/> 没装载时是 0 个），这一个文件的说明（串）。</para>
-/// <para>一局：序号、打完了没有、赢家（1、2，没有是 0）、回合数、记下的决定数、我的原型序号、对方的原型序号
+/// <para>一局：序号、状态（最低位是完成位，高位是 <see cref="SampleQuality"/>，旧文件仅有完成位）、赢家（1、2，没有是 0）、
+/// 回合数、记下的决定数、我的原型序号、对方的原型序号
 /// （原型词表里的序号，对不上时是 -1）、我的牌表画像（<see cref="Observation.ProfileLen"/> 个 short，
 /// 这局第一个记下的决定的 <see cref="Observation.MineProfile"/>；一个决定都没记下时是全 0）、
 /// 8 个每局统计——以上和格式 3 一样；然后是第 6 步新加的：种子（int）、先手（int，1 或 2）、
@@ -185,11 +197,12 @@ public sealed class SampleWriter : IDisposable
     /// <summary>一局打完了：把它写出去。两个原型序号是这个座位看的（我的、对方的）；种子、先手、两边的牌表号和
     /// 终局痕迹是第 6 步新加的（牌表号不知道是空串，痕迹没有是 0 对）。</summary>
     public void End(bool finished, int winner, int turns, int steps, int[] stats, int mineArch = -1, int theirArch = -1,
-        int seed = 0, int first = 0, string mineDeck = "", string theirDeck = "", (int Card, int Copies)[] trace = null)
+        int seed = 0, int first = 0, string mineDeck = "", string theirDeck = "", (int Card, int Copies)[] trace = null,
+        SampleQuality quality = SampleQuality.Unknown)
     {
         long blockStart = _out.BaseStream.Position;
         _out.Write(_index++);
-        _out.Write(finished ? 1 : 0);
+        _out.Write((finished ? 1 : 0) | (int)quality);
         _out.Write(winner);
         _out.Write(turns);
         _out.Write(steps);
@@ -355,6 +368,7 @@ public sealed class SampleDecision
 public sealed class SampleGame
 {
     public int Index, Winner, Turns, Steps, Finished;
+    public SampleQuality Quality;
     /// <summary>这个座位看的原型：我的、对方的（原型词表里的序号，对不上是 -1）。</summary>
     public int MineArch, TheirArch;
     /// <summary>我的牌表画像：这局第一个记下的决定的观察带的画像（一个决定都没有时是全 0）。</summary>
@@ -418,7 +432,14 @@ public sealed class SampleSet
         while (index != -1)
         {
             var game = new SampleGame { Index = index };
-            game.Finished = reader.ReadInt32();
+            int status = reader.ReadInt32();
+            game.Finished = status & 1;
+            game.Quality = (SampleQuality)(status & ~1);
+            const SampleQuality knownBits = SampleQuality.Known | SampleQuality.Crashed
+                | SampleQuality.BlankPlayed | SampleQuality.ReplayUnaligned;
+            Check((game.Quality & ~knownBits) == 0
+                && (game.Quality == SampleQuality.Unknown || (game.Quality & SampleQuality.Known) != 0),
+                $"game {index}: invalid status {status}");
             game.Winner = reader.ReadInt32();
             game.Turns = reader.ReadInt32();
             game.Steps = reader.ReadInt32();
@@ -715,12 +736,21 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
         return mask;
     }
 
-    private void Close()
+    /// <summary>采集端给本局两个座位传入同一份实战结果。</summary>
+    public void CompleteGame(GameResult result)
+    {
+        SampleQuality quality = SampleQuality.Known;
+        if (result.Crashed) quality |= SampleQuality.Crashed;
+        if (result.BlankPlays > 0) quality |= SampleQuality.BlankPlayed;
+        Close(quality);
+    }
+
+    private void Close(SampleQuality quality = SampleQuality.Unknown)
     {
         if (_game == null || _writer == null) return;
         _writer.End(_game.State == State.COMPLETE,
             _game.Player1.PlayState == PlayState.WON ? 1 : _game.Player2.PlayState == PlayState.WON ? 2 : 0, _game.Turn, _steps, _stats,
-            _mineArch, _theirArch, (int)_game.Seed, _game.FirstPlayer.PlayerId, _mineDeck, _theirDeck, Trace(_player));
+            _mineArch, _theirArch, (int)_game.Seed, _game.FirstPlayer.PlayerId, _mineDeck, _theirDeck, Trace(_player), quality);
         _game = null;
     }
 

@@ -105,6 +105,12 @@ public sealed class SeatPolicies : IDisposable
         return (rollouts, crashed, unfinished, firstCrash);
     }
 
+    /// <summary>把实际对局结果交给两个样本记录器。</summary>
+    public void CompleteGame(GameResult result)
+    {
+        foreach (RecordingPolicy recorder in _recorders) recorder?.CompleteGame(result);
+    }
+
     /// <summary>收尾：把采集时抛了的局数和整轮墙钟毫秒交给两个 writer 写文件尾（往后模拟花的毫秒扣掉，进尾的是打对局本身的耗时）。
     /// Program 在汇总打完之后调；Dispose 时没调过就按 0 调一次。</summary>
     public void Finish(int gamesCrashed, long totalMs)
