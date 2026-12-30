@@ -92,6 +92,7 @@
 
 | 项 | 现状 |
 |---|---|
+| 快照类型（audit-snapshot） | `SnapshotTypeNames.Published` 固定原 509 个编号，只能追加。绑定缺失或重复时显式失败。旧卡牌定义编码逐字节核对，对局快照仍校验字段指纹和构建版本。 |
 | 手牌伤害（audit-damage） | 枪手库尔特鲁斯（WW_401）每枪重新选取手牌随从。手牌伤害不消耗圣盾，致死只移出手牌，不计销毁或战场死亡。存活伤势随实体上场。依据见 [规则说明](https://hearthstone.wiki.gg/wiki/Gunslinger_Kurtrus)。 |
 | 先手裁决（audit-hooks） | 开局先取指定或随机先手，再由 StartOfGameRules 处理后手声明，只标记最终先手。双方都带或都不带时保留原结果。engine-ids 实测基线 489，卡牌文件内的声明不计入。 |
 | 搜索统计（audit-memory） | 搜索策略仅用弱引用判断换局。保留多局座位统计时，正常结束和异常中止的对局都可回收。 |
@@ -1017,7 +1018,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - **卡组代码格式**：保留字节 0、版本 1、格式、英雄、单张、双张、多张，然后 1 字节标记有没有副牌组；有的话依次是单张、双张、多张三段，每段里是（卡、拥有者）。解码结果是 `(卡 dbfId, 张数, 拥有者 dbfId)`。
 - **HSMonk**：牌表编号固定 12 位十六进制。页面数据块里一副牌的代码后面直接跟着下一行的行号，正则不能把它吃进去。同一副牌会出现在多档榜单里，按卡组代码去重。行标题比代码里的名字多“with 某某牌”的后缀，按名字配对。匿名最多看 5 页，按职业筛选要登录。请求时要带上 gzip（一页 1.6 MB，不压缩 14 到 21 秒，压缩后 3 到 4 秒）。
 - **遍历全部卡的 proof**：加卡之后要跑 `CardPowerWiringProof`、`CrossClassPlayabilityProof`、`ChooseOneElusiveProof`、`HistoryMaterializationProof`、`AzalinaDeckSizeProof`（带标签 997 的收藏卡必须与 `plugin/LocalDecks.cs` 的 `VendorDeckSizes` 一致）、`ClassHeroesProof`、`tests/progression/ArenaChecks.cs`。
-- **别往快照会自动发现的命名空间里加新类型**：快照的编号表（`Snapshots/SnapshotSchema.cs`）按类型全名排序，自动收 `Model`、`Config`、`Enums`、`Tasks` 等命名空间下的全部类型。新加一个类型，排在它后面的编号全部变，历史记录里嵌的快照字节跟着变，`goldens` 和 `engine-proof` 里的 Core golden 就对不上（2026-12-09 T1b 把 `LeaguePools` 放进 `Model` 时踩到，4 局对局状态哈希变了）。放别处（比如 `Loader`），或者按那个文件的写法追加到表尾。
+- **快照编号只追加**。新状态类型需要在 `Model/Snapshots/SnapshotTypeNames.cs` 末尾登记。既有行不能移动，历史定义编码包含这些编号。新增类型后运行 `audit-snapshot` 核对旧定义可读性。
 - **仓库扫描要在没编译过的副本里跑**：在编译过的目录里跑，`--skip-git` 会让它连 `obj/`、`bin/` 一起扫，报出一串编译产物里的路径和二进制（2026-12-09 在容器里踩到，退出码 1）。换一个干净的副本再跑就是 0 条。
 - **完整套件要半小时左右**（2026-12-09 在容器里实测 29 分钟，其中 `engine-proof` 656 到 705 秒、`ai-golden` 233 秒、`goldens-rerecord` 156 秒）
 - **`engine-proof` 整套要 11 到 12 分钟**：某个 proof 失败时套件当场中止，所以“114 秒跑完”其实是失败退出，不是跑完了。改了引擎之后给它留够时间。
