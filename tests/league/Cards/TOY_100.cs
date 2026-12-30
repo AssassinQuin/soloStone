@@ -19,6 +19,7 @@ internal static class TOY_100Proof
         MechanicProof.Registered(Id);
         Numbers();
         SplashesTheNeighbours();
+        LethalCleave();
         DeathrattleHitsAllEnemies();
         Smoke();
     }
@@ -45,7 +46,6 @@ internal static class TOY_100Proof
         var pilot = player.BoardZone[0];
         // 对面摆两只：Golem(7/7) 磨石机甲人 OG_248(1/5)，打机甲人（1 攻，飞行员挨 1 活下来）：
         // 机甲人吃 4 还活着（1 血），它左边的 Golem 吃一次 4 点飞溅；飞溅不打目标本身。
-        // （对面不能摆嘲讽：有嘲讽在场攻击目标被锁死；也不能是会被打死的目标——目标死了就没有「旁边」。）
         LeagueCardsProof.Summon(opponent, MechanicProof.Golem);
         LeagueCardsProof.Summon(opponent, Dummy);
         var golem = opponent.BoardZone[0];
@@ -53,6 +53,34 @@ internal static class TOY_100Proof
         Check(game.Process(MinionAttackTask.Any(player, pilot, dummy)), "the pilot attacks the Am'gam Rager");
         Check(dummy.Health == 5 - 4 && dummy.Zone == opponent.BoardZone, $"the Am'gam Rager survived: {dummy.Health} left");
         Check(golem.Health == 7 - 4, $"the neighbour took the splash: {golem.Health} left");
+    }
+
+    [GroupProof("audit-adjacent")]
+    internal static void LethalCleave()
+    {
+        foreach (int middle in new[] { 0, 2, 4 })
+        {
+            var game = MechanicProof.NewGame();
+            var player = game.Player1;
+            var opponent = game.Player2;
+            MechanicProof.SetHand(player, Id);
+            MechanicProof.Mana(player, 6);
+            MechanicProof.Play(player, MechanicProof.InHand(player, Id));
+            var pilot = player.BoardZone[0];
+            // 保证飞行员存活，避免其亡语伤害混进溅射读数。麦田傀儡死亡后会补进一个新实体。
+            pilot.Health = 7;
+            var before = Enumerable.Range(0, 5).Select(i =>
+                LeagueCardsProof.Summon(opponent, i == middle ? "EX1_556" : MechanicProof.Golem)).ToArray();
+            Check(game.Process(MinionAttackTask.Any(player, pilot, before[middle])), "attack the deathrattle minion");
+            Check(before[middle].Zone == opponent.GraveyardZone && pilot.Zone == player.BoardZone,
+                "the defender dies while the pilot survives");
+            for (int i = 0; i < before.Length; i++)
+                if (i != middle)
+                    Check(before[i].Health == (Math.Abs(i - middle) == 1 ? 3 : 7),
+                        $"only original neighbours take four damage: target {middle}, slot {i}, health {before[i].Health}");
+            var summoned = opponent.BoardZone.Single(m => !before.Contains(m));
+            Check(summoned.Damage == 0, "a deathrattle summon is outside the original damage wave");
+        }
     }
 
     private static void DeathrattleHitsAllEnemies()
