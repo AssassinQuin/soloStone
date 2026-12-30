@@ -33,7 +33,7 @@ namespace SabberStoneCore.Model
 		private static readonly CardContainer Data;
 
 		/// <summary>
-		/// Specifies which card sets combine into the STANDARD set.
+		/// 老式随机池使用的历史标准版本清单。
 		/// </summary>
 		public static CardSet[] StandardSets { get; } = {
 			CardSet.CORE_MODERN,
@@ -260,7 +260,7 @@ namespace SabberStoneCore.Model
 		public static Dictionary<CardClass, IReadOnlyList<Card>> FormatTypeClassCards(FormatType formatType) => formatType == FormatType.FT_STANDARD ? Standard : Wild;
 
 		/// <summary>
-		/// Retrieves the specifified set of cards.
+		/// 返回指定格式的冻结随机池卡牌。
 		/// </summary>
 		/// <param name="formatType"></param>
 		/// <returns></returns>
@@ -269,15 +269,13 @@ namespace SabberStoneCore.Model
 		/// <summary>The match's random-effect pool (policy: GameConfig.PoolFormat). See RandomPools.MatchRandomPool.</summary>
 		public static RandomPools.MatchRandomPool RandomPool(Game game, PoolDestination destination = PoolDestination.Other, Model.Entities.IEntity source = null) => RandomPools.MatchRandomPool.For(game, destination, source);
 
-		/// <summary>
-		/// Checks implemented deck-card legality against the configured format sets, independently of random-generation pools.
-		/// Includes collectible Hero cards; this is not a complete deck validator or a current rotation policy.
-		/// </summary>
+		/// <summary>按现役标准轮换、狂野或经典目录检查单张已实现的可收集卡能否入牌组。</summary>
+		/// <remarks>旧随机池由 <see cref="FormatTypeCards"/> 单独提供。</remarks>
 		public static bool IsFormatLegal(Card card, FormatType formatType) =>
 			card != null && card.Collectible && card.Implemented && !card.Id.StartsWith("HERO", StringComparison.Ordinal) &&
 			(ClassicMatchCatalog.Contains(card.Id)
 				? formatType == FormatType.FT_CLASSIC && card.Set == CardSet.VANILLA
-				: formatType == FormatType.FT_WILD || formatType == FormatType.FT_STANDARD && StandardSets.Contains(card.Set));
+				: formatType == FormatType.FT_WILD || formatType == FormatType.FT_STANDARD && card.PoolMode == CardPoolMode.Standard);
 
 		/// <summary>
 		/// Returns the default hero class card.
