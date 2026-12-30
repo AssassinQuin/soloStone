@@ -1667,6 +1667,22 @@ For whoever writes the next dynamic workflow here.
   value as absent (`lib.sh` fire_sim does). A pure-argument fire_sim selftest on all five call sites is what caught it;
   syntax checks (`bash -n`) do not see argument-level shape.
 
+- **lib.sh 的派生量只在 `loop_init` 里赋值，编排脚本 source 后直接用就是 unbound**（2026-12-31 adv-lambda-ab 实测）：
+  `VOCAB_C/VOCAB_A` 等一批变量定义在 `loop_init()` 函数体内（要轮次号、带采样轮副作用），采样编排脚本会调它，
+  expert-lines 类对打编排不调——`set -u` 下 export 步直接 `VOCAB_C: unbound variable` 炸在链中段。source 拿不到
+  函数体内的赋值，报错点还离 source 很远。
+  *Rule:* 不跑采样轮的编排脚本要用的 loop_init 派生量，在自己顶部自定并注释「与 loop_init 同源同步」；
+  词表这类会重冻结的量尤其如此（重冻结时 grep 两处一起改）。
+  *Check:* 新编排脚本发车前 `bash -n` 之外再 `DRY_RUN=1` 走一遍真实路径——未绑定变量只有走到那一行才炸。
+
+- **barrier 的 docker exec 探活偶发挂数分钟、自愈，像整链挂死**（2026-12-31 adv-lambda-ab 实测）：barrier_wait 对没出
+  收尾行的日志做 `docker exec kill -0` 验尸，这一笔偶发挂住不返回（Windows docker daemon 瞬断族）——barrier 的
+  30 秒打点循环停在 `[0m]` 不再前进，宿主侧 tsv 也可能同时晚几秒才见行，三层叠加像「整链死了」。实际 sim 在
+  容器里照跑照收（容器内日志 exit=0 齐全），探针返回或收尾行可见后链自动续，无数据损伤。
+  *Rule:* 判链死前先拿容器内视角：`docker exec … wc -l` 容器侧 tsv 行数、容器日志有没有收尾行——容器侧在推进
+  就是探针挂，等；宿主侧与容器侧都停才是真停。barrier 探针加 `timeout` 化是治本（未做，挂账）。
+  *Check:* 「[0m] 后无打点 + 宿主 tsv 0 行」不是死状，是这族的典型活相。
+
 
 ## Training, samples and the evaluator
 
