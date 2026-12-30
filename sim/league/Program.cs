@@ -375,8 +375,9 @@ static int PrintRunSummary(CommandLine options, List<GameResult> results, string
     {
         double labelMs = labelMsTotal;   // 标注的毫秒由调用方合计（Summary 的四元组只带往后模拟的局数和两条故障读数）
         double gameMs = Math.Max(1, totalMs - labelMs);
+        long completed = labels.Rollouts - labels.Crashed - labels.Unfinished;
         Console.WriteLine($"rollout labels: {options.RolloutPolicy}, K {options.Rollouts}, one decision in {options.RolloutEvery}, step cap {options.RolloutSteps};"
-            + $" {labelled} decisions labelled, {labelsVoid} void; rollouts {labels.Rollouts} (crashed {labels.Crashed}, unfinished {labels.Unfinished});"
+            + $" {labelled} decisions labelled, {labelsVoid} void; rollouts {labels.Rollouts} (completed {completed}, crashed {labels.Crashed}, unfinished {labels.Unfinished});"
             + $" labels {labelMs / 1000.0:F1} s, games {gameMs / 1000.0:F1} s ({labelMs / gameMs:F2}x);"
             + $" at this rate --rollout-every {Math.Max(1, (int)Math.Ceiling(options.RolloutEvery * labelMs / gameMs))} keeps labels at 1.0x the games");
         if (labels.FirstCrash != null) Console.WriteLine("rollout crash (first): " + labels.FirstCrash);

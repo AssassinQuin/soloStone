@@ -176,8 +176,18 @@ class Reconciliation:
 
     def summary(self) -> str:
         outcomes = ", ".join(f"{value:g}" for value in self.outcome_values) or "none"
-        return (f"{self.path}: {self.game_count} game(s), {self.decision_count} decision(s), "
-                f"{self.rows} state row(s), {self.action_rows} action row(s), outcomes {{{outcomes}}}")
+        summary = (f"{self.path}: {self.game_count} game(s), {self.decision_count} decision(s), "
+                   f"{self.rows} state row(s), {self.action_rows} action row(s), outcomes {{{outcomes}}}")
+        labels = [d for game in self.games for d in game.decisions if d.labelled]
+        if labels:
+            void = sum(not d.label_valid for d in labels)
+            rollouts = sum(d.rollouts for d in labels)
+            crashed = sum(d.crash for d in labels)
+            unfinished = sum(d.unfinished for d in labels)
+            completed = rollouts - crashed - unfinished
+            summary += (f"; {len(labels)} decisions labelled, {void} void; rollouts {rollouts} "
+                        f"(completed {completed}, crashed {crashed}, unfinished {unfinished})")
+        return summary
 
 
 class _Reader:

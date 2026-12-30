@@ -100,6 +100,9 @@ public sealed class SampleWriter : IDisposable
 
     public int Games { get; private set; }
     public int Decisions { get; private set; }
+    /// <summary>已经写出的前推标签数及其中作废的标签数。</summary>
+    public int Labelled { get; private set; }
+    public int LabelsVoid { get; private set; }
     /// <summary>到今为止写出去的对局里没打完的（finished == 0）几局；文件尾写出。</summary>
     public int UnfinishedGames { get; private set; }
     /// <summary>到今为止往后模拟的局数，其中崩了的、没打完的各几局；文件尾写出。</summary>
@@ -186,6 +189,8 @@ public sealed class SampleWriter : IDisposable
             _pending.Write(rollout.Threat);
             _pending.Write(rollout.Crash);
             _pending.Write(rollout.Unfinished);
+            Labelled++;
+            if (!rollout.Valid) LabelsVoid++;
             Rollouts += rollout.K;
             RolloutCrashed += rollout.Crash;
             RolloutUnfinished += rollout.Unfinished;
@@ -360,8 +365,8 @@ public sealed class SampleDecision
     public int Rollouts, Finish, Threat, Crash, Unfinished;
     public bool Mulligan => Kind == 0;
     public bool Labelled => Rollouts > 0;
-    /// <summary>崩了的加没打完的没超过一半，标签可信（12-16 设计第 3 节的作废规则）。</summary>
-    public bool LabelValid => Rollouts > 0 && (Crash + Unfinished) * 2 <= Rollouts;
+    /// <summary>崩了的加没打完的没超过一半，标签可信。</summary>
+    public bool LabelValid => RolloutLabel.IsValid(Rollouts, Rollouts - Crash - Unfinished);
     public int Rows => Card.Length;
 }
 
@@ -644,11 +649,11 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
     /// 或者访问分布比截断后的动作行长（它和合法清单同序，长出来的那截没有动作行）。换牌不会被截。</summary>
     public int Skipped { get; private set; }
 
-    /// <summary>做了往后模拟的决定数（标签生成即计；被跳过不落盘的决定也在这里）。</summary>
-    public int Labelled { get; private set; }
+    /// <summary>已落盘且带前推标签的决定数。</summary>
+    public int Labelled => _writer?.Labelled ?? 0;
 
     /// <summary>标签作废的决定数：崩了的加没打完的超过一半（作废规则见 <see cref="SampleWriter"/> 的类说明）。</summary>
-    public int LabelsVoid { get; private set; }
+    public int LabelsVoid => _writer?.LabelsVoid ?? 0;
 
     /// <summary>往后模拟花的墙钟毫秒（这个策略记下的），<see cref="Finish"/> 转给文件尾的 label ms。</summary>
     public long LabelMs { get; private set; }
@@ -675,12 +680,7 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
         if (_rollout != null && !observation.Mulligan && game.CurrentPlayer.PlayerId == player.PlayerId)
         {
             rollout = _rollout(game, player, _steps);
-            if (rollout != null)
-            {
-                Labelled++;
-                if (!rollout.Valid) LabelsVoid++;
-                LabelMs += rollout.Ms;
-            }
+            LabelMs += rollout?.Ms ?? 0;
         }
         PlayerTask task = _inner.Choose(game, player, legal);
         int label = -1, phase = 0;

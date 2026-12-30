@@ -89,18 +89,18 @@ public sealed class SeatPolicies : IDisposable
     /// <summary>两个座位的录音策略合计：作废的标签数（决定没打完、局面没法往后模拟之类的）。</summary>
     public int LabelsVoid => _recorders.Sum(recorder => recorder?.LabelsVoid ?? 0);
 
-    /// <summary>两个 labeler 合计的往后模拟读数：模拟局数、崩了的、没打完的，和第一条崩了的摘要（没有是 null）。</summary>
+    /// <summary>两份样本合计的前推局数、崩溃数和未完成数，附第一条前推崩溃摘要。</summary>
     public (long Rollouts, long Crashed, long Unfinished, string FirstCrash) Summary()
     {
         long rollouts = 0, crashed = 0, unfinished = 0;
         string firstCrash = null;
-        foreach (RolloutLabeler labeler in _labelers)
+        for (int seat = 0; seat < _recorders.Length; seat++)
         {
-            if (labeler == null) continue;
-            rollouts += labeler.Rollouts;
-            crashed += labeler.Crashed;
-            unfinished += labeler.Unfinished;
-            firstCrash ??= labeler.FirstCrash;
+            SampleWriter writer = _recorders[seat]?.Writer;
+            rollouts += writer?.Rollouts ?? 0;
+            crashed += writer?.RolloutCrashed ?? 0;
+            unfinished += writer?.RolloutUnfinished ?? 0;
+            firstCrash ??= _labelers[seat]?.FirstCrash;
         }
         return (rollouts, crashed, unfinished, firstCrash);
     }

@@ -74,8 +74,9 @@ class Targets:
         self.outcome = np.nan_to_num(s.outcome(), nan=0.0).astype(np.float32)     # 1 赢 0 输 0.5 平局；没打完的没有标签
         self.has_outcome = np.isfinite(s.outcome())
         valid = s.label_valid()
-        self.win_now = np.where(valid, s.roll_finish / np.maximum(s.roll_k, 1), 0.0).astype(np.float32)
-        self.lose_soon = np.where(valid, s.roll_threat / np.maximum(s.roll_k, 1), 0.0).astype(np.float32)
+        denominator = np.maximum(s.rollout_completed(), 1)
+        self.win_now = np.where(valid, s.roll_finish / denominator, 0.0).astype(np.float32)
+        self.lose_soon = np.where(valid, s.roll_threat / denominator, 0.0).astype(np.float32)
         self.has_roll = valid
         # 路线只在赢了的局上训练；牌表没有聚类的局没有标签。
         classes = routes.label(s) if routes is not None else np.full(s.games, -1, dtype=np.int16)

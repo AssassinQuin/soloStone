@@ -51,6 +51,50 @@ internal static class RolloutLabelsProof
             + " play history");
     }
 
+    [GroupProof("audit-rollout")]
+    internal static void CompletedRollouts()
+    {
+        Archetypes.Load(DeckList.FindFile(MetaFile));
+        Game early = Early(11, 6);
+        Observation observation = Observation.Build(early, early.CurrentPlayer, Runner.Legal(early));
+        var cases = new (int K, int Finish, int Threat, int Crash, int Unfinished, bool Valid, string Rates)[]
+        {
+            (4, 2, 1, 0, 0, true, "finish=0.5 threat=0.25"),
+            (8, 2, 1, 2, 2, true, "finish=0.5 threat=0.25"),
+            (9, 2, 1, 2, 3, false, "void"),
+            (4, 0, 0, 1, 3, false, "void"),
+            (4, 2, 0, 1, 1, true, "finish=1 threat=0"),
+            (4, 0, 2, 1, 1, true, "finish=0 threat=1"),
+            (0, 0, 0, 0, 0, false, "void"),
+        };
+        var bytes = new MemoryStream();
+        using (var writer = new SampleWriter(bytes, "audit-rollout"))
+        {
+            for (int i = 0; i < cases.Length; i++)
+            {
+                var (k, finish, threat, crash, unfinished, valid, rates) = cases[i];
+                var label = new RolloutLabel { K = k, Finish = finish, Threat = threat, Crash = crash, Unfinished = unfinished };
+                Check(label.Valid == valid, $"rollout case {i}: preserve the half-invalid boundary");
+                Check(label.ToString().EndsWith(rates, StringComparison.Ordinal),
+                    $"rollout case {i}: expected diagnostic rates '{rates}', got '{label}'");
+                writer.Decision(i, early.CurrentPlayer.PlayerId, early.Turn, observation, 0, PlainPhase, 0.5f, k > 0 ? label : null);
+            }
+            writer.End(true, 1, early.Turn, cases.Length, new int[SampleWriter.Stats]);
+            Check((writer.Labelled, writer.LabelsVoid) == (6, 2),
+                "the collection diagnostic counts only written rollout labels and marks both invalid labels void");
+            writer.Finish(new SampleRunSummary());
+        }
+        SampleSet set = ReadAll(bytes.ToArray());
+        var decisions = set.Games.Single().Decisions;
+        Check(decisions.Select(d => d.LabelValid).SequenceEqual(cases.Select(c => c.Valid)),
+            "sample readback preserves the same validity mask as the labeler");
+        Check(decisions.Select(d => (d.Rollouts, d.Finish, d.Threat, d.Crash, d.Unfinished))
+                .SequenceEqual(cases.Select(c => (c.K, c.Finish, c.Threat, c.Crash, c.Unfinished))),
+            "sample readback preserves the raw outcome counts for the trainer");
+        Check((set.Rollouts, set.RolloutCrashed, set.RolloutUnfinished) == (33, 7, 10),
+            "the trailer keeps all attempts and records both failure counts separately");
+    }
+
     // 第 1 条：Classify 的判定表。终结：对局结束时轮到我出牌、赢的是我；威胁：轮到对方出牌、赢的是对方；
     // 其余打完了的都是「其余」——我自己回合里死掉（卖血、疲劳）和赢家 0 都在这一格。
     private static void ClassifyTable()

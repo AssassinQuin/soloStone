@@ -30,7 +30,7 @@
 访问次数是 -2 加那串数。
 
 作废规则（12-16 设计第 3 节）：一个决定往后模拟的局数里，崩了的和没打完的合起来超过一半，它的两个往后模拟
-标签作废（label_valid）。
+标签作废（label_valid）。有效标签的终结率和威胁率都以打完的局数为分母。
 
 内存：第 0 轮的采集是 12 份文件、4.8 GB，拆成列是 4.1 GB；带 CUDA 的那台机器空闲内存只有 4.8 GB，整份解码进内存放不下。
 所以 load 走磁盘缓存（cache_root：仓库的 private/train-run/cache/samples-4-v<版本>/<digest>/）。第一次见到一份文件清单时流式地建：
@@ -266,6 +266,10 @@ class Samples:
     def won(self) -> np.ndarray:
         """每一份记录的主角最后赢了没有（bool [G]）；没打完的不算。"""
         return (self.finished == 1) & (self.winner == self.record_seat())
+
+    def rollout_completed(self) -> np.ndarray:
+        """每个决定打完的前推局数，包含终结、威胁及其他结局。"""
+        return self.roll_k - self.roll_crash - self.roll_unfinished
 
     def label_valid(self) -> np.ndarray:
         """往后模拟的两个标签能不能用来训练（12-16 设计第 3 节）：标过的决定里，崩了的和没打完的合起来不超过一半的才算。"""
