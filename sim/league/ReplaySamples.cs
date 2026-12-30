@@ -29,6 +29,28 @@ public static class ReplaySamples
         public List<string> Notes = new();
     }
 
+    private sealed class Pending(short[] profile1, short[] profile2)
+    {
+        // 普通步被撤销后，重试器只发布采纳分支的决定。按记录步号替换已编码的样本，重演结束再顺序写入。
+        internal SortedDictionary<(int Step, int Seat), (Observation Observation, int Label, int Turn)> Rows { get; } = new();
+        internal void Collect(ReplayDecision point)
+        {
+            int seat = point.Actor - 1;
+            if (seat is not (0 or 1)) throw new InvalidOperationException($"the record's actor p{point.Actor} is not seat 1 or 2");
+            var key = (point.StepIndex, seat);
+            if (point.Mulligan && Rows.ContainsKey(key)) return;
+            // 座位号就是 Controller.PlayerId（1、2）；别拿 Controller.Id（实体号）当座位。
+            Controller actor = point.Game.Player1.PlayerId == point.Actor ? point.Game.Player1 : point.Game.Player2;
+            // 画像从记录的内嵌牌表来（没有牌表的一方是 null，观察自己从可见段算）。
+            Observation observation = Observation.Build(point.Game, actor, point.Legal, seat == 0 ? profile1 : profile2);
+            int label = observation.Mulligan
+                ? RecordingPolicy.KeepOrIndex(observation, point.Chosen, point.Legal)
+                : IndexOf(point.Legal, point.Chosen);
+            if (label < 0) throw new InvalidOperationException($"the record's action at turn {point.Game.Turn} is not among the engine's legal list");
+            Rows[key] = (observation, label, point.Game.Turn);
+        }
+    }
+
     public static Result Convert(ReplayRecord record, string outDir)
     {
         Directory.CreateDirectory(outDir);
@@ -49,46 +71,33 @@ public static class ReplaySamples
         for (int seat = 0; seat < 2; seat++)
             writers[seat] = new SampleWriter(streams[seat], $"owner-replay-{baseName}");
 
-        int emitted = 0;
-        // 重试会把同一步重执行一遍：一个决定只采第一次「成功执行」的那遍（按「行动方 + 步号」去重，
-        // 换牌的步号记 -1）。钩子只在动作被引擎真正接受后才发（ReplayExecute/ReplayMulligans 同一条
-        // 语义），被拒的尝试不会到这里。
-        var seen = new HashSet<(int Actor, int Step)>();
-        void Emit(ReplayDecision point)
+        var samples = new Pending(profile1, profile2);
+        var pending = samples.Rows;
+        ReplayReport report = ReplayPlayer.Replay(record, verbose: false, continueOnMismatch: true, onDecision: samples.Collect);
+        foreach (var (key, sample) in pending)
         {
-            int seat = point.Actor - 1;
-            if (seat is not (0 or 1)) throw new InvalidOperationException($"the record's actor p{point.Actor} is not seat 1 or 2");
-            if (!seen.Add((point.Actor, point.Mulligan ? -1 : point.StepIndex))) return;
-            // 座位号就是 Controller.PlayerId（1、2）；别拿 Controller.Id（实体号）当座位。
-            Controller actor = point.Game.Player1.PlayerId == point.Actor ? point.Game.Player1 : point.Game.Player2;
-            // 画像从记录的内嵌牌表来（没有牌表的一方是 null，观察自己从可见段算）。
-            Observation observation = Observation.Build(point.Game, actor, point.Legal, seat == 0 ? profile1 : profile2);
-            int label = observation.Mulligan
-                ? RecordingPolicy.KeepOrIndex(observation, point.Chosen, point.Legal)
-                : IndexOf(point.Legal, point.Chosen);
-            if (label < 0) throw new InvalidOperationException($"the record's action at turn {point.Game.Turn} is not among the engine's legal list");
+            int seat = key.Seat;
+            var (observation, label, turn) = sample;
             // 换牌的答案是手牌的「留」位，不指动作；普通决定的答案是动作张量里的下标，
             // 动作被上限截掉之后的答案没法落盘（和 RecordingPolicy 的口径一致，两边跳的才是同一批）。
             if (!observation.Mulligan && label >= observation.ActionCount)
             {
                 result.Skipped++;
-                return;
+                continue;
             }
-            writers[seat].Decision(steps[seat]++, seat + 1, point.Game.Turn, observation, label,
+            writers[seat].Decision(steps[seat]++, seat + 1, turn, observation, label,
                 observation.Mulligan ? 1 : 3, float.NaN);
             result.Decisions[seat]++;
-            emitted++;
         }
-
-        ReplayReport report = ReplayPlayer.Replay(record, verbose: false, continueOnMismatch: true, onDecision: Emit);
 
         // 做不了的决定按步数口径对账：记录里每个 option/end_turn/choice 步一个决定、有记录的换牌一家一个；
         // 钩子没认到的才算「重放没走到」，写入规则主动跳过的已经数在 Skipped 里，不重复计。
         var expectedSteps = new List<StepInfo>(record.Steps ?? new List<StepInfo>());
         var unseen = expectedSteps.Select((step, index) => (step, index))
-            .Where(pair => pair.step.Kind is "option" or "end_turn" or "choice" && !seen.Contains((pair.step.Actor, pair.index))).ToList();
+            .Where(pair => pair.step.Kind is "option" or "end_turn" or "choice"
+                && !pending.ContainsKey((pair.index, pair.step.Actor - 1))).ToList();
         int mulligansWanted = new[] { 1, 2 }.Count(player => record.MulliganOf(player)?.Keep != null);
-        int mulligansSeen = seen.Count(pair => pair.Item2 == -1);
+        int mulligansSeen = pending.Keys.Count(key => key.Step == -1);
         int notTaken = unseen.Count + Math.Max(0, mulligansWanted - mulligansSeen);
         if (notTaken > 0)
         {

@@ -103,7 +103,7 @@ public static class Advise
         void OnDecision(ReplayDecision point)
         {
             if (point.Actor != seat) return;
-            // 重试会把同一步重走一遍：一个决定只答第一次（ReplaySamples 同一条去重，换牌的步号记 -1）。
+            // 建议报告对每个记录步只作一次推理，重试的同一步沿用第一次的建议。
             if (!seen.Add((point.Actor, point.Mulligan ? -1 : point.StepIndex))) return;
             int n = ++number;
             int turn = point.Game.Turn;

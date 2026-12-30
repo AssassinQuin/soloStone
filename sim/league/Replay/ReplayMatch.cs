@@ -40,7 +40,7 @@ internal static class ReplayMatch
     // —— E3：把记录里的一步对到引擎的合法决定 ——
 
     internal static string FindTask(Game game, IReadOnlyList<PlayerTask> legal, ReplayRecord record, int s,
-        out PlayerTask found, out int? adoptEntity, out string adoptWant)
+        out PlayerTask found, out int? adoptEntity, out string adoptWant, int altAnswer)
     {
         found = null;
         adoptEntity = null;
@@ -62,7 +62,7 @@ internal static class ReplayMatch
             case "choice":
             {
                 // 挂着的选择有两种：GENERAL（发现、样本）和 TARGET（效果接着问目标），都按同一份记录答。
-                string error = FindPick(game, legal, record, s, out found, out adoptEntity, out adoptWant);
+                string error = FindPick(game, legal, record, s, out found, out adoptEntity, out adoptWant, altAnswer);
                 return error == null ? null : $"cannot replay step {number} (turn {step.Turn}): {error}";
             }
             default:
@@ -76,7 +76,7 @@ internal static class ReplayMatch
     // 点名的牌不在选项里而引擎有这张卡：照占位的那份答（adoptEntity 把答掉的那张实体号带给 ExecuteStep，
     // 答完换成点名的牌）；引擎没有这张卡才照旧报——那是真对不上。
     private static string FindPick(Game game, IReadOnlyList<PlayerTask> legal, ReplayRecord record, int s,
-        out PlayerTask found, out int? adoptEntity, out string adoptWant)
+        out PlayerTask found, out int? adoptEntity, out string adoptWant, int altAnswer)
     {
         found = null;
         adoptEntity = null;
@@ -90,7 +90,9 @@ internal static class ReplayMatch
         string want = step.PickedCard;
         if (want == null)
         {
-            found = offers[0];
+            // 记录有选择步骤但没揭晓答案时，允许撤销重走验证另一项。
+            int index = IsEngineRecord(record) ? 0 : Math.Min(altAnswer, offers.Count - 1);
+            found = offers[index];
             return null;
         }
         string CardOf(ChooseTask offer) => offer.Choices.Count != 0 && game.IdEntityDic.ContainsKey(offer.Choices[0])

@@ -550,7 +550,10 @@ public sealed class Observation
     /// </summary>
     private static (int Card, int Card2) ActionRow(Game game, Controller me, PlayerTask task, IPlayable opener, short[] n)
     {
-        IPlayable source = task.Source, picked = task.ActionTarget;
+        // 重演的合法动作仍引用执行中的实体，动作特征与状态行都从同一份动作前快照取。
+        IPlayable AtDecision(IPlayable entity) => entity != null && game.IdEntityDic.TryGetValue(entity.Id, out var captured)
+            ? captured : entity;
+        IPlayable source = AtDecision(task.Source), picked = AtDecision(task.ActionTarget);
         Card sourceCard = source?.Card, pickedCard = picked?.Card;
         switch (task)
         {
@@ -561,8 +564,6 @@ public sealed class Observation
                 pickedCard = picked?.Card;
                 break;
             case TitanTask titan:
-                source = task.Source;
-                sourceCard = task.Source?.Card;
                 picked = null;
                 pickedCard = titan.Ability;
                 n[13] = Clip(titan.Index);
@@ -577,7 +578,7 @@ public sealed class Observation
                 break;
         }
         // 二选一的牌：打出去的是选中的那一张。
-        if (task is PlayCardTask && task.ChooseOne != 0 && task.Source?.ChooseOnePlayables is IPlayable[] options)
+        if (task is PlayCardTask && task.ChooseOne != 0 && source?.ChooseOnePlayables is IPlayable[] options)
         {
             int at = task.ChooseOne - 1;
             if (at < 0 || at >= options.Length) at = task.ChooseOne;

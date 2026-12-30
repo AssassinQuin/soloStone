@@ -53,7 +53,7 @@ internal static class ReplayExecute
             if (handError != null) return handError;
 
             var legal = Runner.Legal(game);
-            string error = FindTask(game, legal, record, s, out var task, out var adoptEntity, out var adoptWant);
+            string error = FindTask(game, legal, record, s, out var task, out var adoptEntity, out var adoptWant, altAnswer);
             if (error != null) return error;
             // 泰坦激活的分支没有记录（旧格式记录不带 branch、对手的块步也带不上）：老口径按首个可用的技能猜，
             // 猜错耗一串。改成从记录的后续状态反推：每个候选技能在克隆上走一遍，能走到记录下一段状态的算它
