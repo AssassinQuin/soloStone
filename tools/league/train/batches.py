@@ -17,6 +17,7 @@ from . import model as M
 from . import samples as S
 from .heads import HEAD_OUTPUTS, HEADS
 from .model import HAND_ROWS, Net
+from .readback import QUALITY_BLANK_PLAYED, QUALITY_CRASHED, QUALITY_KNOWN, QUALITY_REPLAY_UNALIGNED
 
 STATE_ROWS = S.MAX_ROWS          # Observation.MaxRows：状态行补空到这个数
 ACTION_ROWS = S.MAX_ACTIONS      # Observation.MaxActions：动作行补空到这个数
@@ -74,8 +75,9 @@ class Targets:
         self.outcome = np.nan_to_num(s.outcome(), nan=0.0).astype(np.float32)     # 1 赢 0 输 0.5 平局；没打完的没有标签
         self.has_outcome = np.isfinite(s.outcome())
         valid = s.label_valid()
-        self.win_now = np.where(valid, s.roll_finish / np.maximum(s.roll_k, 1), 0.0).astype(np.float32)
-        self.lose_soon = np.where(valid, s.roll_threat / np.maximum(s.roll_k, 1), 0.0).astype(np.float32)
+        denominator = np.maximum(s.rollout_completed(), 1)
+        self.win_now = np.where(valid, s.roll_finish / denominator, 0.0).astype(np.float32)
+        self.lose_soon = np.where(valid, s.roll_threat / denominator, 0.0).astype(np.float32)
         self.has_roll = valid
         # 路线只在赢了的局上训练；牌表没有聚类的局没有标签。
         classes = routes.label(s) if routes is not None else np.full(s.games, -1, dtype=np.int16)
@@ -339,6 +341,36 @@ def usable(s: S.Samples) -> np.ndarray:
                       & ((s.kind == 0) | (s.actions > 0)))[0]
 
 
+def sample_partition(s: S.Samples, hold_game: np.ndarray, strict: bool = False):
+    """按种子切分可用决定。严格模式整局拒收，原因允许重叠，拒收总数按并集计。"""
+    idx = usable(s)
+    admitted = np.ones(s.games, dtype=bool)
+    report = None
+    if strict:
+        quality = s.quality if s.quality is not None else np.zeros(s.games, dtype=np.uint8)
+        known = (quality & QUALITY_KNOWN) != 0
+        crashed = (quality & QUALITY_CRASHED) != 0
+        reasons = {
+            "crashed": crashed,
+            "unfinished": known & ~crashed & (s.finished == 0),
+            "blank_played": (quality & QUALITY_BLANK_PLAYED) != 0,
+            "replay_unaligned": (quality & QUALITY_REPLAY_UNALIGNED) != 0,
+            "legacy_unknown": ~known,
+        }
+        rejected = np.logical_or.reduce(tuple(reasons.values()))
+        admitted = ~rejected
+        decision_counts = np.bincount(s.game, minlength=s.games)
+
+        def counts(games):
+            return {"records": int(games.sum()), "decisions": int(decision_counts[games].sum())}
+
+        report = {"mode": "strict", "reasons": {name: counts(games) for name, games in reasons.items()},
+                  "accepted": counts(admitted), "rejected": counts(rejected)}
+        idx = idx[admitted[s.game[idx]]]
+    hold = hold_game[s.game[idx]]
+    return idx[~hold], idx[hold], admitted, report
+
+
 def training_cards(s: S.Samples, idx: np.ndarray) -> torch.Tensor:
     """要学的那几个决定的行上出现过的卡（状态行的 card/card2 和动作行的 acard/acard2）：
     模型见过哪些卡，只按要学的决定算，留出的局不算。一段决定一段决定地取，取完一段把内存映射的页放出去（整份的状态行表
@@ -386,10 +418,16 @@ def _dump_status(path: str) -> dict[str, int]:
     return status
 
 
-def _unimplemented_mask(s: S.Samples, status: dict[str, int], path: str) -> np.ndarray:
+def _unimplemented_mask(s: S.Samples, status: dict[str, int], path: str, idx=None) -> np.ndarray:
     """[决定] 布尔：动作行里带未实现卡。卡 ID 不在 dump 里响亮报错。"""
     from league import defshape
     at = np.nonzero(s.acard >= 0)[0]            # 动作行里有卡的那些行（s.acard 是整份样本的动作行表）
+    owners = np.repeat(np.arange(s.decisions), s.action_lengths())[at]
+    if idx is not None:
+        selected = np.zeros(s.decisions, dtype=bool)
+        selected[idx] = True
+        keep = selected[owners]
+        at, owners = at[keep], owners[keep]
     if len(at) == 0:
         return np.zeros(s.decisions, dtype=bool)
     ids = np.asarray(s.vocab, dtype=object)[s.acard[at]]
@@ -400,12 +438,11 @@ def _unimplemented_mask(s: S.Samples, status: dict[str, int], path: str) -> np.n
         raise ValueError(f"{path}: card ids in the samples are missing from the implemented dump: {shown};"
                          f" rebuild it with: {defshape._DUMP_REBUILD}")
     unimplemented = np.array([status[str(value)] == 0 for value in uniq])
-    counts = np.bincount(np.repeat(np.arange(s.decisions), s.action_lengths())[at][unimplemented[inverse]],
-                         minlength=s.decisions)
+    counts = np.bincount(owners[unimplemented[inverse]], minlength=s.decisions)
     return counts > 0
 
 
-def sample_weights(s: S.Samples, weight: float, dump=None) -> np.ndarray:
+def sample_weights(s: S.Samples, weight: float, dump=None, idx=None) -> np.ndarray:
     """发现池残差偏斜的训练侧补偿（权重补偿在训练侧，不进引擎；定界见 tracker 2.3）。
     决定的动作行里带未实现卡（implemented-dump.tsv 的 implemented 列，严格二值）的降到 weight，其余 1；
     动作行没有卡的决定（换牌、无牌动作）不降。dump 文件不在、卡 ID 不在 dump 里、implemented 列不是 0/1，
@@ -413,7 +450,7 @@ def sample_weights(s: S.Samples, weight: float, dump=None) -> np.ndarray:
     现有训练一个数字都不变。"""
     from league import defshape
     path = defshape.DUMP if dump is None else dump
-    mask = _unimplemented_mask(s, _dump_status(path), path)
+    mask = _unimplemented_mask(s, _dump_status(path), path, idx)
     return np.where(mask, np.float32(weight), np.float32(1.0)).astype(np.float32)
 
 
@@ -438,17 +475,18 @@ def unfinished_weights(s: S.Samples, weight: float) -> np.ndarray:
     return np.where(s.finished[s.game] == 0, np.float32(weight), np.float32(1.0)).astype(np.float32)
 
 
-def criticality_weights(s: S.Samples, alpha: float) -> np.ndarray:
+def criticality_weights(s: S.Samples, alpha: float, idx=None) -> np.ndarray:
     """关键度加权（round-7 感知计划任务 2）：根访问分布越「已定」的决定权重越大，w = 1 + alpha·crit 再整批归一到
     均值 1；crit_d = 1 − H(visits_d)/log(len(visits_d)) 是归一化熵的补（0=均匀、1=全部压在一个动作上），量的是树
     搜索自己有多确定，给损失指出哪些决定值得学。熵只在访问和 >0 的决策上算；没有访问串（换牌、样本没记访问）和
     访问和为 0 的决策 crit=0，只有一个动作的访问串没有均匀可言，crit=1。对数取自然底：H/log(len) 的比值与底无关，
     写死一个只为算式唯一。alpha=0 返回全 1——cli 在旗标缺省 0 时根本不调这里（训练一个数字不变），这个早退是函数
-    自己守住「关=全 1」的语义。"""
+    自己守住「关=全 1」的语义。严格准入时只用训练决定归一，返回值仍按原决定号索引。"""
     column = s.visits
-    rows = [column[d] for d in range(len(column))]          # Ragged（缓存）和 object 数组（解码进内存）都按这一个读法
+    decisions = range(len(column)) if idx is None else idx
+    rows = [column[d] for d in decisions]                   # Ragged（缓存）和 object 数组（解码进内存）都按这一个读法
     if not len(rows):
-        return np.zeros(0, dtype=np.float32)
+        return np.ones(s.decisions, dtype=np.float32)
     crit = np.zeros(len(rows), dtype=np.float64)
     by_length: dict[int, list[int]] = {}
     for d, row in enumerate(rows):
@@ -456,7 +494,7 @@ def criticality_weights(s: S.Samples, alpha: float) -> np.ndarray:
             continue
         row = np.asarray(row, dtype=np.float64)
         if (row < 0).any():                                 # 访问次数是计数：负数说明样本坏了，响亮报错不静默
-            raise ValueError(f"decision {d}: visits hold a negative count: {row.tolist()}")
+            raise ValueError(f"decision {decisions[d]}: visits hold a negative count: {row.tolist()}")
         if float(row.sum()) <= 0:
             continue
         if len(row) == 1:
@@ -471,7 +509,12 @@ def criticality_weights(s: S.Samples, alpha: float) -> np.ndarray:
         logp[positive] = np.log(p[positive])                # 0 访问的动作对熵的贡献是 0：不进 log
         crit[ds] = 1.0 - (-(p * logp).sum(axis=1)) / float(np.log(length))
     w = (1.0 + alpha * crit).astype(np.float32)
-    return w / w.mean()
+    normalized = w / w.mean()
+    if idx is None:
+        return normalized
+    all_weights = np.ones(s.decisions, dtype=np.float32)
+    all_weights[idx] = normalized
+    return all_weights
 
 
 def merge_weights(base: np.ndarray | None, crit: np.ndarray | None) -> np.ndarray | None:

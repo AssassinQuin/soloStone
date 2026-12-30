@@ -1,3 +1,4 @@
+// 汇总战斗修正，由伤害结算与回合清理读取。
 using System;
 using System.Linq;
 using SabberStoneCore.Enums;
@@ -11,6 +12,8 @@ namespace SabberStoneCore.Actions
         public const GameTag BonusRace = (GameTag)31360;
         public const GameTag BonusAmount = (GameTag)31361;
         public const GameTag DoubleRace = (GameTag)31362;
+        // 存在对局标签中，克隆时随标签值复制，双方随从都从同一对局读取。
+        private const GameTag TurnMinionDamageDoublings = (GameTag)31363;
         public const GameTag OwnerTurnOnly = (GameTag)31364;
         public const GameTag IgnoreTauntAura = (GameTag)31365;
         public const GameTag Cleave = (GameTag)31366;
@@ -59,6 +62,23 @@ namespace SabberStoneCore.Actions
                 if (provider[DoubleRace] > 0 && source.Card.IsRace((Race)provider[DoubleRace])) multiplier = Math.Min(int.MaxValue, multiplier * 2);
             }
             return (int)Math.Min(int.MaxValue, Math.Min(int.MaxValue, Math.Max(0L, damage + addition)) * multiplier);
+        }
+
+        /// <summary>叠加一次本回合双方随从的受伤翻倍。</summary>
+        internal static void DoubleMinionDamageThisTurn(Game game)
+            => game[TurnMinionDamageDoublings] = Math.Min(31, game[TurnMinionDamageDoublings] + 1);
+
+        /// <summary>在受伤前事件创建之前对战场随从应用本回合的伤害倍率。</summary>
+        internal static int IncomingMinionDamage(Game game, int damage)
+        {
+            int doublings = game[TurnMinionDamageDoublings];
+            return doublings == 0 ? damage : DamageArithmetic.Double(damage, doublings);
+        }
+
+        /// <summary>回合结束触发结算完成后清除本回合的随从受伤倍率。</summary>
+        internal static void ExpireTurnMinionDamage(Game game)
+        {
+            if (game[TurnMinionDamageDoublings] > 0) game[TurnMinionDamageDoublings] = 0;
         }
 
         internal static bool ReplaceDamage(Hero target, int damage)

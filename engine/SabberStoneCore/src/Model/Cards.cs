@@ -31,9 +31,57 @@ namespace SabberStoneCore.Model
 		/// </summary>
 		private static readonly CardContainer Data;
 
-		// 卡池归属不在这里写死系列清单（上游的硬编码轮换早已过期）：标准/狂野按版本派生，单入口在
-		// SabberStoneCore.Loader.StandardSets（facts/league/sets.json，Card.PoolMode 是读法）。
-		// 名字相近的 CardSets.Client.StandardSets 是另一回事：行为登记面，不是池。
+		/// <summary>
+		/// 老式随机池使用的历史标准版本清单。
+		/// </summary>
+		public static CardSet[] StandardSets { get; } = {
+			CardSet.CORE_MODERN,
+
+			CardSet.CORE,
+			CardSet.EXPERT1,
+
+			CardSet.GILNEAS, // 2018 The Witchwood
+			CardSet.BOOMSDAY, // 2018 The Boomsday Project
+			CardSet.TROLL, // 2018 Rastakhan’s Rumble
+
+			CardSet.DALARAN, // 2019 Rise of Shadows
+			CardSet.ULDUM, // 2019 Saviors of Uldum
+			CardSet.DRAGONS // 2019 Descent of Dragons
+		};
+
+		/// <summary>
+		/// Specifies which card sets combine into the WILD set.
+		/// </summary>
+		public static CardSet[] WildSets { get; } = {
+			CardSet.CORE_MODERN,
+
+			// standard
+			CardSet.CORE,
+			CardSet.EXPERT1,
+
+			CardSet.GILNEAS,
+			CardSet.BOOMSDAY,
+			CardSet.TROLL,
+			CardSet.DALARAN,
+			CardSet.ULDUM,
+			CardSet.DRAGONS,
+
+			// wild
+			CardSet.BRM,
+			CardSet.GVG,
+			CardSet.NAXX,
+			CardSet.LOE,
+			CardSet.TGT,
+			CardSet.OG,
+			CardSet.KARA,
+			CardSet.GANGS,
+			CardSet.UNGORO,
+			CardSet.ICECROWN,
+			CardSet.LOOTAPALOOZA,
+
+			// hall of fame
+			CardSet.HOF
+		};
 
 		/// <summary>
 		/// Defines all card classes that can be used for deck creation.
@@ -98,20 +146,20 @@ namespace SabberStoneCore.Model
 				(c.Class == CardClass.DEMONHUNTER ||
 				 c.Class == CardClass.NEUTRAL && c.MultiClassGroup == 0)).ToArray();
 			Standard[CardClass.DEMONHUNTER] = demonHunterCards
-				.Where(c => StandardSets.PoolMode(c) == CardPoolMode.Standard).ToList().AsReadOnly();
+				.Where(c => StandardSets.Contains(c.Set)).ToList().AsReadOnly();
 			Wild[CardClass.DEMONHUNTER] = demonHunterCards.ToList().AsReadOnly();
 
             // Explicit DK class cards bypass legacy exclusions; neutral candidates keep frozen compatibility.
             // Retail 26.0.4 (as offline_pools.py): cards costing three runes of any mix are never generated.
-            // 标准池归属与 DH 分支同一条派生，只认轮换窗口：EVENT、NX2 这类在标准模块登记了行为但不在窗口
-            // 的系列不进池（登记面是 CardSets.Client.StandardSets，语义分工见该类头注）。
+            // 标准池归属与 DH 分支同一条派生，只认老清单（随机池与冻结九类同口径）；EVENT、NX2 这类不在
+            // 清单里的系列不进池。构筑合法性不查字典，走 IsFormatLegal 的 card.PoolMode（轮换窗口）。
             var deathKnightCards = All.Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO &&
                 Actions.CardClassRules.IsAllowedInDeck(c, CardClass.DEATHKNIGHT) &&
                 c[GameTag.COST_BLOOD] + c[GameTag.COST_FROST] + c[GameTag.COST_UNHOLY] < 3 &&
                 (c.Class != CardClass.NEUTRAL || c[GameTag.MULTIPLE_CLASSES] != 0 ||
                  InLegacyRandomPools(c) && c.MultiClassGroup == 0)).ToArray();
             Standard[CardClass.DEATHKNIGHT] = deathKnightCards
-                .Where(c => StandardSets.PoolMode(c) == CardPoolMode.Standard).ToList().AsReadOnly();
+                .Where(c => StandardSets.Contains(c.Set)).ToList().AsReadOnly();
             Wild[CardClass.DEATHKNIGHT] = deathKnightCards.ToList().AsReadOnly();
 
 			// Basic Totems
@@ -211,7 +259,7 @@ namespace SabberStoneCore.Model
 		public static Dictionary<CardClass, IReadOnlyList<Card>> FormatTypeClassCards(FormatType formatType) => formatType == FormatType.FT_STANDARD ? Standard : Wild;
 
 		/// <summary>
-		/// Retrieves the specifified set of cards.
+		/// 返回指定格式的冻结随机池卡牌。
 		/// </summary>
 		/// <param name="formatType"></param>
 		/// <returns></returns>
@@ -220,14 +268,13 @@ namespace SabberStoneCore.Model
 		/// <summary>The match's random-effect pool (policy: GameConfig.PoolFormat). See RandomPools.MatchRandomPool.</summary>
 		public static RandomPools.MatchRandomPool RandomPool(Game game, PoolDestination destination = PoolDestination.Other, Model.Entities.IEntity source = null) => RandomPools.MatchRandomPool.For(game, destination, source);
 
-		/// <summary>
-		/// 这张可收集已实现的非英雄卡在该赛制下能否进牌组（classic 目录只认 classic，standard 按轮换窗口，wild 全收）。
-		/// </summary>
+		/// <summary>按现役标准轮换、狂野或经典目录检查单张已实现的可收集卡能否入牌组。</summary>
+		/// <remarks>旧随机池由 <see cref="FormatTypeCards"/> 单独提供。</remarks>
 		public static bool IsFormatLegal(Card card, FormatType formatType) =>
 			card != null && card.Collectible && card.Implemented && !card.Id.StartsWith("HERO", StringComparison.Ordinal) &&
 			(ClassicMatchCatalog.Contains(card.Id)
 				? formatType == FormatType.FT_CLASSIC && card.Set == CardSet.VANILLA
-				: formatType == FormatType.FT_WILD || formatType == FormatType.FT_STANDARD && StandardSets.PoolMode(card) == CardPoolMode.Standard);
+				: formatType == FormatType.FT_WILD || formatType == FormatType.FT_STANDARD && card.PoolMode == CardPoolMode.Standard);
 
 		/// <summary>
 		/// Returns the default hero class card.

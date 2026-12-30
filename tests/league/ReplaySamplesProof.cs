@@ -41,6 +41,7 @@ internal static class ReplaySamplesProof
                 SampleSet mine = Read(direct[seat]);
                 SampleSet theirs = Read(File.ReadAllBytes(converted.Files[seat]));
                 Check(theirs.Games.Count == 1, $"seed {seed}, seat {seat + 1}: one game block ({theirs.Games.Count})");
+                Check(theirs.Games[0].Quality == SampleQuality.Known, $"seed {seed}, seat {seat + 1}: a matched replay has known quality");
                 Check(theirs.GamesCrashed == 0, $"seed {seed}, seat {seat + 1}: no game crashed while converting ({theirs.GamesCrashed})");
                 Check(theirs.Games[0].Seed == record.Source.Game && theirs.Games[0].First == record.FirstPlayer,
                     $"seed {seed}, seat {seat + 1}: the block carries the record's game seed ({record.Source.Game}) and first player ({record.FirstPlayer})");
@@ -122,6 +123,18 @@ internal static class ReplaySamplesProof
         // 记录没带牌表（日志写的记录就是这样，solostone-replay/1 的 decks 是可选的）：把镜像记录的牌表拿掉再转。
         // 画像显式传不了（null，观察自己从可见段现算，具体值不断言），原型对是 -1，Notes 里按方说明；转换照走，
         // 有记录的换牌照采。
+        var wrongFinal = ReplayJson.Read(ReplayJson.Write(mirrorRecord));
+        wrongFinal.Final.Turn++;
+        ReplaySamples.Result mismatched = ReplaySamples.Convert(wrongFinal, Path.Combine(Path.GetTempPath(),
+            "league-replay-samples-" + Guid.NewGuid().ToString("N")));
+        foreach (string file in mismatched.Files)
+        {
+            SampleGame game = Read(File.ReadAllBytes(file)).Games.Single();
+            Check(game.Winner == mirrorRecord.Result.Winner && game.Decisions.Count > 0
+                && game.Quality == (SampleQuality.Known | SampleQuality.ReplayUnaligned),
+                "a replay with a final-state mismatch keeps its default labels and records the alignment failure");
+        }
+
         mirrorRecord.Decks = null;
         ReplaySamples.Result bare = ReplaySamples.Convert(mirrorRecord, Path.Combine(Path.GetTempPath(),
             "league-replay-samples-" + Guid.NewGuid().ToString("N")));

@@ -24,11 +24,12 @@ internal sealed class GameWalk
     private readonly Action<string> _finish;
     private readonly bool _check;
     private readonly int _maxActions;
+    private readonly bool _reportRecordedSteps;
 
     internal GameWalk(Game game, IPolicy policy1, IPolicy policy2,
         Func<Game, PlayerTask, IReadOnlyList<PlayerTask>, int, string, StepOutcome> execute,
         Action<Game, PlayerTask, int> afterStep, Action<Game, PlayerTask, int, string> traced,
-        Action<string> finish, bool check, int maxActions)
+        Action<string> finish, bool check, int maxActions, bool reportRecordedSteps = false)
     {
         _game = game;
         _policy1 = policy1;
@@ -39,6 +40,7 @@ internal sealed class GameWalk
         _finish = finish;
         _check = check;
         _maxActions = maxActions;
+        _reportRecordedSteps = reportRecordedSteps;
     }
 
     /// <summary>引擎拒绝一个动作的停摆串，实走和写记录共用同一条：同一个引擎故障，两方报法一致。</summary>
@@ -47,8 +49,10 @@ internal sealed class GameWalk
 
     internal GameResult Run()
     {
-        int step = 0, turnStart = 0, turn = _game.Turn;
+        int step = 0, turnStart = 0, turn = _game.Turn;   // step 记每次被接受的执行（换牌也算，录制器另存 mulligan 不计进记录步）
+        int recorded = 0;                                 // 计进记录/结果的动作数（Counted 的）：录制方的 GameResult.Actions 报它
         string stalled = null, lastAction = null, doing = null;
+        int attempted = 0;                                // 崩溃消息报的「第几个动作」：选动作前就记下，策略里崩了也不误报上一步
         int repeats = 0;
         var blanks = new SortedSet<string>(StringComparer.Ordinal);
         int blankPlays = 0;
@@ -56,10 +60,10 @@ internal sealed class GameWalk
         {
             while (_game.State != State.COMPLETE)
             {
-                if (_game.Turn > Runner.MaxTurns) { stalled = $"turn {_game.Turn} exceeds {Runner.MaxTurns}"; break; }
-                if (step >= _maxActions) { stalled = $"more than {_maxActions} actions; the last one was {lastAction}"; break; }
+                if (_game.Turn > Runner.MaxTurns) { stalled = $"turn {_game.Turn} exceeds {Runner.MaxTurns} after {step} actions; the last one was {lastAction ?? "none"}"; break; }
+                if (step >= _maxActions) { stalled = $"game reached its action limit of {_maxActions}; the last one was {lastAction ?? "none"}"; break; }
                 if (_game.Turn != turn) { turn = _game.Turn; turnStart = step; }
-                else if (step - turnStart > Runner.MaxActionsPerTurn) { stalled = $"turn {_game.Turn} took more than {Runner.MaxActionsPerTurn} actions; the last one was {lastAction}"; break; }
+                if (step - turnStart >= Runner.MaxActionsPerTurn) { stalled = $"turn {turn} reached its action limit of {Runner.MaxActionsPerTurn}; the last one was {lastAction ?? "none"}"; break; }
 
                 var legal = Runner.Legal(_game);
                 if (legal.Count == 0) { stalled = $"no legal action at step {step}, turn {_game.Turn}"; break; }
@@ -69,24 +73,29 @@ internal sealed class GameWalk
                 // 玩家是几号看 PlayerId：Controller.Id 是实体的号（Game.cs 构造时定成 2 和 3），不是座次号。
                 string done = Runner.Describe(actor.PlayerId, task, _game);     // 做完之后实体的位置就不可靠了，动作要在做之前记
                 doing = done;
+                attempted = step + 1;
 
                 StepOutcome outcome = _execute(_game, task, legal, step, done);
                 if (outcome.Stalled != null) { stalled = outcome.Stalled; break; }
-                if (!outcome.Counted) continue;   // 换牌的记录拦截：答掉了，不是记录里的步骤，不计步不计数
-                step++;
+                step++;   // 换牌也消耗执行预算并推进步数——实走与录制同一本账
+                // 记录步数紧跟执行结果记账（录制在钩子里已落盘，后面不变量崩了它也算）：录制方的 Actions 报它。
+                if (outcome.Counted) recorded++;
                 // 白板照常结算（数值进场、文字不发生），这里只记一笔，run 汇总点名（和 ReplayPlayer.ExecuteStep 同一条判定）。
                 string blank = Runner.BlankId(task);
                 if (blank != null) { blanks.Add(blank); blankPlays++; }
                 // 同一个玩家连着做三十次一模一样的动作就是在空转：不等单回合的上限，现在就报，并说出是哪一个动作
-                // （冒烟局里有整回合卡满上限才报的，还得二分牌表才知道是哪个动作）。
+                // （冒烟局里有整回合卡满上限才报的，还得二分牌表才知道是哪个动作）。空转判定对换牌一样成立。
                 repeats = done == lastAction ? repeats + 1 : 1;
                 lastAction = done;
-                if (repeats >= Runner.MaxRepeats) { stalled = $"turn {_game.Turn}: the same action {repeats} times in a row: {done}" + AttackState(_game, done); break; }
+                if (repeats >= Runner.MaxRepeats) { stalled = $"turn {_game.Turn}: the same action {repeats} times in a row: {done}" + AttackState(_game, done); }
                 if (_check)
                 {
                     var problems = Invariants.Check(_game);
                     if (problems.Count != 0) throw new InvalidOperationException($"after step {step}: {string.Join("; ", problems)}");
                 }
+                if (stalled != null) break;
+                // 换牌的记录拦截：答掉了，不是记录里的步骤，afterStep/traced 都不走。
+                if (!outcome.Counted) continue;
                 _afterStep?.Invoke(_game, task, step);
                 _traced?.Invoke(_game, task, step, done);
             }
@@ -103,9 +112,9 @@ internal sealed class GameWalk
             catch { waiting = "（崩得太深，挂起状态读不出来）"; }
             return new GameResult {
                 Crashed = true,
-                Turns = _game.Turn, Actions = step,
+                Turns = _game.Turn, Actions = _reportRecordedSteps ? recorded : step,
                 BlankCards = blanks, BlankPlays = blankPlays,
-                Error = $"{error.GetType().Name}: {error.Message} (turn {_game.Turn}, action {step + 1}: {doing ?? "before the first action"})"
+                Error = $"{error.GetType().Name}: {error.Message} (turn {_game.Turn}, action {attempted}: {doing ?? "before choosing"})"
                     + "\n    " + waiting
                     + (frames.Count == 0 ? "" : "\n    " + string.Join("\n    ", frames))
             };
@@ -113,7 +122,7 @@ internal sealed class GameWalk
         _finish?.Invoke(stalled);
         bool finished = _game.State == State.COMPLETE;
         return new GameResult {
-            Finished = finished, Turns = _game.Turn, Actions = step,
+            Finished = finished, Turns = _game.Turn, Actions = _reportRecordedSteps ? recorded : step,
             BlankCards = blanks, BlankPlays = blankPlays,
             Winner = _game.Player1.PlayState == PlayState.WON ? 1 : _game.Player2.PlayState == PlayState.WON ? 2 : 0,
             Tied = finished && _game.Player1.PlayState == PlayState.TIED,

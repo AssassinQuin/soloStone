@@ -1,0 +1,78 @@
+using LeagueSim;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+using System;
+using System.IO;
+using System.Linq;
+
+// 牌池只能依赖当前已公开的证据。用同一个种子比较版本和逐槽抽样结果。
+internal static class AuditHiddenPoolProof
+{
+    [GroupProof("audit-hidden-pool")]
+    internal static void Run()
+    {
+        MechanicProof.Check(CommandLine.Parse(new[] { "--strict-pool" }).StrictPool
+            && !CommandLine.Parse(Array.Empty<string>()).StrictPool, "public pooling is opt-in");
+        string meta = DeckList.FindFile("data/league/wild-meta-2026-12.json");
+        Game Make(string id, int count = 8)
+        {
+            var mine = ProofScaffold.SmokeDeck("HERO_07", "mine", ("CS2_168", 8));
+            var theirs = ProofScaffold.SmokeDeck("HERO_07", "theirs", (id, count));
+            return Runner.NewGame(new GameSpec(mine, theirs, 17) { Shuffled = false });
+        }
+        var a = Make("CS2_168");
+        var b = Make("CS2_172");
+        var first = Enumerable.Repeat("CS2_168", 8).ToArray();
+        var second = Enumerable.Repeat("CS2_172", 8).ToArray();
+        static void Unavailable(Func<WorldSample> sample)
+        {
+            try { sample(); }
+            catch (InvalidOperationException e) when (e.Message.Contains("public pool")) { return; }
+            throw new InvalidOperationException("strict sampling must reject an empty or insufficient public pool");
+        }
+
+        string path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "{\"archetypes\":[]}");
+            Archetypes.Load(path);
+            WorldSample old = WorldSampler.Sample(a, a.Player2, null, first, 7);
+            WorldSample changed = WorldSampler.Sample(a, a.Player2, null, second, 7);
+            MechanicProof.Check(old.Redrawn > 0 && changed.Residual == old.Residual + old.Redrawn
+                && changed.Redrawn == 0, $"legacy fallback depends on the private list {old.Redrawn}/{old.Residual} {changed.Redrawn}/{changed.Residual}");
+            Unavailable(() => WorldSampler.Sample(a, a.Player2, null, first, 7, strictPool: true));
+        }
+        finally
+        {
+            Archetypes.Load(meta);
+            File.Delete(path);
+        }
+
+        var deck = DeckList.AllFromMetaFile(meta).First(d => d.Id == CommandLine.Boarlock);
+        var candidates = Archetypes.ForClass(a.Player2.Hero.Card.Class);
+        int row = candidates.ToList().FindIndex(c => c.Name == deck.Archetype);
+        var belief = new float[Observation.MaxCandidates];
+        belief[row] = 1;
+        WorldSample Draw(Game g, string[] list, ulong seed = 7) =>
+            WorldSampler.Sample(g, g.Player2, belief, list, seed, strictPool: true);
+        var ids = candidates[row].CardIds.Where(id => HiddenZoneRules.DefinitionSwappable(Cards.FromId(id))).Take(2).ToArray();
+        a = Make(ids[0]);
+        b = Make(ids[1]);
+        var x = Draw(a, first);
+        var y = Draw(b, second);
+        var z = Draw(a, second);
+        MechanicProof.Check(x.Redrawn > 0 && x.VersionIndex >= 0 && x.ArchetypeIndex == Archetypes.IndexOf(deck.Archetype)
+            && new[] { y, z }.All(s => x.VersionIndex == s.VersionIndex && x.HandSlots.SequenceEqual(s.HandSlots)
+                && x.DeckSlots.SequenceEqual(s.DeckSlots) && x.DeckOrder.SequenceEqual(s.DeckOrder)),
+            "hidden cards and private lists cannot change the public draw");
+        var versions = Archetypes.VersionLists(x.ArchetypeIndex);
+        string reveal = versions.SelectMany(v => v.Cards).Select(r => r.Id).First(id =>
+            candidates[row].Contains(id) && !versions[x.VersionIndex].Cards.Any(r => r.Id == id));
+        Entity.FromCard(a.Player2, Cards.FromId(reveal),
+            new EntityData { [SabberStoneCore.Enums.GameTag.ZONE] = (int)SabberStoneCore.Enums.Zone.GRAVEYARD }, a.Player2.GraveyardZone);
+        MechanicProof.Check(versions[Draw(a, first).VersionIndex].Cards.Any(r => r.Id == reveal),
+            "a public reveal excludes the previously drawn version");
+        Unavailable(() => Draw(Make(ids[0], 50), Enumerable.Repeat("CS2_168", 50).ToArray()));
+    }
+}

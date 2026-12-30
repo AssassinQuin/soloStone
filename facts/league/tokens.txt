@@ -661,3 +661,14 @@ ETC_078t    # 黄金麦克风（dbf 94858）
 ETC_078t2    # 破损麦克风（dbf 96957）
 TTN_842t1    # 永恒者尤顿运行时附魔（dbf 101096）
 ETC_371e1    # Super Cool 过载减费附魔（dbf 102180）
+SW_092
+JAM_004
+WON_062
+TTN_716
+TOY_512
+WON_041
+WON_041t
+WON_041t2
+WON_041t3
+WON_041t4
+VAC_926t

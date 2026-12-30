@@ -59,7 +59,11 @@ public sealed class ReplayReport
 /// 读一份回放记录，在引擎里把这一局重演一遍，每一步之前比可见状态（E4），按记录执行动作（E3）。
 /// 重放路上的一次决定：局面已照记录校齐、动作已找到、还没执行。记录→样本转换在这上面取观察和答案
 /// （ReplaySamples）；换牌的 Step 是 null、StepIndex 是 -1（换牌不单成步），Legal 是这一家自己的换牌选项。
-public sealed record ReplayDecision(Game Game, int Actor, PlayerTask Chosen, IReadOnlyList<PlayerTask> Legal, bool Mulligan, StepInfo Step, int StepIndex);
+public sealed record ReplayDecision(Game Game, int Actor, PlayerTask Chosen, IReadOnlyList<PlayerTask> Legal, bool Mulligan, StepInfo Step, int StepIndex)
+{
+    /// <summary>动作前认出的白板出牌，决定只在动作执行成功后发布。</summary>
+    public bool BlankPlay { get; init; }
+}
 
 /// 只经 Runner.Legal / Runner.Act 行动；牌库按记录摆（DeckScripting）。
 /// 记录有两种来路，走的是同一条路：

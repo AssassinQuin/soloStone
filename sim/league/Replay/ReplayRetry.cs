@@ -61,7 +61,7 @@ internal static class ReplayRetry
             var taken = new List<Snapshot>();
             // 这一遍试走的决定先收着：只有真被采用的那一遍（换流成功、局面已对上）才发给采样钩子，
             // 试错路上那些没被采纳的克隆局面不该进样本。
-            var walked = new List<ReplayDecision>();
+            var walked = onDecision == null ? null : new List<ReplayDecision>();
             bool ok = true;
             for (int i = baseStep; ok && i <= failedStep; i++)
             {
@@ -73,7 +73,7 @@ internal static class ReplayRetry
             snapshots.AddRange(taken);
             report.StepsCompared = report.StepsMatched = failedStep + 1;
             report.Retries.Add($"step {failedStep + 1}: matched on retry ({how})");
-            if (onDecision != null) foreach (var decision in walked) onDecision(decision);
+            if (walked != null) foreach (var decision in walked) onDecision(decision);
             return clone;
         }
         return null;
@@ -94,7 +94,8 @@ internal static class ReplayRetry
         for (int alt = 1; alt <= 4; alt++)
         {
             Game clone = snapshot.Game.CloneExact();
-            if (!ReplayOneOnClone(clone, record, failedStep - 1, null, alt)) continue;
+            var walked = onDecision == null ? null : new List<ReplayDecision>();
+            if (!ReplayOneOnClone(clone, record, failedStep - 1, walked, alt)) continue;
             // 选择要是那一步末尾还挂着（开在回合滚动里），照 alt 答掉再比。
             bool answered = true;
             for (int i = 0; i < 4 && HasPendingChoice(clone); i++)
@@ -117,19 +118,19 @@ internal static class ReplayRetry
                     reordered |= AdoptBoardOrder(Player(clone, p), p,
                         record.Steps[failedStep].State?.Player(p)?.Board, null, $"step {failedStep + 1}");
             var taken = new List<Snapshot> { new Snapshot { StepIndex = failedStep - 1, Game = snapshot.Game.CloneExact() } };
-            // 这一遍试走的决定先收着，采纳了才发采样钩子（和 TryRetry 同一规矩）。
-            var walked = new List<ReplayDecision>();
             // 这一步开始之前的快照也存住（TryRetry 的 taken 同款）：老格式记录一连串激活、每步的分支都要
             // 换答试，下一段梯子拿它作底。
             taken.Add(new Snapshot { StepIndex = failedStep, Game = clone.CloneExact() });
-            if (!ReplayOneOnClone(clone, record, failedStep, walked, alt)) continue;
+            // 后继若也是独立选择，先照它自己的默认答案走，不连带改答。
+            int nextAnswer = record.Steps[failedStep].Kind == "choice" ? 0 : alt;
+            if (!ReplayOneOnClone(clone, record, failedStep, walked, nextAnswer)) continue;
             snapshots.RemoveAll(snap => snap.StepIndex >= failedStep - 1);
             snapshots.AddRange(taken);
             report.StepsCompared = report.StepsMatched = failedStep + 1;
             report.Retries.Add($"step {failedStep + 1}: matched on retry (a choice the record has no answer for was answered"
                 + $" with option {alt + 1})"
                 + (reordered ? "; the activation's board landing was re-ordered to the record's" : ""));
-            if (onDecision != null) foreach (var decision in walked) onDecision(decision);
+            if (walked != null) foreach (var decision in walked) onDecision(decision);
             return clone;
         }
         return null;
@@ -171,11 +172,11 @@ internal static class ReplayRetry
             {
                 clone = snapshot.Game.CloneForSimulation(k - 64);
             }
-            // 试走的决定先收着（上一步是这一条流里真执行的，它也是被采用的谱系）：只有这条流真被采纳才发，
-            // 收下时把局面当场克隆住（这一遍试走还会接着走，发钩子时原局不在决定点上）。
-            var walked = new List<ReplayDecision>();
+            // 试走先收下 ExecuteStep 拍好的动作前快照，采纳后才发。
+            var walked = onDecision == null ? null : new List<ReplayDecision>();
+            Action<ReplayDecision> collect = walked == null ? null : walked.Add;
             string error;
-            try { error = ExecuteStep(clone, record, s - 1, null, point => walked.Add(point with { Game = clone.CloneExact() }), alt); } catch { continue; }
+            try { error = ExecuteStep(clone, record, s - 1, null, collect, alt); } catch { continue; }
             if (error != null) { declined ??= $"re-executing the previous step failed: {error}"; continue; }
             var diffs = CompareState(clone, record.Steps[s].State, record.LocalPlayer, null, !IsEngineRecord(record));
             var countShort = new Dictionary<int, int>();
@@ -294,7 +295,7 @@ internal static class ReplayRetry
                 NoteOnce(report, $"forced mana {s}", $"step {s + 1}: the mana row(s) ({string.Join("; ", mana)}) stay as"
                     + " the engine has them (the price came from an effect the replay cannot see); the random"
                     + " summon(s) were still forced to the record's candidate(s)");
-            if (onDecision != null) foreach (var decision in walked) onDecision(decision);
+            if (walked != null) foreach (var decision in walked) onDecision(decision);
             return clone;
         }
         if (declined != null)
@@ -319,9 +320,8 @@ internal static class ReplayRetry
     private static bool ReplayOneOnClone(Game clone, ReplayRecord record, int s, List<ReplayDecision> sample = null, int altAnswer = 0)
     {
         clone = CompareBefore(clone, record, s, null, out var diffs) ?? clone;
-        // 试走收下的决定把局面当场克隆住：这一遍试走还会在同一局上接着走后面的步，钩子（整遍走成功才发）
-        // 发的时候原局早已不在决定点上了，观察必须取收下那一刻的局面。
-        Action<ReplayDecision> collect = sample == null ? null : point => sample.Add(point with { Game = clone.CloneExact() });
+        // 决定自带动作前快照，后续试走会继续修改当前局面。
+        Action<ReplayDecision> collect = sample == null ? null : sample.Add;
         return diffs.Count == 0 && ExecuteStep(clone, record, s, null, collect, altAnswer) == null;
     }
 
@@ -331,7 +331,7 @@ internal static class ReplayRetry
     private static bool ReplayOneAllowingMana(Game clone, ReplayRecord record, int s, List<ReplayDecision> sample, List<string> mana)
     {
         clone = CompareBefore(clone, record, s, null, out var diffs) ?? clone;
-        Action<ReplayDecision> collect = sample == null ? null : point => sample.Add(point with { Game = clone.CloneExact() });
+        Action<ReplayDecision> collect = sample == null ? null : sample.Add;
         bool log = !IsEngineRecord(record);
         foreach (string diff in diffs)
             if (!Reconcilable(diff) && !(IsManaRow(diff) && log)) return false;

@@ -77,6 +77,7 @@ internal static class SamplesProof
                 GameResult result = first.Results[g];
                 Check(game.Index == g && game.Winner == result.Winner && game.Finished == (result.Finished ? 1 : 0) && game.Turns == result.Turns,
                     $"seat {seat + 1}, game {g}: the block's result is the simulator's (winner {result.Winner}, finished {result.Finished}, turn {result.Turns})");
+                Check(game.Quality == SampleQuality.Known, $"seat {seat + 1}, game {g}: a clean simulation has known quality");
                 Check(game.MineArch == Archetypes.IndexOf("Boarlock") && game.TheirArch == Archetypes.IndexOf("Boarlock"),
                     $"seat {seat + 1}, game {g}: the block names both seats' archetype (a Boarlock mirror)");
                 Check(game.Seed == first.Seeds[g] && game.First == first.Firsts[g],
@@ -216,7 +217,9 @@ internal static class SamplesProof
                 var spec = new GameSpec(boarlock, boarlock, seed, seed);
                 tapes.Seeds.Add(spec.Seed);
                 tapes.Firsts.Add(spec.FirstPlayer);
-                tapes.Results.Add(Runner.Play(spec, recorders[0], recorders[1], check: true));
+                GameResult result = Runner.Play(spec, recorders[0], recorders[1], check: true);
+                foreach (RecordingPolicy recorder in recorders) recorder.CompleteGame(result);
+                tapes.Results.Add(result);
             }
         }
         finally { LeagueInvariants.Check = wasCheck; }

@@ -92,6 +92,23 @@
 
 | 项 | 现状 |
 |---|---|
+| 相邻伤害（audit-adjacent） | 侏儒飞行员诺莉亚（TOY_100）使用 CombatRules.Cleave。战斗伤害前锁定相邻实体，原目标死亡或亡语补位不改变落点，覆盖左端、中间、右端。 |
+| 双目标（audit-dual） | 混乱吞噬（TTN_932）出牌前检查友方祭品，选择界面复用同一条件。保留先选敌方再选友方的两步记录，验证四组目标与录制重演。 |
+| 快照类型（audit-snapshot） | `SnapshotTypeNames.Published` 固定原 509 个编号，只能追加。绑定缺失或重复时显式失败。旧卡牌定义编码逐字节核对，对局快照仍校验字段指纹和构建版本。 |
+| 手牌伤害（audit-damage） | 枪手库尔特鲁斯（WW_401）每枪重新选取手牌随从。手牌伤害不消耗圣盾，致死只移出手牌，不计销毁或战场死亡。存活伤势随实体上场。依据见 [规则说明](https://hearthstone.wiki.gg/wiki/Gunslinger_Kurtrus)。 |
+| 先手裁决（audit-hooks） | 开局先取指定或随机先手，再由 StartOfGameRules 处理后手声明，只标记最终先手。双方都带或都不带时保留原结果。engine-ids 实测基线 489，卡牌文件内的声明不计入。 |
+| 搜索统计（audit-memory） | 搜索策略仅用弱引用判断换局。保留多局座位统计时，正常结束和异常中止的对局都可回收。 |
+| 重演合法动作（audit-legal） | `ReplayCapture.LegalSignature` 收录手牌锻造。亮石旋岩虫（DEEP_024）满场或仅有 2 费时可以锻造，1 费时不可锻造。出牌、快枪与锻造版战吼沿用单卡规则。 |
+| 搜索牌池（audit-hidden-pool / audit-hidden-residual） | `--strict-pool` 只从对手职业的公开版本牌表抽牌，按已经揭示的牌筛选。无可用版本、牌数或奥秘不足时该次模拟作废。严格模式对没有公开标记的槽位统一发牌，不按真实身份、私有来路留牌。专项对比同一公开观察下的搜索访问、根值与终选。默认保留原有牌表回退和残差处理。 |
+| 对局执行（audit-loop-limits / audit-loop-errors） | 模拟和录制共用执行循环。拒绝不计步，异常标记崩溃，开启检查后每个已接受动作（含换牌）都检查状态。最多执行 200 回合、每回合 300 个动作、默认整局 20,000 个动作，连续第 30 个相同动作执行后停摆并点名。换牌占执行预算，录制仍另存换牌结果。专项覆盖计数边界、异常、拒绝与录制重演。 |
+| 冲锋海盗（audit-charge） | 惊险悬崖（VAC_929）和降落伞（VAC_933t）召唤坠落的伊利达雷（VAC_926t）。原生成器新增这一行，狂野联赛卡表共 985 行。专项与单卡 proof 覆盖入场后攻击英雄、突袭对照、召唤数量、场地容量及地标冷却与重开。专项、词表夹具和 63 局匿名重演待宿主验证。 |
+| 焦油飞溅（audit-tar） | 对局累计本回合的翻倍次数。施放时先叠加再造成伤害，双方战场随从受伤时读取倍率，含新入场与已沉默随从。英雄伤害照常结算。回合清理清零，克隆各自持有计数。专项、单卡 proof 和匿名重演待宿主验证。 |
+| 卡牌格式合法性（audit-rotation） | `Cards.IsFormatLegal` 的标准判定通过 `Card.PoolMode` 读取 `facts/league/sets.json`。BE_004 进入现役标准，ULD_003 只在狂野可用。专项用内存目录条目验证 `VAN_CS2_029` 仅限经典，并对照普通印刷。`Cards.FormatTypeCards` 继续读取冻结的随机池，历史重演按记录重建狂野对局。修订后专项与 63 局重演待宿主验证。 |
+| 重演合法动作（audit-legal） | 两份匿名记录的第 9 步中，安息（VAC_457）费用足够，双方均无随从死亡，原引擎多列了施放动作。安息现要求任一方有随从死亡，各自的战场空位仍在结算时检查。专项 proof 对照空死亡历史及双方各自的单次死亡，核对动作前状态、完整动作列表和施放结果。专项与 63 局重演待宿主验证。 |
+| 重演缺卡（audit-missing） | 补烈焰猛兽（TTN_716）、水晶海湾（TOY_512）、时空跃迁者克罗米（WON_041）及四张历史时期（WON_041t、WON_041t2、WON_041t3、WON_041t4）。原生成器新增七行，狂野联赛卡表共 984 行。专项复用七项单卡 proof，覆盖磁力机械减费、地标下一次召唤与过期、克罗米四选一及其余牌洗入、各历史时期抽到时施放。两份 tiny ONNX 夹具已同步宿主导出的卡牌和原型词表，错误词表反例保留。专项测试和 63 局对账待宿主验证。 |
+| 前推终结与威胁标签（audit-rollout） | 两个标签都以打完的前推局数为分母，含其他结局。崩溃及未完成合计恰半仍可用，过半或全失效的标签由损失与评估掩码排除。采集与回读按实际写入的标签统计尝试、完成、崩溃及未完成局数。`.ls4` 仍保存原始计数。 |
+| 重演转样本（audit-retry） | 按记录步号保留采纳分支的决定，状态与动作特征取自动作前快照。专项回归构造感知宝珠独立选择步改答、原答成立、首次动作被引擎拒绝后重试成功三种情形，并回读 .ls4 样本核对标签与状态。专项和全量结果待宿主验证。 |
+| 训练样本准入 | `fit --strict-admission` 在切分与取批时剔除崩溃、未完成、实际打出白板、重演未对齐及缺少质量标记的座位记录。白板以双方执行成功的出牌为准。严格模式报告各原因的记录数与决定数，重叠原因只在拒收总数里去重。`evaluate` 可显式开启，也会沿用严格检查点的准入口径。旧 .ls4 仍可按默认路径读取，原有降权选项继续适用。 |
 | 引擎机制 | E1 到 E21 做完；E21（牌族）在 2026-12-13 傍晚类 A 的那一次提交里。E23 荣誉击杀、E24「英雄攻击过几次」、E25 英雄技能的「复原此技能」在 2026-12-13 夜类 B 的那一次提交里；E26 手牌锁、E27 伤害上限、E28「奥秘不会被揭示」、E29 配药、E30「在你交易此牌后」、E31「在你发现一张牌后」在 2026-12-13 夜类 D、E、C 的那一次提交里，同一次修了两处引擎：「本回合受到的伤害」双方英雄都清零、伤害上限先于伤害转移者。E22（一个回合的触发批次等决定）在 2026-12-13 夜 `exp/exact-matchups` 的 `aaea0d7` 里，同一次提交里从牌库上场的随从先离开牌库（`SummonTask`）、刻在树人身上的法术没有合法的目标就不施放（`TaughtSpellRules`）；E 清单到此都做完了；E32 任务线的下一段直接进任务位在 2026-12-13 深夜的那一次提交里；E31 的缺口同一次补上了，卡面写「发现」的联赛卡都发「发现之后」的事件（`league-discover-event`）。模拟器的不变量改了两处（`runner-invariant`：类 B 那一次认得等着选择的 0 血随从，`aaea0d7` 报手牌或牌库的清单里列着不在这里的牌），贪心策略给回手的牌一回合三次的上限；并进 main 之后重打出来的两类（邪魂狱卒 `CS3_003` 的亡语、托瓦格尔 `JAIL_852` 的洗手牌）在 `20695a4` 里 。2026-12-14 晚（第一代的问题清单）：普通战吼开出选择或挂起效果时，打出的收尾等答案再跑（`Actions/PlayTailRules.cs`，proof `play-tail-choice`）；拆法力水晶时已用的法力跟着降、底是 0（`Generic.ChangeManaCrystal`，proof `living-mana`）；引擎其余部分没有动，没有改任何一张卡的行为 。2026-12-14 深夜（实战重演补完）：责难（`GIL_203`）的生效窗口照实战日志改到「下个回合」（`Sets/League/Rebuke.cs`，LeagueCards.cs 登记，proof `card-GIL_203`；`Aura.RenewAll` 学会 `OP_HAND`）；重演器补上三类机制（没揭晓的抽牌按条件候选补种、记录新增 `deck_out`（从牌库里施放/销毁的牌）并补种回牌库底、本地手牌逐步对齐记录（`AlignLocalHand`/`AlignHandCosts`））。2026-12-16（重演线四条根因，见下面的历史行）：引擎 Zone 四条移除路径压实数组（清掉活区外的幻影尾槽，`Actions` 外的 `Model/Zones/Zone.cs`，proof `zone-compaction`）；`LeagueChoices` 的回答回调立规「只带实体号、回答时在选中实体的图里解析」（静态登记表跨快照图作答，四张卡的内联闭包照规改：GoneFishin、CardGrader、ChaoticConsumption、Theotar） |
 | 数字 | 联赛 proof 164 个，联赛卡 716 行；对手池里没有行为的卡 0 张，牌表 209 副里 205 副能开，主版本能开的原型 28 个（共 32）；工具测试 111 个。`python -I -B tools/league/numbers.py --gauge` 一次出全，不手抄。2026-12-14 午夜量具在 `container.sh --head --with <自己的 32 个文件>` 上跑过一次（那时共享树里有别的会话的半成品，157 个 proof）；中午训练流水线这一次是在干净的工作树上跑的，161 = 157 加训练这一线的 4 个（`league-observation`、`league-samples`、`league-boarlock-line-policy`、`league-neural-policy`），工具测试 111 = 94 加 `test_train.py` 的 17 个 。2026-12-14 晚（第一代的问题清单修完）：163 = 161 加 `play-tail-choice`、`living-mana`；工具测试 111 个不变；是在 `container.sh --head --with <自己的 16 个文件>` 的私有快照上量的（那时共享树里有另一个会话半成品的卡文件，编不过）。2026-12-15：工具测试 111 加 `test_cost_report.py` 的 7 个，共 118 个（主机上跑的，引擎侧没动） |
 | 恩佐斯的召唤的池（2026-12-14） | 恩佐斯的召唤（`BE_017t3`「发现并召唤一个法力值消耗大于或等于（5）点的亡语随从」）的池按有行为的卡算，在引擎进程里量（`sim --cards`，`CORE_`、`VAN_` 的重印并进原版）：术士加中立 111 张不同的卡，补之前 69 张有行为，现在 83 张；全职业 213 张，现在 136 张。第一类 14 张（一句话亡语，引擎有现成任务）2026-12-14 做完，各一个 `card-<ID>` proof。还剩 28 张：第二类 19 张（随机池、手牌和牌库效果，引擎零件都有，要逐张组合）、第三类 9 张（新机制或要对局历史，先出设计），清单在第 9 节 2026-12-14 那一条里；补到哪一步等负责人定。停放着的 C2 生成器的规则表最多读得懂原来缺的 42 张里的 10 张，这次没有用它 |
@@ -138,7 +155,7 @@
 5. 收尾：整套 proof（`--fast`，约 28 秒，当后台命令跑）；`python -I -B tools/league/numbers.py --gauge` 出数字；改这张表；新坑写进 `docs/PITFALLS.md` 和 `AGENTS.md` 各一条；第 8 节勾掉。
 6. 提交（标题一句话）并推送。证明里的数字从卡表读，不靠记。
 
-| 自主循环插件 autoloop（2026-12-28；负责人令优化重构自主模式为通用插件，独立仓库单独推远程） | **插件落地**（https://github.com/AssassinQuin/autoloop，独立仓库独立远端）：Go 驱动器——队列逐格执行、每格一个全新 headless 短会话（规则全文每次重读，治约束衰减）、完成判定只认格子自己的 verify 命令（模型无入口标完成）、红了不跳格、基础设施故障（claude 起不来/无结果 JSON）不烧格子重试、giveup 放弃通道只能更早停、补格任务驱动器内置判定（补不出记 refill-miss 不算红）；六命令 CLI（validate 是目标机验收入口）、三平台零安装分发（Mac 交叉编译，Windows 免装 Go）、薄 skill+rules.md+绑定模板。设计 spec/plan 在 docs/superpowers/specs+plans/2026-12-28-autoloop*.md（插件仓库 docs/ 有副本）。验证：src `go test` 全绿含 e2e 四情形（正常完成/红到拦停/基础设施二连停/崩溃重启续跑）+信号停机（SIGINT/SIGTERM 整组杀、格子退回 pending 不烧重试）、三平台交叉编译绿、插件校验过；终审五个 Critical/Important 全修+缺口测试补齐（会话后重读合并队列防覆盖、cwd=配置所在项目根、admit 进每轮循环、result is_error:true 归基础设施故障、validate 真探 agent.cmd、空队列文件可读报错），修复细节在插件仓库 commit 9093788。本仓库使用已安装的 autoloop 0.7.0 插件及其配套规则，项目不留驱动副本。配置见 `autoloop.json`，本机任务、验证和推送约定见 `private/autoloop/binding-solostone.md`。macOS 预检用项目训练虚拟环境和容器挂载模式，逐格串行验证。待办：Windows 侧 validate+两格冒烟+后台存活+2 小时零调用等待由负责人验收（spec §13）；旧机制（.claude/skills/autonomous-mode、tools/league/taskpanel.py 及测试、机器上的 settings hook）验收通过后退役，删除前列清单等确认。 |
+| 自主循环 [AutoLoop v0.9.0](https://github.com/AssassinQuin/autoloop/tree/v0.9.0) | 每个工作树独立使用本机的 `.autoloop/`，配置在 `config/autoloop.json`，绑定在 `rules/`，队列、日志和 STOP 在 `state/`。项目不提交驱动、配置或运行记录。迁移旧队列时保留任务顺序、历史和预算，只更新路径，不用 init 重建。Mac 使用 Codex 串行执行，宿主验证后再推送。恢复前先对齐远端代码、核对已修复任务，再运行 `autoloop validate`、`autoloop status --models` 和 `autoloop preflight`。仅在明确授权恢复后执行 `autoloop run`。 |
 
 ### 2.2 挂钩点索引（引擎里要加一样东西，从哪里进）
 
@@ -1011,7 +1028,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - **卡组代码格式**：保留字节 0、版本 1、格式、英雄、单张、双张、多张，然后 1 字节标记有没有副牌组；有的话依次是单张、双张、多张三段，每段里是（卡、拥有者）。解码结果是 `(卡 dbfId, 张数, 拥有者 dbfId)`。
 - **HSMonk**：牌表编号固定 12 位十六进制。页面数据块里一副牌的代码后面直接跟着下一行的行号，正则不能把它吃进去。同一副牌会出现在多档榜单里，按卡组代码去重。行标题比代码里的名字多“with 某某牌”的后缀，按名字配对。匿名最多看 5 页，按职业筛选要登录。请求时要带上 gzip（一页 1.6 MB，不压缩 14 到 21 秒，压缩后 3 到 4 秒）。
 - **遍历全部卡的 proof**：加卡之后要跑 `CardPowerWiringProof`、`CrossClassPlayabilityProof`、`ChooseOneElusiveProof`、`HistoryMaterializationProof`、`AzalinaDeckSizeProof`（带标签 997 的收藏卡必须与 `plugin/LocalDecks.cs` 的 `VendorDeckSizes` 一致）、`ClassHeroesProof`、`tests/progression/ArenaChecks.cs`。
-- **别往快照会自动发现的命名空间里加新类型**：快照的编号表（`Snapshots/SnapshotSchema.cs`）按类型全名排序，自动收 `Model`、`Config`、`Enums`、`Tasks` 等命名空间下的全部类型。新加一个类型，排在它后面的编号全部变，历史记录里嵌的快照字节跟着变，`goldens` 和 `engine-proof` 里的 Core golden 就对不上（2026-12-09 T1b 把 `LeaguePools` 放进 `Model` 时踩到，4 局对局状态哈希变了）。放别处（比如 `Loader`），或者按那个文件的写法追加到表尾。
+- **快照编号只追加**。新状态类型需要在 `Model/Snapshots/SnapshotTypeNames.cs` 末尾登记。既有行不能移动，历史定义编码包含这些编号。新增类型后运行 `audit-snapshot` 核对旧定义可读性。
 - **仓库扫描要在没编译过的副本里跑**：在编译过的目录里跑，`--skip-git` 会让它连 `obj/`、`bin/` 一起扫，报出一串编译产物里的路径和二进制（2026-12-09 在容器里踩到，退出码 1）。换一个干净的副本再跑就是 0 条。
 - **完整套件要半小时左右**（2026-12-09 在容器里实测 29 分钟，其中 `engine-proof` 656 到 705 秒、`ai-golden` 233 秒、`goldens-rerecord` 156 秒）
 - **`engine-proof` 整套要 11 到 12 分钟**：某个 proof 失败时套件当场中止，所以“114 秒跑完”其实是失败退出，不是跑完了。改了引擎之后给它留够时间。

@@ -4,22 +4,26 @@ using SabberStoneCore.Model.Entities;
 
 namespace LeagueSim;
 
-/// <summary>往后模拟一局的结局，按结局和结束时轮到谁分（12-16 设计第 3 节）。终结：对局结束时轮到我出牌、赢的是我；
+/// <summary>往后模拟一局的结局，按结局和结束时轮到谁分。终结：对局结束时轮到我出牌、赢的是我；
 /// 威胁：轮到对方出牌、赢的是对方；都不是：其余打完了的（我自己回合里死掉——卖血、疲劳——在这一格，它不是对手的威胁）。
 /// 没打完的（到步数上限）和崩了的（抛了异常）不在三格之内，各自计数。</summary>
 public enum RolloutOutcome { Finish, Threat, Other }
 
 /// <summary>一次往后模拟的分格：K 局里终结、威胁、其余、崩了、没打完的各几局，五格加起来永远等于 K。
-/// 作废规则（12-16 第 3 节）：崩了的加没打完的超过 K 的一半，这个标签整个作废（<see cref="Valid"/>）。</summary>
+/// 崩了的加没打完的超过 K 的一半，这个标签整个作废（<see cref="Valid"/>）。</summary>
 public sealed class RolloutLabel
 {
     public const int DefaultK = 16, DefaultEvery = 64, DefaultSteps = 400;
     public int K, Finish, Threat, Crash, Unfinished;
     /// <summary>这一组往后模拟的墙钟毫秒；只用来累文件尾的 label ms。</summary>
     public long Ms;
-    public int Other => K - Finish - Threat - Crash - Unfinished;
+    /// <summary>打完的前推局数，含终结、威胁及其他结局。</summary>
+    public int Completed => K - Crash - Unfinished;
+    public int Other => Completed - Finish - Threat;
     /// <summary>崩了的和没打完的合起来没超过一半，标签可信。</summary>
-    public bool Valid => K > 0 && (Crash + Unfinished) * 2 <= K;
+    public bool Valid => IsValid(K, Completed);
+    /// <summary>至少打完一局，且打完的局数不少于失败的局数时，标签有效。</summary>
+    internal static bool IsValid(int attempted, int completed) => completed > 0 && completed >= attempted - completed;
     /// <summary>终结：对局结束时轮到我出牌、赢的是我；威胁：轮到对方出牌、赢的是对方；其余打完了的都是 Other（赢家 0 一样）。</summary>
     public static RolloutOutcome Classify(int winner, int turnSeat, int mySeat)
     {
@@ -28,7 +32,13 @@ public sealed class RolloutLabel
         if (winner == other && turnSeat == other) return RolloutOutcome.Threat;
         return RolloutOutcome.Other;
     }
-    public override string ToString() => $"{Finish}/{Threat}/{Other}/{Crash}/{Unfinished} of {K}";
+    public override string ToString()
+    {
+        string counts = $"{Finish}/{Threat}/{Other}/{Crash}/{Unfinished} of {K}";
+        return Valid
+            ? FormattableString.Invariant($"{counts}; completed {Completed}; finish={(double)Finish / Completed:G4} threat={(double)Threat / Completed:G4}")
+            : $"{counts}; completed {Completed}; void";
+    }
 }
 
 /// <summary>

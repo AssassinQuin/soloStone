@@ -89,20 +89,26 @@ public sealed class SeatPolicies : IDisposable
     /// <summary>两个座位的录音策略合计：作废的标签数（决定没打完、局面没法往后模拟之类的）。</summary>
     public int LabelsVoid => _recorders.Sum(recorder => recorder?.LabelsVoid ?? 0);
 
-    /// <summary>两个 labeler 合计的往后模拟读数：模拟局数、崩了的、没打完的，和第一条崩了的摘要（没有是 null）。</summary>
+    /// <summary>两份样本合计的前推局数、崩溃数和未完成数，附第一条前推崩溃摘要。</summary>
     public (long Rollouts, long Crashed, long Unfinished, string FirstCrash) Summary()
     {
         long rollouts = 0, crashed = 0, unfinished = 0;
         string firstCrash = null;
-        foreach (RolloutLabeler labeler in _labelers)
+        for (int seat = 0; seat < _recorders.Length; seat++)
         {
-            if (labeler == null) continue;
-            rollouts += labeler.Rollouts;
-            crashed += labeler.Crashed;
-            unfinished += labeler.Unfinished;
-            firstCrash ??= labeler.FirstCrash;
+            SampleWriter writer = _recorders[seat]?.Writer;
+            rollouts += writer?.Rollouts ?? 0;
+            crashed += writer?.RolloutCrashed ?? 0;
+            unfinished += writer?.RolloutUnfinished ?? 0;
+            firstCrash ??= _labelers[seat]?.FirstCrash;
         }
         return (rollouts, crashed, unfinished, firstCrash);
+    }
+
+    /// <summary>把实际对局结果交给两个样本记录器。</summary>
+    public void CompleteGame(GameResult result)
+    {
+        foreach (RecordingPolicy recorder in _recorders) recorder?.CompleteGame(result);
     }
 
     /// <summary>收尾：把采集时抛了的局数和整轮墙钟毫秒交给两个 writer 写文件尾（往后模拟花的毫秒扣掉，进尾的是打对局本身的耗时）。
@@ -221,8 +227,9 @@ public sealed class SeatPolicies : IDisposable
         {
             _mctsSeats.Add(mcts);
             mcts.OnNewFaultKind = NoteFault;   // 故障日志：每种整轮打一行，其余进汇总行
-            // 对手的真实主牌表给搜索抽世界（Policies.Create 不知道牌表，Program 按座位把对手的牌表递到这里）。
-            if (theirDeck != null)
+            // 严格模式不把对手主牌表交给策略。兼容模式仍按座位传表。
+            mcts.StrictPool = _options.StrictPool;
+            if (!mcts.StrictPool && theirDeck != null)
             {
                 var theirIds = new List<string>(theirDeck.Cards.Count);
                 foreach (var card in theirDeck.Cards) theirIds.Add(card.Id);

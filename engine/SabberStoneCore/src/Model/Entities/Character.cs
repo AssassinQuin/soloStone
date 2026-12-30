@@ -381,6 +381,7 @@ namespace SabberStoneCore.Model.Entities
 			if (!IsImmune && Actions.CombatRules.ReplaceDamage(hero, damage)) return 0;
 
             damage = Actions.DamageCapRules.HeroCap(hero, damage);
+			if (minion != null) damage = Actions.CombatRules.IncomingMinionDamage(game, damage);
 			int armor = hero?.Armor ?? 0;
 
 			int amount = hero == null ? damage : armor < damage ? damage - armor : 0;
@@ -849,6 +850,9 @@ namespace SabberStoneCore.Model.Entities
 			_damage = value;
 			if (value != 0) _data[GameTag.DAMAGE] = value;
 		}
+
+		/// <summary>记录手牌伤势，保留伤害标签和历史，不把随从加入战场死亡队列。</summary>
+		internal void WoundInHand(int amount) => SetDamage(Actions.DamageArithmetic.Add(Damage, amount), destroyOnLethal: false);
 
 		private void SetDamage(int value, bool destroyOnLethal = true)
 		{

@@ -35,6 +35,21 @@ STATE_ROW_BYTES = 12 + 2 * WIDTH     # 卡、第二张卡、原型序号各 4 �
 ACTION_ROW_BYTES = 8 + 2 * WIDTH     # 卡、第二张卡各 4 字节，加 16 个 short（没有原型列）
 TRAILER_FIELDS = ("games_unfinished", "games_crashed", "games", "decisions", "rollouts",
                   "rollout_crashed", "rollout_unfinished", "game_ms", "label_ms")
+
+# 与 Samples.cs 的 SampleQuality 对应。最低位仍是 finished。
+QUALITY_KNOWN = 2
+QUALITY_CRASHED = 4
+QUALITY_BLANK_PLAYED = 8
+QUALITY_REPLAY_UNALIGNED = 16
+QUALITY_ISSUES = QUALITY_CRASHED | QUALITY_BLANK_PLAYED | QUALITY_REPLAY_UNALIGNED
+
+
+def game_status(status: int) -> tuple[int, int]:
+    """拆出原来的 finished 位和逐局质量标志。旧文件的质量为零。"""
+    quality = status & ~1
+    if quality and (not quality & QUALITY_KNOWN or quality & ~(QUALITY_KNOWN | QUALITY_ISSUES)):
+        raise FormatError(f"invalid game status {status}")
+    return status & 1, quality
 TRAILER_BYTES = 7 * 4 + 2 * 8       # 哨兵 -1 之后的 7 个 int 加两个 long
 
 
@@ -161,8 +176,18 @@ class Reconciliation:
 
     def summary(self) -> str:
         outcomes = ", ".join(f"{value:g}" for value in self.outcome_values) or "none"
-        return (f"{self.path}: {self.game_count} game(s), {self.decision_count} decision(s), "
-                f"{self.rows} state row(s), {self.action_rows} action row(s), outcomes {{{outcomes}}}")
+        summary = (f"{self.path}: {self.game_count} game(s), {self.decision_count} decision(s), "
+                   f"{self.rows} state row(s), {self.action_rows} action row(s), outcomes {{{outcomes}}}")
+        labels = [d for game in self.games for d in game.decisions if d.labelled]
+        if labels:
+            void = sum(not d.label_valid for d in labels)
+            rollouts = sum(d.rollouts for d in labels)
+            crashed = sum(d.crash for d in labels)
+            unfinished = sum(d.unfinished for d in labels)
+            completed = rollouts - crashed - unfinished
+            summary += (f"; {len(labels)} decisions labelled, {void} void; rollouts {rollouts} "
+                        f"(completed {completed}, crashed {crashed}, unfinished {unfinished})")
+        return summary
 
 
 class _Reader:
@@ -252,8 +277,7 @@ def parse(data: bytes, path: str | Path = "<bytes>") -> Reconciliation:
             break
         finished, winner, turns, steps, mine_arch, their_arch = (
             reader.i32(), reader.i32(), reader.i32(), reader.i32(), reader.i32(), reader.i32())
-        if finished not in (0, 1):
-            raise FormatError(f"{path}: game {index}: finished is {finished}, not 0 or 1")
+        finished, _ = game_status(finished)
         mine_profile = reader.i16s(PROFILE_LEN)
         stats = reader.i32s(STATS)
         seed, first = reader.i32(), reader.i32()

@@ -79,8 +79,10 @@ public static class RecordedGame
 
         // 走局循环在 GameWalk（和 Runner.Play 共用一份）：守护、分发、白板、空转守卫、崩溃现场、GameResult
         // 组装都是同一条。记录方的差异全在钩子上：换牌在 Execute 拦截，收局前由 Finish 落终局痕迹。
+        // Actions 报记录步数：换牌消耗执行预算但不进记录，两个口径从换牌那一刻起分开。
         internal GameResult Run(IPolicy policy1, IPolicy policy2) =>
-            new GameWalk(_game, policy1, policy2, Execute, null, null, Finish, _check, Runner.MaxActions).Run();
+            new GameWalk(_game, policy1, policy2, Execute, null, null, Finish, _check, Runner.MaxActions,
+                reportRecordedSteps: true).Run();
 
         // 落一个决定。换牌不进记录（记的是 keep 和换上来的抽牌，见 AnswerMulligan）：先抄答前手牌、答掉，
         // 不计步；其余照 RecordStep 记着执行，引擎拒绝和实走同一条停摆（这一步不会追加进记录）。

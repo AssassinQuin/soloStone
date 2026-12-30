@@ -1,3 +1,4 @@
+// 开局规则。先手声明在发牌前裁决，开局效果在换牌后结算。
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,6 +21,19 @@ namespace SabberStoneCore.Actions
             Definitions = new Dictionary<int, (Action<IPlayable>, Func<Controller,bool>, int)>();
 
         private static readonly HashSet<int> NeverOpening = new HashSet<int>();
+
+        private static readonly HashSet<int> StartsSecond = new HashSet<int>();
+
+        /// <summary>声明携带此牌的玩家应为后手。</summary>
+        internal static void DeclareSecond(Card card) => StartsSecond.Add(card.AssetId);
+
+        /// <summary>仅一方要求后手时让另一方先手，双方要求相同则保留普通抽签或指定结果。</summary>
+        internal static Controller ResolveFirstPlayer(Game game, Controller ordinary)
+        {
+            bool one = game.Player1.DeckCards.Any(card => StartsSecond.Contains(card.AssetId));
+            bool two = game.Player2.DeckCards.Any(card => StartsSecond.Contains(card.AssetId));
+            return one == two ? ordinary : one ? game.Player2 : game.Player1;
+        }
 
         /// <param name="neverOpening">Self-removing source: never dealt in an opening hand or mulligan replacement.</param>
         public static void Declare(Card card, Action<IPlayable> effect, Func<Controller,bool> eligible = null, int priority = 0,

@@ -10,10 +10,8 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-// 潜行者这一批（batch-11-rogue，26 张卡）的行为，清单是 .superpowers/survey/batch-11-rogue.tsv。
-// 25 张写了行为：24 张照文本，1 张是近似版（TTN_726 只管结算时已经在战场上的随从；
-// DED_004 交易后的减费曾缺引擎的交易后触发，2026-12-13 引擎有了 Actions/TradeRules，补上，照文本钉住）。
-// 1 张不做（ULD_286）：它的联赛行为另一路已经做了，不在这里重复登记，这里也不对它断言。
+// 潜行者卡牌行为回归，覆盖 .superpowers/survey/batch-11-rogue.tsv 中的 25 张卡。
+// ULD_286 已有联赛行为，本组覆盖清单中的其余卡牌。
 // SCH_305 的换回时机照实测规则写：施放的那回合结束就换回，不是卡面上说的「下个回合」。
 // 每张写了行为的卡一段检查，按文本钉数值、目标和触发时机；末尾是冒烟局：双方的牌表由这一批能打出的牌加填充牌组成。
 // 一段里有一条检查不成立，这一段就地停住，记下说明，其余各段照跑；最后一起报出来。
@@ -63,8 +61,8 @@ internal static class LeagueRogueProof
         Scenario("WC_016", ShroudOfConcealment);
         Smoke();
         Proof.Check(Failures.Count == 0, string.Join(" || ", Failures));
-        Console.WriteLine("PASS league rogue: 25 Rogue cards behave (24 by their text, 1 approximation:"
-            + " TTN_726 only for minions already on the battlefield; DED_004 discounts a hand spell after its trade);"
+        Console.WriteLine("PASS league rogue: 25 Rogue card scenarios, including Tar Slick's stacking damage multiplier"
+            + " for both sides' minions until turn cleanup and Blackwater Cutlass discounting a hand spell after its trade;"
             + " Gone Fishin' dredges then draws on Combo,"
             + " the Combo spells replace their normal task, Quick Pick draws after the hero attacks, Breakdance summons a Dancer with"
             + " the returned stats, Everything Must Go and Scribbling Stenographer cost less per card drawn or played this turn,"
@@ -609,9 +607,8 @@ internal static class LeagueRogueProof
         Check(fireball.Cost == 4, $"unused, it ends with the turn: Fireball {fireball.Cost}");
     }
 
-    // 焦油飞溅（近似版）：本回合随从受到的伤害翻倍（双方战场上的都算，法术和战斗都算），英雄照旧；
-    // 同回合先后施放两张，翻倍按附魔各算各的叠起来（1 -> 2 -> 4）；
-    // 下个回合恢复。它结算之后才召唤出来的随从这个回合不翻倍，是近似版的差别，这里不断言。
+    // 焦油飞溅：每次施放都叠加本回合的随从受伤倍率，双方的法术和战斗伤害均受影响，英雄伤害照常。
+    // 单卡 proof 另验同回合新入场随从、沉默和克隆隔离。
     private static void TarSlick()
     {
         var game = NewGame();
@@ -626,11 +623,11 @@ internal static class LeagueRogueProof
         Check(game.Player2.Hero.Health == 29, "against a hero the spell deals its 1: heroes are not doubled");
         Play(game, player, "TTN_726", wounded.Id);
         Check(wounded.Health == 1 && wounded.Damage == 4,
-            $"the spell's own damage doubles once per enchant and the first cast's enchant is still on: 1 -> 4, minion at {wounded.Health} of 5");
+            $"both casts double the second spell's own hit: 1 -> 4, minion at {wounded.Health} of 5");
         Play(game, player, "RLK_573", foe.Id);
-        Check(foe.Health == 1 && foe.Zone.Type == Zone.PLAY, $"another spell's 1 damage doubles twice under the two enchants: minion at {foe.Health} of 5");
+        Check(foe.Health == 1 && foe.Zone.Type == Zone.PLAY, $"another spell's 1 damage doubles once per cast: minion at {foe.Health} of 5");
         Play(game, player, "CS2_024", wounded.Id);
-        Check(wounded.Zone.Type == Zone.GRAVEYARD, "3 damage is 12 under the two enchants against a minion with 1 health left: it dies");
+        Check(wounded.Zone.Type == Zone.GRAVEYARD, "two casts multiply 3 damage to 12: the minion with 1 health left dies");
         Check(game.Process(MinionAttackTask.Any(player, mine, foe)), "the 3/5 attacks the minion that has 1 health left");
         Check(mine.Zone.Type == Zone.GRAVEYARD && foe.Zone.Type == Zone.GRAVEYARD,
             $"combat counts too, on both sides: both minions die ({mine.Health} and {foe.Health} left)");

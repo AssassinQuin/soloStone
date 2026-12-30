@@ -21,6 +21,8 @@ One section per task type; find yours here:
 
 ## Writing a card's behaviour
 
+- **两步瞄准先核对回答者。** 混乱吞噬（TTN_932）的任务链初次执行时仍带着敌方目标，`LeagueChoices.Deliver` 能将它送到回答回调。回调必须按法术控制者核验祭品，先断言等待回答时双方都活着，再验证最终去向。只查双方都进墓地会漏掉提前结算。见 `audit-dual`。
+
 From the independent reviews of the first card batches on 2026-12-10: five of the first seven came back with findings of
 these kinds.
 
@@ -729,6 +731,8 @@ these kinds.
   (`card == null ? "null" : card.Type + …`)，或把消息挪进失败分支。*Check:* NRE 栈指向 Check 行本身。
 
 ## Simulation
+
+- **先手只写一次。** `Game.FirstPlayer` 的 setter 只置位，不会清除另一方的标记。先指定一号再改成二号时，getter 仍会读到一号。先在局部变量完成抽签和后手声明裁决，再写最终结果。回归见 `audit-hooks`。
 
 - **诊断局按「每局 ≈10 分钟（串行）」报预算**：mcts-64 对手+长局（XL 家族修前 T50+ 才死）下，gate 诊断
   跑一批 20 局串行要 3 小时级——并发 1 跑诊断是错的（2026-12-26 奇迹贼诊断两批全中止）。*Rule:* 诊断/验
@@ -1827,6 +1831,8 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
   commands they build run inside the container; a host python path with spaces needs quoting at call sites.
 
 ## Replay records and the store
+
+- **重演清单缺随从时，先查手牌动作。** 两局亮石旋岩虫（DEEP_024）分别满场和仅剩 2 费，下一步都少了 2 费，手牌原位变为 DEEP_024t。引擎已提供 `HandActionTask`，`ReplayCapture.LegalSignature` 漏列了它。对照动作前后手牌、费用和场位，再判断是否要改出牌规则。回归见 `audit-legal`。
 
 Records come from the owner's logs (`tools/league/replay_from_log.py`) and from the engine (`--record-dir`); the store
 under `private/replay-store` is local and never committed.

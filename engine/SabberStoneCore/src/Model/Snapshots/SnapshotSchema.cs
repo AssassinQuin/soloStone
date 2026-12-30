@@ -1,10 +1,10 @@
+// 快照类型只从引擎已有类型中绑定，外部数据只能引用固定编号。
 using System;
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Runtime.Serialization;
 using System.Security.Cryptography;
 using System.Text;
@@ -16,78 +16,38 @@ namespace SabberStoneCore.Model.Snapshots
     // Field-layout fingerprints reject incompatible engine revisions instead of losing new state.
     internal static class SnapshotSchema
     {
-        // Append extensions after the original sorted table: historical definition bytes use these IDs.
-        private static readonly Type[] Extensions = new[] { typeof(Rewind.RewindTransaction), typeof(Rewind.RewindStage),
-            typeof(Kettle.PowerHistoryResetGame) }
-            // Published Kettle options retain their executable task cache, including abstract list element types.
-            .Concat(typeof(Game).Assembly.GetTypes().Where(t => t.Namespace == "SabberStoneCore.Tasks.PlayerTasks" && t != typeof(Tasks.PlayerTasks.ActivateOldGodTask))
-                .OrderBy(t => t.FullName, StringComparer.Ordinal))
-            .Concat(new[] { typeof(Tasks.SimpleTasks.LeylineRepeatTask) })
-            // Card-state extensions also stay outside the historical sorted type IDs.
-            .Concat(new[] { typeof(DormantDefinition), typeof(Actions.ShatterDefinition),
-                typeof(ShatterEvent), typeof(Actions.HandProgressDefinition), typeof(HandProgressMode),
-                typeof(Zones.HandZone).GetNestedType("CardStateScope", BindingFlags.NonPublic) })
-            .Concat(new[] { typeof(Tasks.SimpleTasks.MoonGrantTask) })
-            // Main's history extensions must not renumber historical card-definition type IDs.
-            .Concat(new[] { typeof(PoweredUp), typeof(Kettle.PowerHistorySubSpellStart), typeof(Kettle.PowerHistorySubSpellEnd),
-                typeof(Kettle.PowerHistory).GetNestedType("BlockFrame", BindingFlags.NonPublic),
-                typeof(Kettle.PowerHistory).GetNestedType("EffectSourceScope", BindingFlags.NonPublic),
-                typeof(Kettle.PowerHistory).GetNestedType("HandBuffScope", BindingFlags.NonPublic) })
-            // The legacy glow helper must not shift historical definition type IDs.
-            .Concat(new[] { typeof(LegacyPoweredUpRules) })
-            // Nor the split-hit helper (Tasks.SimpleTasks is namespace-discovered).
-            .Concat(new[] { typeof(Tasks.SimpleTasks.SplitHits) })
-            .Concat(new[] { typeof(Kettle.PowerHistory).GetNestedType("VisualScope", BindingFlags.NonPublic) })
-            .Concat(new[] { typeof(Tasks.SimpleTasks.SummonCompanionTask) })
-            .Concat(new[] { typeof(CardDiscardedFact), typeof(CardPlayCompletedFact), typeof(MinionRebornFact), typeof(CardSets.Client.Sets.DukeOfBelow.DiscardScalingAura) })
-            .Concat(new[] { typeof(Tasks.PlayerTasks.ActivateOldGodTask) })
-            // Query-only metadata must not renumber historical card-definition types.
-            .Concat(new[] { typeof(PoolDestination), typeof(Kettle.PowerHistoryShuffleDeck) })
-            // Achievement evidence is additive; retain every published type id before it.
-            .Concat(new[] { typeof(HistoryDeathCause),typeof(HistoryDamageCause),typeof(HistoryBurnReason),typeof(HistoryKeyword),typeof(HistoryBoardLeaveReason),
-                typeof(ControlChangedFact),typeof(CardBurnedFact),typeof(KeywordAppliedFact),typeof(CorpseSpentFact),typeof(DeathrattleResolvedFact),
-                typeof(SpellCounteredFact),typeof(ExtraTurnGrantedFact),typeof(ExtraTurnStartedFact),typeof(ComboActivatedFact),typeof(MaxManaChangedFact),
-                typeof(HeroFatalFact),typeof(SpellBodyStartedFact),typeof(MinionLeftPlayFact),typeof(MinionFormChangedFact),typeof(MinionAwakenedFact),
-                typeof(CardTransferredFact),typeof(MatchTerminalFact),typeof(HistoryPlayerActionKind),typeof(PlayerActionFact),typeof(CombatStartedFact) })
-            // Recorder scopes also live in the discovered Model namespace: append them rather than shift published IDs.
-            .Concat(new[] { typeof(HistoryRecorder.PlayerActionScope),
-                typeof(HistoryRecorder).GetNestedType("TransferScope", BindingFlags.NonPublic) })
-            // History-only effect plays: append, never renumber published definition type IDs.
-            .Concat(new[] { typeof(Kettle.PowerHistoryEffectPlayStart) })
-            .Concat(new[] { typeof(Kettle.PowerHistoryRetainedOverdraw) })
-            // The match pool policy enum rides in GameConfig; appended so published definition type IDs stay put.
-            .Concat(new[] { typeof(Config.GenerationFormat), typeof(Auras.ExtraHeroPowerUseAura) })
-            .Concat(new[] { typeof(Tasks.SimpleTasks.ImpLosionDamageTask), typeof(Kettle.PowerHistoryCardUpgrade) })
-            // The hidden-zone state on Game (identity and position marks, provenance per entity): the store is a Model
-            // type, the provenance it holds lives in the Actions namespace, outside the discovered schema; appended
-            // so published definition type IDs stay put.
-            .Concat(new[] { typeof(Actions.Provenance), typeof(Actions.ProvenanceKind) }).ToArray();
-        private static readonly string[] Namespaces = {
-            "SabberStoneCore.Model", "SabberStoneCore.Model.Entities", "SabberStoneCore.Model.Zones",
-            "SabberStoneCore.Config", "SabberStoneCore.Enums", "SabberStoneCore.Enchants",
-            "SabberStoneCore.Auras", "SabberStoneCore.Triggers", "SabberStoneCore.Conditions",
-            "SabberStoneCore.Tasks", "SabberStoneCore.Tasks.SimpleTasks", "SabberStoneCore.Kettle", "SabberStoneCore.Model.Effects"
-        };
         private static readonly ConcurrentDictionary<Type, FieldInfo[]> FieldCache = new ConcurrentDictionary<Type, FieldInfo[]>();
-        private static readonly Type[] Types = typeof(Game).Assembly.GetTypes()
-            // Installed meta metadata is not game state; preserve historical definition type IDs.
-            .Where(t => t != typeof(OfflinePoolPolicy.Meta) && !Extensions.Contains(t) && Namespaces.Contains(t.Namespace) && !t.IsDefined(typeof(CompilerGeneratedAttribute), false) &&
-                !t.Name.Contains("<") && !typeof(Delegate).IsAssignableFrom(t))
-            .Concat(RegisteredDefinitionTypes())
-            // Deliberately admitted cost state, outside the namespace-discovered schema.
-            .Concat(new[] { typeof(Costs.CostRuleState), typeof(Costs.EntityCostState), typeof(Costs.CostModifier), typeof(Costs.CostPaymentOverride),
-                typeof(Costs.CostOneUseRule), typeof(Costs.CostPaymentKind) })
-            .Concat(new[] { typeof(GameEventBus), typeof(GameEventSubscription), typeof(ResolutionScheduler), typeof(bool), typeof(byte), typeof(int), typeof(long), typeof(ulong), typeof(float),
-                typeof(double), typeof(string), typeof(object), typeof(DateTime), typeof(TimeSpan),
-                typeof(List<>), typeof(Dictionary<,>), typeof(Queue<>), typeof(Stack<>), typeof(HashSet<>),
-                typeof(KeyValuePair<,>), typeof(ValueTuple<,>), typeof(ValueTuple<,,>), typeof(Nullable<>),
-                typeof(System.Collections.ObjectModel.ReadOnlyCollection<>), typeof(System.Collections.ObjectModel.ReadOnlyDictionary<,>) })
-            .Except(Extensions).Distinct().OrderBy(t => t.FullName, StringComparer.Ordinal).Concat(Extensions).ToArray();
+        private static readonly Type[] Types = Bind(SnapshotTypeNames.Published,
+            typeof(Game).Assembly.GetTypes()
+                .Concat(new[] { typeof(bool), typeof(byte), typeof(int), typeof(long), typeof(ulong), typeof(float),
+                    typeof(double), typeof(string), typeof(object), typeof(DateTime), typeof(TimeSpan),
+                    typeof(List<>), typeof(Dictionary<,>), typeof(Queue<>), typeof(Stack<>), typeof(HashSet<>),
+                    typeof(KeyValuePair<,>), typeof(ValueTuple<,>), typeof(ValueTuple<,,>), typeof(Nullable<>),
+                    typeof(System.Collections.ObjectModel.ReadOnlyCollection<>), typeof(System.Collections.ObjectModel.ReadOnlyDictionary<,>) })
+                .Concat(RegisteredDefinitionTypes()).Distinct());
+
+        // 名单来自编译进引擎的固定表，不能让快照内容决定装载哪个类型。
+        internal static Type[] Bind(IEnumerable<string> names, IEnumerable<Type> available)
+        {
+            var byName = available.Where(t => t.FullName != null).ToDictionary(t => t.FullName, StringComparer.Ordinal);
+            var result = new List<Type>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string name in names)
+            {
+                if (string.IsNullOrEmpty(name) || !seen.Add(name))
+                    throw new SerializationException("Duplicate or empty snapshot type: " + name);
+                if (!byName.TryGetValue(name, out Type resolved))
+                    throw new SerializationException("Missing snapshot type: " + name);
+                result.Add(resolved);
+            }
+            return result.ToArray();
+        }
+
         private static readonly Dictionary<Type, int> TypeIds = Types.Select((t, i) => (t, i)).ToDictionary(p => p.t, p => p.i);
         internal static readonly string Fingerprint = Hash(string.Join("\n", Types.Select(t => t.FullName + ":" +
             string.Join(",", Fields(t).Select(f => f.DeclaringType.FullName + "." + f.Name + ":" + f.FieldType)))));
 
-        // Only installed definition graphs may extend the closed schema, never input type names.
+        // 闭合泛型不在程序集类型清单中，从已安装的卡牌定义图补齐。
         private static IEnumerable<Type> RegisteredDefinitionTypes()
         {
             var types = new HashSet<Type>();

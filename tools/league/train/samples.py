@@ -3,7 +3,7 @@
 文件是小端的。开头：8 个字节 "LSAMPLE4"，每行几个数（int），卡表词表（int 张数，每张一个 .NET BinaryWriter 的串：
 7 位编码的长度加 UTF-8），原型词表（int 个数；每个是名字串、职业串、占比万分比 int、卡组画像 52 个 short），
 这一个文件的说明（串）。
-然后一局接一局：序号、打完了没有、赢家、回合数、记下的决定数、我的原型序号、对方的原型序号、我的牌表的画像
+然后一局接一局：序号、状态（最低位表示完成，高位是逐局质量标志）、赢家、回合数、记下的决定数、我的原型序号、对方的原型序号、我的牌表的画像
 （52 个 short）、8 个每局统计——以上和格式 3 一样；然后是新加的：种子（int）、先手（int，1 或 2）、我的牌表号（串）、
 对方的牌表号（串）、终局痕迹（int 对数，每对是卡牌序号 int 加张数 int，按卡牌序号升序，没有是 0 对）、决定数，
 再是一个决定接一个决定：52 个字节的头（一局里第几个决定、谁的、第几回合、种类（0 换牌，1 普通）、
@@ -30,7 +30,7 @@
 访问次数是 -2 加那串数。
 
 作废规则（12-16 设计第 3 节）：一个决定往后模拟的局数里，崩了的和没打完的合起来超过一半，它的两个往后模拟
-标签作废（label_valid）。
+标签作废（label_valid）。有效标签的终结率和威胁率都以打完的局数为分母。
 
 内存：第 0 轮的采集是 12 份文件、4.8 GB，拆成列是 4.1 GB；带 CUDA 的那台机器空闲内存只有 4.8 GB，整份解码进内存放不下。
 所以 load 走磁盘缓存（cache_root：仓库的 private/train-run/cache/samples-4-v<版本>/<digest>/）。第一次见到一份文件清单时流式地建：
@@ -65,6 +65,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+
+from .readback import game_status
 
 MAGIC = b"LSAMPLE4"
 FIXED_ROWS = 18            # Observation.FixedRows：全局 1 + 两边英雄技能武器 6 + 资源 2 + 候选 8 + 我的卡组 1
@@ -106,15 +108,15 @@ DECISION_TYPES = dict(label="<i4", phase="<i1", kind="<i1", seat="<i1", turn="<i
                       theirs="<i2", counts="<i2", actions="<i2", roll_k="<i4", roll_finish="<i4", roll_threat="<i4",
                       roll_crash="<i4", roll_unfinished="<i4", game="<i4")
 GAME_TYPES = dict(winner="<i1", finished="<i1", turns="<i2", mine_arch="<i2", their_arch="<i2", seed="<i4", first="<i1",
-                  source="<i2")
+                  source="<i2", quality="<u1")
 ROW_COLUMNS = ("card", "card2", "deck")
 ACTION_COLUMNS = ("acard", "acard2")
 GAME_BOXES = ("my_deck", "their_deck", "trace")
 KIND_CHUNK = 50_000        # row_kinds 每次算几个决定的行
 
 # 磁盘缓存（load 走它，说明在文件开头）
-CACHE_VERSION = 2                 # 缓存的格式：行表怎么排、哪个数组进哪个文件变了的加一，旧缓存自动作废
-                                  # v2：visits 裁回访问数、均值另存 ameans（逐动作搜索均值）
+CACHE_VERSION = 3                 # 缓存的格式：行表怎么排、哪个数组进哪个文件变了的加一，旧缓存自动作废
+                                  # v2：visits 裁回访问数、均值另存 ameans（逐动作搜索均值）；v3：每局新增 quality 列
 CACHE_HOME = Path(__file__).resolve().parents[3] / "private" / "train-run" / "cache"   # 仓库的 private/ 下，不入库
 STATE_WIDTH = 3 + WIDTH           # 状态行表的一行：卡、第二卡、原型，加 16 个数（都是 int16）
 ACTION_WIDTH = 2 + WIDTH          # 动作行表的一行：卡、第二卡，加 16 个数
@@ -179,6 +181,7 @@ class Samples:
     state_table: np.ndarray | None = None   # 缓存来的：状态行表 int16 [行, STATE_WIDTH]；card、card2、deck、num 是它的列视图
     action_table: np.ndarray | None = None  # 缓存来的：动作行表 int16 [行, ACTION_WIDTH]
     cache: str | None = None                # 从哪个缓存目录读出来的（直接解码进内存的是 None）
+    quality: np.ndarray | None = None       # uint8 [G]：逐局质量标志，旧文件解码为 0
     means: np.ndarray | Ragged | None = None  # [D]：答案是访问次数且写侧开了逐动作均值（SOLOSTONE_RECORD_Q）的决策的
                                   # 逐动作搜索均值（float32 数组，动作块同序，没访问是 nan），其余决策 None；缓存来的是
                                   # 按需解出来的。search_action_values() 取它；手工构造的 Samples 不给就是没有（None）
@@ -264,6 +267,10 @@ class Samples:
     def won(self) -> np.ndarray:
         """每一份记录的主角最后赢了没有（bool [G]）；没打完的不算。"""
         return (self.finished == 1) & (self.winner == self.record_seat())
+
+    def rollout_completed(self) -> np.ndarray:
+        """每个决定打完的前推局数，包含终结、威胁及其他结局。"""
+        return self.roll_k - self.roll_crash - self.roll_unfinished
 
     def label_valid(self) -> np.ndarray:
         """往后模拟的两个标签能不能用来训练（12-16 设计第 3 节）：标过的决定里，崩了的和没打完的合起来不超过一半的才算。"""
@@ -489,6 +496,7 @@ def _walk(path, data: bytes, into: dict | None, place: dict, source: int = 0, se
                 trailer = at
                 break
             finished, winner, turns, decided, mine_arch, their_arch = struct.unpack_from("<6i", data, at)
+            finished, quality = game_status(finished)
             at += 24
             if into is not None:
                 into["mine_profile"][place["games"]] = np.frombuffer(data, dtype="<i2", count=PROFILE_LEN, offset=at)
@@ -506,6 +514,7 @@ def _walk(path, data: bytes, into: dict | None, place: dict, source: int = 0, se
             if into is not None:
                 game = place["games"]
                 into["winner"][game], into["finished"][game], into["turns"][game] = winner, finished, turns
+                into["quality"][game] = quality
                 into["mine_arch"][game], into["their_arch"][game], into["source"][game] = mine_arch, their_arch, source
                 into["seed"][game], into["first"][game] = seed, first
                 into["my_deck"][game], into["their_deck"][game], into["trace"][game] = (mine_deck.decode("utf-8"),

@@ -78,11 +78,13 @@ internal static class LeagueSetsProof
         foreach (var klass in new[] { CardClass.DEMONHUNTER, CardClass.DEATHKNIGHT })
         {
             var pool = Cards.FormatTypeClassCards(FormatType.FT_STANDARD)[klass];
-            var outside = pool.Where(c => StandardSets.PoolMode(c) == CardPoolMode.Wild).Select(c => c.Id).Take(8).ToArray();
-            Proof.Check(pool.Count > 10 && outside.Length == 0,
-                $"{klass} standard class pool follows the rotation config: {pool.Count} cards, outside window: [{string.Join(", ", outside)}]");
-            Proof.Check(pool.Any(c => (int)c.Set == 1994),
-                $"{klass} standard pool holds a current Black Empire card");
+            // 池判定统一（合并后口径）：Cards 的类字典=老式随机池（与冻结九类同口径，历史清单内即可），
+            // 轮换窗口的合规在合法性面：窗口外卡留在池里但 IsFormatLegal(FT_STANDARD) 必须 false。
+            var outOfWindow = pool.Where(c => StandardSets.PoolMode(c) == CardPoolMode.Wild).ToList();
+            Proof.Check(pool.Count > 10 && outOfWindow.All(c => !Cards.IsFormatLegal(c, FormatType.FT_STANDARD)),
+                $"{klass} random class pool stays legacy while IsFormatLegal gates the window: {pool.Count} cards, legacy-only extras: {outOfWindow.Count}");
+            Proof.Check(pool.Any(c => c.Set == CardSet.DRAGONS),
+                $"{klass} legacy random pool holds the newest legacy-set card");
             var wildPool = Cards.FormatTypeClassCards(FormatType.FT_WILD)[klass];
             Proof.Check(wildPool.Count >= pool.Count && wildPool.Any(c => StandardSets.PoolMode(c) == CardPoolMode.Wild),
                 $"{klass} wild pool is wider than standard");

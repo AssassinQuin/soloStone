@@ -53,7 +53,7 @@ internal static class ReplayExecute
             if (handError != null) return handError;
 
             var legal = Runner.Legal(game);
-            string error = FindTask(game, legal, record, s, out var task, out var adoptEntity, out var adoptWant);
+            string error = FindTask(game, legal, record, s, out var task, out var adoptEntity, out var adoptWant, altAnswer);
             if (error != null) return error;
             // 泰坦激活的分支没有记录（旧格式记录不带 branch、对手的块步也带不上）：老口径按首个可用的技能猜，
             // 猜错耗一串。改成从记录的后续状态反推：每个候选技能在克隆上走一遍，能走到记录下一段状态的算它
@@ -80,7 +80,8 @@ internal static class ReplayExecute
             // 答案留在样本里，重试成功的好样本反被按步去重丢弃（外审指出的漏样口）；重试路径的
             // walked 收集（成功才发）是同一条语义。快照只在真有采样钩子时付（重放转换/建议报告）。
             ReplayDecision decision = onDecision == null ? null
-                : new ReplayDecision(game.CloneExact(), step.Actor, task, legal, false, step, s);
+                : new ReplayDecision(game.CloneExact(), step.Actor, task, legal, false, step, s)
+                    { BlankPlay = Runner.BlankId(task) != null };
             // 挖底这类「选项替身绑着牌库真身」：答案落下那一刻效果就读真身，先把真身换成点名的牌。
             if (adoptEntity.HasValue)
                 PrepareBoundEntity(game, Player(game, step.Actor), adoptEntity.Value, adoptWant);

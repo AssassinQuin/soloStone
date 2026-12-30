@@ -189,6 +189,7 @@ static GameResult PlayOne(CommandLine options, SeatPolicies seats, string meta, 
     if (options.RecordDir != null)
     {
         result = RecordedGame.Play(spec, policy1, policy2, out var record, check: options.Check);
+        seats.CompleteGame(result);
         Directory.CreateDirectory(options.RecordDir);
         string path = Path.Combine(options.RecordDir, $"game-{game:0000}.json");
         File.WriteAllText(path, ReplayJson.Write(record));
@@ -199,6 +200,7 @@ static GameResult PlayOne(CommandLine options, SeatPolicies seats, string meta, 
     {
         result = Runner.Play(spec, policy1, policy2, check: options.Check,
             traced: log == null ? null : (g, task, step, done) => log.Action(step, g.Turn, done, g));
+        seats.CompleteGame(result);
         if (options.Verbose)
             RunOutput.Line($"game {game} seed {seed} first {spec.FirstPlayer}: {(result.Finished ? "finished" : "STALLED")}"
                 + $" turns {result.Turns} actions {result.Actions} winner {result.Winner} health {result.Hero1Health}/{result.Hero2Health}"
@@ -373,8 +375,9 @@ static int PrintRunSummary(CommandLine options, List<GameResult> results, string
     {
         double labelMs = labelMsTotal;   // 标注的毫秒由调用方合计（Summary 的四元组只带往后模拟的局数和两条故障读数）
         double gameMs = Math.Max(1, totalMs - labelMs);
+        long completed = labels.Rollouts - labels.Crashed - labels.Unfinished;
         Console.WriteLine($"rollout labels: {options.RolloutPolicy}, K {options.Rollouts}, one decision in {options.RolloutEvery}, step cap {options.RolloutSteps};"
-            + $" {labelled} decisions labelled, {labelsVoid} void; rollouts {labels.Rollouts} (crashed {labels.Crashed}, unfinished {labels.Unfinished});"
+            + $" {labelled} decisions labelled, {labelsVoid} void; rollouts {labels.Rollouts} (completed {completed}, crashed {labels.Crashed}, unfinished {labels.Unfinished});"
             + $" labels {labelMs / 1000.0:F1} s, games {gameMs / 1000.0:F1} s ({labelMs / gameMs:F2}x);"
             + $" at this rate --rollout-every {Math.Max(1, (int)Math.Ceiling(options.RolloutEvery * labelMs / gameMs))} keeps labels at 1.0x the games");
         if (labels.FirstCrash != null) Console.WriteLine("rollout crash (first): " + labels.FirstCrash);

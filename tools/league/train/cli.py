@@ -137,12 +137,17 @@ def evaluate(args) -> int:
     s = S.load(S.files_in(Path(args.samples)), seats=[int(x) for x in args.seats] if args.seats else None)
     kinds = s.row_kinds()
     hold_game = holdout_mask(s.seed, mod, below, rule=rule)
-    all_idx = usable(s)
-    idx = all_idx[hold_game[s.game[all_idx]]]
+    strict = getattr(args, "strict_admission", False) or any(
+        ((c.get("fit") or {}).get("admission") or {}).get("mode") == "strict" for c in checkpoints)
+    _, idx, admitted, admission = B.sample_partition(s, hold_game, strict=strict)
+    train_game = ~hold_game & admitted
+    held_game = hold_game & admitted
+    if admission is not None and not len(idx):
+        raise ValueError(f"strict admission left no held-out decisions: {json.dumps(admission)}")
     routes = next((S.Routes.from_json(c["route"], s.vocab) for c in checkpoints if c.get("route")), None)
     t = targets(s, routes)
     names = card_names(args.names)
-    base = FixedWinRate(s, np.nonzero(~hold_game)[0])(s, idx)
+    base = FixedWinRate(s, np.flatnonzero(train_game))(s, idx)
     controls = damage_controls(s, kinds, idx)
     labels, seen_labels = [], {}
     for path in paths:
@@ -152,15 +157,18 @@ def evaluate(args) -> int:
     models = [{"label": label, "head_set": c.get("head_set", "?"), "model": load_model(path, device, card_ids=s.vocab, arch_names=s.arch_names)}
               for label, path, c in zip(labels, paths, checkpoints)]
     result = evaluate_models(s, kinds, idx, t, base, controls, models, device, routes, names)
-    held_records = np.nonzero(hold_game)[0]
+    held_records = np.flatnonzero(held_game)
+    if admission is not None:
+        result["admission"] = admission
+        print(f"admission: {json.dumps(admission)}", flush=True)
     result["held out"] = {"seeds": int(len(np.unique(s.seed[held_records]))), "records": int(len(held_records)),
-                          "decisions": int(len(idx)), "train seeds": int(len(np.unique(s.seed[~hold_game]))),
-                          "train records": int((~hold_game).sum())}
+                          "decisions": int(len(idx)), "train seeds": int(len(np.unique(s.seed[train_game]))),
+                          "train records": int(train_game.sum())}
     result["split"] = {"mod": mod, "below": below, "rule": rule, "from checkpoints": any(c.get("split") for c in checkpoints)}
     fits = np.zeros(s.decisions, dtype=bool)
-    fits[all_idx] = True
-    result["dropped"] = {"over 512 actions": int((hold_game[s.game] & ~fits & (s.action_lengths() > B.ACTION_ROWS)).sum()),
-                         "over 171 rows": int((hold_game[s.game] & (s.lengths() > B.STATE_ROWS)).sum())}
+    fits[idx] = True
+    result["dropped"] = {"over 512 actions": int((held_game[s.game] & ~fits & (s.action_lengths() > B.ACTION_ROWS)).sum()),
+                         "over 171 rows": int((held_game[s.game] & (s.lengths() > B.STATE_ROWS)).sum())}
     result["line"] = {f"seat {seat}": line_stats(s, np.intersect1d(held_records, seat_games(s, int(seat))), int(seat)) for seat in np.unique(s.seat)}
     result["acceptance"] = acceptance(result)
     result["samples"] = s.tag
@@ -230,10 +238,10 @@ def fit(args) -> int:
     if not 0.0 <= args.value_lambda <= 1.0:
         raise ValueError(f"--value-lambda {args.value_lambda:g} is outside [0, 1]")
     hold_game = holdout_mask(s.seed, mod, below, rule="hash")   # 连号种子×奇偶先手：mod 直切留出会单边
-    all_idx = usable(s)
-    hold = hold_game[s.game[all_idx]]
-    train_idx, hold_idx = all_idx[~hold], all_idx[hold]
-    train_won = np.nonzero(s.won() & ~hold_game)[0]
+    train_idx, hold_idx, admitted, admission = B.sample_partition(s, hold_game, strict=getattr(args, "strict_admission", False))
+    if admission is not None:
+        print(f"admission: {json.dumps(admission)}", flush=True)
+    train_won = np.flatnonzero(s.won() & ~hold_game & admitted)
     heads = tuple(args.heads)
     weights = {**DEFAULT_WEIGHTS, **args.weights}
     trained = tuple(head for head in HEADS if head in heads and weights.get(head, 0) > 0)
@@ -255,17 +263,19 @@ def fit(args) -> int:
     # 价值目标的 λ 混合（--value-lambda，缺省 1.0）：1.0 时 targets 不建混合目标，训练一个数字不变。
     t = targets(s, routes, value_lambda=args.value_lambda)
     sample_w, weights_note = None, None
+    weighted_idx = train_idx if admission is not None else None
+    weighted_count = s.decisions if weighted_idx is None else len(weighted_idx)
     if args.unimplemented_weight != 1.0:
         if not 0.0 <= args.unimplemented_weight <= 1.0:
             raise ValueError(f"--unimplemented-weight {args.unimplemented_weight:g} is outside 0..1")
         dump = Path(args.implemented_dump) if args.implemented_dump else None
-        sample_w = B.sample_weights(s, args.unimplemented_weight, dump)
+        sample_w = B.sample_weights(s, args.unimplemented_weight, dump, idx=weighted_idx)
         weights_note = {"weight": args.unimplemented_weight, "dump": str(dump if dump is not None else B.dump_default()),
                         "decisions lowered": int((sample_w != 1.0).sum())}
-        print(f"sample weights: {weights_note['decisions lowered']} of {s.decisions} decisions lowered to"
+        print(f"sample weights: {weights_note['decisions lowered']} of {weighted_count} decisions lowered to"
               f" {args.unimplemented_weight:g} (their action rows carry an unimplemented card; dump {weights_note['dump']});"
               f" the rest keep weight 1", flush=True)
-    else:
+    elif admission is None:
         # 降权关着也要看得见敞口：这批样本里有多少决定带着未实现卡（dump 不在就明说查不了）。
         exposed = B.unimplemented_exposure(s, Path(args.implemented_dump) if args.implemented_dump else None)
         if exposed is None:
@@ -278,7 +288,7 @@ def fit(args) -> int:
         if not 0.0 <= args.unfinished_weight <= 1.0:
             raise ValueError(f"--unfinished-weight {args.unfinished_weight:g} is outside 0..1")
         unfinished = B.unfinished_weights(s, args.unfinished_weight)
-        lowered = unfinished != 1.0
+        lowered = (unfinished != 1.0) & admitted[s.game]
         print(f"unfinished weights: {int(np.unique(s.game[lowered]).size)} of {s.games} records never finished;"
               f" their {int(lowered.sum())} decisions lowered to {args.unfinished_weight:g}, composed with"
               f" {'earlier factors' if sample_w is not None else 'no other factor'} by multiplication", flush=True)
@@ -287,9 +297,9 @@ def fit(args) -> int:
     if crit_alpha != 0.0:                     # 缺省 0：整段跳过，不给权重数组，训练一个数字都不变
         if crit_alpha < 0.0:
             raise ValueError(f"--criticality-weight {crit_alpha:g} is negative")
-        crit_w = B.criticality_weights(s, crit_alpha)
+        crit_w = B.criticality_weights(s, crit_alpha, idx=weighted_idx)
         sample_w = B.merge_weights(sample_w, crit_w)
-        print(f"criticality weights: alpha {crit_alpha:g}, {int((crit_w != 1.0).sum())} of {s.decisions} decisions"
+        print(f"criticality weights: alpha {crit_alpha:g}, {int((crit_w != 1.0).sum())} of {weighted_count} decisions"
               f" carry a non-zero criticality, composed with"
               f" {'the unimplemented-weight factor' if weights_note else 'no other factor'} by multiplication", flush=True)
     waste_note = None
@@ -304,6 +314,8 @@ def fit(args) -> int:
         waste_w = B.waste_weights(s, names, manifest, waste_factor)
         if waste_w is not None:
             lowered = waste_w != 1.0
+            if weighted_idx is not None:
+                lowered &= admitted[s.game] & ~hold_game[s.game]
             waste_note = {"manifest": args.waste_manifest, "factor": waste_factor,
                           "games lowered": int(np.unique(s.game[lowered]).size), "decisions lowered": int(lowered.sum())}
             print(f"waste weights: {waste_note['games lowered']} of {s.games} records flagged by {args.waste_manifest}"
@@ -315,7 +327,8 @@ def fit(args) -> int:
             print(f"waste weights: {args.waste_manifest} flags no game in this sample set; no decision changes weight", flush=True)
         sample_w = B.merge_weights(sample_w, waste_w)
     print(f"samples: {s.decisions} decisions in {s.games} records from {len(paths)} files ({len(train_idx)} decisions to train on,"
-          f" {len(hold_idx)} held out of {int(hold_game.sum())} records; {len(all_idx)} of {s.decisions} fit the network);"
+          f" {len(hold_idx)} held out of {int((hold_game & admitted).sum())} records;"
+          f" {len(train_idx) + len(hold_idx)} of {s.decisions} fit the network);"
           f" vocabulary {len(s.vocab)} cards, {len(s.arch_names)} archetypes; holdout rule: splitmix64(seed) mod {mod} < {below};"
           f" loaded and labelled in {time.time() - started:.1f} s", flush=True)
     print(routes_line(routes, carried=init is not None and bool(init.get("route"))), flush=True)
@@ -459,6 +472,8 @@ def fit(args) -> int:
                   "value_lambda": float(args.value_lambda), "select": args.select,
                   "value_bins": int(model.value_bins), "value_gamma": (value_init or {}).get("gamma"),
                   "value init": value_init}
+    if admission is not None:
+        fit_record["admission"] = admission
     data = {"files": len(paths), "samples": str(args.samples), "extra": args.extra, "records": s.games, "decisions": s.decisions,
             "trained decisions": len(train_idx), "held-out decisions": len(hold_idx)}
     save_model(model, out.with_suffix(".pt"), s.vocab, s.arch_names, split={"mod": mod, "below": below, "fraction": below / mod, "rule": "hash"},
@@ -799,6 +814,8 @@ def main(argv=None) -> int:
                      help="more sample directories; every game in them takes the same seed rule and mostly trains")
     run.add_argument("--out", required=True, help="path prefix: <out>.pt, <out>.onnx and <out>.json are written")
     run.add_argument("--seats", nargs="*", help="only these seats' decisions (1, 2); default both")
+    run.add_argument("--strict-admission", action="store_true",
+                     help="exclude games with a crash, no result, an actual blank play, a replay mismatch or unknown quality")
     run.add_argument("--heads", type=heads_arg, default=HEAD_SETS["v2"], help="value (V), v1 (value, policy, keep), v2 (all seven), or head names joined by '+'")
     run.add_argument("--weights", type=weights, default={}, help="head weights, e.g. route=0,belief=0.5; a head with weight 0 is not trained or exported")
     run.add_argument("--unimplemented-weight", type=float, default=1.0,
@@ -857,6 +874,8 @@ def main(argv=None) -> int:
     look.add_argument("--models", nargs="+", required=True, help="checkpoints (.pt), e.g. V.pt v1.pt v2.pt")
     look.add_argument("--samples", required=True)
     look.add_argument("--seats", nargs="*")
+    look.add_argument("--strict-admission", action="store_true",
+                      help="apply strict admission to the table (also enabled by any strict checkpoint)")
     look.add_argument("--out", help="where to write the table (JSON); default <first model>.table.json")
     look.add_argument("--names", help="cards.zh.json for official card names in the route table (default facts/league/source/cards.zh.json)")
     look.add_argument("--device", default=device)

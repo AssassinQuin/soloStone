@@ -73,11 +73,49 @@ internal static class LeagueSelfPlayProof
     // 唯一没有行为的卡（2026-12-18 模拟器 --cards 对全表核对过）。对照组在 SelfPlay：全有行为的野猪术逐局断言一张白板也没有。
     private static void BlankPlaysAreReported()
     {
-        var game = WarlockMirror("TOY_330t5");
-        var result = Runner.Play(game, new PlayThisFirst("TOY_330t5", new GreedyPolicy(5)), new GreedyPolicy(5));
+        const string id = "TOY_330t5";
+        var game = WarlockMirror(id);
+        using var stream1 = new MemoryStream();
+        using var stream2 = new MemoryStream();
+        using var first = new RecordingPolicy(1, new PlayThisFirst(id, new GreedyPolicy(5)), new SampleWriter(stream1), null, null, null);
+        using var second = new RecordingPolicy(2, new GreedyPolicy(5), new SampleWriter(stream2), null, null, null);
+        var result = Runner.Play(game, first, second);
         Check(result.BlankPlays >= 1 && result.BlankCards.Contains("TOY_330t5"),
             $"a card the engine has but has no behaviour for must be named in the result:"
             + $" {result.BlankPlays} blank plays, [{string.Join(", ", result.BlankCards)}]");
+        foreach (var recorder in new[] { first, second }) recorder.CompleteGame(result);
+
+        var visibleOnly = WarlockMirror(id);
+        Check(Runner.Legal(visibleOnly).Any(task => Runner.BlankId(task) == id), "the blank is legal before the stall and crash");
+        using var stalledStream = new MemoryStream();
+        using var passer = new RecordingPolicy(1, new PassPolicy(), new SampleWriter(stalledStream), null, null, null);
+        var stall = Runner.Play(visibleOnly, passer, second, maxActions: 1);
+        passer.CompleteGame(stall);
+        passer.Finish(0, 0);
+        var crash = Runner.Play(WarlockMirror(id), first, second,
+            afterStep: (_, _, _) => throw new InvalidOperationException("sample capture test crash"));
+        first.CompleteGame(crash);
+
+        first.Finish(1, 0);
+        second.Finish(0, 0);
+        stream1.Position = stream2.Position = stalledStream.Position = 0;
+        SampleSet played = SampleSet.Read(stream1), opponent = SampleSet.Read(stream2);
+        SampleQuality blank = SampleQuality.Known | SampleQuality.BlankPlayed;
+        Check(played.Games[0].Quality == blank && opponent.Games[0].Quality == blank,
+            "an actual blank play marks samples for both seats");
+        Check(played.Games[1].Finished == 0 && played.Games[1].Quality == (blank | SampleQuality.Crashed),
+            "a crash after a blank play keeps both reasons");
+        SampleGame stalled = SampleSet.Read(stalledStream).Games.Single();
+        Check(!stall.Crashed && !stall.Finished && stall.BlankPlays == 0
+            && stalled.Finished == 0 && stalled.Quality == SampleQuality.Known,
+            "the action cap marks an unfinished game without marking a legal but unused blank");
+    }
+
+    private sealed class PassPolicy : IPolicy
+    {
+        public string Name => "pass";
+        public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal) =>
+            legal.First(task => task.PlayerTaskType == PlayerTaskType.END_TURN);
     }
 
     /// <summary>先打点名的那张卡（合法就选它），打完之后交给回退策略：让上面的检查不依赖贪心的出牌顺序。</summary>
