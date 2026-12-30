@@ -10,7 +10,9 @@ using SabberStoneCore.Tasks.PlayerTasks;
 
 // 局面编码（sim/league/Observation.cs，格式 3）：一个做决定的玩家看得见的一切编成整数行，给网络当输入、写进样本文件。
 // 钉住：对手的暗牌（手牌、牌库、奥秘是哪一张）到不了输入里，连次序也到不了（格式 3 的两行资源、我的卡组行、
-// 卡组画像都在这一个检查里）；每一行对得上局面；候选卡组行放到 12 行（不足补空，一个职业多于 12 个装载即报错）；
+// 卡组画像都在这一个检查里；动作张量也在比对里——来源/目标的卡和 Relation/Side 不带暗牌）；每一个合法动作
+// 引用的实体（来源、目标、选择的候选）都只落在做决定的人看得见的地方，真实的对局里每个决定都清点一遍；
+// 每一行对得上局面；候选卡组行放到 12 行（不足补空，一个职业多于 12 个装载即报错）；
 // 两行资源带护甲、疲劳、过载和尸体（对方的两格也编：wiki 的 Corpse 页核实过计数是公开的）；我的卡组行带原型序号、
 // 牌数和单卡最多几张；卡组画像的 49 个数逐格钉死；计数行带卡牌内容（亡语牌 鬼灵爬行者 FP1_002 逐格对上卡表）、
 // 上限 128 只是诊断；动作单独成张量（换牌是 0，上限 512 只是截断）。另外在真实的对局里每个决定都编一遍。
@@ -73,7 +75,8 @@ internal static class ObservationProof
         (int decisions, int games, int unfinished) = RealGames();
         Check(decisions > 200, $"real games encoded enough decisions to mean something ({decisions})");
         Console.WriteLine($"PASS league observation: the opponent's hand, deck and secrets change nothing in the input, in content"
-            + $" or in order, and neither does the order of my own deck; every row matches the state; the two resource rows carry"
+            + $" or in order, and neither does the order of my own deck; the action tensor is part of the comparison and no legal"
+            + $" action names an entity the decider cannot see; every row matches the state; the two resource rows carry"
             + $" armor, fatigue, overload and corpses on both sides; the candidate deck rows hold up to twelve of the opponent's class"
             + $" archetypes and count the public cards; my own deck row names its archetype, size and max copies; the deck profile's"
             + $" 49 numbers are pinned cell by cell; count rows carry the card's content and cap at 128 as a diagnostic; actions are"
@@ -122,24 +125,40 @@ internal static class ObservationProof
             int row = Enumerable.Range(0, left.Length).First(i => left[i] != right[i]) / Observation.RowStride;
             Check(false, what + ": first differing row: " + expected.Describe(row) + "  against  " + actual.Describe(row));
         }
+        // 动作张量也在「一字不差」的范围内：Bytes() 只接状态行，张量（ActionCard/ActionCard2/ActionNum——
+        // 来源和目标的卡、Relation/Side 都在里面）单独比。对手的暗牌换掉，张量也必须一个数不变。
+        Check(expected.ActionCount == actual.ActionCount,
+            what + ": the same number of actions (" + expected.ActionCount + " against " + actual.ActionCount + ")");
+        Check(expected.ActionCard.SequenceEqual(actual.ActionCard) && expected.ActionCard2.SequenceEqual(actual.ActionCard2)
+                && expected.ActionNum.SequenceEqual(actual.ActionNum),
+            what + ": the action tensor differs");
     }
 
     // 对面的手牌从石拳食人魔换成小精灵、牌库换成作战傀儡、奥秘从寒冰屏障换成蒸发：我的输入一个字节都不变。
     // 再把对面的手牌、牌库、奥秘和我的牌库倒过来排：还是不变。我自己的手牌倒过来排：变（手牌的位置是看得见的）。
-    // 格式 3 新加的两行资源、我的卡组行和卡组画像全在 Bytes() 里——暗牌照旧进不来。
+    // 格式 3 新加的两行资源、我的卡组行和卡组画像全在 Bytes() 里——暗牌照旧进不来。法力给足，合法清单里带着
+    // 打牌和技能：动作张量（来源/目标的卡、Relation/Side 都在里面）也在比对里，对面的暗牌换掉张量一个数不变；
+    // 每个合法动作引用的实体都过一遍可见性清点（TasksCarryOnlyVisibleEntities）。
     private static void HiddenCardsStayOut()
     {
         Game a = Setup(Wisp, Ogre, IceBlock), b = Setup(Golem, Ogre, Vaporize);
         Check(a.Player2.HandZone.Count == 3 && a.Player2.DeckZone.Count == b.Player2.DeckZone.Count && a.Player2.SecretZone.Count == 1,
             "the opponent holds three cards, a deck and one secret in both games");
+        MechanicProof.Mana(a.Player1, 10);
+        MechanicProof.Mana(b.Player1, 10);
         var legal = Runner.Legal(a);
+        Check(legal.Where(task => task.PlayerTaskType == PlayerTaskType.PLAY_CARD)
+                .Select(task => task.Source.Id).Distinct().Count() == 3 && legal.Count >= 5,
+            "the hand-built turn offers the three plays (once per board position each) plus the hero power and end turn (got "
+            + legal.Count + ")");
         Observation first = Observation.Build(a, a.Player1, legal);
         Observation other = Observation.Build(b, b.Player1, Runner.Legal(b));
         Same(first, other, "another opponent hand, deck and secret");
-        Check(!first.Card.Concat(first.Card2).Any(card => card == CardIndex.Of(Wisp) || card == CardIndex.Of(Golem)
-                || card == CardIndex.Of(IceBlock) || card == CardIndex.Of(Vaporize)),
-            "none of the opponent's hand cards, deck cards or secret is anywhere in the input");
-
+        Check(!first.Card.Concat(first.Card2).Concat(first.ActionCard).Concat(first.ActionCard2)
+                .Any(card => card == CardIndex.Of(Wisp) || card == CardIndex.Of(Golem)
+                    || card == CardIndex.Of(IceBlock) || card == CardIndex.Of(Vaporize)),
+            "none of the opponent's hand cards, deck cards or secret is anywhere in the input, state rows or action tensor");
+        TasksCarryOnlyVisibleEntities(a, a.Player1, legal);
         Reverse(a.Player2.DeckZone);
         Reverse(a.Player2.HandZone);
         Reverse(a.Player2.SecretZone);
@@ -147,6 +166,44 @@ internal static class ObservationProof
         Same(first, Observation.Build(a, a.Player1, Runner.Legal(a)), "the hidden zones reversed");
         Reverse(a.Player1.HandZone);
         Check(!first.Bytes().SequenceEqual(Observation.Build(a, a.Player1, Runner.Legal(a)).Bytes()), "my own hand order is in the input");
+    }
+
+    /// <summary>
+    /// 「观测不含隐藏信息」的结构面：合法清单里的每个动作，引用的实体都得在做决定的人看得见的地方——
+    /// 来源要么是自己的（手牌、英雄、技能、场上的自己的随从；交易、检视这类任务源都在自己手里），
+    /// 目标要么在场上（随从），要么是英雄（两边的英雄永远公开；英雄实体不在 PLAY 区，按类型认）；
+    /// 选择的候选（ChooseTask 的 Choices）要么是自己的（自己的手牌、自己的牌库——检视和暗礼当场把牌
+    /// 摊给选的人，公开），要么在场上（看对方场面的选择器）。引擎的任务构造面（Controller.Options：
+    /// 手牌任务、攻击、技能、泰坦、星舰、地标；选择面：发现、检视、暗礼、重演回溯、实体选择器）没有
+    /// 任何一路把对手暗区实体摆进任务，这条断言把它钉住——哪天有卡牌或规则把暗牌摆进合法清单，
+    /// 红的是这里。sink 给了就把违规收进清单（对局里的决定走这条路，走局循环会把断言异常吃成崩溃），
+    /// 没给就地抛（局面级检查直接红）。
+    /// </summary>
+    private static void TasksCarryOnlyVisibleEntities(Game game, Controller me, IReadOnlyList<PlayerTask> legal,
+        List<string> sink = null)
+    {
+        void Report(bool ok, string message)
+        {
+            if (ok) return;
+            if (sink != null) sink.Add(message);
+            else Check(false, message);
+        }
+        foreach (PlayerTask task in legal)
+        {
+            if (task.Source != null)
+                Report(task.Source.Controller == me || task.Source.Zone?.Type == Zone.PLAY,
+                    $"action source entity {task.Source.Id} ({task.Source.Card.Id}) is the decider's own or on the board");
+            if (task.ActionTarget != null)
+                Report(task.ActionTarget.Controller == me || task.ActionTarget is Hero || task.ActionTarget.Zone?.Type == Zone.PLAY,
+                    $"action target entity {task.ActionTarget.Id} ({task.ActionTarget.Card.Id}) is the decider's own, a hero, or on the board");
+            if (task is ChooseTask choose)
+                foreach (int id in choose.Choices)
+                {
+                    IPlayable option = game.IdEntityDic.TryGetValue(id, out IPlayable found) ? found : null;
+                    Report(option != null && (option.Controller == me || option.Zone?.Type == Zone.PLAY),
+                        $"choice option entity {id} is the decider's own or on the board");
+                }
+        }
     }
 
     private static void RowsMatchTheState()
@@ -236,7 +293,7 @@ internal static class ObservationProof
     // 两行资源（种类 14、15）各 16 格：0 护甲，1 疲劳计数（已经疲劳过的次数，下一次疲劳是它加一——Actions/Draw.cs），
     // 2 欠的过载，3 已锁的过载，4 尸体，5 水晶数，6 剩余法力，7 临时法力，8 本局用掉的尸体，9 本局锁过的法力合计，
     // 10–15 为 0。对面那行只读公开的数（护甲、疲劳、过载、尸体都在对面头像下摆着，暗牌检查盯着这一段）。
-    // 尸体的可见性按 wiki 的 Corpse 页核实过（2026-12-17 下载）：死骑的计数随时可见，别的职业出了死骑牌才显示；
+    // 尸体的可见性按 wiki 的 Corpse 页核实过：死骑的计数随时可见，别的职业出了死骑牌才显示；
     // 总数等于对面公开的随从死亡数，两格都是公开信息，两边都编真值。尸体只在 GameConfig.EnableCorpses 上记
     // （默认是关的），这里自建对局打开。
     private static void ResourceRowsCarryPublicResources()
@@ -680,7 +737,7 @@ internal static class ObservationProof
         Check(aimed.ActionNum[(aimed.ActionCount - 1) * Observation.Width] == (int)PlayerTaskType.CHOOSE + 1, "a target row is a CHOOSE row");
     }
 
-    // 发现/检视的候选就是动作张量的行（负责人 2026-12-18 要查的点）：Controller.Options 给每个候选造一条 ChooseTask.Pick，
+    // 发现/检视的候选就是动作张量的行：Controller.Options 给每个候选造一条 ChooseTask.Pick，
     // Observation 的 ChooseTask 分支把候选卡写进 ActionCard、引出选择的那张牌写进 ActionCard2。液力压裂（WW_092）检视
     // 牌库底三张：底三张摆成 CS2_120、CS2_124、CS2_120——检视看的是具体的牌，同名的两张各占一行（负责人裁定可以重复），
     // 三行都点名 WW_092 是问的那张。
@@ -752,6 +809,10 @@ internal static class ObservationProof
                 decisions += encoding[0].Decisions + encoding[1].Decisions;
                 games++;
                 if (!result.Finished) unfinished++;
+                Check(encoding[0].Violations.Count == 0 && encoding[1].Violations.Count == 0,
+                    $"{other.Id} seed {seed}: every legal action in the real games names only entities the decider can see"
+                    + $" ({encoding[0].Violations.Count + encoding[1].Violations.Count} violations, first: "
+                    + encoding[0].Violations.Concat(encoding[1].Violations).FirstOrDefault() + ")");
             }
         return (decisions, games, unfinished);
     }
@@ -761,6 +822,9 @@ internal static class ObservationProof
         private readonly IPolicy _inner;
         public Encoding(IPolicy inner) => _inner = inner;
         public int Decisions { get; private set; }
+        /// <summary>可见性清点的违规清单（带座位和回合前缀）：对局里的断言异常会被走局循环吃成崩溃，
+        /// 这里的违规收着，对局打完在 RealGames 里统一红。</summary>
+        public List<string> Violations { get; } = new List<string>();
         public string Name => "encoding " + _inner.Name;
 
         public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
@@ -782,6 +846,10 @@ internal static class ObservationProof
                 "the state row blocks add up");
             Check(observation.Card.All(card => card >= Observation.None && card < CardIndex.Count), "every card index is in the vocabulary");
             Check(observation.ActionCard.All(card => card >= Observation.None && card < CardIndex.Count), "every action card index is in the vocabulary");
+            int before = Violations.Count;
+            TasksCarryOnlyVisibleEntities(game, player, legal, Violations);
+            for (int at = before; at < Violations.Count; at++)
+                Violations[at] = $"seat {player.PlayerId} turn {game.Turn}: {Violations[at]}";
             Decisions++;
             return task;
         }
