@@ -14,8 +14,8 @@ namespace SabberStoneCore.Actions
     /// sideboard (<see cref="HasSideboard"/> and how many slots), the rules a deck and its sideboards must satisfy
     /// (<see cref="Validate"/>), the definition a starting deck card is created with (<see cref="StartingCard"/>), the
     /// band's pick (<see cref="TakeFromBand"/>) and the starting Health a deck dictates (<see cref="ApplyStartingHealth"/>).
-    /// Prince Renathal (REV_018): "Your deck size and starting Health are 40." (Hearthstone Wiki, Prince Renathal,
-    /// 2026-12-12.) Passive, no Battlecry: the player whose starting deck holds him begins the game with 40 Health,
+    /// Prince Renathal (REV_018): "Your deck size and starting Health are 40." (Hearthstone Wiki, Prince Renathal.)
+    /// Passive, no Battlecry: the player whose starting deck holds him begins the game with 40 Health,
     /// functioning similarly to a Start of Game effect; a Renathal that enters a game later changes nothing, and the
     /// 40-card deck size itself is not checked by the engine. "Azalina Soulsever and Prince Renathal cannot be put in
     /// same deck together" (same page) is a rule of <see cref="Validate"/>, and both stay out of an E.T.C. band
@@ -29,7 +29,7 @@ namespace SabberStoneCore.Actions
         /// <summary>Prince Renathal: the player whose starting deck holds him begins with 40 Health. No Battlecry.</summary>
         public const string Renathal = "REV_018";
         /// <summary>The Core reserve reprint of Prince Renathal: the same card for the starting Health and for the Azalina rule.
-        /// Hearthstone Wiki, Prince Renathal (Core): "Your deck size and starting Health are 40." (2026-12-13).</summary>
+        /// Hearthstone Wiki, Prince Renathal (Core): "Your deck size and starting Health are 40."</summary>
         public const string RenathalCore = "CORE_REV_018";
         private static bool IsRenathal(Card card) => card.Id == Renathal || card.Id == RenathalCore;
         /// <summary>E.T.C., Band Manager: a band of three cards, of which the Battlecry discovers one.</summary>
@@ -82,6 +82,8 @@ namespace SabberStoneCore.Actions
         public static bool Eligible(string source, Card card, FormatType format)
         {
             if (card == null || !card.Collectible) return false;
+            // 标准赛制问的是「有没有标准模块登记的行为」（CardSets.Client.StandardSets 登记面），不是池归属：
+            // BandManager 分支不查 Implemented，按池判会把没实现的卡放进侧基。池归属走 Loader.StandardSets（Card.PoolMode）。
             if (format != FormatType.FT_WILD && (format != FormatType.FT_STANDARD || !StandardSets.CollectibleIds.Contains(card.Id))) return false;
             // The band follows the deck-building rules, so any collectible card but a hero and the cards that change
             // deck building themselves, which the game keeps out of it.
