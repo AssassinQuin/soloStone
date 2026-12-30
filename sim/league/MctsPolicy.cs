@@ -44,6 +44,9 @@ public sealed class MctsPolicy : IValuePolicy
     /// （Policies.Create 不知道牌表，Program 把每个座位的对手牌表经 Seat 递进来）。</summary>
     public IReadOnlyList<string> TheirTrueList { get; set; }
 
+    /// <summary>使用公开牌池抽世界，即使没有传入对手牌表也开启采样。</summary>
+    public bool StrictPool { get; set; }
+
     /// <summary>上一次选择时，根节点对各合法动作的原始访问数（与传入 legal 同序；树外/被护栏拿走的为 0）。
     /// 长度 = 合法动作数、和 = <see cref="LastRootVisits"/>（搜索过的决定，没有对不上根子的模拟时）；
     /// 唯一合法动作是 { 1 }；整个决定没有产出（回退）也是全 0——搜索没访问过就是没访问过，照实写，训练侧不从它学；
@@ -228,7 +231,7 @@ public sealed class MctsPolicy : IValuePolicy
         // ⑭：搜索的根观察用 allowed 建（Search 构造器），Observation.Overflow 只看动作数是否超过 MaxActions，
         // 这里按同一个条件计数；换牌和唯一合法动作不会超过上限。
         if (allowed.Count > Observation.MaxActions) OverflowDecisions++;
-        var search = new Search(game, player, allowed, _evaluator, _seedBase, Simulations, _theirTrueList ?? TheirTrueList)
+        var search = new Search(game, player, allowed, _evaluator, _seedBase, Simulations, StrictPool ? null : _theirTrueList ?? TheirTrueList, StrictPool)
         {
             Exploration = Exploration,
             WaveSize = WaveSize,

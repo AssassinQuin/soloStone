@@ -18,10 +18,10 @@ namespace LeagueSim;
 public static class WorldSampler
 {
     /// <summary>
-    /// 抽一个对手世界。
+    /// 抽一个对手世界。strictPool 只使用公开版本牌表，池不足时抛出异常，由搜索作废该次模拟。
     /// <paramref name="belief"/>：候选行上的分布（和评估器 belief 输出同序，长 MaxCandidates）；不是分布
     /// （null、行数不够、负数、NaN 或无穷、全 0）退成占比，再退成均匀（设计第 2 节）。
-    /// <paramref name="theirTrueList"/>：对手真实主牌表——没有候选行时原型就是它（权重 1，设计第 2 节）；
+    /// <paramref name="theirTrueList"/>：对手真实主牌表——仅兼容模式下没有候选行时原型就是它（权重 1，设计第 2 节）；
     /// 候选和真表都没有时，没有来路的未知槽全部按残差留真牌。
     /// 返回的世界只说每个槽是哪张牌（设计第 5 节：世界不表达状态）：手牌原槽换（null = 这个槽不换）；
     /// 牌库和奥秘按实体下标的排列重排。身份标记在的牌按第 3 节放：位置标记在的原槽；只有身份的在牌库和
@@ -29,8 +29,9 @@ public static class WorldSampler
     /// 第 3 节的「偷来的手牌槽位随机」这条现在表达不了）。
     /// </summary>
     public static WorldSample Sample(Game real, Controller them, float[] belief,
-        IReadOnlyList<string> theirTrueList, ulong seed)
+        IReadOnlyList<string> theirTrueList, ulong seed, bool strictPool = false)
     {
+        if (strictPool) theirTrueList = null;
         var rng = new SplitMix64(seed);
         IReadOnlyList<Archetypes.Entry> candidates = Archetypes.ForClass(them.Hero.Card.Class);
 
@@ -107,7 +108,7 @@ public static class WorldSampler
                 if (required.Count != 0)
                 {
                     List<int> kept = usable.Where(i => required.All(id => versions[i].Cards.Any(row => row.Id == id))).ToList();
-                    if (kept.Count != 0) usable = kept;
+                    if (strictPool || kept.Count != 0) usable = kept;
                 }
             }
             if (usable.Count != 0)
@@ -142,6 +143,10 @@ public static class WorldSampler
                 for (int i = 0; i < copies; i++) pool.Add(card);
             }
         }
+
+        if (strictPool && (pool.Count == 0 || pool.Count < secretSlots.Deal.Count + handSlots.Deal.Count + deckSlots.Deal.Count
+            || pool.Count(card => card.IsSecret) < secretSlots.Deal.Count))
+            throw new InvalidOperationException("public pool cannot fill the hidden slots");
 
         // ---- 衍生牌重抽（设计第 4 节的 T）：从它来路的真实池均匀抽一张，不占牌表的池 ----
         var newCard = new Dictionary<IPlayable, Card>();   // 实体 → 世界里换上的牌（重抽的 + 发到池牌的）
@@ -187,7 +192,7 @@ public static class WorldSampler
         // ---- 手牌的放法（设计第 1 节）：槽位公开，原地换——发到的池牌、重抽的牌各自装进自己的槽，其余槽不换（null）。
         var handCards = new Card[handEntities.Count];
         for (int i = 0; i < handEntities.Count; i++)
-            if (newCard.TryGetValue(handEntities[i], out Card card) && card != handEntities[i].Card)
+            if (newCard.TryGetValue(handEntities[i], out Card card) && (strictPool || card != handEntities[i].Card))
                 handCards[i] = card;
 
         // ---- 手牌的次序（设计第 3 节）：只有身份标记的手牌（被偷方不知道它在第几张）随机换槽；
@@ -217,8 +222,8 @@ public static class WorldSampler
 
         // ---- 牌库和奥秘的放法（设计第 6 节的「排」）：抽出来的牌、只有身份标记的已知牌，在这两个区剩下的
         // 槽里随机排；位置标记在的身份已知牌、残差槽、退回留的槽原位不动。----
-        (int[] deckOrder, Card[] deckCards) = PlaceHiddenZone(deckSlots, newCard, rng);
-        (int[] secretOrder, Card[] secretCards) = PlaceHiddenZone(secretSlots, newCard, rng);
+        (int[] deckOrder, Card[] deckCards) = PlaceHiddenZone(deckSlots, newCard, rng, strictPool);
+        (int[] secretOrder, Card[] secretCards) = PlaceHiddenZone(secretSlots, newCard, rng, strictPool);
 
         // ---- 计数和残差实体号 ----
         var residualIds = new List<int>();
@@ -330,7 +335,7 @@ public static class WorldSampler
     /// 自由槽不足两个就不用重排，次序给 null（Install 跳过）。
     /// </summary>
     private static (int[] Order, Card[] Cards) PlaceHiddenZone(ZoneSlots slots,
-        Dictionary<IPlayable, Card> newCard, SplitMix64 rng)
+        Dictionary<IPlayable, Card> newCard, SplitMix64 rng, bool strictPool)
     {
         List<IPlayable> entities = slots.Entities;
         var identity = new HashSet<IPlayable>(slots.KnownIdentity);
@@ -354,8 +359,9 @@ public static class WorldSampler
             Shuffle(free, rng);                          // 自由的实体随机排进自由的槽位
             for (int i = 0; i < positions.Count; i++) order[positions[i]] = free[i];
         }
+        // 公开模式保留抽样值，避免用空槽泄露抽到的牌恰好等于原牌。
         for (int i = 0; i < entities.Count; i++)
-            if (cards[i] != null && cards[i] == entities[i].Card) cards[i] = null;   // 换回同一张 = 不换
+            if (!strictPool && cards[i] != null && cards[i] == entities[i].Card) cards[i] = null;
         return (order, cards);
     }
 

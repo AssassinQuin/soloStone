@@ -107,7 +107,9 @@ public sealed class Search
     private readonly float[] _rootBelief;        // 构造时那次根评估的 belief 输出（抽原型的分布；可空，采样器自己退占
                                                  // 比）。null 路径没有这一次评估，根评估照旧在第一次模拟里做（第 3 步行为）。
     private readonly float[] _rootLogits;        // 同一次评估的 logits（根建子的先验；null 路径没有）。
-    private readonly IReadOnlyList<string> _theirTrueList;  // 对手真实主牌表；null = 不抽世界，行为和第 3 步一致。
+    private readonly IReadOnlyList<string> _theirTrueList;
+    private readonly bool _strictPool;
+    private bool SampleWorlds => _strictPool || _theirTrueList != null;
     private float[] _rootLogitsByLegal;          // 根评估的 logits 按传入合法清单对齐（Gumbel 候选打分用；没评估/没对上/被截断的是 −∞）。
     private List<Node> _candidates;              // Gumbel 候选集（根子的子集，按 logit+g 的 top-k；根展开时建一次）。
     private double[] _candidateGumbel;           // 候选的 Gumbel 噪声 g（候选序）。
@@ -117,9 +119,9 @@ public sealed class Search
     private int _pickIndex = -1;                 // 温度终选抽中的合法清单下标（-1 = 没抽过/没得抽）
 
     /// <summary>搜索是一个对象。game/player/legal 是真实的决定点；evaluator 供叶子的先验和值；
-    /// theirTrueList 传对手的真实主牌表（模拟器里两副牌都知道）就开抽世界，传 null 保持第 3 步的行为。</summary>
+    /// strictPool 开启公开牌池采样。兼容模式仅在提供真实牌表时采样。</summary>
     public Search(Game game, Controller player, IReadOnlyList<PlayerTask> legal, IEvaluator evaluator,
-        int seed, int simulations, IReadOnlyList<string> theirTrueList = null)
+        int seed, int simulations, IReadOnlyList<string> theirTrueList = null, bool strictPool = false)
     {
         _game = game ?? throw new ArgumentNullException(nameof(game));
         if (player == null) throw new ArgumentNullException(nameof(player));
@@ -131,8 +133,9 @@ public sealed class Search
         _simulations = Math.Max(1, simulations);
         _rootPlayerId = player.PlayerId;
         _root.ActorId = player.PlayerId;
-        _theirTrueList = theirTrueList;
-        if (_theirTrueList != null)
+        _strictPool = strictPool;
+        _theirTrueList = strictPool ? null : theirTrueList;
+        if (SampleWorlds)
         {
             // 构造时评一次根：先验和 belief 都从这次出（每次模拟不再评根；belief 是抽原型的分布）。
             try
@@ -493,7 +496,7 @@ public sealed class Search
                 continue;
             }
             slot.CopyPlayer = slot.State.Player1.PlayerId == _rootPlayerId ? slot.State.Player1 : slot.State.Player2;
-            if (_theirTrueList != null)
+            if (SampleWorlds)
             {
                 long worldStart = Stopwatch.GetTimestamp();
                 Controller realThem = _game.Player1.PlayerId == _rootPlayerId ? _game.Player2 : _game.Player1;
@@ -503,7 +506,7 @@ public sealed class Search
                     // 抽世界读的是真局面（根方三区不动），装的是副本；随机流从 simIndex 派生，和副本对局那条分开。
                     // 抽和装分两个 try：抽世界的故障（除零那族）不冒名 install，逐族计数才准。
                     slot.Sample = WorldSampler.Sample(_game, realThem, _rootBelief, _theirTrueList,
-                        (ulong)unchecked(_seedBase * WorldSeedC + simIndex * WorldSeedD));
+                        (ulong)unchecked(_seedBase * WorldSeedC + simIndex * WorldSeedD), _strictPool);
                 }
                 catch (Exception ex)
                 {
@@ -679,7 +682,7 @@ public sealed class Search
                         {
                             if (slot.Node.Children.Count != 0) _duplicateExpansions++;
                             float[] priors = Priors(result.Logits, slot.Moves.Count);
-                            bool keyed = _theirTrueList != null;
+                            bool keyed = SampleWorlds;
                             for (int i = 0; i < slot.Moves.Count; i++)
                             {
                                 PlayerTask move = slot.Moves[i];
@@ -693,7 +696,7 @@ public sealed class Search
                             }
                             slot.Node.Expanded = true;
                         }
-                        else if (_theirTrueList != null)
+                        else if (SampleWorlds)
                         {
                             var seen = new HashSet<string>(StringComparer.Ordinal);
                             foreach (Node c in slot.Node.Children)
@@ -752,7 +755,7 @@ public sealed class Search
                 if (ReferenceEquals(slot.Node, _root))
                 {
                     // 根不预挂子：第一次到达根的模拟建子（建完接着往下选——每个完成的模拟恰好访问一个根子）。
-                    bool expanded = _theirTrueList != null
+                    bool expanded = SampleWorlds
                         ? ExpandRootOfWorld(slot, moves)
                         : ExpandRoot(slot, moves);
                     if (!expanded) { slot.Voided = true; _evalFailures++; return; }
@@ -776,7 +779,7 @@ public sealed class Search
                 slot.EndKind = 1;
                 return;
             }
-            int maxBefore = _theirTrueList != null ? MaxEntityId(state) : 0;   // 动作之前的最大实体号（新造的实体靠它认）
+            int maxBefore = SampleWorlds ? MaxEntityId(state) : 0;   // 动作之前的最大实体号（新造的实体靠它认）
             bool acted;
             long stepStart = Profile ? Stopwatch.GetTimestamp() : 0;
             try { acted = Runner.Act(state, toPlay); }
@@ -785,7 +788,7 @@ public sealed class Search
             if (!acted) { slot.Voided = true; _actRejects++; return; }   // 引擎拒绝：这个槽作废
             // 映射登记在【被进入的子】上：子的 Task 是建子那个世界里的原型，toPlay 是这个世界里同一个动作——
             // 两个才是同一个动作的两份实体号（父节点的 Task 是进入父节点的另一个动作，比不上）。
-            if (_theirTrueList != null) RegisterPath(slot, child, state, toPlay, maxBefore);
+            if (SampleWorlds) RegisterPath(slot, child, state, toPlay, maxBefore);
             // 虚损失：占住这条边，同一波后面的模拟由此岔开。
             child.Visits++;
             child.ValueSum -= 1.0;
@@ -978,7 +981,7 @@ public sealed class Search
             }
         }
 
-        if (_theirTrueList == null)
+        if (!SampleWorlds)
         {
             foreach (Node child in node.Children)
             {
@@ -1063,7 +1066,7 @@ public sealed class Search
         double parentMean = RootParentMean();
         // 抽世界路径的身份键一张表（同 SelectForSlot：每份合法动作算一次键，同键取靠前的），候选拿键查。
         Dictionary<string, PlayerTask> byKey = null;
-        if (_theirTrueList != null)
+        if (SampleWorlds)
         {
             byKey = new Dictionary<string, PlayerTask>(moves.Count, StringComparer.Ordinal);
             long keyStart = Profile ? Stopwatch.GetTimestamp() : 0;

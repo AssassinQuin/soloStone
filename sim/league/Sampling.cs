@@ -227,8 +227,9 @@ public sealed class SeatPolicies : IDisposable
         {
             _mctsSeats.Add(mcts);
             mcts.OnNewFaultKind = NoteFault;   // 故障日志：每种整轮打一行，其余进汇总行
-            // 对手的真实主牌表给搜索抽世界（Policies.Create 不知道牌表，Program 按座位把对手的牌表递到这里）。
-            if (theirDeck != null)
+            // 严格模式不把对手主牌表交给策略。兼容模式仍按座位传表。
+            mcts.StrictPool = _options.StrictPool;
+            if (!mcts.StrictPool && theirDeck != null)
             {
                 var theirIds = new List<string>(theirDeck.Cards.Count);
                 foreach (var card in theirDeck.Cards) theirIds.Add(card.Id);
