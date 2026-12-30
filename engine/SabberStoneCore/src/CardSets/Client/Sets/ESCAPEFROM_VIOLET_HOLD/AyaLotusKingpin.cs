@@ -1,3 +1,4 @@
+// 艾雅，玉莲帮主（JAIL_504）在开局声明后手，战吼替换幸运币。
 using System;
 using System.Linq;
 using SabberStoneCore.Actions;
@@ -22,6 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static void Configure(Card card)
         {
             Mark(card);
+            StartOfGameRules.DeclareSecond(card);
             card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（Counterfeit 挑选特殊卡不生成）。
             card.Entourage = new[] { "JAIL_504t", "JAIL_504t2", "JAIL_504t3", "JAIL_504t3p" };
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/JAIL_504/v1",
@@ -34,12 +36,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 })) };
         }
 
-        internal static Controller FirstPlayer(Game game, Controller ordinary)
-        {
-            bool first = game.Player1.DeckCards.Any(c => c.Id == "JAIL_504");
-            bool second = game.Player2.DeckCards.Any(c => c.Id == "JAIL_504");
-            return first == second ? ordinary : first ? game.Player2 : game.Player1;
-        }
         [StandardCard("JAIL_504t", 127152)]
         internal static void Jade(Card card)
         {

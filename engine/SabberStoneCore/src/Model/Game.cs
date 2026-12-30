@@ -888,11 +888,11 @@ namespace SabberStoneCore.Model
 			if (History)
 				PowerHistory.Add(opening = PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, Id, "", -1, 0, effectIndex: -1));
 
-			// getting first player
-			FirstPlayer = _gameConfig.StartPlayer < 0
+			// 先走普通抽签以保持随机流。FirstPlayer 只置位，必须等声明裁决后再写。
+			var ordinary = _gameConfig.StartPlayer < 0
 				? _players[Random.Next(0, 2)]
 				: _players[_gameConfig.StartPlayer - 1];
-			FirstPlayer = CardSets.Client.Sets.AyaLotusKingpin.FirstPlayer(this, FirstPlayer);
+			FirstPlayer = StartOfGameRules.ResolveFirstPlayer(this, ordinary);
 			CurrentPlayer = FirstPlayer;
 
 			Log(LogLevel.INFO, BlockType.PLAY, "Game", !Logging ? "" : $"Starting Player is {CurrentPlayer.Name}.");
