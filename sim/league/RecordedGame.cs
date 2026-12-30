@@ -7,7 +7,7 @@ using SabberStoneCore.Tasks.PlayerTasks;
 namespace LeagueSim;
 
 /// <summary>
-/// 一边打一边把对局写成回放记录。循环写法照 Runner.Play，决定一样只走 Runner.Legal / Runner.Act。
+/// 一边打一边把对局写成回放记录。与模拟对局共用动作入口和停摆判定。
 /// 记录里只有日志能看到的信息：卡牌 ID、区、位置，没有引擎实体号。
 /// 一局必须用不洗牌的 GameSpec（Shuffled = false）：写记录和回放是两个游戏，随机数要同流才有同样的
 /// 洗回牌库、随机发现，开局不洗牌两边都不发随机数，第一条岔路就不存在。
@@ -77,18 +77,17 @@ public static class RecordedGame
 
         internal GameResult Run(IPolicy policy1, IPolicy policy2)
         {
-            int step = 0, turnStart = 0, turn = _game.Turn;
+            int step = 0;
             string stalled = null;
+            var limits = new Runner.PlayLimits(Runner.MaxActions);
             var blanks = new SortedSet<string>(StringComparer.Ordinal);
             int blankPlays = 0;
             try
             {
                 while (_game.State != State.COMPLETE)
                 {
-                    if (_game.Turn > Runner.MaxTurns) { stalled = $"turn {_game.Turn} exceeds {Runner.MaxTurns}"; break; }
-                    if (step >= Runner.MaxActions) { stalled = $"more than {Runner.MaxActions} actions"; break; }
-                    if (_game.Turn != turn) { turn = _game.Turn; turnStart = step; }
-                    else if (step - turnStart > Runner.MaxActionsPerTurn) { stalled = $"turn {_game.Turn} took more than {Runner.MaxActionsPerTurn} actions"; break; }
+                    stalled = limits.BeforeAction(_game);
+                    if (stalled != null) break;
 
                     var legal = Runner.Legal(_game);
                     if (legal.Count == 0) { stalled = $"no legal action at step {step}, turn {_game.Turn}"; break; }
@@ -96,21 +95,26 @@ public static class RecordedGame
                     PlayerTask task = (actor == _game.Player1 ? policy1 : policy2).Choose(_game, actor, legal);
                     if (task == null || !legal.Contains(task)) { stalled = $"the policy named an action that is not legal at step {step}"; break; }
 
+                    string action = Runner.Describe(actor.PlayerId, task, _game);
                     if (task is ChooseTask keep && actor.Choice?.ChoiceType == ChoiceType.MULLIGAN)
                     {
                         AnswerMulligan(keep);
-                        continue;
                     }
-                    if (_check)
+                    else
                     {
-                        var problems = Invariants.Check(_game);
-                        if (problems.Count != 0) throw new InvalidOperationException($"before step {step + 1}: {string.Join("; ", problems)}");
+                        if (_check)
+                        {
+                            var problems = Invariants.Check(_game);
+                            if (problems.Count != 0) throw new InvalidOperationException($"before step {step + 1}: {string.Join("; ", problems)}");
+                        }
+                        step++;
+                        // 白板记一笔，run 汇总点名（和 Runner.Play 同一条判定）。
+                        string blank = Runner.BlankId(task);
+                        RecordStep(task, legal);
+                        if (blank != null) { blanks.Add(blank); blankPlays++; }
                     }
-                    step++;
-                    // 白板记一笔，run 汇总点名（和 Runner.Play 同一条判定）。
-                    string blank = Runner.BlankId(task);
-                    RecordStep(task, legal);
-                    if (blank != null) { blanks.Add(blank); blankPlays++; }
+                    stalled = limits.AfterAction(_game, action);
+                    if (stalled != null) break;
                 }
             }
             catch (Exception error)

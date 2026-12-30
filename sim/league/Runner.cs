@@ -149,19 +149,17 @@ public static class Runner
     public static GameResult Play(Game game, IPolicy policy1, IPolicy policy2, Action<Game, PlayerTask, int> afterStep = null, bool check = false,
         Action<Game, PlayerTask, int, string> traced = null, int maxActions = MaxActions)
     {
-        int step = 0, turnStart = 0, turn = game.Turn;
-        string stalled = null, lastAction = null, doing = null;
-        int repeats = 0;
+        int step = 0;
+        string stalled = null, doing = null;
+        var limits = new PlayLimits(maxActions);
         var blanks = new SortedSet<string>(StringComparer.Ordinal);
         int blankPlays = 0;
         try
         {
             while (game.State != State.COMPLETE)
             {
-                if (game.Turn > MaxTurns) { stalled = $"turn {game.Turn} exceeds {MaxTurns}"; break; }
-                if (step >= maxActions) { stalled = $"more than {maxActions} actions; the last one was {lastAction}"; break; }
-                if (game.Turn != turn) { turn = game.Turn; turnStart = step; }
-                else if (step - turnStart > MaxActionsPerTurn) { stalled = $"turn {game.Turn} took more than {MaxActionsPerTurn} actions; the last one was {lastAction}"; break; }
+                stalled = limits.BeforeAction(game);
+                if (stalled != null) break;
 
                 var legal = Legal(game);
                 if (legal.Count == 0) { stalled = $"no legal action at step {step}, turn {game.Turn}"; break; }
@@ -176,11 +174,8 @@ public static class Runner
                 step++;
                 // 白板照常结算（数值进场、文字不发生），这里只记一笔，run 汇总点名（和 ReplayPlayer.ExecuteStep 同一条判定）。
                 if (blank != null) { blanks.Add(blank); blankPlays++; }
-                // 同一个玩家连着做三十次一模一样的动作就是在空转：不等单回合的上限，现在就报，并说出是哪一个动作
-                // （2026-12-12 恶魔猎手、中立三两批的冒烟局各自卡了三百多个动作才报，还得二分牌表才知道是哪个动作）。
-                repeats = done == lastAction ? repeats + 1 : 1;
-                lastAction = done;
-                if (repeats >= MaxRepeats) { stalled = $"turn {game.Turn}: the same action {repeats} times in a row: {done}" + AttackState(game, done); break; }
+                stalled = limits.AfterAction(game, done);
+                if (stalled != null) break;
                 if (check)
                 {
                     var problems = Invariants.Check(game);
@@ -217,6 +212,41 @@ public static class Runner
             Hero1Health = game.Player1.Hero.Health, Hero2Health = game.Player2.Hero.Health,
             Error = stalled
         };
+    }
+
+    /// <summary>为模拟和录制对局统一计算已执行动作与停摆边界。</summary>
+    internal sealed class PlayLimits(int maxActions)
+    {
+        private int _actions, _turnStart, _turn, _repeats;
+        private string _lastAction;
+
+        /// <summary>在询问策略前检查回合和动作上限，并按动作发起时的回合归账。</summary>
+        internal string BeforeAction(Game game)
+        {
+            string last = _lastAction ?? "none";
+            if (game.Turn > MaxTurns) return $"turn {game.Turn} exceeds {MaxTurns} after {_actions} actions; the last one was {last}";
+            if (_actions >= maxActions) return $"game reached its action limit of {maxActions}; the last one was {last}";
+            if (game.Turn != _turn)
+            {
+                _turn = game.Turn;
+                _turnStart = _actions;
+            }
+            if (_actions - _turnStart >= MaxActionsPerTurn)
+                return $"turn {_turn} reached its action limit of {MaxActionsPerTurn}; the last one was {last}";
+            return null;
+        }
+
+        /// <summary>登记引擎已接受的动作，并在连续重复达到上限时报告该动作。</summary>
+        internal string AfterAction(Game game, string action)
+        {
+            // 换牌也消耗执行预算，即使录制器将它另存为 mulligan。
+            _actions++;
+            _repeats = action == _lastAction ? _repeats + 1 : 1;
+            _lastAction = action;
+            if (_repeats >= MaxRepeats && game.State != State.COMPLETE)
+                return $"turn {game.Turn}: the same action {_repeats} times in a row: {action}" + AttackState(game, action);
+            return null;
+        }
     }
 
     /// <summary>空转的是一次攻击时，把攻击方、被打方的现场写出来（0 血不死的「僵尸」是这类空转最常见的原因，
