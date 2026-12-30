@@ -147,9 +147,15 @@ public static class Runner
 
     /// <summary>把一局已经开好的对局打完（proof 里先摆好场面再交给它）。</summary>
     public static GameResult Play(Game game, IPolicy policy1, IPolicy policy2, Action<Game, PlayerTask, int> afterStep = null, bool check = false,
+        Action<Game, PlayerTask, int, string> traced = null, int maxActions = MaxActions) =>
+        PlayCore(game, policy1, policy2, check, null, afterStep, traced, maxActions);
+
+    /// <summary>模拟与录制在同一循环中检查动作，录制结果只统计写入的非换牌步骤。</summary>
+    internal static GameResult PlayCore(Game game, IPolicy policy1, IPolicy policy2, bool check,
+        RecordedGame.Recorder recorder, Action<Game, PlayerTask, int> afterStep = null,
         Action<Game, PlayerTask, int, string> traced = null, int maxActions = MaxActions)
     {
-        int step = 0;
+        int step = 0, attempted = 0;
         string stalled = null, doing = null;
         var limits = new PlayLimits(maxActions);
         var blanks = new SortedSet<string>(StringComparer.Ordinal);
@@ -161,6 +167,8 @@ public static class Runner
                 stalled = limits.BeforeAction(game);
                 if (stalled != null) break;
 
+                attempted = step + 1;
+                doing = null;
                 var legal = Legal(game);
                 if (legal.Count == 0) { stalled = $"no legal action at step {step}, turn {game.Turn}"; break; }
                 Controller actor = legal[0].Controller;
@@ -170,24 +178,29 @@ public static class Runner
                 string done = Describe(actor.PlayerId, task, game);     // 做完之后实体的位置就不可靠了，动作要在做之前记
                 doing = done;
                 string blank = BlankId(task);
-                if (!Act(game, task)) { stalled = $"the engine rejected the chosen action at step {step}: {done}; waiting: {Waiting(game)}"; break; }
+                bool accepted = recorder?.TryRecord(task, legal) ?? Act(game, task);
+                if (!accepted)
+                {
+                    stalled = $"the engine rejected the chosen action at step {step}: {done}; waiting: {Waiting(game)}";
+                    break;
+                }
                 step++;
                 // 白板照常结算（数值进场、文字不发生），这里只记一笔，run 汇总点名（和 ReplayPlayer.ExecuteStep 同一条判定）。
                 if (blank != null) { blanks.Add(blank); blankPlays++; }
                 stalled = limits.AfterAction(game, done);
-                if (stalled != null) break;
                 if (check)
                 {
                     var problems = Invariants.Check(game);
                     if (problems.Count != 0) throw new InvalidOperationException($"after step {step}: {string.Join("; ", problems)}");
                 }
+                if (stalled != null) break;
                 afterStep?.Invoke(game, task, step);
                 traced?.Invoke(game, task, step, done);
             }
         }
         catch (Exception error)
         {
-            // 抛异常也要说出在做哪一步（和停摆一样）：只报异常名的时候，还得二分牌表才知道是哪张牌（2026-12-13 两个冒烟局）。
+            // 策略尚未给出动作时不能误报上一步。
             // 引擎里最靠上的几帧一并给出，文件和行号来自构建出来的符号。
             var frames = (error.StackTrace ?? "").Split('\n')
                 .Select(line => line.Trim()).Where(line => line.Contains(".cs:")).Take(6).ToList();
@@ -196,16 +209,16 @@ public static class Runner
             catch { waiting = "（崩得太深，挂起状态读不出来）"; }
             return new GameResult {
                 Crashed = true,
-                Turns = game.Turn, Actions = step,
+                Turns = game.Turn, Actions = recorder?.Record.Steps.Count ?? step,
                 BlankCards = blanks, BlankPlays = blankPlays,
-                Error = $"{error.GetType().Name}: {error.Message} (turn {game.Turn}, action {step + 1}: {doing ?? "before the first action"})"
+                Error = $"{error.GetType().Name}: {error.Message} (turn {game.Turn}, action {attempted}: {doing ?? "before choosing"})"
                     + "\n    " + waiting
                     + (frames.Count == 0 ? "" : "\n    " + string.Join("\n    ", frames))
             };
         }
         bool finished = game.State == State.COMPLETE;
         return new GameResult {
-            Finished = finished, Turns = game.Turn, Actions = step,
+            Finished = finished, Turns = game.Turn, Actions = recorder?.Record.Steps.Count ?? step,
             BlankCards = blanks, BlankPlays = blankPlays,
             Winner = game.Player1.PlayState == PlayState.WON ? 1 : game.Player2.PlayState == PlayState.WON ? 2 : 0,
             Tied = finished && game.Player1.PlayState == PlayState.TIED,

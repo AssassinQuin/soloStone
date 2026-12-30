@@ -18,37 +18,39 @@ public static class RecordedGame
     public const string FrackingCardId = "WW_092";  // 压裂：看牌库底三张，选一张抽上来，其余销毁
     public const string CatalogCardId = "TLC_451";  // 诅咒阁楼：从牌库里发现一张，选中的从牌库中间抽走
 
+    /// <summary>录制固定牌序对局，换牌单独保存，拒绝和异常由模拟循环统一报告。</summary>
     public static GameResult Play(GameSpec spec, IPolicy policy1, IPolicy policy2, out ReplayRecord record, bool check = false)
     {
         if (spec.Shuffled)
             throw new ArgumentException("a recorded game must not shuffle its decks", nameof(spec));
-        var recorder = new Recorder(Runner.NewGame(spec), spec, check);
+        var game = Runner.NewGame(spec);
+        var recorder = new Recorder(game, spec);
         record = recorder.Record;
-        GameResult result = recorder.Run(policy1, policy2);
+        GameResult result = Runner.PlayCore(game, policy1, policy2, check, recorder);
+        recorder.Finish(result);
         return result;
     }
 
     /// <summary>在一局摆好的对局上照 <see cref="Play"/> 的写法记一步（做出这个动作并记下它），返回这一步。proof 用它钉记录器的单条规则。</summary>
     public static StepInfo RecordStep(Game game, PlayerTask task)
     {
-        var recorder = new Recorder(game, null, false);
-        recorder.RecordStep(task, Runner.Legal(game));
+        var recorder = new Recorder(game, null);
+        if (!recorder.RecordStep(task, Runner.Legal(game)))
+            throw new InvalidOperationException($"the engine rejected the chosen action: {task.PlayerTaskType}");
         return recorder.Record.Steps[0];
     }
 
     /// <summary>一个正在写的对局：一局的一切中间状态都挂在这上面。</summary>
-    private sealed class Recorder
+    internal sealed class Recorder
     {
         private readonly Game _game;
         private readonly GameSpec _spec;
-        private readonly bool _check;
         internal readonly ReplayRecord Record;
 
-        internal Recorder(Game game, GameSpec spec, bool check)
+        internal Recorder(Game game, GameSpec spec)
         {
             _game = game;
             _spec = spec;
-            _check = check;
             Record = new ReplayRecord {
                 FormatField = ReplayRecord.Format,
                 Source = new SourceInfo { Session = "solostone", Game = spec == null ? 0 : (int)spec.Seed, Start = "1" },
@@ -75,71 +77,16 @@ public static class RecordedGame
             };
         }
 
-        internal GameResult Run(IPolicy policy1, IPolicy policy2)
+        internal bool TryRecord(PlayerTask task, IReadOnlyList<PlayerTask> legal) =>
+            task is ChooseTask keep && task.Controller.Choice?.ChoiceType == ChoiceType.MULLIGAN
+                ? AnswerMulligan(keep) : RecordStep(task, legal);
+
+        internal void Finish(GameResult result)
         {
-            int step = 0;
-            string stalled = null;
-            var limits = new Runner.PlayLimits(Runner.MaxActions);
-            var blanks = new SortedSet<string>(StringComparer.Ordinal);
-            int blankPlays = 0;
-            try
-            {
-                while (_game.State != State.COMPLETE)
-                {
-                    stalled = limits.BeforeAction(_game);
-                    if (stalled != null) break;
-
-                    var legal = Runner.Legal(_game);
-                    if (legal.Count == 0) { stalled = $"no legal action at step {step}, turn {_game.Turn}"; break; }
-                    Controller actor = legal[0].Controller;
-                    PlayerTask task = (actor == _game.Player1 ? policy1 : policy2).Choose(_game, actor, legal);
-                    if (task == null || !legal.Contains(task)) { stalled = $"the policy named an action that is not legal at step {step}"; break; }
-
-                    string action = Runner.Describe(actor.PlayerId, task, _game);
-                    if (task is ChooseTask keep && actor.Choice?.ChoiceType == ChoiceType.MULLIGAN)
-                    {
-                        AnswerMulligan(keep);
-                    }
-                    else
-                    {
-                        if (_check)
-                        {
-                            var problems = Invariants.Check(_game);
-                            if (problems.Count != 0) throw new InvalidOperationException($"before step {step + 1}: {string.Join("; ", problems)}");
-                        }
-                        step++;
-                        // 白板记一笔，run 汇总点名（和 Runner.Play 同一条判定）。
-                        string blank = Runner.BlankId(task);
-                        RecordStep(task, legal);
-                        if (blank != null) { blanks.Add(blank); blankPlays++; }
-                    }
-                    stalled = limits.AfterAction(_game, action);
-                    if (stalled != null) break;
-                }
-            }
-            catch (Exception error)
-            {
-                Finish(stalled);
-                return new GameResult { Crashed = true, Turns = _game.Turn, Actions = step, BlankCards = blanks, BlankPlays = blankPlays,
-                    Error = $"{error.GetType().Name}: {error.Message}" };
-            }
-            Finish(stalled);
-            bool finished = _game.State == State.COMPLETE;
-            return new GameResult {
-                Finished = finished, Turns = _game.Turn, Actions = step,
-                BlankCards = blanks, BlankPlays = blankPlays,
-                Winner = _game.Player1.PlayState == PlayState.WON ? 1 : _game.Player2.PlayState == PlayState.WON ? 2 : 0,
-                Tied = finished && _game.Player1.PlayState == PlayState.TIED,
-                Hero1Health = _game.Player1.Hero.Health, Hero2Health = _game.Player2.Hero.Health,
-                Error = stalled
-            };
-        }
-
-        private void Finish(string stalled)
-        {
-            Record.Final = ReplayCapture.CaptureState(_game);
-            int winner = _game.Player1.PlayState == PlayState.WON ? 1 : _game.Player2.PlayState == PlayState.WON ? 2 : 0;
-            Record.Result = new ResultInfo { Winner = stalled == null ? winner : 0 };
+            Record.Result = new ResultInfo { Winner = result.Winner };
+            // 崩溃后状态可能无法读取，不能用二次异常遮住最初的故障。
+            try { Record.Final = ReplayCapture.CaptureState(_game); }
+            catch when (result.Crashed) { Record.Final = null; }
         }
 
         private int NumberOf(Controller player) => player == _game.Player1 ? 1 : 2;
@@ -150,12 +97,12 @@ public static class RecordedGame
         // 引擎自己跑 MainBegin，先手回合开始抽的那张也落在这个 Act 里——换上来的牌占的是被换走那几张
         // 的位置，回合开始抽的那张排在手牌最右，所以在先手的 entered 里认得出：回答方是先手时
         // entered 的最后一张是回合抽牌，先手不是回答方时 entered 整个就是回合抽牌。
-        private void AnswerMulligan(ChooseTask keepTask)
+        private bool AnswerMulligan(ChooseTask keepTask)
         {
             int answeredNum = NumberOf(keepTask.Controller);
             var handsBefore = HandEntities();
             bool accepted = Runner.Act(_game, keepTask);
-            if (!accepted) throw new InvalidOperationException("the engine rejected a mulligan answer");
+            if (!accepted) return false;
 
             Record.MulliganOf(answeredNum).Keep = keepTask.Choices
                 .Select(id => _game.IdEntityDic[id].Card.Id)
@@ -183,11 +130,12 @@ public static class RecordedGame
                     foreach (var card in entered) target.Add(new DrawEntry(player, card.Card.Id));
                 }
             }
+            return true;
         }
 
         // 一个决定 = 记录里的一个步骤。state/legal 记执行之前，draws 和 deck_bottom 靠执行前后
         // 的手牌、牌库差算出来。
-        internal void RecordStep(PlayerTask task, IReadOnlyList<PlayerTask> legal)
+        internal bool RecordStep(PlayerTask task, IReadOnlyList<PlayerTask> legal)
         {
             var handsBefore = HandEntities();
             var decksBefore = DeckEntities();
@@ -251,12 +199,7 @@ public static class RecordedGame
             };
 
             bool accepted = Runner.Act(_game, task);
-            if (!accepted) throw new InvalidOperationException($"the engine rejected the chosen action: {task.PlayerTaskType}");
-            if (_check)
-            {
-                var problems = Invariants.Check(_game);
-                if (problems.Count != 0) throw new InvalidOperationException($"after step {Record.Steps.Count + 1}: {string.Join("; ", problems)}");
-            }
+            if (!accepted) return false;
 
             if (frackingOffers != null && PendingChoiceSourceId() == FrackingCardId)
                 step.DeckBottom = new Dictionary<string, List<string>> { [step.Actor.ToString()] = frackingOffers };
@@ -343,6 +286,7 @@ public static class RecordedGame
                 // 加回来，摆段反而会抢在动作之前把牌库里根本还没有的位次摆出来（2026-12-16，seed 101 越界）。
             }
             Record.Steps.Add(step);
+            return true;
         }
 
         // 现在挂着的 GENERAL 选择的来源卡牌 ID；没有挂着的选择时是 null。
