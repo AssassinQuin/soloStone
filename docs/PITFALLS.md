@@ -1456,7 +1456,12 @@ result). The store is local only.
 - **numbers.py --gauge 不要与容器长任务并发**：gauge 的两步走容器（proofs、gauge），而常驻容器持有
   container 锁——gauge 会在锁上无限排队，后台任务看着像「一直在跑」其实零进展（2026-12-25 实测挂 24 分钟）。
   *Rule:* gauge 只在容器空闲时跑，或改走 `resident.sh exec` 通道；发任务前想一下容器占用。
-  *Check:* 后台任务 >5 分钟无新输出且含 gauge/container 调用 = 先查锁。## Workflow scripts on this host
+  *Check:* 后台任务 >5 分钟无新输出且含 gauge/container 调用 = 先查锁。
+
+- **词表链的 fixture-cycle.sh 直调 container.sh，resident 在跑时静默死等锁**（2026-12-31）：后台任务
+  卡住零输出，单发一条 `container.sh` 探路才知道在排锁。resident 持锁期间，`--dump-vocab`/fixture 重建/
+  proofs 这类词表链步骤要分步走 `rc.sh`（自动落 lane 或 resident exec），不要跑整条 fixture-cycle.sh。
+  *Rule:* resident 在跑（`resident.sh status`）→ 走 rc.sh；只有容器空闲才跑 fixture-cycle.sh。## Workflow scripts on this host
 
 - **宿主 Git Bash 里起 Windows python，print 会向管道输出 CRLF**：`mapfile -t ARR < <(python -c/生成器)` 在
   宿主跑时（Windows python），print 的 `\r\n` 过管道后 mapfile 剥 `\n` 留 `\r`——每行末尾（最后一个字段）
