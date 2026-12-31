@@ -37,6 +37,14 @@ namespace SabberStoneCore.Actions
 			{
 				if (EitherSideRules.Supports(source.Card) && !EitherSideRules.Valid(c, source, target, zonePosition, chooseOne)) return false;
 				if (!ImbueRules.CanPlay(c, source.Card)) return false;
+                // 旧选项可能跳过预检。付款前锁定宿主，不能把第八个实体插进战场。
+                Minion magneticHost = null;
+                if (source is Minion && !EitherSideRules.Supports(source.Card))
+                {
+                    if (source.Controller == c && source.Zone == c.HandZone && target == null)
+                        magneticHost = MagneticRules.Host(source, zonePosition);
+                    if (c.BoardZone.IsFull && magneticHost == null) return false;
+                }
                 // Options may be retained with skipPrePhase; revalidate the shared area before payment.
                 if (source is Spell zoneSpell && !c.SecretZone.CanPlay(zoneSpell)) return false;
                 if (PrepareRules.BlocksPlay(source)) return false;
@@ -159,7 +167,7 @@ namespace SabberStoneCore.Actions
 							Generic.LeaveTheGame(c, minion);
 							break;
 						}
-						PlayMinionCore(c, game, minion, target, zonePosition, chooseOne, playedFromHand, handPosition);
+						PlayMinionCore(c, game, minion, target, zonePosition, chooseOne, playedFromHand, handPosition, magneticHost);
 						break;
 					case Weapon weapon:
 						PlayWeapon.Invoke(c, game, weapon, target as ICharacter, chooseOne);
@@ -230,7 +238,7 @@ namespace SabberStoneCore.Actions
 			=> delegate (Controller c, IPlayable source, IPlayable target, int zonePosition, int chooseOne)
 			{
 				// can't play because we got already board full
-				if ((source is Minion || source is BoardObject) && (EitherSideRules.Supports(source.Card) ? EitherSideRules.Destination(c, chooseOne).BoardZone.IsFull : c.BoardZone.IsFull))
+				if ((source is Minion || source is BoardObject) && (EitherSideRules.Supports(source.Card) ? EitherSideRules.Destination(c, chooseOne).BoardZone.IsFull : c.BoardZone.IsFull && MagneticRules.Host(source, zonePosition) == null))
 				{
 					c.Game.Log(LogLevel.WARNING, BlockType.ACTION, "PrePlayPhase", !c.Game.Logging? "":$"Board has already {c.BoardZone.MaxSize} minions.");
 					return false;
@@ -416,7 +424,7 @@ namespace SabberStoneCore.Actions
                 PlayMinionCore(c, game, minion, target, zonePosition, chooseOne, false);
 
         private static bool PlayMinionCore(Controller c, Game game, Minion minion, IPlayable target,
-            int zonePosition, int chooseOne, bool playedFromHand, int handPosition = -1)
+            int zonePosition, int chooseOne, bool playedFromHand, int handPosition = -1, Minion magneticHost = null)
             {
 				using var resolution = game.Resolution.Sequence(ResolutionKind.PlayMinion, game, minion);
 				Trigger.ValidateTriggers(game, minion, SequenceType.PlayMinion);
@@ -426,7 +434,8 @@ namespace SabberStoneCore.Actions
 						 $"{(zonePosition > -1 ? "position " + zonePosition : "")}.");
 
 				c.NumMinionsPlayedThisTurn++;
-				if (EitherSideRules.Supports(minion.Card)) EitherSideRules.Place(c, minion, zonePosition, chooseOne);
+				if (magneticHost != null) c.SetasideZone.Add(minion);
+                else if (EitherSideRules.Supports(minion.Card)) EitherSideRules.Place(c, minion, zonePosition, chooseOne);
                 else c.BoardZone.Add(minion, zonePosition, applyEntrySetters: true);
 				ColossalRules.OnBodyEntered(minion);
 				// 微型化、巨型化：从手里打出时、别的打出效果之前，往手里加它的 Mini、Gigantic 版（Actions/OnPlayRules）。
@@ -448,6 +457,15 @@ namespace SabberStoneCore.Actions
 					game.TriggerManager.OnPlayMinionTrigger(minion);
 					OnPlayTrigger.Invoke(game, minion);
 				}
+
+                if (magneticHost != null)
+                {
+                    // 合并算打出，不产生独立召唤。打出触发已移除宿主时不改绑其他机械。
+                    if (magneticHost.Zone == c.BoardZone && !magneticHost.IsDead)
+                        MagneticRules.Merge(minion, magneticHost);
+                    FinishMinionPlay(c, game, minion, merged: true);
+                    return true;
+                }
 
 				// - Summon Resolution Step (Work in Process)
 				using (game.Resolution.Enter(ResolutionKind.SummonOn))
@@ -538,7 +556,7 @@ namespace SabberStoneCore.Actions
                 return true;
             }
 
-        internal static void FinishMinionPlay(Controller c, Game game, Minion minion)
+        internal static void FinishMinionPlay(Controller c, Game game, Minion minion, bool merged = false)
         {
                 // Primary power is over (a suspended registered effect parks it for its own resume).
                 OutcastRules.EndPrimary(minion);
@@ -563,7 +581,7 @@ namespace SabberStoneCore.Actions
 				{
 					game.TaskQueue.StartEvent();
 					game.TriggerManager.OnAfterPlayCardTrigger(minion);
-					AfterSummonTrigger.Invoke(game, minion, null);
+					if (!merged) AfterSummonTrigger.Invoke(game, minion, null);
 					game.ProcessTasks();
 					game.TaskQueue.EndEvent();
 				}

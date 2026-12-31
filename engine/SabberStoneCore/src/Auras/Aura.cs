@@ -639,6 +639,19 @@ namespace SabberStoneCore.Auras
             else ((Effect)effect).ApplyTo(controller.ControllerAuraEffects, _ownerId);
         }
 
+        /// <summary>计算磁力部件在场上应获得的加减攻血，不让部件占位或订阅光环。</summary>
+        internal void AddMagneticStats(Minion part, ref int attack, ref int health)
+        {
+            if (!On || AppliedEntityIdCollection.Contains(part.Id) || Condition != null && !Condition.Eval(part)) return;
+            foreach (var effect in Effects)
+            {
+                if (effect.Operator is not (EffectOperator.ADD or EffectOperator.SUB)) continue;
+                int change = effect.Operator == EffectOperator.ADD ? effect.Value : -effect.Value;
+                if (effect.Tag == GameTag.ATK) attack += change;
+                if (effect.Tag == GameTag.HEALTH) health += change;
+            }
+        }
+
         internal void ApplyCostToProbe(Playable probe)
         {
             if (!On || Condition != null && !Condition.Eval(probe)) return;

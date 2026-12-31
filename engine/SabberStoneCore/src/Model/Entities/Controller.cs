@@ -612,8 +612,13 @@ if (abilityTargets.Length == 0) continue;
 				{
 					//	REQ_MINION_CAP
 					case CardType.LOCATION when BoardZone.IsFull:
-					case CardType.MINION when BoardZone.IsFull:
 						return;
+                    case CardType.MINION when BoardZone.IsFull:
+                        if (!playable.Card.Modular || !playable.IsPlayableByCardReq) return;
+                        for (int position = 0; position < zonePosRange; position++)
+                            if (Actions.MagneticRules.Host(playable, position) != null)
+                                allOptions.Add(PlayCardTask.Any(this, playable, null, position, subOption, skipPrePhase));
+                        return;
 					case CardType.SPELL when (chooseOnePlayable ?? playable) is Spell spell && !SecretZone.CanPlay(spell):
 						return;
 				}

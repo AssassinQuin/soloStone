@@ -386,7 +386,8 @@ namespace SabberStoneCore.Model.Entities
 			get
 			{
 				// check if we got a slot on board for minions
-				if (Controller.BoardZone.IsFull && (!Actions.EitherSideRules.Supports(Card) || Controller.Opponent.BoardZone.IsFull))
+				if (Controller.BoardZone.IsFull && (!Actions.EitherSideRules.Supports(Card) || Controller.Opponent.BoardZone.IsFull)
+                    && !Actions.MagneticRules.HasHost(this))
 				{
 					Game.Log(LogLevel.VERBOSE, BlockType.PLAY, "Playable",
 						!Game.Logging? "":$"{this} isn't playable, because not enough place on board.");

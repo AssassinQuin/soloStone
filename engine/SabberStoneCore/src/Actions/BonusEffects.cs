@@ -49,7 +49,8 @@ namespace SabberStoneCore.Actions
             return given;
         }
 
-        private static void Give(Minion target, IPlayable source, GameTag keyword)
+        /// <summary>应用指定的额外效果并保留对应附魔。</summary>
+        internal static void Give(Minion target, IPlayable source, GameTag keyword)
         {
             target[State] = 1;
             if (!ActorsByKeyword.TryGetValue(keyword, out Card actor))
