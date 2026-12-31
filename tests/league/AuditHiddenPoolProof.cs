@@ -13,7 +13,8 @@ internal static class AuditHiddenPoolProof
     internal static void Run()
     {
         MechanicProof.Check(CommandLine.Parse(new[] { "--strict-pool" }).StrictPool
-            && !CommandLine.Parse(Array.Empty<string>()).StrictPool, "public pooling is opt-in");
+            && CommandLine.Parse(Array.Empty<string>()).StrictPool
+            && !CommandLine.Parse(new[] { "--allow-private-pool" }).StrictPool, "public pooling is the default, with explicit legacy opt-out");
         string meta = DeckList.FindFile("data/league/wild-meta-2026-12.json");
         Game Make(string id, int count = 8)
         {
