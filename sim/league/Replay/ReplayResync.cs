@@ -168,7 +168,7 @@ internal static class ReplayResync
                 player.HandZone[i].Cost = cost;
     }
 
-    /// <summary>校正可见战场，保留两边唯一且相对顺序一致的泰坦及其已用技能。</summary>
+    /// <summary>校正可见战场，保留可辨认的泰坦技能进度和跨回合突袭随从的入场状态。</summary>
     internal static void ResyncBoard(Controller player, int playerNumber, List<MinionState> want, ReplayReport report,
         ReplayRecord record, int afterStep)
     {
@@ -184,7 +184,8 @@ internal static class ReplayResync
             var pairs = new List<(int Id, int Slot)>();
             foreach (var entity in have)
             {
-                if (entity is not Minion { HasUsedTitanAbility: true }) continue;
+                if (entity is not Minion minion) continue;
+                if (!minion.HasUsedTitanAbility && !SurvivingRush(minion, record, afterStep, playerNumber)) continue;
                 bool Matches(MinionState slot) => slot.Card == entity.Card.Id && slot.Kind == "MINION";
                 if (have.Count(other => other.Card.Id == entity.Card.Id) != 1 || want.Count(Matches) != 1) continue;
                 pairs.Add((entity.Id, want.FindIndex(Matches)));
@@ -230,6 +231,25 @@ internal static class ReplayResync
                         $"p{playerNumber}'s board[{i + 1}] ({want[i].Card}) was planted by the resync and the record shows it"
                         + " attacking this turn, so it was planted awake (the record's exhausted row is not trustworthy there)");
                 }
+    }
+
+    // 重建战场会把旧突袭随从当成刚入场。只保留上一回合末至今始终唯一、未失去攻击资格的实体。
+    private static bool SurvivingRush(Minion minion, ReplayRecord record, int afterStep, int player)
+    {
+        if (record?.Steps == null || afterStep < 0 || afterStep + 1 >= record.Steps.Count
+            || !minion.IsRush || minion.AttackableByRush || minion.HasCharge || minion.IsSilenced
+            || minion.Untouchable || minion.Controller != minion.Game.CurrentPlayer) return false;
+        int turn = minion.Game.Turn;
+        if (record.Steps[afterStep + 1].Turn != turn) return false;
+        for (int i = afterStep + 1; i >= 0; i--)
+        {
+            var step = record.Steps[i];
+            var board = step.State?.Player(player)?.Board;
+            if (board == null || board.Count(m => m.Card == minion.Card.Id) != 1
+                || !board.Any(m => m.Card == minion.Card.Id && m.Kind == "MINION" && !m.Silenced)) return false;
+            if (step.Turn != turn) return step.Turn == turn - 1;
+        }
+        return false;
     }
 
     // 补插进来的随从醒不醒的硬凭据（F2）：记录在 afterStep 之后、还是同一个回合的步里，p{player} 棋盘第 pos 格

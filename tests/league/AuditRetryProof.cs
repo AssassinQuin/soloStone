@@ -31,6 +31,7 @@ internal static class AuditRetryProof
         CheckCostEvidence();
         CheckBoardRepair();
         CheckHiddenCharge();
+        CheckSurvivingRush();
         CheckOverloadBalance();
         CheckMagneticPosition();
         CheckDuplicatePlacement();
@@ -136,6 +137,31 @@ internal static class AuditRetryProof
         ReplayResync.RestoreSpentMana(player, state.P1);
         MechanicProof.Check(player.UsedMana == 0 && player.RemainingMana == 2 && player.OverloadLocked == 4,
             "an impossible balance cannot unlock overload");
+    }
+
+    private static void CheckSurvivingRush()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.Summon(player, "REV_015");
+        var old = player.BoardZone[0];
+        old.BoardEntryTurn = game.Turn - 1;
+        old.AttackableByRush = false;
+        game.RushMinions.Remove(old.Id);
+        var now = ReplayCapture.CaptureState(game);
+        var previous = ReplayCapture.CaptureState(game);
+        previous.Turn--;
+        var record = new ReplayRecord { LocalPlayer = 1, Steps = new() {
+            new() { Turn = previous.Turn, State = previous }, new() { Turn = now.Turn, State = now } } };
+        now.P1.Board.Insert(0, new() { Card = Ogre, Kind = "MINION", Attack = 6, Health = 7 });
+        ReplayResync.ResyncBoard(player, 1, now.P1.Board, null, record, 0);
+        MechanicProof.Check(player.BoardZone[1] == old && !old.AttackableByRush,
+            "a unique Rush survivor does not re-enter play during board repair");
+        previous.P1.Board.Clear();
+        now.P1.Board.RemoveAt(0);
+        ReplayResync.ResyncBoard(player, 1, now.P1.Board, null, record, 0);
+        MechanicProof.Check(player.BoardZone[0] != old && player.BoardZone[0].AttackableByRush,
+            "without earlier evidence a newly planted Rush minion cannot attack heroes");
     }
 
     private static void CheckHiddenCharge()
