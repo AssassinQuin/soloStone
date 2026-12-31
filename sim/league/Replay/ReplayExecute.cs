@@ -78,7 +78,8 @@ internal static class ReplayExecute
                 && src?.Zone == "PLAY" && src.Kind == "MINION")
             {
                 var candidates = legal.OfType<TitanTask>()
-                    .Where(t => t.Controller == Player(game, step.Actor) && t.Source == guessed.Source).ToList();
+                    .Where(t => t.Controller == Player(game, step.Actor) && t.Source == guessed.Source
+                        && (step.Target == null || t.ActionTarget == guessed.ActionTarget)).ToList();
                 bool pickIsAbility = step.PickedCard != null
                     && candidates.Any(t => ReplayCapture.SameCard(t.Ability.Id, step.PickedCard));
                 if (candidates.Count > 1 && !pickIsAbility)
@@ -90,6 +91,14 @@ internal static class ReplayExecute
                         NoteOnce(report, $"titan ability {verified.Ability.Id}@{s}", $"step {number}: p{step.Actor}'s titan"
                             + $" {guessed.Source?.Card?.Id} uses {verified.Ability.Id} — the record does not name the"
                             + " ability, it was verified against the record's next state");
+                    }
+                    else if (ShowsHeroesSummon(record, s)
+                        && candidates.FirstOrDefault(t => t.Ability.Id == "TTN_429t3" && t.ActionTarget == null) is TitanTask summon)
+                    {
+                        // 只确定技能。召唤结果仍由正常重演和随机重试验证，不能把复制技能当成随机召唤消耗掉。
+                        task = summon;
+                        report?.RetriedSteps.Add(number);
+                        report?.Retries.Add($"step {number}: inferred {summon.Ability.Id} from a new six-cost Taunt minion");
                     }
                 }
             }
@@ -394,6 +403,31 @@ internal static class ReplayExecute
     // 两份状态的字节级相等（记录对记录、快照对快照）：模型就是记录文件用的那一份，序列化是稳定的。
     private static string JsonStateOf(StateInfo state) => state == null ? null : JsonSerializer.Serialize(state, ReplayJson.Options);
 
+    /// <summary>无目标的匿名泰坦技能仅在原战场未变、末尾新增另一张六费嘲讽随从时推断随机召唤。</summary>
+    internal static bool ShowsHeroesSummon(ReplayRecord record, int s)
+    {
+        var step = record.Steps[s];
+        if (IsEngineRecord(record) || step.Target != null || step.Branch != null || step.Source?.Card != "TTN_429") return false;
+        var next = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+        var before = step.State?.Player(step.Actor)?.Board;
+        var after = next?.Player(step.Actor)?.Board;
+        if (next?.Turn != step.Turn || before == null || after == null || after.Count != before.Count + 1) return false;
+        var added = after[^1];
+        if (added is not { Kind: "MINION", Taunt: true, Card: not null } || ReplayCapture.CardOf(added.Card)?.Cost != 6)
+            return false;
+        foreach (int p in new[] { 1, 2 })
+        {
+            var old = step.State.Player(p)?.Board;
+            var current = next.Player(p)?.Board;
+            if (old == null || current == null || old.Any(m => m.Card == added.Card)
+                || old.Count != current.Count - (p == step.Actor ? 1 : 0)) return false;
+            for (int i = 0; i < old.Count; i++)
+                if (old[i].Card != current[i].Card || old[i].Attack != current[i].Attack || old[i].Health != current[i].Health)
+                    return false;
+        }
+        return true;
+    }
+
     // 泰坦的技能没有记录（旧格式记录不带 branch，技能激活后的第一目标也常没揭晓）：每个候选在克隆上从
     // 这一步之前走一遍，能走到记录下一段状态的算它。候选激活之后挂着的续接选择（选一个随从复制、
     // 点名一个敌方随从移走那类）不再盲答第一项：记录点名的发现结果优先，其余照记录下一状态的棋盘差
@@ -416,7 +450,8 @@ internal static class ReplayExecute
                 // 候选任务绑着原局的实体：克隆上按技能牌的卡牌 ID 对回同一份。
                 var cloneTasks = Runner.Legal(clone).OfType<TitanTask>()
                     .Where(t => t.Controller == Player(clone, actor) && t.Source != null && t.Source.Id == sourceId).ToList();
-                var pick = cloneTasks.FirstOrDefault(t => ReplayCapture.SameCard(t.Ability.Id, candidate.Ability.Id));
+                var pick = cloneTasks.FirstOrDefault(t => ReplayCapture.SameCard(t.Ability.Id, candidate.Ability.Id)
+                    && t.ActionTarget?.Id == candidate.ActionTarget?.Id);
                 if (pick == null || !Runner.Act(clone, pick)) continue;
                 AnswerFollowUps(clone, actor, record.Steps[s].PickedCard, removed, sources);
                 if (CompareState(clone, next, record.LocalPlayer, null, true).Count == 0) return candidate;

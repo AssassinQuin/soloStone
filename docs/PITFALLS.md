@@ -1894,6 +1894,8 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
 
 ## Replay records and the store
 
+- 同一泰坦技能可能有多个合法目标。在克隆局按技能号取第一项会重复试算同一个目标。用技能号和目标实体号一起匹配。带发现的技能还要区分技能号和发现结果，不能把随机召唤错记为已用复制技能。
+
 - 隐藏方的 EXHAUSTED 无法区分召唤失调和已攻击。校正同一随从时不要用它覆盖引擎已知的攻击次数，否则后续获得冲锋也无法攻击。旧突袭随从重建入场会重新受到攻击英雄的限制，保留实体前要核对跨回合连续性、唯一性和相对顺序。回归见 audit-retry。
 
 - 回放校正余额时，RemainingMana 已扣掉 OverloadLocked。把总水晶与余额的差全写入 RESOURCES_USED 会重复扣过载，影响后续动作。三处校正共用 ReplayResync.RestoreSpentMana，锁定量与余额冲突时保留差异。

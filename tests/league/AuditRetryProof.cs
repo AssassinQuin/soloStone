@@ -32,6 +32,7 @@ internal static class AuditRetryProof
         CheckBoardRepair();
         CheckHiddenCharge();
         CheckSurvivingRush();
+        CheckTitanSummon();
         CheckOverloadBalance();
         CheckMagneticPosition();
         CheckDuplicatePlacement();
@@ -137,6 +138,31 @@ internal static class AuditRetryProof
         ReplayResync.RestoreSpentMana(player, state.P1);
         MechanicProof.Check(player.UsedMana == 0 && player.RemainingMana == 2 && player.OverloadLocked == 4,
             "an impossible balance cannot unlock overload");
+    }
+
+    private static void CheckTitanSummon()
+    {
+        var game = MechanicProof.NewGame();
+        LeagueCardsProof.Summon(game.Player1, "TTN_429");
+        var step = new StepInfo { Actor = 1, Turn = game.Turn, State = ReplayCapture.CaptureState(game),
+            Source = new() { Card = "TTN_429", Kind = "MINION", Zone = "PLAY" } };
+        var record = new ReplayRecord { Steps = new() { step }, Final = ReplayCapture.CaptureState(game) };
+        var added = new MinionState { Card = "ULD_709", Kind = "MINION", Taunt = true };
+        record.Final.P1.Board.Add(added);
+        bool Evidence() => ReplayExecute.ShowsHeroesSummon(record, 0);
+        MechanicProof.Check(Evidence(), "the added six-cost Taunt is not a copy of either board");
+        added.Taunt = false;
+        MechanicProof.Check(!Evidence(), "six mana alone is insufficient");
+        added.Taunt = true;
+        step.Target = new() { Card = Raptor };
+        MechanicProof.Check(!Evidence(), "never override a named target");
+        step.Target = null;
+        record.Source = new SourceInfo { Session = "solostone" };
+        MechanicProof.Check(!Evidence(), "no inference for engine records");
+        record.Source = null;
+        step.State.P2.Board.Add(added);
+        record.Final.P2.Board.Add(added);
+        MechanicProof.Check(!Evidence(), "a potential copy source is ambiguous");
     }
 
     private static void CheckSurvivingRush()
