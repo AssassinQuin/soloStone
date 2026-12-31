@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using LeagueSim;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Decisions;
@@ -17,6 +18,7 @@ internal static class SphereOfSapienceProof
     internal static void Run()
     {
         MechanicProof.Registered(Id, NewFate);
+        ReplayTop();
         Numbers();
         Equipped();
         KeepsTheTopCard();
@@ -25,6 +27,20 @@ internal static class SphereOfSapienceProof
         NothingToLookAt();
         EachPlayerLooksAtOwnDeck();
         Smoke();
+    }
+
+    private static void ReplayTop()
+    {
+        var choice = new StepInfo { Kind = "choice", Turn = 5, Actor = 2, Pick = new() { Raptor },
+            Draws = new() { new DrawEntry(2, Raptor, DrawEntry.Deck) },
+            State = new StateInfo { P2 = new PlayerState { Weapon = new WeaponState { Card = Id } } } };
+        var record = new ReplayRecord { Steps = new() { new StepInfo { Kind = "end_turn", Actor = 1, Turn = 4 }, choice } };
+        MechanicProof.Check(ReplayExecute.SphereTop(record, 0, 2) == Raptor, "kept card is known before the turn starts");
+        choice.Pick[0] = NewFate;
+        MechanicProof.Check(ReplayExecute.SphereTop(record, 0, 2) == null, "a replacement draw never identifies the first card");
+        choice.Pick[0] = Raptor;
+        record.Source = new SourceInfo { Session = "solostone" };
+        MechanicProof.Check(ReplayExecute.SphereTop(record, 0, 2) == null, "engine decks retain their own order");
     }
 
     private static void Numbers()

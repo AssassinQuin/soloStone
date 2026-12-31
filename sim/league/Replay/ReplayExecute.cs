@@ -491,6 +491,20 @@ internal static class ReplayExecute
 
     // —— 牌库摆位：先底段后顶部 ——
 
+    /// <summary>感知宝珠在上一步结束回合时读取牌顶，只有选择与抽牌同时点名才可回填。</summary>
+    internal static string SphereTop(ReplayRecord record, int s, int player)
+    {
+        var step = record.Steps[s];
+        if (IsEngineRecord(record) || record.DeckOf(player) != null || step.Kind != "end_turn"
+            || step.Actor == player || s + 1 >= record.Steps.Count) return null;
+        var next = record.Steps[s + 1];
+        if (next.Kind != "choice" || next.Actor != player || next.Turn != step.Turn + 1
+            || next.State?.Player(player)?.Weapon?.Card != "SCH_259"
+            || next.PickedCard is null or "SCH_259t") return null;
+        return next.DrawsOf(player).Any(d => d.Tag == DrawEntry.Deck && d.Card == next.PickedCard)
+            ? next.PickedCard : null;
+    }
+
     private static string ScriptDecks(ReplayRecord record, int s, Game game, ReplayReport report)
     {
         var step = record.Steps[s];
@@ -547,6 +561,12 @@ internal static class ReplayExecute
                     && after.Player(player)?.Board?.Any(m => ReplayCapture.SameCard(m.Card, entry.Card)) == true)
                     continue;   // 牌库→战场的召唤：不摆，确定的执行自己会送
                 tops.Add(entry.Card);
+            }
+            if (tops.Count == 0 && Player(game, player).Hero.Weapon?.Card.Id == "SCH_259"
+                && SphereTop(record, s, player) is string top)
+            {
+                tops.Add(top);
+                notes.Add($"p{player} keeps {top} with Sphere of Sapience on the following draw");
             }
             if (tops.Count == 0) continue;
             string error = DeckScripting.ScriptTop(game, Player(game, player), tops, reserved, demands[player], notes);
