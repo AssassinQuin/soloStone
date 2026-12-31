@@ -8,18 +8,38 @@ from pathlib import Path
 
 
 def read_games(path, a, b, seed, games):
-    """逐行对照计划，缺局、重号、异常终局和先手错位均中止。"""
-    results = []
+    """按赛程逐行取各局胜方（胜 1/2、平局 0、缺证 None）；缺陷进问题清单，不中断已排赛程。"""
+    rows: list = [None] * games
+    problems: list = []
+    if not path.exists():
+        problems.append(f"{path}: no matrix output")
+        return rows, problems
     with path.open(encoding="utf-8-sig", newline="") as stream:
-        for i, row in enumerate(csv.DictReader(stream, delimiter="\t")):
-            if ((row["key1"], row["key2"], row["seed"], row["first"]) != (a, b, str(seed + i), str(i % 2 + 1))
-                    or row["finished"] != "1" or row["tied"] != "0" or row["winner"] not in ("1", "2")
-                    or row["error"] != "" or None in row):
-                raise ValueError(f"{path}: invalid game {i + 1}")
-            results.append(int(row["winner"]))
-    if len(results) != games:
-        raise ValueError(f"{path}: expected {games} games, got {len(results)}")
-    return results
+        for i, row in enumerate(csv.DictReader(stream, delimiter="\t"), 1):
+            slot = -1
+            try:
+                slot = int(row["seed"]) - seed
+                if (row["key1"], row["key2"]) != (a, b) or row["first"] != str(slot % 2 + 1):
+                    slot = -1
+                finished, error, tied, winner = row["finished"], row["error"], row["tied"], row["winner"]
+            except (KeyError, TypeError, ValueError):
+                slot = -1
+            if not 0 <= slot < games:
+                problems.append(f"{path}: row {i} is not on the plan")
+            elif rows[slot] is not None:
+                problems.append(f"{path}: row {i} repeats game {slot + 1}")
+            elif finished != "1" or error != "" or None in row:
+                problems.append(f"{path}: row {i} did not finish cleanly")
+            elif tied == "1" and winner == "0":
+                rows[slot] = 0
+            elif tied == "0" and winner in ("1", "2"):
+                rows[slot] = int(winner)
+            else:
+                problems.append(f"{path}: row {i} has no usable winner")
+    missing = [n + 1 for n, cell in enumerate(rows) if cell is None]
+    if missing:
+        problems.append(f"{path}: missing games {missing}")
+    return rows, problems
 
 
 def health(log, search):
@@ -67,7 +87,8 @@ class Records:
 
     def __call__(self, a, b, seed, seat):
         stem = self.stem(seed, seat)
-        return read_games(stem.with_suffix(".tsv"), a, b, seed, self.games), health(stem.with_suffix(".log"), self.sims)
+        rows, problems = read_games(stem.with_suffix(".tsv"), a, b, seed, self.games)
+        return rows, problems, health(stem.with_suffix(".log"), self.sims)
 
 
 @dataclass(frozen=True)

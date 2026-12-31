@@ -1,4 +1,4 @@
-"""竞技场用合成矩阵验证换座、完赛和晋级条件。"""
+"""竞技场用合成矩阵验证换座、完赛、平局计分和晋级条件。"""
 import argparse
 import sys
 from pathlib import Path
@@ -8,14 +8,42 @@ from league_case import LeagueCase
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 from league import arena, arena_rules as rules, matrix_runner as matrix
 
+# matrix 落盘的真实列序（sim/league/Program.cs），平局回归按它合成行。
+HEADER = ("key1", "key2", "deck1", "deck2", "archetype1", "archetype2", "seed", "first", "winner",
+          "tied", "finished", "turns", "actions", "health1", "health2", "error", "trace")
+SHADOW = "953d43b55ac7"
+
 
 class Arena(LeagueCase):
+    @staticmethod
+    def write_matrix(path, rows):
+        with path.open("w", encoding="utf-8") as stream:
+            print("\t".join(HEADER), file=stream)
+            for row in rows:
+                print("\t".join(str(cell) for cell in row), file=stream)
+
+    @staticmethod
+    def mirror(seed, first, winner, tied, health1=20, health2=15):
+        """暗牧镜像（953d43b55ac7）的一行；9734006 的平局形态是 winner=0、tied=1、生命 -1/-3。"""
+        return (SHADOW, SHADOW, 95355, 95355, "shadow", "shadow", seed, first, winner, tied,
+                1, 34, 210, health1, health2, "", f"{seed}-{first}.log")
+
+    @staticmethod
+    def assess_two(left, right):
+        def results(a, b, seed, seat):
+            return (left if seat == 1 else right), [], {}
+        return rules.assess(rules.Schedule(("d",), 2, 100), results)
+
     def test_paired_gate(self):
         self.assertAlmostEqual(rules.exact(5, 0), 0.0625)
-        self.assertFalse(rules.judge(5, 0, 300, 5)["eligible"])
-        self.assertFalse(rules.judge(100, 0, 100, 5)["eligible"])
-        self.assertFalse(rules.judge(100, 0, 300, 1)["eligible"])
-        self.assertTrue(rules.judge(60, 20, 300, 5)["eligible"])
+        self.assertFalse(rules.judge(5, 0, 300, 5, 0, 305)["eligible"])
+        self.assertFalse(rules.judge(100, 0, 100, 5, 0, 200)["eligible"])
+        self.assertFalse(rules.judge(100, 0, 300, 1, 0, 400)["eligible"])
+        self.assertTrue(rules.judge(60, 20, 300, 5, 0, 340)["eligible"])
+        tie = rules.judge(80, 0, 300, 5, 10, 385)  # 一胜一平也提供方向，平分只补胜率
+        self.assertEqual((tie["win_rate"], tie["sign_games"], tie["champion_points"]),
+                         (385 / 600, 80, 215.0))
+        self.assertTrue(tie["eligible"])
 
     def test_complete_swapped_matrix(self):
         root = self.tmp_path
@@ -52,6 +80,125 @@ class Arena(LeagueCase):
             with self.assertRaises(FileExistsError):
                 arena.run(parser.parse_args(args))
 
+    def test_tie_completes_the_schedule(self):
+        root = self.tmp_path
+        for name in ("a", "b", "sim"):
+            (root / name).write_text(name)
+        def simulate(cmd, **kwargs):
+            def arg(name):
+                return cmd[cmd.index("--" + name) + 1]
+            a, b = arg("matrix").split(",")
+            winner = 1 if arg("model") == str(root / "a") else 2
+            with Path(arg("out")).open("w") as stream:
+                print("\t".join(HEADER), file=stream)
+                for i in range(int(arg("games"))):
+                    cells = [a, b, "1", "2", "x", "y", int(arg("seed")) + i, 1 + i % 2]
+                    if i % 2:
+                        cells += [winner, 0, 1, 30, 150, 20, 15, "", ""]
+                    else:
+                        cells += [0, 1, 1, 30, 150, -1, -3, "", ""]  # 9734006 的平局形态
+                    print("\t".join(str(cell) for cell in cells), file=stream)
+            kwargs["stdout"].write("mcts: 12 searchable decisions, 0 fell back; "
+                                   "void simulations 0 (clone 0); internal faults 0 in 1 kinds\n")
+            kwargs["stdout"].write("blank plays 0 on 0 cards without behaviour\n")
+        with patch.object(matrix.subprocess, "run", side_effect=simulate) as run:
+            args = ["--candidate", str(root / "a"), "--champion", str(root / "b"), "--dll", str(root / "sim"),
+                    "--out", str(root / "run"), "--games", "2", "--seed", "9734006"]
+            parser = argparse.ArgumentParser()
+            arena.configure(parser)
+            result = arena.run(parser.parse_args(args))
+            self.assertEqual(run.call_count, 30)
+            self.assertEqual(arena.review(root / "run"), result)
+            self.assertEqual((result["pairs"], result["sweeps"], result["swept"], result["split"],
+                              result["ties"]), (30, 15, 0, 15, 30))
+            self.assertEqual((result["candidate_points"], result["champion_points"]), (45.0, 15.0))
+            self.assertEqual((result["rate_games"], result["sign_games"], result["win_rate"]), (60, 15, .75))
+            self.assertEqual((result["problems"], result["blocked"]), ([], ["insufficient evidence"]))
+            matchup = result["matchups"][0]
+            self.assertEqual((matchup["sweeps"], matchup["split"], matchup["incomplete"], matchup["ties"]),
+                             (1, 1, 0, 2))
+            self.assertEqual((matchup["candidate_points"], matchup["champion_points"]), (3.0, 1.0))
+
+    def test_completed_tie_scores_half_and_continues(self):
+        p = self.tmp_path / "9734006-candidate1.tsv"
+        self.write_matrix(p, [self.mirror(9734006, 1, 0, 1, -1, -3), self.mirror(9734007, 2, 1, 0)])
+        self.assertEqual(matrix.read_games(p, SHADOW, SHADOW, 9734006, 2), ([0, 1], []))
+
+    def test_record_defects_are_reported_not_fatal(self):
+        p = self.tmp_path / "matrix.tsv"
+        good = [self.mirror(10, 1, 1, 0), self.mirror(11, 2, 2, 0)]
+        self.write_matrix(p, good)
+        self.assertEqual(matrix.read_games(p, SHADOW, SHADOW, 10, 2), ([1, 2], []))
+
+        def broken(index, value, row=0):
+            cells = list(good[row])
+            cells[index] = value
+            return cells
+
+        for cells in (broken(10, 0),          # 未完
+                      broken(15, "boom"),     # error 列非空
+                      broken(7, 2),           # 错先手
+                      broken(1, "other"),     # 对阵键不符
+                      broken(9, 1)):          # winner 与 tied 矛盾
+            self.write_matrix(p, [cells, good[1]])
+            rows, problems = matrix.read_games(p, SHADOW, SHADOW, 10, 2)
+            self.assertEqual((rows, len(problems)), ([None, 2], 2))
+        self.write_matrix(p, good + [good[0]])  # 重号
+        rows, problems = matrix.read_games(p, SHADOW, SHADOW, 10, 2)
+        self.assertEqual((rows, len(problems)), ([1, 2], 1))
+        self.write_matrix(p, good[:1])  # 缺局
+        rows, problems = matrix.read_games(p, SHADOW, SHADOW, 10, 2)
+        self.assertEqual((rows, len(problems)), ([1, None], 1))
+
+    def test_pair_directions(self):
+        tie = self.assess_two([0, 0], [0, 0])  # 双平：等分，只进胜率
+        self.assertEqual((tie["sweeps"], tie["swept"], tie["split"], tie["sign_games"]), (0, 0, 2, 0))
+        self.assertEqual((tie["ties"], tie["candidate_points"], tie["champion_points"]), (4, 2.0, 2.0))
+        self.assertEqual((tie["rate_games"], tie["win_rate"], tie["p"]), (4, .5, 1.0))
+        self.assertEqual(tie["decks"]["d"], dict(candidate=.5, champion=.5, games=4))
+        win = self.assess_two([1, 1], [2, 0])  # 胜平：总分 1.5 记正
+        self.assertEqual((win["sweeps"], win["split"], win["ties"], win["sign_games"]), (2, 0, 1, 2))
+        self.assertEqual((win["candidate_points"], win["win_rate"], win["p"]), (3.5, .875, .5))
+        loss = self.assess_two([2, 2], [1, 0])  # 负平：总分 0.5 记负
+        self.assertEqual((loss["swept"], loss["split"], loss["candidate_points"], loss["win_rate"]),
+                         (2, 0, 0.5, .125))
+        swap = self.assess_two([0, 0], [2, 2])  # 座次互换的胜平，方向不变
+        self.assertEqual((swap["sweeps"], swap["ties"], swap["candidate_points"]), (2, 2, 3.0))
+
+    def test_missing_game_scores_complete_pairs_only(self):
+        result = self.assess_two([1, None], [2, 2])
+        self.assertEqual((result["pairs"], result["sweeps"], result["rate_games"], result["candidate_points"]),
+                         (1, 1, 2, 2.0))
+        self.assertEqual(result["matchups"][0]["incomplete"], 1)
+        self.assertIn("incomplete records", result["blocked"])
+        self.assertFalse(result["eligible"])
+        empty = self.assess_two([None, None], [2, 2])
+        self.assertEqual((empty["pairs"], empty["rate_games"], empty["win_rate"]), (0, 0, .5))
+        self.assertEqual(empty["blocked"], ["incomplete records", "insufficient evidence"])
+
+    def test_model_change_mid_run_still_aborts(self):
+        root = self.tmp_path
+        for name in ("a", "b", "sim"):
+            (root / name).write_text(name)
+        def simulate(cmd, **kwargs):
+            (root / "a").write_text("mutated")  # 运行中动模型：指纹闸保留，不予续跑
+            with Path(cmd[cmd.index("--out") + 1]).open("w") as stream:
+                print("\t".join(HEADER), file=stream)
+                for i in range(int(cmd[cmd.index("--games") + 1])):
+                    print("\t".join(str(c) for c in self.mirror(9734006 + i, 1 + i % 2, 1, 0)), file=stream)
+            kwargs["stdout"].write("mcts: 12 searchable decisions, 0 fell back; "
+                                   "void simulations 0 (clone 0); internal faults 0 in 1 kinds\n")
+            kwargs["stdout"].write("blank plays 0 on 0 cards without behaviour\n")
+        with patch.object(matrix.subprocess, "run", side_effect=simulate):
+            parser = argparse.ArgumentParser()
+            arena.configure(parser)
+            args = ["--candidate", str(root / "a"), "--champion", str(root / "b"), "--dll", str(root / "sim"),
+                    "--out", str(root / "run"), "--games", "2", "--seed", "9734006"]
+            with self.assertRaises(ValueError):
+                arena.run(parser.parse_args(args))
+            self.assertTrue((root / "run" / "plan.json").exists())
+            self.assertFalse((root / "run" / "result.json").exists())
+
     def test_indented_neural_summary(self):
         p = self.tmp_path / "neural.log"
         p.write_text("  neural policy: 184 decisions, 0 fell back to the first legal action\n"
@@ -64,19 +211,11 @@ class Arena(LeagueCase):
                      "search depth: 6 completed, 16 steps, max 5, turn+1 4, turn+2 3, turn+4 1\n"
                      "blank plays 0 on 0 cards without behaviour\n")
         stats = matrix.health(p, True)
-        result = rules.assess(rules.Schedule(("a",), 2, 1), lambda *_: ([1, 2], stats))
+        result = rules.assess(rules.Schedule(("a",), 2, 1), lambda *_: ([1, 2], [], stats))
         self.assertEqual(result["health"]["max_steps"], 5)
         self.assertEqual(result["health"]["completed"], 12)
         self.assertEqual(result["depth"]["turn2"], .5)
         self.assertEqual(result["refused_share"], 1 / 3)
         stats["refused_leaves"] = 6
-        refused = rules.assess(rules.Schedule(("a",), 2, 1), lambda *_: ([1, 2], stats))
+        refused = rules.assess(rules.Schedule(("a",), 2, 1), lambda *_: ([1, 2], [], stats))
         self.assertIn("all leaves refused", refused["blocked"])
-
-    def test_bad_rows_block_report(self):
-        p = self.tmp_path / "bad.tsv"
-        for row in ("a b 10 1 1 0 0 ", "a b 10 1 0 1 1 ", "a b 10 2 1 0 1 ", "a c 10 1 1 0 1 ",
-                    "a b 10 1 1 0 1 \na b 10 1 1 0 1 ", ""):
-            p.write_text(("key1 key2 seed first winner tied finished error\n" + row).replace(" ", "\t"))
-            with self.assertRaises(ValueError):
-                matrix.read_games(p, "a", "b", 10, 1)
