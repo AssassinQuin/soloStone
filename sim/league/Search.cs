@@ -459,6 +459,7 @@ public sealed class Search
     private sealed class WaveSlot
     {
         public int SimIndex;
+        public int EvaluationIndex = -1;
         public Game State;
         public Controller CopyPlayer;
         public readonly Dictionary<int, int> PathMap = new();
@@ -580,7 +581,6 @@ public sealed class Search
         LastWaveLeaves = slots.Count(s => !s.Voided && (s.EndKind == 0 || s.EndKind == 1));
 
         // 3 攒一批叶子，一次评估调用。
-        var evalSlots = new List<WaveSlot>();
         var observations = new List<Observation>();
         foreach (WaveSlot slot in slots)
         {
@@ -593,7 +593,7 @@ public sealed class Search
                 long encodeTicks = Stopwatch.GetTimestamp() - encodeStart;
                 _encodeTicks += encodeTicks;
                 if (Profile) ProfileLegalEncodeTicks += encodeTicks;
-                evalSlots.Add(slot);
+                slot.EvaluationIndex = observations.Count - 1;
             }
             catch (Exception ex)
             {
@@ -604,7 +604,7 @@ public sealed class Search
         }
         EvaluatorResult[] results = null;
         long evalStart = Stopwatch.GetTimestamp();
-        if (evalSlots.Count > 0)
+        if (observations.Count > 0)
         {
             try
             {
@@ -625,7 +625,7 @@ public sealed class Search
         {
             try
             {
-                FinishSlot(slot, evalSlots, results);
+                FinishSlot(slot, results);
             }
             catch (Exception ex)
             {
@@ -651,7 +651,7 @@ public sealed class Search
     }
 
     /// <summary>收尾一个槽：撤虚损失、按终局/叶子回传真值；叶子建子按这个世界的动作建（身份键带槽的映射）。</summary>
-    private void FinishSlot(WaveSlot slot, List<WaveSlot> evalSlots, EvaluatorResult[] results)
+    private void FinishSlot(WaveSlot slot, EvaluatorResult[] results)
     {
         if (slot.Voided)
         {
@@ -669,7 +669,7 @@ public sealed class Search
                     break;
                 default: // 叶子（建子/不建子）
                 {
-                    int at = evalSlots.IndexOf(slot);
+                    int at = slot.EvaluationIndex;
                     if (results == null || at < 0)
                     {
                         RemoveVirtualLoss(slot);

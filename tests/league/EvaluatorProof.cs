@@ -76,6 +76,16 @@ internal static class EvaluatorProof
         Observation endsOnly = Observation.Build(game, player, ends);
         EvaluatorResult one = evaluator.Evaluate(new[] { withActions })[0];
         EvaluatorResult two = evaluator.Evaluate(new[] { endsOnly })[0];
+        // 同场面不同动作、同哈希不同动作卡牌都不能复用。完全相同的非相邻行只推理一次。
+        var copy = Observation.Build(game, player, natural);
+        var changed = Observation.Build(game, player, natural);
+        changed.ActionCard[0]++;
+        long before = evaluator.InferredRows;
+        var batch = evaluator.Evaluate(new[] { withActions, endsOnly, copy, changed });
+        Check(evaluator.InferredRows - before == 3 && batch.Length == 4, "only equal network inputs share a row");
+        Check(batch[0].Logits.SequenceEqual(batch[2].Logits) && batch[1].Logits.SequenceEqual(two.Logits)
+            && batch[0].Value == batch[2].Value && !ReferenceEquals(batch[0].Logits, batch[2].Logits),
+            "scattered predictions preserve order and independent buffers");
         Check(one.Value == two.Value, $"the value is the same whatever the action list is ({one.Value} against {two.Value})");
         Check(one.WinNow == two.WinNow, $"win_now is the same whatever the action list is ({one.WinNow} against {two.WinNow})");
         Check(one.LoseSoon == two.LoseSoon, $"lose_soon is the same whatever the action list is ({one.LoseSoon} against {two.LoseSoon})");

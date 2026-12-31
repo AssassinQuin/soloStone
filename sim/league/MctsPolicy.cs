@@ -179,6 +179,10 @@ public sealed class MctsPolicy : IValuePolicy
     public Action<string> OnNewFaultKind { get; set; }
 
     private readonly IEvaluator _evaluator;
+
+    /// <summary>本座 ONNX 请求数和实际推理数，供模拟器汇总批内去重效果。</summary>
+    internal (long Requested, long Inferred) InferenceRows =>
+        _evaluator is OnnxEvaluator net ? (net.RequestedRows, net.InferredRows) : (0, 0);
     private readonly int _seedBase;
     private readonly IReadOnlyList<string> _theirTrueList;
 
@@ -292,6 +296,7 @@ public sealed class MctsPolicy : IValuePolicy
         Array.Fill(means, float.NaN);
         float[] searchPriors = search.RootPriors;
         int[] rawCounts = search.RawVisitCounts;
+        float[] searchMeans = search.MeanValues;
         int[] improvedCounts = search.VisitCounts;
         for (int j = 0; j < allowed.Count && j < rawCounts.Length; j++)
         {
@@ -299,7 +304,7 @@ public sealed class MctsPolicy : IValuePolicy
             if (at < 0) continue;
             visits[at] = rawCounts[j];
             improved[at] = improvedCounts[j];
-            means[at] = search.MeanValues[j];
+            means[at] = searchMeans[j];
             priors[at] = j < searchPriors.Length ? searchPriors[j] : 0f;
         }
         LastVisitCounts = visits;

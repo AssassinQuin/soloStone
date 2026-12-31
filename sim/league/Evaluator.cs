@@ -109,6 +109,38 @@ public sealed class OnnxEvaluator : IEvaluator
         HeadSet = metadata.TryGetValue(MetaHeadSet, out string headSet) && headSet.Length > 0 ? headSet : null;
     }
 
+    private long _requestedRows, _inferredRows;
+
+    /// <summary>该评估器收到的观察数，包含换牌和根评估。</summary>
+    public long RequestedRows => Interlocked.Read(ref _requestedRows);
+
+    /// <summary>同批去重后实际送给网络的行数。</summary>
+    public long InferredRows => Interlocked.Read(ref _inferredRows);
+
+    // 比较范围只在同一次 Evaluate 内，模型、词表与候选画像表固定。
+    // Kind 和掩码由段长、Deck 和动作数推导。哈希只是分桶，碰撞时仍逐字段比较。
+    private sealed class InputComparer : IEqualityComparer<Observation>
+    {
+        internal static readonly InputComparer Instance = new();
+
+        public int GetHashCode(Observation o)
+        {
+            var hash = new HashCode();
+            hash.AddBytes(System.Runtime.InteropServices.MemoryMarshal.AsBytes(o.Num.AsSpan()));
+            hash.AddBytes(System.Runtime.InteropServices.MemoryMarshal.AsBytes(o.ActionNum.AsSpan()));
+            return hash.ToHashCode();
+        }
+
+        public bool Equals(Observation x, Observation y) =>
+            (x.Hand, x.Mine, x.Theirs, x.Counts) == (y.Hand, y.Mine, y.Theirs, y.Counts)
+            && x.Card.AsSpan().SequenceEqual(y.Card) && x.Card2.AsSpan().SequenceEqual(y.Card2)
+            && x.Deck.AsSpan().SequenceEqual(y.Deck) && x.Num.AsSpan().SequenceEqual(y.Num)
+            && x.MineProfile.AsSpan().SequenceEqual(y.MineProfile)
+            && x.ActionCard.AsSpan().SequenceEqual(y.ActionCard)
+            && x.ActionCard2.AsSpan().SequenceEqual(y.ActionCard2)
+            && x.ActionNum.AsSpan().SequenceEqual(y.ActionNum);
+    }
+
     /// <summary>元数据的 outputs：换行连接的输出名。键不在（旧文件）按 <see cref="AllOutputs"/> 全有装载；
     /// 名单里有评估器不认识的名字时抛（这样的文件读不了，早报比取的时候报清楚）。</summary>
     private static string[] ReadOutputs(Dictionary<string, string> metadata)
@@ -243,8 +275,30 @@ public sealed class OnnxEvaluator : IEvaluator
     /// 这是 V 模型的路径——搜索的截断值是价值头）。</summary>
     public EvaluatorResult[] Evaluate(IReadOnlyList<Observation> batch)
     {
-        int n = batch.Count;
-        if (n == 0) return Array.Empty<EvaluatorResult>();
+        if (batch.Count == 0) return Array.Empty<EvaluatorResult>();
+        int[] source = null;
+        IReadOnlyList<Observation> uniqueInputs = batch;
+        if (batch.Count > 1)
+        {
+            source = new int[batch.Count];
+            var unique = new List<Observation>(batch.Count);
+            var indices = new Dictionary<Observation, int>(batch.Count, InputComparer.Instance);
+            for (int i = 0; i < batch.Count; i++)
+            {
+                Observation observation = batch[i];
+                if (!indices.TryGetValue(observation, out int row))
+                {
+                    row = unique.Count;
+                    indices.Add(observation, row);
+                    unique.Add(observation);
+                }
+                source[i] = row;
+            }
+            uniqueInputs = unique;
+        }
+        int n = uniqueInputs.Count;
+        Interlocked.Add(ref _requestedRows, batch.Count);
+        Interlocked.Add(ref _inferredRows, n);
         var card = new long[n * Rows];
         var card2 = new long[n * Rows];
         var deck = new long[n * Rows];
@@ -265,7 +319,7 @@ public sealed class OnnxEvaluator : IEvaluator
         Array.Fill(aCard2, -1L);
         for (int b = 0; b < n; b++)
         {
-            Observation observation = batch[b];
+            Observation observation = uniqueInputs[b];
             int rows = Math.Min(observation.Rows, Rows);
             for (int row = 0; row < rows; row++)
             {
@@ -324,10 +378,12 @@ public sealed class OnnxEvaluator : IEvaluator
         float[] horizon = Has(OutputHorizon) ? Fetch<float>(OutputHorizon) : null;
         float[] flatRoute = Has(OutputRoute) ? Fetch<float>(OutputRoute) : null;
         long[] flatUnseen = Has(OutputUnseen) ? Fetch<long>(OutputUnseen) : null;
-        var results = new EvaluatorResult[n];
-        for (int b = 0; b < n; b++)
+        // 每个搜索槽仍获得独立的输出数组，回传路径和访问次数不共享。
+        var results = new EvaluatorResult[batch.Count];
+        for (int slot = 0; slot < results.Length; slot++)
         {
-            Observation observation = batch[b];
+            int b = source == null ? slot : source[slot];
+            Observation observation = batch[slot];
             float[] logits = null;
             if (flatLogits != null)
             {
@@ -338,7 +394,7 @@ public sealed class OnnxEvaluator : IEvaluator
             // V 模型路径：win_now/lose_soon 两个截断辅助头缺席时跟着价值头走——搜索的截断值是价值头（Search 的
             // FinishSlot 读 Value），这两个跟着它，读它们的旧代码不用改；价值头也没有时是 NaN。
             float value = flatValue != null ? flatValue[b] : float.NaN;
-            results[b] = new EvaluatorResult
+            results[slot] = new EvaluatorResult
             {
                 Logits = logits,
                 Value = value,

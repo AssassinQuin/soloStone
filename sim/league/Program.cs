@@ -789,6 +789,9 @@ static void MctsSummary(IReadOnlyList<MctsPolicy> mctsSeats, TextWriter writer)
         + $"; void simulations {voided} (clone {cloneFails} / eval {evalFails} / install {installFails} / act {actRejects} / root {rootFails})"
         + $"; refused leaves {refused}; wave size {mctsSeats[0].WaveSize}; overflow decisions {overflow}"
         + $"; internal faults {internalFaults} in {faultKinds.Count} kinds");
+    long requested = mctsSeats.Sum(m => m.InferenceRows.Requested);
+    long inferred = mctsSeats.Sum(m => m.InferenceRows.Inferred);
+    writer.WriteLine($"inference rows: requested {requested}, inferred {inferred}, reused {requested - inferred}");
     writer.WriteLine($"search depth: {visits} completed, {mctsSeats.Sum(m => m.DepthSteps)} steps, max {mctsSeats.Max(m => m.MaxDepthSteps)},"
         + $" turn+1 {mctsSeats.Sum(m => m.OpponentTurnSamples)}, turn+2 {mctsSeats.Sum(m => m.NextOwnTurnSamples)},"
         + $" turn+4 {mctsSeats.Sum(m => m.SecondOwnTurnSamples)}");
