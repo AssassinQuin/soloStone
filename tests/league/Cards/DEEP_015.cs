@@ -17,6 +17,7 @@ internal static class ProstheticHandProof
         MechanicProof.Registered(Id);
         Numbers();
         MergesIntoTheRightMech();
+        FullBoardUndead();
         StaysSeparateBesideNonMech();
         RebornOnce();
         Smoke();
@@ -54,7 +55,27 @@ internal static class ProstheticHandProof
             $"merged into the Mech: {attackBefore}/{healthBefore} -> {player.BoardZone[0].AttackDamage}/{player.BoardZone[0].Health}");
     }
 
-    // 左边不是机械：按普通随从落场，不融合。
+    private static void FullBoardUndead()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        var host = LeagueCardsProof.Summon(player, "RLK_653");
+        for (int i = 1; i < 7; i++) LeagueCardsProof.Summon(player, MechanicProof.Wisp);
+        MechanicProof.SetHand(player, Id, "TTN_719t6");
+        MechanicProof.Mana(player, 3);
+        var options = player.Options().OfType<PlayCardTask>().ToArray();
+        Check(options.Length == 1 && options[0].Source.Card.Id == Id && options[0].ZonePosition == 0,
+            "only the declared part can attach to an Undead on a full board");
+        int atk = host.AttackDamage, hp = host.Health;
+        game.Process(options[0]);
+        Check(player.BoardZone.Count == 7 && host.AttackDamage == atk + 3 && host.Health == hp + 1
+            && host[GameTag.REBORN] == 1, "the Undead gains stats and Reborn");
+        MechanicProof.Damage(game, host, host.Health);
+        Check(player.BoardZone.Any(m => m.Card.Id == "RLK_653" && m.Health == 1 && m[GameTag.REBORN] == 0),
+            "the host returns with one health and no second Reborn");
+    }
+
+    // 右邻既不是机械也不是亡灵时独立落场。
     private static void StaysSeparateBesideNonMech()
     {
         var game = MechanicProof.NewGame();

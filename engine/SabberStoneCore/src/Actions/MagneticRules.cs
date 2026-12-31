@@ -13,6 +13,10 @@ namespace SabberStoneCore.Actions
     public static class MagneticRules
     {
         private static readonly Dictionary<int, GameTag> Bonuses = new();
+        private static readonly Dictionary<int, Race> AdditionalHosts = new();
+
+        /// <summary>声明除机械外还可接受该部件的种族。</summary>
+        internal static void AllowHost(Card part, Race race) => AdditionalHosts[part.AssetId] = race;
 
         /// <summary>登记通过额外效果附魔授予关键词的磁力随从。</summary>
         internal static void DeclareBonus(Card card, GameTag keyword)
@@ -24,7 +28,8 @@ namespace SabberStoneCore.Actions
 
         /// <summary>判断右邻卡牌的种族能否接受该磁力部件。</summary>
         public static bool Accepts(Card part, Card host) =>
-            part?.Modular == true && host != null && host.IsRace(Race.MECHANICAL);
+            part?.Modular == true && host != null && (host.IsRace(Race.MECHANICAL)
+                || AdditionalHosts.TryGetValue(part.AssetId, out var race) && host.IsRace(race));
 
         private static Card Enchantment(Card card) =>
             Cards.FromId(card.Id + "e") ?? Cards.FromId(card.Id + "e1");
