@@ -380,8 +380,10 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("EX1_062", new CardDef(new Power
 			{
+				// 卡面「战场上每有一条其他鱼人便 +1 攻击」：双方战场都数，不含自己。
 				Aura = new AdaptiveEffect(GameTag.ATK, EffectOperator.ADD, p =>
-					p.Controller.BoardZone.CountInteractable(m => m.IsRace(Race.MURLOC)))
+					p.Controller.BoardZone.CountInteractable(m => m.IsRace(Race.MURLOC) && m != p) +
+					p.Controller.Opponent.BoardZone.CountInteractable(m => m.IsRace(Race.MURLOC)))
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL
