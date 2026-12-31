@@ -977,6 +977,12 @@ these kinds.
   第二形态（2026-12-28 实测）：不经 facts、把运行时构造卡登记进卡表（Cards.DeclareRuntimeDefinition）
   同样重排词表（REV_316e 插队一位，11 个模型消费者 proof 全红）——结构性修复=Card.IsRuntimeDefined
   旗标，词表与老式池按旗标排除运行时构造定义；新卡若真要进词表，走 facts+词表重冻结的老顺序。
+  第三形态（2026-12-31 实测）：**词表重冻结只重导了现役基（r8），漏了对打里当对手/标尺的老对齐模型**——
+  first-test 的 r5 标尺（aligned-20261222.onnx）还带 12-22 词表，批次③提交后 22 个切片在 r5 座位建会话时
+  全崩（`card vocab differs at 267: the model has AV_322`，exit 134），而被测模型自身词表是对的，报错
+  极具误导性。*Rule:* 每次词表重冻结，重导出**所有仍会被装载**的对齐 onnx（首测/门/对打的 `--model2`
+  标尺、gate 的基线版），不只现役基；备一份在盘对齐模型清单随重冻结走。过时被淘汰的模型（旧 v1/agr）
+  不必重导，但引用它们的脚本要同步退役或换现役模型。
 
 - **gate.sh `--vs` 的对手名必须是 `@原型名`**（2026-12-28 三连实测）：kebab 串（`boarlock`）meta 里没有，
   fire 1 秒退场 `the meta file has no deck boarlock`；meta deck_id（如 067cbecd0b99）也不行——它是并池重编码
