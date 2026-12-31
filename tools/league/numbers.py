@@ -119,6 +119,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     got, bad = {}, []
+    review_debt = 0
 
     got["definitions"] = count_definitions(FACTS.read_text(encoding="utf-8"))
     print(f"definitions\t{got['definitions']}")
@@ -131,6 +132,8 @@ def main(argv=None):
             try:
                 got[label] = parse(out.stdout + out.stderr)
                 print(f"{label}\t{got[label]}")
+                if out.returncode or (parse is parse_proofs and not isinstance(got[label], int)):
+                    bad.append(f"{label} exit={out.returncode} result={got[label]}")
             except ValueError as exc:
                 bad.append(f"{label}: {exc}")
                 print(f"{label}\tMISSING")
@@ -151,7 +154,6 @@ def main(argv=None):
         # 复核欠账（2026-12-25 防再欠机制）：review-queue.json 的条数进量具——清完一条删一条，
         # 数字归零才是干净态；非零时训练发车闸会拦（SOLOSTONE_REVIEW_DEBT_OK=1 显式豁免）。
         rq = ROOT / "facts" / "league" / "review-queue.json"
-        review_debt = 0
         if rq.is_file():
             review_debt = len(json.loads(rq.read_text(encoding="utf-8")).get("cards", []))
         print(f"review debt\t{review_debt}")

@@ -114,6 +114,18 @@ class Commands(LeagueCase):
         self.assertIn("git", [bash.parent.parent.name.lower(), bash.parent.parent.parent.name.lower()])
         self.assertNotIn("system32", str(bash).lower())
 
+    def test_red_proof_summary_blocks_delivery(self):
+        for code, summary in [(0, "FAIL 1 of 470 league proofs: example"), (1, "PASS 470 league proofs")]:
+            results = [mock.Mock(returncode=0, stdout="Ran 1 test in 1s\nOK", stderr=""),
+                       mock.Mock(returncode=0), mock.Mock(returncode=code, stdout=summary, stderr="")]
+            with mock.patch.object(numbers, "_run", side_effect=results), mock.patch.object(sys, "stdout"):
+                self.assertEqual(numbers.main([]), 1)
+
+    def test_definition_only_does_not_require_container_results(self):
+        with mock.patch.object(numbers, "_run") as run, mock.patch.object(sys, "stdout"):
+            self.assertEqual(numbers.main(["--no-container"]), 0)
+            run.assert_not_called()
+
     def test_the_gauge_reads_the_pool(self):
         self.assertIn("tools/league/coverage/cardcov.csproj -- " + numbers.META, numbers.GAUGE_COMMAND)
         self.assertTrue(numbers.META.startswith("data/league/"))
