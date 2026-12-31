@@ -148,10 +148,15 @@ internal static class MechanicProof
         for (int seed = 1; seed <= seeds; seed++)
         {
             var spec = new GameSpec(deck, deck, Seed: seed, FirstPlayer: seed % 2 == 1 ? 1 : 2);
+            bool trace = Environment.GetEnvironmentVariable("SOLOSTONE_TRACE_SMOKE") == $"{label}/{seed}";
             var result = Runner.Play(spec, Policies.Create("greedy", seed * 2), Policies.Create("greedy", seed * 2 + 1),
                 (game, task, step) => {
                     if (task.PlayerTaskType == PlayerTaskType.PLAY_CARD)
                         run.Played[task.Source.Card.Id] = run.Played.GetValueOrDefault(task.Source.Card.Id) + 1;
+                    if (trace)
+                        Console.WriteLine($"trace {game.Turn} {step} {Runner.Describe(task.Controller == game.Player1 ? 1 : 2, task, game)} "
+                            + $"hp={game.Player1.Hero.Health}/{game.Player2.Hero.Health} deck={game.Player1.DeckZone.Count}/{game.Player2.DeckZone.Count} "
+                            + $"fatigue={game.Player1.Hero.Fatigue}/{game.Player2.Hero.Fatigue}");
                     observe?.Invoke(game, task, run);
                 }, check: true);
             Check(result.Finished, $"{label} mirror, seed {seed} did not finish: {result.Error}");

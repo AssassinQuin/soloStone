@@ -101,6 +101,7 @@ public sealed class GreedyPolicy : IPolicy
     private readonly Random _random;
     private readonly HashSet<string> _idle = new HashSet<string>();   // 这一回合里打出后什么都没变的牌，和转了一圈的动作
     private readonly Dictionary<string, int> _repeated = new Dictionary<string, int>();   // 这一回合里回手的牌打了几次
+    private readonly Dictionary<(int Seat, string Action), int> _emptyDeckPlays = new();
     private readonly HashSet<string> _shapes = new HashSet<string>();   // 这一回合里到过的局面
     private Game _lastGame;
     private int _turn = -1;
@@ -116,6 +117,7 @@ public sealed class GreedyPolicy : IPolicy
         string state = Seen(player);
         if (!ReferenceEquals(game, _lastGame) || game.Turn != _turn)
         {
+            if (!ReferenceEquals(game, _lastGame)) _emptyDeckPlays.Clear();
             _lastGame = game; _turn = game.Turn;
             _idle.Clear(); _repeated.Clear(); _lastCard = null; _shapes.Clear(); _lastAct = null;
         }
@@ -127,19 +129,32 @@ public sealed class GreedyPolicy : IPolicy
                 _repeated[_lastCard] = (_repeated.TryGetValue(_lastCard, out int times) ? times : 0) + 1;   // 打出去又回到手里
         }
         // 这一回合里到过的局面又回来了：上一次做的动作记进空转。回答选择不算动作（它记的是开出这个选择的那个动作）。
-        if (!_shapes.Add(Shape(player)) && _lastAct != null && ReferenceEquals(player, _lastPlayer))
+        string shape = Shape(player);
+        if (!_shapes.Add(shape) && _lastAct != null && ReferenceEquals(player, _lastPlayer))
             _idle.Add(_lastAct);
 
+        // 双方牌库见底时，洗回对手牌库的法术可以隔回合无限循环。只看公开状态和己方手牌。
+        bool empty = player.DeckZone.Count == 0 && player.Opponent.DeckZone.Count == 0
+            && player.BoardZone.Count == 0 && player.Opponent.BoardZone.Count == 0
+            && player.HandZone.Count == 1 && player.Opponent.HandZone.Count == 0;
         PlayerTask best = null;
         double bestScore = double.NegativeInfinity;
         foreach (var task in legal)
         {
+            if (empty && task is PlayCardTask && _emptyDeckPlays.TryGetValue(
+                    (player.PlayerId, Runner.Key(task, game)), out int count) && count >= RepeatablePlays)
+                continue;
             double score = Score(player, task);
             if (score > bestScore)
             {
                 bestScore = score;
                 best = task;
             }
+        }
+        if (empty && best is PlayCardTask)
+        {
+            var key = (player.PlayerId, Runner.Key(best, game));
+            _emptyDeckPlays[key] = _emptyDeckPlays.GetValueOrDefault(key) + 1;
         }
         _lastPlayer = player;
         _lastCard = best != null && best.PlayerTaskType == PlayerTaskType.PLAY_CARD ? best.Source?.Card.Id : null;

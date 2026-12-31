@@ -182,7 +182,7 @@ public static class Runner
             other.Id != play.Source.Id && other.Card.Id == play.Source.Card.Id)
             ? "single" : Slot(task.Source);
         int position = task is PlayCardTask placed ? placed.ZonePosition : -1;
-        return $"{Describe(task.Controller.PlayerId, task, game)}|{source}|{Slot(task.ActionTarget)}|{position}|{task.ChooseOne}";
+        return $"{Describe(task.Controller.PlayerId, task, game)}|{source}|{Slot(task.ActionTarget)}|{position}|{task.ChooseOne}|{(task as TitanTask)?.Ability.Id}";
     }
 
     /// <summary>
