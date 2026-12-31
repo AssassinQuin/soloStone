@@ -1,3 +1,5 @@
+using SabberStoneCore.Enums;
+
 namespace LeagueSim;
 
 /// <summary>命令行参数。不带参数也能跑：野猪术内战 20 局，贪心策略。
@@ -6,6 +8,8 @@ public sealed class CommandLine
 {
     public const string Boarlock = "db69f7397791";
 
+    /// <summary>显式选择赛制时校验正式构筑，未指定时沿用狂野实验牌表。</summary>
+    public FormatType? Format { get; private set; }
     public int Games { get; private set; } = 20;
     public int Seed { get; private set; } = 1;
     /// <summary>--parallel N：N 个 worker 并行打这轮的局（默认 1 = 串行，行为不变）。只管普通对局；--matrix 自己有 --shard。</summary>
@@ -93,6 +97,12 @@ public sealed class CommandLine
                 case "--check": options.Check = true; break;
                 case "--verbose": options.Verbose = true; break;
                 case "--log-dir": options.LogDir = Next(); break;
+                case "--format":
+                    options.Format = Next() switch {
+                        "standard" => FormatType.FT_STANDARD, "wild" => FormatType.FT_WILD,
+                        _ => throw new ArgumentException("--format expects standard or wild")
+                    };
+                    break;
                 case "--list": options.List = true; break;
                 case "--describe": options.Describe = true; break;
                 case "--replay": options.Replays.Add(Next()); break;

@@ -22,6 +22,22 @@ internal static class AuditRotationProof
             !Cards.IsFormatLegal(current, FormatType.FT_CLASSIC) && !Cards.IsFormatLegal(rotated, FormatType.FT_CLASSIC),
             "Classic rejects ordinary printings, including the original Fireball");
 
+        Proof.Check(LeagueSim.CommandLine.Parse(new[] { "--format", "standard" }).Format == FormatType.FT_STANDARD
+            && LeagueSim.CommandLine.Parse(new[] { "--format", "wild" }).Format == FormatType.FT_WILD,
+            "constructed match formats");
+        bool rejected = false;
+        try { SabberStoneCore.Actions.DeckbuildingRules.ValidateConstructed(new[] { rotated }, null, FormatType.FT_STANDARD, rotated.Class); }
+        catch (InvalidOperationException error) { rejected = error.Message.Contains(rotated.Id); }
+        Proof.Check(rejected, "rotation applies at constructed deck intake");
+        var legal = Cards.All.Where(c => c.Class == CardClass.NEUTRAL && c.Type == CardType.MINION
+            && Cards.IsFormatLegal(c, FormatType.FT_STANDARD) && !SabberStoneCore.Actions.DeckbuildingRules.HasSideboard(c.Id))
+            .DistinctBy(c => c.Identity).Take(30).ToList();
+        SabberStoneCore.Actions.DeckbuildingRules.ValidateConstructed(legal, null, FormatType.FT_STANDARD, CardClass.MAGE);
+        var deck = ProofScaffold.SmokeDeck("HERO_08", "standard", legal.Select(c => (c.Id, 1)).ToArray());
+        var spec = new LeagueSim.GameSpec(deck, deck, 1) { Format = FormatType.FT_STANDARD, Shuffled = false };
+        var standard = LeagueSim.Runner.NewGame(spec);
+        Proof.Check(standard.FormatType == FormatType.FT_STANDARD && standard.PoolFormat == SabberStoneCore.Config.GenerationFormat.Standard,
+            "standard deck must start with the standard generation policy");
         CheckClassicPrinting(original);
 
         var legacy = Cards.FormatTypeCards(FormatType.FT_STANDARD);

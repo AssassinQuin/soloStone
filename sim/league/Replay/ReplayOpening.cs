@@ -26,6 +26,12 @@ internal static class ReplayOpening
     internal static string Setup(ReplayRecord record, ReplayReport report, out Game game)
     {
         game = null;
+        var format = record.Source?.Format switch {
+            null or "" or "FT_WILD" => FormatType.FT_WILD,
+            "FT_STANDARD" => FormatType.FT_STANDARD,
+            _ => FormatType.FT_UNKNOWN
+        };
+        if (format == FormatType.FT_UNKNOWN) return $"unsupported replay format {record.Source.Format}";
         if (record.FirstPlayer is not (1 or 2)) return $"first_player must be 1 or 2, record says {record.FirstPlayer}";
         if (record.MulliganOf(1)?.Opening == null || record.MulliganOf(2)?.Opening == null)
             return "the record has no opening hands";
@@ -40,8 +46,8 @@ internal static class ReplayOpening
             ?? DeckScripting.OpeningDeck(record.MulliganOf(1).Opening, filler);
         List<Card> deck2 = record.DeckOf(2)?.Cards.Select(Cards.FromId).ToList()
             ?? DeckScripting.OpeningDeck(record.MulliganOf(2).Opening, filler);
-        var sideboards1 = record.DeckOf(1)?.Sideboards ?? DefaultSideboards(deck1, Cards.FromId(hero1).Class, 1, report);
-        var sideboards2 = record.DeckOf(2)?.Sideboards ?? DefaultSideboards(deck2, Cards.FromId(hero2).Class, 2, report);
+        var sideboards1 = record.DeckOf(1)?.Sideboards ?? DefaultSideboards(deck1, Cards.FromId(hero1).Class, 1, report, format);
+        var sideboards2 = record.DeckOf(2)?.Sideboards ?? DefaultSideboards(deck2, Cards.FromId(hero2).Class, 2, report, format);
         var config = new GameConfig {
             Player1Name = "Player 1", Player2Name = "Player 2",
             Player1HeroCard = Cards.FromId(hero1), Player1HeroClass = Cards.FromId(hero1).Class,
@@ -50,7 +56,7 @@ internal static class ReplayOpening
             Player2Deck = deck2,
             Player1Sideboards = sideboards1,
             Player2Sideboards = sideboards2,
-            FormatType = FormatType.FT_WILD, WildLeague = true,
+            FormatType = format, WildLeague = format == FormatType.FT_WILD,
             StartPlayer = record.FirstPlayer, Shuffle = false, RandomSeed = seed,
             SkipMulligan = false, History = false, Logging = false
         };
@@ -118,7 +124,7 @@ internal static class ReplayOpening
     // DeckbuildingRules.Validate 的默认选件——记录里的真选件看不见，之后走到从选件里拿牌的步按分歧报。
     // 齐利亚斯取前两个模块（正好两个不同的模块，StartingCard 会把它们合成出场的那张）；其余按卡表顺序取
     // 头几张合规的卡，避开主牌里已有的（张数上限把选件和主牌合起来算）。
-    private static IReadOnlyDictionary<string, string[]> DefaultSideboards(List<Card> deck, CardClass heroClass, int player, ReplayReport report)
+    private static IReadOnlyDictionary<string, string[]> DefaultSideboards(List<Card> deck, CardClass heroClass, int player, ReplayReport report, FormatType format)
     {
         var boards = new Dictionary<string, string[]>();
         HashSet<string> main = deck.Select(card => card.Id).ToHashSet();
@@ -134,7 +140,7 @@ internal static class ReplayOpening
                 foreach (Card card in Cards.All)
                 {
                     if (found.Count == slots) break;
-                    if (main.Contains(card.Id) || !DeckbuildingRules.Eligible(source, card, FormatType.FT_WILD)) continue;
+                    if (main.Contains(card.Id) || !DeckbuildingRules.Eligible(source, card, format)) continue;
                     if (source == DeckbuildingRules.BandManager && heroClass != CardClass.INVALID
                         && !CardClassRules.IsAllowedInDeck(card, heroClass)) continue;
                     found.Add(card.Id);

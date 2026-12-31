@@ -53,7 +53,7 @@ public static class RecordedGame
             _check = check;
             Record = new ReplayRecord {
                 FormatField = ReplayRecord.Format,
-                Source = new SourceInfo { Session = "solostone", Game = spec == null ? 0 : (int)spec.Seed, Start = "1" },
+                Source = new SourceInfo { Session = "solostone", Format = spec?.Format?.ToString(), Game = spec == null ? 0 : (int)spec.Seed, Start = "1" },
                 FirstPlayer = spec?.FirstPlayer ?? 1,
                 LocalPlayer = 1,
                 // 牌表进记录（spec null 是 proof 单步的局，没有牌表可带）：重演方照单建牌，同种子同顺序重演是确定性的。

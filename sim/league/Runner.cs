@@ -12,6 +12,7 @@ namespace LeagueSim;
 /// 两个游戏都不能在开局洗牌）。</summary>
 public sealed record GameSpec(DeckList Deck1, DeckList Deck2, int Seed, int FirstPlayer = 1)
 {
+    public FormatType? Format { get; init; }
     public bool Shuffled { get; init; } = true;
 }
 
@@ -52,13 +53,17 @@ public static class Runner
         // （有过 proof 把种子当成了先手）。
         if (spec.FirstPlayer != 1 && spec.FirstPlayer != 2)
             throw new ArgumentException("the first player is 1 or 2, not " + spec.FirstPlayer, nameof(spec));
+        var format = spec.Format ?? FormatType.FT_WILD;
+        if (spec.Format.HasValue)
+            foreach (var deck in new[] { spec.Deck1, spec.Deck2 })
+                SabberStoneCore.Actions.DeckbuildingRules.ValidateConstructed(deck.Cards, deck.Sideboards, format, deck.Hero.Class);
         var game = new Game(new GameConfig {
             Player1Name = "Player 1", Player2Name = "Player 2",
             Player1HeroCard = spec.Deck1.Hero, Player1HeroClass = spec.Deck1.Hero.Class, Player1Deck = spec.Deck1.Cards.ToList(),
             Player2HeroCard = spec.Deck2.Hero, Player2HeroClass = spec.Deck2.Hero.Class, Player2Deck = spec.Deck2.Cards.ToList(),
             // 构筑类卡的备牌：不交，带这种牌的牌表开局就被引擎拒掉（Missing sideboard selections）。
             Player1Sideboards = spec.Deck1.Sideboards, Player2Sideboards = spec.Deck2.Sideboards,
-            FormatType = FormatType.FT_WILD, WildLeague = true,
+            FormatType = format, WildLeague = format == FormatType.FT_WILD,
             StartPlayer = spec.FirstPlayer, Shuffle = spec.Shuffled, RandomSeed = spec.Seed,
             SkipMulligan = false, History = false, Logging = false
         });
