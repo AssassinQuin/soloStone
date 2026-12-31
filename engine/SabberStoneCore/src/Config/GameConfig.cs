@@ -172,7 +172,7 @@ namespace SabberStoneCore.Config
 		/// <value><c>true</c> if POWER history building is required; otherwise, <c>false</c>.</value>
 		public bool History { get; set; } = true;
 
-		/// <summary>Opt-in current Corpse rules, frozen when the game is constructed.</summary>
+		/// <summary>强制双方启用残骸。默认由开局职业和当前英雄分别决定。</summary>
 		[field: NonSerialized] // Versioned snapshot header keeps legacy field layout unchanged.
 		public bool EnableCorpses { get; set; } = false;
 

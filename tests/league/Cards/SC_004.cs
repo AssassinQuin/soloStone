@@ -29,12 +29,33 @@ internal static class KerriganQueenOfBladesProof
         MechanicProof.Registered(Id, Queen, Larva, Shifting, Ravage);
         Numbers();
         PlayedAsHero();
+        CheckGrantedLedger();
         SummonsHiveQueensBeforeTheDamage();
         RavageSplitsAmongAllEnemies();
         HiveQueenGivesLarvae();
         LarvaTransformsInHand();
         XLStillStartsAtForty();
         Smoke();
+    }
+
+    private static void CheckGrantedLedger()
+    {
+        var game = ProofScaffold.NewGame(CardClass.MAGE);
+        var owner = game.Player1;
+        MechanicProof.SetHand(owner, Id, "EDR_813");
+        MechanicProof.Mana(owner, 10);
+        MechanicProof.Play(owner, MechanicProof.InHand(owner, Id));
+        var victim = owner.BoardZone[0];
+        bool Damage(PlayCardTask t) => t.Source.Card.Id == "EDR_813" && t.ActionTarget == victim;
+        CorpseRules.Gain(owner, 1);
+        Check(!owner.Options().OfType<PlayCardTask>().Any(Damage), "one corpse cannot fund the damage branch");
+        CorpseRules.Gain(owner, 1);
+        var cast = owner.Options().OfType<PlayCardTask>().FirstOrDefault(Damage);
+        Check(cast != null, "a hero-granted ledger funds the targeted branch without a global switch");
+        int health = victim.Health;
+        game.Process(cast);
+        Check(victim.Health == health - 4 && CorpseRules.Available(owner) == 0,
+            "the chosen branch spends two corpses and deals four damage");
     }
 
     private static void Numbers()

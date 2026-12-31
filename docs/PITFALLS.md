@@ -1894,6 +1894,8 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
 
 ## Replay records and the store
 
+- 残骸支付资格跟玩家走。只读 Game.EnableCorpses 会漏掉开局死亡骑士和换英雄后取得权限的玩家。卡牌分支和费用校验用 CorpseRules.CanSpend，实际结算用 TrySpend。回归覆盖 blood-dk-line、card-SC_004 和 card-MIS_101。
+
 - `Generic.ChangeEntityBlock` 跨类型时返回同编号的新对象。牌库顶和底的重演移位必须使用返回值。拿旧引用移牌会破坏区域计数，可能到回溯恢复时才报 `Invalid history residence links`。用 `audit-retry` 验证双向移位、过期引用和快照往返。
 - 异教地图（TLC_515）当回合打出首选时，补选来自原来剩下的候选。只在首次抽牌和后续抽牌都有同玩家、同回合的牌库记录时同时补种。连续打出两张地图时，内层发现先于外层补选。两次发现中间可能夹着不抽牌的选择。
 - 余额变化混有跳费与返费，不能直接当作实付费用。回放按可见折扣改价时只加一次 SUB，先写 Cost 再加 SUB 会扣两遍。

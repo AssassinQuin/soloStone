@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     /// <summary>
     /// 死亡骑士这一批。一卡一个类，[LeagueCard] 自动注册；
-    /// 残骸走引擎现成的 CorpseRules（Available / TrySpend / Gain），对局要用 EnableCorpses = true 才有残骸。
+    /// 残骸由 CorpseRules 按开局职业和当前英雄判断，EnableCorpses 可为双方启用。
     /// </summary>
 
     // ------------------------------------------------------------------ JAM_006 冻感舞步

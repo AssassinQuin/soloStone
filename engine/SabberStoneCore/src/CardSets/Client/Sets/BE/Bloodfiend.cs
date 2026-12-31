@@ -23,6 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         }
 
         private static bool CanSpendCorpse(IPlayable source) =>
-            source.Game.EnableCorpses && CorpseRules.Available(source.Controller) >= 1;
+            CorpseRules.CanSpend(source.Controller, 1);
     }
 }

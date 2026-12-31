@@ -32,7 +32,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(3)) };
         }
         private static bool CanSpendCorpses(IPlayable source) =>
-            source.Game.EnableCorpses && CorpseRules.Available(source.Controller) >= 5;
+            CorpseRules.CanSpend(source.Controller, 5);
 
     }
 }

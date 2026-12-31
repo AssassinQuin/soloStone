@@ -29,6 +29,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         }
 
         private static bool CanGiveDarkGift(IPlayable source) =>
-            source.Game.EnableCorpses && CorpseRules.Available(source.Controller) >= 2;
+            CorpseRules.CanSpend(source.Controller, 2);
     }
 }

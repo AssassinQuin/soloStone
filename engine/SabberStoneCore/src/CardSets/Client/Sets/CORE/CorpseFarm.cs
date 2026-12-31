@@ -33,6 +33,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 if (chosen != null) context.Summon(chosen.Id);
             }) };
         }
-        private static bool CanSpend(IPlayable source) => source.Game.EnableCorpses && CorpseRules.Available(source.Controller) > 0;
+        private static bool CanSpend(IPlayable source) => CorpseRules.CanSpend(source.Controller, 1);
     }
 }

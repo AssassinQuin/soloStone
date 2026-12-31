@@ -13,8 +13,8 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 感知宝珠（SCH_259）是回合开始的二选一（保留顶牌照常抽 / 新的命运 SCH_259t 沉底换抽、掉 1 耐久），杖（TLC_EVENT_402）
 // 一装顶掉宝珠、线只在费用回合 5+ 换装，杖的亡语 DestroyTask(ALLMINIONS) 双方全灭——对面 ≥4 且自己 ≤1 时故意把
 // 耐久打完；残骸走 CorpseRules：吸血鬼之血（RLK_051）第二段、鲜血邪魔（BE_283）的 AoE、符文熔铸（LEG_RLK_715）
-// 的减费都是引擎自动「试着花」——没开残骸账时动作照常合法、只掉增益（模拟器的 Runner 对局默认不开残骸，本 proof
-// 的残骸断言另开 EnableCorpses 的对局钉）；萨鲁法尔（LEG_RLK_082）亡语回手后用生命支付（AuraEffects.CardCostHealth），
+// 的减费都是引擎自动「试着花」——余额不足时动作照常合法、只掉增益。模拟器按开局职业记账，
+// 另用 EnableCorpses 验证双方都记账的对局；萨鲁法尔（LEG_RLK_082）亡语回手后用生命支付（AuraEffects.CardCostHealth），
 // 血线 ≤12 停买；孤胆游侠雷诺（WW_0700）的移出对局不触发亡语、不算死亡（坟场不加）；构造区（NX2_036）的激活只吃
 // 线认的一次性 token 清单。注册行 Policies.Create/SeatPolicies.SourceOf 照钉。
 // 引擎口径与 guide 的出入以引擎为准（花残骸是自动试、宝珠滤顶是发现式二选一、血支付在 AuraEffects 上读）。
@@ -125,6 +125,22 @@ internal static class BloodDkLineProof
         decks.FirstOrDefault(candidate => candidate.Archetype.Contains(archetype, StringComparison.OrdinalIgnoreCase)
             && candidate.Cards.All(card => card.Implemented));
 
+    private static void CheckNativeCorpses(DeckList dk, DeckList warrior)
+    {
+        foreach (bool first in new[] { true, false })
+        {
+            var game = Runner.NewGame(first ? new GameSpec(dk, warrior, 7, 1) : new GameSpec(warrior, dk, 7, 1));
+            var owner = first ? game.Player1 : game.Player2;
+            CorpseRules.Gain(owner, 2);
+            CorpseRules.Gain(owner.Opponent, 2);
+            Check(CorpseRules.Available(owner) == 2 && CorpseRules.Available(owner.Opponent) == 0,
+                "only the starting Death Knight gets a native ledger, in either seat");
+            var clone = game.CloneExact();
+            Check(CorpseRules.TrySpend(first ? clone.Player1 : clone.Player2, 2)
+                && CorpseRules.Available(owner) == 2, "cloned searches spend independently");
+        }
+    }
+
     [GroupProof("blood-dk-line")]
     internal static void Run()
     {
@@ -136,6 +152,7 @@ internal static class BloodDkLineProof
         Check(dk.Sideboards.Count > 0, "the XL blood DK list carries its ETC band sideboard");
         Check(dk.Cards.All(card => card.Implemented), "all 40 cards of the XL highlander blood DK list are implemented");
         Check(aggro != null && control != null && combo != null, "the meta file has implemented Warrior/Priest/Druid lists to branch against");
+        CheckNativeCorpses(dk, aggro);
         MulliganKeepsTheGuideTable(dk, aggro);
         TheWeaponLineRunsTheOrbAndTheStaff(dk, control);
         TheBloodLedgerPaysUnderCorpses(dk, control);
@@ -207,7 +224,7 @@ internal static class BloodDkLineProof
 
     // 断言 2（武器轴）：宝珠无武器就装；回合开始的二选一——便宜的顶牌照常抽（耐久不掉），贵的顶牌选「新的命运」
     // 沉底（耐久掉 1、这回合抽到的是下一张、被沉的那张躺在牌库底）；费用回合 5+ 杖换装顶掉宝珠；符文熔铸从
-    // 牌库抽武器（残骸没开的局减费段缺席照常合法——减费那条在残骸局钉）。
+    // 牌库抽武器（残骸不足的局减费段缺席照常合法——减费那条在残骸局钉）。
     private static void TheWeaponLineRunsTheOrbAndTheStaff(DeckList dk, DeckList control)
     {
         var game = Runner.NewGame(new GameSpec(dk, control, 9, 1));
@@ -265,7 +282,7 @@ internal static class BloodDkLineProof
         Check(Runner.Act(game, swap), "the staff equips");
         Check(me.Hero.Weapon?.Card.Id == Staff, "the Staff of the Endbringer is the equipped weapon");
 
-        // 符文熔铸：牌库里的武器清干净再摆一把宝珠进去，抽谁钉死（残骸没开，减费段缺席照常抽）。
+        // 符文熔铸：牌库里的武器清干净再摆一把宝珠进去，抽谁钉死（残骸不足，减费段缺席照常抽）。
         LeagueCardsProof.SetHand(game, me, Runeforging);
         StripWeapons(me);
         me.DeckZone.Add(Entity.FromCard(me, Cards.FromId(Orb)), -1);
@@ -489,7 +506,7 @@ internal static class BloodDkLineProof
         Check(Runner.Act(renoGame, heal), "the Reno resolves");
         Check(sick.Hero.Health == full, $"the highland heal brings the hero back to full ({sick.Hero.Health}/{full})");
 
-        // 吸血鬼之血：残骸没开 → 只有第一段的 +5（第二段的引擎自动试缺席）。
+        // 吸血鬼之血：残骸不足 → 只有第一段的 +5（第二段的引擎自动试缺席）。
         var bloodGame = Runner.NewGame(new GameSpec(dk, control, 17, 1));
         Controller blood = bloodGame.Player1;
         AdvanceToMyTurn(bloodGame, 5);
