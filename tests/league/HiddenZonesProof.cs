@@ -313,7 +313,7 @@ internal static class HiddenZonesProof
         for (int i = 0; i < deck.Count && replacementIndex < replacements.Length; i++)
         {
             IPlayable entity = deck[i];
-            if (residualIds.Contains(entity.Id) || entity.Card.Id == "CAP_400t2t"
+            if (residualIds.Contains(entity.Id) || HiddenZoneRules.KnownToOpponent(entity)
                 || entity.Id == deckPositioned.Id || entity.Card.Id == "JAIL_974") continue;
             sample.DeckSlots[i] = replacements[replacementIndex++];
             relabelled.Add(i);

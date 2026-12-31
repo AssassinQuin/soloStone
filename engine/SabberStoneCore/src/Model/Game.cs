@@ -1070,6 +1070,8 @@ namespace SabberStoneCore.Model
 							[GameTag.CREATOR] = FirstPlayer.Opponent.PlayerId
 						});
 						Generic.AddHandPhase(FirstPlayer.Opponent, coin);
+						// 后手额外获得的手牌是公开的，暗区采样不能再向牌表索取这个槽。
+						HiddenZoneRules.SetKnownToOpponent(coin);
 					}
 				}
 

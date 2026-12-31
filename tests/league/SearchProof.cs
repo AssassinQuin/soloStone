@@ -623,9 +623,11 @@ internal static class SearchProof
             int total = version.Cards.Sum(card => card.Count);
             if (total > cap) cap = total;
         }
-        // 手牌全部换成并集里的牌、牌库再塞 60 张：未知槽远超池（残差槽不占池，硬币这类表外牌另算）。
+        // 未知手牌换成并集里的牌，公开的额外手牌保持原位、牌库再塞 60 张：未知槽远超池（残差槽不占池，硬币这类表外牌另算）。
         var hand = new Card[them.HandZone.Count];
-        for (int i = 0; i < hand.Length; i++) hand[i] = Cards.FromId(entry.CardIds[i % entry.CardIds.Count]);
+        for (int i = 0; i < hand.Length; i++)
+            if (!HiddenZoneRules.KnownToOpponent(them.HandZone[i]))
+                hand[i] = Cards.FromId(entry.CardIds[i % entry.CardIds.Count]);
         InstallCards(game, them, hand);
         for (int k = 0; k < 60; k++)
             Entity.FromCard(them, Cards.FromId(entry.CardIds[(k + 7) % entry.CardIds.Count]),

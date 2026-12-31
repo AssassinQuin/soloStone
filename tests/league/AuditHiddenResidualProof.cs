@@ -27,6 +27,9 @@ internal static class AuditHiddenResidualProof
             var game = Runner.NewGame(new GameSpec(deck, theirs, 11) { Shuffled = false });
             for (int i = 0; i < 2; i++)
                 MechanicProof.Check(Runner.Act(game, Runner.Legal(game).OfType<ChooseTask>().Last()), "keep the opening hand");
+            // 这个用例要求每个手牌槽都是匿名的，包括通常公开的后手额外牌。
+            foreach (var card in game.Player2.HandZone)
+                HiddenZoneRules.SetKnownToOpponent(card, false);
             MechanicProof.Mana(game.Player1, 10);
             return game;
         }
