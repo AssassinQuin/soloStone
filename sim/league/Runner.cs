@@ -167,7 +167,18 @@ public static class Runner
     }
 
     /// <summary>一个动作的身份，给策略数「同一种动作这一回合做过几次」用（<see cref="NeuralPolicy.RepeatLimit"/>）。动作做之前查。</summary>
-    public static string Key(PlayerTask task, Game game) => Describe(0, task, game);
+    public static string Key(PlayerTask task, Game game)
+    {
+        // 相同槽位反复生成的同名牌会更换实体号。按座位与区域位置识别，既区分并存副本也能发现循环。
+        static string Slot(IPlayable entity) => entity == null ? "-" :
+            $"{entity.Controller.PlayerId}/{entity.Zone?.Type}/{entity.ZonePosition}";
+        // 可重复施放的牌结算后会在手牌尾部重建。只有同时持有同名副本时，手牌槽才区分动作。
+        string source = task is PlayCardTask play && !task.Controller.HandZone.Any(other =>
+            other.Id != play.Source.Id && other.Card.Id == play.Source.Card.Id)
+            ? "single" : Slot(task.Source);
+        int position = task is PlayCardTask placed ? placed.ZonePosition : -1;
+        return $"{Describe(task.Controller.PlayerId, task, game)}|{source}|{Slot(task.ActionTarget)}|{position}|{task.ChooseOne}";
+    }
 
     /// <summary>
     /// 这个动作打出了一张白板（引擎有这张卡、没写行为）就给出卡牌 ID，否则 null。

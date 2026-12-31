@@ -18,7 +18,7 @@ namespace LeagueSim;
 /// 直答；其余决定先过回合内的重复护栏（<see cref="RepeatGuard"/>，自己的计数表，换了局或回合先清——和 NeuralPolicy
 /// 同一条规则），过滤后的清单进搜索。终选温度的局数窗口（SOLOSTONE_PICK_TEMP_MOVES，缺省关）由这里数好
 /// 每局的第几个可搜索决定传给搜索（<see cref="Search.PickTempMoveIndex"/>）。</para>
-/// <para>兜底（§8）：全部模拟作废（克隆失败、装世界失败、评估失败、构造时的根评估失败）记 <c>"game clone failed"</c>；
+/// <para>兜底（§8）：全部模拟作废（克隆失败、装世界失败、评估失败、构造时的根评估失败）按失败阶段分别报告；
 /// 搜索没有产出记 <c>"the search produced nothing"</c>；都取合法清单第一项并计一次回退（<see cref="Fallbacks"/>）。
 /// 读数（LastVisitCounts 等）全部保留，对局日志（SeatPolicies.LoggedPolicy）和汇总行照旧读；访问数和价值摆在
 /// 传入的合法清单上——护栏拿走过的动作是 0（按任务对回原清单的下标）。搜索自博弈的样本答案也从这三个读数出
@@ -318,7 +318,11 @@ public sealed class MctsPolicy : IValuePolicy
 
         PlayerTask task;
         if (search.Completed == 0)
-            task = Fallback(legal, "game clone failed");   // 模拟一个都没做成（克隆、装世界或评估失败）
+            task = Fallback(legal, search.RootEvalFailedSlots == search.Voided ? "root evaluation failed"
+                : search.CloneFailures == search.Voided ? "game clone failed"
+                : search.InstallFailures == search.Voided ? "world sampling or installation failed"
+                : search.EvalFailures == search.Voided ? "leaf evaluation failed"
+                : $"all simulations voided (root={search.RootEvalFailedSlots}, clone={search.CloneFailures}, world={search.InstallFailures}, leaf={search.EvalFailures})");
         else if (chosen < 0)
             task = Fallback(legal, "the search produced nothing");   // 树没有选出任何合法动作
         else

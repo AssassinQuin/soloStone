@@ -24,6 +24,9 @@ internal static class AuditLoopErrorsProof
             foreach (var result in new[] { sim, rec })
                 MechanicProof.Check(!result.Finished && result.Crashed == crash && result.Winner == 0
                     && result.Error?.Contains(detail) == true, $"{fault}: {result.Error}");
+            if (fault == "policy")
+                MechanicProof.Check(sim.Error.Contains("action 3: before choosing") && rec.Error.Contains("action 3: before choosing"),
+                    "a failed choice must not name the previous mulligan");
             MechanicProof.Check(record.Result.Winner == 0 && rec.Turns == sim.Turns, "failed games have no winner");
         }
         Both("policy", true, 2, 0, "policy failure");
@@ -32,6 +35,12 @@ internal static class AuditLoopErrorsProof
         Both("mulligan", true, 1, 0, "after step 1");
         Both("invariant", true, 3, 1, "after step 3");
 
+        var keys = MechanicProof.NewGame();
+        MechanicProof.SetHand(keys.Player1, MechanicProof.Wisp, MechanicProof.Wisp);
+        ProofScaffold.Summon(keys.Player1, MechanicProof.Raptor);
+        var tasks = Runner.Legal(keys).OfType<PlayCardTask>().ToArray();
+        MechanicProof.Check(tasks.Length >= 2 && tasks.Select(t => Runner.Key(t, keys)).Distinct().Count() == tasks.Length,
+            "same card id at different hand and board positions must not collide");
         var normal = new ReturnOnePolicy(11, 17);
         var result = RecordedGame.Play(spec, normal, normal, out var record, check: true);
         var replay = ReplayPlayer.Replay(record, verbose: false);
