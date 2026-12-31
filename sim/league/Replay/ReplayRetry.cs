@@ -67,7 +67,7 @@ internal static class ReplayRetry
             for (int i = baseStep; ok && i <= failedStep; i++)
             {
                 taken.Add(new Snapshot { StepIndex = i, Game = clone.CloneExact() });
-                ok = ReplayOneOnClone(clone, record, i, walked);
+                ok = ReplayOneOnClone(ref clone, record, i, walked, acceptedTargets: i == failedStep ? report.BoundTargetSteps : null);
             }
             if (!ok) continue;
             snapshots.RemoveAll(snap => snap.StepIndex >= baseStep);   // 换了流，后面的快照都是旧局的了
@@ -96,7 +96,7 @@ internal static class ReplayRetry
         {
             Game clone = snapshot.Game.CloneExact();
             var walked = onDecision == null ? null : new List<ReplayDecision>();
-            if (!ReplayOneOnClone(clone, record, failedStep - 1, walked, alt)) continue;
+            if (!ReplayOneOnClone(ref clone, record, failedStep - 1, walked, alt)) continue;
             // 选择要是那一步末尾还挂着（开在回合滚动里），照 alt 答掉再比。
             bool answered = true;
             for (int i = 0; i < 4 && HasPendingChoice(clone); i++)
@@ -124,7 +124,7 @@ internal static class ReplayRetry
             taken.Add(new Snapshot { StepIndex = failedStep, Game = clone.CloneExact() });
             // 后继若也是独立选择，先照它自己的默认答案走，不连带改答。
             int nextAnswer = record.Steps[failedStep].Kind == "choice" ? 0 : alt;
-            if (!ReplayOneOnClone(clone, record, failedStep, walked, nextAnswer)) continue;
+            if (!ReplayOneOnClone(ref clone, record, failedStep, walked, nextAnswer, report.BoundTargetSteps)) continue;
             snapshots.RemoveAll(snap => snap.StepIndex >= failedStep - 1);
             snapshots.AddRange(taken);
             report.StepsCompared = report.StepsMatched = failedStep + 1;
@@ -310,7 +310,7 @@ internal static class ReplayRetry
             }
             SettleCounts(clone, record, s, null);   // 召唤吃掉的牌库张数照记录凑上（TOY_518 的 deck −2）
             var after = new Snapshot { StepIndex = s, Game = clone.CloneExact() };
-            if (!ReplayOneAllowingMana(clone, record, s, walked, mana)) { declined ??= "after the forced swap the re-executed step still diverged"; continue; }
+            if (!ReplayOneAllowingMana(ref clone, record, s, walked, mana, report.BoundTargetSteps)) { declined ??= "after the forced swap the re-executed step still diverged"; continue; }
             snapshots.RemoveAll(snap => snap.StepIndex >= s - 1);
             snapshots.Add(new Snapshot { StepIndex = s - 1, Game = snapshot.Game.CloneExact() });
             snapshots.Add(after);
@@ -347,7 +347,7 @@ internal static class ReplayRetry
 
     // 在克隆上把一步完整走一遍（比状态、摆牌库、执行）。克隆上不写报告，行不行只看结果。
     // sample 非空时这一步的决定收进它（TryRetry 的试走：采纳与否定了才知道，先收后发）。
-    private static bool ReplayOneOnClone(Game clone, ReplayRecord record, int s, List<ReplayDecision> sample = null, int altAnswer = 0)
+    private static bool ReplayOneOnClone(ref Game clone, ReplayRecord record, int s, List<ReplayDecision> sample = null, int altAnswer = 0, SortedSet<int> acceptedTargets = null)
     {
         // 正常执行延后比较挂起的选择，重试也必须使用相同的快照边界。
         var diffs = new List<string>();
@@ -355,13 +355,13 @@ internal static class ReplayRetry
             clone = CompareBefore(clone, record, s, null, out diffs) ?? clone;
         // 决定自带动作前快照，后续试走会继续修改当前局面。
         Action<ReplayDecision> collect = sample == null ? null : sample.Add;
-        return diffs.Count == 0 && ExecuteStep(clone, record, s, null, collect, altAnswer) == null;
+        return diffs.Count == 0 && ExecuteStep(clone, record, s, null, collect, altAnswer, acceptedTargets) == null;
     }
 
     // 同上，但状态差允许法力行留下（收进 mana）：强制召唤之后对手的付价对不上时，召唤格的采纳照样生效
     // （TryForcedSummon；法力是重演看不见的付价那一族，张数行本来就在容忍名单里）。只放宽日志记录：引擎
     // 自己写的记录里法力是真差异，不许收（同 TryForcedSummon 的门槛）。
-    private static bool ReplayOneAllowingMana(Game clone, ReplayRecord record, int s, List<ReplayDecision> sample, List<string> mana)
+    private static bool ReplayOneAllowingMana(ref Game clone, ReplayRecord record, int s, List<ReplayDecision> sample, List<string> mana, SortedSet<int> acceptedTargets)
     {
         clone = CompareBefore(clone, record, s, null, out var diffs) ?? clone;
         Action<ReplayDecision> collect = sample == null ? null : sample.Add;
@@ -369,7 +369,7 @@ internal static class ReplayRetry
         foreach (string diff in diffs)
             if (!Reconcilable(diff) && !(IsManaRow(diff) && log)) return false;
         mana.AddRange(diffs.Where(diff => IsManaRow(diff) && log));
-        return ExecuteStep(clone, record, s, null, collect) == null;
+        return ExecuteStep(clone, record, s, null, collect, acceptedTargets: acceptedTargets) == null;
     }
 
     // 这一步的选择点名的牌是从牌库里挑走的：选项取自牌库内容，而记录里没有牌表；pick 证明那张卡本来就在

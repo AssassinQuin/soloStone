@@ -25,7 +25,7 @@ internal static class ReplayExecute
     // 执行一步（状态已经比过、快照已经拍过）：摆牌库、补手牌、找到合法的决定、执行、答这一步里带着的选择。
     // 返回 null 表示走通了；report 为 null 时不记发现。
     internal static string ExecuteStep(Game game, ReplayRecord record, int s, ReplayReport report, Action<ReplayDecision> onDecision,
-        int altAnswer = 0)
+        int altAnswer = 0, SortedSet<int> acceptedTargets = null)
     {
         var step = record.Steps[s];
         int number = s + 1;
@@ -80,6 +80,27 @@ internal static class ReplayExecute
                     }
                 }
             }
+            // 日志将技能和第一个目标拆开，TitanTask 要求一次提交。仅绑定紧邻、同回合、同玩家的真实目标。
+            bool boundTarget = false;
+            if (!IsEngineRecord(record) && task is TitanTask titan && step.Branch != null)
+            {
+                var named = legal.OfType<TitanTask>().Where(t => t.Source == titan.Source
+                    && ReplayCapture.SameCard(t.Ability.Id, step.Branch)).ToArray();
+                if (named.Length == 0)
+                    return $"cannot replay step {number}: unavailable titan ability {step.Branch}";
+                if (step.Target == null && named.Any(t => t.ActionTarget != null)
+                    && s + 1 < record.Steps.Count && record.Steps[s + 1] is { Kind: "choice", Choice: "TARGET" } next
+                    && next.Actor == step.Actor && next.Turn == step.Turn && next.PickedCard != null)
+                {
+                    task = named.FirstOrDefault(t => t.ActionTarget != null
+                        && ReplayCapture.SameCard(t.ActionTarget.Card.Id, next.PickedCard));
+                    if (task == null)
+                        return $"cannot replay step {number}: {next.PickedCard} is not a legal target for {step.Branch}";
+                    boundTarget = true;
+                }
+                else if (!named.Contains(titan))
+                    return $"cannot replay step {number}: invalid target for titan ability {step.Branch}";
+            }
             // 采样钩子：这一步的决定已经对上（局面已校齐、动作已找到），观察和答案都从这一刻取。
             // 决定带局面快照、Act 成功之后才发：引擎拒绝的动作不留样——先发后执行会让第一次被拒的
             // 答案留在样本里，重试成功的好样本反被按步去重丢弃（外审指出的漏样口）；重试路径的
@@ -121,6 +142,9 @@ internal static class ReplayExecute
             // 分支选择如果没成步（选中的分支本身不开发现，古神的军团那类），记录里就没有 choice 步，
             // 本地玩家也照常答——这一路只在换答重试的克隆上走（alt 0 的主流程照旧不动本地玩家的选择）。
             if (!IsEngineRecord(record) && step.Kind != "choice"
+                && !(task is TitanTask && step.Actor == record.LocalPlayer && step.Branch != null
+                    && s + 1 < record.Steps.Count && record.Steps[s + 1].Kind == "choice"
+                    && record.Steps[s + 1].Actor == step.Actor && record.Steps[s + 1].Turn == step.Turn)
                 && (step.Actor != record.LocalPlayer || ownHand || altAnswer > 0 || step.Branch != null))
             {
                 for (int round = 0; round < 4 && HasPendingChoice(game); round++)
@@ -277,6 +301,7 @@ internal static class ReplayExecute
                     }
                 }
             }
+            if (boundTarget) (report?.BoundTargetSteps ?? acceptedTargets)?.Add(number + 1);
             return null;
         }
         catch (Exception caught) when (caught is InvalidOperationException or ArgumentException or NullReferenceException

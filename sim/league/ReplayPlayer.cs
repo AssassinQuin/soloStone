@@ -45,7 +45,9 @@ public sealed class ReplayReport
     public SortedSet<int> RetriedSteps { get; } = new();
     /// <summary>未完成动作的步号，含回合追不上和缺失结算块。</summary>
     public SortedSet<int> SkippedSteps { get; } = new();
-    /// <summary>已挂起选择，执行前未独立比较状态的步号。</summary>
+    /// <summary>已随前一步技能提交并通过合法目标校验的记录目标步骤。</summary>
+    public SortedSet<int> BoundTargetSteps { get; } = new();
+    /// <summary>因选择尚在结算或目标已合并而未独立比较状态的步号。</summary>
     public SortedSet<int> DeferredSteps { get; } = new();
     /// <summary>正常执行且没有重试或校正的动作数，仍可能使用隐藏区的记录信息。</summary>
     public int FirstPassActions { get; internal set; }

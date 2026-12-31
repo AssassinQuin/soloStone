@@ -729,7 +729,7 @@ static void WriteReplayReport(string path, List<(string File, ReplayReport Repor
         retries = entry.Report?.Retries, missingCards = entry.Report?.MissingCards, blankCards = entry.Report?.BlankCards,
         recordedSteps = entry.Report?.RecordedSteps, firstPassActions = entry.Report?.FirstPassActions,
         retriedSteps = entry.Report?.RetriedSteps, resyncedSteps = entry.Report?.ResyncedSteps,
-        skippedSteps = entry.Report?.SkippedSteps, deferredSteps = entry.Report?.DeferredSteps,
+        skippedSteps = entry.Report?.SkippedSteps, deferredSteps = entry.Report?.DeferredSteps, boundTargetSteps = entry.Report?.BoundTargetSteps,
         openingFailure = entry.Report?.OpeningFailure,
         mismatches = entry.Report?.Mismatches, stepsClean = entry.Report?.StepsClean, continued = entry.Report?.Continued,
     });

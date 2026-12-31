@@ -34,6 +34,13 @@ internal static class ReplayDriver
             var step = record.Steps[s];
             int number = s + 1;
 
+            if (report.BoundTargetSteps.Contains(number))
+            {
+                report.StepsCompared = number;
+                report.DeferredSteps.Add(number);
+                snapshots.Clear();
+                continue;
+            }
             // 接着比：先让引擎追到记录的这一步（结束的对局接回来、挂着的选择答掉、落下的回合结束掉），再比。
             if (continueOnMismatch)
             {

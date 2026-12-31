@@ -111,6 +111,9 @@ internal static class ReplayMatch
             ? game.IdEntityDic[offer.Choices[0]].Card.Id : "?";
         found = offers.FirstOrDefault(offer => ReplayCapture.SameCard(CardOf(offer), want));
         if (found != null) return null;
+        if (step.Choice == "TARGET" && offers.Any(o => o.Choices.Count != 0
+            && game.IdEntityDic.TryGetValue(o.Choices[0], out var entity) && entity.Zone?.Type == Zone.PLAY))
+            return $"target {want} is not among the board entities [{string.Join(", ", offers.Select(CardOf))}]";
         // 回溯按钮是控制指令，不能把未知答案替换为第一项后更换卡牌。
         if (offers[0].Controller.Choice?.ChoiceAction == ChoiceAction.REWIND)
             return $"pick {want} is not among the engine's offers [{string.Join(", ", offers.Select(CardOf))}] (rewind)";
