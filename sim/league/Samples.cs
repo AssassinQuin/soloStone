@@ -22,6 +22,10 @@ public enum SampleQuality
     BlankPlayed = 8,
     ReplayUnaligned = 16,
     SearchFallback = 32,
+    SearchAudited = 64,
+    SearchRefused = 128,
+    SearchFault = 256,
+    SearchOverflow = 512,
 }
 
 /// <summary>
@@ -443,7 +447,8 @@ public sealed class SampleSet
             game.Finished = status & 1;
             game.Quality = (SampleQuality)(status & ~1);
             const SampleQuality knownBits = SampleQuality.Known | SampleQuality.Crashed
-                | SampleQuality.BlankPlayed | SampleQuality.ReplayUnaligned | SampleQuality.SearchFallback;
+                | SampleQuality.BlankPlayed | SampleQuality.ReplayUnaligned | SampleQuality.SearchFallback
+                | SampleQuality.SearchAudited | SampleQuality.SearchRefused | SampleQuality.SearchFault | SampleQuality.SearchOverflow;
             Check((game.Quality & ~knownBits) == 0
                 && (game.Quality == SampleQuality.Unknown || (game.Quality & SampleQuality.Known) != 0),
                 $"game {index}: invalid status {status}");
@@ -738,12 +743,12 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
     }
 
     /// <summary>采集端给本局两个座位传入同一份实战结果。</summary>
-    public void CompleteGame(GameResult result, bool searchFallback = false)
+    public void CompleteGame(GameResult result, SampleQuality searchQuality = SampleQuality.Unknown)
     {
-        SampleQuality quality = SampleQuality.Known;
+        SampleQuality quality = SampleQuality.Known | searchQuality;
         if (result.Crashed) quality |= SampleQuality.Crashed;
         if (result.BlankPlays > 0) quality |= SampleQuality.BlankPlayed;
-        if (_searchFallback || searchFallback) quality |= SampleQuality.SearchFallback;
+        if (_searchFallback) quality |= SampleQuality.SearchFallback;
         Close(quality);
     }
 

@@ -18,7 +18,7 @@ from .. import arena
 from .fitting import fit
 from . import batches as B
 from . import corpus as datasets
-from . import selection
+from . import reporting, selection
 from . import model as M
 from . import samples as S
 from . import winloss
@@ -102,7 +102,10 @@ def evaluate(args) -> int:
                 print(f"负责人吻合率 {label} {_num(row['agreement'], 3)}（{row['decisions']} 个决定）")
     out = Path(args.out) if args.out else paths[0].with_suffix(".table.json")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+    result["coverage"] = reporting.coverage(s, t, idx)
+    print("coverage: " + json.dumps(result["coverage"]))
+    result = reporting.json_metrics(result)
+    out.write_text(json.dumps(result, ensure_ascii=False, allow_nan=False, indent=1), encoding="utf-8")
     print(f"table written to {out}")
     print("RESULT " + json.dumps(result, ensure_ascii=False))
     return 0
@@ -169,7 +172,8 @@ def export_aligned(args) -> int:
     summary = {"model": str(out), "source": str(source), "onnx": exported, "checkpoint": str(out.with_suffix(".pt")),
                "card vocab": str(args.card_vocab), "arch vocab": str(args.arch_vocab), **account,
                "head_set": head_set_name(model.heads), "outputs": list(model.output_names)}
-    out.with_suffix(".json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+    summary = reporting.json_metrics(summary)
+    out.with_suffix(".json").write_text(json.dumps(summary, ensure_ascii=False, allow_nan=False, indent=1), encoding="utf-8")
     missing = len(account["route"]["feature cards missing"])
     print(f"export: {len(cards):,} cards ({account['cards']['carried']:,} carried, {len(fresh)} fresh, {len(model.carried)} dropped);"
           f" {len(archs)} archetypes ({account['archetypes']['carried']} carried, {len(fresh_arch)} fresh, {len(model.carried_arch)} dropped);"

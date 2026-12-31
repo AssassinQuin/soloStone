@@ -10,6 +10,21 @@ internal static class SearchPlanningProof
     internal static void Run()
     {
         Archetypes.Load(DeckList.FindFile("data/league/wild-meta-2026-12.json"));
+        // 后手公开获得的额外手牌不能挤占三十张起始牌表的槽位。
+        var priest = DeckList.FromMetaFile(DeckList.FindFile("data/league/wild-meta-2026-12.json"), "953d43b55ac7");
+        var boar = DeckList.FromMetaFile(DeckList.FindFile("data/league/wild-meta-2026-12.json"), CommandLine.Boarlock);
+        foreach (var spec in new[] { new GameSpec(priest, boar, 9731102, 2), new GameSpec(boar, priest, 9731201, 1) })
+        {
+            Game opening = Runner.NewGame(spec);
+            for (int i = 0; i < 2; i++)
+                MechanicProof.Check(Runner.Act(opening, Runner.Legal(opening).OfType<ChooseTask>()
+                    .OrderByDescending(t => t.Choices.Count).First()), "keep opening cards");
+            var opponent = opening.CurrentPlayer.Opponent;
+            var world = WorldSampler.Sample(opening, opponent, null, null, 7, strictPool: true);
+            MechanicProof.Check(world.Redrawn == 30 && world.KeepShort == 0 && world.Residual == 0
+                && world.HandSlots.Count(c => c == null) == 1,
+                $"seed {spec.Seed}: deal all and only the opening deck");
+        }
         var mine = ProofScaffold.SmokeDeck("HERO_07", "mine", ("CS2_168", 8));
         var large = ProofScaffold.SmokeDeck("HERO_01", "large", ("CS2_168", 34));
         Game game = Runner.NewGame(new GameSpec(mine, large, 17) { Shuffled = false });

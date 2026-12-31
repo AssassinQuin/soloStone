@@ -18,7 +18,8 @@ from . import samples as S
 from .heads import ALL_HEADS, HEAD_OUTPUTS
 from .model import HAND_ROWS, Net
 from .readback import (QUALITY_BLANK_PLAYED, QUALITY_CRASHED, QUALITY_KNOWN, QUALITY_REPLAY_UNALIGNED,
-                       QUALITY_SEARCH_FALLBACK)
+                       QUALITY_SEARCH_AUDITED, QUALITY_SEARCH_FALLBACK, QUALITY_SEARCH_FAULT,
+                       QUALITY_SEARCH_OVERFLOW, QUALITY_SEARCH_REFUSED)
 
 STATE_ROWS = S.MAX_ROWS          # Observation.MaxRows：状态行补空到这个数
 ACTION_ROWS = S.MAX_ACTIONS      # Observation.MaxActions：动作行补空到这个数
@@ -387,15 +388,26 @@ def sample_partition(s: S.Samples, hold_game: np.ndarray, strict: bool = False):
     admitted = np.ones(s.games, dtype=bool)
     report = None
     if strict:
-        quality = s.quality if s.quality is not None else np.zeros(s.games, dtype=np.uint8)
+        quality = s.quality if s.quality is not None else np.zeros(s.games, dtype=np.uint16)
         known = (quality & QUALITY_KNOWN) != 0
         crashed = (quality & QUALITY_CRASHED) != 0
+        # 搜索决定的单选行没有根值。只有真正存在选择时才校验估值。
+        searched = (s.label == -2) & (s.kind == 1) & (s.actions > 1)
+        missing_root = np.zeros(s.games, dtype=bool)
+        missing_root[s.game[searched & ~(np.isfinite(s.value) & (s.value >= 0) & (s.value <= 1))]] = True
+        search_games = np.zeros(s.games, dtype=bool)
+        search_games[s.game[s.label == -2]] = True
         reasons = {
             "crashed": crashed,
             "unfinished": known & ~crashed & (s.finished == 0),
             "blank_played": (quality & QUALITY_BLANK_PLAYED) != 0,
             "replay_unaligned": (quality & QUALITY_REPLAY_UNALIGNED) != 0,
             "search_fallback": (quality & QUALITY_SEARCH_FALLBACK) != 0,
+            "search_unaudited": search_games & ((quality & QUALITY_SEARCH_AUDITED) == 0),
+            "search_refused": (quality & QUALITY_SEARCH_REFUSED) != 0,
+            "search_fault": (quality & QUALITY_SEARCH_FAULT) != 0,
+            "search_overflow": (quality & QUALITY_SEARCH_OVERFLOW) != 0,
+            "missing_root": missing_root,
             "legacy_unknown": ~known,
         }
         rejected = np.logical_or.reduce(tuple(reasons.values()))

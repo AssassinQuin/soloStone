@@ -8,7 +8,7 @@ namespace LeagueSim;
 
 /// <summary>一个座位的答案从哪里来（录音策略写样本时问谁）。按配置定——策略名和有没有 --labeler，
 /// 见 <see cref="SeatPolicies.SourceOf"/>——不从策略实现了哪个接口推：包在策略外面的壳（对局日志的 LoggedPolicy）
-/// 不转发接口，按类型推出来的角色会随包装变。</summary>
+/// 只转发估值，按类型推出来的角色会随包装变。</summary>
 public enum AnswerSource
 {
     /// <summary>没有答案（-1）：贪心、随机、没配老师的网络——只记局面、价值和输赢。</summary>
@@ -109,9 +109,18 @@ public sealed class SeatPolicies : IDisposable
     /// <summary>把实际对局结果交给两个样本记录器。</summary>
     public void CompleteGame(GameResult result)
     {
-        // 回退改变了双方后续轨迹和终局，即使只录另一座位也要标记。
-        bool fallback = _actingSearch.Any(search => search?.Fallbacks > 0);
-        foreach (RecordingPolicy recorder in _recorders) recorder?.CompleteGame(result, fallback);
+        // 只取本局两座，历史策略留在汇总表里。即使只录对手，异常也会改变共同终局。
+        SampleQuality quality = SampleQuality.Unknown;
+        foreach (MctsPolicy search in _actingSearch)
+        {
+            if (search == null) continue;
+            quality |= SampleQuality.SearchAudited;
+            if (search.Fallbacks > 0) quality |= SampleQuality.SearchFallback;
+            if (search.RefusedLeaves > 0) quality |= SampleQuality.SearchRefused;
+            if (search.VoidSimulations > 0 || search.InternalFaults > 0) quality |= SampleQuality.SearchFault;
+            if (search.OverflowDecisions > 0) quality |= SampleQuality.SearchOverflow;
+        }
+        foreach (RecordingPolicy recorder in _recorders) recorder?.CompleteGame(result, quality);
     }
 
     /// <summary>收尾：把采集时抛了的局数和整轮墙钟毫秒交给两个 writer 写文件尾（往后模拟花的毫秒扣掉，进尾的是打对局本身的耗时）。
@@ -236,7 +245,7 @@ public sealed class SeatPolicies : IDisposable
             if (_recorders[seat - 1] == null && _options.Labeler != null)
                 policy = new LabelAgreement(mcts, Policies.Create(_options.Labeler, seed * 7919 + 10 + seat, _options.Settings), this);
         }
-        // 答案来源按配置定一次；要问的那一个（会判的策略、搜索策略）在日志壳包上之前拿住——壳不转发接口。
+        // 答案来源按配置定一次；要问的那一个（会判的策略、搜索策略）在日志壳包上之前拿住——壳只转发估值。
         AnswerSource source = SourceOf(kind, _options.Labeler);
         _source[seat - 1] = source;
         _self[seat - 1] = source == AnswerSource.Self ? (IJudging)policy : null;
@@ -341,7 +350,7 @@ public sealed class SeatPolicies : IDisposable
     /// 平均价值），树选中的下标、根访问数、根价值、耗时，退回带原因，抽世界的读数一行，配了老师时把判票也写上；
     /// 换牌和唯一合法动作记一行「未搜索」；别的策略只写选了什么（报得出价值的带上价值）。
     /// 决定块是给「蒙特卡洛树搜索有没有生效」看的。</summary>
-    private sealed class LoggedPolicy : IPolicy
+    private sealed class LoggedPolicy : IValuePolicy
     {
         private readonly IPolicy _inner;
         private readonly MctsPolicy _mcts;   // 里层不是 mcts（或 mcts 被包在 LabelAgreement 里）时是 null，统计从它身上读。
@@ -354,6 +363,8 @@ public sealed class SeatPolicies : IDisposable
             _inner = inner; _mcts = mcts; _seat = seat; _owner = owner;
         }
 
+        // RecordingPolicy 从实际出手的包装链读取根值，开启日志不能改变样本。
+        public float LastValue => _inner is IValuePolicy valued ? valued.LastValue : float.NaN;
         public string Name => _inner.Name;
 
         public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal)

@@ -537,6 +537,7 @@ internal static class SamplesProof
         {
             SearchedAnswersThroughSeatPolicies(boarlock, Path.Combine(root, "search"));
             SearchedAnswersThroughSeatPolicies(boarlock, Path.Combine(root, "search-q"), recordQ: true);
+            LoggingPreservesSearch(boarlock, Path.Combine(root, "transparent"));
             TeacherAnswersWithALabeler(boarlock, Path.Combine(root, "labelled"));
             LineAnswersSurviveTheLog(boarlock, Path.Combine(root, "logged"));
             GreedyHasNoAnswer(boarlock, Path.Combine(root, "greedy"));
@@ -573,6 +574,7 @@ internal static class SamplesProof
             traced: log == null ? null : (g, task, step, done) => log.Action(step, g.Turn, done, g));
         log?.Result(result);
         log?.Save();
+        seats.CompleteGame(result);
         seats.Finish(0, 0);   // 关掉最后一局的块再写文件尾（Close 是懒的）
         Check(result.Finished, $"{tag}: the game finished ({result.Error ?? "-"})");
         var sets = new SampleSet[2];
@@ -582,6 +584,38 @@ internal static class SamplesProof
             sets[seat - 1] = SampleSet.Read(stream);
         }
         return (sets, seats.MctsSeats);
+    }
+
+    // 走完整的座位包装链，单测裸策略发现不了日志层吞掉胜率的问题。
+    private static void LoggingPreservesSearch(DeckList deck, string dir)
+    {
+        string[] args = { "--samples-dir", dir, "--policy", "mcts", "--model", TinyEvaluator(),
+            "--mcts-simulations", "8", "--mcts-wave", "4", "--strict-pool" };
+        var plain = PlayThroughSeatPolicies(args, deck, 9731017, "plain").Sets;
+        var logged = PlayThroughSeatPolicies(args.Concat(new[] { "--log-dir", dir }).ToArray(), deck, 9731017, "logged").Sets;
+        for (int seat = 0; seat < 2; seat++)
+        {
+            var a = plain[seat].Games.Single();
+            var b = logged[seat].Games.Single();
+            Check(a.Quality == (SampleQuality.Known | SampleQuality.SearchAudited) && b.Quality == a.Quality,
+                $"seat {seat}: both samples require a clean search audit ({a.Quality}, {b.Quality})");
+            Check(a.Winner == b.Winner && a.Decisions.Count == b.Decisions.Count,
+                $"seat {seat}: logging changed the result or trajectory length");
+            int searched = 0;
+            foreach (var (x, y) in a.Decisions.Zip(b.Decisions))
+            {
+                Check(x.Turn == y.Turn && x.Label == y.Label && x.Card.SequenceEqual(y.Card)
+                    && x.Card2.SequenceEqual(y.Card2) && x.Deck.SequenceEqual(y.Deck) && x.Num.SequenceEqual(y.Num)
+                    && x.ActionCard.SequenceEqual(y.ActionCard) && x.ActionCard2.SequenceEqual(y.ActionCard2)
+                    && x.ActionNum.SequenceEqual(y.ActionNum) && (x.Visits ?? []).SequenceEqual(y.Visits ?? []),
+                    $"seat {seat} step {x.Step}: logging changed observations or actions");
+                Check(x.Value.Equals(y.Value), $"seat {seat} step {x.Step}: logging changed value {x.Value} to {y.Value}");
+                if (x.Label != -2 || x.Actions <= 1) continue;
+                Check(y.Value is >= 0 and <= 1 && y.Visits.Any(n => n > 0), $"invalid search at {y.Step}");
+                searched++;
+            }
+            Check(searched > 0, $"seat {seat}: no comparable search decisions");
+        }
     }
 
     // ②：mcts 对 mcts、没配老师。普通决定 -2 加访问数（和动作行同长、没有负数），换牌是留位，整份文件没有 -1；

@@ -48,6 +48,20 @@ class AuditQuality(unittest.TestCase):
         write_samples(path, VOCAB, "quality regression", games, run={"games_unfinished": 4, "games_crashed": 2})
         return path
 
+    def test_search_audit_survives_binary_and_cache(self):
+        flags = readback.QUALITY_SEARCH_AUDITED | readback.QUALITY_SEARCH_FAULT | readback.QUALITY_SEARCH_OVERFLOW
+        d = decision(1, 3, 1, 0, 3, 1)
+        path = self.root / "fault.ls4"
+        write_samples(path, VOCAB, "fault", [dict(finished=flags | 3, winner=1, turns=3,
+                      stats=[0] * 8, seed=1, first=1, decisions=[d])])
+        for samples in (S.decode(path), S.cached([path], None, self.root / "cache")):
+            self.assertEqual(int(samples.quality[0]), flags | 2)
+            _, _, admitted, report = B.sample_partition(samples, np.zeros(1, dtype=bool), strict=True)
+            self.assertFalse(admitted[0])
+            self.assertEqual(report["rejected"]["records"], 1)
+            for reason in ("search_fault", "search_overflow"):
+                self.assertEqual(report["reasons"][reason]["records"], 1)
+
     def test_quality_reasons_and_legacy_default(self):
         path = self.samples()
         s = S.decode(path)
@@ -67,6 +81,8 @@ class AuditQuality(unittest.TestCase):
             "blank_played": {"records": 4, "decisions": 4},
             "replay_unaligned": {"records": 4, "decisions": 4},
             "search_fallback": {"records": 0, "decisions": 0},
+            **{reason: {"records": 0, "decisions": 0} for reason in
+               ("search_unaudited", "search_refused", "search_fault", "search_overflow", "missing_root")},
             "legacy_unknown": {"records": 2, "decisions": 2},
         })
         train, held, _, report = B.sample_partition(s, hold)

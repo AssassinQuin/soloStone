@@ -2940,6 +2940,10 @@ class SearchSelect(LeagueCase):
         rows = seeded_records(len(labels))
         for row, (visits, label) in zip(rows, labels):
             row["decisions"][1] = decision(1, 3, 1, label, 2, seed=1, actions=len(visits or [1, 1]), visits=visits)
+            if label == -2:
+                row["finished"] |= B.QUALITY_SEARCH_AUDITED
+                if len(visits) > 1 and sum(visits):
+                    row["decisions"][1]["value"] = .5
         path = self.tmp_path / "visits.ls4"
         write_samples(path, VOCAB, "visits", rows, ARCH)
         return [path]

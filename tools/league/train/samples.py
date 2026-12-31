@@ -108,15 +108,15 @@ DECISION_TYPES = dict(label="<i4", phase="<i1", kind="<i1", seat="<i1", turn="<i
                       theirs="<i2", counts="<i2", actions="<i2", roll_k="<i4", roll_finish="<i4", roll_threat="<i4",
                       roll_crash="<i4", roll_unfinished="<i4", game="<i4")
 GAME_TYPES = dict(winner="<i1", finished="<i1", turns="<i2", mine_arch="<i2", their_arch="<i2", seed="<i4", first="<i1",
-                  source="<i2", quality="<u1")
+                  source="<i2", quality="<u2")
 ROW_COLUMNS = ("card", "card2", "deck")
 ACTION_COLUMNS = ("acard", "acard2")
 GAME_BOXES = ("my_deck", "their_deck", "trace")
 KIND_CHUNK = 50_000        # row_kinds 每次算几个决定的行
 
 # 磁盘缓存（load 走它，说明在文件开头）
-CACHE_VERSION = 3                 # 缓存的格式：行表怎么排、哪个数组进哪个文件变了的加一，旧缓存自动作废
-                                  # v2：visits 裁回访问数、均值另存 ameans（逐动作搜索均值）；v3：每局新增 quality 列
+CACHE_VERSION = 4                 # 缓存的格式：行表怎么排、哪个数组进哪个文件变了的加一，旧缓存自动作废
+                                  # quality 要容纳搜索审计、拒答、故障和溢出标志。
 CACHE_HOME = Path(__file__).resolve().parents[3] / "private" / "train-run" / "cache"   # 仓库的 private/ 下，不入库
 STATE_WIDTH = 3 + WIDTH           # 状态行表的一行：卡、第二卡、原型，加 16 个数（都是 int16）
 ACTION_WIDTH = 2 + WIDTH          # 动作行表的一行：卡、第二卡，加 16 个数
@@ -181,7 +181,7 @@ class Samples:
     state_table: np.ndarray | None = None   # 缓存来的：状态行表 int16 [行, STATE_WIDTH]；card、card2、deck、num 是它的列视图
     action_table: np.ndarray | None = None  # 缓存来的：动作行表 int16 [行, ACTION_WIDTH]
     cache: str | None = None                # 从哪个缓存目录读出来的（直接解码进内存的是 None）
-    quality: np.ndarray | None = None       # uint8 [G]：逐局质量标志，旧文件解码为 0
+    quality: np.ndarray | None = None       # uint16 [G]：逐局质量标志，旧文件解码为 0
     means: np.ndarray | Ragged | None = None  # [D]：答案是访问次数且写侧开了逐动作均值（SOLOSTONE_RECORD_Q）的决策的
                                   # 逐动作搜索均值（float32 数组，动作块同序，没访问是 nan），其余决策 None；缓存来的是
                                   # 按需解出来的。search_action_values() 取它；手工构造的 Samples 不给就是没有（None）

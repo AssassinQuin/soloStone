@@ -42,13 +42,18 @@ QUALITY_CRASHED = 4
 QUALITY_BLANK_PLAYED = 8
 QUALITY_REPLAY_UNALIGNED = 16
 QUALITY_SEARCH_FALLBACK = 32
-QUALITY_ISSUES = QUALITY_SEARCH_FALLBACK | QUALITY_CRASHED | QUALITY_BLANK_PLAYED | QUALITY_REPLAY_UNALIGNED
+QUALITY_SEARCH_AUDITED = 64
+QUALITY_SEARCH_REFUSED = 128
+QUALITY_SEARCH_FAULT = 256
+QUALITY_SEARCH_OVERFLOW = 512
+QUALITY_ISSUES = (QUALITY_SEARCH_FALLBACK | QUALITY_CRASHED | QUALITY_BLANK_PLAYED | QUALITY_REPLAY_UNALIGNED
+                  | QUALITY_SEARCH_REFUSED | QUALITY_SEARCH_FAULT | QUALITY_SEARCH_OVERFLOW)
 
 
 def game_status(status: int) -> tuple[int, int]:
     """拆出原来的 finished 位和逐局质量标志。旧文件的质量为零。"""
     quality = status & ~1
-    if quality and (not quality & QUALITY_KNOWN or quality & ~(QUALITY_KNOWN | QUALITY_ISSUES)):
+    if quality and (not quality & QUALITY_KNOWN or quality & ~(QUALITY_KNOWN | QUALITY_SEARCH_AUDITED | QUALITY_ISSUES)):
         raise FormatError(f"invalid game status {status}")
     return status & 1, quality
 TRAILER_BYTES = 7 * 4 + 2 * 8       # 哨兵 -1 之后的 7 个 int 加两个 long

@@ -35,7 +35,7 @@ except ImportError:  # requirements 里有 tqdm；没有它的环境退化为直
 
 from . import batches as B
 from . import corpus as datasets
-from . import selection
+from . import reporting, selection
 from . import model as M
 from . import samples as S
 from .batches import brief, iterate, loss_of, prefetch, score, targets, training_cards
@@ -181,6 +181,8 @@ def fit(args) -> int:
     # 价值目标的 λ 混合（--value-lambda，缺省 1.0）：1.0 时 targets 不建混合目标，训练一个数字不变。
     t = targets(s, routes, value_lambda=args.value_lambda, horizon="horizon" in trained)
     sample_w, weights_note = None, None
+    coverage = {"train": reporting.coverage(s, t, train_idx), "holdout": reporting.coverage(s, t, hold_idx)}
+    print("coverage: " + json.dumps(coverage), flush=True)
     weighted_idx = train_idx if admission is not None else None
     weighted_count = s.decisions if weighted_idx is None else len(weighted_idx)
     if args.unimplemented_weight != 1.0:
@@ -371,7 +373,7 @@ def fit(args) -> int:
             cache = os.path.relpath(cache)
         except ValueError:
             pass
-    fit_record = {"epochs run": len(history), "best epoch": best_epoch, "best held-out brier": best.get("brier"), "stopped early": stale >= args.patience,
+    fit_record = {"epochs run": len(history), "best epoch": best_epoch, **reporting.brier_history(history, best), "stopped early": stale >= args.patience,
                   "held-out result": best, "history": history, "seconds": round(time.time() - started, 1),
                   "size": args.size, "lr": args.lr, "batch": args.batch, "weight decay": args.decay, "clip": args.clip,
                   "patience": args.patience, "epoch cap": args.epochs, "seed": args.seed, "init": args.init,
@@ -381,6 +383,7 @@ def fit(args) -> int:
                   "value_lambda": float(args.value_lambda), "select": selector,
                   "value_bins": int(model.value_bins), "value_gamma": (value_init or {}).get("gamma"),
                   "value init": value_init}
+    fit_record["coverage"] = coverage
     fit_record["admission"] = admission
     fit_record["corpus_sha256"] = corpus.digest
     data = {"files": len(paths), "corpus": str(args.corpus), "records": s.games, "decisions": s.decisions,
@@ -398,7 +401,8 @@ def fit(args) -> int:
     summary = {"model": str(out), "onnx": exported, "checkpoint": str(out.with_suffix(".pt")), "size": args.size,
                "heads": list(trained), "outputs": list(model.output_names), "split": {"mod": mod, "below": below, "rule": "hash"}, "data": data,
                "routes": routes.representatives(s.vocab) if routes is not None else {}, "fit": fit_record}
-    out.with_suffix(".json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+    summary = reporting.json_metrics(summary)
+    out.with_suffix(".json").write_text(json.dumps(summary, ensure_ascii=False, allow_nan=False, indent=1), encoding="utf-8")
     print(f"wrote {out.with_suffix('.pt')}, {exported or 'no .onnx (onnx missing)'} and {out.with_suffix('.json')}; best held-out {metric.key} {best[metric.key]:.4f}"
           f" (select {selector}) at epoch {best_epoch} of {len(history)}; {time.time() - started:.1f} s", flush=True)
     print(f"fit exports in the samples' vocabulary ({len(s.vocab):,} cards); for the engine's current one align it by card ID:"

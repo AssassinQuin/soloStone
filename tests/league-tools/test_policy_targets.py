@@ -8,19 +8,54 @@ from league_case import LeagueCase
 from test_train import CPU, MISSING, np, synthetic, torch
 
 if torch is not None:
-    from league.train import batches as B
+    from league.train import batches as B, reporting
 
 
 @unittest.skipIf(torch is None, MISSING)
 class PolicyTargets(LeagueCase):
     def test_strict_rejects_entire_fallback_game(self):
         s = synthetic(12, games=3)
-        s.quality = np.full(3, B.QUALITY_KNOWN, dtype=np.uint8)
+        s.quality = np.full(3, B.QUALITY_KNOWN, dtype=np.uint16)
         s.quality[1] |= B.QUALITY_SEARCH_FALLBACK
         train, _, admitted, report = B.sample_partition(s, np.zeros(3, dtype=bool), strict=True)
         np.testing.assert_array_equal(admitted, [True, False, True])
         np.testing.assert_array_equal(train, np.flatnonzero(s.game != 1))
         self.assertEqual(report["reasons"]["search_fallback"], {"records": 1, "decisions": 4})
+
+    def test_missing_roots_legacy_and_refused_are_not_clean_search(self):
+        s = synthetic(20, games=5)
+        s.quality = np.full(5, B.QUALITY_KNOWN | B.QUALITY_SEARCH_AUDITED, dtype=np.uint16)
+        s.quality[0] = B.QUALITY_KNOWN
+        s.quality[2] |= B.QUALITY_SEARCH_REFUSED
+        s.kind[:] = 1
+        s.label[:] = -2
+        s.actions[:] = 2
+        s.value[:] = .7
+        s.value[s.game == 1] = np.nan
+        s.actions[s.game == 3] = 1
+        s.value[s.game == 3] = np.nan
+        s.value[s.game == 4] = 1.1
+        _, _, admitted, report = B.sample_partition(s, np.zeros(5, dtype=bool), strict=True)
+        np.testing.assert_array_equal(admitted, [False, False, False, True, False])
+        self.assertEqual(report["reasons"]["missing_root"]["records"], 2)
+        self.assertEqual(report["reasons"]["search_refused"]["records"], 1)
+        self.assertEqual(report["reasons"]["search_unaudited"]["records"], 1)
+
+    def test_constant_belief_and_selected_epoch_are_visible(self):
+        s = synthetic(20, games=5)
+        s.first[:] = 1
+        t = B.targets(s)
+        t.belief_row[:] = 0
+        coverage = reporting.coverage(s, t, np.arange(s.decisions))
+        self.assertEqual(coverage["always first accuracy"], 1)
+        self.assertEqual(coverage["warnings"], ["single_first_seat", "constant_belief_position"])
+        t.has_belief[:] = False
+        self.assertIsNone(reporting.coverage(s, t, np.arange(s.decisions))["always first accuracy"])
+        history = [{"epoch": 26, "brier": .12857}, {"epoch": 39, "brier": .14488}]
+        stats = reporting.brier_history(history, history[1])
+        self.assertEqual(stats["min brier epoch"], 26)
+        self.assertEqual(stats["selected held-out brier"], .14488)
+        self.assertEqual(reporting.json_metrics([{"agreement": math.nan}]), [{"agreement": None}])
 
     def test_only_real_choices_scale_policy_gradient(self):
         # 一条搜索、一条示范有两个选项，另两条被迫执行，最后一条搜索失败。
