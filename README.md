@@ -20,7 +20,7 @@ Progress at a glance. Every number behind a row lives in the tracker, `docs/WILD
 | # | Milestone | What it covers | Status |
 |---|---|---|---|
 | M1 | The engine plays the Wild pool | Boarlock and the pool lists finish quickly and correctly; every league proof green; no pool card without behaviour | ✅ 2026-12-17 |
-| M2 | First-generation pipeline | observation → samples → trainer → ONNX → neural policy; real-match replay step-exact; owner-agreement number in `evaluate` | ✅ 2026-12-17 |
+| M2 | First-generation pipeline | observation → samples → trainer → ONNX → neural policy; step-by-step real-match replay; owner-agreement number in `evaluate` | ✅ 2026-12-17 |
 | M3 | Opponent belief in the encoding (V2 steps 0–2) | container training flow; candidate-deck rows + `deck` tensor + Bayesian posterior + activation count; sample format 2; trainer follows | ✅ 2026-12-17 |
 | M4 | Value network V2 passes acceptance (steps 2b, 3–9) | search tree with per-decision timing; world-sampling design approved and built; round-0 mirror samples with forward-simulated labels; networks trained side by side; the six acceptance lines | 🔄 steps 0–9 done 2026-12-19. Current shape: the seven-head network (M tier) with seed-based holdout, ID-keyed checkpoints and an on-disk sample cache; the simulator reads head sets from ONNX metadata and the real model plays with zero fallbacks (dump parity 1e-6); the advisor entry (`advise-record`) works end to end. Rounds, acceptance lines and the current numbers live in tracker 2.1. |
 | M5 | Self-play loop running (steps 10–12) | loop design approved and built; one paired win-rate table per round; interruptible and resumable | ✅ 2026-12-24: round-5 ran the first full post-P0 chain end to end; mirror + multi-archetype matrix A/B (73.6% vs round-4, 56.7% vs teacher), the pin-snapshot line and the HSMonk per-archetype main anchor in place, sampling resumed mid-round across the CPU→GPU switchover, and both red segments (owner-evaluate belief crash, gauge proof GPU pseudo-red) were fixed in-loop |
@@ -62,9 +62,10 @@ prints the results. Options go after `--`, for example `-- --games 30 --policy g
 
 `python -I -B tools/league/replay_from_log.py --out <dir> <Power.log>` writes one anonymous JSON record per game, for
 replaying it in the engine and comparing the state after each step. The record format `solostone-replay/1` is documented
-at the top of that file. A real `Power.log` holds player names: it is read only on the owner's machine, and neither the
-log nor the records are committed. The engine-side replayer replays a record step-exact (zero retries on the checked
-records) and converts records into sample files tagged `owner-replay`; `evaluate` reports the owner-agreement rate.
+at the top of that file. Raw logs contain player names and stay on the owner's machine. Anonymized records live in
+`data/replay-records/`. The replayer reports retries, state differences and legal action differences separately.
+A match after retry can include inferred choices. See [the tracker](docs/WILD_LEAGUE_TRACKER.md) for current coverage.
+Converted samples carry the `owner-replay` tag. `evaluate` reports the owner-agreement rate.
 
 ## Licence
 
