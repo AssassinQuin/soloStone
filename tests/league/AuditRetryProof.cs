@@ -33,12 +33,50 @@ internal static class AuditRetryProof
         CheckOverloadBalance();
         CheckMagneticPosition();
         CheckDuplicatePlacement();
+        CheckPotion();
         var game = MechanicProof.NewGame();
         LeagueCardsProof.Summon(game.Player1, "SC_412");
         game.DeathProcessingAndAuraUpdate();
         var fitted = ReplaySubstitute.FitZilliax(game.Player1, new MinionState { Attack = 4, Health = 5 });
         MechanicProof.Check(fitted?.ATK == 3 && fitted.Health == 5 && fitted.Power?.Aura != null,
             "the existing attack aura is not part of the assembled modules");
+    }
+
+    private static void CheckPotion()
+    {
+        const string id = "JAIL_504t3p";
+        var game = MechanicProof.NewGame();
+        var owner = game.Player1;
+        MechanicProof.SetHand(owner, id, id);
+        MechanicProof.Mana(owner, 5);
+        var step = new StepInfo { Actor = 1, Turn = game.Turn, Kind = "option", Block = "PLAY",
+            Source = new() { Player = 1, Zone = "HAND", Card = id, Kind = "SPELL", Pos = 2 },
+            Target = new() { Player = 2, Zone = "PLAY", Card = game.Player2.Hero.Card.Id, Kind = "HERO" },
+            State = ReplayCapture.CaptureState(game) };
+        var record = new ReplayRecord { LocalPlayer = 1, Steps = new() { step } };
+        var actual = game.CloneExact();
+        var caster = actual.Player1;
+        Generic.ChangeEntityBlock(caster, caster.HandZone[1],
+            GeneratedDefinitionRules.Potion(Cards.FromId("CFM_621t2"), Cards.FromId("CFM_621t3")), false);
+        MechanicProof.Check(Generic.PlayCard(caster, caster.HandZone[1], actual.Player2.Hero), "reference potion plays");
+        record.Final = ReplayCapture.CaptureState(actual);
+        var report = new ReplayReport();
+        var verified = ReplayRetry.FitPotion(game, record, 0, report);
+        MechanicProof.Check(verified != null && report.InferredPotionSteps.SetEquals(new[] { 1 })
+            && report.RetriedSteps.Contains(1) && owner.HandZone.Count == 2 && owner.RemainingMana == 5
+            && !owner.HandZone[1].Card.MustHaveTargetToPlay && !verified.Player1.HandZone[0].Card.MustHaveTargetToPlay,
+            "fit only the recorded slot, never mutate the original game");
+        MechanicProof.Check(ReplayRetry.FitPotion(verified, record, 0, new ReplayReport()) == null,
+            "matching natural recipe does not count as an inference");
+        MechanicProof.Check(ReplayExecute.ExecuteStep(verified, record, 0, null, null) == null
+            && ReplayState.CompareState(verified, record.Final, 1).Count == 0, "verified recipe reproduces damage and armor");
+        record.Source = new SourceInfo { Session = "solostone" };
+        MechanicProof.Check(ReplayRetry.FitPotion(game, record, 0, new ReplayReport()) == null,
+            "engine records keep the original ingredients");
+        record.Source = null;
+        record.Final.P1.ManaLeft = 0;
+        MechanicProof.Check(ReplayRetry.FitPotion(game, record, 0, new ReplayReport()) == null,
+            "a plausible target cannot excuse a different mana balance");
     }
 
     private static void CheckDuplicatePlacement()

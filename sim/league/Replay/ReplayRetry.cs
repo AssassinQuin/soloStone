@@ -343,6 +343,58 @@ internal static class ReplayRetry
         return null;
     }
 
+    /// <summary>在克隆上验证匿名药水配方，只接受原手牌格、目标和下一可见状态都一致的打法。</summary>
+    internal static Game FitPotion(Game game, ReplayRecord record, int s, ReplayReport report)
+    {
+        var step = record.Steps[s];
+        if (step.Source is not { Zone: "HAND", Card: "JAIL_504t3p", Pos: > 0 } src
+            || src.Player != step.Actor || src.Kind != "SPELL" || step.Kind is not ("option" or "block")
+            || step.Block != "PLAY" || step.Actor != record.LocalPlayer || IsEngineRecord(record)) return null;
+        var next = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+        var hand = Player(game, step.Actor).HandZone;
+        int slot = src.Pos - 1;
+        if (next?.Turn != step.Turn || next.P1?.Hero == null || next.P2?.Hero == null
+            || slot >= hand.Count || hand[slot].Card.Id != src.Card
+            || step.State?.Player(step.Actor)?.Hand?.ElementAtOrDefault(slot) != src.Card) return null;
+
+        // 同一模板的各瓶成分独立。先验证原配方，避免把能正常重演的动作改成推断。
+        bool Matches(Game trial)
+        {
+            var held = Player(trial, step.Actor).HandZone[slot];
+            var legal = Runner.Legal(trial);
+            if (ReplayMatch.FindTask(trial, legal, record, s, out var task, out _, out _, 0) != null
+                || task is not PlayCardTask play || play.Source != held
+                || (play.ActionTarget == null) != (step.Target == null)) return false;
+            return ExecuteStep(trial, record, s, null, null) == null
+                && !HasPendingChoice(trial) && CompareState(trial, next, record.LocalPlayer, null, true).Count == 0;
+        }
+        if (Matches(game.CloneExact())) return null;
+        var parts = Cards.FromId(src.Card).Entourage.Select(Cards.FromId).ToArray();
+        var recipes = (from first in parts from second in parts
+                       where first != null && second != null && first != second
+                       let potion = GeneratedDefinitionRules.Potion(first, second)
+                       where potion.MustHaveTargetToPlay == (step.Target != null)
+                       select (first, second, potion)).ToList();
+        // 配方可能含随机复活。优先尝试实际随机流，所有配方共享重试上限。
+        int attempts = 0;
+        for (int burn = 0; burn < 8; burn++)
+            foreach (var (first, second, potion) in recipes)
+            {
+                if (++attempts > 128) return null;
+                var candidate = game.CloneExact();
+                var owner = Player(candidate, step.Actor);
+                Generic.ChangeEntityBlock(owner, owner.HandZone[slot], potion, false);
+                BurnRandom(candidate, burn);
+                if (!Matches(candidate.CloneExact())) continue;
+                report.InferredPotionSteps.Add(s + 1);
+                report.RetriedSteps.Add(s + 1);
+                report.Retries.Add($"step {s + 1}: inferred potion at hand position {src.Pos}, "
+                    + $"compatible ingredients {first.Id} + {second.Id}, {burn} random draws burned");
+                return candidate;
+            }
+        return null;
+    }
+
     // 取走 k 个随机数。Game.Random 是引擎内部属性，这里用一处受控的反射拿到；引擎更新时这里会显式抛错，不会悄悄算错。
     internal static void BurnRandom(Game game, int draws)
     {

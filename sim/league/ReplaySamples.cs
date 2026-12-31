@@ -126,7 +126,7 @@ public static class ReplaySamples
         if (pending.Values.Any(sample => sample.BlankPlay)) quality |= SampleQuality.BlankPlayed;
         if (!report.FullyMatched || report.LegalFindings.Count != 0 || report.MissingCards.Count != 0 || result.Skipped > 0
             || report.SkippedSteps.Count != 0 || report.BlankCards.Count != 0 || report.InferredRewindSteps.Count != 0
-            || report.InferredSideboards.Count != 0 || report.InferredMagneticSteps.Count != 0
+            || report.InferredSideboards.Count != 0 || report.InferredMagneticSteps.Count != 0 || report.InferredPotionSteps.Count != 0
             || (!ReplayCommon.IsEngineRecord(record) && report.Retries.Count != 0))
             quality |= SampleQuality.ReplayUnaligned;
         int turns = record.Final?.Turn ?? (record.Steps is { Count: > 0 } ? record.Steps[^1].State?.Turn ?? 0 : 0);

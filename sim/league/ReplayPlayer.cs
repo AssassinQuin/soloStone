@@ -53,6 +53,8 @@ public sealed class ReplayReport
     public SortedSet<int> InferredRewindSteps { get; } = new();
     /// <summary>由战场变化推断的磁力落位，不用作严格训练答案。</summary>
     public SortedSet<int> InferredMagneticSteps { get; } = new();
+    /// <summary>由匿名记录后续状态验证的兼容药水配方，不代表原始成分已知。</summary>
+    public SortedSet<int> InferredPotionSteps { get; } = new();
     /// <summary>因选择尚在结算或目标已合并而未独立比较状态的步号。</summary>
     public SortedSet<int> DeferredSteps { get; } = new();
     /// <summary>正常执行且没有重试或校正的动作数，仍可能使用隐藏区的记录信息。</summary>
