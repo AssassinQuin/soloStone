@@ -1,5 +1,5 @@
+// 孤胆游侠雷诺（WW_0700）的战吼和雷诺的手枪，换英雄时先装填子弹。
 using System.Collections.Generic;
-using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
@@ -45,9 +45,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
                 // 先上膛：本回合的子弹换到技能位上。
                 SwappingHeroPowerRules.Replace(c, s, Bullets);
-                // 战吼：开局时没有重复的牌才生效。不是消灭：敌方随从一个个移出对局（先抄一份名单，边移边改场）。
+                // 休眠中的实体仍占战场格，但不能被本次战吼移除。移出前先拍下可交互随从的名单。
                 if (!DeckbuildingRules.StartedWithNoDuplicates(c)) return;
-                foreach (var minion in c.Opponent.BoardZone.ToArray())
+                foreach (var minion in c.Opponent.BoardZone.Interactable)
                     Generic.RemoveMinionFromGame(minion);
             }) };
         }
