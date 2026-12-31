@@ -229,7 +229,7 @@ def layer3_distribution(s: S.Samples, alarms, floor: int = ARCH_FLOOR) -> dict:
     return stats
 
 
-def layer2_discrimination(s: S.Samples, kinds: np.ndarray, model, split, device, alarms, batch: int = 512, rule: str = "mod") -> dict:
+def layer2_discrimination(s: S.Samples, kinds: np.ndarray, model, split, device, alarms, batch: int = 512, rule: str = "mod", strict: bool = False) -> dict:
     """L2 指标判别力：留出决定上池化 vs 层内 concordance 的落差、对手身份消融探针、平凡基线
     （常数 0.5、固定胜率、对阵表先验）。split 是 (mod, below)，rule 是检查点里的切分规则键；
     torch 不在的环境不会走到这里（main 拦下）。"""
@@ -238,8 +238,8 @@ def layer2_discrimination(s: S.Samples, kinds: np.ndarray, model, split, device,
 
     mod, below = split
     hold_game = B.holdout_mask(s.seed, mod, below, rule=rule)
-    all_idx = B.usable(s)
-    hold_idx = all_idx[hold_game[s.game[all_idx]]]
+    _, hold_idx, admitted, _ = B.sample_partition(s, hold_game, strict=strict)
+    hold_game &= admitted
     stats = {"split": {"mod": int(mod), "below": int(below), "rule": rule}, "holdout_records": int(hold_game.sum()),
              "holdout_decisions": int(len(hold_idx))}
     if not len(hold_idx):
@@ -455,7 +455,8 @@ def main(argv=None) -> int:
                 print(f"[diagnostics] model {args.model} on {device}, split mod {split[0]} below {split[1]} rule {rule}", flush=True)
                 model = load_model(Path(args.model), device, card_ids=s.vocab, arch_names=s.arch_names, heads=("value",))
                 print("[diagnostics] L2 (predict on held-out, ablation probe)...", flush=True)
-                stats["L2"] = layer2_discrimination(s, kinds, model, split, device, alarms, args.batch, rule=rule)
+                stats["L2"] = layer2_discrimination(s, kinds, model, split, device, alarms, args.batch, rule=rule,
+                                                    strict=((saved.get("fit") or {}).get("admission") or {}).get("mode") == "strict")
             except (OSError, KeyError, ValueError, RuntimeError) as error:
                 alarms.append(alarm("L2", "model-load", f"检查点读不出来或装不上：{error}", "critical"))
                 return finish(1)

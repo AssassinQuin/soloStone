@@ -47,96 +47,71 @@ public static class WorldSampler
         ZoneSlots deckSlots = Classify(deckEntities, candidateUnion);
 
         // ---- 公开的牌（设计第 6 节的 G）：打牌历史 ∪ 墓地 ∪ 身份标记在的暗牌，按实体去重 ----
-        // 历史、墓地两段和 Observation.Build 算 publicIds 的同一段口径：打完就进墓地的牌（法术、耗尽的武器、
-        // 死掉的随从）在两处是同一个实例，只算一次证据；墓地里没打过的牌（弃牌、烧牌、销毁）照样公开。
+        // 和观察共用同一份公开证据，打出后仍暗置的奥秘不能暴露身份。
         var publicEntities = new HashSet<int>();
-        var publicIds = new List<string>();
-        foreach (var played in them.PlayHistory)
-            if (publicEntities.Add(played.SourceId) && played.SourceCard != null)
-                publicIds.Add(played.SourceCard.Id);
-        foreach (IPlayable dead in them.GraveyardZone)
-            if (publicEntities.Add(dead.Id)) publicIds.Add(dead.Card.Id);
+        var publicIds = Archetypes.PublicIds(them, publicEntities);
         foreach (ZoneSlots slots in new[] { secretSlots, handSlots, deckSlots })
             foreach (IPlayable known in slots.KnownPosition.Concat(slots.KnownIdentity))
                 if (publicEntities.Add(known.Id)) publicIds.Add(known.Card.Id);
 
-        // ---- 抽原型（设计第 2 节）：belief 行上的分布；不是分布退占比（Share），占比全是 0 退均匀 ----
-        int archetypeIndex = -1;             // Archetypes.Table 的序号（WorldLog 里 arch= 的值）；没有候选行 = -1
-        Archetypes.Entry archetype = null;
-        if (candidates.Count != 0)
-        {
-            double[] rows = BeliefRows(belief, candidates.Count);
-            int picked;
-            if (rows != null)
-            {
-                picked = WeightedIndex(rows, rng);
-            }
-            else
-            {
-                var shares = new double[candidates.Count];
-                double shareSum = 0;
-                for (int i = 0; i < candidates.Count; i++) shareSum += shares[i] = candidates[i].Share;
-                picked = shareSum > 0 ? WeightedIndex(shares, rng) : rng.Next(candidates.Count);
-            }
-            archetype = candidates[picked];
-            archetypeIndex = Archetypes.IndexOf(archetype.Name);
-        }
-
-        // ---- 抽版本（设计第 2 节）：按局数占比抽一套；对方公开的牌里，凡是这套原型主牌表有的，不在某套
-        // 版本牌表里的，那套排除；全被排除就不排除。这套原型没有版本牌表时，走「没有候选行」的同一条路
-        // 退成对手真实主牌表（belief 已经抽过原型，这里只是没有可用的版本牌表——真表是最不意外的池）。
-        IReadOnlyList<(string Id, int Count)> listRows = null;
-        int versionIndex = -1;               // 抽到的版本牌表在 VersionLists 里的下标；没抽到（退真表）= -1
-        if (archetype != null)
-        {
-            IReadOnlyList<Archetypes.VersionListInfo> versions = Archetypes.VersionLists(archetypeIndex);
-            var usable = new List<int>(versions.Count);
-            for (int i = 0; i < versions.Count; i++) usable.Add(i);
-            if (usable.Count != 0 && publicIds.Count != 0)
-            {
-                List<string> required = publicIds.Where(archetype.Contains).Distinct().ToList();
-                if (required.Count != 0)
-                {
-                    List<int> kept = usable.Where(i => required.All(id => versions[i].Cards.Any(row => row.Id == id))).ToList();
-                    if (strictPool || kept.Count != 0) usable = kept;
-                }
-            }
-            if (usable.Count != 0)
-            {
-                var games = new double[usable.Count];
-                double gameSum = 0;
-                for (int i = 0; i < usable.Count; i++) gameSum += games[i] = versions[usable[i]].Games;
-                int picked = gameSum > 0 ? WeightedIndex(games, rng) : rng.Next(usable.Count);
-                versionIndex = usable[picked];
-                listRows = versions[versionIndex].Cards;
-            }
-        }
-        if (listRows == null && theirTrueList != null)
-            listRows = CountRows(theirTrueList);
-
-        // ---- 池 P = L − (G ∩ L)，带张数减（设计第 6 节）；引擎装载不了的卡从这套牌表里去掉（设计第 2 节）----
-        // 两张同名的牌是两份权重（设计第 6 节），所以池按张数展开成 Card 的列表。
+        var publicCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (string id in publicIds) publicCounts[id] = publicCounts.GetValueOrDefault(id) + 1;
+        int unknown = secretSlots.Deal.Count + handSlots.Deal.Count + deckSlots.Deal.Count;
         var pool = new List<Card>();
-        if (listRows != null)
+        void FillPool(IReadOnlyList<(string Id, int Count)> rows)
         {
-            var publicCounts = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (string id in publicIds) publicCounts[id] = publicCounts.GetValueOrDefault(id) + 1;
-            foreach (var row in listRows)
+            pool.Clear();
+            foreach (var row in rows)
             {
                 int copies = row.Count - publicCounts.GetValueOrDefault(row.Id);
                 if (copies <= 0) continue;
                 Card card = LoadCard(row.Id);
-                // 装载不了的卡去掉（设计第 2 节）；装不进暗区槽的类型也去掉（HiddenZoneRules.DefinitionSwappable，
-                // 和 Install 的 CheckSlotType 同一份清单）——英雄牌、附魔这些换不了定义，留在池里只会把槽顶成作废。
-                if (card == null || !HiddenZoneRules.DefinitionSwappable(card))
-                    continue;
+                if (card == null || !HiddenZoneRules.DefinitionSwappable(card)) continue;
                 for (int i = 0; i < copies; i++) pool.Add(card);
             }
         }
 
-        if (strictPool && (pool.Count == 0 || pool.Count < secretSlots.Deal.Count + handSlots.Deal.Count + deckSlots.Deal.Count
-            || pool.Count(card => card.IsSecret) < secretSlots.Deal.Count))
-            throw new InvalidOperationException("public pool cannot fill the hidden slots");
+        // 按原来的权重先抽一套。严格模式发不满时无放回重抽同原型的版本，
+        // 整个原型都不可用才换原型。每套牌至多试一次，抽中可用牌表的热路径只构建一个池。
+        int archetypeIndex = -1;
+        int versionIndex = -1;
+        double[] weights = BeliefRows(belief, candidates.Count) ?? candidates.Select(c => (double)c.Share).ToArray();
+        var remaining = Enumerable.Range(0, candidates.Count).ToList();
+        while (remaining.Count > 0)
+        {
+            int picked = DrawIndex(remaining.Select(i => weights[i]).ToArray(), rng);
+            Archetypes.Entry archetype = candidates[remaining[picked]];
+            remaining.RemoveAt(picked);
+            archetypeIndex = Archetypes.IndexOf(archetype.Name);
+            var versions = Archetypes.VersionLists(archetypeIndex);
+            var usable = Enumerable.Range(0, versions.Count).ToList();
+            if (usable.Count > 0 && publicIds.Count > 0)
+            {
+                var required = publicCounts.Keys.Where(archetype.Contains).ToList();
+                if (required.Count > 0)
+                {
+                    var kept = usable.Where(i => required.All(id => versions[i].Cards.Any(row => row.Id == id))).ToList();
+                    if (strictPool || kept.Count != 0) usable = kept;
+                }
+            }
+            while (usable.Count > 0)
+            {
+                int choice = DrawIndex(usable.Select(i => (double)versions[i].Games).ToArray(), rng);
+                int index = usable[choice];
+                usable.RemoveAt(choice);
+                FillPool(versions[index].Cards);
+                if (strictPool && (pool.Count == 0 || pool.Count < unknown
+                    || pool.Count(card => card.IsSecret) < secretSlots.Deal.Count)) continue;
+                versionIndex = index;
+                break;
+            }
+            if (!strictPool || versionIndex >= 0) break;
+        }
+        if (versionIndex < 0)
+        {
+            if (strictPool) throw new InvalidOperationException("public pool cannot fill the hidden slots");
+            if (theirTrueList != null) FillPool(CountRows(theirTrueList));
+        }
 
         // ---- 衍生牌重抽（设计第 4 节的 T）：从它来路的真实池均匀抽一张，不占牌表的池 ----
         var newCard = new Dictionary<IPlayable, Card>();   // 实体 → 世界里换上的牌（重抽的 + 发到池牌的）
@@ -384,11 +359,12 @@ public static class WorldSampler
         return sum > 0 ? rows : null;
     }
 
-    /// <summary>按权重抽一个下标；权重和 &gt; 0（调用方保证）。随机流只走 <see cref="SplitMix64"/>。</summary>
-    private static int WeightedIndex(double[] weights, SplitMix64 rng)
+    // 剩余选项权重全为零时均匀抽取。
+    private static int DrawIndex(double[] weights, SplitMix64 rng)
     {
         double total = 0;
         foreach (double weight in weights) total += weight;
+        if (total <= 0) return rng.Next(weights.Length);
         double roll = rng.NextDouble() * total;
         for (int i = 0; i < weights.Length; i++)
         {

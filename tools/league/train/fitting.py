@@ -40,8 +40,7 @@ from . import model as M
 from . import samples as S
 from .batches import brief, iterate, loss_of, prefetch, score, targets, training_cards
 from .checkpoints import load_model, read_checkpoint, save_model
-from .evaluation import card_names
-from .heads import DEFAULT_WEIGHTS, HEADS
+from .heads import ALL_WEIGHTS, ALL_HEADS
 from .model import Net, drop_identity, export
 
 # ---- fit 的 GPU 节流（SOLOSTONE_GPU_CAP）------------------------------------------------------
@@ -153,10 +152,12 @@ def fit(args) -> int:
     train_idx, hold_idx, hold_game, admitted, admission = corpus.partition(s)
     if admission is not None:
         print(f"admission: {json.dumps(admission)}", flush=True)
-    train_won = np.flatnonzero(s.won() & ~hold_game & admitted)
     heads = tuple(args.heads)
-    weights = {**DEFAULT_WEIGHTS, **args.weights}
-    trained = tuple(head for head in HEADS if head in heads and weights.get(head, 0) > 0)
+    weights = {**ALL_WEIGHTS, **args.weights}
+    trained = tuple(head for head in ALL_HEADS if head in heads and weights.get(head, 0) > 0)
+    if "keep" in trained and not B.keep_rows(s, train_idx).any():
+        print("no supervised mulligans in training, omitting keep", flush=True)
+        trained = tuple(head for head in trained if head != "keep")
     selector, metric = selection.choose(args.select, trained, np.any(s.label[train_idx] == -2) or np.any(s.label[hold_idx] == -2))
     if selector == "visits":
         for name, indices in (("training", train_idx), ("holdout", hold_idx)):
@@ -170,12 +171,15 @@ def fit(args) -> int:
     if init is not None and (init["dim"], init["layers"], init["heads"]) != (dim, layers, attention):
         raise ValueError(f"--size {args.size} is {(dim, layers, attention)} but --init {args.init} was fitted at "
                          f"{(init['dim'], init['layers'], init['heads'])}; pass the matching --size")
-    if init is not None and init.get("route"):
-        routes = S.Routes.from_json(init["route"], s.vocab).extended(s, train_won, args.seed)
-    else:
-        routes = S.Routes.fit(s, train_won, M.ROUTE_CLASSES, seed=args.seed)
+    routes = None
+    if "route" in trained:
+        train_won = np.flatnonzero(s.won() & ~hold_game & admitted)
+        if init is not None and init.get("route"):
+            routes = S.Routes.from_json(init["route"], s.vocab).extended(s, train_won, args.seed)
+        else:
+            routes = S.Routes.fit(s, train_won, M.ROUTE_CLASSES, seed=args.seed)
     # 价值目标的 λ 混合（--value-lambda，缺省 1.0）：1.0 时 targets 不建混合目标，训练一个数字不变。
-    t = targets(s, routes, value_lambda=args.value_lambda)
+    t = targets(s, routes, value_lambda=args.value_lambda, horizon="horizon" in trained)
     sample_w, weights_note = None, None
     weighted_idx = train_idx if admission is not None else None
     weighted_count = s.decisions if weighted_idx is None else len(weighted_idx)
@@ -236,7 +240,8 @@ def fit(args) -> int:
           f" {len(train_idx) + len(hold_idx)} of {s.decisions} fit the network);"
           f" vocabulary {len(s.vocab)} cards, {len(s.arch_names)} archetypes; holdout rule: splitmix64(seed) mod {mod} < {below};"
           f" loaded and labelled in {time.time() - started:.1f} s", flush=True)
-    print(routes_line(routes, carried=init is not None and bool(init.get("route"))), flush=True)
+    if routes is not None:
+        print(routes_line(routes, carried=init is not None and bool(init.get("route"))), flush=True)
     torch.manual_seed(args.seed)
     # 迁移探针的一小批留出决定（--init 才有）：旧标量 value 尾层改形状装进分布头后，新旧 value 在它上面对比
     # （checkpoints.load_model 的校验闸），超线走降级；走了哪条路在下面的模型行明记出来。
@@ -359,7 +364,7 @@ def fit(args) -> int:
     model.load_state_dict(best_state)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    routes_json = routes.to_json(s.vocab)
+    routes_json = routes.to_json(s.vocab) if routes is not None else None
     cache = s.cache
     if cache is not None:                         # 缓存目录记相对当前目录的（和 --samples 的记法一样）；跨盘符的没有相对路径，照实
         try:
@@ -376,6 +381,7 @@ def fit(args) -> int:
                   "value_lambda": float(args.value_lambda), "select": selector,
                   "value_bins": int(model.value_bins), "value_gamma": (value_init or {}).get("gamma"),
                   "value init": value_init}
+    fit_record["admission"] = admission
     fit_record["corpus_sha256"] = corpus.digest
     data = {"files": len(paths), "corpus": str(args.corpus), "records": s.games, "decisions": s.decisions,
             "trained decisions": len(train_idx), "held-out decisions": len(hold_idx)}
@@ -387,12 +393,11 @@ def fit(args) -> int:
               " export it with the training venv", flush=True)
     else:
         export(model, out.with_suffix(".onnx"), card_vocab=s.vocab, arch_vocab=s.arch_names,
-               metadata={"route_centres": json.dumps(routes_json, ensure_ascii=False)})
+               metadata={"route_centres": json.dumps(routes_json, ensure_ascii=False)} if routes_json else {})
         exported = str(out.with_suffix(".onnx"))
-    names = card_names()
     summary = {"model": str(out), "onnx": exported, "checkpoint": str(out.with_suffix(".pt")), "size": args.size,
                "heads": list(trained), "outputs": list(model.output_names), "split": {"mod": mod, "below": below, "rule": "hash"}, "data": data,
-               "routes": {key: routes.representatives(s.vocab)[key] for key in routes.keys}, "fit": fit_record}
+               "routes": routes.representatives(s.vocab) if routes is not None else {}, "fit": fit_record}
     out.with_suffix(".json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"wrote {out.with_suffix('.pt')}, {exported or 'no .onnx (onnx missing)'} and {out.with_suffix('.json')}; best held-out {metric.key} {best[metric.key]:.4f}"
           f" (select {selector}) at epoch {best_epoch} of {len(history)}; {time.time() - started:.1f} s", flush=True)

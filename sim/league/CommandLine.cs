@@ -20,6 +20,8 @@ public sealed class CommandLine
     public string OpponentPolicy { get; private set; }
     public bool Check { get; private set; }
     public bool Verbose { get; private set; }
+    /// <summary>逐决定写入对局日志的同回合组合探测预算。</summary>
+    public int ComboBudget { get; private set; }
     public string LogDir { get; private set; }
     public bool List { get; private set; }
     public bool Describe { get; private set; }
@@ -96,6 +98,7 @@ public sealed class CommandLine
                 case "--opponent-policy": options.OpponentPolicy = Next(); break;
                 case "--check": options.Check = true; break;
                 case "--verbose": options.Verbose = true; break;
+                case "--combo-budget": options.ComboBudget = int.Parse(Next()); break;
                 case "--log-dir": options.LogDir = Next(); break;
                 case "--format":
                     options.Format = Next() switch {
@@ -145,6 +148,8 @@ public sealed class CommandLine
         }
         if (options.First != 1 && options.First != 2) throw new ArgumentException("--first is 1 or 2");
         if (options.Parallel < 1) throw new ArgumentException("--parallel is 1 (serial, unchanged) or the number of workers");
+        if (options.ComboBudget < 0 || options.ComboBudget > 0 && (options.LogDir == null || options.RecordDir != null))
+            throw new ArgumentException("--combo-budget needs a nonnegative budget and --log-dir without --record-dir");
         if (options.MctsWave < 0) throw new ArgumentException("--mcts-wave is 0 (the default) or the number of leaves per batch");
         if (options.Rollouts < 0) throw new ArgumentException("--rollouts is 0 (off) or the number of roll-forward games per drawn decision");
         if (options.RolloutEvery < 1) throw new ArgumentException("--rollout-every draws 1 decision in N, N is 1 or more");

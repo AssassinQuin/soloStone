@@ -2294,6 +2294,41 @@ class CommandLine(LeagueCase):
             self.assertEqual((props["card_vocab"].split("\n"), props["arch_vocab"].split("\n"), props["route_classes"]), (VOCAB, ARCH["names"], "4"))
             self.assertEqual(json.loads(props["route_centres"])["classes"], M.ROUTE_CLASSES)
 
+    def test_planning_windows_and_original_deck_mask(self):
+        model = Net(len(SVOCAB), dim=8, heads=2, layers=1, decks=3, head_set="plan").eval()
+        self.assertEqual(M.head_set_name(model.heads), "plan")
+        s = synthetic(8, games=4)
+        x = next(iter(T.iterate(s, s.row_kinds(), np.arange(8), 8, CPU, T.targets(s)))).tensors
+        x["kind"][:, -2:] = 10
+        x["num"][:, -2:, 0] = torch.tensor([1., 8.])
+        x["valid"][:, -2:] = 1
+        own = torch.tensor([True, False] * 4)
+        y = M.drop_identity(x, ~own, own)
+        self.assertTrue((y["valid"][:, -2] == 1).all())
+        self.assertTrue(torch.equal(y["valid"][:, -1].bool(), ~own))
+        with torch.no_grad():
+            now, loss, near, later = dict(zip(model.output_names, model(**x)))["horizon"].unbind(1)
+        self.assertTrue(((now <= near) & (near <= later) & (later + loss <= 1.000001)).all())
+
+    def test_planning_fit_and_export(self):
+        data = frozen_samples(self.tmp_path / "samples")
+        out = self.tmp_path / "fit" / "plan"
+        with small_rows(), quiet():
+            self.assertEqual(T.main(["fit", "--out", str(out), "--corpus", str(data), "--heads", "plan",
+                                     "--size", "S", "--epochs", "1", *self.FLAGS]), 0)
+        summary = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+        self.assertEqual(summary["outputs"], ["logits", "value", "belief", "horizon", "unseen"])
+        self.assertEqual(summary["routes"], {})
+        self.assertIn("horizon", summary["fit"]["held-out result"])
+        self.assertEqual(summary["fit"]["admission"]["mode"], "strict")
+        table = out.with_suffix(".table.json")
+        with small_rows(), quiet():
+            self.assertEqual(T.main(["evaluate", "--models", str(out.with_suffix(".pt")), "--corpus", str(data),
+                                     "--out", str(table), "--device", "cpu"]), 0)
+        result = json.loads(table.read_text(encoding="utf-8"))
+        self.assertEqual(result["corpus_sha256"], summary["fit"]["corpus_sha256"])
+        self.assertEqual(result["horizon"]["plan"]["decisions"], summary["fit"]["held-out result"]["horizon"]["decisions"])
+
     def test_fit_continues_from_a_checkpoint_and_drops_a_zero_weight_head(self):
         data = frozen_samples(self.tmp_path / "samples")
         first = self.tmp_path / "fit" / "v2"

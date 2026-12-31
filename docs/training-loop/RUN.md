@@ -28,6 +28,24 @@ python3 -I -B tools/train_league.py review --run private/confirm-search
 - 同种子双胜和双负做双侧精确符号检验，平分计入胜率。初始筛选建议为至少 300 对、五副牌、胜率 ≥53%、p < 0.05。任一牌表比基准低超过 10 个百分点或发现回退、作废模拟、内部故障时保留结果待复核。阈值未经正式模型校准。退出码 0 只表示完成，`eligible` 是复核建议，程序不会替换冠军。
 - `--sims 0` 双方裸模型，正数双方同预算 MCTS。评测关闭根噪声、终选温度和 Gumbel。评测时切换噪声无法检验采样收益。测试探索策略要从同一权重分别采样、分别训练，然后在相同设置下对打。
 
+## 采样与复盘
+
+下面用已对齐词表的模型跑一组镜像。每个实验使用独立的样本目录和种子范围。跨卡组时替换两副牌表，分别安排快攻、中速、控制和组合技对局。保留没参加训练的版本作泛化测试。只用镜像无法检验对手识别。
+
+```bash
+sim() { dotnet "${SOLOSTONE_BUILD_CACHE:-/cache/build-src}/artifacts/bin/LeagueSim/release/LeagueSim.dll" "$@"; }
+sim --deck db69f7397791 --opponent db69f7397791 --seed 9100001 --games 100 \
+    --policy mcts --model "$champion" --strict-pool --mcts-simulations 64 --mcts-wave 8 \
+    --samples-dir private/train-run/clean
+sim --games 2 --seed 9200001 --policy mcts --model "$champion" --mcts-simulations 64 \
+    --combo-budget 32 --log-dir private/combo-check
+```
+
+- 观察保留己方开局画像。计数区放得下完整牌表时，区域 8 按卡牌序号和张数编码，无抽牌顺序。缺原表的记录按可见信息估算画像。搜索只继承己方绑定，对方从公开证据和候选版本抽样。候选装不满会重抽，全部不可用仍作废。
+- 对局日志的 `combo candidate` 给出同一抽样世界里获胜的动作顺序、尝试数和实际首步是否一致。预算按每次普通选择尝试的动作计，深度上限 8。只用它挑局复盘，随机效果、抽牌和暗区都可能改变结果。探测不改出牌也不写标签。
+- 搜索汇总的 `turn+1/2/4` 是至少跨过相应全局回合数的完成模拟次数。竞技场 `depth.turn1/turn2/turn4` 是对应比例，`depth.steps` 为平均动作数。改变模拟预算或波次时一起看，额外回合会影响谁在行动。
+- `refused_share` 是因未见卡而用 0.5 回传的次数占全部完成模拟的比例，双方合计。部分拒答仍需逐座查看原始日志，全部拒答或动作溢出会阻止晋级。裸模型遇到未见卡会回退，优先补全对局和牌表覆盖。
+
 ## 再训练候选
 
 只放入核过搜索版本和生成来源的新样本。保留采样时的提交号、模型摘要、搜索参数与种子范围。内容锁能检测换文件，无法从旧样本反推出搜索版本或证明初始化模型从未见过留出局。首次建议冷启动。传 `--init` 时，锁定训练会拒绝切分规则不一致的检查点。
@@ -37,12 +55,19 @@ trainer() { /cache/venv-train-linux/bin/python -I -B tools/train_league.py "$@";
 data=private/train-run/clean
 lock=private/clean-v1.json
 trainer freeze --samples "$data" --out "$lock"
-trainer fit --corpus "$lock" --select visits --value-lambda 1 --out private/candidate
+trainer fit --corpus "$lock" --heads plan --select visits --value-lambda 1 --out private/candidate
+trainer evaluate --corpus "$lock" --models private/candidate.pt --out private/candidate.table.json
 ```
 
-`freeze` 预检数据并报告两侧可用的搜索决定数。多个来源一次写成 `--samples dirA dirB`。清单使用相对路径，跨机复制时保留清单和样本的相对位置。训练核对文件名、目录分组、文件内容、座位、切分与准入方式。默认严格准入拒收质量未知、未完、崩溃、实际打出空白卡或重演未对齐的局。检查 admission 拒收比例，避免整批旧数据意外退出训练。
+`freeze` 预检数据并报告两侧可用的搜索决定数。多个来源一次写成 `--samples dirA dirB`。清单使用相对路径，跨机复制时保留清单和样本的相对位置。训练核对文件名、目录分组、文件内容、座位、切分与准入方式。默认严格准入拒收质量未知、未完、崩溃、实际打出空白卡、搜索回退或重演未对齐的局。检查 admission 拒收比例，避免整批旧数据意外退出训练。
 
 `visits` 按搜索访问分布交叉熵选最低的 epoch，只统计至少两个合法动作且访问量非零的搜索决定。训练集或留出集没有这样的决定就停止。它不改变损失函数。普通动作一致率留给示范学习，Brier 留给价值校准。训练策略头且训练集有搜索标签时默认 visits，其余默认 pooled。指定 visits 后缺搜索信号直接报错。
+
+### 训练目标和对照
+
+`--heads plan` 用价值、策略、对手原型信念和终局窗口四个头，默认窗口权重 0.25。窗口来自已结束轨迹，依次预测当前回合胜、到下一全局回合结束前负、两回合内胜、六回合内胜。包含当前回合，行动方按先手和奇偶估计。评估 JSON 的 `horizon` 按此顺序报告四个 Brier 分数和有效决定数。该辅助目标共享主干，搜索仍以价值头回传。以同一清单的 `--heads value+policy+belief` 为对照，另存前缀并换座对打。
+
+`plan` 没有换牌头，策略按全留处理。有独立示范换牌时可用 `--heads value+policy+keep+belief+horizon`。同座记录有搜索标签时排除阶段 0 自选换牌，只有换牌的旧记录无法识别来源。训练侧没有监督换牌时省略该头。未启用路线头时跳过聚类。新版检查点含窗口层参数，旧版 .pt 不直接续训，使用新采样冷启动。旧 ONNX 可在词表匹配时作为对照。
 
 ## 对齐词表
 

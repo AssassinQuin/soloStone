@@ -343,9 +343,8 @@ def _belief(probability, s: S.Samples, t: Targets, idx, stage, archetypes) -> di
 
 def _policy(p: dict, s: S.Samples, idx, stage) -> dict:
     """策略：和老师吻合的比例，分阶段、分 phase；换牌整手留对的比例。只在带着答案的普通决定上比动作。"""
-    labelled = s.label[idx] >= 0
-    mulligan = labelled & is_mulligan(s, idx)
-    plain = labelled & ~is_mulligan(s, idx)
+    mulligan = B.keep_rows(s, idx)
+    plain = B.policy_rows(s, idx)
     out = {"agreement": agreement_rows(p["logits"], s, idx, plain), "by stage": {}, "by phase": {}}
     out.update(B.visit_score(p["logits"], s, idx))
     for i, name in enumerate(STAGES):
@@ -411,6 +410,8 @@ def evaluate_models(s: S.Samples, kinds: np.ndarray, idx, t: Targets, base: np.n
             result["calibration"][label] = {"bins": bins, "ece": ece, "by archetype": by}
         result["terminal"][label] = {head: _terminal(p[head], getattr(t, head)[idx], t.has_roll[idx], controls[head])
                                      for head in ("win_now", "lose_soon") if head in p}
+        if "horizon" in p:
+            result.setdefault("horizon", {})[label] = B.horizon_score(p["horizon"], s, t, idx)
         if "route" in p and routes is not None:
             result["route"][label] = _route(p["route"], s, t, idx, stage, routes, names or {})
         if "belief" in p:

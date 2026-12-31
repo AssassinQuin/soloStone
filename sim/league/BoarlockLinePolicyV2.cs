@@ -118,18 +118,38 @@ public sealed class BoarlockLinePolicyV2 : IJudging
 
     // ---- 对手分类与换牌 ----
 
-    /// <summary>对局按对手职业分三路（指导分支 1/2/3 的胜率分档）：海盗战这类冲脸进快攻，奇迹贼/德、Exodia 法进组合技，
-    /// XL HL 大件术/牧进控制。职业字段分不出暗影牧和 XL 牧：前 6 个自己回合里对面铺出 ≥2 只、合计 ≥4 攻，就按快攻打。</summary>
+    /// <summary>前期场攻优先防守，公开证据足够时按候选牌表的费用曲线调整策略，其他局面采用职业先验。</summary>
     internal static OppKind OpponentKind(Controller me)
     {
-        OppKind kind = ClassToKind(me.Opponent.HeroClass);
-        if (kind == OppKind.Control && OwnTurn(me) <= 6
-            && me.Opponent.BoardZone.Count >= 2 && me.Opponent.BoardZone.Sum(minion => minion.AttackDamage) >= 4)
+        var them = me.Opponent;
+        if (OwnTurn(me) <= 6 && them.BoardZone.Count >= 2 && them.BoardZone.Sum(minion => minion.AttackDamage) >= 4)
             return OppKind.Aggro;
-        return kind;
+        var candidates = Archetypes.ForClass(them.Hero.Card.Class);
+        OppKind prior = ClassToKind(them.HeroClass);
+        if (candidates.Count == 0) return prior;
+        var seen = Archetypes.PublicIds(them);
+        if (seen.Count < 2) return prior;
+        var belief = Archetypes.Belief(candidates, seen);
+        int best = Array.IndexOf(belief, belief.Max());
+        var candidate = candidates[best];
+        // 一张衍生牌或同一张牌的多次出现都不足以决定整局的打法。
+        if (belief[best] < 0.7 || seen.Distinct().Count(candidate.Contains) < 2) return prior;
+        return CurveKind(candidate.Profile, prior);
     }
 
-    internal enum OppKind { Aggro, Control, Combo }
+    /// <summary>以牌表费用曲线估计打法，无法判断时沿用对局先验。</summary>
+    internal static OppKind CurveKind(short[] p, OppKind prior)
+    {
+        if (p[0] == 0) return prior;
+        int cheapMinions = p[8] + p[9], expensive = p[13] + p[14] + p[20] + p[21];
+        if (cheapMinions * 3 >= p[0] && expensive * 6 < p[0]) return OppKind.Aggro;
+        if (expensive * 5 >= p[0]) return OppKind.Control;
+        if (p[3] * 2 >= p[0] && (p[15] + p[16]) * 4 >= p[0]) return OppKind.Combo;
+        if ((p[10] + p[11] + p[12]) * 3 >= p[0]) return OppKind.Midrange;
+        return prior;
+    }
+
+    internal enum OppKind { Aggro, Control, Combo, Midrange }
 
     private static OppKind ClassToKind(CardClass heroClass) => heroClass switch
     {
@@ -200,9 +220,13 @@ public sealed class BoarlockLinePolicyV2 : IJudging
         return id != 0 && game.IdEntityDic.TryGetValue(id, out IPlayable asking) ? asking.Card.Id : null;
     }
 
-    /// <summary>己方死掉的野猪数（引擎按对局历史事实数、只数自己一方——读点 SW_075.cs 的 BoarDeaths；
-    /// 模拟器里对手杀的野猪进的是对手的墓地，墓地计数与引擎一致）。</summary>
-    internal static int BoarDeaths(Controller me) => me.GraveyardZone.Count(dead => dead.Card.Id == Boar);
+    /// <summary>按 SW_075 的死亡事实统计己方死亡次数，排除弃牌、爆牌等直接进墓地的实体。</summary>
+    internal static int BoarDeaths(Controller me)
+    {
+        int dbfId = Cards.FromId(Boar).AssetId;
+        return me.Game.HistoryFacts.Query.Deaths()
+            .Count(death => death.ControllerId == me.Id && death.DefinitionKnown && death.DbfId == dbfId);
+    }
 
     /// <summary>距装剑还差几死。装剑的判定权在引擎（亡语自己查历史），线只拿它排优先级。</summary>
     internal static int DeathsLeft(Controller me) => SwordDeaths - BoarDeaths(me);
@@ -223,7 +247,7 @@ public sealed class BoarlockLinePolicyV2 : IJudging
         List<Option> options = Options(game, legal);
         bool abilities = options.Count != 0 && options.All(option => Abilities.Contains(option.Id));
         bool armed = me.Hero.Weapon?.Card.Id == Sword;
-        bool cycle = !armed && _sheep < (me.GraveyardZone.Any(dead => dead.Card.Id == Boar) ? MaxSheepCyclesATurn : FreeCyclesATurn);
+        bool cycle = !armed && _sheep < (BoarDeaths(me) > 0 ? MaxSheepCyclesATurn : FreeCyclesATurn);
         if (abilities)
         {
             bool Has(string ability) => options.Any(option => option.Id == ability);
@@ -379,7 +403,9 @@ public sealed class BoarlockLinePolicyV2 : IJudging
     // 亵渎/多米诺清 1 血铺板、绵羊下场等对面碰、血线压力时黑暗契约回血优先于凑死数；连招件的下场在 Setup 里各有自己的闸。
     private static PlayerTask Defend(Controller me, OppKind opp, IReadOnlyList<PlayerTask> legal)
     {
-        if (opp != OppKind.Aggro) return null;
+        // 中速对局只在场攻越过安全线时提前防守，低压时仍可保留组合件。
+        if (opp != OppKind.Aggro && !(opp == OppKind.Midrange &&
+            me.Opponent.BoardZone.Sum(minion => minion.AttackDamage) > SafeThreat)) return null;
         Controller foe = me.Opponent;
         List<Minion> ones = foe.BoardZone.Where(minion => minion.Health <= 1 && !minion.HasDivineShield).ToList();
         if (ones.Count >= 2)

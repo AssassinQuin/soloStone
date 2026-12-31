@@ -29,6 +29,8 @@ public sealed class EvaluatorResult
     public float WinNow, LoseSoon;   // 两个随状态走的辅助头；头缺席时跟着 Value 走（V 模型路径，评估器里赋）
     public float[] Keep;          // 10（Observation.MaxHand）；没有换牌头时是 null
     public float[] Belief;        // 8（Observation.MaxCandidates）；没有信念头时是 null（抽世界的采样器自己退占比）
+    /// <summary>当前回合胜、下一全局回合内负、两回合内胜、六回合内胜的概率。</summary>
+    public float[] Horizon;
     public float[] Route;         // RouteClasses 个（元数据 route_classes）；没有路线头时是 null
     public long Unseen;
 
@@ -73,7 +75,7 @@ public sealed class OnnxEvaluator : IEvaluator
     public const string InputACard = "a_card", InputACard2 = "a_card2", InputANum = "a_num", InputAValid = "a_valid", InputAction = "is_action";
     public const string InputDeckNum = "deck_num", InputDeckValid = "deck_valid";
     public const string OutputLogits = "logits", OutputValue = "value", OutputWinNow = "win_now", OutputLoseSoon = "lose_soon",
-        OutputKeep = "keep", OutputBelief = "belief", OutputRoute = "route", OutputUnseen = "unseen";
+        OutputKeep = "keep", OutputBelief = "belief", OutputRoute = "route", OutputHorizon = "horizon", OutputUnseen = "unseen";
     /// <summary>ONNX 元数据里词表的键（训练器导出时写；值都是 \n 连接的串）。</summary>
     public const string MetaCardVocab = "card_vocab", MetaArchVocab = "arch_vocab";
     /// <summary>ONNX 元数据里卡组画像长度的键（值是十进制数，等于 <see cref="Observation.ProfileLen"/>）。</summary>
@@ -118,7 +120,7 @@ public sealed class OnnxEvaluator : IEvaluator
         {
             string name = part.Trim();
             if (name.Length == 0) continue;
-            if (Array.IndexOf(AllOutputs, name) < 0)
+            if (name != OutputHorizon && Array.IndexOf(AllOutputs, name) < 0)
                 throw new InvalidOperationException(
                     $"the model's {MetaOutputs} metadata names \"{name}\"; the evaluator reads {string.Join(", ", AllOutputs)}");
             if (!names.Contains(name)) names.Add(name);
@@ -195,6 +197,9 @@ public sealed class OnnxEvaluator : IEvaluator
                 // outputs 名单里有不认识的名字、route_classes 不是正数、名单里有文件没有的输出：都在这里抛，
                 // 会话 Dispose 不进缓存（构造器那边再取的只是核对过的值）。
                 string[] outputs = ReadOutputs(metadata);
+                if (outputs.Contains(OutputHorizon) && session.OutputMetadata.TryGetValue(OutputHorizon, out var horizon)
+                    && (horizon.Dimensions.Length != 2 || horizon.Dimensions[1] != 4 || horizon.ElementType != typeof(float)))
+                    throw new InvalidOperationException("horizon must be a batch of four float probabilities");
                 int routeClasses = ReadRouteClasses(metadata);
                 foreach (string name in outputs)
                     if (!session.OutputMetadata.ContainsKey(name))
@@ -316,6 +321,7 @@ public sealed class OnnxEvaluator : IEvaluator
         float[] flatLoseSoon = Has(OutputLoseSoon) ? Fetch<float>(OutputLoseSoon) : null;
         float[] flatKeep = Has(OutputKeep) ? Fetch<float>(OutputKeep) : null;
         float[] flatBelief = Has(OutputBelief) ? Fetch<float>(OutputBelief) : null;
+        float[] horizon = Has(OutputHorizon) ? Fetch<float>(OutputHorizon) : null;
         float[] flatRoute = Has(OutputRoute) ? Fetch<float>(OutputRoute) : null;
         long[] flatUnseen = Has(OutputUnseen) ? Fetch<long>(OutputUnseen) : null;
         var results = new EvaluatorResult[n];
@@ -340,6 +346,7 @@ public sealed class OnnxEvaluator : IEvaluator
                 LoseSoon = flatLoseSoon != null ? flatLoseSoon[b] : value,
                 Keep = flatKeep == null ? null : Slice(flatKeep, b * Observation.MaxHand, Observation.MaxHand),
                 Belief = flatBelief == null ? null : Slice(flatBelief, b * Observation.MaxCandidates, Observation.MaxCandidates),
+                Horizon = horizon == null ? null : Slice(horizon, b * 4, 4),
                 Route = flatRoute == null ? null : Slice(flatRoute, b * RouteClasses, RouteClasses),
                 Unseen = flatUnseen != null ? flatUnseen[b] : 0,
             };

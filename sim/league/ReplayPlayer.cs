@@ -111,6 +111,17 @@ public static class ReplayPlayer
             report.Details.Add(setupError);
             return report;
         }
+        // 回调收到的是独立的决定前快照，重试还可能替换整局。只给当事座位恢复记录明确提供的牌表。
+        if (onDecision is { } consume)
+            onDecision = point =>
+            {
+                if (record.DeckOf(point.Actor)?.Cards is { } cards)
+                {
+                    var actor = point.Game.Player1.PlayerId == point.Actor ? point.Game.Player1 : point.Game.Player2;
+                    Archetypes.BindOriginalDeck(actor, cards);
+                }
+                consume(point);
+            };
         string mulliganError = ReplayMulligan(game, record, report, out game, onDecision, continueOnMismatch);
         if (mulliganError != null)
         {

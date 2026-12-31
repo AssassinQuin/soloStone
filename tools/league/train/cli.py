@@ -8,7 +8,7 @@ import importlib.util
 import json
 import sys
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -26,7 +26,7 @@ from .batches import HOLDOUT_FRACTION, holdout_mask, iterate, predict, split_rul
 from .checkpoints import load_model, read_checkpoint, save_model
 from .evaluation import (FixedWinRate, _num, acceptance, agreement_rows, card_names, damage_controls, evaluate_models,
                          line_stats, owner_sources, print_evaluation, seat_games)
-from .heads import HEAD_SETS, HEADS, OUTPUTS, head_set_name
+from .heads import HEAD_SETS, ALL_HEADS, OUTPUTS, head_set_name
 from .model import HAND_ROWS, INPUTS, Net, export
 
 # ---- 命令 -----------------------------------------------------------------------------------
@@ -40,18 +40,26 @@ def evaluate(args) -> int:
     if len(rules) > 1:
         raise ValueError(f"the checkpoints were fitted on different holdout splits: {sorted(rules)}; the table would compare different decisions")
     rule, mod, below = rules.pop() if rules else ("hash", *split_rule(HOLDOUT_FRACTION))
-    s = S.load(S.files_in(Path(args.samples)), seats=[int(x) for x in args.seats] if args.seats else None)
+    corpus = datasets.verify(args.corpus) if getattr(args, "corpus", None) else None
+    if corpus:
+        if args.seats or (rule, mod, below) != ("hash", corpus.mod, corpus.below):
+            raise ValueError("evaluate must use the locked seats and checkpoint split")
+        s = corpus.load()
+    else:
+        s = S.load(S.files_in(Path(args.samples)), seats=[int(x) for x in args.seats] if args.seats else None)
     kinds = s.row_kinds()
     hold_game = holdout_mask(s.seed, mod, below, rule=rule)
     strict = getattr(args, "strict_admission", False) or any(
         ((c.get("fit") or {}).get("admission") or {}).get("mode") == "strict" for c in checkpoints)
-    _, idx, admitted, admission = B.sample_partition(s, hold_game, strict=strict)
+    if corpus and strict and not corpus.strict:
+        raise ValueError("strict evaluation requires a strict corpus")
+    _, idx, admitted, admission = B.sample_partition(s, hold_game, strict=corpus.strict if corpus else strict)
     train_game = ~hold_game & admitted
     held_game = hold_game & admitted
     if admission is not None and not len(idx):
         raise ValueError(f"strict admission left no held-out decisions: {json.dumps(admission)}")
     routes = next((S.Routes.from_json(c["route"], s.vocab) for c in checkpoints if c.get("route")), None)
-    t = targets(s, routes)
+    t = targets(s, routes, horizon=any("horizon" in c.get("trained", []) for c in checkpoints))
     names = card_names(args.names)
     base = FixedWinRate(s, np.flatnonzero(train_game))(s, idx)
     controls = damage_controls(s, kinds, idx)
@@ -63,6 +71,8 @@ def evaluate(args) -> int:
     models = [{"label": label, "head_set": c.get("head_set", "?"), "model": load_model(path, device, card_ids=s.vocab, arch_names=s.arch_names)}
               for label, path, c in zip(labels, paths, checkpoints)]
     result = evaluate_models(s, kinds, idx, t, base, controls, models, device, routes, names)
+    if corpus:
+        result["corpus_sha256"] = corpus.digest
     held_records = np.flatnonzero(held_game)
     if admission is not None:
         result["admission"] = admission
@@ -120,7 +130,7 @@ def export_aligned(args) -> int:
     device = torch.device(args.device)
     cards, archs = read_vocab(args.card_vocab), read_vocab(args.arch_vocab)
     for what, names in (("card vocabulary", cards), ("archetype vocabulary", archs)):
-        repeated = sorted({name for name in names if names.count(name) > 1})
+        repeated = sorted(name for name, count in Counter(names).items() if count > 1)
         if repeated:
             raise ValueError(f"{what} names {', '.join(repeated)} twice; every line is one row of the model at the engine's index")
     if not cards:
@@ -131,8 +141,9 @@ def export_aligned(args) -> int:
         raise ValueError(f"{source}: the checkpoint names no archetypes; its deck table cannot be aligned by name")
     torch.manual_seed(args.seed)          # 新来的行是网络的初值：种子定了，同一份检查点、同一份词表导出的一模一样
     model = load_model(source, device, card_ids=cards, arch_names=archs)
-    fresh = [card for card in cards if card not in set(saved["card_ids"])]
-    fresh_arch = [name for name in archs if name not in set(saved["arch_names"])]
+    old_cards, old_archs, new_cards = set(saved["card_ids"]), set(saved["arch_names"]), set(cards)
+    fresh = [card for card in cards if card not in old_cards]
+    fresh_arch = [name for name in archs if name not in old_archs]
     route = saved.get("route")
     feature = sorted({card for deck in route["decks"].values() for card in deck["cards"]}) if route else []
     account = {
@@ -142,7 +153,7 @@ def export_aligned(args) -> int:
         "archetypes": {"total": len(archs), "carried": len(archs) - len(fresh_arch), "fresh": len(fresh_arch),
                        "dropped": len(model.carried_arch), "fresh names": fresh_arch, "dropped names": list(model.carried_arch)},
         "route": {"classes": route["classes"] if route else 0, "feature cards": len(feature),
-                  "feature cards missing": [card for card in feature if card not in set(cards)]}}
+                  "feature cards missing": [card for card in feature if card not in new_cards]}}
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     exported = None
@@ -170,7 +181,7 @@ def export_aligned(args) -> int:
 
 # ---- parity ---------------------------------------------------------------------------------
 
-DUMP_OUTPUTS = ("logits", "value", "win_now", "lose_soon", "keep", "belief", "route")
+DUMP_OUTPUTS = ("logits", "value", "win_now", "lose_soon", "keep", "belief", "route", "horizon")
 
 
 def dump_batch(record: dict) -> dict:
@@ -278,7 +289,7 @@ def parity(args) -> int:
                     gap = float(np.abs(mine[name][0, :actions] - record[name]).max()) if actions else 0.0
                 elif name == "keep":
                     gap = float(np.abs(mine[name][0, :held] - record[name][:held]).max()) if held else 0.0
-                elif name in ("belief", "route"):
+                elif name in ("belief", "route", "horizon"):
                     # 向量输出（信念 8 个、路线每类一个）：模拟器 dump 的是它那次推理拿到的整行，逐个比；宽度不一样就是错。
                     dumped = np.asarray(record[name], dtype=np.float64).reshape(-1)
                     gap = float(np.abs(mine[name][0].reshape(-1) - dumped).max()) if len(dumped) == len(mine[name][0]) else float("inf")
@@ -324,8 +335,8 @@ def weights(text: str) -> dict:
     for item in text.split(","):
         if item.strip():
             head, weight = item.split("=")
-            if head.strip() not in HEADS:
-                raise argparse.ArgumentTypeError(f"unknown head {head.strip()!r}: the heads are {', '.join(HEADS)}")
+            if head.strip() not in ALL_HEADS:
+                raise argparse.ArgumentTypeError(f"unknown head {head.strip()!r}: the heads are {', '.join(ALL_HEADS)}")
             out[head.strip()] = float(weight)
     return out
 
@@ -408,7 +419,7 @@ def bench(args) -> int:
 # ---- 命令行 ---------------------------------------------------------------------------------
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="train the league's value network (seven heads) from simulator samples")
+    parser = argparse.ArgumentParser(description="train the league's policy and value network from simulator samples")
     commands = parser.add_subparsers(dest="command", required=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     arena.register(commands)
@@ -422,7 +433,7 @@ def main(argv=None) -> int:
     run = commands.add_parser("fit", help="fit a verified corpus, write .pt, .onnx and .json")
     run.add_argument("--corpus", type=Path, required=True)
     run.add_argument("--out", required=True, help="output path prefix")
-    run.add_argument("--heads", type=heads_arg, default=HEAD_SETS["v2"], help="value (V), v1 (value, policy, keep), v2 (all seven), or head names joined by '+'")
+    run.add_argument("--heads", type=heads_arg, default=HEAD_SETS["v2"], help="value (V), v1 (value, policy, keep), v2 (seven), plan (value, policy, belief, horizon), or head names joined by '+'")
     run.add_argument("--weights", type=weights, default={}, help="head weights, e.g. route=0,belief=0.5; a head with weight 0 is not trained or exported")
     run.add_argument("--unimplemented-weight", type=float, default=1.0,
                      help="weight for decisions whose action rows carry an unimplemented card (implemented-dump.tsv);"
@@ -472,7 +483,9 @@ def main(argv=None) -> int:
     run.set_defaults(work=fit)
     look = commands.add_parser("evaluate", help="the evaluation table on the held-out seeds, several models side by side")
     look.add_argument("--models", nargs="+", required=True, help="checkpoints (.pt), e.g. V.pt v1.pt v2.pt")
-    look.add_argument("--samples", required=True)
+    evaluation_input = look.add_mutually_exclusive_group(required=True)
+    evaluation_input.add_argument("--samples")
+    evaluation_input.add_argument("--corpus", type=Path)
     look.add_argument("--seats", nargs="*")
     look.add_argument("--strict-admission", action="store_true",
                       help="apply strict admission to the table (also enabled by any strict checkpoint)")

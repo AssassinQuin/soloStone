@@ -21,6 +21,7 @@ public enum SampleQuality
     Crashed = 4,
     BlankPlayed = 8,
     ReplayUnaligned = 16,
+    SearchFallback = 32,
 }
 
 /// <summary>
@@ -442,7 +443,7 @@ public sealed class SampleSet
             game.Finished = status & 1;
             game.Quality = (SampleQuality)(status & ~1);
             const SampleQuality knownBits = SampleQuality.Known | SampleQuality.Crashed
-                | SampleQuality.BlankPlayed | SampleQuality.ReplayUnaligned;
+                | SampleQuality.BlankPlayed | SampleQuality.ReplayUnaligned | SampleQuality.SearchFallback;
             Check((game.Quality & ~knownBits) == 0
                 && (game.Quality == SampleQuality.Unknown || (game.Quality & SampleQuality.Known) != 0),
                 $"game {index}: invalid status {status}");
@@ -610,9 +611,7 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
     private readonly Func<Game, Controller, (string Mine, string Theirs)> _decks;
     /// <summary>这个座位普通决定的往后模拟标签（第 6 步）：换牌和对方回合的选择不标（这两个头没有标签）。</summary>
     private readonly Func<Game, Controller, int, RolloutLabel> _rollout;
-    /// <summary>我的牌表画像的来源：接线的一方（SeatPolicies）在牌表落地时给；不给时观察自己从看得见的段现算。
-    /// 牌表画像和现算画像差的是硬币一类不在牌表里的牌——训练样本要的是牌表画像，直记和重演转换的画像才同源。</summary>
-    internal Func<Controller, short[]> ProfileProvider { get; set; }
+    private bool _searchFallback;
     private readonly int[] _stats = new int[SampleWriter.Stats];
     private Game _game;
     private Controller _player;   // 这一局这个座位：局完了 Close 从它问牌表号、读终局痕迹
@@ -672,9 +671,10 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
             (_mineDeck, _theirDeck) = _decks != null ? _decks(game, player) : ("", "");
             _player = player;
             _steps = 0;
+            _searchFallback = false;
             Array.Clear(_stats);
         }
-        Observation observation = Observation.Build(game, player, legal, ProfileProvider?.Invoke(player));
+        Observation observation = Observation.Build(game, player, legal);
         RolloutLabel rollout = null;
         // 换牌的决定和对方回合里让我做的选择不做往后模拟：这两个头在这些决定上没有标签（12-16 第 3 节）。
         if (_rollout != null && !observation.Mulligan && game.CurrentPlayer.PlayerId == player.PlayerId)
@@ -699,6 +699,7 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
         if (_visits != null && !observation.Mulligan)
         {
             visits = _visits(game, player, legal);
+            if (visits != null && !visits.Any(n => n > 0)) _searchFallback = true;
             if (visits != null && visits.Length != legal.Count)
                 throw new InvalidOperationException($"the search's visit counts lay out {visits.Length} numbers on {legal.Count} legal actions");
             // 逐动作均值跟着访问数一起取（门开才接线）：同一份合法清单，长度对不上是接线错了，不是数据。
@@ -737,11 +738,12 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
     }
 
     /// <summary>采集端给本局两个座位传入同一份实战结果。</summary>
-    public void CompleteGame(GameResult result)
+    public void CompleteGame(GameResult result, bool searchFallback = false)
     {
         SampleQuality quality = SampleQuality.Known;
         if (result.Crashed) quality |= SampleQuality.Crashed;
         if (result.BlankPlays > 0) quality |= SampleQuality.BlankPlayed;
+        if (_searchFallback || searchFallback) quality |= SampleQuality.SearchFallback;
         Close(quality);
     }
 

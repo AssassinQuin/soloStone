@@ -58,6 +58,21 @@ class Arena(LeagueCase):
                      "blank plays 0 on 0 cards without behaviour\n")
         self.assertEqual(matrix.health(p, False), {"decisions": 184, "fallbacks": 0})
 
+    def test_depth_uses_completed_simulations(self):
+        p = self.tmp_path / "depth.log"
+        p.write_text("mcts: 3 searchable decisions, 0 fell back, void simulations 0, refused leaves 2, overflow decisions 0, internal faults 0\n"
+                     "search depth: 6 completed, 16 steps, max 5, turn+1 4, turn+2 3, turn+4 1\n"
+                     "blank plays 0 on 0 cards without behaviour\n")
+        stats = matrix.health(p, True)
+        result = rules.assess(rules.Schedule(("a",), 2, 1), lambda *_: ([1, 2], stats))
+        self.assertEqual(result["health"]["max_steps"], 5)
+        self.assertEqual(result["health"]["completed"], 12)
+        self.assertEqual(result["depth"]["turn2"], .5)
+        self.assertEqual(result["refused_share"], 1 / 3)
+        stats["refused_leaves"] = 6
+        refused = rules.assess(rules.Schedule(("a",), 2, 1), lambda *_: ([1, 2], stats))
+        self.assertIn("all leaves refused", refused["blocked"])
+
     def test_bad_rows_block_report(self):
         p = self.tmp_path / "bad.tsv"
         for row in ("a b 10 1 1 0 0 ", "a b 10 1 0 1 1 ", "a b 10 2 1 0 1 ", "a c 10 1 1 0 1 ",

@@ -215,6 +215,17 @@ public sealed class Search
     /// <summary>实际完成的模拟数（作废的不算）。</summary>
     public int Completed => _completed;
 
+    /// <summary>完成的模拟从根到叶子共执行的动作数。</summary>
+    public long DepthSteps { get; private set; }
+    /// <summary>完成的模拟中最长的动作序列长度。</summary>
+    public int MaxDepthSteps { get; private set; }
+    /// <summary>从根起跨过至少一次回合边界的完成模拟数。</summary>
+    public long OpponentTurnSamples { get; private set; }
+    /// <summary>从根起跨过至少两次回合边界的完成模拟数。</summary>
+    public long NextOwnTurnSamples { get; private set; }
+    /// <summary>从根起跨过至少四次回合边界的完成模拟数。</summary>
+    public long SecondOwnTurnSamples { get; private set; }
+
     /// <summary>克隆失败、装世界失败或评估失败作废的模拟数。</summary>
     public int Voided => _voided;
 
@@ -496,6 +507,7 @@ public sealed class Search
                 continue;
             }
             slot.CopyPlayer = slot.State.Player1.PlayerId == _rootPlayerId ? slot.State.Player1 : slot.State.Player2;
+            Archetypes.CopyOriginalDeck(_rootPlayerId == _game.Player1.PlayerId ? _game.Player1 : _game.Player2, slot.CopyPlayer);
             if (SampleWorlds)
             {
                 long worldStart = Stopwatch.GetTimestamp();
@@ -720,8 +732,16 @@ public sealed class Search
                     break;
                 }
             }
+            // 虚损失逐边登记，撤销后路径就清空。只统计确实回传了价值的模拟。
+            int depth = slot.VirtualLosses.Count;
             RemoveVirtualLoss(slot);
             Backup(slot.Node, value);
+            DepthSteps += depth;
+            MaxDepthSteps = Math.Max(MaxDepthSteps, depth);
+            int elapsedTurns = slot.State.Turn - _game.Turn;
+            if (elapsedTurns >= 1) OpponentTurnSamples++;
+            if (elapsedTurns >= 2) NextOwnTurnSamples++;
+            if (elapsedTurns >= 4) SecondOwnTurnSamples++;
             if (slot.Sample != null)
                 _worldLog.Add(new WorldRecord(slot.SimIndex, slot.Sample.ArchetypeIndex, slot.Sample.VersionIndex, slot.Sample.ResidualEntityIds));
             _completed++;

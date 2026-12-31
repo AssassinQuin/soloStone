@@ -70,6 +70,8 @@ public static class Runner
         if (format == FormatType.FT_STANDARD) config.UseStandardRotation();
         var game = new Game(config);
         game.StartGame();
+        Archetypes.BindOriginalDeck(game.Player1, spec.Deck1.Cards.Select(card => card.Id));
+        Archetypes.BindOriginalDeck(game.Player2, spec.Deck2.Cards.Select(card => card.Id));
         LeagueInvariants.Seats(game);
         return game;
     }

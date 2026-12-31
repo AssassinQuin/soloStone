@@ -37,8 +37,23 @@ def health(log, search):
     match = re.search(pattern, rows[0])
     if not match:
         raise ValueError(f"{log}: unreadable policy summary")
-    return dict(zip(["decisions", "fallbacks", "void", "faults"] if search else ["decisions", "fallbacks"],
-                    map(int, match.groups())))
+    stats = dict(zip(["decisions", "fallbacks", "void", "faults"] if search else ["decisions", "fallbacks"],
+                     map(int, match.groups())))
+    if search:
+        for key, field in (("refused_leaves", "refused leaves"), ("overflow", "overflow decisions")):
+            found = re.search(rf"{field} (\d+)", rows[0])
+            if found:
+                stats[key] = int(found[1])
+    depths = [line.strip() for line in lines if line.strip().startswith("search depth:")]
+    if search and depths:
+        depth = re.fullmatch(r"search depth: (\d+) completed, (\d+) steps, max (\d+), turn\+1 (\d+), turn\+2 (\d+), turn\+4 (\d+)", depths[0])
+        if len(depths) != 1 or not depth:
+            raise ValueError(f"{log}: invalid search depth")
+        completed, steps, longest, one, two, four = map(int, depth.groups())
+        if not four <= two <= one <= completed or longest > steps:
+            raise ValueError(f"{log}: inconsistent search depth")
+        stats.update(completed=completed, steps=steps, max_steps=longest, turn1=one, turn2=two, turn4=four)
+    return stats
 
 
 @dataclass(frozen=True)

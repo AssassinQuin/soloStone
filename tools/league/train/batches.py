@@ -15,9 +15,10 @@ import torch.nn.functional as F
 
 from . import model as M
 from . import samples as S
-from .heads import HEAD_OUTPUTS, HEADS
+from .heads import ALL_HEADS, HEAD_OUTPUTS
 from .model import HAND_ROWS, Net
-from .readback import QUALITY_BLANK_PLAYED, QUALITY_CRASHED, QUALITY_KNOWN, QUALITY_REPLAY_UNALIGNED
+from .readback import (QUALITY_BLANK_PLAYED, QUALITY_CRASHED, QUALITY_KNOWN, QUALITY_REPLAY_UNALIGNED,
+                       QUALITY_SEARCH_FALLBACK)
 
 STATE_ROWS = S.MAX_ROWS          # Observation.MaxRows：状态行补空到这个数
 ACTION_ROWS = S.MAX_ACTIONS      # Observation.MaxActions：动作行补空到这个数
@@ -71,9 +72,14 @@ class Targets:
     value_lambda 是价值目标的 λ 混合（--value-lambda）：缺省 1.0 不建混合目标（value_target 是 None），
     批次和损失走的与过去完全同一条路，一个数字不变。"""
 
-    def __init__(self, s: S.Samples, routes: S.Routes | None = None, value_lambda: float = 1.0):
-        self.outcome = np.nan_to_num(s.outcome(), nan=0.0).astype(np.float32)     # 1 赢 0 输 0.5 平局；没打完的没有标签
-        self.has_outcome = np.isfinite(s.outcome())
+    def __init__(self, s: S.Samples, routes: S.Routes | None = None, value_lambda: float = 1.0, *, horizon=False):
+        outcome = s.outcome()
+        self.outcome = np.nan_to_num(outcome, nan=0.0).astype(np.float32)
+        self.has_outcome = np.isfinite(outcome)
+        self.has_keep = keep_rows(s, slice(None))
+        self.horizon = None
+        if horizon:
+            self.horizon, self.has_horizon = horizon_targets(s)
         valid = s.label_valid()
         denominator = np.maximum(s.rollout_completed(), 1)
         self.win_now = np.where(valid, s.roll_finish / denominator, 0.0).astype(np.float32)
@@ -105,14 +111,48 @@ class Targets:
     def take(self, idx: np.ndarray) -> dict:
         """一批决定的标签（torch，float / bool / long）。混合目标只有真的建了才进批。"""
         out = {name: torch.from_numpy(np.asarray(getattr(self, name)[idx])) for name in (
-            "outcome", "has_outcome", "win_now", "lose_soon", "has_roll", "route_class", "has_route", "belief_row", "has_belief")}
+            "outcome", "has_outcome", "win_now", "lose_soon", "has_roll", "route_class", "has_route", "belief_row", "has_belief", "has_keep")}
+        if self.horizon is not None:
+            out["horizon"] = torch.from_numpy(self.horizon[idx])
+            out["has_horizon"] = torch.from_numpy(self.has_horizon[idx])
         if self.value_target is not None:
             out["value_target"] = torch.from_numpy(self.value_target[idx])
         return out
 
 
-def targets(s: S.Samples, routes: S.Routes | None = None, value_lambda: float = 1.0) -> Targets:
-    return Targets(s, routes, value_lambda)
+def targets(s: S.Samples, routes: S.Routes | None = None, value_lambda: float = 1.0, *, horizon=False) -> Targets:
+    return Targets(s, routes, value_lambda, horizon=horizon)
+
+
+def horizon_targets(s: S.Samples):
+    """用已结束轨迹监督本回合胜、随后一个全局回合内负、随后两个和六个全局回合内胜。
+
+    从己方普通行动开始。计数器按双方全局回合递增，额外回合不能从奇偶恢复，不能解释为精确的行动次数。
+    """
+    end, seat, turn = s.turns[s.game], s.seat, s.turn.astype(np.int32)
+    first, winner = s.first[s.game], s.winner[s.game]
+    elapsed = end - turn
+    valid = ((s.finished[s.game] == 1) & (s.kind == 1) & (turn > 0) & (elapsed >= 0)
+             & np.isin(winner, (1, 2)) & np.isin(seat, (1, 2)) & np.isin(first, (1, 2))
+             & (seat == np.where(turn % 2 == 1, first, 3 - first)))
+    won = winner == seat
+    values = np.column_stack([won & (elapsed == 0), ~won & (elapsed <= 1),
+                              won & (elapsed <= 2), won & (elapsed <= 6)])
+    values[~valid] = False
+    return values.astype(np.float32), valid
+
+
+def keep_rows(s: S.Samples, idx) -> np.ndarray:
+    """每个座位各存一局。搜索座位用自己的留牌作答案（阶段 0），不能反过来当老师。"""
+    search = np.zeros(s.games, dtype=bool)
+    search[s.game[s.label == -2]] = True
+    return (is_mulligan(s, idx) & (s.label[idx] >= 0) & (s.hand[idx] > 0)
+            & ~((s.phase[idx] == 0) & search[s.game[idx]]))
+
+
+def policy_rows(s: S.Samples, idx) -> np.ndarray:
+    """可用的普通示范动作。唯一合法动作不提供选择信息。"""
+    return (s.kind[idx] == 1) & (s.label[idx] >= 0) & (s.actions[idx] > 1)
 
 
 def _blend_value_target(s: S.Samples, outcome: np.ndarray, has_outcome: np.ndarray, lam: float) -> np.ndarray:
@@ -229,9 +269,8 @@ class Batch:
         self.visit_target = None
         if len(counted):
             dense = np.zeros((len(idx), acts), dtype=np.float32)
-            for row in counted:
-                visits = np.asarray(s.visits[idx[row]], dtype=np.float64)
-                dense[row, :min(len(visits), acts)] = visits[:acts] / max(visits.sum(), 1.0)
+            for row, visits in visit_rows(s, idx):
+                dense[row, :len(visits)] = visits / visits.sum()
             self.visit_target = _to_device(torch.from_numpy(dense), device, self.pinned)
         # 样本权重（发现池残差偏斜的训练侧补偿，见 sample_weights）：开关不开就是 None，损失走的和过去完全同一条路径。
         self.sample_weight = None
@@ -258,8 +297,9 @@ def bucketed(order, lengths, action_lengths, size: int) -> list:
         plain = plain[np.argsort(key, kind="stable")]
         whole = len(pool) // size
         if whole:
-            share = min(size, len(mulligan) // whole)                      # 每批几个换牌的
-            counts = share + (np.arange(whole) < min(size - share, len(mulligan) - share * whole))   # 前 extra 批多一个
+            # 余数限制的是还可多领一张的批次数。最后不到一批的换牌留给 carry。
+            share, extra = divmod(min(len(mulligan), whole * size), whole)
+            counts = share + (np.arange(whole) < extra)
             bounds = np.concatenate([[0], np.cumsum(size - counts)])
             spread = np.concatenate([[0], np.cumsum(counts)])
             out += [np.concatenate([plain[bounds[i]:bounds[i + 1]], mulligan[spread[i]:spread[i + 1]]]) for i in range(whole)]
@@ -355,6 +395,7 @@ def sample_partition(s: S.Samples, hold_game: np.ndarray, strict: bool = False):
             "unfinished": known & ~crashed & (s.finished == 0),
             "blank_played": (quality & QUALITY_BLANK_PLAYED) != 0,
             "replay_unaligned": (quality & QUALITY_REPLAY_UNALIGNED) != 0,
+            "search_fallback": (quality & QUALITY_SEARCH_FALLBACK) != 0,
             "legacy_unknown": ~known,
         }
         rejected = np.logical_or.reduce(tuple(reasons.values()))
@@ -555,10 +596,10 @@ def waste_weights(s: S.Samples, files, manifest: dict, factor: float) -> np.ndar
 def _masked_mean(values: torch.Tensor, mask: torch.Tensor, weight: torch.Tensor | None = None) -> torch.Tensor:
     """weight 是每决定的样本权重（样本权重开关开着才不是 None）：分子分母同乘，加权的平均和不加权的是同一种量。
     values 是 [决定] 或 [决定, 行]（换牌头的逐行项），权重按决定的维对齐，行的维广播。"""
-    if weight is None:
-        return (values * mask).sum() / mask.sum().clamp(min=1)
-    weight = weight.reshape(-1, *([1] * (values.ndim - 1)))
-    return (values * mask * weight).sum() / (mask * weight).sum().clamp(min=1)
+    if weight is not None:
+        mask = mask * weight.reshape(-1, *([1] * (values.ndim - 1)))
+    denominator = mask.sum()
+    return (values * mask).sum() / torch.where(denominator > 0, denominator, torch.ones_like(denominator))
 
 
 def _two_hot(outcome: torch.Tensor, bins: int) -> torch.Tensor:
@@ -607,18 +648,15 @@ def _policy_loss(out, batch):
         total = total - (scores * batch.visit_target).sum(1)
         # 搜索一次都没访问的决定（整个决定没有产出、策略回退了）目标是全 0：不进分子也不进分母，策略头不从它学。
         counted = counted * (batch.visit_target.sum(1) > 0).float()
-    denominator = plain + counted
-    if batch.sample_weight is not None:          # 样本权重：分子分母同乘，没答案的决定照样不进分母
-        total = total * batch.sample_weight
-        denominator = denominator * batch.sample_weight
-    return total.sum() / denominator.sum().clamp(min=1)
+    eligible = (plain + counted) * (batch.action_mask.sum(dim=1) > 1).float()
+    return _masked_mean(total, eligible, batch.sample_weight)
 
 
 def _keep_loss(out, batch):
     rows = torch.arange(HAND_ROWS, device=batch.hand.device)
     in_hand = (rows[None, :] < batch.hand[:, None]).float()
     target = ((batch.label[:, None] >> rows[None, :]) & 1).float() * in_hand
-    mask = in_hand * batch.mulligan[:, None] * (batch.label[:, None] >= 0).float()
+    mask = in_hand * batch.has_keep[:, None].float()
     return _masked_mean(F.binary_cross_entropy_with_logits(out[HEAD_OUTPUTS["keep"]], target, reduction="none"),
                         mask, batch.sample_weight)
 
@@ -636,6 +674,11 @@ def _terminal_loss(name):
     return loss
 
 
+def _horizon_loss(out, batch):
+    loss = F.binary_cross_entropy(out[HEAD_OUTPUTS["horizon"]], batch.horizon, reduction="none").mean(1)
+    return _masked_mean(loss, batch.has_horizon.float(), batch.sample_weight)
+
+
 def _route_loss(out, batch):
     # 没有标签的行类号是 -1（输了的局、没聚类的牌表）：夹到 0，它们被掩码乘掉，不进损失。
     return _masked_mean(F.cross_entropy(out[HEAD_OUTPUTS["route"]], batch.route.clamp(min=0), reduction="none"),
@@ -643,8 +686,9 @@ def _route_loss(out, batch):
 
 
 _LOSSES = {"value": _value_loss, "policy": _policy_loss, "keep": _keep_loss, "belief": _belief_loss,
-           "win_now": _terminal_loss("win_now"), "lose_soon": _terminal_loss("lose_soon"), "route": _route_loss}
-if set(_LOSSES) != set(HEADS):
+           "win_now": _terminal_loss("win_now"), "lose_soon": _terminal_loss("lose_soon"), "route": _route_loss,
+           "horizon": _horizon_loss}
+if set(_LOSSES) != set(ALL_HEADS):
     raise RuntimeError("batches.py: every head in the head-set table needs a loss")
 
 
@@ -660,7 +704,7 @@ def loss_of(model: Net, batch: Batch, weights: dict, numbers: bool = True) -> tu
     out = {name: (values[i].float() if values[i].is_floating_point() else values[i]) for i, name in enumerate(names)}
     value_logits = values[len(names)].float() if len(values) > len(names) else None   # 分布旗标开着时 forward 多回的
     losses = {}
-    for name in HEADS:
+    for name in ALL_HEADS:
         if HEAD_OUTPUTS[name] in out and weights.get(name, 0) > 0:
             losses[name] = _value_loss(out, batch, value_logits) if name == "value" else _LOSSES[name](out, batch)
     total = sum(weights[name] * value for name, value in losses.items())
@@ -724,7 +768,7 @@ def within_brier(prediction, outcome, keys) -> float:
 
 def visit_rows(s: S.Samples, idx):
     """只取有选择且搜索实际访问过的决定，返回批内行号和合法动作的访问数。"""
-    for row in np.flatnonzero((s.label[idx] == -2) & (s.actions[idx] > 1)):
+    for row in np.flatnonzero((s.kind[idx] == 1) & (s.label[idx] == -2) & (s.actions[idx] > 1)):
         d = idx[row]
         visits = np.asarray(s.visits[d], dtype=np.float64)
         if visits.shape != (int(s.actions[d]),) or np.any(visits < 0):
@@ -755,7 +799,7 @@ def agreement_rows(logits, s: S.Samples, idx, mask) -> dict:
 
 def mulligan_row(keep, s: S.Samples, idx, mask) -> dict:
     """换牌：整手留对的比例和每一张留对的比例。"""
-    chosen = np.asarray(mask, dtype=bool)
+    chosen = np.asarray(mask, dtype=bool) & keep_rows(s, idx)
     if not chosen.any():
         return {"exact": float("nan"), "per card": float("nan"), "decisions": 0}
     rows = np.arange(HAND_ROWS)
@@ -764,6 +808,14 @@ def mulligan_row(keep, s: S.Samples, idx, mask) -> dict:
     same = (keep[chosen] > 0) == truth
     return {"exact": float((same | ~in_hand).all(1).mean()), "per card": float(same[in_hand].mean()) if in_hand.any() else float("nan"),
             "decisions": int(chosen.sum())}
+
+
+def horizon_score(prediction, s, t, idx):
+    """四个终局窗口在可判定样本上的均方误差。"""
+    values, valid = (t.horizon, t.has_horizon) if t.horizon is not None else horizon_targets(s)
+    rows = valid[idx]
+    brier = ((prediction[rows] - values[idx[rows]]) ** 2).mean(axis=0).tolist() if rows.any() else [None] * 4
+    return {"brier": brier, "decisions": int(rows.sum())}
 
 
 @torch.no_grad()
@@ -782,7 +834,7 @@ def score(model: Net, s: S.Samples, kinds: np.ndarray, idx, device, batch: int =
         out["brier_within"] = within_brier(p["value"][known], t.outcome[idx][known],
                                            matchup_keys(s, s.game[idx][known]))
     if "logits" in p:
-        plain = (s.label[idx] >= 0) & ~is_mulligan(s, idx)          # 普通决定（不是换牌）才比动作
+        plain = policy_rows(s, idx)
         out.update(agreement_rows(p["logits"], s, idx, plain))
         out.update(visit_score(p["logits"], s, idx))
         for phase, name in PHASES.items():
@@ -794,6 +846,8 @@ def score(model: Net, s: S.Samples, kinds: np.ndarray, idx, device, batch: int =
             has = t.has_roll[idx]
             out[name] = {"brier": float(((p[name][has] - getattr(t, name)[idx][has]) ** 2).mean()) if has.any() else float("nan"),
                          "decisions": int(has.sum())}
+    if "horizon" in p:
+        out["horizon"] = horizon_score(p["horizon"], s, t, idx)
     if "route" in p:
         has = t.has_route[idx]
         out["route"] = {"accuracy": float((p["route"][has].argmax(1) == t.route_class[idx][has]).mean()) if has.any() else float("nan"),

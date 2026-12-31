@@ -63,6 +63,8 @@ internal static class ReplayOpening
         if (format == FormatType.FT_STANDARD) config.UseStandardRotation();
         game = new Game(config);
         game.StartGame();
+        if (record.DeckOf(1)?.Cards is { } cards1) Archetypes.BindOriginalDeck(game.Player1, cards1);
+        if (record.DeckOf(2)?.Cards is { } cards2) Archetypes.BindOriginalDeck(game.Player2, cards2);
         // 日志记录没有牌表：牌库是用同一张填充卡补到 30 张的，开局牌表（DeckCards）里于是满是重复，任何
         // 「套牌里没有相同的牌」的牌（孤胆游侠雷诺 WW_0700 等）都会被判成有重复而不生效。只改开局牌表的
         // 账（不动牌库实体）：把重复的填充卡换成别的实现过的随从定义，记录自己开局发到的重复真牌不动

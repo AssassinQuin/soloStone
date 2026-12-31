@@ -26,8 +26,8 @@ deck_num [批, 9, 52] 是卡组画像：第 0 份是我的牌表，1–8 份按�
   unseen  不学：数输入里训练时没见过的卡（seen 缓冲记着）。
 
 头集（HEAD_SETS，12-16 第 6 节三个并排训练的网络）：value = 只有价值（V）、v1 = 今天的三个头（价值、策略、换牌）、
-v2 = 七个头。三套头的名字、各头默认损失权重和导出的输出次序都定义在 heads.py 的一张表里（HEAD_TABLE）。
-Net(head_set=…) 的模型永远建着七个头的参数（检查点的张量齐全，换了头集也能接着训），forward 只算
+v2 = 七个头。plan 使用价值、策略、信念与回合窗口。头集的名字、各头默认损失权重和导出的输出次序都定义在 heads.py 的一张表里（HEAD_TABLE）。
+Net(head_set=…) 统一构建各头参数（检查点的张量齐全，换了头集也能接着训），forward 只算
 和导出当前头集里的头（set_heads）；一个头的损失权重是 0 时训练器把它从头集里拿掉，导出的 ONNX 就没有那个输出
 （路线头可以整体摘掉，靠的是这个）。
 
@@ -51,7 +51,7 @@ deck_profile_len，C# 建会话时核对）：
         deck_num  float [批, 9, 52]；deck_valid  float [批, 9]        （13 个输入照旧，头集不改输入）
   输出  只导出头集里的头，次序照 OUTPUTS：logits  float [批, 512]（动作段，与动作张量对齐；is_action 为 0 的位置是 -1e9；
         C# 只读前 ActionCount 个）；value、win_now、lose_soon  float [批]；keep  float [批, 10]；belief  float [批, 8]；
-        route  float [批, ROUTE_CLASSES]；unseen  int64 [批]（总是导出）
+        route  float [批, ROUTE_CLASSES]；horizon float [批, 4]；unseen  int64 [批]（总是导出）
   元数据  card_vocab、arch_vocab（换行连接，次序同词表）、deck_profile_len，加 route_classes（route 的宽度）、
         route_centres（路线聚类，samples.Routes.to_json 的 JSON 串）、head_set、outputs（换行连接的输出名）。
 """
@@ -109,7 +109,9 @@ def drop_identity(tensors: dict, opponent: torch.Tensor, own: torch.Tensor) -> d
     deck, valid, deck_valid, deck_num = tensors["deck"], tensors["valid"], tensors["deck_valid"], tensors["deck_num"]
     out = dict(tensors)
     out["deck"] = deck.clone()
-    out["valid"] = valid.clone()
+    # 与 Observation.ZoneOriginalDeck 一致，屏蔽牌表副本，同时保留当前手牌与剩余牌库。
+    original = (tensors["kind"] == 10) & (tensors["num"][:, :, 0] == 8)
+    out["valid"] = valid.masked_fill(original & own[:, None], 0)
     out["deck_valid"] = deck_valid.clone()
     out["deck_num"] = deck_num.clone()
     rows = slice(CANDIDATE_START, CANDIDATE_START + MAX_CANDIDATES)
@@ -207,7 +209,8 @@ class Net(nn.Module):
             for table in (self.card, self.deck):
                 table.weight.normal_(0.0, 0.02)
                 table.weight[table.padding_idx].zero_()
-        self.set_heads(HEAD_SETS[head_set] if isinstance(head_set, str) else head_set)
+        self.horizon = nn.Linear(dim, 4)
+        self.set_heads(head_set_arg(head_set) if isinstance(head_set, str) else head_set)
         self.identity_dropout = 0.0   # 身份 dropout 的概率（训练期 fit 用；0 关着，见模块说明）
         self.loss_mode = False        # 分布头的损失旗标（训练期 fit 用；关着 forward 不多回 value_logits，见模块说明）
         self.value_init = None        # load_model 记的 value 头装载路径（迁移/降级/原生），fit 抄进 fit_record
@@ -289,6 +292,13 @@ class Net(nn.Module):
             cand = self.belief(h[:, CANDIDATE_START:CANDIDATE_START + MAX_CANDIDATES]).squeeze(-1)   # [批, 8]
             mask = deck_valid[:, 1:]                                                # 候选 8 行的有效位
             out["belief"] = torch.softmax(cand.masked_fill(mask == 0, -1e9), dim=1) * mask  # 不是候选的是 0
+        if "horizon" in self.heads:
+            # 按互斥的终局窗口分配概率，较长的获胜窗口包含较短的窗口。
+            now, loss, near, later = torch.sigmoid(self.horizon(state)).unbind(1)
+            loss = (1 - now) * loss
+            near = now + (1 - now - loss) * near
+            later = near + (1 - near - loss) * later
+            out["horizon"] = torch.stack((now, loss, near, later), dim=1)
         if "route" in self.heads:
             out["route"] = self.route(state)
         if "policy" not in self.heads:

@@ -106,6 +106,17 @@ public sealed class MctsPolicy : IValuePolicy
     public int SearchBuilt { get; private set; }
     /// <summary>各决定的根访问数之和。</summary>
     public long SumRootVisits { get; private set; }
+
+    /// <summary>完成的模拟从根到叶子共执行的动作数。</summary>
+    public long DepthSteps { get; private set; }
+    /// <summary>完成的模拟中最长的动作序列长度。</summary>
+    public int MaxDepthSteps { get; private set; }
+    /// <summary>从根起跨过至少一次回合边界的完成模拟数。</summary>
+    public long OpponentTurnSamples { get; private set; }
+    /// <summary>从根起跨过至少两次回合边界的完成模拟数。</summary>
+    public long NextOwnTurnSamples { get; private set; }
+    /// <summary>从根起跨过至少四次回合边界的完成模拟数。</summary>
+    public long SecondOwnTurnSamples { get; private set; }
     /// <summary>搜索耗时总和（毫秒）。</summary>
     public long TotalMs { get; private set; }
     /// <summary>克隆的分相耗时累计（从各次 Search 累加）。</summary>
@@ -299,6 +310,11 @@ public sealed class MctsPolicy : IValuePolicy
         LastPriors = priors;
         LastRootVisits = search.Completed;
         SumRootVisits += search.Completed;
+        DepthSteps += search.DepthSteps;
+        MaxDepthSteps = Math.Max(MaxDepthSteps, search.MaxDepthSteps);
+        OpponentTurnSamples += search.OpponentTurnSamples;
+        NextOwnTurnSamples += search.NextOwnTurnSamples;
+        SecondOwnTurnSamples += search.SecondOwnTurnSamples;
         LastValue = search.RootValue;
 
         // 每个决定一份的世界读数：原型/版本取这次搜索最后一条世界记录（没有世界是 -1），

@@ -100,7 +100,7 @@ public sealed class Observation
 
     // 计数行的区域
     public const int ZoneMyDeck = 1, ZoneMyGraveyard = 2, ZoneTheirGraveyard = 3, ZoneMyDiscarded = 4, ZoneMyPlayed = 5,
-        ZoneTheirPlayed = 6, ZoneMySecrets = 7;
+        ZoneTheirPlayed = 6, ZoneMySecrets = 7, ZoneOriginalDeck = 8;
 
     /// <summary>Bytes() 里一行占的字节：卡牌序号和第二张卡各 4 个，deck 4 个，数 16 个各 2 个。</summary>
     public static readonly int RowStride = 8 + Width * 2 + 4;
@@ -190,7 +190,7 @@ public sealed class Observation
 
     /// <summary>
     /// 编一个决定。legal 是这个玩家此刻的合法清单（只进动作张量，不占状态行）；mineProfile 传了就用传的
-    /// （重演转样本从记录的内嵌牌表算画像），没传就 <see cref="Archetypes.ProfileOf"/> 从这个玩家看得见的牌现算。
+    /// （重演转样本从记录的内嵌牌表算画像），没传就 <see cref="Archetypes.ProfileOf"/> 取开局画像，缺失时按可见牌估算。
     /// </summary>
     public static Observation Build(Game game, Controller me, IReadOnlyList<PlayerTask> legal, short[] mineProfile = null)
     {
@@ -261,12 +261,7 @@ public sealed class Observation
         HashSet<string> union = null;
         if (!mulligan && candidates.Count != 0)
         {
-            // 公开的牌按实体去重：打完就进墓地的牌（法术、耗尽的武器、死掉的随从）在打牌历史和墓地里是
-            // 同一个实例，只算一次证据；墓地里没打过的牌（弃牌、烧牌、从牌库销毁）照样公开。
-            HashSet<int> playedEntities = new HashSet<int>(them.PlayHistory.Select(entry => entry.SourceId));
-            publicIds = them.PlayHistory.Select(entry => entry.SourceCard?.Id)
-                .Concat(them.GraveyardZone.Where(dead => !playedEntities.Contains(dead.Id)).Select(dead => dead.Card.Id))
-                .Where(id => id != null).ToList();
+            publicIds = Archetypes.PublicIds(them);
             union = new HashSet<string>(candidates.SelectMany(entry => entry.CardIds));
         }
         double[] belief = Archetypes.Belief(candidates, publicIds);
@@ -327,7 +322,6 @@ public sealed class Observation
         Add(None, None);
 
         // 计数：只数看得到内容的区域（对手只给墓地和打过的牌），后 14 格带这张卡的内容（见 CountRow）。
-        // 段的来源和卡组画像、我的卡组行同一个（Archetypes.ObservableIds），两边不会漂。
         var grouped = new List<((int Zone, string Id) Key, int Count)>(64);
         var at = new Dictionary<(int, string), int>();
         foreach (var (zone, id, _) in Archetypes.ObservableIds(me))
@@ -348,6 +342,17 @@ public sealed class Observation
             CountRow(Cards.FromId(id), zone, count, n);
             Add(CardIndex.Of(id), None);
             counted++;
+        }
+        // 保留所有实时区域，剩余行能放下完整的原始牌表才追加，避免尾部截断形成有偏的卡牌集合。
+        var original = Archetypes.OriginalRows(me);
+        if (original.Length <= MaxCounts - counted)
+        {
+            foreach (var (card, copies) in original)
+            {
+                CountRow(card < 0 ? null : Cards.FromId(CardIndex.Ids[card]), ZoneOriginalDeck, copies, n);
+                Add(card, None);
+                counted++;
+            }
         }
         observation.Counts = counted;
 

@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Loader;
 using SabberStoneCore.Model;
@@ -244,13 +246,62 @@ public static class Archetypes
     private static int ShareInTenThousandths(JsonElement row, string cell) =>
         Math.Clamp((int)Math.Round(row.GetProperty(cell).GetDouble() * 10000), 0, 10000);
 
-    /// <summary>
-    /// 一个玩家看得见的全部卡牌 ID，按计数行的段（区域）给：牌库、自己的墓地、对方的墓地、自己弃掉的牌
-    /// （DiscardedEntities 的实体号查回卡牌 ID）、两边打过的牌（打牌历史的来源卡）、自己的奥秘。
-    /// Mine 标记这张是不是自己牌表的卡：计数行数每一段，卡组画像（<see cref="ProfileOf"/>）和我的卡组行
-    /// （<see cref="OwnDeck"/>）只数 Mine 的段再加上自己的手牌。计数行、画像、卡组行走这同一个源头，不会漂。
-    /// 被移出对局的牌（Generic.LeaveTheGame）不在这些段里，画像和合计会比牌表少几张——近似，league-facts 的口径管它。
-    /// </summary>
+    // 绑定跟随座位对象的寿命。搜索克隆只显式继承发起方，不能从对手克隆的 DeckCards 读出真牌表。
+    private sealed class StartingList
+    {
+        internal readonly Dictionary<string, int> Counts;
+        internal readonly short[] Profile;
+        internal readonly (int Card, int Copies)[] Rows;
+
+        internal StartingList(IEnumerable<string> ids)
+        {
+            string[] cards = ids.ToArray();
+            Counts = cards.GroupBy(id => id, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+            Profile = Archetypes.Profile(cards);
+            Rows = Counts.Select(pair => (Card: CardIndex.Of(pair.Key), Copies: pair.Value))
+                .OrderBy(row => row.Card).ToArray();
+        }
+    }
+
+    private static readonly ConditionalWeakTable<Controller, StartingList> Original = new();
+
+    /// <summary>只在模拟开局或记录提供真实牌表时登记该座位的原始牌表。</summary>
+    internal static void BindOriginalDeck(Controller player, IEnumerable<string> ids) =>
+        Original.Add(player, new StartingList(ids));
+
+    /// <summary>搜索只给发起搜索的座位复制绑定，抽样对手从其模拟世界构造画像。</summary>
+    internal static void CopyOriginalDeck(Controller source, Controller copy)
+    {
+        if (source.PlayerId != copy.PlayerId) throw new ArgumentException("deck identity must stay on the same seat");
+        if (Original.TryGetValue(source, out var list)) Original.Add(copy, list);
+    }
+
+    internal static ReadOnlySpan<(int Card, int Copies)> OriginalRows(Controller player) =>
+        Original.TryGetValue(player, out var list) ? list.Rows : ReadOnlySpan<(int, int)>.Empty;
+
+    // 奥秘区枚举还包括公开的任务和任务线，只屏蔽普通暗置槽。
+    private static IEnumerable<(int SourceId, string Card)> PublicPlays(Controller player)
+    {
+        var hidden = HiddenZoneRules.InstallableSecretSlots(player.SecretZone);
+        foreach (var play in player.PlayHistory)
+            if (play.SourceCard != null && (hidden.Count == 0 || !hidden.Any(secret => secret.Id == play.SourceId)))
+                yield return (play.SourceId, play.SourceCard.Id);
+    }
+
+    /// <summary>按实体排除已打出又进了墓地的重复证据，暗置的奥秘在揭示前不提供卡牌身份。</summary>
+    internal static List<string> PublicIds(Controller player, HashSet<int> seen = null)
+    {
+        seen ??= new HashSet<int>();
+        var ids = new List<string>();
+        foreach (var (sourceId, card) in PublicPlays(player))
+            if (seen.Add(sourceId)) ids.Add(card);
+        foreach (var dead in player.GraveyardZone)
+            if (seen.Add(dead.Id)) ids.Add(dead.Card.Id);
+        return ids;
+    }
+
+    /// <summary>观测的实时区域计数来源，缺少原始牌表时也用己方可见段估算画像。</summary>
     public static List<(int Zone, string Id, bool Mine)> ObservableIds(Controller player)
     {
         var observable = new List<(int Zone, string Id, bool Mine)>(128);
@@ -261,51 +312,41 @@ public static class Archetypes
         foreach (int id in player.DiscardedEntities)
             observable.Add((Observation.ZoneMyDiscarded, game.IdEntityDic.TryGetValue(id, out IPlayable discarded) ? discarded.Card.Id : null, true));
         foreach (var entry in player.PlayHistory) observable.Add((Observation.ZoneMyPlayed, entry.SourceCard?.Id, true));
-        foreach (var entry in player.Opponent.PlayHistory) observable.Add((Observation.ZoneTheirPlayed, entry.SourceCard?.Id, false));
+        foreach (var play in PublicPlays(player.Opponent))
+            observable.Add((Observation.ZoneTheirPlayed, play.Card, false));
         foreach (var secret in player.SecretZone) observable.Add((Observation.ZoneMySecrets, secret.Card.Id, true));
         return observable;
     }
 
-    /// <summary>
-    /// 我的牌表的画像（52 个数，排法见 <see cref="Profile"/>）：从这个玩家看得见的、属于自己的牌现算
-    /// （牌库、手牌、双方可见墓地里的自己的牌、弃掉的、打过的、奥秘——引擎的 Controller 不带牌表）。
-    /// 近似：打完又死过的牌在打牌历史和墓地里各算一次，会多读；被移出对局的牌会少读；
-    /// 换牌后手的硬币和生成的牌也算进来。卡组身份的内容那一半，序号是 -1 时网络靠它认牌表。
-    /// </summary>
-    public static short[] ProfileOf(Controller player)
+    private static IEnumerable<string> VisibleOwnCards(Controller player)
     {
-        var ids = new List<string>(64);
         foreach (var (_, id, mine) in ObservableIds(player))
-            if (mine && id != null) ids.Add(id);
-        ids.AddRange(player.HandZone.Select(held => held.Card.Id));
-        return Profile(ids);
+            if (mine && id != null) yield return id;
+        foreach (var card in player.HandZone) yield return card.Card.Id;
     }
 
-    /// <summary>
-    /// 我的卡组行要的三个数：原型序号、牌数、单卡最多几张（1 即高地）。原型序号按版本牌表的多重集匹配：
-    /// 我看得见的自己的牌（<see cref="ObservableIds"/> 的 Mine 段加手牌）凑出的多重集装得下哪一副版本牌表
-    /// （牌表的每一张、连张数都在里面），就是哪个原型；装得下的不止一副时取牌数最多的一副（真身是最大的那个），
-    /// 同样大取文件里的前一副。
-    /// 换牌时整副牌都在（牌库加发到的手牌），配上的是自己那一副，序号、牌数、张数都是准的。
-    /// 近似：自己的牌被变形、被夺走或移出对局之后多重集凑不齐了，读 -1，牌数和张数退回看得见的重建值
-    /// （打完又死过的牌在历史和墓地里各一次，会多读）。
-    /// </summary>
+    /// <summary>有开局牌表时画像固定，缺失时从玩家可见的己方牌估算。</summary>
+    public static short[] ProfileOf(Controller player) => Original.TryGetValue(player, out var list)
+        ? (short[])list.Profile.Clone() : Profile(VisibleOwnCards(player));
+
+    /// <summary>按原始牌表精确匹配版本，只有缺少原始牌表时才用可见牌所覆盖的最大版本估算。</summary>
     public static (int Index, int Size, int MaxCopies) OwnDeck(Controller player)
     {
-        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var (_, id, mine) in ObservableIds(player))
-            if (mine && id != null) counts[id] = counts.GetValueOrDefault(id) + 1;
-        foreach (IPlayable held in player.HandZone) counts[held.Card.Id] = counts.GetValueOrDefault(held.Card.Id) + 1;
+        bool exact = Original.TryGetValue(player, out var list);
+        var counts = exact ? list.Counts : VisibleOwnCards(player).GroupBy(id => id, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+        int size = counts.Values.Sum();
         VersionList best = null;
         foreach (VersionList version in _versions)
         {
+            if (exact && version.Size != size) continue;
             bool covered = true;
             foreach (var pair in version.Counts)
                 if (counts.GetValueOrDefault(pair.Key) < pair.Value) { covered = false; break; }
             if (covered && (best == null || version.Size > best.Size)) best = version;
         }
         if (best != null) return (best.ArchIndex, best.Size, best.MaxCopies);
-        return (-1, counts.Values.Sum(), counts.Count == 0 ? 0 : counts.Values.Max());
+        return (-1, size, counts.Count == 0 ? 0 : counts.Values.Max());
     }
 
     /// <summary>随从和法术的费用档（画像的七档）：0–1、2、3、4、5、6、7 以上。</summary>

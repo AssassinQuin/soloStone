@@ -53,8 +53,11 @@ def assess(schedule: Schedule, results: Results):
         for rows in (left, right):
             if len(rows) != schedule.games or any(w not in (1, 2) for w in rows):
                 raise ValueError("invalid paired results")
-        counts.update(first)
-        counts.update(second)
+        for stats in (first, second):
+            longest = max(counts["max_steps"], stats.get("max_steps", 0))
+            counts.update(stats)
+            if "max_steps" in stats:
+                counts["max_steps"] = longest
         w = sum(x == 1 and y == 2 for x, y in zip(left, right))
         l = sum(x == 2 and y == 1 for x, y in zip(left, right))
         wins += w
@@ -69,7 +72,13 @@ def assess(schedule: Schedule, results: Results):
     result["decks"] = {k: dict(candidate=c/n, champion=h/n, games=n) for k, (c, h, n) in totals.items()}
     result["review_decks"] = [k for k, (c, h, n) in totals.items() if (h - c) / n > .10]
     result["health"] = dict(counts)
-    result["blocked"] = [key for key in ("fallbacks", "faults", "void") if counts[key]]
+    if counts["completed"]:
+        result["depth"] = {k: counts[k] / counts["completed"] for k in ("steps", "turn1", "turn2", "turn4")}
+    if counts["completed"] and "refused_leaves" in counts:
+        result["refused_share"] = counts["refused_leaves"] / counts["completed"]
+    result["blocked"] = [key for key in ("fallbacks", "faults", "void", "overflow") if counts[key]]
+    if counts["completed"] and counts["refused_leaves"] >= counts["completed"]:
+        result["blocked"].append("all leaves refused")
     if result["review_decks"]:
         result["blocked"].append("deck regression")
     if not result["eligible"]:

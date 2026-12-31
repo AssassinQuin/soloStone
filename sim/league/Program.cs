@@ -38,6 +38,7 @@ using SabberStoneCore.Model;
 //     编码是各 worker 自己的 CPU 活，worker 数就是并行度。汇总行合并各 worker 的计数照串行打；进度行在整轮墙上计，
 //     逐局行（--verbose）照完成次序打。只管普通对局（--matrix 自己有 --shard，--parallel 配它会报错）。
 // --samples-dir：把要记的座位（--sample-seats，默认两个都记）的每个决定写成样本文件，格式见 sim/league/Samples.cs；
+// --combo-budget N 配 --log-dir：每次普通选牌最多额外试 N 个动作，记录单个抽样世界里的获胜候选。
 // --log-dir / --trace-dir：一局一个全日志（头带牌表、种子、先手、策略和复跑命令；mcts 座位每个决定一块——各候选的
 // 访问数、平均价值、树选的下标、根价值、耗时；一行一个动作和做完后的可见状态；结果尾行），见 sim/league/GameLog.cs。
 // --log-dir 是普通对局每局都写（game-<种子>-first<先手>.log）；--trace-dir 是矩阵的（键1-键2-种子-先手.log，
@@ -427,6 +428,7 @@ static int DumpModel(CommandLine options, string meta)
         if (outputs.Contains(OnnxEvaluator.OutputLoseSoon)) record["lose_soon"] = result.LoseSoon;
         if (result.Keep != null) record["keep"] = result.Keep;
         if (result.Belief != null) record["belief"] = result.Belief;
+        if (result.Horizon != null) record["horizon"] = result.Horizon;
         if (result.Route != null) record["route"] = result.Route;
         lines.Add(JsonSerializer.Serialize(record));
     };
@@ -787,6 +789,9 @@ static void MctsSummary(IReadOnlyList<MctsPolicy> mctsSeats, TextWriter writer)
         + $"; void simulations {voided} (clone {cloneFails} / eval {evalFails} / install {installFails} / act {actRejects} / root {rootFails})"
         + $"; refused leaves {refused}; wave size {mctsSeats[0].WaveSize}; overflow decisions {overflow}"
         + $"; internal faults {internalFaults} in {faultKinds.Count} kinds");
+    writer.WriteLine($"search depth: {visits} completed, {mctsSeats.Sum(m => m.DepthSteps)} steps, max {mctsSeats.Max(m => m.MaxDepthSteps)},"
+        + $" turn+1 {mctsSeats.Sum(m => m.OpponentTurnSamples)}, turn+2 {mctsSeats.Sum(m => m.NextOwnTurnSamples)},"
+        + $" turn+4 {mctsSeats.Sum(m => m.SecondOwnTurnSamples)}");
     foreach (KeyValuePair<string, int> fault in faultKinds.OrderByDescending(pair => pair.Value).Take(8))
         writer.WriteLine($"search fault kind: {fault.Value}x {fault.Key}");
     if (Search.Profile)

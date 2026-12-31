@@ -66,6 +66,7 @@ class AuditQuality(unittest.TestCase):
             "unfinished": {"records": 2, "decisions": 2},
             "blank_played": {"records": 4, "decisions": 4},
             "replay_unaligned": {"records": 4, "decisions": 4},
+            "search_fallback": {"records": 0, "decisions": 0},
             "legacy_unknown": {"records": 2, "decisions": 2},
         })
         train, held, _, report = B.sample_partition(s, hold)

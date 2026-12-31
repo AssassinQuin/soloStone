@@ -51,6 +51,7 @@ public sealed class SeatPolicies : IDisposable
     private readonly Switchable[] _teacher = { new Switchable(), new Switchable() };
     private readonly AnswerSource[] _source = new AnswerSource[2];   // 这个座位的答案从哪里来（Seat 按配置定一次）
     private readonly IJudging[] _self = new IJudging[2];              // Self 座位会判的策略本身（日志壳包上之前拿住的）
+    private readonly MctsPolicy[] _actingSearch = new MctsPolicy[2];
     private readonly MctsPolicy[] _search = new MctsPolicy[2];        // Search 座位的搜索策略本身
     private readonly DeckList[] _decks = new DeckList[2];
     private readonly List<MctsPolicy> _mctsSeats = new();
@@ -108,7 +109,9 @@ public sealed class SeatPolicies : IDisposable
     /// <summary>把实际对局结果交给两个样本记录器。</summary>
     public void CompleteGame(GameResult result)
     {
-        foreach (RecordingPolicy recorder in _recorders) recorder?.CompleteGame(result);
+        // 回退改变了双方后续轨迹和终局，即使只录另一座位也要标记。
+        bool fallback = _actingSearch.Any(search => search?.Fallbacks > 0);
+        foreach (RecordingPolicy recorder in _recorders) recorder?.CompleteGame(result, fallback);
     }
 
     /// <summary>收尾：把采集时抛了的局数和整轮墙钟毫秒交给两个 writer 写文件尾（往后模拟花的毫秒扣掉，进尾的是打对局本身的耗时）。
@@ -211,18 +214,12 @@ public sealed class SeatPolicies : IDisposable
     public IPolicy Seat(int seat, DeckList deck, DeckList theirDeck, int seed)
     {
         _decks[seat - 1] = deck;
-        // 我的牌表画像从牌表算，不从看得见的段现算：硬币一类不在牌表里的牌不进画像，直记样本和重演转换的画像才同源。
-        if (_recorders[seat - 1] is RecordingPolicy recording)
-        {
-            var ids = new string[deck.Cards.Count];
-            for (int i = 0; i < ids.Length; i++) ids[i] = deck.Cards[i].Id;
-            recording.ProfileProvider = _ => Archetypes.Profile(ids);
-        }
         bool mine = _options.AsDeck != null && (deck.Id == _options.AsDeck || deck.Key == _options.AsDeck);
         string kind = mine ? _options.AsPolicy : seat == 1 ? _options.Policy : _options.OpponentPolicy ?? _options.Policy;
         IPolicy policy = Policies.Create(kind, seed * 7919 + (seat == 1 ? 1 : 2),
             seat == 1 ? _options.Settings : _options.Settings2);
         MctsPolicy mcts = policy as MctsPolicy;
+        _actingSearch[seat - 1] = mcts;
         if (mcts != null)
         {
             _mctsSeats.Add(mcts);
@@ -373,6 +370,23 @@ public sealed class SeatPolicies : IDisposable
             GameLog log = _owner.Log;
             if (log == null) return task;
             string Desc(PlayerTask chosen) => chosen == null ? "(nothing)" : Runner.Describe(player.PlayerId, chosen, game);
+
+            int budget = _owner._options.ComboBudget;
+            if (budget > 0 && player == game.CurrentPlayer && legal.Count > 1 && player.Choice == null)
+            {
+                // 只记录反事实候选，禁止把单个带随机性的分支当作监督答案。
+                try
+                {
+                    var line = TacticalProbe.Find(game, unchecked((int)game.Seed + number), budget, 8);
+                    if (line.Actions.Count > 0)
+                        log.Raw($"# combo candidate seat {_seat}, turn {turn}, attempts {line.Attempts},"
+                            + $" matched first {line.Actions[0] == Runner.Key(task, game)}: {string.Join(" -> ", line.Actions)}");
+                }
+                catch (InvalidOperationException ex)
+                {
+                    log.Raw($"# combo probe unavailable: {ex.Message}");
+                }
+            }
 
             if (_mcts == null)
             {
