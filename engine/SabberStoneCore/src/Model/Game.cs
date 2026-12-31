@@ -1638,8 +1638,6 @@ namespace SabberStoneCore.Model
 					PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.DEATHS, 1, "", 0, 0));
 
 				DeadMinions.InsertionSort(GetOrderOfPlay);
-				foreach (Minion minion in DeadMinions)
-					minion.LastBoardPosition = minion.ZonePosition;
 				var deathCosts = DeadMinions.ToDictionary(m => m.Id, m => m.Cost);
 				// 星舰：进墓地会把附魔清掉，进循环之前先记下这批死者死时的攻血（Actions/StarshipRules）。
 				var starshipStats = DeadMinions.ToDictionary(m => m.Id, m => (m.AttackDamage, m.BaseHealth));
@@ -1656,6 +1654,11 @@ namespace SabberStoneCore.Model
 					TriggerManager.OnDeathTrigger(minion);
 					bool reborn = minion[GameTag.REBORN] == 1 && minion[GameTag.HAS_BEEN_REBORN] == 0;
 
+					// 格子按零售口径记（Hearthstone Wiki 高级规则书 § Where do Minions summoned by Deathrattles spawn?
+					// 第 2 条）：死亡创建按出手顺序逐具尸体离场，每具在自己离场那一刻按补位后的棋盘记格子——排在前面的
+					// 尸体已离场不占格子；第 3 条：亡语召唤按记住的格子落位（SummonTask 读 LastBoardPosition），触发之间
+					// 的棋盘变化不改写它。进循环前一次记完会把还没离场的排在前面的尸体算进后面尸体的格子（重演落位差）。
+					minion.LastBoardPosition = minion.ZonePosition;
 					minion.Zone.Remove(minion);
 
 					if (minion.HasDeathrattle)

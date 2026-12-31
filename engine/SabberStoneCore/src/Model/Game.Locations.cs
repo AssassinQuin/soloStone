@@ -31,7 +31,6 @@ namespace SabberStoneCore.Model
         private void ResolveMixedBoardDeaths()
         {
             var dead = DeadMinions.Cast<IPlayable>().Concat(DeadBoardObjects).OrderBy(p => p.OrderOfPlay).ToArray();
-            foreach (Minion minion in DeadMinions) minion.LastBoardPosition = minion.ZonePosition;
             foreach (BoardObject location in DeadBoardObjects)
                 if (location.Zone == location.Controller.BoardZone) location.LastBoardPosition = location.ZonePosition;
             if (History) PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.DEATHS, 1, "", 0, 0));
@@ -48,6 +47,9 @@ namespace SabberStoneCore.Model
                 Facts.Died(minion, deathCosts[minion.Id]);
                 TriggerManager.OnDeathTrigger(minion);
                 bool reborn = minion[GameTag.REBORN] == 1 && minion[GameTag.HAS_BEEN_REBORN] == 0;
+                // 格子按零售口径记：出手顺序逐具离场，每具在离场那一刻按补位后的棋盘记（Game.GraveYard 同一处，
+                // 高级规则书 § Where do Minions summoned by Deathrattles spawn? 第 2 条）；这里地标先离场也要重排随从的格子。
+                minion.LastBoardPosition = minion.ZonePosition;
                 minion.Zone.Remove(minion);
                 if (minion.HasDeathrattle) minion.ActivateTask(PowerActivation.DEATHRATTLE);
                 minion.Controller.GraveyardZone.Add(minion);
