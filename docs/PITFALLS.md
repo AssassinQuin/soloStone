@@ -732,6 +732,8 @@ these kinds.
 
 ## Simulation
 
+- 贪心策略还要检查跨回合循环。复苏镜像种子 8 在双方空场、牌库见底时轮流打出极恶之咒（LOE_111），每次都把牌洗回对手牌库，单回合次数闸看不见。用 `SOLOSTONE_TRACE_SMOKE=renew/8` 查看该场动作、牌库和疲劳。
+
 - **先手只写一次。** `Game.FirstPlayer` 的 setter 只置位，不会清除另一方的标记。先指定一号再改成二号时，getter 仍会读到一号。先在局部变量完成抽签和后手声明裁决，再写最终结果。回归见 `audit-hooks`。
 
 - **诊断局按「每局 ≈10 分钟（串行）」报预算**：mcts-64 对手+长局（XL 家族修前 T50+ 才死）下，gate 诊断
@@ -1083,6 +1085,9 @@ these kinds.
   (data side) — the same mapping trap as the tag-number entry above. Check: `catalogs` proof loads every catalog up front.
 
 ## Building and proving on this machine
+
+- `SOLOSTONE_GPU=0` 必须省略 Docker 的显卡参数。Shell 仍把字符串 0 当成非空。量具同时检查子进程退出码和 proof 汇总，任一失败都不能发布。
+- 卡牌生成器要读基础文件的 `cards` 外层，并按运行时实际装载的英文卡面生成断言。不同版本会用关键词替换旧卡面的描述，法术和英雄技能的指定限制仍需分别验证。
 
 - The host has SDK 8 only. Builds and proofs run in the container; the commands are in the tracker's 常用命令 table.
 - **Agent WIP file on the shared tree + incremental build = silent stale measurement** (2026-12-26): the
@@ -1888,6 +1893,9 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
   commands they build run inside the container; a host python path with spaces needs quoting at call sites.
 
 ## Replay records and the store
+
+- 真实记录中泰坦的技能与第一个目标可能分成两步。目标随技能提交成功后把步号写入 `boundTargetSteps`，重试克隆只在采纳时登记，避免把这个目标再次答给下一个选择。阿曼苏尔（TTN_429）对单个敌人也能使用扫出历史，多目标时第二个按实体选择。
+- 感知宝珠（SCH_259）在结束回合的动作里先读牌顶。下一步明确保留且抽到同一张时才回填。选择新的命运（SCH_259t）时不能用替换后的抽牌反推原牌顶。
 
 - **重演清单缺随从时，先查手牌动作。** 两局亮石旋岩虫（DEEP_024）分别满场和仅剩 2 费，下一步都少了 2 费，手牌原位变为 DEEP_024t。引擎已提供 `HandActionTask`，`ReplayCapture.LegalSignature` 漏列了它。对照动作前后手牌、费用和场位，再判断是否要改出牌规则。回归见 `audit-legal`。
 
