@@ -179,6 +179,12 @@ internal static class ReplayResync
         bool alike = have.Count == want.Count;
         for (int i = 0; alike && i < want.Count; i++)
             alike = ReplayCapture.SameCard(have[i].Card.Id, want[i].Card) && (have[i] is BoardObject) == (want[i].Kind == "LOCATION");
+        // 同名副本插在本体前，卡名序列可能没变。先认回实体，再校正血量和疲惫。
+        if (alike && record?.Steps != null && playerNumber == record.LocalPlayer && !IsEngineRecord(record)
+            && afterStep >= 0 && afterStep < record.Steps.Count
+            && record.Steps[afterStep].State?.Player(playerNumber)?.Board is { } priorSlots
+            && priorSlots.Count < have.Count && AdoptBoardOrder(player, playerNumber, want, report, $"step {afterStep + 1}"))
+            have = player.BoardZone.Slots.ToList();
         var retained = new HashSet<int>();
         if (!alike)
         {
@@ -203,6 +209,23 @@ internal static class ReplayResync
                 {
                     pairs.Add((entity.Id, slot));
                     continue;
+                }
+                // 插入随从会整体挪动格号。技能实体数量不变且三份队列逐个吻合时按相对顺序保留。
+                if (OldGodRules.HasAbilities(minion) && record?.Steps != null && !IsEngineRecord(record)
+                    && afterStep >= 0 && afterStep < record.Steps.Count
+                    && record.Steps[afterStep].State?.Player(playerNumber)?.Board is { } priorBoard)
+                {
+                    var old = priorBoard.Where(Matches).ToArray();
+                    var current = have.OfType<Minion>().Where(m => m.Card.Id == entity.Card.Id).ToArray();
+                    var nextSlots = Enumerable.Range(0, want.Count).Where(i => Matches(want[i])).ToArray();
+                    if (current.Length == old.Length && current.Length == nextSlots.Length
+                        && Enumerable.Range(0, old.Length).All(i => !old[i].Silenced && !want[nextSlots[i]].Silenced
+                            && old[i].Attack == current[i].AttackDamage && old[i].Health == current[i].Health
+                            && want[nextSlots[i]].Attack == current[i].AttackDamage && want[nextSlots[i]].Health == current[i].Health))
+                    {
+                        pairs.Add((entity.Id, nextSlots[Array.IndexOf(current, minion)]));
+                        continue;
+                    }
                 }
                 if (want.Count(Matches) != 1) continue;
                 bool rush = SurvivingRush(minion, record, afterStep, playerNumber);
@@ -375,6 +398,26 @@ internal static class ReplayResync
             if (pick == null) return false;
             used.Add(pick);
             plan[i] = pick;
+        }
+        // 同名的技能实体有各自的已用分支。只有整组可见身材和疲惫都能对上时才改变组内顺序。
+        foreach (var group in plan.OfType<Minion>().Where(OldGodRules.HasAbilities).GroupBy(m => m.Card.Id).ToArray())
+        {
+            var bodies = group.ToList();
+            if (bodies.Count < 2 || bodies.All(m => OldGodRules.UsedAbilities(m) == 0)) continue;
+            var slots = Enumerable.Range(0, plan.Length).Where(i => plan[i].Card.Id == group.Key).ToArray();
+            if (slots.Length != bodies.Count) continue;
+            var aligned = new List<Minion>();
+            foreach (int slot in slots)
+            {
+                var row = want[slot];
+                var match = bodies.FirstOrDefault(m => !row.Silenced && m.AttackDamage == row.Attack
+                    && m.Health == row.Health && m.IsExhausted == row.Exhausted);
+                if (match == null) break;
+                aligned.Add(match);
+                bodies.Remove(match);
+            }
+            if (bodies.Count == 0)
+                for (int j = 0; j < slots.Length; j++) plan[slots[j]] = aligned[j];
         }
         bool moved = false;
         for (int i = 0; i < plan.Length; i++)

@@ -286,8 +286,7 @@ internal static class ReplayRetry
                     var victim = board.GetSlot(key.Item2);
                     // 强制换卡是「同一召唤事件换候选」，不是真变身；换上的是替身，替身的可见状态照记录摆
                     // （owner 的裁决 #2：攻血、旗标、失调以记录为准，下面的发现行注明）。
-                    Generic.ChangeEntityBlock(controller, victim, definition, true);
-                    if (wantMinion != null && board.GetSlot(key.Item2) != null) Fit(board.GetSlot(key.Item2), wantMinion);
+                    ReplaceSummonCandidate(controller, victim, definition, wantMinion);
                     WakePlantedMinion(board, record, s, key.Item1, key.Item2, wantMinion);
                 }
                 else
@@ -352,6 +351,27 @@ internal static class ReplayRetry
         return null;
     }
 
+    /// <summary>换掉随机召唤的占位候选时，保留召唤效果已设定且记录确认的身材与伤势。</summary>
+    internal static void ReplaceSummonCandidate(Controller owner, IPlayable victim, Card definition, MinionState want)
+    {
+        // 真变形会清除身材。只有攻血都经效果改写、且与当前记录一致时才沿用旧的伤害值。
+        int? damage = victim is Minion m && want is { Silenced: false } && !m.IsSilenced
+            && m.AttackDamage == want.Attack && m.Health == want.Health && m.Health > 0
+            && m.BaseHealth != m.Card.Health && m.AttackDamage != m.Card.ATK
+            && DeckScripting.IsFillerId(m.Card.Id) ? m.Damage : null;
+        var replacement = Generic.ChangeEntityBlock(owner, victim, definition, true);
+        if (replacement == null || want == null) return;
+        if (damage.HasValue && replacement is Minion copy)
+        {
+            int maximum = want.Health + damage.Value;
+            copy.BaseHealth = maximum;
+            int aura = copy.BaseHealth - maximum;
+            if (aura != 0) copy.BaseHealth = maximum - aura;
+            copy.Damage = damage.Value;
+        }
+        Fit(replacement, want);
+    }
+
     /// <summary>补随机召唤前按原实体顺序对齐留场随从，避免把挪位误判为换卡。</summary>
     internal static void AlignSummonSurvivors(Controller before, Controller after, List<MinionState> want)
     {
@@ -359,7 +379,8 @@ internal static class ReplayRetry
         if (want == null || board.SlotCount != want.Count || board.SlotCount != board.Count
             || before.BoardZone.SlotCount != before.BoardZone.Count || before.BoardZone.Count >= board.Count) return;
         var old = before.BoardZone.ToArray();
-        if (!old.Any(m => m.IsRush && !m.AttackableByRush && want.Count(w => w.Card == m.Card.Id) > old.Count(o => o.Card.Id == m.Card.Id)))
+        if (!old.Any(m => OldGodRules.HasAbilities(m) || m.HasUsedTitanAbility
+            || m.IsRush && !m.AttackableByRush && want.Count(w => w.Card == m.Card.Id) > old.Count(o => o.Card.Id == m.Card.Id)))
             return;
         var survivors = board.Where(m => old.Any(o => o.Id == m.Id)).ToArray();
         if (!survivors.Select(m => m.Id).SequenceEqual(old.Select(m => m.Id))) return;
@@ -367,7 +388,8 @@ internal static class ReplayRetry
         // 从左和从右匹配得到相同的格位，才有唯一的保序映射。先验完全部位置再交换。
         bool Matches(int i, int slot) => want[slot].Kind == "MINION" && survivors[i].Card.Id == old[i].Card.Id
             && want[slot].Card == old[i].Card.Id && want[slot].Health == survivors[i].Health
-            && want[slot].Attack == survivors[i].AttackDamage;
+            && want[slot].Attack == survivors[i].AttackDamage
+            && (!OldGodRules.HasAbilities(survivors[i]) || want[slot].Exhausted == survivors[i].IsExhausted);
         var slots = new int[old.Length];
         int pos = 0;
         for (int i = 0; i < old.Length; i++)

@@ -243,6 +243,8 @@ internal static class ReplayExecute
             // 开选择来问）：不论是谁打的，打出之后挂着的那个选择照这个目标答。本地玩家别的选择各有自己的一步，答完这一轮就停。
             // 引擎自己写的记录不走这条路：它的每个选择都单成一步，记录本身就是完整的。
             bool ownHand = TargetsOwnHand(step);
+            string legacyBranch = task is ActivateOldGodTask && step.Actor == record.LocalPlayer
+                ? LegacyNzothBranch(record, s, game) : null;
             // altAnswer > 0 时本地玩家的挂起分支选择也照换答答（TryForcedSummon 的换答合流）：真实对局的
             // 分支选择如果没成步（选中的分支本身不开发现，古神的军团那类），记录里就没有 choice 步，
             // 本地玩家也照常答——这一路只在换答重试的克隆上走（alt 0 的主流程照旧不动本地玩家的选择）。
@@ -250,7 +252,8 @@ internal static class ReplayExecute
                 && !(task is TitanTask && step.Actor == record.LocalPlayer && step.Branch != null
                     && s + 1 < record.Steps.Count && record.Steps[s + 1].Kind == "choice"
                     && record.Steps[s + 1].Actor == step.Actor && record.Steps[s + 1].Turn == step.Turn)
-                && (step.Actor != record.LocalPlayer || ownHand || altAnswer > 0 || step.Branch != null))
+                && (step.Actor != record.LocalPlayer || ownHand || altAnswer > 0 || step.Branch != null
+                    || legacyBranch != null))
             {
                 for (int round = 0; round < 4 && HasPendingChoice(game); round++)
                 {
@@ -280,6 +283,13 @@ internal static class ReplayExecute
                     string want = round == 0
                         ? (ownHand ? step.Target.Card : (step.Branch ?? step.PickedCard))
                         : step.Target?.Card;
+                    if (round == 0 && legacyBranch != null)
+                    {
+                        if (!offers.Any(o => CardOfOffer(o) == legacyBranch)) break;
+                        want = legacyBranch;
+                        report?.RetriedSteps.Add(number);
+                        report?.Retries.Add($"step {number}: inferred {legacyBranch} from the activation target and board transition");
+                    }
                     bool swapped = false;
                     int offerEntity = 0;
                     ChooseTask chosen;
@@ -351,7 +361,17 @@ internal static class ReplayExecute
                         chosen = offers.FirstOrDefault(offer => ReplayCapture.SameCard(CardOfOffer(offer), want));
                         if (round == 0 && task is TitanTask { Ability.Id: "TTN_429t2" }
                             && s + 1 < record.Steps.Count && offers.Count(o => CardOfOffer(o) == want) > 1)
-                            chosen = UniqueRemoval(game, step.Actor, offers, want, record.Steps[s + 1].State) ?? chosen;
+                        {
+                            var after = record.Steps[s + 1].State;
+                            var unique = UniqueRemoval(game, step.Actor, offers, want, after);
+                            var inferred = unique ?? UniqueRemoval(game, step.Actor, offers, want, after, step.State);
+                            if (unique == null && inferred != null)
+                            {
+                                report?.RetriedSteps.Add(number);
+                                report?.Retries.Add($"step {number}: inferred second removal of {want} by preserving the unchanged prefix");
+                            }
+                            chosen = inferred ?? chosen;
+                        }
                         if (chosen == null)
                         {
                             // 记录的 branch 不是这轮挂起的选择的答案（泰坦激活那类：branch 是技能号，技能的
@@ -514,6 +534,37 @@ internal static class ReplayExecute
         return true;
     }
 
+    /// <summary>从旧记录的连续动作、目标与战场变化推断缺失的恩佐斯分支。</summary>
+    internal static string LegacyNzothBranch(ReplayRecord record, int s, Game game)
+    {
+        var step = record.Steps[s];
+        if (IsEngineRecord(record) || step.Block != "PLAY" || step.Source is not { Zone: "PLAY", Card: "BE_017" }
+            || step.Branch != null || step.PickedCard != null || s + 1 >= record.Steps.Count) return null;
+        var next = record.Steps[s + 1];
+        var board = step.State?.Player(step.Actor)?.Board;
+        var after = next.State?.Player(step.Actor)?.Board;
+        if (next.Turn != step.Turn || board == null || after == null) return null;
+        if (step.Target == null)
+        {
+            if (next.Kind == "choice" && next.Actor == step.Actor && next.PickedCard != null
+                && ReplayCapture.CardOf(next.PickedCard) is { Deathrattle: true, Cost: >= 5 }) return "BE_017t3";
+            if (after.Count <= board.Count || after.Count > board.Count + 4 || next.Kind == "choice") return null;
+            var added = after.Select(m => m.Card).ToList();
+            if (board.Any(m => !added.Remove(m.Card)) || added.Distinct().Count() != added.Count
+                || !added.All(id => ReplayCapture.CardOf(id)?.Deathrattle == true)) return null;
+            return "BE_017t5";
+        }
+        if (step.Target.Player != step.Actor || step.Target.Kind != "MINION" || step.Target.Zone != "PLAY") return null;
+        if (after.Count > board.Count) return "BE_017t4";
+        // 指定友方的分支只有两个。已用过触发亡语，或目标没有亡语时，只能授予亡语。
+        var owner = Player(game, step.Actor);
+        int pos = step.Target.Pos - 1;
+        if (pos < 0 || pos >= owner.BoardZone.SlotCount
+            || owner.BoardZone.GetSlot(pos) is not Minion target || target.Card.Id != step.Target.Card) return null;
+        bool mastery = owner.Choice?.Choices.Any(id => game.IdEntityDic[id].Card.Id == "BE_017t4") == true;
+        return !mastery || !target.HasDeathrattle ? "BE_017t6" : null;
+    }
+
     // 泰坦的技能没有记录（旧格式记录不带 branch，技能激活后的第一目标也常没揭晓）：每个候选在克隆上从
     // 这一步之前走一遍，能走到记录下一段状态的算它。候选激活之后挂着的续接选择（选一个随从复制、
     // 点名一个敌方随从移走那类）不再盲答第一项：记录点名的发现结果优先，其余照记录下一状态的棋盘差
@@ -528,6 +579,11 @@ internal static class ReplayExecute
         var sources = CopySourceCards(record.Steps[s].State, next);
         foreach (var candidate in candidates)
         {
+            // 移除的第二目标已点名，试算与实走都要为它留出一份，不能在第一击提前消耗。
+            if (candidate.Ability.Id == "TTN_429t2" && record.Steps[s].Target == null
+                && record.Steps[s].PickedCard is string second
+                && candidate.ActionTarget?.Card.Id == second
+                && removed.GetValueOrDefault((LeagueInvariants.Other(actor), second)) == 1) continue;
             Game clone;
             try { clone = game.CloneExact(); }
             catch (Exception caught) when (caught is NotSupportedException or InvalidOperationException) { return null; }
@@ -540,7 +596,7 @@ internal static class ReplayExecute
                     && t.ActionTarget?.Id == candidate.ActionTarget?.Id);
                 if (pick == null || !Runner.Act(clone, pick)) continue;
                 AnswerFollowUps(clone, actor, record.Steps[s].PickedCard, removed, sources,
-                    candidate.Ability.Id == "TTN_429t2" ? next : null);
+                    candidate.Ability.Id == "TTN_429t2" ? next : null, record.Steps[s].State);
                 if (CompareState(clone, next, record.LocalPlayer, null, true).Count == 0) return candidate;
             }
             catch (Exception caught) when (caught is InvalidOperationException or ArgumentException
@@ -549,8 +605,8 @@ internal static class ReplayExecute
         return null;
     }
 
-    // 同名目标可能用过不同的技能。只在移除候选后能唯一匹配剩余队列时消歧。
-    internal static ChooseTask UniqueRemoval(Game game, int actor, List<ChooseTask> choices, string pick, StateInfo next)
+    /// <summary>按移除后的队列和首击前的站位区分同名实体，无法区分时返回空。</summary>
+    internal static ChooseTask UniqueRemoval(Game game, int actor, List<ChooseTask> choices, string pick, StateInfo next, StateInfo before = null)
     {
         if (pick == null || next == null) return null;
         int enemy = LeagueInvariants.Other(actor);
@@ -558,16 +614,30 @@ internal static class ReplayExecute
         var expected = next.Player(enemy)?.Board;
         if (expected == null || board.Count != expected.Count + 1) return null;
         ChooseTask result = null;
+        int best = -1;
+        bool tied = false;
         foreach (var offer in choices)
         {
             if (offer.Choices.Count != 1) continue;
             int id = offer.Choices[0];
             if (!board.Any(m => m.Id == id && m.Card.Id == pick)) continue;
             if (!board.Where(m => m.Id != id).Select(m => m.Card.Id).SequenceEqual(expected.Select(m => m.Card))) continue;
-            if (result != null) return null;
+            // 连续两次移除后同名体可能挨在一起。优先保留原来就在同一格的实体，平分不作推断。
+            int stable = 0;
+            var original = before?.Player(enemy)?.Board;
+            if (original != null && original.Count == board.Count + 1)
+            {
+                int first = 0;
+                while (first < board.Count && board[first].Card.Id == original[first].Card) first++;
+                if (first < board.Count && board.Skip(first).Select(m => m.Card.Id).SequenceEqual(original.Skip(first + 1).Select(m => m.Card)))
+                    stable = board.Take(first).TakeWhile(m => m.Id != id).Count();
+            }
+            if (stable < best) continue;
+            tied = stable == best;
+            best = stable;
             result = offer;
         }
-        return result;
+        return tied ? null : result;
     }
 
     // 记录里这一步移走的随从：之前状态里有、之后状态里没有的（卡牌 ID 多重集的差，按玩家）。
@@ -579,7 +649,7 @@ internal static class ReplayExecute
         {
             var was = Multiset(before.Player(p)?.Board?.Select(minion => minion.Card) ?? Enumerable.Empty<string>());
             foreach (var pair in Multiset(after.Player(p)?.Board?.Select(minion => minion.Card) ?? Enumerable.Empty<string>()))
-                if (was.TryGetValue(pair.Key, out int count) && count > 0) was[pair.Key] = count - 1;
+                if (was.TryGetValue(pair.Key, out int count) && count > 0) was[pair.Key] = count - pair.Value;
             foreach (var pair in was)
                 if (pair.Value > 0 && pair.Key != null) removed[(p, pair.Key)] = pair.Value;
         }
@@ -609,7 +679,7 @@ internal static class ReplayExecute
     // 挂着的续接选择照凭据答：记录点名的发现结果优先；其次目标选择照棋盘差反推（被移走的、复制源的）；
     // 都认不出才照第一项答。答不动就停（验证只会因此不中，不会走得更差）。
     private static void AnswerFollowUps(Game clone, int actor, string pick,
-        Dictionary<(int Player, string Card), int> removed, HashSet<string> sources, StateInfo afterRemoval)
+        Dictionary<(int Player, string Card), int> removed, HashSet<string> sources, StateInfo afterRemoval, StateInfo before)
     {
         for (int i = 0; i < 4 && HasPendingChoice(clone); i++)
         {
@@ -629,7 +699,7 @@ internal static class ReplayExecute
                 if (sources.Contains(card)) { chosen = offer; break; }
             }
             if (i == 0 && afterRemoval != null)
-                chosen = UniqueRemoval(clone, actor, pending, pick, afterRemoval) ?? chosen;
+                chosen = UniqueRemoval(clone, actor, pending, pick, afterRemoval, before) ?? chosen;
             if (chosen == null) chosen = pending[0];
             if (!Runner.Act(clone, chosen)) break;
         }
