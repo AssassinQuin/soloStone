@@ -30,6 +30,7 @@ internal static class AuditRetryProof
         CheckCorruptedPick();
         CheckCostEvidence();
         CheckBoardRepair();
+        CheckHiddenCharge();
         CheckOverloadBalance();
         CheckMagneticPosition();
         CheckDuplicatePlacement();
@@ -127,6 +128,31 @@ internal static class AuditRetryProof
         ReplayResync.RestoreSpentMana(player, state.P1);
         MechanicProof.Check(player.UsedMana == 0 && player.RemainingMana == 2 && player.OverloadLocked == 4,
             "an impossible balance cannot unlock overload");
+    }
+
+    private static void CheckHiddenCharge()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.Summon(player, "CS2_171");
+        var minion = player.BoardZone[0];
+        var want = ReplayCapture.CaptureState(game).P1.Board;
+        var record = new ReplayRecord { LocalPlayer = 2 };
+        void Repair() => ReplayResync.ResyncBoard(player, 1, want, null, record, -1);
+        want[0].Exhausted = true;
+        Repair();
+        MechanicProof.Check(minion.HasCharge && minion.NumAttacksThisTurn == 0 && !minion.IsExhausted,
+            "hidden exhaustion cannot spend a Charge attack");
+        minion.NumAttacksThisTurn = 1;
+        minion.IsExhausted = true;
+        want[0].Exhausted = false;
+        Repair();
+        MechanicProof.Check(minion.NumAttacksThisTurn == 1 && minion.IsExhausted,
+            "hidden readiness cannot refund an attack");
+        record.Source = new SourceInfo { Session = "solostone" };
+        Repair();
+        MechanicProof.Check(minion.NumAttacksThisTurn == 0 && !minion.IsExhausted,
+            "engine recordings preserve authoritative exhaustion");
     }
 
     private static void CheckBoardRepair()

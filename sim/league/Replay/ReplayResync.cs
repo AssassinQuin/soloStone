@@ -212,7 +212,14 @@ internal static class ReplayResync
             }
             have = player.BoardZone.Slots.ToList();
         }
-        for (int i = 0; i < want.Count; i++) Fit(have[i], want[i]);
+        for (int i = 0; i < want.Count; i++)
+        {
+            // 隐藏方 EXHAUSTED 不参与状态比较，也不能据此给未换位的冲锋随从虚记一次攻击。
+            var entity = have[i];
+            bool keepCharge = alike && record != null && !IsEngineRecord(record) && playerNumber != record.LocalPlayer
+                && entity is Minion { HasCharge: true } current && current.IsSilenced == want[i].Silenced;
+            Fit(entity, want[i], keepCharge);
+        }
         if (!alike)
             for (int i = 0; i < want.Count; i++)
                 if (!retained.Contains(have[i].Id) && have[i] is Minion planted && planted.IsExhausted && want[i]?.Card != null
@@ -327,7 +334,7 @@ internal static class ReplayResync
     }
 
     // 一个场上实体照记录改：攻、血（降就加伤，升就抬底血）、旗标、这回合还能不能动。
-    internal static void Fit(IPlayable entity, MinionState want)
+    internal static void Fit(IPlayable entity, MinionState want, bool keepAttackState = false)
     {
         if (entity is BoardObject location)
         {
@@ -346,6 +353,7 @@ internal static class ReplayResync
             minion[GameTag.REBORN] = want.Reborn ? 1 : 0;
             minion.ToBeDestroyed = false;
         }
+        if (keepAttackState) return;
         if (entity is Character figure)
             figure.NumAttacksThisTurn = want.Exhausted ? CombatRules.AttackLimit(figure) : 0;
         entity.IsExhausted = want.Exhausted;
