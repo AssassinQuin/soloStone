@@ -48,13 +48,16 @@ def evaluate(args) -> int:
     else:
         s = S.load(S.files_in(Path(args.samples)), seats=[int(x) for x in args.seats] if args.seats else None)
     kinds = s.row_kinds()
-    hold_game = holdout_mask(s.seed, mod, below, rule=rule)
+    if corpus:
+        hold_game, blind_game = corpus.evaluation_split(s)
+    else:
+        hold_game, blind_game = holdout_mask(s.seed, mod, below, rule=rule), np.zeros(s.games, dtype=bool)
     strict = getattr(args, "strict_admission", False) or any(
         ((c.get("fit") or {}).get("admission") or {}).get("mode") == "strict" for c in checkpoints)
     if corpus and strict and not corpus.strict:
         raise ValueError("strict evaluation requires a strict corpus")
     _, idx, admitted, admission = B.sample_partition(s, hold_game, strict=corpus.strict if corpus else strict)
-    train_game = ~hold_game & admitted
+    train_game = ~hold_game & ~blind_game & admitted
     held_game = hold_game & admitted
     if admission is not None and not len(idx):
         raise ValueError(f"strict admission left no held-out decisions: {json.dumps(admission)}")
@@ -81,6 +84,8 @@ def evaluate(args) -> int:
                           "decisions": int(len(idx)), "train seeds": int(len(np.unique(s.seed[train_game]))),
                           "train records": int(train_game.sum())}
     result["split"] = {"mod": mod, "below": below, "rule": rule, "from checkpoints": any(c.get("split") for c in checkpoints)}
+    if corpus and corpus.partition_file:
+        result["split"].update(partition=corpus.partition_file.digest, blind=int((blind_game & admitted).sum()))
     fits = np.zeros(s.decisions, dtype=bool)
     fits[idx] = True
     result["dropped"] = {"over 512 actions": int((held_game[s.game] & ~fits & (s.action_lengths() > B.ACTION_ROWS)).sum()),
@@ -113,7 +118,8 @@ def evaluate(args) -> int:
 # ---- fit ------------------------------------------------------------------------------------
 
 def freeze(args) -> int:
-    report = datasets.freeze(args.out, args.samples, args.seats, args.holdout_frac, args.strict_admission)
+    report = datasets.freeze(args.out, args.samples, args.seats, args.holdout_frac, args.strict_admission,
+                             partition=getattr(args, "partition", None))
     print(json.dumps(report, indent=2))
     return 0
 
@@ -510,6 +516,9 @@ def main(argv=None) -> int:
     source.add_argument("--seats", nargs="+", type=int, choices=(1, 2), default=[])
     source.add_argument("--holdout-frac", type=float, default=HOLDOUT_FRACTION)
     source.add_argument("--strict-admission", action=argparse.BooleanOptionalAction, default=True)
+    source.add_argument("--partition", type=Path,
+                        help="deck partition file (solostone-deck-partition/1): families marked validation or blind are held out"
+                             " before the seed split; the file's sha256 goes into the lock and the checkpoint")
     source.set_defaults(work=freeze)
     run = commands.add_parser("fit", help="fit a verified corpus, write .pt, .onnx and .json")
     run.add_argument("--corpus", type=Path, required=True)
