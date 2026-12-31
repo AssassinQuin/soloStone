@@ -2,11 +2,7 @@ using System.Linq;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-// 恩佐斯，梦境之末（BE_017，引擎文件 Sets/BE/NzothDreamsEnd.cs）：「唤梦」分支（BE_017t3，Call）把发现的
-// 亡语随从召唤在恩佐斯身旁的右侧一格，不落场尾（零售；重演库两局独立复现——16_19_43_12-28 第 28 步、
-// 14_19_14_53-17 第 29 步的盘面：恩佐斯在格 N、被召唤的随从在 N+1）。C'ThunRules 的狂热者夹位是同一家族
-// 的 beside 路，克苏恩的 proof 在 CthunProof。激活与作答的口径沿用 AnsweredChoicesProof。
-// 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
+// 恩佐斯，梦境之末（BE_017）的召唤落位与满场时的技能选择。
 internal static class NzothProof
 {
     private const string Nzoth = "BE_017", Call = "BE_017t3";
@@ -15,10 +11,26 @@ internal static class NzothProof
     internal static void Run()
     {
         CallSummonsBesideTheBody();
+        FullBoardLimitsCallOnly();
         Console.WriteLine("PASS nzoth: the Call branch summons the discovered deathrattle minion right beside N'Zoth, not at the tail");
     }
 
-    // 场面 [小精灵, 恩佐斯, 石拳食人魔]：唤梦召出的随从落在恩佐斯右侧（槽 2），石拳食人魔被挤到场尾。
+    private static void FullBoardLimitsCallOnly()
+    {
+        var game = LeagueCardsProof.NewGame(true, Nzoth);
+        var me = game.Player1;
+        var body = LeagueCardsProof.Summon(game, Nzoth);
+        while (!me.BoardZone.IsFull) LeagueCardsProof.Summon(game, MechanicProof.Wisp);
+        var activate = MechanicProof.Find(me, PlayerTaskType.ACTIVATE_OLD_GOD, body);
+        Check(activate != null && game.Process(activate), "other abilities remain usable on a full board");
+        var ids = me.Choice.Choices.Select(id => game.IdEntityDic[id].Card.Id).ToArray();
+        Check(!ids.Contains(Call) && ids.Contains("BE_017t5") && ids.Contains("BE_017t6"),
+            "a full board blocks Call but allows Army and Domain");
+        MechanicProof.Answer(game, me, option => option.Card.Id == "BE_017t5");
+        Check(me.BoardZone.IsFull && me.Choice == null, "Army can resolve without a free slot");
+    }
+
+    // 恩佐斯的召唤把新随从放在本体右侧，石拳食人魔被挤到场尾。
     private static void CallSummonsBesideTheBody()
     {
         var game = LeagueCardsProof.NewGame(true, Nzoth);

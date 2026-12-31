@@ -1,3 +1,4 @@
+// 古神技能的可用性、选择与结算，供玩家动作枚举和实际激活共用。
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -42,9 +43,16 @@ namespace SabberStoneCore.Actions
             _ => Array.Empty<string>()
         };
         private static string[] Available(Minion source) => Catalog(source.Card.Id).Where((id,i) =>
-            (source[Used] & (1 << i)) == 0 && (source.Card.Id != "BE_017" || i < 2 ||
-                source.Controller.BoardZone.Any(m => m.Id != source.Id && !m.IsDead && !m.Untouchable
-                    && (i == 2 || m.HasDeathrattle)))).ToArray();
+        {
+            if ((source[Used] & (1 << i)) != 0) return false;
+            if (source.Card.Id != "BE_017") return true;
+            var board = source.Controller.BoardZone;
+            // 恩佐斯的召唤需要空位才能发现并召唤。恩佐斯的大军在满场时仍可发动。
+            if (i == 0) return !board.IsFull;
+            if (i == 1) return true;
+            return board.Any(m => m.Id != source.Id && !m.IsDead && !m.Untouchable
+                && (i == 2 || m.HasDeathrattle));
+        }).ToArray();
         public static int UsedAbilities(Minion source) => source[Used];
         public static bool HasAbilities(Minion source) => !source.IsSilenced && Catalog(source.Card.Id).Length != 0;
         public static bool BlocksAttack(Minion source) => HasAbilities(source) && source[Used] != 15;
