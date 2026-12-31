@@ -483,6 +483,9 @@ namespace SabberStoneCore.Model.Entities
 			}
 		}
 
+		/// <summary>当前泰坦实体是否已经使用过至少一个技能。</summary>
+		public bool HasUsedTitanAbility => Actions.TitanRules.IsTitan(Card) && this[Actions.TitanRules.Used] != 0;
+
 		public bool HasCharge
 		{
 			//get => this[GameTag.CHARGE] >= 1;

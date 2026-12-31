@@ -29,6 +29,25 @@ internal static class AuditRetryProof
         CheckCrossTypeDeckReplacement();
         CheckCorruptedPick();
         CheckCostEvidence();
+        CheckBoardRepair();
+    }
+
+    private static void CheckBoardRepair()
+    {
+        var game = ProofScaffold.NewGame(CardClass.MAGE);
+        var player = game.Player1;
+        MinionState Body(string id) => new() { Card = id, Kind = "MINION", Attack = 3, Health = 2 };
+        void Repair(params MinionState[] slots) =>
+            ReplayResync.ResyncBoard(player, 1, slots.ToList(), null, null, -1);
+        const string titan = "TTN_429";
+        Repair(Body(Ogre), Body(titan));
+        var survivor = player.BoardZone[1];
+        survivor[TitanRules.Used] = 2;
+        Repair(Body("CS2_231"), Body(titan), Body("CS2_120"));
+        MechanicProof.Check(ReferenceEquals(survivor, player.BoardZone[1]) && !TitanRules.Available(player.BoardZone[1]).Contains(1),
+            "board repair preserves spent abilities on an identifiable titan");
+        Repair(Body(titan), Body(titan));
+        MechanicProof.Check(player.BoardZone.All(m => m.Id != survivor.Id), "duplicate slots cannot inherit a guessed identity");
     }
 
     private static void CheckRewindEvidence()

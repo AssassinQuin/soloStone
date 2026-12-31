@@ -161,11 +161,8 @@ internal static class ReplayResync
                 player.HandZone[i].Cost = cost;
     }
 
-    // 战场照记录摆：位置上一一对得上（卡、是不是地标）时只改攻、血和旗标；对不上就把引擎里的都撤到一旁，按记录的次序
-    // 逐个放进去。进场走战场区自己的 Add：光环照常生效，召唤和进场触发不跑。摆进去的随从没有原来的附魔和触发，
-    // 往下靠的是这里写上的数字。补插进来的随从照记录醒来（RecordShowsAttack）：记录里它这一回合还发起过攻击的，
-    // EXHAUSTED 那一行不可信——不叫醒的话引擎把它当这回合召唤的，攻击那一步就做不了。
-    private static void ResyncBoard(Controller player, int playerNumber, List<MinionState> want, ReplayReport report,
+    /// <summary>校正可见战场，保留两边唯一且相对顺序一致的泰坦及其已用技能。</summary>
+    internal static void ResyncBoard(Controller player, int playerNumber, List<MinionState> want, ReplayReport report,
         ReplayRecord record, int afterStep)
     {
         want ??= new List<MinionState>();
@@ -173,15 +170,29 @@ internal static class ReplayResync
         bool alike = have.Count == want.Count;
         for (int i = 0; alike && i < want.Count; i++)
             alike = ReplayCapture.SameCard(have[i].Card.Id, want[i].Card) && (have[i] is BoardObject) == (want[i].Kind == "LOCATION");
+        var retained = new HashSet<int>();
         if (!alike)
         {
+            // 记录没有实体号。重名或次序冲突时不能把旧实体的私有状态交给另一张牌。
+            var pairs = new List<(int Id, int Slot)>();
             foreach (var entity in have)
             {
+                if (entity is not Minion { HasUsedTitanAbility: true }) continue;
+                bool Matches(MinionState slot) => slot.Card == entity.Card.Id && slot.Kind == "MINION";
+                if (have.Count(other => other.Card.Id == entity.Card.Id) != 1 || want.Count(Matches) != 1) continue;
+                pairs.Add((entity.Id, want.FindIndex(Matches)));
+            }
+            if (pairs.SequenceEqual(pairs.OrderBy(pair => pair.Slot)))
+                retained.UnionWith(pairs.Select(pair => pair.Id));
+            foreach (var entity in have)
+            {
+                if (retained.Contains(entity.Id)) continue;
                 ((IZone)player.BoardZone).Remove(entity);
                 player.SetasideZone.Add(entity);
             }
             for (int i = 0; i < want.Count; i++)
             {
+                if (retained.Count != 0 && pairs.Any(pair => pair.Slot == i)) continue;
                 Card card = ReplayCapture.CardOf(want[i].Card);
                 if (card == null)
                 {
@@ -197,7 +208,7 @@ internal static class ReplayResync
         for (int i = 0; i < want.Count; i++) Fit(have[i], want[i]);
         if (!alike)
             for (int i = 0; i < want.Count; i++)
-                if (have[i] is Minion planted && planted.IsExhausted && want[i]?.Card != null
+                if (!retained.Contains(have[i].Id) && have[i] is Minion planted && planted.IsExhausted && want[i]?.Card != null
                     && RecordShowsAttack(record, afterStep, playerNumber, i + 1, want[i].Card))
                 {
                     planted.IsExhausted = false;
