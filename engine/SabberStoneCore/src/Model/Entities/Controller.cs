@@ -531,7 +531,8 @@ namespace SabberStoneCore.Model.Entities
 					if (ability == null || ability.Power?.PowerTask == null) continue;
 					if (ability.MustHaveTargetToPlay)
 					{
-						Character[] abilityTargets = GetTargets(ability);
+						// 技能牌借用法术模板，实际来源是泰坦随从，扰魔不拦截。
+						Character[] abilityTargets = GetTargets(ability, CardType.MINION);
 						if (abilityTargets == null) continue;
 // 技能牌自己的、看得到来源的那条目标谓词也判（同手里打出的牌，上面 GetTargets 的调用处）：
 // 「另一个随从」「非泰坦随从」写在那里。REQ_NONSELF_TARGET 对技能牌只是「要有目标」，不排除自己。

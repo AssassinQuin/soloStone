@@ -597,6 +597,8 @@ internal static class TitanProof
         Check(!Offered(player3, titan3, Strike), "Strike requires an enemy minion");
         var single = Summon(opponent3, Wisp);
         Check(Offered(player3, titan3, Strike, single), "Strike can remove the only enemy minion");
+        single.CantBeTargetedBySpells = true;
+        Check(Offered(player3, titan3, Strike, single), "a titan ability can target an elusive enemy");
         var second = Summon(opponent3, Wisp);
         Check(Offered(player3, titan3, Strike), "with two enemy minions it is offered");
         second.Destroy();
