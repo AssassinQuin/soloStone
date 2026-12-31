@@ -35,6 +35,12 @@ internal static class ReplayRetry
         var snapshot = snapshots.FirstOrDefault(snap => snap.StepIndex == baseStep);
         if (snapshot == null) return null;
         if (plant.HasValue && plant.Value.Cards.Any(card => ReplayCapture.CardOf(card) == null)) return null;
+        // 校正后仍有不可重建的状态时，补牌只允许保留已经报告的相同差异，不能引入新差异。
+        List<string> residual = null;
+        if (!IsEngineRecord(record) && plant.HasValue && failedStep == baseStep + 1
+            && report.ResyncedSteps.Contains(baseStep + 1) && record.Steps[failedStep].Kind == "choice"
+            && DeckPick(record, failedStep).HasValue)
+            residual = CompareState(snapshot.Game.CloneExact(), record.Steps[baseStep].State, record.LocalPlayer, null, true);
         for (int k = 1; k <= 128; k++)
         {
             Game clone;
@@ -67,13 +73,16 @@ internal static class ReplayRetry
             for (int i = baseStep; ok && i <= failedStep; i++)
             {
                 taken.Add(new Snapshot { StepIndex = i, Game = clone.CloneExact() });
-                ok = ReplayOneOnClone(ref clone, record, i, walked, acceptedTargets: i == failedStep ? report.BoundTargetSteps : null);
+                ok = ReplayOneOnClone(ref clone, record, i, walked, acceptedTargets: i == failedStep ? report.BoundTargetSteps : null,
+                    residual: i == baseStep ? residual : null);
             }
             if (!ok) continue;
             snapshots.RemoveAll(snap => snap.StepIndex >= baseStep);   // 换了流，后面的快照都是旧局的了
             snapshots.AddRange(taken);
             report.StepsCompared = report.StepsMatched = failedStep + 1;
             report.Retries.Add($"step {failedStep + 1}: matched on retry ({how})");
+            if (residual?.Count > 0)
+                report.Notes.Add($"step {failedStep + 1}: deck choice replayed from corrected step {baseStep + 1}, its earlier mismatch remains");
             if (walked != null) foreach (var decision in walked) onDecision(decision);
             return clone;
         }
@@ -347,7 +356,8 @@ internal static class ReplayRetry
 
     // 在克隆上把一步完整走一遍（比状态、摆牌库、执行）。克隆上不写报告，行不行只看结果。
     // sample 非空时这一步的决定收进它（TryRetry 的试走：采纳与否定了才知道，先收后发）。
-    private static bool ReplayOneOnClone(ref Game clone, ReplayRecord record, int s, List<ReplayDecision> sample = null, int altAnswer = 0, SortedSet<int> acceptedTargets = null)
+    private static bool ReplayOneOnClone(ref Game clone, ReplayRecord record, int s, List<ReplayDecision> sample = null, int altAnswer = 0,
+        SortedSet<int> acceptedTargets = null, List<string> residual = null)
     {
         // 正常执行延后比较挂起的选择，重试也必须使用相同的快照边界。
         var diffs = new List<string>();
@@ -355,7 +365,8 @@ internal static class ReplayRetry
             clone = CompareBefore(clone, record, s, null, out diffs) ?? clone;
         // 决定自带动作前快照，后续试走会继续修改当前局面。
         Action<ReplayDecision> collect = sample == null ? null : sample.Add;
-        return diffs.Count == 0 && ExecuteStep(clone, record, s, null, collect, altAnswer, acceptedTargets) == null;
+        return (diffs.Count == 0 || residual != null && diffs.SequenceEqual(residual))
+            && ExecuteStep(clone, record, s, null, collect, altAnswer, acceptedTargets) == null;
     }
 
     // 同上，但状态差允许法力行留下（收进 mana）：强制召唤之后对手的付价对不上时，召唤格的采纳照样生效
@@ -389,6 +400,14 @@ internal static class ReplayRetry
             return (step.Actor, pick);
         foreach (var draw in step.DrawsOf(step.Actor))
         {
+            // 发现时仍是原卡，抽到手后可立即因刚打出的高费牌而腐蚀。按声明回填原卡，交由引擎变形。
+            if (!IsEngineRecord(record) && record.DeckOf(step.Actor) == null && step.Kind == "choice"
+                && draw.Tag == DrawEntry.Deck && draw.Card != null && s > 0
+                && record.Steps[s - 1] is { Kind: "option", Source.Zone: "HAND" } played
+                && played.Actor == step.Actor && played.Turn == step.Turn
+                && ReplayCapture.CardOf(pick)?.HandProgress is { Mode: HandProgressMode.HigherCostPlayed } progress
+                && progress.TargetId == draw.Card)
+                return (step.Actor, pick);
             if (draw.Card == null || !ReplayCapture.SameCard(draw.Card, pick)) continue;
             if (draw.Tag == DrawEntry.Deck || step.Kind != "choice" && draw.Tag == null) return (step.Actor, pick);
         }

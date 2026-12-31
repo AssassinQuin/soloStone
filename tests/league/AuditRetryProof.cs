@@ -27,6 +27,7 @@ internal static class AuditRetryProof
         CheckRewindEvidence();
         CheckBand();
         CheckCrossTypeDeckReplacement();
+        CheckCorruptedPick();
     }
 
     private static void CheckRewindEvidence()
@@ -82,6 +83,17 @@ internal static class AuditRetryProof
                 && restored.Player1.DeckZone.Single(c => c.Id == actual.Id).Card.Id == spell[0],
                 "cross-type replacement survives snapshot residence validation");
         }
+    }
+
+    private static void CheckCorruptedPick()
+    {
+        var answer = new StepInfo { Kind = "choice", Actor = 2, Turn = 4, Pick = new() { "DMF_054" },
+            Draws = new() { new DrawEntry(2, "DMF_054t", DrawEntry.Deck) } };
+        var record = new ReplayRecord { Steps = new() {
+            new() { Kind = "option", Actor = 2, Turn = 4, Source = new() { Zone = "HAND", Card = "LEG_CS3_028" } }, answer } };
+        MechanicProof.Check(ReplayRetry.DeckPick(record, 1)?.Card == "DMF_054", "seed the original spell before corruption");
+        answer.Draws[0] = new DrawEntry(2, Ogre, DrawEntry.Deck);
+        MechanicProof.Check(!ReplayRetry.DeckPick(record, 1).HasValue, "unrelated forms do not imply corruption");
     }
 
     private static void CheckBand()
