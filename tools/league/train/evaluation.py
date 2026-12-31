@@ -347,6 +347,7 @@ def _policy(p: dict, s: S.Samples, idx, stage) -> dict:
     mulligan = labelled & is_mulligan(s, idx)
     plain = labelled & ~is_mulligan(s, idx)
     out = {"agreement": agreement_rows(p["logits"], s, idx, plain), "by stage": {}, "by phase": {}}
+    out.update(B.visit_score(p["logits"], s, idx))
     for i, name in enumerate(STAGES):
         out["by stage"][name] = (mulligan_row(p["keep"], s, idx, mulligan) if i == 0 and "keep" in p
                                  else None if i == 0 else agreement_rows(p["logits"], s, idx, plain & (stage == i)))
@@ -568,6 +569,8 @@ def print_evaluation(result: dict) -> None:
                 print(f"{title:<26}{row['decisions']:>9}{_pct(row['top-1']):>8}{_pct(row['baseline top-1']):>9}{_num(row['log loss']):>9}"
                       f"{_num(row['baseline log loss']):>9}{_pct(row['locked share']):>8}{_pct(row['locked right']):>8}")
     for label, policy in result["policy"].items():
+        if policy.get("visit_count"):
+            print(f"{label} visit CE {policy['visit_ce']:.4f} (n={policy['visit_count']})")
         print(f"\npolicy (策略) {label}: agreement with the teacher {_num(policy['agreement']['agreement'], 3)}"
               f" ({policy['agreement']['decisions']} labelled ordinary decisions); by stage:")
         for name, part in policy["by stage"].items():

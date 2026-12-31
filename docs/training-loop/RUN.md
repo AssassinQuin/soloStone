@@ -1,0 +1,75 @@
+# 训练与换座评估
+
+[冻结快照](README.md)用于复盘历史实验。新实验直接走 `tools/train_league.py`。以下命令在仓库根目录运行，样本、权重和结果放在被 Git 忽略的 `private/`。在训练机的 resident 内用已有训练环境执行，先确认模型词表与本轮引擎一致。
+
+## 先测已有的两个模型
+
+已有同词表的 ONNX 可以直接运行。只跑竞技场时，容器的 python3 标准库足够。把两个路径换成本机模型。每次使用新输出目录。
+
+```bash
+candidate=private/train-run/candidate.onnx
+champion=private/train-run/champion.onnx
+arena() {
+    python3 -I -B tools/train_league.py arena --candidate "$candidate" --champion "$champion" "$@"
+}
+arena --games 2 --seed 8100001 --sims 0 --out private/screen-neural
+arena --games 2 --seed 8100001 --sims 64 --wave 8 --out private/screen-search
+```
+
+两次各 60 局，检查 `result.json` 的 health 和 decks。先看是否存在回退和单副牌退化，再决定是否扩大样本。默认五副牌是已知对照组，不能证明未见卡组泛化。正式复测换独立种子和事先留出的牌表，用 `--decks` 传入引擎 `--list` 第二列的键，至少五个，覆盖不同原型。下例为默认池的完整复测。
+
+```bash
+arena --games 20 --seed 8200001 --sims 64 --wave 8 --out private/confirm-search
+python3 -I -B tools/train_league.py review --run private/confirm-search
+```
+
+- 五副牌含镜像共 15 种对阵。每种 20 个独立种子，每个种子两局，交换模型，牌表位置和先手不变。种子之间先后手轮换。每个预算独立成表。
+- 计划、两侧模型与模拟器 DLL 的 SHA-256 写在 `plan.json`。各对阵保留 TSV 和日志。缺局、异常、平局、空白卡实际打出、运行中输入指纹变化都会阻止生成正式结果。先确认使用同一次构建和词表，DLL 摘要不能代表所有依赖。
+- 同种子双胜和双负做双侧精确符号检验，平分计入胜率。初始筛选建议为至少 300 对、五副牌、胜率 ≥53%、p < 0.05。任一牌表比基准低超过 10 个百分点或发现回退、作废模拟、内部故障时保留结果待复核。阈值未经正式模型校准。退出码 0 只表示完成，`eligible` 是复核建议，程序不会替换冠军。
+- `--sims 0` 双方裸模型，正数双方同预算 MCTS。评测关闭根噪声、终选温度和 Gumbel。评测时切换噪声无法检验采样收益。测试探索策略要从同一权重分别采样、分别训练，然后在相同设置下对打。
+
+## 再训练候选
+
+只放入核过搜索版本和生成来源的新样本。保留采样时的提交号、模型摘要、搜索参数与种子范围。内容锁能检测换文件，无法从旧样本反推出搜索版本或证明初始化模型从未见过留出局。首次建议冷启动。传 `--init` 时，锁定训练会拒绝切分规则不一致的检查点。
+
+```bash
+trainer() { /cache/venv-train-linux/bin/python -I -B tools/train_league.py "$@"; }
+data=private/train-run/clean
+lock=private/clean-v1.json
+trainer freeze --samples "$data" --out "$lock"
+trainer fit --corpus "$lock" --select visits --value-lambda 1 --out private/candidate
+```
+
+`freeze` 预检数据并报告两侧可用的搜索决定数。多个来源一次写成 `--samples dirA dirB`。清单使用相对路径，跨机复制时保留清单和样本的相对位置。训练核对文件名、目录分组、文件内容、座位、切分与准入方式。默认严格准入拒收质量未知、未完、崩溃、实际打出空白卡或重演未对齐的局。检查 admission 拒收比例，避免整批旧数据意外退出训练。
+
+`visits` 按搜索访问分布交叉熵选最低的 epoch，只统计至少两个合法动作且访问量非零的搜索决定。训练集或留出集没有这样的决定就停止。它不改变损失函数。普通动作一致率留给示范学习，Brier 留给价值校准。训练策略头且训练集有搜索标签时默认 visits，其余默认 pooled。指定 visits 后缺搜索信号直接报错。
+
+## 对齐词表
+
+在同一容器里导出当前词表，双方都从各自的可信检查点重导，使用新前缀。训练直接导出的 ONNX 使用样本词表。
+
+```bash
+dotnet "${SOLOSTONE_BUILD_CACHE:-/cache/build-src}/artifacts/bin/LeagueSim/release/LeagueSim.dll" --dump-vocab private/arena-vocab
+for name in candidate champion; do
+    trainer export --model "private/$name.pt" --card-vocab private/arena-vocab-cards.txt --arch-vocab private/arena-vocab-archs.txt --out "private/$name-aligned" || exit 1
+done
+candidate=private/candidate-aligned.onnx
+champion=private/champion-aligned.onnx
+```
+
+## 接口与迁移
+
+- 旧的 `fit --samples`、`--extra` 和 `--unfinished-weight` 已退出训练入口。旧自动化必须迁移，不能直接重启。样本来源、`--seats`、`--holdout-frac` 和严格准入归 `freeze`。原始样本的独立评估继续用 `evaluate --samples`。
+- `train/corpus.py` 负责数据校验与切分，`train/selection.py` 的 Metric 定义依赖的训练头、读数和优化方向，`train/fitting.py` 消费它们完成训练。
+- `arena_rules.assess(schedule, results)` 只接收赛程和结果读取函数。接入新模拟器时实现 `Results` 调用约定。现有 `matrix_runner.Simulator` 负责发车，`Records` 只读落盘证据。修改判定规则后执行 `review --run`，输出新结论，保留原报告。
+
+## 退出主流程的步骤
+
+| 旧步骤 | 处理 |
+|---|---|
+| 严格准入后再给未完局降权 | 已无对应样本，省略该参数 |
+| 每项实验复制一套发车、收表、判定脚本 | 统一用 arena，历史脚本只用于复盘 |
+| 单老师镜像、裸模型对带搜索对手 | 作为专项诊断，退出晋级判定 |
+| agreement 选择搜索模型、持平即晋级 | 分别由 visits 和独立换座对战取代 |
+| 根噪声、温度、混合价值、空费降权 | 留给单变量实验，不自动进入基础配方 |
+| 采样、引擎重演、词表对齐、ONNX 一致性检查 | 保留，各自验证不同问题 |

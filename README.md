@@ -46,7 +46,7 @@ Progress at a glance. Every number behind a row lives in the tracker, `docs/WILD
 - `dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release`
 - `dotnet run -c Release --project tests/league/LeagueProof.csproj`
 - `pip install -r tools/league/requirements.txt`, then `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`
-- The trainer (`python -I -B tools/train_league.py fit|evaluate|parity|winloss …`) needs torch, onnx and onnxruntime;
+- The [trainer and paired arena](docs/training-loop/RUN.md) share `tools/train_league.py`. The trainer (`freeze|fit|evaluate|parity|winloss`) needs torch, onnx and onnxruntime;
   they live in a virtual environment, not the system Python.
 - Nothing needs to be installed on the host: the root `Dockerfile` builds an image with that SDK and Python
   (`bash tools/league/container.sh '<command>'` runs one command in it).

@@ -7,7 +7,10 @@
 - batches.py  样本的种子留出切分、Targets、取批（Batch / 分桶 / 预取）、损失和打分
 - checkpoints.py 检查点按卡牌 ID、原型名对齐存盘和装载
 - evaluation.py 评估表：基线、校准、各头的读数、五条验收线和打印
-- cli.py      命令：fit、evaluate、parity、export、winloss、bench 和命令行
+- corpus.py   冻结并核对语料、切分与准入
+- selection.py 指标、方向和检查点选择
+- fitting.py  训练循环、节流、检查点和导出
+- cli.py      注册命令行参数和处理函数
 - train.py    训练器的入口：再导出上面各模块的名字，交给 tools/train_league.py 的 main
 - fixture.py  生成 proof 用的、没有网络的小模型（tiny-evaluator.onnx）
 - winloss.py  野猪术的每一局怎么赢、怎么输，按对手的原型分

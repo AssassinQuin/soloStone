@@ -1,6 +1,7 @@
 """训练器的命令行（只读样本文件，不碰引擎）。入口是 tools/train_league.py：
 
-  python -I -B tools/train_league.py fit --samples <目录> --out <前缀> [--heads value|v1|v2] [--init <上一轮.pt>] [--epochs 40]
+  python -I -B tools/train_league.py freeze --samples <目录> --out <语料.json>
+  python -I -B tools/train_league.py fit --corpus <语料.json> --out <前缀> [--heads value|v1|v2] [--init <上一轮.pt>] [--epochs 40]
   python -I -B tools/train_league.py evaluate --models <V.pt> <v1.pt> <v2.pt> --samples <目录> [--out <表.json>]
   python -I -B tools/train_league.py parity --model <前缀.pt> [--dump <模拟器 --dump-model 写的文件>] [--samples <目录>]
   python -I -B tools/train_league.py export --model <检查点.pt> --card-vocab <引擎的卡牌词表> --arch-vocab <引擎的原型词表> --out <前缀>
@@ -11,8 +12,8 @@ fit        七个头一起训（V2 路径第 7 步）。--heads 选头集：valu
            v2 是七个头（再加终结、威胁、路线、信念）。留出按种子切（holdout_mask：一条规则，每个命令都用它，规则写进
            检查点）：同一个种子的所有记录——两个座位、先后手——在同一边。损失是各头的损失按权重相加（DEFAULT_WEIGHTS，
            --weights 改）：价值在 two-hot 分布头（value_bins>1）下是多分类交叉熵（对标量支持点分布）、旧标量头是二分类交叉熵，终结、威胁、换牌是二分类交叉熵，策略、信念、路线是多分类交叉熵；没有标签的决定不进
-           对应那一项。AdamW 3e-4、权重衰减 0.01（两张嵌入表不衰减）、一批 512 个决定、梯度裁剪 1.0；留出的局上价值的
-           留出读数（--select，缺省 pooled Brier）连续 --patience 轮不升就停，读数最好的那一轮存下来。
+           对应那一项。AdamW 3e-4、权重衰减 0.01（两张嵌入表不衰减）、一批 512 个决定、梯度裁剪 1.0；留出指标（搜索策略默认 visits，其他默认 pooled）
+           连续 --patience 轮无改善就停，读数最好的那一轮存下来。
            三个网络并排（12-16 第 6 节）：同一份数据、同一种子切分、同一组超参数各训一次（--heads value、v1、v2），
            只回答「辅助头有没有拖累价值头」——evaluate 把它们放进一张表。
            --init 从上一轮的检查点接着训（自博弈每一轮都这样）：检查点按卡牌 ID、原型名对齐，路线的聚类中心也带过来
@@ -58,8 +59,8 @@ from .batches import (ACTION_ROWS, BUCKET_BATCHES, BUCKET_ROWS, HOLDOUT_FRACTION
                       holdout_mask, is_mulligan, iterate, log_loss, loss_of, mulligan_row, predict, prefetch, score,
                       split_rule, stage_of, targets, training_cards, usable)
 from .checkpoints import load_model, read_checkpoint, save_model
-from .cli import (DUMP_OUTPUTS, bench, bench_feeds, dump_batch, evaluate, export_aligned, fit, heads_arg, int_list,
-                  main, parity, read_vocab, routes_line, sizes_arg, time_session, weights)
+from .cli import (DUMP_OUTPUTS, bench, bench_feeds, dump_batch, evaluate, export_aligned, heads_arg, int_list,
+                  main, parity, read_vocab, sizes_arg, time_session, weights)
 from .evaluation import (BASE_MIN_GAMES, FEW, MY_HERO, MY_RESOURCE, MY_WEAPON, NAMES_FILE, STAGES, THEIR_HERO,
                          THEIR_RESOURCE, THEIR_WEAPON, FixedWinRate, acceptance, auc, calibration, card_names,
                          damage_controls, evaluate_models, evaluation_groups, line_stats, named, owner_sources,

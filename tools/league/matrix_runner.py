@@ -1,0 +1,82 @@
+"""LeagueSim 矩阵适配器，负责命令、逐局 TSV 与健康统计。"""
+import csv
+import os
+import re
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+
+def read_games(path, a, b, seed, games):
+    """逐行对照计划，缺局、重号、异常终局和先手错位均中止。"""
+    results = []
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        for i, row in enumerate(csv.DictReader(stream, delimiter="\t")):
+            if ((row["key1"], row["key2"], row["seed"], row["first"]) != (a, b, str(seed + i), str(i % 2 + 1))
+                    or row["finished"] != "1" or row["tied"] != "0" or row["winner"] not in ("1", "2")
+                    or row["error"] != "" or None in row):
+                raise ValueError(f"{path}: invalid game {i + 1}")
+            results.append(int(row["winner"]))
+    if len(results) != games:
+        raise ValueError(f"{path}: expected {games} games, got {len(results)}")
+    return results
+
+
+def health(log, search):
+    """完赛只说明得到终局。单独统计模拟作废与实际选牌回退。"""
+    lines = log.read_text(encoding="utf-8").splitlines()
+    if "blank plays 0 on 0 cards without behaviour" not in lines:
+        raise ValueError(f"{log}: missing clean blank-play summary")
+    prefix = "mcts:" if search else "neural policy:"
+    rows = [line for line in lines if line.lstrip().startswith(prefix)]
+    if len(rows) != 1:
+        raise ValueError(f"{log}: expected one {prefix} summary")
+    pattern = r": (\d+) (?:searchable )?decisions, (\d+) fell back"
+    if search:
+        pattern += r".*void simulations (\d+).*internal faults (\d+)"
+    match = re.search(pattern, rows[0])
+    if not match:
+        raise ValueError(f"{log}: unreadable policy summary")
+    return dict(zip(["decisions", "fallbacks", "void", "faults"] if search else ["decisions", "fallbacks"],
+                    map(int, match.groups())))
+
+
+@dataclass(frozen=True)
+class Records:
+    out: Path
+    games: int
+    sims: int
+
+    def stem(self, seed, seat):
+        return self.out / f"{seed}-candidate{seat}"
+
+    def __call__(self, a, b, seed, seat):
+        stem = self.stem(seed, seat)
+        return read_games(stem.with_suffix(".tsv"), a, b, seed, self.games), health(stem.with_suffix(".log"), self.sims)
+
+
+@dataclass(frozen=True)
+class Simulator:
+    records: Records
+    candidate: Path
+    champion: Path
+    dll: Path
+    wave: int
+
+    def __call__(self, a, b, seed, seat):
+        print(f"{a} vs {b} seed {seed} seat {seat}", flush=True)
+        stem = self.records.stem(seed, seat)
+        tsv = stem.with_suffix(".tsv")
+        one, two = (self.candidate, self.champion) if seat == 1 else (self.champion, self.candidate)
+        policy = "mcts" if self.records.sims else "neural"
+        # 两副牌枚举 AA、AB、BB，仅取 AB。镜像只有一个对阵。
+        cmd = ["dotnet", str(self.dll), "--matrix", f"{a},{b}", "--shard", "0/1" if a == b else "1/3",
+               "--seed", str(seed), "--games", str(self.records.games), "--policy", policy, "--opponent-policy", policy,
+               "--model", str(one), "--model2", str(two), "--out", str(tsv)]
+        if self.records.sims:
+            cmd.extend(["--mcts-simulations", str(self.records.sims), "--mcts-wave", str(self.wave)])
+        env = dict(os.environ, SOLOSTONE_ROOT_NOISE="0", SOLOSTONE_PICK_TEMP="0", SOLOSTONE_GUMBEL="0")
+        log = stem.with_suffix(".log")
+        with log.open("x", encoding="utf-8") as stream:
+            subprocess.run(cmd, env=env, stdout=stream, stderr=subprocess.STDOUT, check=True)
+        return self.records(a, b, seed, seat)

@@ -634,7 +634,7 @@ def files_in(directory) -> list[Path]:
     return good
 
 
-def load(paths, seats=None, cache=True) -> Samples:
+def load(paths, seats=None, cache=True, *, corpus_hash=None) -> Samples:
     """读几份文件，合成一个 Samples；每份文件的文件尾按 load 的次序收进 run。seats 给了就只要这几个座位的决定（1、2）。
     cache（缺省）先看磁盘缓存：这份文件清单见过就直接内存映射，没见过就流式地建一份（cached）。建不了（建不了目录、
     写不了）就退回整份解码进内存。cache 为假也解码进内存（decode）。"""
@@ -649,7 +649,8 @@ def load(paths, seats=None, cache=True) -> Samples:
         home = cache_root()
         if home is not None:
             try:
-                return cached(paths, seats, home)
+                # 内容锁不能命中同路径、同长度、同修改时间的旧解码结果。
+                return cached(paths, seats, home if corpus_hash is None else Path(home) / corpus_hash)
             except OSError as error:                # 缓存建不了、写不了：不挡训练，退回解码进内存
                 print(f"sample cache unusable ({error}): decoding into memory", file=sys.stderr, flush=True)
     return decode(paths, seats)

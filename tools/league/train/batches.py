@@ -722,6 +722,28 @@ def within_brier(prediction, outcome, keys) -> float:
     return float(np.mean([squared[order[lo:hi]].mean() for lo, hi in zip(bounds[:-1], bounds[1:])]))
 
 
+def visit_rows(s: S.Samples, idx):
+    """只取有选择且搜索实际访问过的决定，返回批内行号和合法动作的访问数。"""
+    for row in np.flatnonzero((s.label[idx] == -2) & (s.actions[idx] > 1)):
+        d = idx[row]
+        visits = np.asarray(s.visits[d], dtype=np.float64)
+        if visits.shape != (int(s.actions[d]),) or np.any(visits < 0):
+            raise ValueError(f"invalid visits at decision {d}")
+        if visits.sum() > 0:
+            yield row, visits
+
+
+def visit_score(logits, s: S.Samples, idx) -> dict:
+    """留出集按决定等权计算根访问分布交叉熵，补齐列不参与归一化。"""
+    total, count = 0.0, 0
+    for row, visits in visit_rows(s, idx):
+        scores = np.asarray(logits[row, :len(visits)], dtype=np.float64)
+        shifted = scores - scores.max()
+        total += np.log(np.exp(shifted).sum()) - shifted.dot(visits) / visits.sum()
+        count += 1
+    return {"visit_count": count, "visit_ce": float(total / count) if count else None}
+
+
 def agreement_rows(logits, s: S.Samples, idx, mask) -> dict:
     """策略在一个子集上的吻合率：逐个决定比网络挑的和老师标的是不是同一个动作。"""
     chosen = np.asarray(mask, dtype=bool)
@@ -746,7 +768,7 @@ def mulligan_row(keep, s: S.Samples, idx, mask) -> dict:
 
 @torch.no_grad()
 def score(model: Net, s: S.Samples, kinds: np.ndarray, idx, device, batch: int = 512, t: Targets | None = None) -> dict:
-    """留出（或训练）决定上的读数，每一轮末打一行、早停看的就是它的 brier：
+    """留出（或训练）决定上的读数，每一轮末打一行，选模口径由 --select 指定：
     Brier 和对数损失、吻合率（总体、分阶段）、换牌整手留对的比例、辅助头的读数（有那个头才出）。"""
     t = t if t is not None else targets(s)
     idx = np.asarray(idx, dtype=np.int64)
@@ -762,6 +784,7 @@ def score(model: Net, s: S.Samples, kinds: np.ndarray, idx, device, batch: int =
     if "logits" in p:
         plain = (s.label[idx] >= 0) & ~is_mulligan(s, idx)          # 普通决定（不是换牌）才比动作
         out.update(agreement_rows(p["logits"], s, idx, plain))
+        out.update(visit_score(p["logits"], s, idx))
         for phase, name in PHASES.items():
             out[name] = agreement_rows(p["logits"], s, idx, plain & (s.phase[idx] == phase))
     if "keep" in p:
@@ -787,6 +810,8 @@ def brief(result: dict) -> str:
     parts = [f"brier {result['brier']:.4f}" if "brier" in result else "no value head"]
     if "brier_within" in result:
         parts.append(f"within {result['brier_within']:.4f}")
+    if result.get("visit_count"):
+        parts.append(f"visit CE {result['visit_ce']:.4f} (n={result['visit_count']})")
     if "agreement" in result:
         parts.append(f"agreement {result['agreement']:.3f}")
     if "mulligan" in result:

@@ -1712,6 +1712,8 @@ For whoever writes the next dynamic workflow here.
 
 ## Training, samples and the evaluator
 
+- **Finished games can contain failed searches.** In a 12-game fixture run (Boarlock and Shadow Priest, 2 simulations, wave 1, seeds 9860001–9860006, swapped seats), all games finished but 387 simulations failed to fill hidden slots from the public pool. Seven of 597 searchable decisions fell back to the first legal action. Check arena health and the per-seat logs before interpreting win rates. Never fill the gap with the opponent’s private deck.
+
 The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samples.cs` (every decision to a file),
 `tools/league/train` (the trainer) and `NeuralPolicy` (plays the exported ONNX). The engine was not touched for it.
 

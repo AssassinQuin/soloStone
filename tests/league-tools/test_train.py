@@ -46,7 +46,8 @@ if torch is not None:
     from league.train import samples as S
     from league.train import train as T
     from league.train import batches as B
-    from league.train import cli as C
+    from league.train import fitting as C
+    from league.train.selection import METRICS
     from league.train import evaluation as E
     from league.train import winloss as W
     from league.train import model as M
@@ -2002,6 +2003,13 @@ def baseline_records():
     return train, held
 
 
+def frozen_samples(directory):
+    data = write_seeded(directory)
+    lock = directory.parent / "corpus.json"
+    T.main(["freeze", "--samples", str(data), "--holdout-frac", "0.5", "--out", str(lock)])
+    return lock
+
+
 def write_seeded(directory):
     """40 份记录分两份文件（一个种子两份：两个座位）。"""
     directory.mkdir()
@@ -2249,13 +2257,13 @@ class Evaluation(LeagueCase):
 class CommandLine(LeagueCase):
     """命令行：fit 按种子切、写检查点和它的记录；evaluate 把几个检查点并排。"""
 
-    FLAGS = ["--holdout-frac", "0.5", "--batch", "64", "--device", "cpu"]
+    FLAGS = ["--batch", "64", "--device", "cpu"]
 
     def test_fit_trains_splits_by_seed_and_writes_the_checkpoint_and_its_record(self):
-        data = write_seeded(self.tmp_path / "samples")
+        data = frozen_samples(self.tmp_path / "samples")
         out = self.tmp_path / "fit" / "v2"
         with small_rows(), quiet() as printed:
-            code = T.main(["fit", "--out", str(out), "--samples", str(data), "--size", "S", "--epochs", "2", *self.FLAGS])
+            code = T.main(["fit", "--out", str(out), "--corpus", str(data), "--size", "S", "--epochs", "2", *self.FLAGS])
         self.assertEqual(code, 0)
         text = printed.getvalue()
         self.assertIn("holdout rule: splitmix64(seed) mod 2 < 1", text)
@@ -2287,12 +2295,12 @@ class CommandLine(LeagueCase):
             self.assertEqual(json.loads(props["route_centres"])["classes"], M.ROUTE_CLASSES)
 
     def test_fit_continues_from_a_checkpoint_and_drops_a_zero_weight_head(self):
-        data = write_seeded(self.tmp_path / "samples")
+        data = frozen_samples(self.tmp_path / "samples")
         first = self.tmp_path / "fit" / "v2"
         with small_rows(), quiet():
-            self.assertEqual(T.main(["fit", "--out", str(first), "--samples", str(data), "--size", "S", "--epochs", "1", *self.FLAGS]), 0)
+            self.assertEqual(T.main(["fit", "--out", str(first), "--corpus", str(data), "--size", "S", "--epochs", "1", *self.FLAGS]), 0)
             again = self.tmp_path / "fit" / "again"
-            self.assertEqual(T.main(["fit", "--out", str(again), "--samples", str(data), "--size", "S", "--epochs", "1", "--init",
+            self.assertEqual(T.main(["fit", "--out", str(again), "--corpus", str(data), "--size", "S", "--epochs", "1", "--init",
                                      str(first.with_suffix(".pt")), "--weights", "route=0", "--buckets", "--no-tf32", "--no-prefetch",
                                      "--identity-dropout", "0.3", *self.FLAGS]), 0)
         summary = json.loads(again.with_suffix(".json").read_text(encoding="utf-8"))
@@ -2305,15 +2313,15 @@ class CommandLine(LeagueCase):
         self.assertEqual(T.read_checkpoint(again.with_suffix(".pt"))["trained"], sorted(kept))
         pair = self.tmp_path / "fit" / "pair"
         with small_rows(), quiet():
-            self.assertEqual(T.main(["fit", "--out", str(pair), "--samples", str(data), "--size", "S", "--heads", "value+belief",
+            self.assertEqual(T.main(["fit", "--out", str(pair), "--corpus", str(data), "--size", "S", "--heads", "value+belief",
                                      "--epochs", "1", *self.FLAGS]), 0)
         self.assertEqual(json.loads(pair.with_suffix(".json").read_text(encoding="utf-8"))["outputs"], ["value", "belief", "unseen"])
 
     def test_fit_stops_when_the_held_out_brier_stops_improving(self):
-        data = write_seeded(self.tmp_path / "samples")
+        data = frozen_samples(self.tmp_path / "samples")
         out = self.tmp_path / "fit" / "flat"
         with small_rows(), quiet() as printed:
-            self.assertEqual(T.main(["fit", "--out", str(out), "--samples", str(data), "--size", "S", "--lr", "0", "--epochs", "10",
+            self.assertEqual(T.main(["fit", "--out", str(out), "--corpus", str(data), "--size", "S", "--lr", "0", "--epochs", "10",
                                      "--patience", "2", *self.FLAGS]), 0)
         self.assertIn("stopped early", printed.getvalue())
         record = T.read_checkpoint(out.with_suffix(".pt"))["fit"]
@@ -2323,21 +2331,21 @@ class CommandLine(LeagueCase):
         self.assertEqual([row["epoch"] for row in record["history"]], [1, 2, 3])
 
     def test_fit_refuses_what_it_cannot_do(self):
-        data = write_seeded(self.tmp_path / "samples")
+        data = frozen_samples(self.tmp_path / "samples")
         out = self.tmp_path / "fit" / "v2"
         with small_rows(), quiet():
-            self.assertEqual(T.main(["fit", "--out", str(out), "--samples", str(data), "--size", "S", "--epochs", "1", *self.FLAGS]), 0)
+            self.assertEqual(T.main(["fit", "--out", str(out), "--corpus", str(data), "--size", "S", "--epochs", "1", *self.FLAGS]), 0)
             with self.assertRaisesRegex(ValueError, "matching --size"):
-                T.main(["fit", "--out", str(self.tmp_path / "fit" / "m"), "--samples", str(data), "--size", "M", "--epochs", "1",
+                T.main(["fit", "--out", str(self.tmp_path / "fit" / "m"), "--corpus", str(data), "--size", "M", "--epochs", "1",
                         "--init", str(out.with_suffix(".pt")), *self.FLAGS])
             with self.assertRaisesRegex(ValueError, "no value head"):
-                T.main(["fit", "--out", str(self.tmp_path / "fit" / "p"), "--samples", str(data), "--size", "S", "--heads", "policy+keep",
+                T.main(["fit", "--out", str(self.tmp_path / "fit" / "p"), "--corpus", str(data), "--size", "S", "--heads", "policy+keep",
                         "--epochs", "1", *self.FLAGS])
         with quiet(), self.assertRaisesRegex(ValueError, "between 0 and 1"):
-            T.main(["fit", "--out", str(self.tmp_path / "fit" / "x"), "--samples", str(data), "--holdout-frac", "1.0", "--epochs", "1",
-                    "--device", "cpu"])
+            T.main(["freeze", "--out", str(self.tmp_path / "x"), "--samples", str(self.tmp_path / "samples"),
+                    "--holdout-frac", "1.0"])
         with quiet(), self.assertRaisesRegex(ValueError, r"outside \[0, 1\]"):
-            T.main(["fit", "--out", str(self.tmp_path / "fit" / "y"), "--samples", str(data), "--identity-dropout", "1.5", "--epochs", "1",
+            T.main(["fit", "--out", str(self.tmp_path / "fit" / "y"), "--corpus", str(data), "--identity-dropout", "1.5", "--epochs", "1",
                     "--device", "cpu"])
 
     def test_evaluate_puts_the_checkpoints_side_by_side_on_the_held_out_seeds(self):
@@ -2784,10 +2792,10 @@ class ValueTargetMix(LeagueCase):
         self.assertEqual(len({float(a), float(b), float(c)}), 3)
 
     def test_fit_records_the_lambda_the_selection_and_refuses_an_out_of_range_lambda(self):
-        data = write_seeded(self.tmp_path / "samples")
+        data = frozen_samples(self.tmp_path / "samples")
         out = self.tmp_path / "fit" / "mix"
         with small_rows(), quiet() as printed:
-            self.assertEqual(T.main(["fit", "--out", str(out), "--samples", str(data), "--size", "S", "--epochs", "1",
+            self.assertEqual(T.main(["fit", "--out", str(out), "--corpus", str(data), "--size", "S", "--epochs", "1",
                                      "--value-lambda", "0.5", *CommandLine.FLAGS]), 0)
         summary = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
         self.assertEqual(summary["fit"]["value_lambda"], 0.5)               # λ 进训练记录
@@ -2795,14 +2803,14 @@ class ValueTargetMix(LeagueCase):
         self.assertIn("value target mixed at λ 0.5", printed.getvalue())
         plain = self.tmp_path / "fit" / "plain"
         with small_rows(), quiet() as printed:
-            self.assertEqual(T.main(["fit", "--out", str(plain), "--samples", str(data), "--size", "S", "--epochs", "1",
+            self.assertEqual(T.main(["fit", "--out", str(plain), "--corpus", str(data), "--size", "S", "--epochs", "1",
                                      *CommandLine.FLAGS]), 0)
         plain_summary = json.loads(plain.with_suffix(".json").read_text(encoding="utf-8"))
         self.assertEqual((plain_summary["fit"]["value_lambda"], plain_summary["fit"]["select"]), (1.0, "pooled"))
         self.assertNotIn("value target mixed", printed.getvalue())          # 缺省的日志逐字不变
         self.assertIn("; gpu cap off", printed.getvalue())
         with quiet(), self.assertRaisesRegex(ValueError, r"outside \[0, 1\]"):
-            T.main(["fit", "--out", str(self.tmp_path / "fit" / "bad"), "--samples", str(data), "--value-lambda", "1.5",
+            T.main(["fit", "--out", str(self.tmp_path / "fit" / "bad"), "--corpus", str(data), "--value-lambda", "1.5",
                     "--epochs", "1", "--device", "cpu"])
 
 
@@ -2861,16 +2869,16 @@ class SelectWithin(LeagueCase):
         1e-6 门槛在内）里选出不同的 epoch。"""
         first = {"brier": 0.100, "brier_within": 0.300}
         second = {"brier": 0.104, "brier_within": 0.250}
-        self.assertFalse(C.improved(second, first, "brier"))                 # 池化：第 1 轮守住
-        self.assertTrue(C.improved(second, first, "brier_within"))           # 层内：第 2 轮更好
-        self.assertFalse(C.improved({"brier_within": 0.2999995}, first, "brier_within"))   # 1e-6 门槛内不算进步
-        self.assertTrue(C.improved(first, None, "brier_within"))             # 第 1 轮总收
+        self.assertFalse(METRICS["pooled"].improved(second, first))                 # 池化：第 1 轮守住
+        self.assertTrue(METRICS["within"].improved(second, first))           # 层内：第 2 轮更好
+        self.assertFalse(METRICS["within"].improved({"brier_within": 0.2999995}, first))   # 1e-6 门槛内不算进步
+        self.assertTrue(METRICS["within"].improved(first, None))             # 第 1 轮总收
 
     def test_fit_records_the_within_selection(self):
-        data = write_seeded(self.tmp_path / "samples")
+        data = frozen_samples(self.tmp_path / "samples")
         out = self.tmp_path / "fit" / "within"
         with small_rows(), quiet() as printed:
-            self.assertEqual(T.main(["fit", "--out", str(out), "--samples", str(data), "--size", "S", "--epochs", "3",
+            self.assertEqual(T.main(["fit", "--out", str(out), "--corpus", str(data), "--size", "S", "--epochs", "3",
                                      "--patience", "1", "--lr", "0", "--select", "within", *CommandLine.FLAGS]), 0)
         record = T.read_checkpoint(out.with_suffix(".pt"))["fit"]
         summary = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
@@ -2883,6 +2891,69 @@ class SelectWithin(LeagueCase):
         self.assertIn("selection within", printed.getvalue())
 
 
+class SearchSelect(LeagueCase):
+    def test_visits_ignore_padding_plain_zero_and_forced(self):
+        s = S.decode(self.files([([3, 1], -2), ([0, 0], -2), ([2], -2), (None, 1)]))
+        idx = np.arange(1, 8, 2)
+        logits = np.tile([math.log(3), 0, 99], (4, 1))
+        result = B.visit_score(logits, s, idx)
+        self.assertEqual(result["visit_count"], 1)
+        self.assertAlmostEqual(result["visit_ce"], math.log(4) - .75 * math.log(3))
+        self.assertTrue(METRICS["visits"].improved(result, B.visit_score(logits[:, [1, 0, 2]], s, idx)))
+
+    def files(self, labels):
+        rows = seeded_records(len(labels))
+        for row, (visits, label) in zip(rows, labels):
+            row["decisions"][1] = decision(1, 3, 1, label, 2, seed=1, actions=len(visits or [1, 1]), visits=visits)
+        path = self.tmp_path / "visits.ls4"
+        write_samples(path, VOCAB, "visits", rows, ARCH)
+        return [path]
+
+    def test_fit_search_and_corpus_lock(self):
+        self.files([([3, 1], -2)] * 40)
+        out = self.tmp_path / "model"
+        lock = self.tmp_path / "lock.json"
+        args = ["fit", "--out", str(out), "--corpus", str(lock), "--size", "S",
+                "--epochs", "1", *CommandLine.FLAGS]
+        with small_rows(), quiet():
+            self.assertEqual(T.main(["freeze", "--samples", str(self.tmp_path), "--holdout-frac", "0.5",
+                                     "--out", str(lock)]), 0)
+            with self.assertRaises(FileExistsError):
+                T.main(["freeze", "--samples", str(self.tmp_path), "--out", str(lock)])
+            self.assertFalse(out.with_suffix(".pt").exists())
+            waste = self.tmp_path / "waste.json"
+            waste.write_text('{"files": {}}')
+            self.assertEqual(T.main(args + ["--waste-manifest", str(waste)]), 0)
+            fit = T.read_checkpoint(out.with_suffix(".pt"))["fit"]
+            self.assertEqual(fit["select"], "visits")
+            self.assertGreater(fit["held-out result"]["visit_count"], 0)
+            self.assertEqual(fit["corpus_sha256"], json.loads(lock.read_text())["sha256"])
+            old = self.tmp_path / "old.pt"
+            torch.save({"split": {"rule": "mod", "mod": 2, "below": 1}}, old)
+            with self.assertRaisesRegex(ValueError, "holdout split"):
+                T.main(args + ["--init", str(old)])
+            self.files([([1, 3], -2)] * 40)
+            with self.assertRaisesRegex(ValueError, "corpus"):
+                T.main(args)
+
+    def test_freeze_refuses_duplicate_files_and_detects_extra_source(self):
+        data = write_seeded(self.tmp_path / "samples")
+        lock = self.tmp_path / "locked.json"
+        with self.assertRaisesRegex(ValueError, "duplicate corpus"):
+            T.main(["freeze", "--samples", str(data), str(data), "--out", str(lock)])
+        self.assertFalse(lock.exists())
+        T.main(["freeze", "--samples", str(data), "--out", str(lock), "--holdout-frac", ".5"])
+        write_samples(data / "another.ls4", VOCAB, "added", seeded_records(2), ARCH)
+        with self.assertRaisesRegex(ValueError, "corpus differs"):
+            T.main(["fit", "--corpus", str(lock), "--out", "unused", *CommandLine.FLAGS])
+
+    def test_search_requires_search_decisions(self):
+        data = frozen_samples(self.tmp_path / "samples")
+        with self.assertRaisesRegex(ValueError, "visits"):
+            T.main(["fit", "--out", "unused", "--corpus", str(data), "--select", "visits", *CommandLine.FLAGS])
+
+
+@unittest.skipIf(torch is None, MISSING)
 class AgreementSelect(LeagueCase):
     """行为头一致率选模（--select agreement）：方向反转（越高越好）、1e-6 门槛同在、fit 把口径记进训练记录
     并真的按它选、早停话术带上行为头。"""
@@ -2891,17 +2962,17 @@ class AgreementSelect(LeagueCase):
         # agreement 越高越好：第 2 轮更高才收；完全持平（lr 0 的实况）不收——1e-6 门槛两个方向都挡浮点噪声。
         first = {"agreement": 0.7264, "brier": 0.10732}
         second = {"agreement": 0.8412, "brier": 0.12539}
-        self.assertTrue(C.improved(first, None, "brier"))                    # 第 1 轮总收（缺省方向不变）
-        self.assertFalse(C.improved(second, first, "brier"))                 # Brier 口径：第 1 轮守住
-        self.assertTrue(C.improved(second, first, "agreement", higher=True))  # agreement 口径：第 2 轮更好
-        self.assertFalse(C.improved({"agreement": 0.7264005}, first, "agreement", higher=True))  # 1e-6 内不算
-        self.assertTrue(C.improved(first, None, "agreement", higher=True))
+        self.assertTrue(METRICS["pooled"].improved(first, None))                    # 第 1 轮总收（缺省方向不变）
+        self.assertFalse(METRICS["pooled"].improved(second, first))                 # Brier 口径：第 1 轮守住
+        self.assertTrue(METRICS["agreement"].improved(second, first))  # agreement 口径：第 2 轮更好
+        self.assertFalse(METRICS["agreement"].improved({"agreement": 0.7264005}, first))  # 1e-6 内不算
+        self.assertTrue(METRICS["agreement"].improved(first, None))
 
     def test_fit_records_the_agreement_selection(self):
-        data = write_seeded(self.tmp_path / "samples")
+        data = frozen_samples(self.tmp_path / "samples")
         out = self.tmp_path / "fit" / "agreement"
         with small_rows(), quiet() as printed:
-            self.assertEqual(T.main(["fit", "--out", str(out), "--samples", str(data), "--size", "S", "--epochs", "3",
+            self.assertEqual(T.main(["fit", "--out", str(out), "--corpus", str(data), "--size", "S", "--epochs", "3",
                                      "--patience", "1", "--lr", "0", "--select", "agreement", *CommandLine.FLAGS]), 0)
         record = T.read_checkpoint(out.with_suffix(".pt"))["fit"]
         summary = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))

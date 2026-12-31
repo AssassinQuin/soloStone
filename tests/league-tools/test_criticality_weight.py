@@ -123,6 +123,7 @@ class CliWiring(LeagueCase):
         src = CLI.read_text(encoding="utf-8")
         flag = next(line for line in src.splitlines() if '"--criticality-weight"' in line)
         self.assertIn("default=0.0", flag)
+        src = CLI.with_name("fitting.py").read_text(encoding="utf-8")
         self.assertIn("B.merge_weights(sample_w, crit_w)", src)
         self.assertIn('"criticality alpha"', src)
 
