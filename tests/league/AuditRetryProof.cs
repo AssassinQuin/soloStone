@@ -183,6 +183,10 @@ internal static class AuditRetryProof
         ReplayResync.ResyncBoard(player, 1, now.P1.Board, null, record, 0);
         MechanicProof.Check(player.BoardZone[1] == old && !old.AttackableByRush,
             "a unique Rush survivor does not re-enter play during board repair");
+        LeagueCardsProof.Summon(player, "REV_015");
+        ReplayResync.ResyncBoard(player, 1, now.P1.Board, null, record, 0);
+        MechanicProof.Check(player.BoardZone[1] == old && !old.AttackableByRush,
+            "a fresh Rush duplicate cannot replace a proven survivor");
         previous.P1.Board.Clear();
         now.P1.Board.RemoveAt(0);
         ReplayResync.ResyncBoard(player, 1, now.P1.Board, null, record, 0);

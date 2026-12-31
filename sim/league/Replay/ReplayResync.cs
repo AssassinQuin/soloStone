@@ -187,7 +187,10 @@ internal static class ReplayResync
                 if (entity is not Minion minion) continue;
                 if (!minion.HasUsedTitanAbility && !SurvivingRush(minion, record, afterStep, playerNumber)) continue;
                 bool Matches(MinionState slot) => slot.Card == entity.Card.Id && slot.Kind == "MINION";
-                if (have.Count(other => other.Card.Id == entity.Card.Id) != 1 || want.Count(Matches) != 1) continue;
+                if (want.Count(Matches) != 1) continue;
+                // 本回合才入场、仍受突袭限制的同名副本不可能是跨回合留场的原随从。
+                if (have.Any(other => other != entity && other.Card.Id == entity.Card.Id
+                    && (minion.HasUsedTitanAbility || other is not Minion { AttackableByRush: true }))) continue;
                 pairs.Add((entity.Id, want.FindIndex(Matches)));
             }
             if (pairs.SequenceEqual(pairs.OrderBy(pair => pair.Slot)))
