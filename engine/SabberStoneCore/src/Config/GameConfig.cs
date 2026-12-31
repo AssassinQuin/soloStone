@@ -220,6 +220,14 @@ namespace SabberStoneCore.Config
 		[field: NonSerialized]
 		internal OfflinePoolManifest ReplayPools { get; set; }
 
+        /// <summary>联赛标准局在开局时固定当前轮换目录，快照按目录版本和摘要恢复。</summary>
+        public void UseStandardRotation()
+        {
+            if (FormatType != FormatType.FT_STANDARD || EffectivePoolFormat != GenerationFormat.Standard || WildLeague)
+                throw new System.InvalidOperationException("Standard rotation requires a Standard game and pool.");
+            ReplayPools = OfflinePoolManifest.Rotation;
+        }
+
 		/// <summary>
 		/// Instead of shuffling deck and drawing the top card,
 		/// players draw a card using random access to the deck.

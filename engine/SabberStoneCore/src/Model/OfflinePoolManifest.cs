@@ -24,6 +24,11 @@ namespace SabberStoneCore.Model
             new Lazy<OfflinePoolManifest>(() => Loader.LeaguePools.Build(Installed));
         /// <summary>联赛对局的清单。只在 <see cref="Config.GameConfig.WildLeague"/> 的对局里用，由 <see cref="Loader.LeaguePools.Build"/> 生成。</summary>
         internal static OfflinePoolManifest League => LeagueCache.Value;
+        private const string RotationPolicy = "league-standard/1";
+        private static readonly Lazy<OfflinePoolManifest> RotationCache =
+            new Lazy<OfflinePoolManifest>(() => Loader.LeaguePools.BuildStandard(Installed));
+        /// <summary>按联赛轮换表生成标准清单，保留原清单供旧快照校验。</summary>
+        internal static OfflinePoolManifest Rotation => RotationCache.Value;
         /// <summary>Past 里是全部已实现的狂野卡：带 Standard 范围的效果在这种清单上等于 Wild 范围。</summary>
         internal bool Wild { get; }
 
@@ -115,9 +120,10 @@ namespace SabberStoneCore.Model
         // 联赛清单：成员由 LeaguePools 挑好，这里只负责摘要。扩展包和最新扩展包照抄已安装的清单，
         // 所以开包这些按扩展包算的东西不受影响。
         internal OfflinePoolManifest(OfflinePoolManifest installed, IReadOnlyList<OfflinePoolPolicy.Member> standard,
-            IReadOnlyList<OfflinePoolPolicy.Member> past)
+            IReadOnlyList<OfflinePoolPolicy.Member> past, bool wild = true)
         {
-            PolicyVersion = LeaguePolicyVersion; SamplingVersion = CurrentSamplingVersion; Wild = true;
+            PolicyVersion = wild ? LeaguePolicyVersion : RotationPolicy;
+            SamplingVersion = CurrentSamplingVersion; Wild = wild;
             Sets = installed.Sets; NewestSetId = installed.NewestSetId;
             Standard = standard; Past = past;
             var metadata = new StringBuilder("offline-pool-metadata\n");
@@ -154,7 +160,8 @@ namespace SabberStoneCore.Model
         {
             try
             {
-                var installed = policyVersion == LeaguePolicyVersion ? League : policyVersion == "classic-v2" ? Classic : Installed;
+                var installed = policyVersion == LeaguePolicyVersion ? League : policyVersion == RotationPolicy ? Rotation
+                    : policyVersion == "classic-v2" ? Classic : Installed;
                 if (policyVersion != installed.PolicyVersion || manifestHash != installed.Hash)
                     throw new SerializationException("Snapshot offline pool policy/hash missing or mismatched.");
                 return installed;

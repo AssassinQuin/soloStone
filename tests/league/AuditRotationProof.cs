@@ -38,6 +38,16 @@ internal static class AuditRotationProof
         var standard = LeagueSim.Runner.NewGame(spec);
         Proof.Check(standard.FormatType == FormatType.FT_STANDARD && standard.PoolFormat == SabberStoneCore.Config.GenerationFormat.Standard,
             "standard deck must start with the standard generation policy");
+        var pool = Cards.RandomPool(standard).All;
+        Proof.Check(pool.Any(c => c.Id == current.Id) && pool.All(c => Cards.IsFormatLegal(c, FormatType.FT_STANDARD))
+            && pool.Select(c => c.Identity).Distinct().Count() == pool.Count,
+            "live Standard generation admits BE_004, excludes rotated printings and has unique identities");
+        var restored = Game.LoadSnapshot(standard.SaveSnapshot());
+        Proof.Check(restored.OfflinePools.Hash == standard.OfflinePools.Hash
+            && Cards.RandomPool(restored).All.Select(c => c.Id).SequenceEqual(pool.Select(c => c.Id)),
+            "standard generation keeps the same candidates and order across snapshots");
+        Proof.Check(OfflinePoolManifest.ValidateInstalled(OfflinePoolManifest.Installed.PolicyVersion,
+            OfflinePoolManifest.Installed.Hash) == OfflinePoolManifest.Installed, "historical pool remains loadable");
         CheckClassicPrinting(original);
 
         var legacy = Cards.FormatTypeCards(FormatType.FT_STANDARD);

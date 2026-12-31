@@ -57,7 +57,7 @@ public static class Runner
         if (spec.Format.HasValue)
             foreach (var deck in new[] { spec.Deck1, spec.Deck2 })
                 SabberStoneCore.Actions.DeckbuildingRules.ValidateConstructed(deck.Cards, deck.Sideboards, format, deck.Hero.Class);
-        var game = new Game(new GameConfig {
+        var config = new GameConfig {
             Player1Name = "Player 1", Player2Name = "Player 2",
             Player1HeroCard = spec.Deck1.Hero, Player1HeroClass = spec.Deck1.Hero.Class, Player1Deck = spec.Deck1.Cards.ToList(),
             Player2HeroCard = spec.Deck2.Hero, Player2HeroClass = spec.Deck2.Hero.Class, Player2Deck = spec.Deck2.Cards.ToList(),
@@ -66,7 +66,9 @@ public static class Runner
             FormatType = format, WildLeague = format == FormatType.FT_WILD,
             StartPlayer = spec.FirstPlayer, Shuffle = spec.Shuffled, RandomSeed = spec.Seed,
             SkipMulligan = false, History = false, Logging = false
-        });
+        };
+        if (format == FormatType.FT_STANDARD) config.UseStandardRotation();
+        var game = new Game(config);
         game.StartGame();
         LeagueInvariants.Seats(game);
         return game;
