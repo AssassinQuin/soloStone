@@ -32,6 +32,7 @@ internal static class AuditRetryProof
         CheckBoardRepair();
         CheckHiddenCharge();
         CheckSurvivingRush();
+        CheckSleepingSurvivor();
         CheckSummonSurvivors();
         CheckTitanSummon();
         CheckOverloadBalance();
@@ -164,6 +165,25 @@ internal static class AuditRetryProof
         step.State.P2.Board.Add(added);
         record.Final.P2.Board.Add(added);
         MechanicProof.Check(!Evidence(), "a potential copy source is ambiguous");
+    }
+
+    private static void CheckSleepingSurvivor()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        MechanicProof.Damage(game, LeagueCardsProof.Summon(player, "SW_323"), 99);
+        var body = player.BoardZone[0];
+        void LoseWisp() => MechanicProof.Damage(game, LeagueCardsProof.Summon(player, MechanicProof.Wisp), 99);
+        LoseWisp();
+        var record = new ReplayRecord { Steps = new() { new() { State = ReplayCapture.CaptureState(game) } } };
+        var want = ReplayCapture.CaptureState(game).P1.Board;
+        want.Add(new() { Kind = "MINION", Card = Ogre, Attack = 6, Health = 7 });
+        ReplayResync.ResyncBoard(player, 1, want, null, record, 0);
+        MechanicProof.Check(player.BoardZone[0] == body && body.IsDormant, "repair keeps the sleeping entity");
+        for (int i = 0; i < 3; i++) LoseWisp();
+        MechanicProof.Check(body.IsDormant, "repair does not advance the counter");
+        LoseWisp();
+        MechanicProof.Check(!body.IsDormant, "the death before repair still counts toward awakening");
     }
 
     private static void CheckSummonSurvivors()
