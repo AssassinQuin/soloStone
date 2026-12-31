@@ -96,6 +96,14 @@ internal static class AuditRetryProof
         MechanicProof.Check(Slot() == 0, "attack readiness cannot identify a survivor across turns");
         record.Final = Board(Body(true), Body(false));
         MechanicProof.Check(Slot() == 0, "keep the ready original on the right");
+        play.State.P1.Board[0].Attack = 4;
+        play.State.P1.Board[0].Health = 4;
+        record.Final = Board(new() { Card = Raptor, Kind = "MINION", Attack = 4, Health = 4 },
+            new() { Card = Raptor, Kind = "MINION", Attack = 6, Health = 6 });
+        MechanicProof.Check(Slot() == 1, "equal readiness preserves the original body");
+        record.Final.P1.Board[1].Exhausted = true;
+        record.Final.P1.Board.Reverse();
+        MechanicProof.Check(Slot() == 0, "an original on the right stays there");
     }
 
     private static void CheckMagneticPosition()
