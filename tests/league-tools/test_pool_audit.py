@@ -2,6 +2,7 @@
 
 合成的小仓库：源表 5 张卡（含 1 张皮肤、1 张不可收集的衍生卡）、基文件外层 2 行加 overlay 1 行、wild.json 1 行、
 实现表 5 行（含 1 张源表没有的卡），引擎源码树里放一个 CardsGen、两个登记文件和一个辅助文件。
+proof 覆盖按三条件（可收集、在实现表、已实现）候选卡分专属文件/别处提及/两者皆无三档，缺 dump 不出该行。
 """
 import contextlib
 import io
@@ -89,6 +90,9 @@ class PoolAuditTest(PoolAuditFixture, LeagueCase):
         self.assertEqual((report["base_number_mismatch_collectible"], report["base_number_mismatch_all"]), (1, 1))
         self.assertEqual(report["wild_number_mismatch_all"], 0)
         self.assertNotIn("table", report)
+        self.assertNotIn("proof", report)
+        self.assertEqual([line.split()[0] for line in pa._lines(report)],
+                         ["source", "files", "channels", "league_dir", "table:"])
         self.assertEqual(report["registration"], {
             "cardsgen_files": 1, "cardsgen_ids": 2, "standardcard_ids": 2, "standardcard_fingerprinted": 0,
             "leaguecard_ids": 3, "leaguecard_fingerprinted": 2, "league_and_cardsgen": 1, "standard_and_cardsgen": 1,
@@ -104,6 +108,22 @@ class PoolAuditTest(PoolAuditFixture, LeagueCase):
         self.assertEqual((report["wild"]["in_table"], report["wild"]["implemented"]), (3, 2))
         self.assertEqual(report["wild"]["missing_by_set"], [])
         self.assertEqual(report["wild"]["unimplemented_in_table_by_set"], [("OLD", 1)])
+
+    def test_proof_coverage_sorts_candidates_into_three_tiers(self):
+        root = self._repo()
+        source = root / pa.SOURCE
+        rows = json.loads(source.read_text(encoding="utf-8")) + [_source("S5", "OLD")]
+        _write(source, rows)
+        dump = self._dump(root)
+        dump.write_text(dump.read_text(encoding="utf-8") + "S5\t1\tOLD\tMINION\t1\n", encoding="utf-8")
+        cards = root / "tests/league/Cards"
+        cards.mkdir(parents=True)
+        (cards / "S1.cs").write_text('cards.Add("S1"); // 专属文件自己提及 id，仍归专属档\n', encoding="utf-8")
+        (cards / "S9.cs").write_text('cards.Add("X9"); // 候选之外的 id 与文件名不进档\n', encoding="utf-8")
+        (root / "tests/league/Pools.cs").write_text('Assert.Contains("S2", ids); // 无专属文件，只被别处提及\n', encoding="utf-8")
+        report = pa.audit(root, dump)
+        self.assertEqual(report["proof"], {"dedicated": 1, "mentioned": 1, "unmentioned": 1})
+        self.assertIn("proof dedicated=1 mentioned=1 unmentioned=1", "\n".join(pa._lines(report)))
 
     def test_missing_and_unimplemented_are_ranked_by_set(self):
         root = self._repo()
@@ -123,8 +143,9 @@ class PoolAuditTest(PoolAuditFixture, LeagueCase):
             code = pa.main(["--root", str(root), "--dump", str(self._dump(root))])
         self.assertEqual(code, 0)
         self.assertEqual([line.split()[0] for line in out.getvalue().splitlines()],
-                         ["source", "files", "channels", "league_dir", "table", "standard", "wild"])
+                         ["source", "files", "channels", "league_dir", "proof", "table", "standard", "wild"])
         self.assertIn("base_number_mismatch_collectible=1", out.getvalue())
+        self.assertIn("proof dedicated=0 mentioned=0 unmentioned=2", out.getvalue())
 
     def test_json_dump_holds_the_same_numbers(self):
         root = self._repo()

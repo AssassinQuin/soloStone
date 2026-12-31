@@ -6,6 +6,7 @@
   标准池：facts/league/sets.json 里出现的全部系列代码，引擎 Loader/StandardSets 读的也是整份文件。
   狂野口径：源表可收集卡去掉皮肤、隐藏核心、怀旧经典三个系列；其余系列进不进狂野由负责人定，这里只报数。
   数值：费用 48、攻击 47、生命 45；武器耐久引擎放 tag 187、源表放 health，取得到哪个比哪个。
+  proof：三条件（可收集、在实现表、已实现）卡分三档——tests/league/Cards/<ID>.cs 专属文件、"<ID>" 被任意 proof 文件提及、两者皆无。
 不带 --dump 时只数源表、卡文件和登记通道。
 """
 from __future__ import annotations
@@ -25,11 +26,13 @@ SETS = "facts/league/sets.json"
 DUMP = "private/audit/implemented-dump.tsv"
 CARD_SRC = "engine/SabberStoneCore/src"
 LEAGUE_DIR = Path("CardSets/Client/Sets/League")
+PROOFS = Path("tests/league")
 COST, ATTACK, HEALTH, DURABILITY = 48, 47, 45, 187
 NOT_A_POOL_SET = ("HERO_SKINS", "CORE_HIDDEN", "VANILLA")
 TOP_SETS = 12
 CARDS_ADD = re.compile(r'cards\.Add\("([^"]+)"')
 LITERAL = re.compile(r'\s*"([^"]+)"')
+QUOTED = re.compile(r'"([^"]+)"')
 FINGERPRINT = re.compile(r"\bVersion\s*=")
 DUMP_COMMAND = ("SOLOSTONE_DUMP_IMPLEMENTED=" + DUMP + " dotnet run -c Release --project tests/league/LeagueProof.csproj"
                 " -- --implemented-dump-only")
@@ -162,6 +165,18 @@ def pool(table: dict, ids) -> dict:
     }
 
 
+def proof_coverage(root: Path, collectible: set, table: dict) -> dict:
+    """三条件卡（可收集、在实现表、已实现）的 proof 覆盖三档：专属文件、任意 proof 文件提及、两者皆无；tests 目录整体只扫一遍。"""
+    candidates = {card for card in collectible if table.get(card, {}).get("implemented") == "1"}
+    dedicated = {card for card in candidates if (root / PROOFS / "Cards" / f"{card}.cs").is_file()}
+    quoted = set()
+    for path in (root / PROOFS).rglob("*.cs"):
+        quoted.update(QUOTED.findall(path.read_text(encoding="utf-8-sig", errors="replace")))
+    mentioned = (candidates & quoted) - dedicated
+    return {"dedicated": len(dedicated), "mentioned": len(mentioned),
+            "unmentioned": len(candidates - dedicated - mentioned)}
+
+
 def _mismatch(rows: dict, source: dict) -> set:
     return {card for card, row in rows.items() if card in source and engine_numbers(row) != source_numbers(source[card])}
 
@@ -189,6 +204,7 @@ def audit(root: Path, dump: Path | None = None) -> dict:
     table = read_dump(dump)
     standard = {card for card in collectible if source[card].get("set") in standard_codes(root / SETS)}
     wild_pool = [card for card in collectible if source[card].get("set") not in NOT_A_POOL_SET]
+    out["proof"] = proof_coverage(root, collectible, table)
     out["table"] = {"cards": len(table), "implemented": sum(row["implemented"] == "1" for row in table.values()),
                     "ids_not_in_source": len(set(table) - set(source))}
     out["standard"] = pool(table, standard)
@@ -214,6 +230,8 @@ def _lines(report: dict) -> list:
         "channels " + _flat({key: value for key, value in registration.items() if not key.startswith("league_dir")}),
         "league_dir " + _flat({key: value for key, value in registration.items() if key.startswith("league_dir")}),
     ]
+    if "proof" in report:
+        lines.append("proof " + _flat(report["proof"]))
     if "table" in report:
         lines += [f"table {_flat(report['table'])}", "standard " + _flat(report["standard"]), "wild " + _flat(report["wild"])]
     else:
