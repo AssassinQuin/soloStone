@@ -1159,6 +1159,7 @@ namespace SabberStoneCore.Model
 				c.BoardZone.ForEach(p =>
 				{
                     p[GameTag.NUM_TURNS_IN_PLAY]++;
+					TitanRules.ResetAbilityExhaustion(p);
 					p.NumAttacksThisTurn = 0;
                     if (p[GameTag.DORMANT_AWAKENED_THIS_TURN] != 0) p[GameTag.DORMANT_AWAKENED_THIS_TURN] = 0;
 				});

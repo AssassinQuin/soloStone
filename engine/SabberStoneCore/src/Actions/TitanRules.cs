@@ -1,3 +1,4 @@
+// 泰坦技能与普通攻击共用动作次数，在回合切换时分开处理疲惫标记。
 using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
@@ -54,6 +55,17 @@ namespace SabberStoneCore.Actions
     {
         // 用过的技能，按 Card.TitanAbilities 的下标做位掩码。照 OldGodRules.Used 的写法（32700 起是它们自留的内部标签）。
         internal const GameTag Used = (GameTag)32703;
+        private const GameTag LastAbilityAction = (GameTag)32713;
+
+        /// <summary>在双方攻击计数归零前解除泰坦技能造成的疲惫，保留已用技能与普通攻击造成的疲惫。</summary>
+        internal static void ResetAbilityExhaustion(Minion source)
+        {
+            if (!IsTitan(source.Card) || !source.NativeTags.TryGetValue(LastAbilityAction, out int action)) return;
+            source.NativeTags.Remove(LastAbilityAction);
+            // 风怒允许泰坦在最后一次技能后继续普通攻击，那次攻击不能被当作技能刷新。
+            if (HasAbilities(source) && action == source.NumAttacksThisTurn)
+                source.IsExhausted = false;
+        }
 
         internal static bool IsTitan(Card card) => card != null && card.TitanAbilities != null && card.TitanAbilities.Length > 0;
 
@@ -104,6 +116,7 @@ namespace SabberStoneCore.Actions
             source[Used] |= 1 << index;
             // 这就是泰坦这一回合的「攻击」：动作数加一，到了上限就召唤失调（和 OldGodRules 的技能同一步）。
             source.NumAttacksThisTurn++;
+            source.NativeTags[LastAbilityAction] = source.NumAttacksThisTurn;
             source.IsExhausted = source.NumAttacksThisTurn >= CombatRules.AttackLimit(source);
             var game = owner.Game;
             // 技能前的伤害记录位置：「用了造成伤害的技能」按这之后有没有泰坦做来源的伤害判（同 CthunRules.OnBoardDamage）。
@@ -152,13 +165,18 @@ namespace SabberStoneCore.Actions
             => new Trigger(TriggerType.AFTER_TITAN_ABILITY) { TriggerSource = TriggerSource.SELF, SingleTask = task };
 
         /// <summary>离开战场（回手、洗回牌库、换定义）时清掉用过的记录：Wiki，回手重打、复活都是全新三个技能。</summary>
-        internal static void Reset(IPlayable body) => body.NativeTags.Remove(Used);
+        internal static void Reset(IPlayable body)
+        {
+            body.NativeTags.Remove(Used);
+            body.NativeTags.Remove(LastAbilityAction);
+        }
 
         /// <summary>复制照抄用过的记录（Wiki「When a Titan is copied, the state of its abilities is preserved」），动作数是新实体的。</summary>
         internal static void CopyState(IPlayable source, IPlayable copy)
         {
             if (!IsTitan(source.Card)) return;
             copy[Used] = source[Used];
+            copy.NativeTags.Remove(LastAbilityAction);
             if (copy is Minion body) body.NumAttacksThisTurn = 0;
         }
 
