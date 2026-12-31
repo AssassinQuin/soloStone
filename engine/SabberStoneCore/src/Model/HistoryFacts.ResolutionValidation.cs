@@ -90,23 +90,31 @@ namespace SabberStoneCore.Model
         /// <summary>Hand/deck residence feeds gameplay indexes and fair-view privacy; always fails closed.</summary>
         private void ValidateResidenceLinks(Game game,HistoryFact[] records)
         {
-            void Require(bool value) { if(!value) throw new SerializationException("Invalid history residence links."); }
+            void Require(bool value, int entityId, string reason)
+            {
+                if (value) return;
+                var trail = records.OfType<ResidenceChangedFact>().Where(r => r.EntityId == entityId)
+                    .TakeLast(6).Select(r => $"{r.Turn}/{r.Sequence}/{r.ControllerId}/{r.Zone}/{r.Entered}");
+                game.IdEntityDic.TryGetValue(entityId, out var current);
+                throw new SerializationException($"Invalid history residence links. Turn {game.Turn}, entity {entityId}, {reason}. "
+                    + $"Current {current?.Controller?.Id}/{current?.Zone?.Type}, recent transitions [{string.Join(", ", trail)}].");
+            }
             var residence=new Dictionary<int,ResidenceChangedFact>();
             foreach(var f in records)
                 if(f is ResidenceChangedFact r && (!_projected || r.EntityId!=0))
                 {
-                    if(r.Entered) { Require(!residence.ContainsKey(r.EntityId));residence.Add(r.EntityId,r); }
-                    else { Require(residence.TryGetValue(r.EntityId,out var entry) && entry.Zone==r.Zone && entry.ControllerId==r.ControllerId);residence.Remove(r.EntityId); }
+                    if(r.Entered) { Require(!residence.ContainsKey(r.EntityId), r.EntityId, "duplicate entry");residence.Add(r.EntityId,r); }
+                    else { Require(residence.TryGetValue(r.EntityId,out var entry) && entry.Zone==r.Zone && entry.ControllerId==r.ControllerId, r.EntityId, "unmatched exit");residence.Remove(r.EntityId); }
                 }
             foreach(var entry in residence.Values)
             {
-                Require(game.IdEntityDic.TryGetValue(entry.EntityId,out var entity));
-                Require(entity.Zone!=null && entity.Zone.Type==entry.Zone && entity.Controller.Id==entry.ControllerId);
+                Require(game.IdEntityDic.TryGetValue(entry.EntityId,out var entity), entry.EntityId, "missing entity");
+                Require(entity.Zone!=null && entity.Zone.Type==entry.Zone && entity.Controller.Id==entry.ControllerId, entry.EntityId, "zone or controller mismatch");
             }
             if(!_projected)
             {
                 foreach(var player in new[]{game.Player1,game.Player2})
-                    foreach(var entity in player.HandZone.Concat(player.DeckZone)) Require(residence.ContainsKey(entity.Id));
+                    foreach(var entity in player.HandZone.Concat(player.DeckZone)) Require(residence.ContainsKey(entity.Id), entity.Id, "missing entry");
             }
         }
         /// <summary>Achievement-evidence causality links. Live Rewind/Sands validation downgrades a failure to invalid evidence.</summary>

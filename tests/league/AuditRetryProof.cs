@@ -23,6 +23,35 @@ internal static class AuditRetryProof
         CheckBranch(bury: true);
         CheckBranch(bury: false);
         CheckRejectedAnswer();
+        CheckCrossTypeDeckReplacement();
+    }
+
+    private static void CheckCrossTypeDeckReplacement()
+    {
+        foreach (bool top in new[] { true, false })
+        {
+            var game = ProofScaffold.NewGame(CardClass.MAGE);
+            var player = game.Player1;
+            var deck = player.DeckZone;
+            int size = deck.Count;
+            var old = deck[0];
+            string[] spell = { "CS2_029" };
+            bool ok = top ? DeckScripting.ScriptTop(game, player, spell, new HashSet<int>()) == null
+                : DeckScripting.PlantBottom(game, 1, spell);
+            var actual = top ? deck.TopCard : deck[0];
+            MechanicProof.Check(ok && actual.Card.Id == spell[0] && old.Id == actual.Id
+                && !ReferenceEquals(old, actual) && ReferenceEquals(game.IdEntityDic[actual.Id], actual),
+                "cross-type positioning moves the registered entity");
+            bool rejected = false;
+            try { deck.Remove(old); }
+            catch (SabberStoneCore.Exceptions.ZoneException) { rejected = true; }
+            MechanicProof.Check(rejected && deck.Count == size && deck.Any(c => ReferenceEquals(c, actual)),
+                "a stale reference leaves the zone intact");
+            var restored = Game.LoadSnapshot(game.SaveSnapshot());
+            MechanicProof.Check(restored.Player1.DeckZone.Count == size
+                && restored.Player1.DeckZone.Single(c => c.Id == actual.Id).Card.Id == spell[0],
+                "cross-type replacement survives snapshot residence validation");
+        }
     }
 
     private static void CheckBranch(bool bury)

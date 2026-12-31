@@ -190,11 +190,13 @@ public static class DeckScripting
             // 记录要点名的）才响亮地报。
             IPlayable victim = EvictFor(deck, id, reserved, demands);
             if (victim == null) return $"no filler left in p{player.PlayerId}'s deck for {id}";
-            Generic.ChangeEntityBlock(player, victim, ReplayCapture.CardOf(id), true);
+            // 跨类型替换会保留实体号并更换对象。后续移位必须使用当前区域里的新对象。
+            string replaced = victim.Card.Id;
+            victim = Generic.ChangeEntityBlock(player, victim, ReplayCapture.CardOf(id), true);
             deck.Remove(victim);
             Generic.InsertIntoDeck(player, victim, index);
             reserved.Add(victim.Id);
-            notes?.Add($"{id} is planted over {victim.Card.Id} (p{player.PlayerId}'s deck has no filler card left; the"
+            notes?.Add($"{id} is planted over {replaced} (p{player.PlayerId}'s deck has no filler card left; the"
                 + " known deck list is a lower bound, so a re-reveal of a card that already left is served by re-labelling"
                 + " the least-needed deck member)");
             return null;
@@ -305,10 +307,11 @@ public static class DeckScripting
             }
             IPlayable victim = EvictFor(deck, id, new HashSet<int>(), demands);
             if (victim == null) return false;
-            Generic.ChangeEntityBlock(player, victim, card, true);
+            string replaced = victim.Card.Id;
+            victim = Generic.ChangeEntityBlock(player, victim, card, true);
             deck.Remove(victim);
             Generic.InsertIntoDeck(player, victim, 0);
-            notes?.Add($"{id} is planted over {victim.Card.Id} (p{playerNumber}'s deck has no filler card left; the known"
+            notes?.Add($"{id} is planted over {replaced} (p{playerNumber}'s deck has no filler card left; the known"
                 + " deck list is a lower bound, so a re-reveal of a card that already left is served by re-labelling the"
                 + " least-needed deck member)");
         }
