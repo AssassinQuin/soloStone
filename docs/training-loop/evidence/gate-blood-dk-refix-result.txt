@@ -1,0 +1,50 @@
+# bdk-line-fix 收口：海盗战/影牧两塌方处置（2026-12-31，第 2 次尝试）
+
+## 复筛结果（改后，现引擎标尺）
+
+gate quick 10 对手 × 20 局，原始 gate 输出在 `gate-blood-dk-refix-quick-result.txt`：
+
+  过闸[quick] blood-dk-refix：131/200 = 65.5% [58.7, 71.7]（平 0，未完 0，场均回合 19.9）
+  @Pirate Warrior: 7/20 = 35.0%   （12-29 基线 25.0% <塌方>）
+  @Shadow Priest:  7/20 = 35.0%   （12-29 基线 25.0% <塌方>）
+
+两对阵不再 <30%，闸判定「快筛通过观察」（Pirate/Shadow 标 <存疑> 留终审），塌方线达标。
+
+## 两对阵前后对照（同种子逐局，tsv 在本目录）
+
+改前臂 = diag（`gate-blood-dk-diag-quick-*.tsv`，源哈希 c2ac14 = HEAD 树，HEAD 线 × 现引擎；
+headbase 臂 `gate-blood-dk-headbase-quick-*.tsv` 的 Shadow 与 diag 同种子 20/20 逐位一致，同二进制可复现实证）：
+
+  影牧（种子 2010xx）：
+    12-29 基线（HEAD 线 × 12-29 引擎）  5/20 = 25.0%
+    改前（HEAD 线 × 现引擎，diag）      6/20 = 30.0%   ← 12-30/31 引擎批次 +1 局（201003）
+    改后（升档线 × 现引擎，refix）      7/20 = 35.0%   ← 本格修复 +1 局（201014 负→胜）
+    修复净效果：唯一翻转 201014；幅度 +5pp 在 n=20 噪声内，机制由 proof 钉死（升档两分支断言）。
+  海盗战（种子 2012xx）：
+    12-29 基线（HEAD 线 × 12-29 引擎）  5/20 = 25.0%
+    改前（HEAD 线 × 现引擎，diag）      7/20 = 35.0%   ← 12-30/31 引擎批次 +2 局（201203 等）
+    改后（升档线 × 现引擎，refix）      7/20 = 35.0%   ← 与改前 20/20 逐位一致，修复 no-op 坐实
+    25%→35% 的抬升全部来自引擎批次（b1535ea4 searchfix、4c8e8c57 双循环合并、6ede5210 卡行为六处
+    含麦芽岩浆），与本格改动无关。
+  种子块方差注脚：headbase 臂的 Pirate 落在种子块 2011xx（--vs 子集重排 idx 所致）测得 4/20，
+  同线同引擎跨种子块 ±3 局——35% 读数的置信有限，终审如需收紧应加局而非复用 quick。
+
+## 根因分类与处置
+
+1. 影牧＝线策略盲区（分类层），本格已修：烧脸小随从快攻形态被职业字段归控场路（CardClass.PRIEST→Control）。
+   修法＝`BloodDkLinePolicy.OpponentKind` 加在案升档口径（照 `BoarlockLinePolicyV2`：前 6 个自己回合对面铺
+   ≥2 只、合计 ≥4 攻即按快攻路走），打断件/清场门/防线件（DirtyRat/Patchwerk/Etc/Razorscale/Watchpost）随
+   升档改读 `OpponentKind(me)`；proof 断言 6 补升档两分支（差一只不升/两只见升）。已知残差：换牌期场上未
+   铺开仍按职业字段走控场留牌表（升档在场上铺开后才发生），注释在案。
+2. 海盗战＝非分类问题，留痕接受：职业字段本就归快攻路，本修复对其结构性 no-op（五个门 + OpponentKind 对
+   Warrior=Aggro 取同值）且实证 no-op（diag 与 refix 同种子 20/20 逐位一致）。现标尺 35% ≥30% 过线，但真修
+   要动线的快攻应对细节（防线件节奏/清场时机对武器速攻的调整），超本格授权（数据层小改），挂后续线改进。
+   seed 块 2011xx 4/20 说明读数对种子敏感，后续改进以配对种子设计验收。
+3. 残骸口径未动：本修复不涉开残骸轴，corpses-gate-call 行观察项 (b) 不触发。
+
+## 验证
+
+- 全量 proofs 448 绿（含 BloodDkLineProof 新升档断言）；改动文件 format_lint 干净。
+- 归因方法与两条新坑（--vs 重排种子块、no-op 需逐位实证）已入 `docs/PITFALLS.md` § Simulation。
+- 过程臂文件：backup=`backup-bdk-refix-20261231/`（12-29 基线 tsv），改前臂=diag/headbase tsv，改后=refix tsv，
+  统计脚本=`bdk-refix-stats.py`；源文件快照在 `diag-bdk/*.fixed.cs`。
