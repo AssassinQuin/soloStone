@@ -36,6 +36,18 @@ public sealed class ReplayReport
     // 记录里的状态出发（之后还对不上就是那一步自己的事）。Mismatches 是每一处（第几步、之前那一步做的什么、差在哪），
     // StepsClean 是之前的状态对上、这一步也做了的步数，Continued 是记录的步骤走完了。
     public List<string> Mismatches { get; } = new();
+    /// <summary>原记录的步数，开局失败时也保留。</summary>
+    public int RecordedSteps { get; internal set; }
+    /// <summary>发生状态校正的记录步号，从 1 开始，同一步只列一次。</summary>
+    public SortedSet<int> ResyncedSteps { get; } = new();
+    /// <summary>首次执行失败后通过重试的步号，不含换牌。</summary>
+    public SortedSet<int> RetriedSteps { get; } = new();
+    /// <summary>未完成动作的步号，含回合追不上和缺失结算块。</summary>
+    public SortedSet<int> SkippedSteps { get; } = new();
+    /// <summary>已挂起选择，执行前未独立比较状态的步号。</summary>
+    public SortedSet<int> DeferredSteps { get; } = new();
+    /// <summary>正常执行且没有重试或校正的动作数，仍可能使用隐藏区的记录信息。</summary>
+    public int FirstPassActions { get; internal set; }
     public int StepsClean { get; internal set; }
     // RedoneSteps 是「这一步之前的状态对不上、回到上一步之前换一条随机数流重做才对上」的步数：这些步不算干净
     // （TryRetry）。账是：走过的每一步要么干净、要么在 Mismatches 里有一行、要么重做过。
@@ -78,7 +90,7 @@ public static class ReplayPlayer
         // 装载边界的一次性翻译：画/装饰变体 ID 折回引擎的权威 ID（ReplayCapture.Cosmetic），之后牌表、手牌、
         // 打出、状态的比较全部只见权威 ID，下游不再各自折。
         TranslateCosmetics(record);
-        var report = new ReplayReport();
+        var report = new ReplayReport { RecordedSteps = record.Steps?.Count ?? 0 };
         string setupError = Setup(record, report, out Game game);
         if (setupError != null)
         {

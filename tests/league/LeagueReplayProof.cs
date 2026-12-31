@@ -317,6 +317,9 @@ internal static class LeagueReplayProof
         Check(report.StepsCompared == broken.Steps.Count
                 && report.StepsClean == report.StepsCompared - report.Mismatches.Count - report.RedoneSteps,
             $"{what}: {report.StepsClean} of {broken.Steps.Count} steps clean, {report.Mismatches.Count} line(s), {report.RedoneSteps} redone: {lines}");
+        Check(report.RecordedSteps == broken.Steps.Count && report.ResyncedSteps.Count == 1
+                && report.FirstPassActions + report.ResyncedSteps.Union(report.RetriedSteps).Union(report.SkippedSteps).Count() == broken.Steps.Count,
+            $"{what}: each action must have a first-pass or recovery outcome");
         Check(report.Mismatches.All(line => !line.StartsWith("winner")), $"{what}: the winner no longer matches: {report.WinnerLine}");
         return report;
     }

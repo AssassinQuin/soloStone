@@ -49,6 +49,7 @@ internal static class ReplayDriver
             // 再比——记录在那里的状态和引擎结算完的状态是同一刻的。引擎自己的记录不跳：它的选择步状态
             // 就是结算拍的，跳了反而把该重试的一步放过（league-replay 的 seed 101 就是这么红的）。
             bool deferredChoice = !IsEngineRecord(record) && step.Kind == "choice" && HasPendingChoice(game);
+            if (deferredChoice) report.DeferredSteps.Add(number);
             if (!deferredChoice)
             {
                 AlignLocalHand(game, record, s, report);
@@ -58,15 +59,15 @@ internal static class ReplayDriver
                 if (diffs.Count != 0)
                 {
                     // 上一步里答过一次记录没有答案的选择（感知宝珠那类）：换一项答再走一遍，最便宜的救法。
-                    if ((retry = TryAlternateAnswer(record, report, snapshots, s, onDecision)) != null) { report.RedoneSteps++; game = retry; continue; }
+                    if ((retry = TryAlternateAnswer(record, report, snapshots, s, onDecision)) != null) { report.RetriedSteps.Add(number); report.RedoneSteps++; game = retry; continue; }
                     // 这一步之前的状态是上一步执行出来的：上一步里有记录罩不住的随机（随机目标、随机弃牌、抽样本）。
                     // 回到上一步之前，换一条随机数流把这一步重做一遍。
-                    if ((retry = TryRetry(record, report, snapshots, s - 1, s, null, onDecision)) != null) { report.RedoneSteps++; game = retry; continue; }
+                    if ((retry = TryRetry(record, report, snapshots, s - 1, s, null, onDecision)) != null) { report.RetriedSteps.Add(number); report.RedoneSteps++; game = retry; continue; }
                     // 随机救不了：上一步之后要是有牌自己从牌库里出来了（记录里没有牌表），补种进牌库再重做。
-                    if ((retry = TryDeckOuts(game, record, report, snapshots, s, onDecision)) != null) { report.RedoneSteps++; game = retry; continue; }
+                    if ((retry = TryDeckOuts(game, record, report, snapshots, s, onDecision)) != null) { report.RetriedSteps.Add(number); report.RedoneSteps++; game = retry; continue; }
                     // 烧随机数也撞不中（池大了以后一个候选的命中率太低）：随机召唤抽中了别的候选，把新到的
                     // 随从按记录强制成记录里那张（TryForcedSummon），此后照常比。
-                    if ((retry = TryForcedSummon(record, report, snapshots, s, onDecision)) != null) { report.RedoneSteps++; game = retry; continue; }
+                    if ((retry = TryForcedSummon(record, report, snapshots, s, onDecision)) != null) { report.RetriedSteps.Add(number); report.RedoneSteps++; game = retry; continue; }
                     if (!continueOnMismatch)
                     {
                         Fail(report, s, step.Turn, diffs);
@@ -75,12 +76,13 @@ internal static class ReplayDriver
                     // 接着比：这一处记下来，照记录把引擎的可见状态整个校正过来（Resync），下一步从记录里的状态出发：
                     // 后面再对不上就是那一步自己的事。回合数追不上的这一步做不了，照做不了记。
                     string line = MismatchLine(record, s, diffs);
+                    report.ResyncedSteps.Add(number);
                     Resync(game, step.State, record, report, s > 0 ? record.Steps[s - 1] : null, s - 1);
                     bool inTurn = game.Turn == step.State.Turn;
                     if (!inTurn) line += $" — step not replayed: the engine could not get to turn {step.State.Turn}";
                     report.Mismatches.Add(line);
                     NoteFirst(report, s, step.Turn);
-                    if (!inTurn) continue;
+                    if (!inTurn) { report.SkippedSteps.Add(number); report.StepsCompared = number; continue; }
                     IgnoreLeftovers(game, step.State, record, report, number);
                 }
                 else
@@ -98,6 +100,8 @@ internal static class ReplayDriver
             // 这一下没有结算（对局在同一刻结束了），没有什么可重演的。
             if (UnresolvedLastOption(game, record, s))
             {
+                report.SkippedSteps.Add(number);
+                if (arrived) report.StepsClean--;
                 report.Notes.Add($"step {number}: the log has no action block for this option and nothing changed after it; nothing to replay");
                 break;
             }
@@ -131,6 +135,8 @@ internal static class ReplayDriver
                 (int Player, List<string> Cards)? plant = pick.HasValue ? (pick.Value.Player, new List<string> { pick.Value.Card }) : null;
                 if (baseStep >= 0 && (retry = TryRetry(record, report, snapshots, baseStep, s, plant, onDecision)) != null)
                 {
+                    report.RetriedSteps.Add(number);
+                    if (arrived) { report.StepsClean--; report.RedoneSteps++; }
                     game = retry;
                     continue;
                 }
@@ -142,6 +148,7 @@ internal static class ReplayDriver
                 // 接着比：这一步做不了（引擎没有这张卡、来源不在场上……）。记下来、跳过它。它的结果在下一段状态里：
                 // 先把引擎推进到那儿（下一份状态不是在答一个选择时，挂着的选择答掉；落下的回合结束掉），再照那段状态
                 // 校正，下一步从记录里的状态出发。
+                report.SkippedSteps.Add(number);
                 report.Mismatches.Add($"step {number} (turn {step.Turn}): cannot replay: {error}");
                 NoteFirst(report, s, step.Turn);
                 if (arrived) report.StepsClean--;
@@ -151,11 +158,13 @@ internal static class ReplayDriver
                 {
                     if (next?.Kind != "choice") Unstick(game);
                     CatchUp(game, nextState.Turn);
+                    report.ResyncedSteps.Add(number);
                     Resync(game, nextState, record, report, step, s);
                     IgnoreLeftovers(game, nextState, record, report, number);
                 }
                 continue;
             }
+            if (!report.ResyncedSteps.Contains(number)) report.FirstPassActions++;
             // 这一步走通了：替身发现的选择要是把点名的牌落在了棋盘上（选项实体被召唤吃掉的那一类），
             // 趁下一步比较之前按可见结果采用（AdoptPickOutcome）；古神激活之后棋盘若与记录下一状态
             // 同一批随从、只是次序不同（军团召唤与亡语级联的落位差，patch 37.2 后的零售行为以记录为准），
