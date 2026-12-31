@@ -1678,6 +1678,8 @@ For whoever writes the next dynamic workflow here.
 
 ## Training, samples and the evaluator
 
+- **test_train 里继承 LeagueCase 的新测试类必须带 `@unittest.skipIf(torch is None, MISSING)`；重演、军师、记录库三模块的 hslog 导入要整文件 try/except 转 `unittest.SkipTest`。** check 的 Python 阶段优先用 `private/venv-train/Scripts/python.exe`——它没 torch/hslog，缺守卫的类在宿主跑出 NameError（2027-01-01 F1 收口实测：宿主 check 22 error 伪红 = 五类缺装饰器 + 三模块缺整组跳过；容器 `/cache/venv-train-linux` 才是权威判定，同树 527 OK）。
+
 - **拒答叶按 0.5 回传曾把先验票写进样本答案与 λ 价值目标；/5 起 `Completed` 只含回传模拟。** 2026-12-31 A3 集成实测：作废与拒答不占完成配额（`Done` 按完成数、4× 尝试上限兜底），1 步截断线在 5 根子的场景是「每根子截断一次后余下按拒答子树计」（5 截断 + 11 拒答），不是全截断——写 proof 按合同（不回传、零完成、根 NaN）钉，不按次数钉。
 
 - **样本格式升版要连扩展名、glob、测试 writer 与全部读点一起改，漏一处是 magic 不匹配（响），漏 glob 是找不到文件（也响）——两声都要听。** /4→/5 升版（magic `LSAMPLE5`、`.ls5`、决定头 52→84 字节质量块）A3 实操。
