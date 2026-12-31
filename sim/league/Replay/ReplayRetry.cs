@@ -41,6 +41,7 @@ internal static class ReplayRetry
             && report.ResyncedSteps.Contains(baseStep + 1) && record.Steps[failedStep].Kind == "choice"
             && DeckPick(record, failedStep).HasValue)
             residual = CompareState(snapshot.Game.CloneExact(), record.Steps[baseStep].State, record.LocalPlayer, null, true);
+        var unchanged = WeaponResidual(snapshot.Game, record, report, baseStep, failedStep);
         for (int k = 1; k <= 128; k++)
         {
             Game clone;
@@ -74,7 +75,7 @@ internal static class ReplayRetry
             {
                 taken.Add(new Snapshot { StepIndex = i, Game = clone.CloneExact() });
                 ok = ReplayOneOnClone(ref clone, record, i, walked, acceptedTargets: i == failedStep ? report.BoundTargetSteps : null,
-                    residual: i == baseStep ? residual : null);
+                    residual: i == baseStep ? residual : null, unchanged: unchanged);
             }
             if (!ok) continue;
             snapshots.RemoveAll(snap => snap.StepIndex >= baseStep);   // 换了流，后面的快照都是旧局的了
@@ -158,6 +159,7 @@ internal static class ReplayRetry
         if (s <= 0) return null;
         var snapshot = snapshots.FirstOrDefault(snap => snap.StepIndex == s - 1);
         if (snapshot == null) return null;
+        var unchanged = WeaponResidual(snapshot.Game, record, report, s - 1, s);
         // 上一步是随机召唤（池大了以后烧随机数撞不中记录那张）：同 TryRetry 的搜索，只是判定放宽到
         // 「这一步执行完，与记录的差异全部落在「这一步新到的位置」上」——每个出的位置先要有 card 一行
         // （diff 文本里棋盘下标是 1 基），同位置其余属性行当它跟着卡走；新到 = 上一步之前的位置上没有随从。
@@ -195,6 +197,7 @@ internal static class ReplayRetry
                     record.Steps[s].State?.Player(actor)?.Board);
             }
             var diffs = CompareState(clone, record.Steps[s].State, record.LocalPlayer, null, !IsEngineRecord(record));
+            if (unchanged != null) diffs.RemoveAll(unchanged.Contains);
             var countShort = new Dictionary<int, int>();
             var recorded = new Dictionary<(int Player, int Slot), string>();
             var statSlots = new HashSet<(int Player, int Slot)>();
@@ -325,7 +328,7 @@ internal static class ReplayRetry
             }
             SettleCounts(clone, record, s, null);   // 召唤吃掉的牌库张数照记录凑上（TOY_518 的 deck −2）
             var after = new Snapshot { StepIndex = s, Game = clone.CloneExact() };
-            if (!ReplayOneAllowingMana(ref clone, record, s, walked, mana, report.BoundTargetSteps)) { declined ??= "after the forced swap the re-executed step still diverged"; continue; }
+            if (!ReplayOneAllowingMana(ref clone, record, s, walked, mana, report.BoundTargetSteps, unchanged)) { declined ??= "after the forced swap the re-executed step still diverged"; continue; }
             snapshots.RemoveAll(snap => snap.StepIndex >= s - 1);
             snapshots.Add(new Snapshot { StepIndex = s - 1, Game = snapshot.Game.CloneExact() });
             snapshots.Add(after);
@@ -452,15 +455,36 @@ internal static class ReplayRetry
         return random;
     }
 
+    // 日志只记录武器已用耐久。跨一步重试只沿用校正后仍存在、且武器与读数均未变化的原差异。
+    internal static HashSet<string> WeaponResidual(Game game, ReplayRecord record, ReplayReport report, int start, int end)
+    {
+        if (IsEngineRecord(record) || end != start + 1 || report.Ignored.Count == 0) return null;
+        var before = record.Steps[start].State;
+        var after = record.Steps[end].State;
+        HashSet<string> residual = null;
+        foreach (int p in new[] { 1, 2 })
+        {
+            string field = $"p{p}.weapon.durability";
+            if (!report.Ignored.Contains(field) || before?.Player(p)?.Weapon is not { Durability: < 0 } old
+                || after?.Player(p)?.Weapon is not { } next || old.Card != next.Card || old.Durability != next.Durability
+                || old.Attack != next.Attack || Player(game, p).Hero.Weapon?.Card.Id != old.Card) continue;
+            foreach (string diff in CompareState(game, before, record.LocalPlayer, null, true))
+                if (diff.StartsWith(field + " engine ", StringComparison.Ordinal))
+                    (residual ??= new HashSet<string>()).Add(diff);
+        }
+        return residual;
+    }
+
     // 在克隆上把一步完整走一遍（比状态、摆牌库、执行）。克隆上不写报告，行不行只看结果。
     // sample 非空时这一步的决定收进它（TryRetry 的试走：采纳与否定了才知道，先收后发）。
     private static bool ReplayOneOnClone(ref Game clone, ReplayRecord record, int s, List<ReplayDecision> sample = null, int altAnswer = 0,
-        SortedSet<int> acceptedTargets = null, List<string> residual = null)
+        SortedSet<int> acceptedTargets = null, List<string> residual = null, HashSet<string> unchanged = null)
     {
         // 正常执行延后比较挂起的选择，重试也必须使用相同的快照边界。
         var diffs = new List<string>();
         if (IsEngineRecord(record) || record.Steps[s].Kind != "choice" || !HasPendingChoice(clone))
             clone = CompareBefore(clone, record, s, null, out diffs) ?? clone;
+        if (unchanged != null) diffs.RemoveAll(unchanged.Contains);
         // 决定自带动作前快照，后续试走会继续修改当前局面。
         Action<ReplayDecision> collect = sample == null ? null : sample.Add;
         return (diffs.Count == 0 || residual != null && diffs.SequenceEqual(residual))
@@ -470,9 +494,10 @@ internal static class ReplayRetry
     // 同上，但状态差允许法力行留下（收进 mana）：强制召唤之后对手的付价对不上时，召唤格的采纳照样生效
     // （TryForcedSummon；法力是重演看不见的付价那一族，张数行本来就在容忍名单里）。只放宽日志记录：引擎
     // 自己写的记录里法力是真差异，不许收（同 TryForcedSummon 的门槛）。
-    private static bool ReplayOneAllowingMana(ref Game clone, ReplayRecord record, int s, List<ReplayDecision> sample, List<string> mana, SortedSet<int> acceptedTargets)
+    private static bool ReplayOneAllowingMana(ref Game clone, ReplayRecord record, int s, List<ReplayDecision> sample, List<string> mana, SortedSet<int> acceptedTargets, HashSet<string> unchanged)
     {
         clone = CompareBefore(clone, record, s, null, out var diffs) ?? clone;
+        if (unchanged != null) diffs.RemoveAll(unchanged.Contains);
         Action<ReplayDecision> collect = sample == null ? null : sample.Add;
         bool log = !IsEngineRecord(record);
         foreach (string diff in diffs)

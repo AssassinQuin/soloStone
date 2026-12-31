@@ -38,6 +38,7 @@ internal static class AuditRetryProof
         CheckSummonSurvivors();
         CheckTitanSummon();
         CheckOverloadBalance();
+        CheckWeaponResidual();
         CheckMagneticPosition();
         CheckDuplicatePlacement();
         CheckPotion();
@@ -125,6 +126,29 @@ internal static class AuditRetryProof
         play.Position = null;
         record.Final = Board(2, 2);
         MechanicProof.Check(ReplayMatch.MagneticPosition(record, 0) == null, "multiple changes are not a known placement");
+    }
+
+    private static void CheckWeaponResidual()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        MechanicProof.SetHand(player, "EX1_567");
+        MechanicProof.Mana(player, 5);
+        MechanicProof.Play(player, MechanicProof.InHand(player, "EX1_567"));
+        var before = ReplayCapture.CaptureState(game);
+        var after = ReplayCapture.CaptureState(game);
+        before.P1.Weapon.Durability = after.P1.Weapon.Durability = -3;
+        var record = new ReplayRecord { LocalPlayer = 1, Steps = new() { new() { State = before }, new() { State = after } } };
+        var report = new ReplayReport();
+        bool Keeps() => ReplayRetry.WeaponResidual(game, record, report, 0, 1)?.Count == 1;
+        MechanicProof.Check(!Keeps(), "a new weapon mismatch remains visible");
+        report.Ignored.Add("p1.weapon.durability");
+        MechanicProof.Check(Keeps(), "the existing identical durability mismatch survives a retry");
+        after.P1.Weapon.Durability--;
+        MechanicProof.Check(!Keeps(), "an additional weapon use is not the old mismatch");
+        after.P1.Weapon.Durability++;
+        record.Source = new SourceInfo { Session = "solostone" };
+        MechanicProof.Check(!Keeps(), "engine durability stays exact");
     }
 
     private static void CheckOverloadBalance()
