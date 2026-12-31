@@ -8,8 +8,8 @@
       [--hsmonk <目录>] [--min-games 50]
 
 座位归属（sim/league/Program.cs 的采样写文件处核实，round-5 实数据复核过）：--deck 落 Player1、
---opponent 落 Player2，先手按局奇偶轮换而牌表与座位的绑定不换；games-<种子>-seat1.ls4 记 seat1（=DECK
-侧）、games-<种子>-seat2.ls4 记 seat2（=OPP 侧）；winner 是座位号（1/2，0 平局）。种子 = SEED_BASE +
+--opponent 落 Player2，先手按局奇偶轮换而牌表与座位的绑定不换；games-<种子>-seat1.ls5 记 seat1（=DECK
+侧）、games-<种子>-seat2.ls5 记 seat2（=OPP 侧）；winner 是座位号（1/2，0 平局）。种子 = SEED_BASE +
 (任务行号-1)×1000，SEED_BASE = 42000+(N-2)*42000（loop/sample.sh 同一口径）。记账以样本自己的
 mine_arch（记录座位的原型）为准、任务表的 DECK/OPP 交叉核对，对不上的行进报告的 seat_mismatch；
 裸 ID 的任务行（本地真实卡组清单）没有原型名，归入报告的「本地清单」小节，不进对照。
@@ -107,12 +107,12 @@ def collect(samples_dir, rows, seed_base):
             group["rows"] += 1
             group["games"] += games
             for seat in (1, 2):
-                if (directory / f"games-{seed_of(seed_base, line_no)}-seat{seat}.ls4").is_file():
+                if (directory / f"games-{seed_of(seed_base, line_no)}-seat{seat}.ls5").is_file():
                     group["files"] += 1
             continue
         files["expected_rows"] += 1
         for seat, expected in ((1, deck[1:]), (2, opp[1:])):
-            path = directory / f"games-{seed_of(seed_base, line_no)}-seat{seat}.ls4"
+            path = directory / f"games-{seed_of(seed_base, line_no)}-seat{seat}.ls5"
             if not path.is_file():
                 files["missing"] += 1
                 continue

@@ -44,14 +44,14 @@ class AuditQuality(unittest.TestCase):
                 d["arows"][:] = [(0, -1), (1, -1)]
                 games.append(dict(finished=quality, winner=int(bool(quality & 1)), turns=3, stats=[0] * 8,
                                   seed=seed, first=1, decisions=[d]))
-        path = self.root / "mixed.ls4"
+        path = self.root / "mixed.ls5"
         write_samples(path, VOCAB, "quality regression", games, run={"games_unfinished": 4, "games_crashed": 2})
         return path
 
     def test_search_audit_survives_binary_and_cache(self):
         flags = readback.QUALITY_SEARCH_AUDITED | readback.QUALITY_SEARCH_FAULT | readback.QUALITY_SEARCH_OVERFLOW
         d = decision(1, 3, 1, 0, 3, 1)
-        path = self.root / "fault.ls4"
+        path = self.root / "fault.ls5"
         write_samples(path, VOCAB, "fault", [dict(finished=flags | 3, winner=1, turns=3,
                       stats=[0] * 8, seed=1, first=1, decisions=[d])])
         for samples in (S.decode(path), S.cached([path], None, self.root / "cache")):
@@ -82,15 +82,54 @@ class AuditQuality(unittest.TestCase):
             "replay_unaligned": {"records": 4, "decisions": 4},
             "search_fallback": {"records": 0, "decisions": 0},
             **{reason: {"records": 0, "decisions": 0} for reason in
-               ("search_unaudited", "search_refused", "search_fault", "search_overflow", "missing_root")},
+               ("search_unaudited", "search_refused", "search_fault", "search_overflow", "search_vocab_missing",
+                "search_padding", "search_illegal", "missing_root")},
             "legacy_unknown": {"records": 2, "decisions": 2},
         })
+        # 逐决定的拒答分账：这批夹具的质量块全 0
+        self.assertEqual((report["decisions_refused"], report["decisions_partial"]), (0, 0))
         train, held, _, report = B.sample_partition(s, hold)
         np.testing.assert_array_equal(train, np.arange(7))
         np.testing.assert_array_equal(held, np.arange(7, 14))
         self.assertIsNone(report)
         np.testing.assert_array_equal(B.unfinished_weights(s, 0.25),
                                       [1, 0.25, 0.25, 1, 1, 1, 1] * 2)
+
+    def test_the_new_game_bits_are_rejected_by_strict_admission_and_refused_decisions_carry_no_root_value(self):
+        """格式 5 的三个新局位（① 词表外、③ 填充、④ 非法值）在严格准入下各拒一局，连同原有的 ② 拒答位；
+        逐决定的拒答分账按质量块数；拒答过的决定 search_value() 是 NaN，建目标时不带根值。"""
+        audited = readback.QUALITY_KNOWN | readback.QUALITY_SEARCH_AUDITED
+        # (局位, 质量块)：① 8 次全回传、两行词表外；② 10 次尝试 2 次停在拒答叶；③ 死路 1 次；④ 作废 1 次——都守恒
+        cases = [
+            (readback.QUALITY_SEARCH_VOCAB_MISSING, (S.Q_VOCAB_MISSING, 8, 8, 0, 0, 0, 0, 2), [5, 3]),
+            (readback.QUALITY_SEARCH_REFUSED, (S.Q_REFUSED_LEAF, 10, 8, 2, 0, 0, 0, 0), [5, 3]),
+            (readback.QUALITY_SEARCH_PADDING, (S.Q_DEAD_END | S.Q_TRUNCATED, 8, 7, 0, 0, 0, 1, 0), [4, 3]),
+            (readback.QUALITY_SEARCH_ILLEGAL, (S.Q_ILLEGAL, 8, 7, 0, 1, 0, 0, 0), [4, 3]),
+        ]
+        games = []
+        for i, (bit, q, visits) in enumerate(cases):
+            d = decision(1, 3, 1, -2, 3, i + 1, visits=visits)
+            d["value"], d["q"] = 0.5, q
+            games.append(dict(finished=audited | bit | 1, winner=1, turns=3, stats=[0] * 8, seed=i + 1, first=1, decisions=[d]))
+        clean = decision(1, 3, 1, -2, 3, 9, visits=[2, 1])
+        clean["value"], clean["q"] = 0.5, (0, 3, 3, 0, 0, 0, 0, 0)
+        games.append(dict(finished=audited | 1, winner=1, turns=3, stats=[0] * 8, seed=9, first=1, decisions=[clean]))
+        path = self.root / "quality5.ls5"
+        write_samples(path, VOCAB, "quality5", games)
+        self.assertEqual(readback.readback(path).mismatches, [])
+        s = S.decode(path)
+        np.testing.assert_array_equal(s.refused(), [True, True, True, True, False])
+        np.testing.assert_array_equal(s.search_value(), [np.nan, np.nan, np.nan, np.nan, 0.5])
+        _, _, admitted, report = B.sample_partition(s, np.zeros(s.games, dtype=bool), strict=True)
+        np.testing.assert_array_equal(admitted, [False, False, False, False, True])
+        for reason in ("search_vocab_missing", "search_refused", "search_padding", "search_illegal"):
+            self.assertEqual(report["reasons"][reason], {"records": 1, "decisions": 1})
+        self.assertEqual(report["rejected"], {"records": 4, "decisions": 4})
+        self.assertEqual((report["decisions_refused"], report["decisions_partial"]), (1, 3))
+        B.targets(s)                                                   # 拒答决定的根值已是 NaN：建目标不报错
+        s.q_flags[1] = 0                                               # 带扣：有拒答叶却带着有限根值，拒收
+        with self.assertRaisesRegex(ValueError, "refused leaves carries a search root value"):
+            B.targets(s)
 
     def test_rejected_rows_do_not_change_policy_value_or_holdout(self):
         s = S.decode(self.samples())

@@ -12,9 +12,9 @@ namespace LeagueSim;
 public sealed record WorldRecord(int SimIndex, int ArchetypeIndex, int VersionIndex, IReadOnlyList<int> ResidualEntityIds,
     WorldAccount Account = null, string Slots = null);
 
-/// <summary>根子节点的只读视图（proof 重算 PUCT 选择公式读）：对传入合法清单的下标、访问数、价值累计、先验、行动方。
-/// 建子次序和根展开时的合法清单同序；根还没展开时列表为空。</summary>
-public sealed record RootChildView(int ActionIndex, int Visits, double ValueSum, float Prior, int ActorId);
+/// <summary>根子节点的只读视图（proof 重算 PUCT 选择公式读）：对传入合法清单的下标、访问数、价值累计、先验、行动方、
+/// 这条边是否拒答。建子次序和根展开时的合法清单同序；根还没展开时列表为空。</summary>
+public sealed record RootChildView(int ActionIndex, int Visits, double ValueSum, float Prior, int ActorId, bool Refused = false);
 
 /// <summary>
 /// 一次蒙特卡洛树搜索，是一个对象（value-network V2 第 3 步对象化；第 5 步抽世界；波次批评估，
@@ -29,7 +29,9 @@ public sealed record RootChildView(int ActionIndex, int Visits, double ValueSum,
 /// <para>- 虚损失：下行每走过一条边就给它记一次全损（Visits++、ValueSum−1），真值回传前撤掉。同一波里后面的
 /// 模拟由此岔开；虚损失改变同一波内模拟的选择次序，这是波次版的语义（决定性的不变量不变：同一批模拟按固定
 /// 槽位次序处理，同一个种子和模拟数走出同一棵树）。</para>
-/// <para>- 评估器报「没见过的卡」而 <see cref="NeuralPolicy.RefuseUnseenCards"/> 开着：值按 0.5 回传并计数。
+/// <para>- 不计有效票的出口（只有网络给的合法值和终局的真实结果才算一票）：评估器报「没见过的卡」而
+/// <see cref="NeuralPolicy.RefuseUnseenCards"/> 开着是拒答叶——不回传、不建子，这条边标拒答剪出后续选择，一个节点
+/// 可匹配的子全部拒答时本槽按拒答计；死路和截断同样不回传；网络给的值不在 [0,1] 是非法推理，作废并计数。
 /// 评估抛异常、装世界失败、克隆失败、引擎拒绝动作：这一个槽作废并计数（走过的虚损失照撤）。</para>
 /// <para>- 根目标（Gumbel AlphaZero，round-6；<see cref="Gumbel"/> 缺省开，SOLOSTONE_GUMBEL=0 回退纯访问数）：
 /// 根展开时按 Gumbel-top-k 从根子里选候选集（k = max(2, min(16, 子数))，噪声从种子自带的独立 splitmix64 流出），
@@ -45,16 +47,19 @@ public sealed record RootChildView(int ActionIndex, int Visits, double ValueSum,
 /// 噪声与采样各有一条从搜索种子派生的独立 splitmix64 流（常数另起两组，不碰克隆/抽世界/Gumbel 那三条——
 /// 它们钉住的抽样计数不动）；终选的签在第一次读 <see cref="ChosenIndex"/> 时抽一次并缓存（读多次同一动作）。
 /// 样本答案（改进策略量化计数/原始访问数）的写法不动：开关只换「终选选哪个动作」，不换「访问计数=样本答案」。</para>
-/// <para>- 一次模拟至多走 <see cref="MaxDescentSteps"/> 步（防停不下来的截断线），到了按平局回传。</para>
-/// <para>- <see cref="Done"/> 有尝试上限（模拟数的 4 倍）：全部模拟都作废时循环有界，调用方的
+/// <para>- 一次模拟至多走 <see cref="MaxDescentSteps"/> 步（防停不下来的截断线），到了这个槽按截断出口计，不回传。</para>
+/// <para>- <see cref="Done"/> 有尝试上限（模拟数的 4 倍）：全部模拟都作废或拒答时循环有界，调用方的
 /// `while (!Done)` 不会永转（全套 proof 空转事故的护栏，见 PITFALLS § Simulation）。</para>
+/// <para>- 守恒：<see cref="Attempts"/> == Completed + RefusedSlots + DeadEnds + Truncated + Voided；
+/// <see cref="RawVisitCounts"/> 的和 == Completed（只有回传过的模拟在树里留访问）。</para>
 /// <para>派生种子按尝试次数编号（作废的也占号）：seed × 6364136223846793005 + simIndex × 1442695040888963407，
 /// 同一个种子和模拟数走出同一棵树、选同一个动作——所有数值路径不读墙钟（墙钟只进分相计数）。</para>
 /// </summary>
 public sealed class Search
 {
-    /// <summary>一次模拟里至多走这么多步（旧 rollout 的截断线沿用）：只防停不下来，不改变正常路径。</summary>
-    public const int MaxDescentSteps = 400;
+    /// <summary>一次模拟里至多走这么多步（旧 rollout 的截断线沿用）：只防停不下来，不改变正常路径。
+    /// 进程级可写：proof 钉截断出口时临时调小再还原。</summary>
+    public static int MaxDescentSteps { get; set; } = 400;
 
     /// <summary>克隆之后（以及装世界之后）的观察钩子（默认 null；proof 用，查区域不变量）。null 时调用不分配。</summary>
     public static Action<Game> AfterClone;
@@ -83,7 +88,9 @@ public sealed class Search
     private readonly int _simulations;
     private readonly int _rootPlayerId;
     private readonly Node _root = new() { ActionIndex = -1 };
-    private int _attempts, _completed, _voided, _refusedLeaves;
+    private int _attempts, _completed, _voided, _refusedSlots, _deadEnds, _truncated, _illegalValues, _uniformPriors, _draws;
+    private bool _rootUnseen;                       // 根评估报了「没见过的卡」（决定级读数；根照旧建子，叶子照旧拒答）
+    private int _rootUnindexed;                     // 根观察里词表外的行数（最大值；抽世界路径构造器记，第 3 步路径根展开记）
     // 五段计时按 Stopwatch 的原始 tick 累计，读数时才换算成毫秒——逐次换算会把每个不足 1 毫秒的叶子编码舍成 0。
     private long _cloneTicks, _treeTicks, _evalTicks, _worldTicks, _encodeTicks;
 
@@ -152,10 +159,13 @@ public sealed class Search
             try
             {
                 Controller me = _game.Player1.PlayerId == _rootPlayerId ? _game.Player1 : _game.Player2;
-                EvaluatorResult root = _evaluator.Evaluate(new Observation[] { Observation.Build(_game, me, _legal) })[0];
+                Observation rootObservation = Observation.Build(_game, me, _legal);
+                EvaluatorResult root = _evaluator.Evaluate(new Observation[] { rootObservation })[0];
                 _rootLogits = root.Logits;
                 _rootLogitsByLegal = root.Logits;   // 抽世界路径的根评估本来就按传入合法清单出（Observation 用 _legal 建）
                 _rootBelief = root.Belief;
+                _rootUnseen = root.Unseen != 0;
+                _rootUnindexed = rootObservation.UnindexedCards;
             }
             catch (Exception)
             {
@@ -237,11 +247,40 @@ public sealed class Search
     /// <summary>从根起跨过至少四次回合边界的完成模拟数。</summary>
     public long SecondOwnTurnSamples { get; private set; }
 
-    /// <summary>克隆失败、装世界失败或评估失败作废的模拟数。</summary>
+    /// <summary>克隆失败、装世界失败、评估失败作废的模拟数，含网络给的值不在 [0,1] 的槽。</summary>
     public int Voided => _voided;
 
-    /// <summary>拒答的叶子数（评估器报了「没见过的卡」而拒答开关开着，值按 0.5 回传的那几个）。</summary>
-    public int RefusedLeaves => _refusedLeaves;
+    /// <summary>拒答的槽数（评估器报了「没见过的卡」而拒答开关开着，不回传的那几个；含可匹配的子全部拒答的子树出口）。
+    /// 沿用旧名给 MctsPolicy 聚合和汇总行读，与 <see cref="RefusedSlots"/> 同一个数。</summary>
+    public int RefusedLeaves => _refusedSlots;
+
+    /// <summary>占号过的尝试数（含作废、拒答、死路、截断）：
+    /// Attempts == Completed + RefusedSlots + DeadEnds + Truncated + Voided。</summary>
+    public int Attempts => _attempts;
+
+    /// <summary>拒答槽数（同 <see cref="RefusedLeaves"/>）。</summary>
+    public int RefusedSlots => _refusedSlots;
+
+    /// <summary>死路出口数（没有合法动作而局面没结束；不回传，节点标拒答）。</summary>
+    public int DeadEnds => _deadEnds;
+
+    /// <summary>截断出口数（走满 <see cref="MaxDescentSteps"/>；不回传，节点标拒答）。</summary>
+    public int Truncated => _truncated;
+
+    /// <summary>网络给的值不在 [0,1] 的槽数（作废，已计入 <see cref="Voided"/>）。</summary>
+    public int IllegalValues => _illegalValues;
+
+    /// <summary>先验走了均匀支的次数（没有策略头、全掩或 NaN；照建子，只计数）。</summary>
+    public int UniformPriors => _uniformPriors;
+
+    /// <summary>终局是真平局（0.5）的完成模拟数（真平局是合法票，只做报告）。</summary>
+    public int Draws => _draws;
+
+    /// <summary>根评估报了「没见过的卡」（决定级读数，换牌与叶子的拒答各走各的）。</summary>
+    public bool RootUnseen => _rootUnseen;
+
+    /// <summary>根观察里 id 非空但词表外的行数（状态行加动作行；0 = 词表全覆盖）。</summary>
+    public int RootUnindexed => _rootUnindexed;
 
     /// <summary>克隆本身的分相耗时（毫秒，墙钟累计；这一波里抽世界、装世界的毫秒记在 world 段——五段互不重叠）。</summary>
     public long CloneMs => _cloneTicks * 1000L / Stopwatch.Frequency;
@@ -339,7 +378,7 @@ public sealed class Search
     public IReadOnlyList<string> AuditLines => _auditLines;
 
     /// <summary>根子节点对传入合法清单的访问数（与 legal 同序；树外动作 0）。Gumbel 开时这是<b>改进策略的量化计数</b>
-    /// （×256 取整、和 ≥ 合法数、每动作 ≥ 1——样本答案的形状，「和 = 根访问数」不再成立）；原始访问数在
+    /// （×256 取整、没有拒答时每个合法动作 ≥ 1——样本答案的形状；没有真值的拒答候选留 0，「和 = 根访问数」不成立）；原始访问数在
     /// <see cref="RawVisitCounts"/>。量化没有缓存的树状态：每次读都按当前树现算（决定读一次，成本低）。</summary>
     public int[] VisitCounts
     {
@@ -418,6 +457,7 @@ public sealed class Search
             foreach (Node child in _root.Children)
             {
                 if (child.ActionIndex < 0 || child.ActionIndex >= _legal.Count) continue;
+                if (child.Refused && child.Visits == 0) continue;   // 没有真值的拒答边不进终选（拒答前完成的访问照算）
                 if (child.Visits > bestVisits || (child.Visits == bestVisits && child.Prior > bestPrior))
                 {
                     bestVisits = child.Visits;
@@ -437,7 +477,7 @@ public sealed class Search
         {
             var views = new List<RootChildView>(_root.Children.Count);
             foreach (Node child in _root.Children)
-                views.Add(new RootChildView(child.ActionIndex, child.Visits, child.ValueSum, child.Prior, child.ActorId));
+                views.Add(new RootChildView(child.ActionIndex, child.Visits, child.ValueSum, child.Prior, child.ActorId, child.Refused));
             return views;
         }
     }
@@ -499,8 +539,9 @@ public sealed class Search
         public List<PlayerTask> Moves;               // 叶子上的合法清单（叶子评估/建子用）
         public readonly List<Node> VirtualLosses = new();
         public bool Voided;
-        public int EndKind;                          // 0 叶子建子 1 叶子不建子 2 终局 3 死路 4 截断
-        public double EndValue;                      // 终局/死路/截断的回传值
+        public int EndKind;                          // 0 叶子建子 1 叶子不建子 2 终局 3 死路 4 截断 5 拒答子树
+        public double EndValue;                      // 终局的回传值
+        public bool AllRefused;                      // 选择时这个节点可匹配的子全部拒答（Descend 据此走 EndKind 5）
     }
 
     /// <summary>推进一波（内部：size 收敛到剩余模拟数；至少 1）。</summary>
@@ -672,6 +713,8 @@ public sealed class Search
             }
             catch (Exception ex)
             {
+                // 收尾抛了：这个槽作废（之前没作废过才计数——FinishSlot 自己作废的槽再抛不重复计）。
+                if (!slot.Voided) _voided++;
                 slot.Voided = true;
                 _internalFaults++;
                 RemoveVirtualLoss(slot);
@@ -693,7 +736,9 @@ public sealed class Search
         _pathMapHitsThisSearch += slots.Sum(s => s.PathMapHits);
     }
 
-    /// <summary>收尾一个槽：撤虚损失、按终局/叶子回传真值；叶子建子按这个世界的动作建（身份键带槽的映射）。</summary>
+    /// <summary>收尾一个槽：撤虚损失、按出口种类回传真值；叶子建子按这个世界的动作建（身份键带槽的映射）。
+    /// 只有终局的真实结果和网络的合法值回传成一票：拒答叶、死路、截断不回传（节点标拒答，各计各的出口数），
+    /// 值不在 [0,1] 作废。</summary>
     private void FinishSlot(WaveSlot slot, EvaluatorResult[] results)
     {
         if (slot.Voided)
@@ -702,14 +747,29 @@ public sealed class Search
             _voided++;
             return;
         }
+        if (slot.EndKind == 5)
+        {
+            RemoveVirtualLoss(slot);   // 拒答子树：按拒答计，不回传
+            _refusedSlots++;
+            return;
+        }
             float value;
             switch (slot.EndKind)
             {
-                case 2: // 终局
-                case 3: // 死路
-                case 4: // 截断
+                case 2: // 终局：真实结果（真平局的 0.5 是合法票）
                     value = (float)slot.EndValue;
+                    if (value == 0.5f) _draws++;
                     break;
+                case 3: // 死路：引擎没有可走的动作，不是网络的判断——不回传
+                    RemoveVirtualLoss(slot);
+                    slot.Node.Refused = true;
+                    _deadEnds++;
+                    return;
+                case 4: // 截断：走满了步数线——不回传
+                    RemoveVirtualLoss(slot);
+                    slot.Node.Refused = true;
+                    _truncated++;
+                    return;
                 default: // 叶子（建子/不建子）
                 {
                     int at = slot.EvaluationIndex;
@@ -721,10 +781,22 @@ public sealed class Search
                     }
                     EvaluatorResult result = results[at];
                     value = result.Value;
+                    if (!(value >= 0f && value <= 1f))
+                    {
+                        // 网络给的值不在 [0,1]（NaN 两边比较都不过）：不是推理，这个槽作废，这条边剪掉。
+                        RemoveVirtualLoss(slot);
+                        slot.Node.Refused = true;
+                        _illegalValues++;
+                        _voided++;
+                        return;
+                    }
                     if (result.Unseen != 0 && NeuralPolicy.RefuseUnseenCards)
                     {
-                        value = 0.5f;   // 拒答叶子：按 0.5 回传并计数
-                        _refusedLeaves++;
+                        // 拒答叶：不回传、不建子；这条边标拒答剪出后续选择（否则「先访问后利用」会反复挑它）。
+                        RemoveVirtualLoss(slot);
+                        slot.Node.Refused = true;
+                        _refusedSlots++;
+                        return;
                     }
                     if (slot.Moves[0].Controller.PlayerId != _rootPlayerId)
                         value = 1f - value;   // 行动方不是根方：零和取反
@@ -733,10 +805,11 @@ public sealed class Search
                         // 同一波的多个槽可以前后停在同一个未展开叶上（展开都在波末收尾才发生）：
                         // 未展开才建子；keyed 抽世界已展开的按 Key 取并集（不同世界动作不同，同键跳过），
                         // 非 keyed 已展开直接跳过——否则子集整份重复、真值按重复份数回传。
+                        // 先验算一次两个分支共用：均匀支按次计数，同一次评估不能记两回。
+                        float[] priors = Priors(result.Logits, slot.Moves.Count);
                         if (!slot.Node.Expanded)
                         {
                             if (slot.Node.Children.Count != 0) _duplicateExpansions++;
-                            float[] priors = Priors(result.Logits, slot.Moves.Count);
                             bool keyed = SampleWorlds;
                             for (int i = 0; i < slot.Moves.Count; i++)
                             {
@@ -756,7 +829,6 @@ public sealed class Search
                             var seen = new HashSet<string>(StringComparer.Ordinal);
                             foreach (Node c in slot.Node.Children)
                                 if (c.Key != null) seen.Add(c.Key);
-                            float[] priors = Priors(result.Logits, slot.Moves.Count);
                             for (int i = 0; i < slot.Moves.Count; i++)
                             {
                                 string key = string.Join(":", KeyParts(slot, slot.Moves[i]));
@@ -798,6 +870,11 @@ public sealed class Search
         int steps = 0;
         while (true)
         {
+            if (slot.Node.Refused)
+            {
+                slot.EndKind = 5;   // 拒答子树（上一次尝试把这个节点剪掉了）：这个槽按拒答计，不回传
+                return;
+            }
             Game state = slot.State;
             if (state.State == State.COMPLETE)
             {
@@ -838,6 +915,15 @@ public sealed class Search
                 child = SelectForSlot(slot, slot.Node, moves, out toPlay);
             if (child == null)
             {
+                if (slot.AllRefused)
+                {
+                    // 可匹配的子全部拒答：这个槽按拒答子树计；这个节点的子全都拒答时它自己也剪掉，拒答向上传播。
+                    slot.EndKind = 5;
+                    bool every = slot.Node.Children.Count > 0;
+                    foreach (Node c in slot.Node.Children) if (!c.Refused) { every = false; break; }
+                    if (every) slot.Node.Refused = true;
+                    return;
+                }
                 // 这一个世界对不上任何子：当叶子问网络（不建新子）。
                 slot.Moves = moves;
                 slot.EndKind = 1;
@@ -905,15 +991,19 @@ public sealed class Search
         }
         long evalStart = Stopwatch.GetTimestamp();
         EvaluatorResult result;
+        Observation rootObservation = null;
         try
         {
-            result = _evaluator.Evaluate(new Observation[] { Observation.Build(slot.State, slot.CopyPlayer, matched) })[0];
+            rootObservation = Observation.Build(slot.State, slot.CopyPlayer, matched);
+            result = _evaluator.Evaluate(new Observation[] { rootObservation })[0];
         }
         catch (Exception)
         {
             return false;
         }
         _evalTicks += Stopwatch.GetTimestamp() - evalStart;
+        _rootUnseen |= result.Unseen != 0;
+        _rootUnindexed = Math.Max(_rootUnindexed, rootObservation.UnindexedCards);
         float[] priors = Priors(result.Logits, matched.Count);
         // 根噪声（SOLOSTONE_ROOT_NOISE=1）：p = (1−ε)·prior + ε·Dir(α) 掺进先验；ε=0（或 α≤0）时 MixRootNoise
         // 返回 null，这里走原路径——逐位等于关。
@@ -1005,7 +1095,7 @@ public sealed class Search
     /// 旧写法里整波被占的候选全按 −1 平票，又落回清单顺序。同分的候选先验高的优先（再同取清单靠前的）。
     /// 波内岔开的语义不变：真值均值的子按均值竞争，探索项随波内访问衰减把后面的模拟推向别的线。
     /// Q = 真值均值（子行动方不是根方取 1 − Q），U = Exploration × Prior × √ln(父访问) / (1 + 子访问)。
-    /// 一个都对不上返回 null。</summary>
+    /// 拒答的子跳过（可匹配的子全部拒答时 slot.AllRefused，Descend 按 EndKind 5 收尾）。一个都对不上返回 null。</summary>
     private Node SelectForSlot(WaveSlot slot, Node node, List<PlayerTask> moves, out PlayerTask toPlay)
     {
         // 根自己的 Visits 到波末回传才涨（根没有入边收虚损失），波内恒 0 会把探索项压成 0、全按先验决胜；
@@ -1021,9 +1111,12 @@ public sealed class Search
         PlayerTask bestTask = null, untriedTask = null;
         double bestScore = double.NegativeInfinity;
         float bestPrior = -1f, untriedPrior = -1f;
+        int matchable = 0, refused = 0;
 
         void Consider(Node child, PlayerTask match)
         {
+            matchable++;
+            if (child.Refused) { refused++; return; }   // 拒答边剪出后续选择：它的 Visits 停在 0，不跳过会被「先访问后利用」反复挑中
             // ① 先访问后利用：一次都没访问过的子按先验挑（平票取清单靠前的——建子次序即清单序）。
             if (child.Visits == 0)
             {
@@ -1070,6 +1163,7 @@ public sealed class Search
                     Consider(child, match);   // 这一个世界里对不上的动作这一次不选
             }
         }
+        slot.AllRefused = matchable > 0 && matchable == refused;   // 可匹配的子全部拒答：Descend 按 EndKind 5 收尾
         if (untried != null) { best = untried; bestTask = untriedTask; }
         toPlay = bestTask;
         return best;
@@ -1116,8 +1210,9 @@ public sealed class Search
 
     /// <summary>根上的 Gumbel 选择（非根仍走 SelectForSlot 的 PUCT）：按 halving 序列取这一步的 considered_visit，
     /// 在「访问数恰等」的可匹配候选里取 max(logit+g+c_visit·completedQ)（mctx score_considered 的口径，压
-    /// low_logit）；这个世界对不上的候选跳过。没有恰等的可匹配者时按同公式在可匹配者里降级取——mctx 在全无效
-    /// 时落第一个子，这里取排序最高者，保住「每个完成的模拟恰好访问一个根子」。一个都对不上返回 null
+    /// low_logit）；这个世界对不上的候选和拒答的候选跳过。没有恰等的可匹配者时在可匹配者里降级取访问最少的
+    /// （同访问数取分高的）——按分取会让同一个候选被反复挑中、其余的直到尝试上限都拿不到访问；保住「每个完成的
+    /// 模拟恰好访问一个根子」。可匹配者全部拒答时 slot.AllRefused（Descend 按 EndKind 5 收尾）；一个都对不上返回 null
     /// （当叶子问网络，同 SelectForSlot 的合同）。这一步已发出的候选访问数当序列下标（含在飞虚损失占住的，
     /// 波内串行处理，同一个种子和模拟数走出同一棵树）。</summary>
     private Node SelectRootForSlot(WaveSlot slot, List<PlayerTask> moves, out PlayerTask toPlay)
@@ -1144,6 +1239,7 @@ public sealed class Search
         Node eligible = null, nextBest = null;
         PlayerTask eligibleTask = null, nextBestTask = null;
         double eligibleScore = double.NegativeInfinity, nextBestScore = double.NegativeInfinity;
+        int nextBestVisits = 0, matchable = 0;
         for (int i = 0; i < k; i++)
         {
             Node child = _candidates[i];
@@ -1151,15 +1247,21 @@ public sealed class Search
                 ? byKey.TryGetValue(child.Key, out PlayerTask found) ? found : null
                 : MatchTask(moves, child.Task);
             if (match == null) continue;   // 这个世界打不出这个候选：跳过
+            matchable++;
+            if (child.Refused) continue;   // 拒答边剪出后续选择
             double score = Math.Max(GumbelLowLogit, _candidateLogits[i] + _candidateGumbel[i] + CVisit * CompletedQ(child, parentMean));
             if (child.Visits == consideredVisit && score > eligibleScore)
             {
                 eligibleScore = score; eligible = child; eligibleTask = match;
             }
-            if (score > nextBestScore) { nextBestScore = score; nextBest = child; nextBestTask = match; }
+            if (nextBest == null || child.Visits < nextBestVisits || (child.Visits == nextBestVisits && score > nextBestScore))
+            {
+                nextBestScore = score; nextBestVisits = child.Visits; nextBest = child; nextBestTask = match;
+            }
         }
+        slot.AllRefused = matchable > 0 && nextBest == null;
         if (eligible != null) { toPlay = eligibleTask; return eligible; }
-        if (nextBest != null) { toPlay = nextBestTask; return nextBest; }   // halving 降级：没有恰等的可匹配者
+        if (nextBest != null) { toPlay = nextBestTask; return nextBest; }   // halving 降级：没有恰等的可匹配者，访问最少的先
         return null;
     }
 
@@ -1175,6 +1277,7 @@ public sealed class Search
         {
             Node child = _candidates[i];
             if (child.ActionIndex < 0 || child.ActionIndex >= _legal.Count) continue;
+            if (child.Refused && child.Visits == 0) continue;   // 没有真值的拒答候选不进终选（拒答前完成的访问照算）
             double score = Math.Max(GumbelLowLogit, _candidateLogits[i] + _candidateGumbel[i] + CVisit * CompletedQ(child, parentMean));
             if (score > bestScore) { bestScore = score; best = child.ActionIndex; }
         }
@@ -1243,77 +1346,93 @@ public sealed class Search
     /// <see cref="ImprovedPolicy"/> 的共同计算）：候选上先算 σ(logit+g+c_visit·completedQ)，再与访问分布按
     /// ratio = n/(n+exp(logits_mean)) 加权（论文口径的混合比；logits_mean 是候选 logit 的 log-mean-exp，
     /// n = 候选访问数和；n 为 0 或没有 logit 时纯 σ）。量化 ×256：floor 加最大余数法（和恰 256，余数按小数
-    /// 部分降序、平票取候选序），最后把 0 质量的合法动作抬到 1（「无一合法动作为 0 质量」，和 ≥ 合法数）。
-    /// counts 和 policy 按传入合法清单对齐；没有候选时不写（调用方初始化的数组本来就是 0——退回的决定照实写）。</summary>
+    /// 部分降序、平票取候选序），最后把 0 质量的合法动作抬到 1（「无一合法动作为 0 质量」）；没有真值的拒答候选例外——
+    /// 拒答且一次访问都没完成的候选不进混合、访问数和 logit 均值，量化计数留 0（没有真值的边分不到质量，也不抬底）；
+    /// 拒答前已经有完成访问的候选照算（它的 completedQ 是真值）。候选集本身不改（根展开时建的，先于任何拒答），
+    /// 只在打分处掩。counts 和 policy 按传入合法清单对齐；没有这样的候选时不写（调用方初始化的数组本来就是 0——
+    /// 退回的决定照实写）。</summary>
     private void ComputeImproved(int[] counts, float[] policy)
     {
         int k = _candidates?.Count ?? 0;
         if (k == 0) return;
+        var live = new List<int>(k);
+        for (int i = 0; i < k; i++) if (!_candidates[i].Refused || _candidates[i].Visits > 0) live.Add(i);
+        int m = live.Count;
+        if (m == 0) return;
         double parentMean = RootParentMean();
-        var scores = new double[k];
+        var scores = new double[m];
         double maxScore = double.NegativeInfinity;
-        for (int i = 0; i < k; i++)
+        for (int j = 0; j < m; j++)
         {
-            scores[i] = _candidateLogits[i] + _candidateGumbel[i] + CVisit * CompletedQ(_candidates[i], parentMean);
-            if (scores[i] > maxScore) maxScore = scores[i];
+            int i = live[j];
+            scores[j] = _candidateLogits[i] + _candidateGumbel[i] + CVisit * CompletedQ(_candidates[i], parentMean);
+            if (scores[j] > maxScore) maxScore = scores[j];
         }
-        var weights = new double[k];
+        var weights = new double[m];
         double weightSum = 0;
-        for (int i = 0; i < k; i++)
+        for (int j = 0; j < m; j++)
         {
-            weights[i] = double.IsNegativeInfinity(maxScore) ? 1.0 : Math.Exp(scores[i] - maxScore);
-            weightSum += weights[i];
+            weights[j] = double.IsNegativeInfinity(maxScore) ? 1.0 : Math.Exp(scores[j] - maxScore);
+            weightSum += weights[j];
         }
         // 混合比：n 越大越信 σ（搜索的答案），logits_mean 越大越信访问数（先验本就强时少改）。论文（Danihelka 2022）
         // 的改进策略就是「σ 分量随预算增长、访问分量退场」这个结构；mctx 的 action_weights 只用 softmax(logit+completedQ)
         // 不掺 g 和访问数，这里的常数按计划定的论文形钉，round-6 若要逐字对齐伪代码再校。
         double n = 0, maxLogit = double.NegativeInfinity, logitSum = 0;
-        for (int i = 0; i < k; i++)
+        for (int j = 0; j < m; j++)
         {
-            n += _candidates[i].Visits;
-            double logit = _candidateLogits[i];
+            n += _candidates[live[j]].Visits;
+            double logit = _candidateLogits[live[j]];
             if (logit > maxLogit) maxLogit = logit;
         }
         if (double.IsNegativeInfinity(maxLogit)) maxLogit = 0;   // 没有 logit（V 模型）：exp 项全按 1 算
-        for (int i = 0; i < k; i++)
-            if (!double.IsNegativeInfinity(_candidateLogits[i]))
-                logitSum += Math.Exp(_candidateLogits[i] - maxLogit);
+        for (int j = 0; j < m; j++)
+            if (!double.IsNegativeInfinity(_candidateLogits[live[j]]))
+                logitSum += Math.Exp(_candidateLogits[live[j]] - maxLogit);
         double ratio = 1.0;
         if (n > 0 && logitSum > 0)
         {
-            double logitsMean = maxLogit + Math.Log(logitSum / k);
+            double logitsMean = maxLogit + Math.Log(logitSum / m);
             ratio = n / (n + Math.Exp(logitsMean));
         }
-        var mixed = new double[k];
-        for (int i = 0; i < k; i++)
-            mixed[i] = ratio * (weights[i] / weightSum) + (1 - ratio) * (n > 0 ? _candidates[i].Visits / n : 0.0);
-        // 量化 ×256：floor + 最大余数法（Σ floor ≤ 256 ≤ Σ floor + k，余数分得完）。
-        var order = new int[k];
-        var baseCounts = new int[k];
+        var mixed = new double[m];
+        for (int j = 0; j < m; j++)
+            mixed[j] = ratio * (weights[j] / weightSum) + (1 - ratio) * (n > 0 ? _candidates[live[j]].Visits / n : 0.0);
+        // 量化 ×256：floor + 最大余数法（Σ floor ≤ 256 ≤ Σ floor + m，余数分得完）。
+        var order = new int[m];
+        var baseCounts = new int[m];
         int assigned = 0;
-        for (int i = 0; i < k; i++)
+        for (int j = 0; j < m; j++)
         {
-            order[i] = i;
-            baseCounts[i] = Math.Max(0, (int)Math.Floor(mixed[i] * 256.0));
-            assigned += baseCounts[i];
+            order[j] = j;
+            baseCounts[j] = Math.Max(0, (int)Math.Floor(mixed[j] * 256.0));
+            assigned += baseCounts[j];
         }
         Array.Sort(order, (a, b) =>
         {
             int byFraction = (mixed[b] * 256.0 - baseCounts[b]).CompareTo(mixed[a] * 256.0 - baseCounts[a]);
             return byFraction != 0 ? byFraction : a.CompareTo(b);
         });
-        for (int r = 0; r < 256 - assigned && r < k; r++) baseCounts[order[r]]++;
-        for (int i = 0; i < k; i++)
+        for (int r = 0; r < 256 - assigned && r < m; r++) baseCounts[order[r]]++;
+        for (int j = 0; j < m; j++)
         {
-            int legalIndex = _candidates[i].ActionIndex;
+            int legalIndex = _candidates[live[j]].ActionIndex;
             if (legalIndex >= 0 && legalIndex < counts.Length)
             {
-                counts[legalIndex] = Math.Max(1, baseCounts[i]);
-                policy[legalIndex] = (float)mixed[i];
+                counts[legalIndex] = Math.Max(1, baseCounts[j]);
+                policy[legalIndex] = (float)mixed[j];
             }
         }
         for (int j = 0; j < counts.Length; j++)
-            if (counts[j] == 0) counts[j] = 1;   // 非候选（和 0 质量的候选）抬到 1：训练侧归一前没有 0 质量
+            if (counts[j] == 0 && !(m < k && CandidateRefusedAt(j))) counts[j] = 1;   // 非候选（和 0 质量的候选）抬到 1：训练侧归一前没有 0 质量；没有真值的拒答候选留 0
+    }
+
+    /// <summary>这个合法下标上是不是一个没有真值的拒答候选（只在候选集里有这样的候选时才查——没有时抬底路径和原来一样）。</summary>
+    private bool CandidateRefusedAt(int legalIndex)
+    {
+        foreach (Node child in _candidates)
+            if (child.Refused && child.Visits == 0 && child.ActionIndex == legalIndex) return true;
+        return false;
     }
 
     /// <summary>一条 Gumbel(0,1) 噪声：g = −ln(−ln u)，u 从 splitmix64 流出（压到开区间，0 的概率 2⁻⁵³ 也不落 −∞）。</summary>
@@ -1638,17 +1757,14 @@ public sealed class Search
     }
 
     /// <summary>动作分数的 softmax（只对前 count 个；logits 已带 −1e9 掩码，溢出下溢为 0）。
-    /// 没有分数（null：模型没有策略头，V 模型只有价值头——先验均匀，截断值仍是价值头）或全被掩掉时均匀。
+    /// 没有分数（null：模型没有策略头，V 模型只有价值头——先验均匀，截断值仍是价值头）或全被掩掉时均匀，
+    /// 均匀支计一次 <see cref="UniformPriors"/>（引擎替网络填的先验；无策略头模型的合法路径，V 模型 proof 钉着）。
     /// 分数短于 count（动作被 512 的上限截断）时尾部的先验是 0。</summary>
-    private static float[] Priors(float[] logits, int count)
+    private float[] Priors(float[] logits, int count)
     {
         var priors = new float[count];
         int n = Math.Min(count, logits?.Length ?? 0);
-        if (n == 0)
-        {
-            for (int i = 0; i < count; i++) priors[i] = 1f / count;
-            return priors;
-        }
+        if (n == 0) return Uniform(priors);
         double max = double.NegativeInfinity;
         for (int i = 0; i < n; i++)
             if (logits[i] > max) max = logits[i];
@@ -1659,13 +1775,17 @@ public sealed class Search
             weights[i] = Math.Exp(logits[i] - max);
             total += weights[i];
         }
-        if (!(total > 0) || double.IsNaN(total))
-        {
-            for (int i = 0; i < count; i++) priors[i] = 1f / count;
-            return priors;
-        }
+        if (!(total > 0) || double.IsNaN(total)) return Uniform(priors);
         for (int i = 0; i < n; i++)
             priors[i] = (float)(weights[i] / total);
+        return priors;
+    }
+
+    /// <summary>均匀先验，每次计一次 <see cref="UniformPriors"/>。</summary>
+    private float[] Uniform(float[] priors)
+    {
+        for (int i = 0; i < priors.Length; i++) priors[i] = 1f / priors.Length;
+        _uniformPriors++;
         return priors;
     }
 
@@ -1744,5 +1864,8 @@ public sealed class Search
         /// <summary>KeyParts 用冒号拼好的身份键（建子时算一次；SelectForSlot 不再每次下行重拼）。</summary>
         public string Key;
         public int[] CreatedIds;
+        /// <summary>这条边拒答（到达它的叶子报没见过的卡、死路、截断、值非法，或它的子全部拒答）：后续选择跳过它，
+        /// 终选和改进策略不进；没有真值的边不能当一票。</summary>
+        public bool Refused;
     }
 }

@@ -183,6 +183,9 @@ def fit(args) -> int:
     sample_w, weights_note = None, None
     coverage = {"train": reporting.coverage(s, t, train_idx), "holdout": reporting.coverage(s, t, hold_idx)}
     print("coverage: " + json.dumps(coverage), flush=True)
+    # 搜索出口的分账（格式 5 的质量块）：拒答/填充/退回碰过多少搜索决定，一眼看出这批样本的搜索有没有在正常出票。
+    refusal = {"train": reporting.refusal_report(s, train_idx), "holdout": reporting.refusal_report(s, hold_idx)}
+    print("search quality: " + json.dumps(reporting.json_metrics(refusal)), flush=True)
     weighted_idx = train_idx if admission is not None else None
     weighted_count = s.decisions if weighted_idx is None else len(weighted_idx)
     if args.unimplemented_weight != 1.0:
@@ -384,6 +387,7 @@ def fit(args) -> int:
                   "value_bins": int(model.value_bins), "value_gamma": (value_init or {}).get("gamma"),
                   "value init": value_init}
     fit_record["coverage"] = coverage
+    fit_record["search quality"] = refusal
     fit_record["admission"] = admission
     fit_record["corpus_sha256"] = corpus.digest
     data = {"files": len(paths), "corpus": str(args.corpus), "records": s.games, "decisions": s.decisions,

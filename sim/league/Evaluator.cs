@@ -20,7 +20,8 @@ public interface IEvaluator : IDisposable
 /// 截断，所以就是 ActionCount 个）；Value 是编码时行动方的胜率 0..1；WinNow/LoseSoon 是两个随状态走的辅助头，
 /// 头缺席时跟着 Value 走（V 模型的截断值就是价值头，见 <see cref="OnnxEvaluator"/>）；Keep 是换牌时手牌每一行的
 /// 「留」（10 个）；Belief 是对方候选卡组上的分布（8 个，不是候选的行是 0）；Route 是路线头的 RouteClasses 个数
-/// （宽度从元数据 route_classes 读，今天 4）；Unseen 是输入里训练时没见过的卡有几张。
+/// （宽度从元数据 route_classes 读，今天 4）；Unseen 是输入里训练时没见过的卡有几张——根评估记决定级读数，
+/// 叶评估不为 0 时搜索拒答这片叶子（不回传、不建子，边标拒答剪出后续选择，见 Search.FinishSlot）。
 /// </summary>
 public sealed class EvaluatorResult
 {
@@ -201,7 +202,7 @@ public sealed class OnnxEvaluator : IEvaluator
             path = ResolveFp16(path);   // 在缓存查找之前解析：命中旁挂会话与回退说明都只走一遍
             if (Sessions.TryGetValue(path, out InferenceSession session)) return session;
             var options = new SessionOptions { GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL, IntraOpNumThreads = 1, InterOpNumThreads = 1 };
-            // SOLOSTONE_ORT_DEVICE=cuda：先挂 CUDA 提供者再落回 CPU（负责人 2026-12-18 的 GPU 路线；批 32 起划算）。
+            // SOLOSTONE_ORT_DEVICE=cuda：先挂 CUDA 提供者再落回 CPU（负责人的 GPU 路线；批 32 起划算）。
             // 环境里没有 CUDA 运行库时 AppendExecutionProvider_CUDA 抛异常——退回 CPU 并打一行，不炸训练。
             if (string.Equals(Environment.GetEnvironmentVariable("SOLOSTONE_ORT_DEVICE"), "cuda", StringComparison.OrdinalIgnoreCase))
             {

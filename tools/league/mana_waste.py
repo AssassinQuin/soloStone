@@ -1,9 +1,9 @@
-"""空费统计：读 .ls4 样本文件（solostone-samples/4），逐文件逐局算两座空费，落一份 solostone-mana-waste/1 的
+"""空费统计：读 .ls5 样本文件（solostone-samples/5），逐文件逐局算两座空费，落一份 solostone-mana-waste/1 的
 manifest——训练侧 fit 的 --waste-manifest 按它给 flagged 局降权。
 口径（与 tools/league/trace_metrics.py 的空费同源）：某座某局每次 END_TURN 决策时剩余法力>0 的数值求和；
 任一座空费>threshold 的局 flagged，fit 时整局权重乘 --waste-factor（缺省 0.25）。
 
-用法：python -I -B tools/league/mana_waste.py <ls4...> --out manifest.json --threshold 30 [--factor 0.25]
+用法：python -I -B tools/league/mana_waste.py <ls5...> --out manifest.json --threshold 30 [--factor 0.25]
 """
 from __future__ import annotations
 
@@ -95,8 +95,8 @@ def build_manifest(paths, threshold: int, factor: float) -> dict:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="per-game wasted-mana manifest from .ls4 sample files")
-    parser.add_argument("ls4", nargs="+", help="sample files (solostone-samples/4), read-only")
+    parser = argparse.ArgumentParser(description="per-game wasted-mana manifest from .ls5 sample files")
+    parser.add_argument("ls5", nargs="+", help="sample files (solostone-samples/5), read-only")
     parser.add_argument("--out", required=True, help="the manifest JSON to write")
     parser.add_argument("--threshold", type=int, default=30, help="flag a game when either seat's waste is above this (default 30)")
     parser.add_argument("--factor", type=float, default=0.25, help="the factor stamped on flagged games' records (default 0.25)")
@@ -105,7 +105,7 @@ def main(argv=None) -> int:
         parser.error(f"--threshold {args.threshold:d} is negative")
     if not 0.0 <= args.factor <= 1.0:
         parser.error(f"--factor {args.factor:g} is outside 0..1")
-    paths = [Path(p) for p in args.ls4]
+    paths = [Path(p) for p in args.ls5]
     missing = [str(p) for p in paths if not p.is_file()]
     if missing:
         raise FileNotFoundError(f"no such sample file(s): {', '.join(missing)}")

@@ -60,7 +60,9 @@ def health(log, search):
     stats = dict(zip(["decisions", "fallbacks", "void", "faults"] if search else ["decisions", "fallbacks"],
                      map(int, match.groups())))
     if search:
-        for key, field in (("refused_leaves", "refused leaves"), ("overflow", "overflow decisions")):
+        # 搜索的出口分账（格式 5 起汇总行带 attempts）：尝试数、死路、截断、非法值各按名字取；旧日志没有这些字段就不带。
+        for key, field in (("refused_leaves", "refused leaves"), ("overflow", "overflow decisions"), ("attempts", "attempts"),
+                           ("dead_ends", "dead ends"), ("truncated", "truncated"), ("illegal_values", "illegal values")):
             found = re.search(rf"{field} (\d+)", rows[0])
             if found:
                 stats[key] = int(found[1])

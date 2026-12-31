@@ -1,14 +1,17 @@
-"""读样本文件（格式 solostone-samples/4，写它的是 sim/league/Samples.cs），整理成数组；路线标签也在这里算。
+"""读样本文件（格式 solostone-samples/5，写它的是 sim/league/Samples.cs），整理成数组；路线标签也在这里算。
 
-文件是小端的。开头：8 个字节 "LSAMPLE4"，每行几个数（int），卡表词表（int 张数，每张一个 .NET BinaryWriter 的串：
+文件是小端的。开头：8 个字节 "LSAMPLE5"，每行几个数（int），卡表词表（int 张数，每张一个 .NET BinaryWriter 的串：
 7 位编码的长度加 UTF-8），原型词表（int 个数；每个是名字串、职业串、占比万分比 int、卡组画像 52 个 short），
 这一个文件的说明（串）。
 然后一局接一局：序号、状态（最低位表示完成，高位是逐局质量标志）、赢家、回合数、记下的决定数、我的原型序号、对方的原型序号、我的牌表的画像
 （52 个 short）、8 个每局统计——以上和格式 3 一样；然后是新加的：种子（int）、先手（int，1 或 2）、我的牌表号（串）、
 对方的牌表号（串）、终局痕迹（int 对数，每对是卡牌序号 int 加张数 int，按卡牌序号升序，没有是 0 对）、决定数，
-再是一个决定接一个决定：52 个字节的头（一局里第几个决定、谁的、第几回合、种类（0 换牌，1 普通）、
-答案、阶段、策略当时报的胜率（单精度）、手牌、我的随从、对方的随从、计数、动作各几行；末尾加一个 int：这个决定
-往后模拟了几局，没标是 0），然后是这个决定的状态行块：行数 int，行是 44 个字节（卡牌序号 int、第二张卡 int、
+再是一个决定接一个决定：84 个字节的头（格式 4 的 52 字节：一局里第几个决定、谁的、第几回合、种类（0 换牌，1 普通）、
+答案、阶段、策略当时报的胜率（单精度）、手牌、我的随从、对方的随从、计数、动作各几行、这个决定往后模拟了几局（没标是 0）；
+再加格式 5 的质量块 8 个 int：q_flags 旗标（DecisionQualityFlags 的位序，见 Q_FLAGS）、q_attempts 尝试数、q_completed 回传数、
+q_refused 拒答槽数、q_voided 作废槽数、q_fault 内部故障槽数、q_dead 死路加截断的槽数、q_unindexed 根观察里词表外的行数——
+守恒 q_attempts == q_completed + q_refused + q_dead + q_voided；换牌、老师座位、重演转换全 0），
+然后是这个决定的状态行块：行数 int，行是 44 个字节（卡牌序号 int、第二张卡 int、
 原型序号 int、16 个 short），一行的四段在这个决定里按列排——先全部行的卡、全部行的第二卡、全部行的原型、全部的数；
 再是动作块：动作数 int，行是 40 个字节（卡牌序号 int、第二张卡 int、16 个 short——动作行没有原型列），
 排法和状态行一样按列排（换牌的决定动作数是 0）。尾巴的次序固定：答案是访问次数（-2）的决定先有访问次数段
@@ -33,14 +36,14 @@
 标签作废（label_valid）。有效标签的终结率和威胁率都以打完的局数为分母。
 
 内存：第 0 轮的采集是 12 份文件、4.8 GB，拆成列是 4.1 GB；带 CUDA 的那台机器空闲内存只有 4.8 GB，整份解码进内存放不下。
-所以 load 走磁盘缓存（cache_root：仓库的 private/train-run/cache/samples-4-v<版本>/<digest>/）。第一次见到一份文件清单时流式地建：
+所以 load 走磁盘缓存（cache_root：仓库的 private/train-run/cache/samples-5-v<版本>/<digest>/）。第一次见到一份文件清单时流式地建：
 一次只解码一份文件，把它的块写进缓存文件就放掉，内存里任何时刻只有一份文件解码出来的列；以后同一份清单直接内存映射
 缓存里的行表，不解码。状态行是 int16 [行, 19] 的一张表（卡、第二卡、原型、16 个数各一列），动作行是 [行, 18] 的另一张：
 一个决定的状态行在文件里是连着的一块，按页读进来时一个决定只碰一两页（每列一个文件要碰七处，第 0 轮那样放不进内存的
 集合每 epoch 就要多读几倍）。Samples 的 card、card2、deck、num、acard、acard2、anum 是这两张表的列视图，别的代码照旧按列用。
 每个决定、每局的小数组加载时读进内存（第 0 轮不到两百兆）；访问次数（visits）和逐动作搜索均值（means，写侧开了
 SOLOSTONE_RECORD_Q 才有）是变长的，各存一份（int32 / float32）加偏移，取的时候才解（Ragged）。缓存目录是
-samples-4-v<版本>/<清单的身份>-<内容的摘要>/：路径、座位筛选、缓存的版本定身份，文件的大小和修改
+samples-5-v<版本>/<清单的身份>-<内容的摘要>/：路径、座位筛选、缓存的版本定身份，文件的大小和修改
 时间定内容；内容换了就是另一个目录，旧的扫掉（还有进程映射着、删不掉的留给下一次见到这份清单的时候）；另一个目录下的
 硬链接是另一份缓存。建不了缓存（建不了目录、写不了）就退回整份解码进内存（decode）。
 Samples.release() 把行表的页从进程的工作集里放出去（训练时每隔一段批调一次）。SOLOSTONE_SAMPLE_CACHE 环境变量把缓存
@@ -68,7 +71,8 @@ import numpy as np
 
 from .readback import game_status
 
-MAGIC = b"LSAMPLE4"
+MAGIC = b"LSAMPLE5"
+SAMPLE_FORMAT = "solostone-samples/5"   # 冻结清单记的版本串（corpus.inspect 的 sample_format）
 FIXED_ROWS = 18            # Observation.FixedRows：全局 1 + 两边英雄技能武器 6 + 资源 2 + 候选 8 + 我的卡组 1
 WIDTH = 16
 STATS = 8
@@ -88,11 +92,22 @@ ROUTE_MIN_SHARE = 0.05     # 路线只读在这副牌表赢了的局里至少这
 ROUTE_MIN_GAMES = 100      # 赢了的训练局不到这个数的牌表不聚类：它的局不训练路线头，报告里也不出它的路线
 ROUTE_SPREAD_UP_TO = 12    # 选类数用的组内离散曲线量到几类
 
-# 每个决定开头的 13 个数（行数不在里面；actions 是动作块的行数，rollouts 是这个决定往后模拟的局数）
+# 每个决定开头的 21 个数（行数不在里面；actions 是动作块的行数，rollouts 是这个决定往后模拟的局数；
+# 末尾 8 个是格式 5 的质量块：旗标和搜索尝试数按出口的分账，守恒 attempts == completed + refused + dead + voided）
 HEAD = np.dtype([("step", "<i4"), ("seat", "<i4"), ("turn", "<i4"), ("kind", "<i4"), ("label", "<i4"), ("phase", "<i4"),
                  ("value", "<f4"), ("hand", "<i4"), ("mine", "<i4"), ("theirs", "<i4"), ("counts", "<i4"), ("actions", "<i4"),
-                 ("rollouts", "<i4")])
-HEAD_BYTES = HEAD.itemsize                  # 52
+                 ("rollouts", "<i4"), ("q_flags", "<u4"), ("q_attempts", "<i4"), ("q_completed", "<i4"), ("q_refused", "<i4"),
+                 ("q_voided", "<i4"), ("q_fault", "<i4"), ("q_dead", "<i4"), ("q_unindexed", "<i4")])
+HEAD_BYTES = HEAD.itemsize                  # 84
+# 决定头 q_flags 的位（Samples.cs 的 DecisionQualityFlags，位序是文件格式的一部分）
+Q_VOCAB_MISSING, Q_UNSEEN_ROOT, Q_REFUSED_LEAF, Q_DEAD_END, Q_TRUNCATED, Q_ILLEGAL, Q_FALLBACK, Q_OVERFLOW = (
+    1, 2, 4, 8, 16, 32, 64, 128)
+Q_GUARDED, Q_KEEP_ALL, Q_UNIFORM_PRIOR = 256, 512, 1024
+# 这几位置上的决定没有搜索的判断：四类拒答（词表外、没见过、拒答叶、非法值）、填充（死路、截断）和退回
+Q_NO_ANSWER = Q_VOCAB_MISSING | Q_UNSEEN_ROOT | Q_REFUSED_LEAF | Q_DEAD_END | Q_TRUNCATED | Q_ILLEGAL | Q_FALLBACK
+Q_BITS = {"vocab_missing": Q_VOCAB_MISSING, "unseen_root": Q_UNSEEN_ROOT, "refused_leaf": Q_REFUSED_LEAF, "dead_end": Q_DEAD_END,
+          "truncated": Q_TRUNCATED, "illegal": Q_ILLEGAL, "fallback": Q_FALLBACK, "overflow": Q_OVERFLOW, "guarded": Q_GUARDED,
+          "keep_all": Q_KEEP_ALL, "uniform_prior": Q_UNIFORM_PRIOR}
 STATE_ROW_BYTES = 12 + 2 * WIDTH            # 一行状态行在文件里占的字节：卡牌序号、第二张卡、原型序号各 4 个，数 16 个各 2 个
 ACTION_ROW_BYTES = 8 + 2 * WIDTH            # 一行动作行：卡牌序号、第二张卡各 4 个（没有原型列），数 16 个各 2 个
 # 文件尾：int -1 之后是 7 个 int 加两个 long，名字按次序
@@ -106,7 +121,9 @@ FIXED_KINDS = (0, MY_RESOURCE_KIND, THEIR_RESOURCE_KIND, 1, 2, 3, 4, 5, 6, OWN_D
 # 每个决定一列的数组及其类型；每局一列的数组及其类型
 DECISION_TYPES = dict(label="<i4", phase="<i1", kind="<i1", seat="<i1", turn="<i2", value="<f4", hand="<i2", mine="<i2",
                       theirs="<i2", counts="<i2", actions="<i2", roll_k="<i4", roll_finish="<i4", roll_threat="<i4",
-                      roll_crash="<i4", roll_unfinished="<i4", game="<i4")
+                      roll_crash="<i4", roll_unfinished="<i4", game="<i4",
+                      q_flags="<u4", q_attempts="<i4", q_completed="<i4", q_refused="<i4", q_voided="<i4", q_fault="<i4",
+                      q_dead="<i4", q_unindexed="<i4")
 GAME_TYPES = dict(winner="<i1", finished="<i1", turns="<i2", mine_arch="<i2", their_arch="<i2", seed="<i4", first="<i1",
                   source="<i2", quality="<u2")
 ROW_COLUMNS = ("card", "card2", "deck")
@@ -115,8 +132,8 @@ GAME_BOXES = ("my_deck", "their_deck", "trace")
 KIND_CHUNK = 50_000        # row_kinds 每次算几个决定的行
 
 # 磁盘缓存（load 走它，说明在文件开头）
-CACHE_VERSION = 4                 # 缓存的格式：行表怎么排、哪个数组进哪个文件变了的加一，旧缓存自动作废
-                                  # quality 要容纳搜索审计、拒答、故障和溢出标志。
+CACHE_VERSION = 5                 # 缓存的格式：行表怎么排、哪个数组进哪个文件变了的加一，旧缓存自动作废
+                                  # （决定头多了格式 5 的质量块 q_* 八列）
 CACHE_HOME = Path(__file__).resolve().parents[3] / "private" / "train-run" / "cache"   # 仓库的 private/ 下，不入库
 STATE_WIDTH = 3 + WIDTH           # 状态行表的一行：卡、第二卡、原型，加 16 个数（都是 int16）
 ACTION_WIDTH = 2 + WIDTH          # 动作行表的一行：卡、第二卡，加 16 个数
@@ -185,6 +202,32 @@ class Samples:
     means: np.ndarray | Ragged | None = None  # [D]：答案是访问次数且写侧开了逐动作均值（SOLOSTONE_RECORD_Q）的决策的
                                   # 逐动作搜索均值（float32 数组，动作块同序，没访问是 nan），其余决策 None；缓存来的是
                                   # 按需解出来的。search_action_values() 取它；手工构造的 Samples 不给就是没有（None）
+    # 格式 5 的质量块（每决定一列；手工构造的 Samples 不给就是没有，refused() 那时按「都没有拒答」算）
+    q_flags: np.ndarray | None = None       # uint32 [D]：Q_* 位的按位或（哪几类不计有效票的出口碰过这个决定）
+    q_attempts: np.ndarray | None = None    # int32 [D]：搜索的尝试数（含拒答、死路、截断、作废）
+    q_completed: np.ndarray | None = None   # int32 [D]：回传的槽数（= 原始访问数之和；Gumbel 下 visits 是改进策略计数，和不等）
+    q_refused: np.ndarray | None = None     # int32 [D]：停在拒答叶的槽数（含全部可匹配的子都拒答的子树出口）
+    q_voided: np.ndarray | None = None      # int32 [D]：作废的槽数（克隆、评估、世界、内部故障、非法值）
+    q_fault: np.ndarray | None = None       # int32 [D]：内部故障的槽数
+    q_dead: np.ndarray | None = None        # int32 [D]：死路加截断的槽数（不回传）
+    q_unindexed: np.ndarray | None = None   # int32 [D]：根观察里词表外的行数
+
+    def refused(self) -> np.ndarray:
+        """这个决定有没有碰过不计有效票的出口（bool [D]）：四类拒答（词表外、没见过、拒答叶、非法值）、填充（死路、截断）
+        和退回，按 q_flags 判；没有质量块的 Samples（手工构造）一律 False。搜索的 value 和改进策略计数只在 refused() 为假
+        的决定上是搜索的判断——batches 的目标断言和评估器的健康分账都拿它当门。"""
+        if self.q_flags is None:
+            return np.zeros(self.decisions, dtype=bool)
+        return (self.q_flags & Q_NO_ANSWER) != 0
+
+    def effective_visits(self) -> np.ndarray:
+        """visits（object [D]）只留没有拒答的决定：refused() 为真的决定给 None，其余照 visits。策略目标从它取，
+        拒答过的决定不从它的改进策略计数学（计数里没有真值的候选本来就是 0）。"""
+        out = np.empty(self.decisions, dtype=object)
+        refused = self.refused()
+        for i in range(self.decisions):
+            out[i] = None if refused[i] else self.visits[i]
+        return out
 
     def release(self) -> None:
         """缓存来的样本：把两张行表的页从进程的工作集里放出去（页还在系统缓存里，再碰到是软缺页）。训练时每隔一段批
@@ -241,8 +284,9 @@ class Samples:
         字段（RecordingPolicy 记 IValuePolicy.LastValue，MctsPolicy 上就是 Search.RootValue；SamplesProof 逐决定对拍），
         「这个决定跑过搜索」的凭据是答案是访问次数（label == -2）——只有搜索自博弈座位这么答。换牌、唯一合法动作、
         回退的决定 value 本来就是 nan；老师、重演转换、网络自己出手的记录 value 是别家语义，靠 -2 这一关挡在外面。
+        拒答过的决定（refused()：四类拒答、填充、退回，格式 5 的质量块）也是 nan：它的根值是残缺树的均值，不当目标。
         危险软蒸馏的座内差分和树内值蒸馏只吃这一路。"""
-        mask = self.label == -2
+        mask = (self.label == -2) & ~self.refused()
         out = np.full(self.decisions, np.nan, dtype=np.float32)
         out[mask] = self.value[mask]
         return out
@@ -337,9 +381,14 @@ def _trace(data, at: int, count: int) -> tuple[list, int]:
 
 
 def _refused(path, data: bytes) -> ValueError:
-    older = {b"LSAMPLE3": "3", b"LSAMPLE2": "2"}.get(bytes(data[:8]))
-    tail = f": it holds solostone-samples/{older}, which is no longer read" if older else ""
-    return ValueError(f"{path}: not a solostone-samples/4 file{tail}")
+    older = {b"LSAMPLE4": "4", b"LSAMPLE3": "3", b"LSAMPLE2": "2"}.get(bytes(data[:8]))
+    if older == "4":
+        # 格式 4 的决定头没有质量块：同一套观测重采一遍就是格式 5，旧文件不作补读。
+        tail = (": it holds solostone-samples/4, which is no longer read (the per-decision quality block was added in"
+                " format 5) - resample with the current simulator")
+    else:
+        tail = f": it holds solostone-samples/{older}, which is no longer read" if older else ""
+    return ValueError(f"{path}: not a {SAMPLE_FORMAT} file{tail}")
 
 
 def _trailer_at(data: bytes, path, after_sentinel: int | None, games: int) -> int:
@@ -471,10 +520,18 @@ def _decisions(data, at: int, count: int, into: dict, place: dict, game: int) ->
         r0 += expected
         a0 += written
     d1 = d0 + count
-    for key in ("label", "phase", "kind", "seat", "turn", "value", "hand", "mine", "theirs", "counts", "actions"):
+    for key in ("label", "phase", "kind", "seat", "turn", "value", "hand", "mine", "theirs", "counts", "actions",
+                "q_flags", "q_attempts", "q_completed", "q_refused", "q_voided", "q_fault", "q_dead", "q_unindexed"):
         into[key][d0:d1] = heads[key]
     into["roll_k"][d0:d1] = heads["rollouts"]
     into["game"][d0:d1] = game
+    # 质量块的守恒（写侧也核）：分账不齐的文件不是这个写法写出来的。
+    attempts = heads["q_attempts"].astype(np.int64)
+    if (attempts != heads["q_completed"].astype(np.int64) + heads["q_refused"] + heads["q_dead"] + heads["q_voided"]).any() \
+            or (heads["q_refused"] < 0).any() or (heads["q_dead"] < 0).any() or (heads["q_voided"] < 0).any() \
+            or (heads["q_completed"] < 0).any() or (heads["q_fault"] < 0).any() or (heads["q_unindexed"] < 0).any():
+        raise ValueError("a decision's quality block does not add up (attempts != completed + refused + dead + voided, or a"
+                         " negative count)")
     into["start"][d0 + 1:d1 + 1] = np.cumsum(written_rows) + place["rows"]
     into["astart"][d0 + 1:d1 + 1] = np.cumsum(written_actions) + place["arows"]
     place.update(decisions=d1, rows=r0, arows=a0, games=place["games"] + 1)
@@ -558,6 +615,20 @@ def measure(path, seats=None) -> dict:
     return _walk(Path(path), Path(path).read_bytes(), None, _place(), seats=seats)
 
 
+def head(path, window: int = 1 << 20) -> tuple[list, dict, str]:
+    """只读文件头（卡表词表、原型词表、说明），不解正文：冻结清单从这里取每份文件说明里的 sim=、model= 令牌。
+    文件头的长度随词表走，先读 window 个字节，头没读完再整份读进来（一份四百兆，词表异常长的时候才会走到）。"""
+    path = Path(path)
+    with path.open("rb") as handle:
+        data = handle.read(window)
+    try:
+        vocab, arch, tag, _ = _head(path, data)
+    except (IndexError, struct.error, ValueError):
+        # 前缀不够（串、int、画像读出了缓冲）就整份读进来再读一遍；真不是样本文件的在第二遍照旧报出来。
+        vocab, arch, tag, _ = _head(path, path.read_bytes())
+    return vocab, arch, tag
+
+
 def _empty(plan: dict) -> dict:
     """按尺寸分配的全部列（load 分配一次；read 自己读一份文件时也走这里）。"""
     rows, arows, decisions, games = plan["rows"], plan["arows"], plan["decisions"], plan["games"]
@@ -620,17 +691,18 @@ def read(path: str | Path, vocab_out: list | None = None, arch_out: dict | None 
 
 
 def files_in(directory) -> list[Path]:
-    """目录里的样本文件：.ls4、.ls3、.ls2 三种名字都找，按开头的 8 个字节认。
-    旧格式的文件在这里就报错：不再读（格式 3 是第 6 步加字段时升走的）。"""
+    """目录里的样本文件：.ls5、.ls4、.ls3、.ls2 四种名字都找，按开头的 8 个字节认。
+    旧格式的文件在这里就报错：不再读（格式 4 没有决定头的质量块，重采一遍就是格式 5）。"""
     directory = Path(directory)
-    found = sorted({*directory.glob("*.ls4"), *directory.glob("*.ls3"), *directory.glob("*.ls2")})
+    found = sorted({*directory.glob("*.ls5"), *directory.glob("*.ls4"), *directory.glob("*.ls3"), *directory.glob("*.ls2")})
     good, stale = [], []
     for path in found:
         with path.open("rb") as handle:
             magic = handle.read(8)
         (good if magic == MAGIC else stale).append(path)
     if stale:
-        raise ValueError(f"{directory}: {', '.join(path.name for path in stale)} hold solostone-samples/2 or /3, which is no longer read")
+        raise ValueError(f"{directory}: {', '.join(path.name for path in stale)} hold solostone-samples/2, /3 or /4,"
+                         " which are no longer read (resample with the current simulator)")
     return good
 
 
@@ -877,7 +949,7 @@ def cached(paths, seats, home) -> Samples:
     然后把同一份清单的旧目录扫掉。换了内容的缓存写到新目录而不是原地重建：旧目录可能还有进程映射着，删不掉时
     原地重建会失败、退回整份解码进内存。"""
     name, digest, files = _digest(paths, seats)
-    parent = Path(home) / f"samples-4-v{CACHE_VERSION}"
+    parent = Path(home) / f"samples-5-v{CACHE_VERSION}"
     directory = parent / f"{name}-{digest[:16]}"
     manifest = _manifest(directory)
     _sweep(parent, name, directory)

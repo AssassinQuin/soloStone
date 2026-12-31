@@ -564,7 +564,7 @@ def main(argv=None) -> int:
     hand.add_argument("--device", default="cpu")
     hand.set_defaults(work=export_aligned)
     how = commands.add_parser("winloss", help="how the Boarlock games of a simulator run were won and lost, by archetype")
-    how.add_argument("--run", required=True, help="the run's directory: t-<i>.tsv and shard<i>of6-<seed>-seat<n>.ls4")
+    how.add_argument("--run", required=True, help="the run's directory: t-<i>.tsv and shard<i>of6-<seed>-seat<n>.ls5")
     how.add_argument("--seed", type=int, required=True)
     how.set_defaults(work=lambda args: winloss.show(args.run, args.seed))
     mark = commands.add_parser("bench", help="ONNX latency per size on untrained nets (seed 0), onnxruntime single-thread")

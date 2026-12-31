@@ -1,7 +1,7 @@
 """mana_waste 的测试：空费口径（END_TURN 决策时剩费>0 求和、双座分开、无 END_TURN 为 0）、阈值边界
 （30 过、31 降权）、manifest 往返，fit 侧 waste_weights 的降权与兼容（清单没提的文件一个数字不动、
-清单过时响亮报错）。夹具在测试内按 solostone-samples/4 的排法直接造字节——单局块对齐
-test_samples_search_value.write_ls4，局块循环成多局文件。fit 侧的 helper 在 torch 的模块里，
+清单过时响亮报错）。夹具在测试内按 solostone-samples/5 的排法直接造字节——单局块对齐
+test_samples_search_value.write_ls5，局块循环成多局文件。fit 侧的 helper 在 torch 的模块里，
 照 test_train 的惯例没有 torch 就整组跳过。"""
 import gc
 import json
@@ -65,9 +65,9 @@ def decision(*, label, seat=1, turn=5, mana=0, action_kind=(END_TURN,), kind=1, 
                 anums=np.array([[k + 1] + [0] * (S.WIDTH - 1) for k in action_kind], dtype=np.int16).reshape(actions, S.WIDTH))
 
 
-def write_ls4_games(path, games, *, tag=TAG):
-    """照 solostone-samples/4 写一份多局文件：头（词表、空原型表、说明）、一局接一局（局块同
-    test_samples_search_value.write_ls4 的单局排法）、文件尾。"""
+def write_ls5_games(path, games, *, tag=TAG):
+    """照 solostone-samples/5 写一份多局文件：头（词表、空原型表、说明）、一局接一局（局块同
+    test_samples_search_value.write_ls5 的单局排法，质量块全 0）、文件尾。"""
     out = bytearray(S.MAGIC)
     out += struct.pack("<ii", S.WIDTH, len(VOCAB))
     for name in VOCAB:
@@ -89,6 +89,7 @@ def write_ls4_games(path, games, *, tag=TAG):
         for index, d in enumerate(decisions):
             out += struct.pack("<iiiiiifiiiiii", index, d["seat"], d["turn"], d["kind"], d["label"], d["phase"], d["value"],
                                d["hand"], d["mine"], d["theirs"], d["counts"], d["actions"], 0)
+            out += struct.pack("<I7i", 0, 0, 0, 0, 0, 0, 0, 0)             # 格式 5 的质量块
             rows = len(d["cards"])
             out += struct.pack("<i", rows)                                 # 状态行块的行数
             out += struct.pack(f"<{rows}i", *d["cards"][:, 0].tolist())
@@ -112,8 +113,8 @@ class ManaWaste(LeagueCase):
     """口径与 manifest（torch-free，永远跑）。"""
 
     def records(self, games, threshold=30):
-        path = self.tmp_path / "a.ls4"
-        write_ls4_games(path, games)
+        path = self.tmp_path / "a.ls5"
+        write_ls5_games(path, games)
         return MW.file_records(path, threshold, 0.25)[0]
 
     def test_no_end_turn_means_zero_waste(self):
@@ -153,10 +154,10 @@ class ManaWaste(LeagueCase):
         self.assertEqual(records[0]["seat1_waste"], 13)
 
     def test_manifest_round_trip_through_the_cli(self):
-        alpha = self.tmp_path / "alpha.ls4"
-        beta = self.tmp_path / "beta.ls4"
-        write_ls4_games(alpha, [[decision(label=0, seat=1, mana=31)]])
-        write_ls4_games(beta, [[decision(label=0, seat=2, mana=2)],
+        alpha = self.tmp_path / "alpha.ls5"
+        beta = self.tmp_path / "beta.ls5"
+        write_ls5_games(alpha, [[decision(label=0, seat=1, mana=31)]])
+        write_ls5_games(beta, [[decision(label=0, seat=2, mana=2)],
                                [decision(label=0, seat=1, mana=30)]])
         out = self.tmp_path / "manifest.json"
         rc = MW.main([str(alpha), str(beta), "--out", str(out), "--threshold", "30"])
@@ -165,12 +166,12 @@ class ManaWaste(LeagueCase):
         self.assertEqual(data["schema"], "solostone-mana-waste/1")
         self.assertEqual(data["threshold"], 30)
         self.assertEqual(data["totals"], {"files": 2, "games": 3, "flagged": 1})
-        self.assertEqual(sorted(data["files"]), ["alpha.ls4", "beta.ls4"])
-        flagged = data["files"]["alpha.ls4"]["records"][0]
+        self.assertEqual(sorted(data["files"]), ["alpha.ls5", "beta.ls5"])
+        flagged = data["files"]["alpha.ls5"]["records"][0]
         self.assertEqual(flagged, {"game": 0, "seat1_waste": 31, "seat2_waste": 0, "flagged": True, "factor": 0.25})
-        passing = data["files"]["beta.ls4"]["records"][1]
+        passing = data["files"]["beta.ls5"]["records"][1]
         self.assertEqual((passing["seat1_waste"], passing["flagged"], passing["factor"]), (30, False, 1.0))
-        self.assertEqual(data["files"]["beta.ls4"]["records"][0]["seat2_waste"], 2)
+        self.assertEqual(data["files"]["beta.ls5"]["records"][0]["seat2_waste"], 2)
 
 
 @unittest.skipIf(torch is None, MISSING)
@@ -178,8 +179,8 @@ class WasteWeights(LeagueCase):
     """fit 侧的 B.waste_weights：flagged 局整局乘因子、清单没提的文件不动、清单过时响亮报错。"""
 
     def sample_and_manifest(self, games, threshold=30):
-        path = self.tmp_path / "w.ls4"
-        write_ls4_games(path, games)
+        path = self.tmp_path / "w.ls5"
+        write_ls5_games(path, games)
         s = S.load([path], cache=False)
         manifest = MW.build_manifest([path], threshold, 0.25)
         return s, manifest
@@ -189,27 +190,27 @@ class WasteWeights(LeagueCase):
             [decision(label=0, seat=1, mana=31)],                 # 31：flagged
             [decision(label=0, seat=1, mana=5), decision(label=0, seat=2, mana=6)],   # 不 flag
         ])
-        w = B.waste_weights(s, [self.tmp_path.joinpath("w.ls4").name], manifest, 0.25)
+        w = B.waste_weights(s, [self.tmp_path.joinpath("w.ls5").name], manifest, 0.25)
         np.testing.assert_array_equal(w[s.game == 0], np.float32(0.25))
         np.testing.assert_array_equal(w[s.game == 1], np.float32(1.0))
 
     def test_a_manifest_without_flags_gives_no_weight_array(self):
         s, manifest = self.sample_and_manifest([[decision(label=0, seat=1, mana=5)]])
-        self.assertIsNone(B.waste_weights(s, ["w.ls4"], manifest, 0.25))
+        self.assertIsNone(B.waste_weights(s, ["w.ls5"], manifest, 0.25))
 
     def test_files_the_manifest_does_not_name_are_untouched(self):
         s, manifest = self.sample_and_manifest([[decision(label=0, seat=1, mana=31)]])
-        self.assertIsNone(B.waste_weights(s, ["other.ls4"], manifest, 0.25))
+        self.assertIsNone(B.waste_weights(s, ["other.ls5"], manifest, 0.25))
 
     def test_a_stale_manifest_is_refused(self):
         s, manifest = self.sample_and_manifest([
             [decision(label=0, seat=1, mana=31)],
             [decision(label=0, seat=1, mana=5)],
         ])
-        manifest["files"]["w.ls4"]["records"] = manifest["files"]["w.ls4"]["records"][:1]   # 少了一局：过时
+        manifest["files"]["w.ls5"]["records"] = manifest["files"]["w.ls5"]["records"][:1]   # 少了一局：过时
         with self.assertRaises(ValueError) as caught:
-            B.waste_weights(s, ["w.ls4"], manifest, 0.25)
-        self.assertIn("w.ls4", str(caught.exception))
+            B.waste_weights(s, ["w.ls5"], manifest, 0.25)
+        self.assertIn("w.ls5", str(caught.exception))
 
 
 if __name__ == "__main__":

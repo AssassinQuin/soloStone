@@ -6,9 +6,11 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-// 样本文件（sim/league/Samples.cs，格式 solostone-samples/4）：策略的每个决定写成一段（状态行块、动作块、答案、阶段、胜率），一局写一次输赢。
-// 钉住：Magic 是 LSAMPLE4；原型词表每条带 52 个 short 的卡组画像，每局块在两个原型序号之后带这局的我的画像 52 个 short；
-// 一个决定 = 52 字节头（末尾是 rollouts；actions 字段是动作张量的行数）+ 状态行块（行数 int + 每行 44 字节，没有种类 11 的动作行）
+// 样本文件（sim/league/Samples.cs，格式 solostone-samples/5）：策略的每个决定写成一段（状态行块、动作块、答案、阶段、胜率），一局写一次输赢。
+// 钉住：Magic 是 LSAMPLE5；原型词表每条带 52 个 short 的卡组画像，每局块在两个原型序号之后带这局的我的画像 52 个 short；
+// 一个决定 = 84 字节头（格式 4 的 52 字节：末尾是 rollouts；actions 字段是动作张量的行数；再加格式 5 的质量块 8 个 int：
+// 旗标、尝试、回传、拒答、作废、故障、死路加截断、词表外行数——搜索座位按出口分账，守恒 尝试 = 回传 + 拒答 + 死路 + 作废，
+// 其余座位全 0）+ 状态行块（行数 int + 每行 44 字节，没有种类 11 的动作行）
 // + 动作块（动作数 int + 每行 44 字节，行数和逐格等于观察的动作张量）+ 答案照旧。
 // 答案普通决定是合法清单的下标、换牌是「留」的位、搜索自博弈的访问次数是 -2 加决定尾巴上的一串数；
 // -2 的访问段在写侧开了逐动作均值（SOLOSTONE_RECORD_Q=1，头说明带 record-q=1）时扩成 访问数、哨兵 -1、每个动作一个
@@ -53,8 +55,8 @@ internal static class SamplesProof
         {
             Check(first.Bytes[seat].SequenceEqual(second.Bytes[seat]), $"seat {seat + 1}: the same seeds write the same bytes");
             Check(first.Skipped[seat] == 0, $"seat {seat + 1} recorded every decision ({first.Skipped[seat]} skipped)");
-            Check(System.Text.Encoding.ASCII.GetString(first.Bytes[seat], 0, SampleWriter.Magic.Length) == "LSAMPLE4",
-                "the file starts with the LSAMPLE4 magic");
+            Check(System.Text.Encoding.ASCII.GetString(first.Bytes[seat], 0, SampleWriter.Magic.Length) == "LSAMPLE5",
+                "the file starts with the LSAMPLE5 magic");
             SampleSet set;
             using (var stream = new MemoryStream(first.Bytes[seat])) set = SampleSet.Read(stream);
             Check(set.GamesCrashed == 0, $"seat {seat + 1}: no game crashed while recording ({set.GamesCrashed})");
@@ -104,6 +106,12 @@ internal static class SamplesProof
                         $"seat {seat + 1}, game {g}, decision {d}: step, seat, turn and kind");
                     Check(decision.Rollouts == 0 && !decision.Labelled,
                         $"seat {seat + 1}, game {g}, decision {d}: a directly recorded decision carries no roll-forward label (rollouts {decision.Rollouts})");
+                    // 质量块只有搜索座位给：贪心录音的决定读回来全 0（旗标 0、五个计数 0、词表外行数 0）。
+                    Check(decision.Flags == DecisionQualityFlags.None && decision.Attempts == 0 && decision.Completed == 0
+                            && decision.Refused == 0 && decision.Voided == 0 && decision.Fault == 0 && decision.Dead == 0
+                            && decision.Unindexed == 0,
+                        $"seat {seat + 1}, game {g}, decision {d}: a non-search decision carries an all-zero quality block"
+                        + $" (flags {decision.Flags}, attempts {decision.Attempts}, unindexed {decision.Unindexed})");
                     int rows = Observation.FixedRows + decision.Hand + decision.Mine + decision.Theirs
                         + Observation.ActivationRows + decision.Counts;
                     Check(decision.Rows == rows && decision.Num.Length == rows * set.Width,
@@ -148,7 +156,7 @@ internal static class SamplesProof
             }
 
             // 落到磁盘上再读：和从内存里读的一样。
-            string path = Path.Combine(Path.GetTempPath(), "league-samples-" + Guid.NewGuid().ToString("N") + ".ls4");
+            string path = Path.Combine(Path.GetTempPath(), "league-samples-" + Guid.NewGuid().ToString("N") + ".ls5");
             File.WriteAllBytes(path, first.Bytes[seat]);
             SampleSet fromDisk;
             using (var file = File.OpenRead(path)) fromDisk = SampleSet.Read(file);
@@ -179,7 +187,10 @@ internal static class SamplesProof
             + " never -1; decision by decision the counts equal the search's own readouts"
             + " (length = legal count, and on the fallback path sum = root visits with the pick at the visit argmax),"
             + " and so do the per-action means behind the SOLOSTONE_RECORD_Q gate (bit for bit with LastMeanValues, the"
-            + " gate-off bytes untouched); a labelled mcts answers with the teacher's index;"
+            + " gate-off bytes untouched); the format-5 quality block rides with every decision head (all zero off the search"
+            + " seats; on them each decision conserves attempts = completed + refused + dead + voided and the per-seat sums equal"
+            + " the policies' own counters), a block that does not add up is refused by the writer, LSAMPLE4 files are refused"
+            + " with the resample message; a labelled mcts answers with the teacher's index;"
             + " a line policy behind the game-log wrapper keeps its answers; greedy answers -1");
     }
 
@@ -434,7 +445,7 @@ internal static class SamplesProof
             }
             for (int seat = 1; seat <= 2; seat++)
             {
-                byte[] bytes = File.ReadAllBytes(Path.Combine(sampleDir, $"readback-seat{seat}.ls4"));
+                byte[] bytes = File.ReadAllBytes(Path.Combine(sampleDir, $"readback-seat{seat}.ls5"));
                 SampleSet set;
                 using (var stream = new MemoryStream(bytes)) set = SampleSet.Read(stream);
                 var declared = SampleTrailer(bytes);
@@ -580,7 +591,7 @@ internal static class SamplesProof
         var sets = new SampleSet[2];
         for (int seat = 1; seat <= 2; seat++)
         {
-            using var stream = File.OpenRead(Path.Combine(options.SamplesDir, $"{tag}-seat{seat}.ls4"));
+            using var stream = File.OpenRead(Path.Combine(options.SamplesDir, $"{tag}-seat{seat}.ls5"));
             sets[seat - 1] = SampleSet.Read(stream);
         }
         return (sets, seats.MctsSeats);
@@ -649,13 +660,26 @@ internal static class SamplesProof
             else
                 Check(!set.Tag.Contains("record-q", StringComparison.Ordinal),
                     $"seat {seat + 1}: the gate-off header carries no mean marker ({set.Tag})");
-            long written = 0;
-            int singles = 0;
+            long written = 0, attempts = 0, completed = 0, refused = 0, dead = 0, voided = 0, fault = 0;
+            int singles = 0, searched = 0, fallbackFlags = 0;
+            MctsPolicy policy = seats[seat];
             foreach (SampleDecision decision in set.Games[0].Decisions)
             {
+                // 质量块（格式 5）：搜索座位每个决定一份。词表旗标跟着词表外行数走，这个在每个决定上都成立。
+                Check(((decision.Flags & DecisionQualityFlags.VocabMissing) != 0) == (decision.Unindexed > 0),
+                    $"seat {seat + 1}, step {decision.Step}: the vocab-missing flag follows the unindexed rows (flags {decision.Flags},"
+                    + $" unindexed {decision.Unindexed})");
                 if (decision.Mulligan)
                 {
                     mulligans++;
+                    // 换牌不走搜索：尝试和出口计数全 0，只剩词表外行数和它的旗标
+                    // （fixture 模型不报没见过的卡，没有 keep_all / unseen_root 旗标）。
+                    Check(decision.Attempts == 0 && decision.Completed == 0 && decision.Refused == 0 && decision.Dead == 0
+                            && decision.Voided == 0 && decision.Fault == 0
+                            && (decision.Flags & ~(DecisionQualityFlags.VocabMissing | DecisionQualityFlags.UnseenRoot
+                                | DecisionQualityFlags.KeepAll)) == 0,
+                        $"seat {seat + 1}, step {decision.Step}: the mulligan carries a zero-count quality block (flags {decision.Flags},"
+                        + $" attempts {decision.Attempts}, unindexed {decision.Unindexed})");
                     Check(decision.Label == (1 << decision.Hand) - 1 && decision.Actions == 0 && decision.Visits == null && decision.Phase == 0
                             && decision.Means == null,
                         $"seat {seat + 1}, step {decision.Step}: the mulligan answer is the keep mask of the whole hand"
@@ -663,6 +687,10 @@ internal static class SamplesProof
                     continue;
                 }
                 plain++;
+                // 普通决定的质量块按守恒读回：尝试 == 完成+拒答+死路+作废（写侧会拦不平的块，这里钉落盘往返）。
+                Check(decision.Attempts == decision.Completed + decision.Refused + decision.Dead + decision.Voided,
+                    $"seat {seat + 1}, step {decision.Step}: the search quality block splits its attempts exactly"
+                    + $" ({decision.Attempts} = {decision.Completed} + {decision.Refused} + {decision.Dead} + {decision.Voided})");
                 Check(decision.Label == -2 && decision.Visits != null,
                     $"seat {seat + 1}, step {decision.Step}: a search self-play decision answers -2 with visit counts (label {decision.Label})");
                 Check(decision.Visits.Length == decision.Actions && decision.Actions >= 1 && decision.Visits.All(visit => visit >= 0),
@@ -680,16 +708,68 @@ internal static class SamplesProof
                 else
                     Check(decision.Means == null,
                         $"seat {seat + 1}, step {decision.Step}: the gate-off file carries no per-action means");
+                // 质量块的出口分账：每个决定守恒（读侧也核，这里钉真实接线的数）；唯一合法动作的决定不搜索，也全 0；
+                // 搜过的决定尝试数 = 模拟数、回传 ≥ 1（没有退回时），拒答/死路/截断/作废各带自己的旗标，fallback 位只在退回的决定上。
+                Check(decision.Attempts == decision.Completed + decision.Refused + decision.Dead + decision.Voided
+                        && decision.Attempts >= 0 && decision.Completed >= 0 && decision.Refused >= 0 && decision.Dead >= 0
+                        && decision.Voided >= 0 && decision.Fault >= 0 && decision.Unindexed >= 0,
+                    $"seat {seat + 1}, step {decision.Step}: the quality block conserves"
+                        + $" ({decision.Attempts} = {decision.Completed} + {decision.Refused} + {decision.Dead} + {decision.Voided})");
+                bool fallback = (decision.Flags & DecisionQualityFlags.Fallback) != 0;
+                if (decision.Actions == 1)
+                {
+                    singles++;
+                    Check(decision.Attempts == 0 && decision.Completed == 0 && !fallback,
+                        $"seat {seat + 1}, step {decision.Step}: a single-action decision does not search (attempts {decision.Attempts})");
+                }
+                else
+                {
+                    searched++;
+                    attempts += decision.Attempts;
+                    completed += decision.Completed;
+                    refused += decision.Refused;
+                    dead += decision.Dead;
+                    voided += decision.Voided;
+                    fault += decision.Fault;
+                    Check(decision.Attempts >= int.Parse(SearchSimulations) && decision.Attempts <= 4 * int.Parse(SearchSimulations)
+                            && (decision.Completed == int.Parse(SearchSimulations) || decision.Attempts == 4 * int.Parse(SearchSimulations)),
+                        $"seat {seat + 1}, step {decision.Step}: a searched decision accounts for every simulation"
+                        + $" ({decision.Attempts} attempts, {decision.Completed} completed, {decision.Refused} refused, {decision.Dead} dead, {decision.Voided} voided)");
+                    if (fallback) fallbackFlags++;
+                    Check(fallback == (decision.Completed == 0),
+                        $"seat {seat + 1}, step {decision.Step}: the fallback flag sits exactly on the decisions without output"
+                        + $" (fallback {fallback}, completed {decision.Completed})");
+                    Check(((decision.Flags & DecisionQualityFlags.RefusedLeaf) != 0) == (decision.Refused > 0)
+                            && ((decision.Flags & DecisionQualityFlags.DeadEnd) != 0) == (decision.Dead > 0)
+                            && ((decision.Flags & DecisionQualityFlags.VocabMissing) != 0) == (decision.Unindexed > 0)
+                            && ((decision.Flags & DecisionQualityFlags.Illegal) == 0 || decision.Voided > 0)
+                            && ((decision.Flags & DecisionQualityFlags.UniformPrior) == 0 || policy.UniformPriors > 0),
+                        $"seat {seat + 1}, step {decision.Step}: the refusal and padding flags follow their counts (flags {decision.Flags})");
+                }
                 // Gumbel 根目标（缺省开）：答案已换成改进策略的量化计数（每动作 ≥ 1、和 ≥ 合法数）；
-                // 回退的决定仍写全 0（有退回时这条让位，按上面的 ≥ 0 钉）。
-                if (Search.Gumbel && seats[seat].Fallbacks == 0)
+                // 回退的决定仍写全 0（有退回时这条让位，按上面的 ≥ 0 钉）；叶子被拒的候选没有真值，改进计数留 0，
+                // 拒答过的决定也不在这条之内。
+                if (Search.Gumbel && seats[seat].Fallbacks == 0 && decision.Refused == 0)
                     Check(decision.Visits.All(visit => visit >= 1) && decision.Visits.Sum() >= decision.Actions,
                         $"seat {seat + 1}, step {decision.Step}: the improved-policy counts keep mass on every action"
                         + $" (min {decision.Visits.Min()}, sum {decision.Visits.Sum()} over {decision.Actions} rows)");
                 Check(decision.Phase == 0, $"seat {seat + 1}, step {decision.Step}: a search answer carries no phase ({decision.Phase})");
-                if (decision.Actions == 1) singles++;
                 written += decision.Visits.Sum();
             }
+            // 按座位汇总：质量块的和等于策略自己的累计读数（SeatPolicies 的接线逐决定取 LastQuality）；
+            // 回传之和等于根访问数（唯一合法动作的决定没有搜索、不进 SumRootVisits，和上面 singles 的算法一致）。
+            Check(searched > 0 && attempts == policy.SumAttempts,
+                $"seat {seat + 1}: the quality blocks' attempts add up to the policy's ({attempts} against {policy.SumAttempts} over {searched} decisions)");
+            Check(completed == policy.SumRootVisits,
+                $"seat {seat + 1}: the quality blocks' completed add up to the policy's root visits ({completed} against {policy.SumRootVisits})");
+            Check(refused == policy.RefusedLeaves && dead == policy.DeadEnds + policy.Truncated && voided == policy.VoidSimulations
+                    && fault == policy.InternalFaults,
+                $"seat {seat + 1}: refused {refused}/{policy.RefusedLeaves}, dead {dead}/{policy.DeadEnds + policy.Truncated},"
+                + $" voided {voided}/{policy.VoidSimulations}, fault {fault}/{policy.InternalFaults} match the policy's counters");
+            Check(fallbackFlags == policy.Fallbacks,
+                $"seat {seat + 1}: {fallbackFlags} decisions carry the fallback flag, the policy counted {policy.Fallbacks} fallbacks");
+            Check(policy.VocabMissingDecisions == set.Games[0].Decisions.Count(d => !d.Mulligan && (d.Flags & DecisionQualityFlags.VocabMissing) != 0),
+                $"seat {seat + 1}: the vocabulary flag sits on {policy.VocabMissingDecisions} searched decisions");
             // 「和 = 根访问数」是原始访问数的合同（回退路径）；Gumbel 下答案是量化改进策略计数，和不再等于它。
             if (!Search.Gumbel)
                 Check(written == seats[seat].SumRootVisits + singles,
@@ -980,12 +1060,36 @@ internal static class SamplesProof
         meanBytes[^(48 + 4 * 1 + 4)] = 0;   // 哨兵槽：文件尾是哨兵 -1 加 44 字节，均值 1 个、哨兵 1 个在它之前
         Check(Throws<InvalidDataException>(() => { using var broken = new MemoryStream(meanBytes); SampleSet.Read(broken); }),
             "a mean tail whose sentinel is not -1 is refused");
+
+        // 质量块（格式 5）：带旗标和出口分账的决定写出来读回来逐项一样，文件大小不动（块在固定的 84 字节头里）；
+        // 守恒在写侧核：分账不齐的块是接线错了，写不出去。
+        var quality = new DecisionQuality(DecisionQualityFlags.RefusedLeaf | DecisionQualityFlags.UniformPrior,
+            16, 12, 4, 0, 0, 0, 0, 1, true, 3);
+        var withQuality = new MemoryStream();
+        using (var writer = new SampleWriter(withQuality, "visits"))
+        {
+            writer.Decision(0, 1, game.Turn, observation, new[] { 3 }, PlainPhase, 0.5f, null, null, quality);
+            writer.End(true, 1, game.Turn, 1, new int[SampleWriter.Stats], Archetypes.IndexOf("Boarlock"), Archetypes.IndexOf("XL Seedlock"));
+        }
+        using (var read = new MemoryStream(withQuality.ToArray())) set = SampleSet.Read(read);
+        SampleDecision qualityDecision = set.Games[0].Decisions.Single();
+        Check(qualityDecision.Flags == quality.Flags && qualityDecision.Attempts == 16 && qualityDecision.Completed == 12
+                && qualityDecision.Refused == 4 && qualityDecision.Voided == 0 && qualityDecision.Fault == 0 && qualityDecision.Dead == 0
+                && qualityDecision.Unindexed == 3 && qualityDecision.Visits.SequenceEqual(new[] { 3 }),
+            $"the quality block reads back flag for flag and count for count (flags {qualityDecision.Flags},"
+            + $" {qualityDecision.Attempts}/{qualityDecision.Completed}/{qualityDecision.Refused}/{qualityDecision.Unindexed})");
+        Check(withQuality.Length == plainBytes.Length && SampleWriter.HeadBytes == 84,
+            $"the quality block rides inside the fixed head: the file size does not move ({withQuality.Length} against {plainBytes.Length})");
+        using (var writer = new SampleWriter(new MemoryStream(), "visits"))
+            Check(Throws<InvalidOperationException>(() => writer.Decision(0, 1, game.Turn, observation, new[] { 3 }, PlainPhase, 0.5f,
+                    null, null, quality with { Completed = 13 })),
+                "a quality block that does not add up is refused by the writer");
     }
 
-    // 旧格式不再读：LSAMPLE1、LSAMPLE2 开头的流在词表之前就被拒。
+    // 旧格式不再读：LSAMPLE1、LSAMPLE2、LSAMPLE3 开头的流在词表之前就被拒；LSAMPLE4（没有质量块的上一版）单独报重新采样。
     private static void OldMagicIsRefused()
     {
-        foreach (string old in new[] { "LSAMPLE1", "LSAMPLE2" })
+        foreach (string old in new[] { "LSAMPLE1", "LSAMPLE2", "LSAMPLE3" })
         {
             var stream = new MemoryStream();
             stream.Write(System.Text.Encoding.ASCII.GetBytes(old));
@@ -994,6 +1098,19 @@ internal static class SamplesProof
             Check(Throws<InvalidDataException>(() => SampleSet.Read(stream)),
                 $"an old-format file ({old}) is refused before anything is read from it");
         }
+        var four = new MemoryStream();
+        four.Write(System.Text.Encoding.ASCII.GetBytes("LSAMPLE4"));
+        four.Write(new byte[16], 0, 16);
+        four.Position = 0;
+        bool refused = false;
+        try { SampleSet.Read(four); }
+        catch (InvalidDataException error)
+        {
+            refused = true;
+            Check(error.Message.Contains("resample", StringComparison.Ordinal) && error.Message.Contains("LSAMPLE4", StringComparison.Ordinal),
+                $"the format-4 refusal names the format and the resample remedy ({error.Message})");
+        }
+        Check(refused, "a format-4 file is refused");
     }
 
     private static bool Throws<T>(Action action) where T : Exception
@@ -1030,8 +1147,8 @@ internal static class SamplesProof
             RunSimulator(arguments, 3);
             for (int seat = 1; seat <= 2; seat++)
             {
-                byte[] first = File.ReadAllBytes(Path.Combine(serial, "samples", $"games-70001-seat{seat}.ls4"));
-                byte[] second = File.ReadAllBytes(Path.Combine(samples, $"games-70001-seat{seat}.ls4"));
+                byte[] first = File.ReadAllBytes(Path.Combine(serial, "samples", $"games-70001-seat{seat}.ls5"));
+                byte[] second = File.ReadAllBytes(Path.Combine(samples, $"games-70001-seat{seat}.ls5"));
                 Check(first.Length == second.Length,
                     $"seat {seat}: the merged parallel sample file is as long as the serial one ({first.Length} bytes)");
                 Check(first.AsSpan(0, first.Length - 16).SequenceEqual(second.AsSpan(0, second.Length - 16)),
@@ -1044,10 +1161,10 @@ internal static class SamplesProof
                     + $" unfinished {a.Unfinished}, crashed {a.Crashed})");
                 Check(a.Games == 6 && a.Decisions > 0 && a.Crashed == 0,
                     $"seat {seat}: the merged file holds the run's 6 games ({a.Games}) with decisions ({a.Decisions}) and no crash");
-                Check(!Directory.EnumerateFiles(samples, "*-p*-seat*.ls4").Any(),
+                Check(!Directory.EnumerateFiles(samples, "*-p*-seat*.ls5").Any(),
                     $"seat {seat}: no worker part file survived the merge");
             }
-            Check(Directory.GetFiles(samples, "*.ls4").Length == 2, "the merged run leaves exactly the two sample files");
+            Check(Directory.GetFiles(samples, "*.ls5").Length == 2, "the merged run leaves exactly the two sample files");
             string[] serialLogs = Directory.GetFiles(Path.Combine(serial, "logs")).Select(Path.GetFileName)
                 .OrderBy(name => name, StringComparer.Ordinal).ToArray();
             string[] parallelLogs = Directory.GetFiles(logs).Select(Path.GetFileName)
@@ -1060,8 +1177,8 @@ internal static class SamplesProof
             for (int seat = 1; seat <= 2; seat++)
             {
                 SampleSet serialSet, parallelSet;
-                using (var stream = File.OpenRead(Path.Combine(serial, "samples", $"games-70001-seat{seat}.ls4"))) serialSet = SampleSet.Read(stream);
-                using (var stream = File.OpenRead(Path.Combine(samples, $"games-70001-seat{seat}.ls4"))) parallelSet = SampleSet.Read(stream);
+                using (var stream = File.OpenRead(Path.Combine(serial, "samples", $"games-70001-seat{seat}.ls5"))) serialSet = SampleSet.Read(stream);
+                using (var stream = File.OpenRead(Path.Combine(samples, $"games-70001-seat{seat}.ls5"))) parallelSet = SampleSet.Read(stream);
                 Check(parallelSet.Games.Count == 6, $"seat {seat}: six game blocks were merged ({parallelSet.Games.Count})");
                 for (int g = 0; g < 6; g++)
                 {

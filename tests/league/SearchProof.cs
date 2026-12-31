@@ -6,7 +6,7 @@ using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
-// 蒙特卡洛树搜索对象化（sim/league/Search.cs + MctsPolicy.cs，value-network V2 第 3 步，设计表 2026-12-17 §8）：
+// 蒙特卡洛树搜索对象化（sim/league/Search.cs + MctsPolicy.cs，value-network V2 第 3 步，设计表 §8）：
 // 树由策略头的先验引导（PUCT），叶子由价值截断，没有 rollout。这里钉住：
 // 同一个种子和模拟数建出同一棵树、选同一个动作，一局 mcts 内战打两遍结果逐项相同；
 // 候选原始访问数的和 = 根的访问数；fixture 的分数是动作的种类码，选择向种类码最大的动作倾斜；
@@ -14,13 +14,16 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 终选 argmax σ(logit+g+c_visit·completedQ)，VisitCounts 是改进策略的量化计数（每动作 ≥ 1、和 ≥ 合法数），
 // RawVisitCounts 保留「和 = 根访问数」的原始合同；
 // 根价值和候选价值都在 0..1；评估器恒抛 → 每次模拟作废、整个决定退回合法清单第一项并记 "leaf evaluation failed"；
-// 叶子报「没见过的卡」→ 值按 0.5 回传并计数；换牌走评估器的换牌头（fixture 全留）；
+// 不计有效票的出口：叶子报「没见过的卡」→ 拒答叶不回传、不建子，边标拒答剪出后续选择，尝试撞 4 倍上限兜底，
+// 策略退回记 "all leaves refused"、质量块带位；只有对手回合的叶子拒答时恰好那个根子 0 访问、标拒答，其余照常完成；
+// 值不在 [0,1] → 那个槽作废计入 IllegalValues；步数线截断只计数不回传；守恒 Attempts == Completed + Refused + Dead + Truncated + Voided；
+// V 模型的均匀先验计数；换牌走评估器的换牌头（fixture 全留）；
 // 一回合里同一种动作挑满 NeuralPolicy.RepeatLimit 次后不再给它挑（护栏和 NeuralPolicy 同一条规则）。
 // 评估器用 tests/league-tools/data/tiny-evaluator.onnx（tools/league/train/fixture.py 生成的、没有网络的小模型，
 // V2 第 7 步起的新约定 fixture：元数据带 outputs、route_classes；旧一格的 tiny-policy.onnx 留给 game-log proof）：
 // logits = 动作行的种类码，value 随状态行微变（都在 0.5 附近），keep 全留，unseen 恒 0。
 // 拒答、作废和「只有价值头」的路径用本文件里的 IEvaluator 桩直接配 Search 测（fixture 造不出它们）。
-// 抽世界（V2 第 5 步，spec 2026-12-18-search-world-sampling-design.md，Search 构造器多收对手真实主牌表）：
+// 抽世界（V2 第 5 步，search-world-sampling 设计，Search 构造器多收对手真实主牌表）：
 // 同一个种子搜两次 WorldLog 逐条相同；对手暗区里候选并集内的牌任意换位、换成并集里别的牌，世界照旧（隔离）；
 // 残差槽每个世界都是真牌（采样器不把牌放上去）；身份/位置标记的牌不重抽；belief 桩给 [0.1, 0.9] 两候选，
 // 1,000 次模拟原型下标 1 的次数钉住确切数（采样器是固定的 splitmix64 流，确切可复现）；牌表发不满计 KeepShort；
@@ -79,7 +82,9 @@ internal static class SearchProof
             + " and the kind-code priors steered the pick to the highest kind code;"
             + " root and candidate values stay in 0..1;"
             + " an evaluator that always throws voids every simulation and the policy falls back to the first legal action with \"leaf evaluation failed\";"
-            + " leaves that report unseen cards are backed up as 0.5 and counted;"
+            + " leaves that report unseen cards are refused without a backup, pruned from later selection and counted,"
+            + " attempts split into completed, refused, dead ends, truncations and voided, a refused turn end gets no visits while its sibling completes,"
+            + " one illegal value voids exactly its own slot, and a one-step cap leaves every attempt without a vote;"
             + " a value-only model (V) searches anyway on uniform priors with the value head as the truncation value;"
             + " the mulligan keeps the whole hand through the evaluator's keep head;"
             + $" and the repeat guard stops offering the same action after {NeuralPolicy.RepeatLimit} picks in one turn;"
@@ -173,8 +178,9 @@ internal static class SearchProof
             "the same seed and simulation count rebuilt the same tree and picked the same action");
     }
 
-    // 拒答与作废：评估器恒抛（每次模拟作废，整个决定退回第一项）、恒报 unseen（叶子按 0.5 回传并计数）。
-    // fixture 造不出这两条，桩直接配 Search（也包一层 MctsPolicy 钉退回）。
+    // 拒答与作废：评估器恒抛（每次模拟作废，整个决定退回第一项）、恒报 unseen（叶子拒答、不回传、剪出后续选择）、
+    // 只有对手回合的叶子拒答（恰好一个根子剪掉）、值非法一次（那一个槽作废）、步数线截断（只计数）。
+    // fixture 造不出这些，桩直接配 Search（也包一层 MctsPolicy 钉退回原因和质量块）。
     private static void Refusals(Game game, Controller actor, List<PlayerTask> legal, string model)
     {
         // 顺序波（WaveSize = 1）：这个场景钉「每次模拟都作废」的确切计数，一次调用一波的语义下
@@ -197,16 +203,84 @@ internal static class SearchProof
         var sampled = new MctsPolicy(new ThrowingEvaluator(), 3, 4) { StrictPool = true };
         sampled.Choose(game, actor, legal);
         Check(sampled.LastFallback == "root evaluation failed", "sampled search evaluates the root before cloning");
+
+        // 全部拒答：每片叶子都不回传、不建子，被拒的候选剪出后续选择，16 次尝试（4 倍上限）全部按拒答计，没有一票到根。
         var refused = new Search(game, actor, legal, new UnseenEvaluator(), 3, 4) { WaveSize = 1 };
         while (!refused.Done) refused.Step();
-        Check(refused.Completed == 4 && refused.Voided == 0, "an unseen-reporting evaluator still completes every simulation");
-        Check(refused.RefusedLeaves > 0, $"the refused leaves are counted ({refused.RefusedLeaves})");
-        // 前提钉住：一次完成的模拟恰好评估一个叶子（终局、死路、400 步截断这三条出口都不走评估，直接按
-        // 真实结果或平局回传）。RefusedLeaves == Completed 说明四次模拟全部停在拒答叶子上，没有一次从
-        // 别的出口完成——下面的 RootValue == 0.5 才是「拒答的 0.5 回传到了根」，而不是带进了 1/0 的巧合平均。
-        Check(refused.RefusedLeaves == refused.Completed,
-            $"every simulation ended at a refused leaf, none at a terminal state, a dead end or the step cap ({refused.RefusedLeaves} of {refused.Completed})");
-        Check(refused.RootValue == 0.5f, $"the refused leaves' 0.5 reaches the root value ({refused.RootValue})");
+        Check(refused.RootUnseen, "an unseen-reporting root evaluation is recorded as a decision-level readout");
+        Check(refused.Completed == 0 && refused.Voided == 0 && refused.DeadEnds == 0 && refused.Truncated == 0,
+            $"an unseen-reporting evaluator completes nothing and voids nothing ({refused.Completed} completed, {refused.Voided} voided)");
+        Check(refused.Attempts == 16 && refused.RefusedSlots == 16,
+            $"every attempt stops at a refused leaf or subtree up to the 4x attempt cap ({refused.Attempts} attempts, {refused.RefusedSlots} refused)");
+        Check(refused.Attempts == refused.Completed + refused.RefusedSlots + refused.DeadEnds + refused.Truncated + refused.Voided,
+            "attempts split into completed, refused, dead ends, truncations and voided");
+        Check(refused.RawVisitCounts.Sum() == 0 && float.IsNaN(refused.RootValue) && refused.ChosenIndex == -1,
+            "a fully refused search leaves no visits, no root value and no action");
+        Check(refused.VisitCounts.All(visit => visit == 0),
+            $"refused candidates get no improved-policy mass ({string.Join(",", refused.VisitCounts)})");
+        Check(refused.RootChildren.Count(child => child.Refused) == Math.Min(16, refused.RootChildren.Count),
+            $"every root candidate the search reached is marked refused ({refused.RootChildren.Count(child => child.Refused)} of {refused.RootChildren.Count})");
+
+        var refusing = new MctsPolicy(new UnseenEvaluator(), 3, 4);
+        PlayerTask refusedTask = refusing.Choose(game, actor, legal);
+        Check(ReferenceEquals(refusedTask, legal[0]) && refusing.Fallbacks == 1 && refusing.LastFallback == "all leaves refused",
+            $"a decision whose leaves all refuse falls back to the first legal action ({refusing.LastFallback})");
+        DecisionQuality quality = refusing.LastQuality;
+        const DecisionQualityFlags expected = DecisionQualityFlags.RefusedLeaf | DecisionQualityFlags.UnseenRoot | DecisionQualityFlags.Fallback;
+        Check(quality.Attempts == 16 && quality.Completed == 0 && quality.Refused == 16 && quality.Voided == 0 && quality.Dead == 0
+            && quality.RootUnseen && (quality.Flags & expected) == expected,
+            $"the quality block carries the refusal accounting and its flags ({quality})");
+        Check(refusing.RefusedLeaves == 16 && refusing.LastRootVisits == 0 && refusing.LastImprovedCounts.All(visits => visits == 0),
+            "the policy aggregates the refused slots and writes zero visits for a fully refused decision");
+
+        // 只有一个根候选通向拒答叶（回合结束 → 对手回合的叶子）：恰好那个根子 0 访问、标拒答，另一个照常完成。
+        PlayerTask endTurn = legal.First(option => option.PlayerTaskType == PlayerTaskType.END_TURN);
+        PlayerTask play = legal.First(option => option.PlayerTaskType == PlayerTaskType.PLAY_CARD);
+        var two = new List<PlayerTask> { endTurn, play };
+        var partial = new Search(game, actor, two, new OpponentTurnRefusesEvaluator(), 5, 4) { WaveSize = 1 };
+        while (!partial.Done) partial.Step();
+        Check(partial.RootChildren.Count == 2 && partial.RootChildren[0].Refused && partial.RootChildren[0].Visits == 0
+            && !partial.RootChildren[1].Refused && partial.RootChildren[1].Visits > 0,
+            $"the turn end's leaf is refused and pruned while the play's subtree keeps completing ({partial.RootChildren.Count} root children,"
+            + $" visits {string.Join("/", partial.RootChildren.Select(child => child.Visits))})");
+        Check(partial.RawVisitCounts[0] == 0 && partial.RawVisitCounts[1] == partial.Completed && partial.Completed > 0,
+            $"only the play's subtree contributes visits ({partial.RawVisitCounts[0]}/{partial.RawVisitCounts[1]} for {partial.Completed} completed)");
+        Check(partial.RefusedSlots > 0 && partial.DeadEnds == 0 && partial.Truncated == 0 && partial.Voided == 0
+            && partial.Attempts == partial.Completed + partial.RefusedSlots,
+            $"attempts split into completed and refused only ({partial.Attempts} = {partial.Completed} + {partial.RefusedSlots})");
+        Check(partial.RootValue == 1f, $"every completed simulation is a root-actor leaf at value 1 ({partial.RootValue})");
+        Check(partial.ChosenIndex == 1 && partial.VisitCounts[0] == 0 && partial.VisitCounts[1] > 0,
+            $"the refused turn end gets no improved-policy mass and the play is chosen ({string.Join(",", partial.VisitCounts)}, chose {partial.ChosenIndex})");
+
+        // 值非法一次（第三次调用：根评估之后的第一片叶子之外）：那一个槽作废、它的边剪掉、不投票；
+        // 作废不占完成配额（Done 按完成数，Search.cs 的 4× 尝试上限兜底），所以补跑一次，4 次完成、5 次尝试。
+        var illegal = new Search(game, actor, legal, new IllegalOnceEvaluator(), 9, 4) { WaveSize = 1 };
+        while (!illegal.Done) illegal.Step();
+        Check(illegal.IllegalValues == 1 && illegal.Voided == 1 && illegal.Completed == 4 && illegal.Attempts == 5,
+            $"one illegal value voids exactly its own slot ({illegal.IllegalValues} illegal, {illegal.Voided} voided, {illegal.Completed} completed of {illegal.Attempts})");
+        Check(illegal.Attempts == illegal.Completed + illegal.RefusedSlots + illegal.DeadEnds + illegal.Truncated + illegal.Voided
+            && illegal.RootValue is >= 0f and <= 1f,
+            $"the legal votes still reach the root and the attempts still split ({illegal.RootValue})");
+
+        // 步数线截断：每次尝试走一步就到线，不回传。Gumbel 关掉跑这条——截断线盯的是步数合同，不是根目标的 halving；
+        // 完成配额下不回传的出口不占配额，尝试上限（4×）兜底把循环收住。
+        int savedSteps = Search.MaxDescentSteps;
+        bool savedGumbel = Search.Gumbel;
+        Search.MaxDescentSteps = 1;
+        Search.Gumbel = false;
+        try
+        {
+            var truncated = new Search(game, actor, legal, new ValueOnlyEvaluator(), 13, 4) { WaveSize = 1 };
+            while (!truncated.Done) truncated.Step();
+            // 步数线的账：每个根子第一次走到即截断（截断把边剪掉），根子全剪后余下的尝试按拒答子树计；
+            // 完成配额下这些出口不占配额，循环由尝试上限（4×）收住，全程没有一票回传。
+            Check(truncated.Truncated == legal.Count && truncated.Completed == 0 && truncated.DeadEnds == 0 && truncated.Voided == 0
+                    && truncated.RefusedSlots == truncated.Attempts - truncated.Truncated && truncated.Attempts == 16,
+                $"the one-step cap backs nothing up: {truncated.Truncated} root children truncate once each,"
+                + $" the pruned root refuses the remaining {truncated.RefusedSlots} of {truncated.Attempts} attempts, none completes");
+            Check(float.IsNaN(truncated.RootValue) && truncated.RawVisitCounts.Sum() == 0, "truncated slots leave no value and no visits");
+        }
+        finally { Search.MaxDescentSteps = savedSteps; Search.Gumbel = savedGumbel; }
     }
 
     // V 模型（只有价值头，没有策略头）：先验按 Priors 的 null 路径给均匀，叶子的截断值仍是价值头——
@@ -225,6 +299,8 @@ internal static class SearchProof
         Check(search.RawVisitCounts.Sum() == search.Completed,
             $"the raw candidate visits still add up to the root's ({search.RawVisitCounts.Sum()} of {search.Completed})");
         Check(search.RootValue is >= 0f and <= 1f, $"the V model's root value is in 0..1 ({search.RootValue})");
+        Check(search.UniformPriors > 0 && search.Attempts == search.Completed + search.RefusedSlots + search.DeadEnds + search.Truncated + search.Voided,
+            $"the V model's null logits take the uniform-prior branch and it is counted ({search.UniformPriors} times); attempts still split exactly");
         var policy = new MctsPolicy(new ValueOnlyEvaluator(), 7, 4);
         PlayerTask task = policy.Choose(game, actor, legal);
         Check(legal.Contains(task) && policy.Fallbacks == 0 && policy.LastChosen >= 0,
@@ -247,12 +323,14 @@ internal static class SearchProof
     }
 
     // 护栏：一回合里同一种动作挑满 NeuralPolicy.RepeatLimit 次后不再给它挑（换另一种），换一局重新数。
-    // 动作都只是拿来挑，不做。
+    // 动作都只是拿来挑，不做。挑选用桩钉死（分数按动作行下标递减，先验的差距远大于 Gumbel 噪声）：MctsPolicy 的
+    // 搜索种子按决定号变（MctsPolicy.DecisionSeed，同一个种子每个决定吃同一份噪声是旧合同的粒度），fixture 的种类码
+    // 分数只差一两位，连挑二十四次不保证落同一个动作——护栏的合同是「同一种动作挑满就不再给」，不靠种子钉挑选。
     private static void RepeatGuard(string model)
     {
         var game = LeagueCardsProof.NewGame(true, MechanicProof.Ogre);
         MechanicProof.Mana(game.Player1, 10);   // 手上的牌出得起、技能用得起：决定清单里有真动作可认
-        var policy = new MctsPolicy(new OnnxEvaluator(model), 1, Simulations);
+        var policy = new MctsPolicy(new IndexOrderEvaluator(), 1, Simulations);
         List<PlayerTask> legal = Runner.Legal(game);
         Check(legal.Count > 1, $"the scenario has more than one legal action ({legal.Count})");
         PlayerTask first = policy.Choose(game, game.Player1, legal);
@@ -932,6 +1010,74 @@ internal static class SearchProof
                 int count = Math.Max(1, batch[i].ActionCount);
                 results[i] = new EvaluatorResult { Logits = new float[count], Value = 0.5f, WinNow = 0f, LoseSoon = 0f,
                     Keep = new float[10], Belief = _belief, Unseen = 0 };
+            }
+            return results;
+        }
+
+        void IDisposable.Dispose() { }
+    }
+
+    /// <summary>分数按动作行下标递减（−10·i）的桩，值构造时给、不拒答：靠前的动作稳赢，挑选不靠噪声（护栏场景）。</summary>
+    private sealed class IndexOrderEvaluator : IEvaluator
+    {
+        private readonly float _value;
+
+        public IndexOrderEvaluator(float value = 0.5f) => _value = value;
+
+        public EvaluatorResult[] Evaluate(IReadOnlyList<Observation> batch)
+        {
+            var results = new EvaluatorResult[batch.Count];
+            for (int i = 0; i < results.Length; i++)
+            {
+                int count = Math.Max(1, batch[i].ActionCount);
+                var logits = new float[count];
+                for (int a = 0; a < count; a++) logits[a] = -10f * a;
+                results[i] = new EvaluatorResult { Logits = logits, Value = _value, WinNow = 0f, LoseSoon = 0f,
+                    Keep = new float[10], Belief = new float[8], Unseen = 0 };
+            }
+            return results;
+        }
+
+        void IDisposable.Dispose() { }
+    }
+
+    /// <summary>只有对手回合的叶子拒答的桩（unseen 1）：根方是先手，观察第 0 行第 1 格是「我是先手」，对手看得见的观察那一格是 0；
+    /// 根方行动的叶子值恒 1，分数按动作行下标递减。</summary>
+    private sealed class OpponentTurnRefusesEvaluator : IEvaluator
+    {
+        public EvaluatorResult[] Evaluate(IReadOnlyList<Observation> batch)
+        {
+            var results = new EvaluatorResult[batch.Count];
+            for (int i = 0; i < results.Length; i++)
+            {
+                int count = Math.Max(1, batch[i].ActionCount);
+                var logits = new float[count];
+                for (int a = 0; a < count; a++) logits[a] = -10f * a;
+                results[i] = new EvaluatorResult { Logits = logits, Value = 1f, WinNow = 0f, LoseSoon = 0f,
+                    Keep = new float[10], Belief = new float[8], Unseen = batch[i].Num1(0, 1) == 0 ? 1 : 0 };
+            }
+            return results;
+        }
+
+        void IDisposable.Dispose() { }
+    }
+
+    /// <summary>第三次调用给 NaN 的桩（顺序波里根评估是第一次，之后每次尝试一片叶子），其余值恒 0.25：值非法一次。</summary>
+    private sealed class IllegalOnceEvaluator : IEvaluator
+    {
+        private int _calls;
+
+        public EvaluatorResult[] Evaluate(IReadOnlyList<Observation> batch)
+        {
+            int call = _calls++;
+            var results = new EvaluatorResult[batch.Count];
+            for (int i = 0; i < results.Length; i++)
+            {
+                int count = Math.Max(1, batch[i].ActionCount);
+                var logits = new float[count];
+                for (int a = 0; a < count; a++) logits[a] = -10f * a;
+                results[i] = new EvaluatorResult { Logits = logits, Value = call == 2 ? float.NaN : 0.25f, WinNow = 0f, LoseSoon = 0f,
+                    Keep = new float[10], Belief = new float[8], Unseen = 0 };
             }
             return results;
         }

@@ -1,11 +1,17 @@
-"""读回 solostone-samples/4（.ls4）样本文件，做自洽对账（不变值⑪）。
+"""读回 solostone-samples/5（.ls5）样本文件，做自洽对账（不变值⑪）。
 
 格式以 sim/league/Samples.cs 的 SampleWriter / SampleSet 为准；这里只用标准库（struct），不引 numpy。
 parse()/readback() 返回一个 Reconciliation：
 - 头部：每行几个数、卡表词表、原型词表的条数、说明；
-- 每一局：块头、决定列表（每局的决定数、状态行数、动作行数、结果格）；
+- 每一局：块头、决定列表（每局的决定数、状态行数、动作行数、结果格；每个决定带格式 5 的质量块 q_*）；
 - 文件尾的九个数；
-- mismatches：文件尾计数和实际对不上的地方、一局的步数和决定数对不上的地方、非法的赢家/结果格。
+- mismatches：文件尾计数和实际对不上的地方、一局的步数和决定数对不上的地方、非法的赢家/结果格、质量块的旗标和计数
+  对不上（拒答旗标 ⇔ refused > 0、填充旗标 ⇒ dead > 0、词表旗标 ⇔ unindexed > 0、没有尝试的普通决定不带搜索出口
+  旗标）、-2 决定的访问数和质量块对不上（回传了就有访问、没回传就没有访问；文件说明不带 gumbel=1 时 visits 是
+  原始访问数，和 completed 相等——Gumbel 开时是改进策略的量化计数，和回传数没有等式）。
+
+质量块本身不守恒（attempts != completed + refused + dead + voided）、计数为负、旗标位不在已知集合里，和结构错误一样
+抛 FormatError。
 
 结构本身读不下去（魔数不对、截断、状态行块或动作块的行数和头对不上、文件尾不正好结束文件）抛
 FormatError（ValueError 的子类）。
@@ -24,13 +30,13 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-MAGIC = b"LSAMPLE4"
+MAGIC = b"LSAMPLE5"
 WIDTH = 16
 STATS = 8
 PROFILE_LEN = 52
 FIXED_ROWS = 18          # Observation.FixedRows
 ACTIVATION_ROWS = 1      # Observation.ActivationRows
-HEAD_BYTES = 52          # 13 个数：6 个 int、单精度 win 率、6 个 int
+HEAD_BYTES = 84          # 21 个数：格式 4 的 13 个（6 个 int、单精度 win 率、6 个 int）加格式 5 的质量块 8 个 int
 STATE_ROW_BYTES = 12 + 2 * WIDTH     # 卡、第二张卡、原型序号各 4 字节，加 16 个 short
 ACTION_ROW_BYTES = 8 + 2 * WIDTH     # 卡、第二张卡各 4 字节，加 16 个 short（没有原型列）
 TRAILER_FIELDS = ("games_unfinished", "games_crashed", "games", "decisions", "rollouts",
@@ -46,8 +52,19 @@ QUALITY_SEARCH_AUDITED = 64
 QUALITY_SEARCH_REFUSED = 128
 QUALITY_SEARCH_FAULT = 256
 QUALITY_SEARCH_OVERFLOW = 512
+QUALITY_SEARCH_VOCAB_MISSING = 1024   # 这局至少一个搜索决定的根观察里有词表外的卡（①类，严格准入隔离）
+QUALITY_SEARCH_PADDING = 2048         # 至少一个搜索决定出了死路或截断出口（③类填充，不回传）
+QUALITY_SEARCH_ILLEGAL = 4096         # 至少一个搜索决定里网络给的值不在 [0,1]（④类，作废）
 QUALITY_ISSUES = (QUALITY_SEARCH_FALLBACK | QUALITY_CRASHED | QUALITY_BLANK_PLAYED | QUALITY_REPLAY_UNALIGNED
-                  | QUALITY_SEARCH_REFUSED | QUALITY_SEARCH_FAULT | QUALITY_SEARCH_OVERFLOW)
+                  | QUALITY_SEARCH_REFUSED | QUALITY_SEARCH_FAULT | QUALITY_SEARCH_OVERFLOW
+                  | QUALITY_SEARCH_VOCAB_MISSING | QUALITY_SEARCH_PADDING | QUALITY_SEARCH_ILLEGAL)
+
+# 与 Samples.cs 的 DecisionQualityFlags 对应（决定头 q_flags 的位序）
+Q_VOCAB_MISSING, Q_UNSEEN_ROOT, Q_REFUSED_LEAF, Q_DEAD_END, Q_TRUNCATED, Q_ILLEGAL, Q_FALLBACK, Q_OVERFLOW = (
+    1, 2, 4, 8, 16, 32, 64, 128)
+Q_GUARDED, Q_KEEP_ALL, Q_UNIFORM_PRIOR = 256, 512, 1024
+Q_ALL = (Q_VOCAB_MISSING | Q_UNSEEN_ROOT | Q_REFUSED_LEAF | Q_DEAD_END | Q_TRUNCATED | Q_ILLEGAL | Q_FALLBACK
+         | Q_OVERFLOW | Q_GUARDED | Q_KEEP_ALL | Q_UNIFORM_PRIOR)
 
 
 def game_status(status: int) -> tuple[int, int]:
@@ -60,7 +77,7 @@ TRAILER_BYTES = 7 * 4 + 2 * 8       # 哨兵 -1 之后的 7 个 int 加两个 lo
 
 
 class FormatError(ValueError):
-    """文件不是这个读者认识的 solostone-samples/4 布局，或者被截断了。"""
+    """文件不是这个读者认识的 solostone-samples/5 布局，或者被截断了。"""
 
 
 @dataclass
@@ -86,6 +103,15 @@ class Decision:
     crash: int = 0
     unfinished: int = 0
     outcome: float | None = None
+    # 格式 5 的质量块：搜索的尝试数按出口分账（守恒 attempts == completed + refused + dead + voided），非搜索座位全 0
+    q_flags: int = 0
+    q_attempts: int = 0
+    q_completed: int = 0
+    q_refused: int = 0
+    q_voided: int = 0
+    q_fault: int = 0
+    q_dead: int = 0
+    q_unindexed: int = 0
 
     @property
     def mulligan(self) -> bool:
@@ -99,6 +125,12 @@ class Decision:
     def label_valid(self) -> bool:
         """崩了的加没打完的没超过一半，标签可信（12-16 设计第 3 节）。"""
         return self.rollouts > 0 and (self.crash + self.unfinished) * 2 <= self.rollouts
+
+    @property
+    def refused(self) -> bool:
+        """碰过不计有效票的出口（四类拒答、填充、退回）：它的 value 和改进策略计数不是搜索的判断。"""
+        return bool(self.q_flags & (Q_VOCAB_MISSING | Q_UNSEEN_ROOT | Q_REFUSED_LEAF | Q_DEAD_END | Q_TRUNCATED
+                                    | Q_ILLEGAL | Q_FALLBACK))
 
 
 @dataclass
@@ -255,11 +287,16 @@ class _Reader:
 
 
 def parse(data: bytes, path: str | Path = "<bytes>") -> Reconciliation:
-    """照格式 4 读整个字节串，核对结构并返回对账结果；结构读不下去抛 FormatError。"""
+    """照格式 5 读整个字节串，核对结构并返回对账结果；结构读不下去抛 FormatError。"""
     reader = _Reader(bytes(data), path)
     if data[:len(MAGIC)] != MAGIC:
         magic = bytes(data[:8])
-        raise FormatError(f"{path}: not a solostone-samples/4 file (magic {magic!r})")
+        older = {b"LSAMPLE4": "4", b"LSAMPLE3": "3", b"LSAMPLE2": "2"}.get(magic)
+        if older == "4":
+            raise FormatError(f"{path}: not a solostone-samples/5 file: it holds solostone-samples/4, which is no longer read"
+                              " (the per-decision quality block was added in format 5) - resample with the current simulator")
+        tail = f": it holds solostone-samples/{older}, which is no longer read" if older else ""
+        raise FormatError(f"{path}: not a solostone-samples/5 file{tail} (magic {magic!r})")
     reader.skip(len(MAGIC))
     width = reader.i32()
     if width != WIDTH:
@@ -322,6 +359,9 @@ def parse(data: bytes, path: str | Path = "<bytes>") -> Reconciliation:
     trailer = dict(zip(TRAILER_FIELDS, values))
 
     mismatches: list[str] = []
+    # 模拟器只在 Gumbel 根目标开着时往说明里追加 gumbel=1（Sampling.cs）；没有这个标记时 -2 决定的 visits 是原始访问数，
+    # 和回传数相等。开着时是改进策略的量化计数（×256 取整），和回传数没有等式，只核「回传了就有访问、没回传就没有访问」。
+    raw_visits = "gumbel=1" not in tag
     for game in games:
         if game.winner not in (0, 1, 2):
             mismatches.append(f"game {game.index}: winner {game.winner} is not 0, 1 or 2")
@@ -339,6 +379,31 @@ def parse(data: bytes, path: str | Path = "<bytes>") -> Reconciliation:
                 if decision.outcome not in (0.0, 0.5, 1.0):
                     mismatches.append(f"game {game.index}, decision {decision.step}: outcome cell"
                                       f" {decision.outcome} is not 0, 0.5 or 1")
+        for decision in game.decisions:
+            where = f"game {game.index}, decision {decision.step}"
+            if decision.q_attempts != decision.q_completed + decision.q_refused + decision.q_dead + decision.q_voided:
+                mismatches.append(f"{where}: the quality block does not add up ({decision.q_attempts} attempts,"
+                                  f" {decision.q_completed} completed, {decision.q_refused} refused, {decision.q_dead} dead,"
+                                  f" {decision.q_voided} voided)")
+            if (decision.q_flags & Q_REFUSED_LEAF and decision.q_refused == 0) or (decision.q_refused and not decision.q_flags & Q_REFUSED_LEAF):
+                mismatches.append(f"{where}: the refused-leaf flag and the refused count disagree"
+                                  f" (flags {decision.q_flags}, refused {decision.q_refused})")
+            if (decision.q_flags & (Q_DEAD_END | Q_TRUNCATED)) and decision.q_dead == 0:
+                mismatches.append(f"{where}: a padding flag is set with no dead-end or truncated slot (flags {decision.q_flags})")
+            if (decision.q_flags & Q_VOCAB_MISSING) != (decision.q_unindexed > 0):
+                mismatches.append(f"{where}: the vocabulary flag and the unindexed count disagree"
+                                  f" (flags {decision.q_flags}, unindexed {decision.q_unindexed})")
+            # 换牌不搜索，换牌头的 unseen_root 是换牌头拒答造成的全留，不算；普通决定没有尝试就不该带搜索出口的旗标。
+            if decision.kind == 1 and decision.q_attempts == 0 and decision.q_flags & (Q_REFUSED_LEAF | Q_DEAD_END | Q_TRUNCATED | Q_ILLEGAL | Q_FALLBACK | Q_UNSEEN_ROOT):
+                mismatches.append(f"{where}: a decision without search attempts carries a search outcome flag ({decision.q_flags})")
+            if decision.label == -2 and decision.visits is not None:
+                if raw_visits and sum(decision.visits) != decision.q_completed:
+                    mismatches.append(f"{where}: the visit counts add up to {sum(decision.visits)}, the quality block completed"
+                                      f" {decision.q_completed}")
+                if decision.q_completed == 0 and any(decision.visits):
+                    mismatches.append(f"{where}: the search completed nothing but the visit counts are not all zero")
+                if decision.q_completed > 0 and not any(decision.visits):
+                    mismatches.append(f"{where}: the search completed {decision.q_completed} simulations but every visit count is 0")
 
     actual = {
         "games_unfinished": sum(1 for game in games if game.finished == 0),
@@ -361,7 +426,8 @@ def parse(data: bytes, path: str | Path = "<bytes>") -> Reconciliation:
 
 
 def _read_decision(reader: _Reader, game_index: int) -> Decision:
-    """一个决定：52 字节头、状态行块、动作块，以及按头里字段决定的访问次数尾巴和往后模拟尾巴。"""
+    """一个决定：84 字节头（格式 4 的 13 个数加格式 5 的质量块 8 个 int）、状态行块、动作块，以及按头里字段决定的
+    访问次数尾巴和往后模拟尾巴。质量块守恒在头里就核（写侧 C# 也核）：分账不齐的文件不是这个写法写出来的。"""
     step = reader.i32()
     seat = reader.i32()
     turn = reader.i32()
@@ -375,6 +441,8 @@ def _read_decision(reader: _Reader, game_index: int) -> Decision:
     counts = reader.i32()
     actions = reader.i32()
     rollouts = reader.i32()
+    q_flags = struct.unpack("<I", reader.take(4))[0]
+    q_attempts, q_completed, q_refused, q_voided, q_fault, q_dead, q_unindexed = reader.i32s(7)
     where = f"game {game_index}, decision {step}"
     if seat not in (1, 2):
         raise FormatError(f"{reader.path}: {where}: seat is {seat}, not 1 or 2")
@@ -382,6 +450,13 @@ def _read_decision(reader: _Reader, game_index: int) -> Decision:
         raise FormatError(f"{reader.path}: {where}: kind is {kind}, not 0 (mulligan) or 1 (plain)")
     if min(hand, mine, theirs, counts, actions, rollouts) < 0:
         raise FormatError(f"{reader.path}: {where}: a head count is negative")
+    if q_flags & ~Q_ALL:
+        raise FormatError(f"{reader.path}: {where}: q_flags {q_flags} carries bits outside the known flag set")
+    if min(q_attempts, q_completed, q_refused, q_voided, q_fault, q_dead, q_unindexed) < 0:
+        raise FormatError(f"{reader.path}: {where}: a quality-block count is negative")
+    if q_attempts != q_completed + q_refused + q_dead + q_voided:
+        raise FormatError(f"{reader.path}: {where}: the quality block does not add up ({q_attempts} attempts,"
+                          f" {q_completed} completed, {q_refused} refused, {q_dead} dead, {q_voided} voided)")
     rows = reader.i32()
     expected_rows = FIXED_ROWS + ACTIVATION_ROWS + hand + mine + theirs + counts
     if rows != expected_rows:
@@ -410,19 +485,21 @@ def _read_decision(reader: _Reader, game_index: int) -> Decision:
     return Decision(step=step, seat=seat, turn=turn, kind=kind, label=label, phase=phase, value=value,
                     hand=hand, mine=mine, theirs=theirs, counts=counts, actions=actions,
                     rollouts=rollouts, rows=rows, action_rows=action_rows, visits=visits,
-                    finish=finish, threat=threat, crash=crash, unfinished=unfinished)
+                    finish=finish, threat=threat, crash=crash, unfinished=unfinished,
+                    q_flags=q_flags, q_attempts=q_attempts, q_completed=q_completed, q_refused=q_refused,
+                    q_voided=q_voided, q_fault=q_fault, q_dead=q_dead, q_unindexed=q_unindexed)
 
 
 def readback(path: str | Path) -> Reconciliation:
-    """读一份 .ls4 文件并返回对账结果；文件不存在抛 OSError，结构不对抛 FormatError。"""
+    """读一份 .ls5 文件并返回对账结果；文件不存在抛 OSError，结构不对抛 FormatError。"""
     path = Path(path)
     return parse(path.read_bytes(), path)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Read back solostone-samples/4 (.ls4) sample files and reconcile their trailer counts.")
-    parser.add_argument("paths", nargs="+", help=".ls4 sample files to read back")
+        description="Read back solostone-samples/5 (.ls5) sample files and reconcile their trailer counts.")
+    parser.add_argument("paths", nargs="+", help=".ls5 sample files to read back")
     args = parser.parse_args(argv)
     status = 0
     for value in args.paths:

@@ -1,8 +1,9 @@
 """search_value 读侧的测试：搜索自博弈座位的根值落在决策头的 value 字段（写侧是 SamplesProof 逐决定对拍的事），
 「跑过搜索」的凭据是答案是访问次数（label == -2）——只有搜索座位这么答，所以读侧拿 -2 当开关、
 其余决策一律 nan（老师、重演转换、网络自己出手的记录 value 是别家语义，不冒充搜索值）。
-这里用独立的小字节写入器（格式 4 的排法，对齐 test_train.write_samples）造四种决定各一条：
-搜索过的、搜索了但没访问出的（回退）、老师判下标的、换牌的；两条装载路（解码进内存、磁盘缓存）读数一致。"""
+格式 5 起拒答过的决定（质量块 q_flags 带四类拒答、填充或退回）也是 nan，有效访问数同样对它置 None。
+这里用独立的小字节写入器（格式 5 的排法，对齐 test_train.write_samples）造决定：
+搜索过的、搜索了但没访问出的（回退）、拒答过的、老师判下标的、换牌的；两条装载路（解码进内存、磁盘缓存）读数一致。"""
 import gc
 import os
 import struct
@@ -38,21 +39,22 @@ def tearDownModule():
         TEST_CACHE.cleanup()
 
 
-def decision(*, label, value, kind=1, visits=None, seat=1, turn=5, hand=2, mine=1, theirs=1, counts=2, actions=2, seed=0):
+def decision(*, label, value, kind=1, visits=None, seat=1, turn=5, hand=2, mine=1, theirs=1, counts=2, actions=2, seed=0,
+             q=(0,) * 8):
     """一个决定：状态行 n = 18 固定 + 1 激活 + 手牌 + 我的随从 + 对方的随从 + 计数；动作单独 actions 行；
-    rollouts 0（这一测不往后模拟）。"""
+    rollouts 0（这一测不往后模拟）。q 是格式 5 的质量块（q_flags 加 7 个计数），缺省全 0。"""
     rows = S.FIXED_ROWS + S.ACTIVATION_ROWS + hand + mine + theirs + counts
     rng = np.random.default_rng(seed)
     return dict(seat=seat, turn=turn, kind=kind, label=label, phase=3, value=value, hand=hand, mine=mine,
-                theirs=theirs, counts=counts, actions=actions, visits=visits,
+                theirs=theirs, counts=counts, actions=actions, visits=visits, q=q,
                 cards=rng.integers(-1, len(VOCAB), (rows, 2)), decks=np.full(rows, -1),
                 nums=rng.integers(-100, 1000, (rows, S.WIDTH)),
                 acards=rng.integers(-1, len(VOCAB), (actions, 2)), anums=rng.integers(-100, 1000, (actions, S.WIDTH)))
 
 
-def write_ls4(path, decisions):
-    """照 solostone-samples/4 写一份一局的小文件：头（词表、空原型表、说明）、一局、文件尾。
-    决定的排法：头 13 个数、状态行块（行数 int 加四列）、动作块（行数 int 加三列）、
+def write_ls5(path, decisions):
+    """照 solostone-samples/5 写一份一局的小文件：头（词表、空原型表、说明）、一局、文件尾。
+    决定的排法：头 13 个数接 8 个 int 的质量块、状态行块（行数 int 加四列）、动作块（行数 int 加三列）、
     答案 -2 的尾巴带访问次数。"""
     out = bytearray(S.MAGIC)
     out += struct.pack("<ii", S.WIDTH, len(VOCAB))
@@ -73,6 +75,7 @@ def write_ls4(path, decisions):
     for index, d in enumerate(decisions):
         out += struct.pack("<iiiiiifiiiiii", index, d["seat"], d["turn"], d["kind"], d["label"], d["phase"], d["value"],
                            d["hand"], d["mine"], d["theirs"], d["counts"], d["actions"], 0)
+        out += struct.pack("<I7i", *d["q"])                                # 格式 5 的质量块
         rows = len(d["cards"])
         out += struct.pack("<i", rows)                                     # 状态行块的行数
         out += struct.pack(f"<{rows}i", *d["cards"][:, 0].tolist())
@@ -92,11 +95,15 @@ def write_ls4(path, decisions):
 
 
 def four_decisions():
-    """四种决定各一条：搜索过的（根值 0.62）、搜索了但没访问出的（回退，nan）、老师判下标的（value 是别家语义）、
+    """五种决定各一条：搜索过的（根值 0.62，10 次尝试全部回传）、搜索了但没访问出的（两次尝试都进死路，回退，nan）、
+    拒答过的（两次尝试停在拒答叶，根值 0.55 是残缺树的均值，不当目标）、老师判下标的（value 是别家语义）、
     换牌的（留位掩码答案）。"""
     return [
-        decision(label=-2, value=0.62, visits=[3, 0, 7], turn=5, actions=3, seed=1),
-        decision(label=-2, value=float("nan"), visits=[0, 0], turn=7, seed=2),
+        decision(label=-2, value=0.62, visits=[3, 0, 7], turn=5, actions=3, seed=1, q=(0, 10, 10, 0, 0, 0, 0, 0)),
+        decision(label=-2, value=float("nan"), visits=[0, 0], turn=7, seed=2,
+                 q=(S.Q_FALLBACK | S.Q_DEAD_END, 2, 0, 0, 0, 0, 2, 0)),
+        decision(label=-2, value=0.55, visits=[4, 2], turn=8, seed=5,
+                 q=(S.Q_REFUSED_LEAF, 8, 6, 2, 0, 0, 0, 0)),
         decision(label=1, value=0.9, turn=9, seed=3),
         decision(label=0b101, value=float("nan"), kind=0, turn=0, hand=3, mine=0, theirs=0, counts=0, actions=0, seed=4),
     ]
@@ -105,19 +112,46 @@ def four_decisions():
 class SearchValue(LeagueCase):
     def setUp(self):
         super().setUp()
-        self.path = self.tmp_path / "a.ls4"
-        write_ls4(self.path, four_decisions())
+        self.path = self.tmp_path / "a.ls5"
+        write_ls5(self.path, four_decisions())
 
     def test_search_decisions_carry_the_root_value_and_the_rest_is_nan(self):
         s = S.load([self.path], cache=False)
-        expected = np.array([0.62, np.nan, np.nan, np.nan], dtype=np.float32)
+        expected = np.array([0.62, np.nan, np.nan, np.nan, np.nan], dtype=np.float32)
         out = s.search_value()
         self.assertEqual(out.dtype, np.float32)
         np.testing.assert_array_equal(out, expected)
-        # 头里的 value 照旧原样（0.9 是老师路的记录值）：nan 是 -2 这一关筛出来的，不是 value 丢了。
-        self.assertEqual(int((s.label == -2).sum()), 2)
+        # 头里的 value 照旧原样（0.9 是老师路的记录值，0.55 是拒答决定的记录值）：nan 是 -2 和拒答两关筛出来的，不是 value 丢了。
+        self.assertEqual(int((s.label == -2).sum()), 3)
         self.assertEqual(s.value[0], np.float32(0.62))
-        self.assertEqual(s.value[2], np.float32(0.9))
+        self.assertEqual(s.value[2], np.float32(0.55))
+        self.assertEqual(s.value[3], np.float32(0.9))
+
+    def test_refused_decisions_give_up_their_visits(self):
+        """refused() 按质量块的旗标判：回退（死路填充）和拒答叶为真，干净的搜索为假；有效访问数对它们置 None。"""
+        s = S.load([self.path], cache=False)
+        np.testing.assert_array_equal(s.refused(), [False, True, True, False, False])
+        self.assertEqual(s.q_attempts.tolist(), [10, 2, 8, 0, 0])
+        self.assertEqual(s.q_completed.tolist(), [10, 0, 6, 0, 0])
+        self.assertEqual(s.q_refused.tolist(), [0, 0, 2, 0, 0])
+        self.assertEqual(s.q_dead.tolist(), [0, 2, 0, 0, 0])
+        effective = s.effective_visits()
+        np.testing.assert_array_equal(effective[0], [3, 0, 7])
+        self.assertIsNone(effective[1])
+        self.assertIsNone(effective[2])
+        # 没有质量块的手工 Samples 一律不算拒答
+        bare = S.Samples.__new__(S.Samples)
+        bare.q_flags = None
+        bare.label = np.zeros(3, dtype=np.int32)
+        np.testing.assert_array_equal(bare.refused(), [False, False, False])
+
+    def test_a_non_conserving_quality_block_is_refused_at_load(self):
+        """质量块不守恒（尝试数 != 回传 + 拒答 + 填充 + 作废）的文件不装载：和结构错误一样响亮。"""
+        bad = four_decisions()
+        bad[0]["q"] = (0, 11, 10, 0, 0, 0, 0, 0)
+        write_ls5(self.path, bad)
+        with self.assertRaisesRegex(ValueError, "quality block"):
+            S.load([self.path], cache=False)
 
     def test_the_cached_and_decoded_readings_agree(self):
         """缓存来的（value、label 走小数组列）和解码进内存的读数一致：同一份文件两条路逐位相同。"""
@@ -126,6 +160,7 @@ class SearchValue(LeagueCase):
         self.assertIsNotNone(cached)
         np.testing.assert_array_equal(cached, decoded)
         self.assertEqual(cached.dtype, np.float32)
+        np.testing.assert_array_equal(S.load([self.path], cache=True).refused(), [False, True, True, False, False])
 
 
 if __name__ == "__main__":

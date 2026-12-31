@@ -5,9 +5,9 @@ using SabberStoneCore.Tasks.PlayerTasks;
 
 namespace LeagueSim;
 
-// 重放记录 → 样本文件（solostone-samples/4）。负责人真实对局的记录（solostone-replay/1，replay_from_log.py
+// 重放记录 → 样本文件（solostone-samples/5）。负责人真实对局的记录（solostone-replay/1，replay_from_log.py
 // 从 Power.log 转出来的，或引擎自己录的）走 ReplayPlayer 的重放——局面逐步照记录校齐，每个决定（换牌、
-// 打出、攻击、英雄技能、回合结束、选择）在动作执行前取观察和答案，写成两个座位的 .ls4。
+// 打出、攻击、英雄技能、回合结束、选择）在动作执行前取观察和答案，写成两个座位的 .ls5（质量块全 0：重演没有搜索）。
 // 文件的 tag 带 owner-replay：evaluate 读到这个 tag 就把它的吻合率作为「负责人吻合率」一行报出来。
 // 重放走「接着比」模式：做不了的决定不写样本，按数和原因报出来（不静默）。
 // 答案的写法和 RecordingPolicy 一致：普通决定是合法清单的下标，换牌是「留」的位掩码；阶段走全来源的下限：1（换牌）、2（普通）。
@@ -138,7 +138,7 @@ public static class ReplaySamples
                 seed: GroupSeed(record.Source), first: record.FirstPlayer, quality: quality);
             // 重演转换不做往后模拟：文件尾照写一份全 0 的（读得出，读数不可信）。
             writers[seat].Finish(new SampleRunSummary());
-            files[seat] = Path.Combine(outDir, $"{baseName}-seat{seat + 1}.ls4");
+            files[seat] = Path.Combine(outDir, $"{baseName}-seat{seat + 1}.ls5");
             File.WriteAllBytes(files[seat], streams[seat].ToArray());
         }
         result.Files = files;

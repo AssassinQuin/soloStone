@@ -18,8 +18,8 @@ from . import samples as S
 from .heads import ALL_HEADS, HEAD_OUTPUTS
 from .model import HAND_ROWS, Net
 from .readback import (QUALITY_BLANK_PLAYED, QUALITY_CRASHED, QUALITY_KNOWN, QUALITY_REPLAY_UNALIGNED,
-                       QUALITY_SEARCH_AUDITED, QUALITY_SEARCH_FALLBACK, QUALITY_SEARCH_FAULT,
-                       QUALITY_SEARCH_OVERFLOW, QUALITY_SEARCH_REFUSED)
+                       QUALITY_SEARCH_AUDITED, QUALITY_SEARCH_FALLBACK, QUALITY_SEARCH_FAULT, QUALITY_SEARCH_ILLEGAL,
+                       QUALITY_SEARCH_OVERFLOW, QUALITY_SEARCH_PADDING, QUALITY_SEARCH_REFUSED, QUALITY_SEARCH_VOCAB_MISSING)
 
 STATE_ROWS = S.MAX_ROWS          # Observation.MaxRows：状态行补空到这个数
 ACTION_ROWS = S.MAX_ACTIONS      # Observation.MaxActions：动作行补空到这个数
@@ -82,6 +82,9 @@ class Targets:
         if horizon:
             self.horizon, self.has_horizon = horizon_targets(s)
         valid = s.label_valid()
+        # 带扣：有拒答叶的决定没有搜索的判断，search_value() 必须已把它置 NaN（旧文件没有质量块，q 列全 0 自然通过）。
+        if s.q_refused is not None and ((s.q_refused > 0) & np.isfinite(s.search_value())).any():
+            raise ValueError("a decision with refused leaves carries a search root value: search_value() must blank refused decisions")
         denominator = np.maximum(s.rollout_completed(), 1)
         self.win_now = np.where(valid, s.roll_finish / denominator, 0.0).astype(np.float32)
         self.lose_soon = np.where(valid, s.roll_threat / denominator, 0.0).astype(np.float32)
@@ -397,6 +400,8 @@ def sample_partition(s: S.Samples, hold_game: np.ndarray, strict: bool = False):
         missing_root[s.game[searched & ~(np.isfinite(s.value) & (s.value >= 0) & (s.value <= 1))]] = True
         search_games = np.zeros(s.games, dtype=bool)
         search_games[s.game[s.label == -2]] = True
+        # 四类拒答的逐局位（格式 5 起写）：①词表外行严格隔离、③填充（死路/截断）形状可疑、④非法值已作废；
+        # 旧文件（没有质量块）这些位恒 0，照旧只按原来的原因拒。
         reasons = {
             "crashed": crashed,
             "unfinished": known & ~crashed & (s.finished == 0),
@@ -407,6 +412,9 @@ def sample_partition(s: S.Samples, hold_game: np.ndarray, strict: bool = False):
             "search_refused": (quality & QUALITY_SEARCH_REFUSED) != 0,
             "search_fault": (quality & QUALITY_SEARCH_FAULT) != 0,
             "search_overflow": (quality & QUALITY_SEARCH_OVERFLOW) != 0,
+            "search_vocab_missing": (quality & QUALITY_SEARCH_VOCAB_MISSING) != 0,
+            "search_padding": (quality & QUALITY_SEARCH_PADDING) != 0,
+            "search_illegal": (quality & QUALITY_SEARCH_ILLEGAL) != 0,
             "missing_root": missing_root,
             "legacy_unknown": ~known,
         }
@@ -419,6 +427,10 @@ def sample_partition(s: S.Samples, hold_game: np.ndarray, strict: bool = False):
 
         report = {"mode": "strict", "reasons": {name: counts(games) for name, games in reasons.items()},
                   "accepted": counts(admitted), "rejected": counts(rejected)}
+        # 逐决定的拒答分账：停在拒答叶的决定数、回传了一部分尝试的决定数（旧文件没有质量块，两数都是 0）。
+        if s.q_refused is not None:
+            report["decisions_refused"] = int((s.q_refused > 0).sum())
+            report["decisions_partial"] = int(((s.q_completed > 0) & (s.q_completed < s.q_attempts)).sum())
         idx = idx[admitted[s.game[idx]]]
     hold = hold_game[s.game[idx]]
     return idx[~hold], idx[hold], admitted, report
@@ -779,8 +791,10 @@ def within_brier(prediction, outcome, keys) -> float:
 
 
 def visit_rows(s: S.Samples, idx):
-    """只取有选择且搜索实际访问过的决定，返回批内行号和合法动作的访问数。"""
-    for row in np.flatnonzero((s.kind[idx] == 1) & (s.label[idx] == -2) & (s.actions[idx] > 1)):
+    """只取有选择、搜索实际访问过且没有拒答的决定，返回批内行号和合法动作的访问数。拒答过的决定（质量块的拒答、
+    填充、退回旗标，见 Samples.refused）不从这里出目标：它的改进策略计数里没有真值的候选是 0，不是搜索的判断。"""
+    refused = s.refused()
+    for row in np.flatnonzero((s.kind[idx] == 1) & (s.label[idx] == -2) & (s.actions[idx] > 1) & ~refused[idx]):
         d = idx[row]
         visits = np.asarray(s.visits[d], dtype=np.float64)
         if visits.shape != (int(s.actions[d]),) or np.any(visits < 0):

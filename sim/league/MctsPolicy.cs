@@ -14,18 +14,21 @@ namespace LeagueSim;
 /// <para>每个可搜索的决定建一个 <see cref="Search"/>：评估器从构造进来（<c>--model</c> 的 ONNX 模型），
 /// 模拟数 <see cref="Simulations"/>、探索常数 <see cref="Exploration"/> 照旧可调。严格模式由 <see cref="StrictPool"/> 开启公开采样。
 /// 兼容模式在提供 <see cref="TheirTrueList"/> 时抽样，未提供时直接在副本中搜索。
+/// 每个决定的搜索种子是 <see cref="DecisionSeed"/>（座位种子掺决定号）：Gumbel 噪声、根噪声和终选抽签每决定一份，
+/// 同一局里形状相同的两个根不再吃同一份噪声。
 /// 换牌走评估器的换牌头（合不成「留下哪几张」就全留，照 NeuralPolicy 的换牌路子），不搜索、不退回；唯一合法动作
 /// 直答；其余决定先过回合内的重复护栏（<see cref="RepeatGuard"/>，自己的计数表，换了局或回合先清——和 NeuralPolicy
 /// 同一条规则），过滤后的清单进搜索。终选温度的局数窗口（SOLOSTONE_PICK_TEMP_MOVES，缺省关）由这里数好
 /// 每局的第几个可搜索决定传给搜索（<see cref="Search.PickTempMoveIndex"/>）。</para>
-/// <para>兜底（§8）：全部模拟作废（克隆失败、装世界失败、评估失败、构造时的根评估失败）按失败阶段分别报告；
-/// 搜索没有产出记 <c>"the search produced nothing"</c>；都取合法清单第一项并计一次回退（<see cref="Fallbacks"/>）。
+/// <para>兜底（§8）：一个模拟都没完成（全部拒答、全部作废、全部死路或截断）按原因分别报告；搜索没有产出记
+/// <c>"the search produced nothing"</c>；都取合法清单第一项并计一次回退（<see cref="Fallbacks"/>）。
 /// 读数（LastVisitCounts 等）全部保留，对局日志（SeatPolicies.LoggedPolicy）和汇总行照旧读；访问数和价值摆在
 /// 传入的合法清单上——护栏拿走过的动作是 0（按任务对回原清单的下标）。搜索自博弈的样本答案也从这三个读数出
 /// （SeatPolicies 的搜索座位按 AnswerSource.Search 拿住这个实例）：普通决定是 <see cref="LastImprovedCounts"/>
 /// （Gumbel 根目标的改进策略量化计数，样本写 -2；原始访问数在 <see cref="LastVisitCounts"/>，对局日志读），
 /// 换牌是 <see cref="LastChosen"/> 指的那一个 ChooseTask（留下的那几张，样本写留位）——设计第 3、6、8 节。
-/// 抽世界的读数：每个决定一份
+/// 每个决定的质量块在 <see cref="LastQuality"/>（尝试数、回传数、拒答/死路/截断/非法的出口数、词表外行数），样本格式 5 写进决定头。</para>
+/// <para>抽世界的读数：每个决定一份
 /// LastWorld*（抽到的原型/版本取世界记录的最后一条，重抽/残差/发不满是这次搜索的累计），世界账 LastWorldAccount /
 /// LastWorldDrops / LastWorldFailure 按来源记槽、公开扣减和候选淘汰；跨决定累计
 /// WorldMs/WorldsSampled/ProvenanceRedrawn/ResidualKept/KeepShort/InstallFailures/WorldUnsolvable，Program 汇总打印。
@@ -35,6 +38,11 @@ namespace LeagueSim;
 public sealed class MctsPolicy : IValuePolicy
 {
     public string Name => "mcts";
+
+    /// <summary>一个决定的搜索种子：座位种子加决定号乘一个奇素数（unchecked 回绕）；第 0 个决定就是座位种子，
+    /// 只做一个决定的调用方（proof 钉住的抽样计数）不经这里变。以前每个决定都拿座位种子原样进搜索，同一局里
+    /// 形状相同的根吃同一份 Gumbel 噪声和同一支终选签；直接构造 <see cref="Search"/> 的调用方不经这里，派生流不动。</summary>
+    public static int DecisionSeed(int seedBase, int decisionIndex) => unchecked(seedBase + decisionIndex * 1000003);
 
     /// <summary>每次做决定时跑多少次模拟。</summary>
     public int Simulations { get; set; }
@@ -57,12 +65,12 @@ public sealed class MctsPolicy : IValuePolicy
     public int[] LastVisitCounts { get; private set; } = Array.Empty<int>();
 
     /// <summary>上一次选择的改进策略量化计数（与传入 legal 同序；Gumbel 关时与 <see cref="LastVisitCounts"/> 同值）：
-    /// σ(logit+g+c_visit·completedQ) 与访问分布按论文比例混合后 ×256 量化的计数（每动作 ≥ 1，和 ≥ 合法数）。
+    /// σ(logit+g+c_visit·completedQ) 与访问分布按论文比例混合后 ×256 量化的计数（没有拒答时每动作 ≥ 1，拒答的候选 0）。
     /// 搜索自博弈普通决定的样本答案（-2）写它；回退的决定全 0（照实写，训练侧不给策略信号）；换牌全 0；
     /// 唯一合法动作是 { 1 }。</summary>
     public int[] LastImprovedCounts { get; private set; } = Array.Empty<int>();
 
-    /// <summary>上一次根节点总访问次数（= 完成的模拟数；作废的不回传）。proof 拿它核样本里访问数之和。</summary>
+    /// <summary>上一次根节点总访问次数（= 完成的模拟数；作废、拒答、死路、截断的不回传）。proof 拿它核样本里访问数之和。</summary>
     public int LastRootVisits { get; private set; }
 
     /// <summary>上一次估计的己方胜率（根的均值，当前行动方视角）。</summary>
@@ -82,6 +90,10 @@ public sealed class MctsPolicy : IValuePolicy
 
     /// <summary>上一次选择退回的原因；没退回是 null。</summary>
     public string LastFallback { get; private set; }
+
+    /// <summary>上一次决定的质量块（样本格式 5 的决定头：尝试数、回传数、各类出口数、词表外行数、旗标）。
+    /// 换牌和唯一合法动作没有搜索，计数全 0（换牌拒答的全留、词表外行照置旗标）；退回的决定带 fallback 位。</summary>
+    public DecisionQuality LastQuality { get; private set; } = DecisionQuality.None;
 
     /// <summary>上一次选择的耗时（毫秒，退回的那次也算）。</summary>
     public double LastMs { get; private set; }
@@ -112,12 +124,14 @@ public sealed class MctsPolicy : IValuePolicy
     public int Decisions { get; private set; }
     /// <summary>观察的动作段被截断（合法动作多过 <see cref="Observation.MaxActions"/>）的决定数。</summary>
     public int OverflowDecisions { get; private set; }
-    /// <summary>退回的决定数：全部模拟作废，或搜索没有产出。</summary>
+    /// <summary>退回的决定数：一个模拟都没完成，或搜索没有产出。</summary>
     public int Fallbacks { get; private set; }
     /// <summary>树选出动作的决定数（有真实的访问分布，不是退化）。</summary>
     public int SearchBuilt { get; private set; }
     /// <summary>各决定的根访问数之和。</summary>
     public long SumRootVisits { get; private set; }
+    /// <summary>各决定的尝试数之和（含作废、拒答、死路、截断）；和 <see cref="SumRootVisits"/> 之差就是不回传的出口总数。</summary>
+    public long SumAttempts { get; private set; }
 
     /// <summary>完成的模拟从根到叶子共执行的动作数。</summary>
     public long DepthSteps { get; private set; }
@@ -147,10 +161,20 @@ public sealed class MctsPolicy : IValuePolicy
     private int _lastTurn = -1;
     /// <summary>叶子评估的分相耗时累计。</summary>
     public long EvalMs { get; private set; }
-    /// <summary>作废的模拟数累计（克隆失败、评估失败）。</summary>
+    /// <summary>作废的模拟数累计（克隆失败、评估失败、值非法）。</summary>
     public int VoidSimulations { get; private set; }
-    /// <summary>拒答的叶子数累计（评估器报了「没见过的卡」，值按 0.5 回传的叶子）。</summary>
+    /// <summary>拒答的槽数累计（评估器报了「没见过的卡」，不回传的叶子；含全部可匹配的子都拒答的子树出口）。</summary>
     public int RefusedLeaves { get; private set; }
+    /// <summary>死路出口的槽数累计（没有合法动作而局面没结束；不回传）。</summary>
+    public int DeadEnds { get; private set; }
+    /// <summary>截断出口的槽数累计（走满步数线；不回传）。</summary>
+    public int Truncated { get; private set; }
+    /// <summary>网络给的值不在 [0,1] 的槽数累计（作废，已含在 <see cref="VoidSimulations"/>）。</summary>
+    public int IllegalValues { get; private set; }
+    /// <summary>先验走均匀支的次数累计（没有策略头、全掩或 NaN）。</summary>
+    public int UniformPriors { get; private set; }
+    /// <summary>根观察里有词表外卡牌的决定数累计（①类：引擎卡表里有、词表里没有的行）。</summary>
+    public int VocabMissingDecisions { get; private set; }
     // 抽世界的累计（Program 汇总打印；抽＋列池＋装的分相、装好的世界数、重抽/残差/发不满、装失败）。
     /// <summary>抽世界的分相耗时累计（毫秒）。</summary>
     public long WorldMs { get; private set; }
@@ -221,7 +245,7 @@ public sealed class MctsPolicy : IValuePolicy
     // 整轮汇总保留策略实例，换局判定只需对象身份，不能让统计表持有整局。
     private WeakReference<Game> _game;
     private int _turn = -1;
-    private int _gameDecisionIndex;              // 本局第几个可搜索决定（0 起；换牌/唯一合法动作不占号）
+    private int _gameDecisionIndex;              // 本局第几个可搜索决定（0 起；换牌/唯一合法动作不占号；进 DecisionSeed 和温度窗口）
 
     public MctsPolicy(IEvaluator evaluator, int seed, int simulations = 64, IReadOnlyList<string> theirTrueList = null)
     {
@@ -259,6 +283,7 @@ public sealed class MctsPolicy : IValuePolicy
             LastValue = float.NaN;
             LastChosen = 0;
             LastFallback = null;
+            LastQuality = DecisionQuality.None;
             LastMs = 0;
             ResetWorldReadouts();
             PlayerTask single = legal[0];
@@ -279,8 +304,9 @@ public sealed class MctsPolicy : IValuePolicy
         IReadOnlyList<PlayerTask> allowed = Allowed(game, legal);
         // ⑭：搜索的根观察用 allowed 建（Search 构造器），Observation.Overflow 只看动作数是否超过 MaxActions，
         // 这里按同一个条件计数；换牌和唯一合法动作不会超过上限。
-        if (allowed.Count > Observation.MaxActions) OverflowDecisions++;
-        var search = new Search(game, player, allowed, _evaluator, _seedBase, Simulations, StrictPool ? null : _theirTrueList ?? TheirTrueList, StrictPool)
+        bool overflow = allowed.Count > Observation.MaxActions;
+        if (overflow) OverflowDecisions++;
+        var search = new Search(game, player, allowed, _evaluator, DecisionSeed(_seedBase, _gameDecisionIndex), Simulations, StrictPool ? null : _theirTrueList ?? TheirTrueList, StrictPool)
         {
             Exploration = Exploration,
             WaveSize = WaveSize,
@@ -294,6 +320,11 @@ public sealed class MctsPolicy : IValuePolicy
         EvalMs += search.EvalMs;
         VoidSimulations += search.Voided;
         RefusedLeaves += search.RefusedLeaves;
+        DeadEnds += search.DeadEnds;
+        Truncated += search.Truncated;
+        IllegalValues += search.IllegalValues;
+        UniformPriors += search.UniformPriors;
+        if (search.RootUnindexed > 0) VocabMissingDecisions++;
         WorldMs += search.WorldMs;
         WorldsSampled += search.WorldsSampled;
         ProvenanceRedrawn += search.ProvenanceRedrawn;
@@ -320,7 +351,7 @@ public sealed class MctsPolicy : IValuePolicy
 
         // 读数摆在传入的合法清单上：护栏拿走的动作是 0（按任务对回原清单的下标），树外动作也是 0。
         // 两条访问数读数并存（Gumbel 根目标，round-6）：LastVisitCounts 是原始访问数（对局日志和「和 = 根访问数」
-        // 的合同照旧）；LastImprovedCounts 是改进策略的量化计数（×256，每动作 ≥ 1）——搜索自博弈的样本答案写它。
+        // 的合同照旧）；LastImprovedCounts 是改进策略的量化计数（×256，没有拒答时每动作 ≥ 1）——搜索自博弈的样本答案写它。
         var visits = new int[legal.Count];
         var improved = new int[legal.Count];
         var means = new float[legal.Count];
@@ -347,12 +378,25 @@ public sealed class MctsPolicy : IValuePolicy
         LastPriors = priors;
         LastRootVisits = search.Completed;
         SumRootVisits += search.Completed;
+        SumAttempts += search.Attempts;
         DepthSteps += search.DepthSteps;
         MaxDepthSteps = Math.Max(MaxDepthSteps, search.MaxDepthSteps);
         OpponentTurnSamples += search.OpponentTurnSamples;
         NextOwnTurnSamples += search.NextOwnTurnSamples;
         SecondOwnTurnSamples += search.SecondOwnTurnSamples;
         LastValue = search.RootValue;
+        LastQuality = new DecisionQuality(
+            (search.RootUnindexed > 0 ? DecisionQualityFlags.VocabMissing : 0)
+            | (search.RootUnseen ? DecisionQualityFlags.UnseenRoot : 0)
+            | (search.RefusedSlots > 0 ? DecisionQualityFlags.RefusedLeaf : 0)
+            | (search.DeadEnds > 0 ? DecisionQualityFlags.DeadEnd : 0)
+            | (search.Truncated > 0 ? DecisionQualityFlags.Truncated : 0)
+            | (search.IllegalValues > 0 ? DecisionQualityFlags.Illegal : 0)
+            | (allowed.Count < legal.Count ? DecisionQualityFlags.Guarded : 0)
+            | (overflow ? DecisionQualityFlags.Overflow : 0)
+            | (search.UniformPriors > 0 ? DecisionQualityFlags.UniformPrior : 0),
+            search.Attempts, search.Completed, search.RefusedSlots, search.Voided, search.InternalFaults,
+            search.DeadEnds + search.Truncated, search.Truncated, search.UniformPriors, search.RootUnseen, search.RootUnindexed);
 
         // 每个决定一份的世界读数：原型/版本取这次搜索最后一条世界记录（没有世界是 -1），
         // 重抽/残差/发不满是这次搜索自己的累计（一次决定建一个 Search，累计就是这个决定的）。
@@ -391,12 +435,7 @@ public sealed class MctsPolicy : IValuePolicy
             // 无解优先报：每次尝试都是公开牌池填不满（WorldUnsolvableException），原因和账本一起写进回退行，整局按 SearchFallback 隔离。
             bool unsolvable = search.WorldUnsolvable > 0 && search.WorldUnsolvable == search.Voided;
             if (unsolvable) WorldUnsolvedDecisions++;
-            task = Fallback(legal, unsolvable ? "public pool cannot fill the hidden slots (" + search.WorldAccount?.Failure + ")"
-                : search.RootEvalFailedSlots == search.Voided ? "root evaluation failed"
-                : search.CloneFailures == search.Voided ? "game clone failed"
-                : search.InstallFailures == search.Voided ? "world sampling or installation failed"
-                : search.EvalFailures == search.Voided ? "leaf evaluation failed"
-                : $"all simulations voided (root={search.RootEvalFailedSlots}, clone={search.CloneFailures}, world={search.InstallFailures}, leaf={search.EvalFailures})");
+            task = Fallback(legal, FallbackReason(search, unsolvable));
         }
         else if (chosen < 0)
             task = Fallback(legal, "the search produced nothing");   // 树没有选出任何合法动作
@@ -409,6 +448,26 @@ public sealed class MctsPolicy : IValuePolicy
         if (game.Turn == _turn) RepeatGuard.Count(game, task, _repeats);
         _gameDecisionIndex++;   // 下一个决定（含退回的决定）在局数窗口里后移一位
         return task;
+    }
+
+    /// <summary>一个模拟都没完成时的回退原因：按「这一种原因 &gt; 0 且其余原因全 0」判，不拿原因计数和作废数比——
+    /// 评估失败按波计一次、作废按槽计，一波作废 k 个槽时 <c>EvalFailures == Voided</c> 不成立，旧写法会把纯评估失败
+    /// 报成笼统的「全部作废」。多种原因并存落笼统串，串里带全部计数。</summary>
+    private static string FallbackReason(Search search, bool unsolvable)
+    {
+        if (unsolvable)
+            return "public pool cannot fill the hidden slots (" + search.WorldAccount?.Failure + ")";
+        int root = search.RootEvalFailedSlots, clone = search.CloneFailures, install = search.InstallFailures;
+        int eval = search.EvalFailures, act = search.ActRejects, fault = search.InternalFaults;
+        int refused = search.RefusedSlots, dead = search.DeadEnds + search.Truncated, illegal = search.IllegalValues;
+        int others = root + clone + install + eval + act + fault + refused + dead + illegal;
+        if (refused > 0 && others - refused == 0) return "all leaves refused";
+        if (dead > 0 && others - dead == 0) return "all simulations ended in dead ends or truncation";
+        if (root > 0 && others - root == 0) return "root evaluation failed";
+        if (clone > 0 && others - clone == 0) return "game clone failed";
+        if (install > 0 && others - install == 0) return "world sampling or installation failed";
+        if (eval > 0 && others - eval == 0) return "leaf evaluation failed";
+        return $"all simulations voided (root={root}, clone={clone}, world={install}, leaf={eval}, act={act}, fault={fault}, refused={refused}, dead={dead}, illegal={illegal})";
     }
 
     // 对手看得见的信息的指纹：世界采样器读的那几样（WorldSampler.Sample 读对手的手牌、牌库、奥秘、打出过的牌和墓地）。
@@ -455,11 +514,12 @@ public sealed class MctsPolicy : IValuePolicy
         Fallbacks++;
         LastFallback = reason;
         LastChosen = -1;
+        LastQuality = LastQuality with { Flags = LastQuality.Flags | DecisionQualityFlags.Fallback };
         return legal[0];
     }
 
     // 换牌：观察 + 评估器的 Keep（合成「留下的哪几张」，照 NeuralPolicy.Keep 的路子）；合不成、评估不答或
-    // 拒答「没见过的卡」都全留（选项数最多的 ChooseTask）。换牌不搜索、不退回、不计数。
+    // 拒答「没见过的卡」都全留（选项数最多的 ChooseTask）。换牌不搜索、不退回、不计数；拒答造成的全留在质量块里置 keep_all。
     private PlayerTask KeepForMulligan(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
     {
         LastVisitCounts = new int[legal.Count];
@@ -471,6 +531,7 @@ public sealed class MctsPolicy : IValuePolicy
         LastValue = float.NaN;
         LastChosen = -1;
         LastFallback = null;
+        LastQuality = DecisionQuality.None;
         LastMs = 0;
         ResetWorldReadouts();
 
@@ -479,7 +540,11 @@ public sealed class MctsPolicy : IValuePolicy
         {
             Observation observation = Observation.Build(game, player, legal);
             EvaluatorResult result = _evaluator.Evaluate(new Observation[] { observation })[0];
-            if (!(NeuralPolicy.RefuseUnseenCards && result.Unseen != 0) && result.Keep != null)
+            bool unseen = NeuralPolicy.RefuseUnseenCards && result.Unseen != 0;
+            int flags = observation.UnindexedCards > 0 ? (int)DecisionQualityFlags.VocabMissing : 0;
+            if (unseen) flags |= (int)DecisionQualityFlags.KeepAll;
+            LastQuality = LastQuality with { Flags = (DecisionQualityFlags)flags, RootUnindexed = observation.UnindexedCards, RootUnseen = unseen };
+            if (!unseen && result.Keep != null)
             {
                 var held = new List<int>();
                 for (int row = 0; row < observation.HandIds.Length && row < result.Keep.Length; row++)

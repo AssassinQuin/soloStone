@@ -187,7 +187,7 @@ def main(argv=None) -> int:
     card = sub.add_parser("card", help="按（我方原型，对方原型，卡）出表")
     route = sub.add_parser("route", help="按路线（牌表键 × 类号）出同款表")
     for one in (card, route):
-        one.add_argument("--samples", nargs="+", required=True, help="样本目录（.ls4），多目录合并")
+        one.add_argument("--samples", nargs="+", required=True, help="样本目录（.ls5），多目录合并")
         one.add_argument("--turn", type=int, default=6, help="条件窗：决定的回合 ≤ 它算「前 N 回合内打出」（缺省 6）")
         one.add_argument("--min-with", type=int, default=1, help="条件命中局数低于它的行不进表（压噪）")
         one.add_argument("--out", help="写文件（.json 是 JSON，其余 TSV）；缺省表头+表到 stdout")
@@ -204,7 +204,7 @@ def main(argv=None) -> int:
             parser.error(f"--samples: {directory} 不是目录")
         paths += S.files_in(Path(directory))          # 混进旧格式（samples/2、/3）的目录在这里报
     if not paths:
-        parser.error(f"--samples: {'、'.join(args.samples)} 里没有 .ls4 样本文件")
+        parser.error(f"--samples: {'、'.join(args.samples)} 里没有 .ls5 样本文件")
     s = S.load(paths)
     finished = int((np.asarray(s.finished) == 1).sum())
     common = dict(turn=args.turn, min_with=args.min_with, samples="; ".join(args.samples),

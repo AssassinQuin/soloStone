@@ -13,7 +13,10 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 卡组画像都在这一个检查里；动作张量也在比对里——来源/目标的卡和 Relation/Side 不带暗牌）；每一个合法动作
 // 引用的实体（来源、目标、选择的候选）都只落在做决定的人看得见的地方，真实的对局里每个决定都清点一遍；
 // 每一行对得上局面；候选卡组行放到 8 行（不足补空，一个职业多于 8 个装载即报错）；
-// 两行资源带护甲、疲劳、过载和尸体（对方的两格也编：wiki 的 Corpse 页核实过计数是公开的）；我的卡组行带原型序号、
+// 全局行的 2/3 是两边的场面攻击力、4/13 是两边的致死、8 是对方下一回合的法力预估（轮到对方才是现值）；
+// 两行资源带护甲、疲劳、过载和尸体（对方的两格也编：wiki 的 Corpse 页核实过计数是公开的；不轮到的座位法力和过载按下一回合
+// 开局写），我的资源行 10–15 是手牌的可打出性标量；关键字位拆成低 8 位（第 6 格）和高 8 位（实体行 13、计数行 12），
+// 实体行第 7 格只留战术位；我的卡组行带原型序号、
 // 牌数和单卡最多几张；卡组画像的 49 个数逐格钉死；计数行带卡牌内容（亡语牌 鬼灵爬行者 FP1_002 逐格对上卡表）、
 // 上限 128 只是诊断；动作单独成张量（换牌是 0，上限 512 只是截断）。另外在真实的对局里每个决定都编一遍。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
@@ -59,6 +62,7 @@ internal static class ObservationProof
         Archetypes.Load(DeckList.FindFile(MetaFile));
         HiddenCardsStayOut();
         RowsMatchTheState();
+        GlobalRowTacticalSlots();
         ResourceRowsCarryPublicResources();
         CountsReflectThePublicCards();
         VersionDecksShowTheirExtras();
@@ -77,8 +81,11 @@ internal static class ObservationProof
         Check(decisions > 200, $"real games encoded enough decisions to mean something ({decisions})");
         Console.WriteLine($"PASS league observation: the opponent's hand, deck and secrets change nothing in the input, in content"
             + $" or in order, and neither does the order of my own deck; the action tensor is part of the comparison and no legal"
-            + $" action names an entity the decider cannot see; every row matches the state; the two resource rows carry"
-            + $" armor, fatigue, overload and corpses on both sides; the candidate deck rows hold up to eight of the opponent's class"
+            + $" action names an entity the decider cannot see; every row matches the state; the global row sums each side's board"
+            + $" attack, flags both lethals and projects the opponent's next-turn mana; the two resource rows carry"
+            + $" armor, fatigue, overload and corpses on both sides (the side not on turn reads its next turn's opening), my row's"
+            + $" slots 10-15 count the hand's playability, and the keyword bits split into a low byte and a high byte;"
+            + $" the candidate deck rows hold up to eight of the opponent's class"
             + $" archetypes and count the public cards; my own deck row names its archetype, size and max copies; the deck profile's"
             + $" 49 numbers are pinned cell by cell; count rows carry the card's content and cap at 128 as a diagnostic; actions are"
             + $" their own tensor matching the old action rows; an Old God's ability choice and its target choice name the option and"
@@ -240,10 +247,25 @@ internal static class ObservationProof
             "their Boulderfist Ogre (CS2_200) is their minion row");
         var counts = Enumerable.Range(observation.CountStart, observation.Counts).ToList();
         int In(int zone) => counts.Where(row => observation.Num1(row, 0) == zone).Sum(row => observation.Num1(row, 1));
-        Check(In(Observation.ZoneMyDeck) == me.DeckZone.Count, "my deck rows add up to the cards left in my deck");
+        Check(In(Observation.ZoneMyDeck) == me.DeckZone.Count,
+            $"my deck rows add up to the cards left in my deck ({In(Observation.ZoneMyDeck)} counted vs {me.DeckZone.Count} in zone;"
+            + $" rows {string.Join(",", counts.Where(row => observation.Num1(row, 0) == Observation.ZoneMyDeck)
+                .Select(row => observation.Card[row] + ":" + observation.Num1(row, 1)))})");
         Check(counts.All(row => observation.Kind(row) == Observation.KindCount)
                 && counts.Select(row => (observation.Card[row], observation.Num1(row, 0))).Distinct().Count() == counts.Count,
             "count rows are one per card and zone");
+        // 关键字位拆成两格：低 8 位在第 6 格（嘲讽、圣盾、潜行、亡语、战吼、奥秘），高 8 位在第 13 格（突袭到传说各右移 8）。
+        // 低半位由上面炸羊的亡语 32 钉住；高半位用恩佐斯，梦境之末（BE_017）钉：官方行 mechanics 无战吼、elite=true，
+        // 所以低半位全 0、高半位 16384 右移 8 是 64。SetHand 会把换出的牌塞回牌库，所以这一块放在计数段之后，
+        // 别动 me.DeckZone 让上面的「牌库行合计」对不上。
+        MechanicProof.SetHand(me, Nzoth);
+        Observation split = Observation.Build(game, me, Runner.Legal(game));
+        int nzoth = Array.IndexOf(split.HandIds, MechanicProof.InHand(me, Nzoth).Id);
+        Check(nzoth >= 0 && split.Num1(Observation.FixedRows + nzoth, 6) == 0 && split.Num1(Observation.FixedRows + nzoth, 13) == 64,
+            $"N'Zoth's hand row splits its keywords: no low-half keyword in slot 6 and elite 16384 >> 8 = 64 in slot 13"
+            + $" ({split.Num1(Observation.FixedRows + nzoth, 6)}/{split.Num1(Observation.FixedRows + nzoth, 13)})");
+        Check(split.Num1(Observation.FixedRows + nzoth, 14) == 15, "N'Zoth's hand row keeps its printed cost 15 in slot 14");
+        Check(split.UnindexedCards == 0 && split.UnindexedIds.Count == 0, "a league card table indexes every card of this scenario");
         Check(observation.ActionCount == legal.Count, "one action per legal action in the tensor");
         Check(observation.Rows == observation.CountStart + observation.Counts, "the state rows end after the count block (actions are a tensor)");
         Check(observation.Kind(0) == Observation.KindGlobal && observation.Kind(3) == Observation.KindMyHero && observation.Kind(8) == Observation.KindTheirWeapon,
@@ -293,9 +315,72 @@ internal static class ObservationProof
             && observation.Num1(activation, 0) == 0, "the activation row sits after their board and holds this turn's count");
     }
 
+    // 全局行的战术格：2 我的场面攻击力、3 对方的、4 我能不能打死对方英雄、13 对方能不能打死我（Observation.BoardAttack /
+    // Lethal），8 对方的法力（轮到对方是现值，否则是下一回合开局的预估）。攻击力只算能出手的随从（攻击 0、沉睡、冻结的不算，
+    // 轮到它的那一边还要没用过），英雄带着武器再加武器的攻击；致死看对面有没有嘲讽，再看攻击力够不够英雄的生命加护甲。
+    private static void GlobalRowTacticalSlots()
+    {
+        Game game = Setup(Wisp, Ogre, IceBlock);
+        Controller me = game.Player1, them = game.Player2;
+        Minion sheep = me.BoardZone[0], ogre = them.BoardZone[0];
+        sheep.IsExhausted = false;
+        Check(sheep.AttackDamage == 1 && ogre.AttackDamage == 6, "the scenario has a 1-attack Sheep and a 6-attack Ogre");
+        Observation observation = Observation.Build(game, me, Runner.Legal(game));
+        Check(observation.Num1(0, 2) == 1 && observation.Num1(0, 3) == 6,
+            $"the global row sums each side's board attack ({observation.Num1(0, 2)}/{observation.Num1(0, 3)})");
+        Check(observation.Num1(0, 4) == 0 && observation.Num1(0, 13) == 0, "neither side reaches the opposing hero at full health");
+        // 对面的食人魔用过了：轮到我这边看它，按下一回合计，照样 6。
+        ogre.IsExhausted = true;
+        Check(observation.Num1(0, 3) == 6 && Observation.Build(game, me, Runner.Legal(game)).Num1(0, 3) == 6,
+            "the opponent's exhausted minion still counts for its next turn");
+        sheep.IsFrozen = true;
+        Check(Observation.Build(game, me, Runner.Legal(game)).Num1(0, 2) == 0, "a frozen minion adds no board attack");
+        sheep.IsFrozen = false;
+        sheep.IsExhausted = true;
+        Check(Observation.Build(game, me, Runner.Legal(game)).Num1(0, 2) == 0, "on my own turn an exhausted minion adds no board attack");
+        sheep.IsExhausted = false;
+        sheep.AttackDamage = 0;
+        Check(Observation.Build(game, me, Runner.Legal(game)).Num1(0, 2) == 0, "a 0-attack minion adds no board attack");
+        sheep.AttackDamage = 1;
+
+        // 致死：把对面英雄压到 1 血、我的英雄压到 6 血——4 和 13 都置位；护甲挡住就不够。
+        MechanicProof.Damage(game, them.Hero, them.Hero.Health - 1);
+        MechanicProof.Damage(game, me.Hero, me.Hero.Health - 6);
+        observation = Observation.Build(game, me, Runner.Legal(game));
+        Check(them.Hero.Health == 1 && me.Hero.Health == 6 && observation.Num1(0, 4) == 1 && observation.Num1(0, 13) == 1,
+            $"both lethals flag at 1 and 6 health ({observation.Num1(0, 4)}/{observation.Num1(0, 13)})");
+        MechanicProof.Armor(them, 1);
+        Check(Observation.Build(game, me, Runner.Legal(game)).Num1(0, 4) == 0, "one armor keeps my 1 attack from being lethal");
+
+        // 对方的法力格和对方的资源行：轮到我时对面还没有回合（0 水晶），写下一回合开局的 1、临时法力 0、已锁 0。
+        Check(observation.Num1(0, 8) == 1 && observation.Num1(2, 5) == 0 && observation.Num1(2, 6) == 1 && observation.Num1(2, 7) == 0
+            && observation.Num1(2, 3) == 0 && them.RemainingMana == 0,
+            $"the opponent's mana is next turn's opening while I am on turn ({observation.Num1(0, 8)}, row {observation.Num1(2, 6)},"
+            + $" live {them.RemainingMana})");
+        // 对面 5 水晶欠 2 过载：下一回合开局 6 水晶锁 2 → 剩 4，欠的记在 2 和 3 两格。
+        them.BaseMana = 5;
+        them.OverloadOwed = 2;
+        observation = Observation.Build(game, me, Runner.Legal(game));
+        Check(observation.Num1(0, 8) == 4 && observation.Num1(2, 5) == 5 && observation.Num1(2, 6) == 4
+            && observation.Num1(2, 3) == 2 && observation.Num1(2, 2) == 2,
+            $"the owed overload locks at the opponent's next opening ({observation.Num1(0, 8)}, locked {observation.Num1(2, 3)})");
+        // 轮到对面：法力格和资源行读现值（6 水晶锁 2 → 剩 4，欠的清掉）；我的资源行反过来按我的下一回合开局写。
+        MechanicProof.EndTurn(me);
+        Observation theirTurn = Observation.Build(game, me, Runner.Legal(game));
+        Check(them.BaseMana == 6 && them.RemainingMana == 4 && theirTurn.Num1(0, 8) == 4 && theirTurn.Num1(2, 6) == 4
+            && theirTurn.Num1(2, 3) == 2 && theirTurn.Num1(2, 2) == 0 && theirTurn.Num1(2, 7) == 0,
+            $"on the opponent's turn its mana slots read the live values ({theirTurn.Num1(0, 8)}, row {theirTurn.Num1(2, 6)},"
+            + $" live {them.RemainingMana})");
+        Check(theirTurn.Num1(1, 6) == Math.Max(0, Math.Min(10, me.BaseMana + 1) - me.OverloadOwed) && theirTurn.Num1(1, 3) == me.OverloadOwed
+            && theirTurn.Num1(1, 7) == 0 && theirTurn.Num1(1, 5) == me.BaseMana,
+            "my resource row projects my next turn's opening while the opponent is on turn");
+    }
+
     // 两行资源（种类 14、15）各 16 格：0 护甲，1 疲劳计数（已经疲劳过的次数，下一次疲劳是它加一——Actions/Draw.cs），
     // 2 欠的过载，3 已锁的过载，4 尸体，5 水晶数，6 剩余法力，7 临时法力，8 本局用掉的尸体，9 本局锁过的法力合计，
-    // 10–15 为 0。对面那行只读公开的数（护甲、疲劳、过载、尸体都在对面头像下摆着，暗牌检查盯着这一段）。
+    // 对面那行 10–15 为 0，我这行 10–15 是手牌的可打出性（现在出得起的张数、费用不过水晶数的、贵过下一回合水晶数加一的、
+    // 最贵、最便宜、引擎判可打出的张数；手牌空了全 0）。不轮到的座位 3、6、7 按下一回合开局写（6 是水晶数加一减欠的过载，
+    // 3 是欠的过载，7 是 0）。对面那行只读公开的数（护甲、疲劳、过载、尸体都在对面头像下摆着，暗牌检查盯着这一段）。
     // 尸体的可见性按 wiki 的 Corpse 页核实过：死骑的计数随时可见，别的职业出了死骑牌才显示；
     // 总数等于对面公开的随从死亡数，两格都是公开信息，两边都编真值。尸体只在 GameConfig.EnableCorpses 上记
     // （默认是关的），这里自建对局打开。
@@ -342,12 +427,16 @@ internal static class ObservationProof
         // 过载合计在打出时就记（Generic.cs 的 ChangeOverload：OverloadOwed 和 OverloadThisGame 同一处加），
         // 不是回合末转换才记——打出投火无面者之后这里就是 2。
         Check(observation.Num1(mineRow, 9) == 2, "OverloadThisGame counts the two crystals at play time, not at the turn-end conversion, slot 9 is 2");
-        Check(Enumerable.Range(10, 6).All(slot => observation.Num1(mineRow, slot) == 0), "my resource row keeps slots 10-15 at zero");
+        Check(Enumerable.Range(10, 6).All(slot => observation.Num1(mineRow, slot) == 0), "an empty hand leaves my playability slots 10-15 at zero");
+        Check(Enumerable.Range(10, 6).All(slot => observation.Num1(theirsRow, slot) == 0), "their resource row keeps slots 10-15 at zero");
         Check(observation.Num1(theirsRow, 0) == 0 && observation.Num1(theirsRow, 1) == 0 && observation.Num1(theirsRow, 2) == 0
             && observation.Num1(theirsRow, 3) == 0 && observation.Num1(theirsRow, 4) == 0 && observation.Num1(theirsRow, 8) == 0
             && observation.Num1(theirsRow, 9) == 0, "their armor, fatigue, overload and corpses read zero");
-        Check(observation.Num1(theirsRow, 5) == them.BaseMana && observation.Num1(theirsRow, 6) == them.RemainingMana
-            && observation.Num1(theirsRow, 7) == them.TemporaryMana, "their crystals, remaining and temporary mana are theirs");
+        // 轮到我时对面还没走过回合（0 水晶）：它的剩余法力不是上一回合的旧值 0，而是下一回合开局的 1（Observation.NextTurnMana），
+        // 临时法力 0；水晶数照旧是它自己的。
+        Check(observation.Num1(theirsRow, 5) == them.BaseMana && them.BaseMana == 0 && them.RemainingMana == 0
+            && observation.Num1(theirsRow, 6) == 1 && observation.Num1(theirsRow, 7) == 0,
+            $"their remaining mana is next turn's opening while they have not had a turn ({observation.Num1(theirsRow, 6)}, live {them.RemainingMana})");
 
         // 过锁在回合末结算（Game.MainEnd：欠的过载转成已锁、记进本局合计）：我的下一回合已锁 2、合计 2、欠 0，
         // 剩余法力被锁的 2 点压到 0；SetHand 把发到的牌放回了牌库，再抽干一次，回合开始的抽牌就再疲劳一次
@@ -364,6 +453,21 @@ internal static class ObservationProof
             "remaining mana is the crystals minus the locked ones");
         Check(next.Num1(mineRow, 1) == 2, "the empty deck fatigued again at the turn start: the counter is how many fatigues have happened");
         Check(next.Num1(theirsRow, 1) == 0, "their fatigue is still zero");
+
+        // 我的资源行 10–15（手牌的可打出性）：3 水晶用掉 1（剩 2），手里小精灵 0 费、投火无面者 4 费、石拳食人魔 6 费——
+        // 出得起的 1 张（小精灵），费用不过水晶数 3 的 1 张，贵过下一回合水晶数加一（4）的 1 张（食人魔），最贵 6、最便宜 0，
+        // 引擎判可打出的 1 张（场上只有一只绵羊，没满；另两张法力不够）。下一回合开局预估：4 水晶（3 + 1，不欠过载）。
+        MechanicProof.Mana(me, 3, used: 1);
+        MechanicProof.SetHand(me, Wisp, Faceless, Ogre);
+        Observation scalars = Observation.Build(game, me, Runner.Legal(game));
+        Check(me.RemainingMana == 2 && scalars.Num1(mineRow, 6) == 2 && scalars.Num1(mineRow, 5) == 3,
+            "the scalar scenario runs on 3 crystals with 1 used");
+        Check(scalars.Num1(mineRow, 10) == 1 && scalars.Num1(mineRow, 11) == 1 && scalars.Num1(mineRow, 12) == 1,
+            $"affordable 1, within the crystals 1, beyond next turn's crystals 1 ({scalars.Num1(mineRow, 10)}/"
+            + $"{scalars.Num1(mineRow, 11)}/{scalars.Num1(mineRow, 12)})");
+        Check(scalars.Num1(mineRow, 13) == 6 && scalars.Num1(mineRow, 14) == 0 && scalars.Num1(mineRow, 15) == 1,
+            $"max cost 6, min cost 0, playable 1 ({scalars.Num1(mineRow, 13)}/{scalars.Num1(mineRow, 14)}/{scalars.Num1(mineRow, 15)})");
+        Check(Enumerable.Range(10, 6).All(slot => scalars.Num1(theirsRow, slot) == 0), "their playability slots stay at zero in the scalar scenario");
     }
 
     // 候选行的数只认对方公开的牌（打过的牌和墓地）。对方的回合里打两张在「XL HL Exodia Mage」主牌表里的随从
@@ -741,7 +845,9 @@ internal static class ObservationProof
         Check(observation.Num1(row, 9) == 0, "it is no legendary, slot 9 is 0");
         Check(observation.Num1(row, 10) == 1, "it is collectible, slot 10 is 1");
         Check(observation.Num1(row, 11) == (card.Implemented ? 1 : 0), "slot 11 mirrors the engine's own Implemented flag");
-        Check(Enumerable.Range(12, 4).All(slot => observation.Num1(row, slot) == 0), "slots 12-15 stay zero");
+        // 计数行的关键字也拆两格：第 7 格低 8 位（鬼灵爬行者只有亡语 32）、第 12 格高 8 位（它没有，0）；13–15 照旧为 0。
+        Check(observation.Num1(row, 12) == 0 && Enumerable.Range(13, 3).All(slot => observation.Num1(row, slot) == 0),
+            "the Creeper's keyword high byte and slots 13-15 stay zero");
         // 我的牌库那一行也带内容（石拳食人魔 CS2_200：3 费 3/5，无关键字，无种族）。
         int deckRow = Enumerable.Range(observation.CountStart, observation.Counts).First(at =>
             observation.Card[at] == CardIndex.Of(Ogre) && observation.Num1(at, 0) == Observation.ZoneMyDeck);

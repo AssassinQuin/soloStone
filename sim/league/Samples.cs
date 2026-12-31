@@ -26,11 +26,57 @@ public enum SampleQuality
     SearchRefused = 128,
     SearchFault = 256,
     SearchOverflow = 512,
+    /// <summary>这局至少一个搜索决定的根观察里有词表外的卡（①类：引擎卡表里有、词表里没有的行；严格准入隔离）。</summary>
+    SearchVocabMissing = 1024,
+    /// <summary>这局至少一个搜索决定出了死路或截断出口（③类填充：引擎替网络填的票已不回传，但这局形状可疑）。</summary>
+    SearchPadding = 2048,
+    /// <summary>这局至少一个搜索决定里网络给的值不在 [0,1]（④类非法推理，已作废）。</summary>
+    SearchIllegal = 4096,
+}
+
+/// <summary>决定头的质量旗标（格式 5 的 q_flags）：这一决定是哪几类不计有效票的出口碰过。位序是文件格式的一部分，
+/// Python 读侧（train/samples.py 的 q_flags）按同一个位序解。</summary>
+[Flags]
+public enum DecisionQualityFlags
+{
+    None = 0,
+    /// <summary>根观察里有词表外的行（q_unindexed &gt; 0）。</summary>
+    VocabMissing = 1,
+    /// <summary>根评估报了「没见过的卡」。</summary>
+    UnseenRoot = 2,
+    /// <summary>有模拟停在拒答叶（q_refused &gt; 0）。</summary>
+    RefusedLeaf = 4,
+    /// <summary>有死路出口。</summary>
+    DeadEnd = 8,
+    /// <summary>有截断出口。</summary>
+    Truncated = 16,
+    /// <summary>有值不在 [0,1] 的槽（已作废）。</summary>
+    Illegal = 32,
+    /// <summary>这个决定退回了（搜索一个模拟都没完成，或没有产出）。</summary>
+    Fallback = 64,
+    /// <summary>动作段被上限截断（预留：这种决定在写侧已被 Skipped，不落盘）。</summary>
+    Overflow = 128,
+    /// <summary>回合内护栏拿走过动作。</summary>
+    Guarded = 256,
+    /// <summary>换牌因为评估器拒答而全留。</summary>
+    KeepAll = 512,
+    /// <summary>先验走过均匀支（没有策略头、全掩或 NaN）。</summary>
+    UniformPrior = 1024,
+}
+
+/// <summary>一个决定的质量块（格式 5 决定头的 8 个 int）：搜索的尝试数按出口分账，守恒
+/// Attempts == Completed + Refused + Dead + Voided；Dead 是死路加截断，Truncated 是其中截断的；
+/// Fault 是波内内部故障的槽数；RootUnindexed 是根观察里词表外的行数。换牌、老师座位和重演转换全 0
+/// （换牌拒答的全留、词表外行照置旗标）。</summary>
+public sealed record DecisionQuality(DecisionQualityFlags Flags, int Attempts, int Completed, int Refused, int Voided, int Fault,
+    int Dead, int Truncated, int UniformPriors, bool RootUnseen, int RootUnindexed)
+{
+    public static readonly DecisionQuality None = new(DecisionQualityFlags.None, 0, 0, 0, 0, 0, 0, 0, 0, false, 0);
 }
 
 /// <summary>
-/// 样本文件，格式 solostone-samples/4，小端。一个文件是一串对局，一局是一串决定，文件以文件尾收束（第 6 步起）。
-/// <para>开头：8 个字节 "LSAMPLE4"，每行的数的个数（int），卡表词表（int 张数，每张一个 .NET 的长度前缀串，就是
+/// 样本文件，格式 solostone-samples/5，小端。一个文件是一串对局，一局是一串决定，文件以文件尾收束（第 6 步起）。
+/// <para>开头：8 个字节 "LSAMPLE5"，每行的数的个数（int），卡表词表（int 张数，每张一个 .NET 的长度前缀串，就是
 /// <see cref="CardIndex"/> 的次序），原型词表（int 个数；每个是名字串、职业串、在该职业里的占比万分比 int、
 /// 这副牌表的画像 <see cref="Observation.ProfileLen"/> 个 short，次序同统计文件的 archetypes，
 /// <see cref="Archetypes"/> 没装载时是 0 个），这一个文件的说明（串）。</para>
@@ -41,9 +87,11 @@ public enum SampleQuality
 /// 8 个每局统计——以上和格式 3 一样；然后是第 6 步新加的：种子（int）、先手（int，1 或 2）、
 /// 我的牌表号（串：统计文件的 deck_id，不知道是空串）、对方的牌表号（串）、终局痕迹（int 对，每对是卡牌序号、张数，
 /// 按卡牌序号升序；这个座位打出的牌各是几张，没有是 0 对）、决定数（int），然后是各个决定。</para>
-/// <para>一个决定：52 字节的头 = 格式 3 的 48 字节（在一局里是第几个决定、谁的（1、2）、第几回合、种类（0 换牌，1 普通）、
+/// <para>一个决定：84 字节的头 = 格式 3 的 48 字节（在一局里是第几个决定、谁的（1、2）、第几回合、种类（0 换牌，1 普通）、
 /// 答案、阶段、策略当时报的胜率（单精度，没有是 NaN），手牌、我的随从、对方的随从、计数各几行，动作张量几行）
-/// 加一个 int rollouts（这个决定往后模拟了几局，没标是 0）；然后是状态行块（行数 int，然后每行 44 个字节：
+/// 加一个 int rollouts（这个决定往后模拟了几局，没标是 0），再加格式 5 的质量块 8 个 int（<see cref="DecisionQuality"/>：
+/// q_flags、q_attempts、q_completed、q_refused、q_voided、q_fault、q_dead、q_unindexed；换牌、老师座位、重演转换全 0）；
+/// 然后是状态行块（行数 int，然后每行 44 个字节：
 /// 卡牌序号、第二张卡、原型序号各 int，数 16 个 short——先写全部行的卡牌序号、再全部第二张卡、再全部原型序号、
 /// 再全部数，和格式 2 的行一个排法；状态行里没有动作行）；然后是动作块（动作数 int，行同样是 44 个字节、
 /// 排法同格式 2 的动作行，和合法清单同序）。</para>
@@ -64,8 +112,10 @@ public enum SampleQuality
 /// </summary>
 public sealed class SampleWriter : IDisposable
 {
-    public const string Magic = "LSAMPLE4";
+    public const string Magic = "LSAMPLE5";
     public const int Stats = 8;
+    /// <summary>决定头的字节数：格式 4 的 52 字节加质量块 8 个 int（Python 读侧的 HEAD_BYTES 同值，parity proof 对拍）。</summary>
+    public const int HeadBytes = 84;
 
     private readonly BinaryWriter _out;
     private readonly MemoryStream _buffer = new();
@@ -99,8 +149,9 @@ public sealed class SampleWriter : IDisposable
             _out.Write(archetype.Share);
             foreach (short number in archetype.Profile) _out.Write(number);
         }
-        // tag 照传写：训练轮的 tag 由 SeatPolicies 拼（Gumbel 根目标开着时它追加「; gumbel=1」做训练侧分桶标记），
-        // 这里不感知搜索配置——.ls4 格式与答案语义无关，量化改进策略计数和原始访问数走同一个 -2 + int 数组的形状。
+        // tag 照传写：训练轮的 tag 由 SeatPolicies 拼（Gumbel 根目标开着时它追加「gumbel=1」做训练侧分桶标记，格式 5 起
+        // 还带模拟器版本、模型摘要和搜索配置），这里不感知搜索配置——答案语义不变，量化改进策略计数和原始访问数
+        // 走同一个 -2 + int 数组的形状。
         _out.Write(tag ?? "");
     }
 
@@ -116,23 +167,26 @@ public sealed class SampleWriter : IDisposable
     public long RolloutCrashed { get; private set; }
     public long RolloutUnfinished { get; private set; }
 
-    /// <summary>记一个决定。答案和阶段见类上的说明。rollout 是这个决定往后模拟的分格（没标传 null）。</summary>
-    public void Decision(int step, int seat, int turn, Observation observation, int label, int phase, float value, RolloutLabel rollout = null)
+    /// <summary>记一个决定。答案和阶段见类上的说明。rollout 是这个决定往后模拟的分格（没标传 null）；
+    /// quality 是质量块（搜索座位给；老师座位和换牌不给，写全 0）。</summary>
+    public void Decision(int step, int seat, int turn, Observation observation, int label, int phase, float value,
+        RolloutLabel rollout = null, DecisionQuality quality = null)
     {
-        Write(step, seat, turn, observation, label, null, phase, value, rollout, null);
+        Write(step, seat, turn, observation, label, null, phase, value, rollout, null, quality);
     }
 
     /// <summary>搜索自博弈各轮的决定：答案是各动作的访问次数（和合法清单同序），样本里写成 -2 加决定尾巴上的一串数。
-    /// means 是逐动作搜索均值（同序、没访问过的动作是 NaN；写侧的门开了才给，null 照旧不写均值段）。</summary>
+    /// means 是逐动作搜索均值（同序、没访问过的动作是 NaN；写侧的门开了才给，null 照旧不写均值段）；
+    /// quality 是质量块（MctsPolicy.LastQuality，SeatPolicies 接线）。</summary>
     public void Decision(int step, int seat, int turn, Observation observation, int[] visits, int phase, float value,
-        RolloutLabel rollout = null, float[] means = null)
+        RolloutLabel rollout = null, float[] means = null, DecisionQuality quality = null)
     {
         if (visits == null) throw new ArgumentNullException(nameof(visits), "the visit counts of an answered decision are never null");
-        Write(step, seat, turn, observation, -2, visits, phase, value, rollout, means);
+        Write(step, seat, turn, observation, -2, visits, phase, value, rollout, means, quality);
     }
 
     private void Write(int step, int seat, int turn, Observation observation, int label, int[] visits, int phase, float value,
-        RolloutLabel rollout, float[] means)
+        RolloutLabel rollout, float[] means, DecisionQuality quality)
     {
         if (rollout != null && rollout.K == 0)
             throw new ArgumentException("an unlabelled decision passes null, not an empty rollout", nameof(rollout));
@@ -151,6 +205,15 @@ public sealed class SampleWriter : IDisposable
         if (means != null && means.Length != observation.ActionCount)
             throw new InvalidOperationException("the mean values lay out " + means.Length + " numbers on "
                 + observation.ActionCount + " legal action(s)");
+        if (quality != null)
+        {
+            // 守恒在写侧就核：分账不齐的质量块是接线错了，不是数据（和访问数铺不满合法清单同一类错）。
+            if (quality.Attempts != quality.Completed + quality.Refused + quality.Dead + quality.Voided)
+                throw new InvalidOperationException($"the decision's quality block does not add up ({quality.Attempts} attempts, "
+                    + $"{quality.Completed} completed, {quality.Refused} refused, {quality.Dead} dead, {quality.Voided} voided)");
+            if (quality.Truncated > quality.Dead)
+                throw new InvalidOperationException("the quality block reports more truncated slots than dead ends and truncations");
+        }
         if (_decisions == 0) Array.Copy(observation.MineProfile, _mineProfile, Observation.ProfileLen);
         _pending.Write(step);
         _pending.Write(seat);
@@ -165,6 +228,15 @@ public sealed class SampleWriter : IDisposable
         _pending.Write(observation.Counts);
         _pending.Write(observation.ActionCount);   // 头的 actions 字段：动作张量的行数
         _pending.Write(rollout?.K ?? 0);           // 头的 rollouts 字段（第 6 步）：这个决定往后模拟了几局，没标是 0
+        // 质量块（格式 5）：8 个 int，每个决定固定有。没有的（老师座位、重演转换、换牌以外的非搜索路径）写全 0。
+        _pending.Write((int)(quality?.Flags ?? DecisionQualityFlags.None));
+        _pending.Write(quality?.Attempts ?? 0);
+        _pending.Write(quality?.Completed ?? 0);
+        _pending.Write(quality?.Refused ?? 0);
+        _pending.Write(quality?.Voided ?? 0);
+        _pending.Write(quality?.Fault ?? 0);
+        _pending.Write(quality?.Dead ?? 0);
+        _pending.Write(quality?.RootUnindexed ?? 0);
         // 状态行块：行数 int + 每行 44 个字节（卡、第二张卡、原型序号、16 个数；排法同格式 2 的行）。没有动作行。
         _pending.Write(rows);
         foreach (int card in observation.Card) _pending.Write(card);
@@ -282,7 +354,7 @@ public sealed class SampleWriter : IDisposable
     /// 给；墙钟毫秒是这次运行自己的，串行重跑它们也不一样）。种子出界或有重，抛——那是调度错了，不落一份重局的文件；
     /// 局数本身由 ParallelRun 的局队列保证（每局恰好打一次），座位按局挑着录的（--sample-seats deck）块数照实收。
     /// 分片的文件路径和录音策略（块跨度、局数、决定数在它的 writer 上）成对给出；合并不动分片文件，调用方删。
-    /// 一个座位没录任何局照串行写一份只有头的空文件。</summary>
+    /// 一个座位没录任何局照串行写一份只有头的空文件。只抄字节，决定头的长度（格式 5 的 84 字节）由分片自己带着。</summary>
     public static void Merge(string target, string tag, IReadOnlyList<(string Path, RecordingPolicy Recorder)> parts,
         int firstSeed, int expectedGames, SampleRunSummary summary)
     {
@@ -353,6 +425,10 @@ public sealed class SampleDecision
     /// <summary>头里的 actions 字段：动作张量的行数（换牌是 0；动作过了上限被截断时是截断后的行数）。</summary>
     public int Actions;
     public float Value;
+    /// <summary>质量块（格式 5）：旗标和搜索的出口分账，守恒 Attempts == Completed + Refused + Dead + Voided；
+    /// 老师座位、重演转换和换牌的计数全 0。</summary>
+    public DecisionQualityFlags Flags;
+    public int Attempts, Completed, Refused, Voided, Fault, Dead, Unindexed;
     public int[] Card, Card2;
     /// <summary>每一行的原型序号（候选行和我的卡组行之外是 -1）。</summary>
     public int[] Deck;
@@ -419,7 +495,10 @@ public sealed class SampleSet
         string magic = System.Text.Encoding.ASCII.GetString(reader.ReadBytes(SampleWriter.Magic.Length));
         if (magic == "LSAMPLE3")
             throw new InvalidDataException(magic + ": a solostone-samples/3 file; the roll-forward labels and the game facts were added in step 6, so format 3 is no longer read");
-        Check(magic == SampleWriter.Magic, "sample file magic (not solostone-samples/4)");
+        if (magic == "LSAMPLE4")
+            throw new InvalidDataException(magic + ": a solostone-samples/4 file; the per-decision quality block was added in format 5,"
+                + " so format 4 is no longer read - resample with the current simulator");
+        Check(magic == SampleWriter.Magic, "sample file magic (not solostone-samples/5)");
         set.Width = reader.ReadInt32();
         Check(set.Width == Observation.Width, "sample file width " + set.Width + " is not " + Observation.Width);
         set.Vocab = new string[reader.ReadInt32()];
@@ -448,7 +527,8 @@ public sealed class SampleSet
             game.Quality = (SampleQuality)(status & ~1);
             const SampleQuality knownBits = SampleQuality.Known | SampleQuality.Crashed
                 | SampleQuality.BlankPlayed | SampleQuality.ReplayUnaligned | SampleQuality.SearchFallback
-                | SampleQuality.SearchAudited | SampleQuality.SearchRefused | SampleQuality.SearchFault | SampleQuality.SearchOverflow;
+                | SampleQuality.SearchAudited | SampleQuality.SearchRefused | SampleQuality.SearchFault | SampleQuality.SearchOverflow
+                | SampleQuality.SearchVocabMissing | SampleQuality.SearchPadding | SampleQuality.SearchIllegal;
             Check((game.Quality & ~knownBits) == 0
                 && (game.Quality == SampleQuality.Unknown || (game.Quality & SampleQuality.Known) != 0),
                 $"game {index}: invalid status {status}");
@@ -484,7 +564,16 @@ public sealed class SampleSet
                     Label = reader.ReadInt32(), Phase = reader.ReadInt32(), Value = reader.ReadSingle(),
                     Hand = reader.ReadInt32(), Mine = reader.ReadInt32(), Theirs = reader.ReadInt32(), Counts = reader.ReadInt32(), Actions = reader.ReadInt32(),
                     Rollouts = reader.ReadInt32(),
+                    // 质量块（格式 5）：8 个 int 紧跟 rollouts。
+                    Flags = (DecisionQualityFlags)reader.ReadInt32(), Attempts = reader.ReadInt32(), Completed = reader.ReadInt32(),
+                    Refused = reader.ReadInt32(), Voided = reader.ReadInt32(), Fault = reader.ReadInt32(), Dead = reader.ReadInt32(),
+                    Unindexed = reader.ReadInt32(),
                 };
+                Check(decision.Attempts >= 0 && decision.Completed >= 0 && decision.Refused >= 0 && decision.Voided >= 0
+                    && decision.Fault >= 0 && decision.Dead >= 0 && decision.Unindexed >= 0
+                    && decision.Attempts >= decision.Completed + decision.Refused + decision.Dead + decision.Voided,
+                    "decision " + decision.Step + ": the quality block does not add up (" + decision.Attempts + " attempts, "
+                    + decision.Completed + " completed, " + decision.Refused + " refused, " + decision.Dead + " dead, " + decision.Voided + " voided)");
                 // 状态行块：行数 int（writer 写的，和头的各段加出来对得上就过）+ 每行 44 个字节
                 //（卡、第二张卡、原型序号、16 个数；排法同格式 2 的行）。没有动作行。
                 int writtenRows = reader.ReadInt32();
@@ -598,6 +687,9 @@ public sealed class SampleSet
 /// 答案仍是 label 给的留位（搜索座位的换牌不搜索，是它自己的换牌头留的）。两个都不给的决定没有答案（-1）。
 /// means 是同一搜索座位的逐动作根均值（写侧的门 SOLOSTONE_RECORD_Q 开了才接线）：跟着 visits 一起取一起查长度，
 /// 落在 -2 决定访问段的后面（SampleWriter 的 Decision）。</para>
+/// <para>quality：搜索座位的决定质量块（MctsPolicy.LastQuality，每个决定一份；不是搜索座位是 null，写全 0）。
+/// 录音策略自己再补两处：根观察里词表外的行数取两者的大（①类的判点在 Observation.Build，这里和搜索各看一份），
+/// 搜索没有产出时置 fallback 位。</para>
 /// </summary>
 public sealed class RecordingPolicy : IPolicy, IDisposable
 {
@@ -609,6 +701,8 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
     private readonly Func<Game, Controller, IReadOnlyList<PlayerTask>, int[]> _visits;
     /// <summary>同一搜索座位的逐动作根均值（写侧的门开了才接线；关着或不是搜索座位是 null）。</summary>
     private readonly Func<Game, Controller, IReadOnlyList<PlayerTask>, float[]> _means;
+    /// <summary>搜索座位的决定质量块（格式 5 的决定头）；不是搜索座位是 null。</summary>
+    private readonly Func<Game, Controller, IReadOnlyList<PlayerTask>, DecisionQuality> _quality;
     private readonly Action<Game, Controller, PlayerTask, int[]> _watch;
     /// <summary>这一局的原型对（我的、对方的，从记录的座位看）：局完了写出去的时候问一次。</summary>
     private readonly Func<Game, Controller, (int Mine, int Theirs)> _archetypes;
@@ -631,7 +725,8 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
         Func<Game, Controller, (string Mine, string Theirs)> decks = null,
         Func<Game, Controller, int, RolloutLabel> rollout = null,
         Func<Game, Controller, IReadOnlyList<PlayerTask>, int[]> visits = null,
-        Func<Game, Controller, IReadOnlyList<PlayerTask>, float[]> means = null)
+        Func<Game, Controller, IReadOnlyList<PlayerTask>, float[]> means = null,
+        Func<Game, Controller, IReadOnlyList<PlayerTask>, DecisionQuality> quality = null)
     {
         _seat = seat;
         _inner = inner;
@@ -643,6 +738,7 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
         _rollout = rollout;
         _visits = visits;
         _means = means;
+        _quality = quality;
     }
 
     public string Name => "recorded " + _inner.Name;
@@ -712,6 +808,16 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
             if (means != null && means.Length != legal.Count)
                 throw new InvalidOperationException($"the search's mean values lay out {means.Length} numbers on {legal.Count} legal actions");
         }
+        // 质量块：搜索座位给；这里补录音策略自己看得到的两处——根观察里词表外的行数（取两者的大）、
+        // 搜索没有产出（访问分布全 0）时的 fallback 位。
+        DecisionQuality quality = _quality?.Invoke(game, player, legal);
+        if (quality != null)
+        {
+            DecisionQualityFlags flags = quality.Flags;
+            if (observation.UnindexedCards > 0) flags |= DecisionQualityFlags.VocabMissing;
+            if (visits != null && !visits.Any(n => n > 0)) flags |= DecisionQualityFlags.Fallback;
+            quality = quality with { Flags = flags, RootUnindexed = Math.Max(quality.RootUnindexed, observation.UnindexedCards) };
+        }
         if (_writer != null)
         {
             // 换牌的答案是手牌的「留」位，不指动作；普通决定的答案是动作张量里的下标，动作被上限截掉之后的答案没法落盘：
@@ -719,8 +825,8 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
             float value = _inner is IValuePolicy valued ? valued.LastValue : float.NaN;
             bool cut = !observation.Mulligan && (visits != null ? observation.ActionCount < legal.Count : label >= observation.ActionCount);
             if (cut) Skipped++;
-            else if (visits != null) _writer.Decision(_steps++, _seat, game.Turn, observation, visits, phase, value, rollout, means);
-            else _writer.Decision(_steps++, _seat, game.Turn, observation, label, phase, value, rollout);
+            else if (visits != null) _writer.Decision(_steps++, _seat, game.Turn, observation, visits, phase, value, rollout, means, quality);
+            else _writer.Decision(_steps++, _seat, game.Turn, observation, label, phase, value, rollout, quality);
         }
         _watch?.Invoke(game, player, task, _stats);
         return task;

@@ -1,6 +1,6 @@
 """价值网络的训练器（V2 路径）。只读模拟器写的样本文件，不碰引擎。
 
-- samples.py  读 solostone-samples/4（sim/league/Samples.cs 写的），整理成数组；路线标签（赢局按终局痕迹聚类，Routes）也在这里
+- samples.py  读 solostone-samples/5（sim/league/Samples.cs 写的），整理成数组；路线标签（赢局按终局痕迹聚类，Routes）也在这里
 - heads.py    头集表：头集名字 → 头名清单 → 每个头的默认损失权重 → 导出的输出次序
 - model.py    小的实体 Transformer：主干只看状态行，动作行做指针式的交叉注意力；七个头（价值、策略、换牌、终结、威胁、路线、
               信念），头集 value / v1 / v2 选算哪些；导出 ONNX（词表、路线类数写在元数据里）

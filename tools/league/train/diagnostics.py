@@ -390,13 +390,13 @@ def owner_ece(s_own: S.Samples, kinds: np.ndarray, model, device, alarms, batch:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="自训练循环的每轮自诊断（四层检查，critical 退出码 1）")
-    parser.add_argument("--samples", required=True, help="这一轮的样本目录（.ls4）")
+    parser.add_argument("--samples", required=True, help="这一轮的样本目录（.ls5）")
     parser.add_argument("--round", type=int, required=True, help="轮次号 N（任务表按 tasks-rN.tsv → tasks.tsv 找）")
     parser.add_argument("--model", help="检查点 .pt：给了才跑 L2（判别力）与 owner ECE")
     parser.add_argument("--out", required=True, help="报告 JSON 的落盘路径")
     parser.add_argument("--tasks", help="任务表（缺省在样本目录里找 tasks-rN.tsv，退 tasks.tsv）")
     parser.add_argument("--ab-history", help="历史 A/B 数字 JSON（平台期检测；{轮: 胜率} 或 [胜率...]）")
-    parser.add_argument("--ece-input", help="owner 样本目录（真实记录转的 .ls4；要 --model）")
+    parser.add_argument("--ece-input", help="owner 样本目录（真实记录转的 .ls5；要 --model）")
     parser.add_argument("--floor", type=int, default=ARCH_FLOOR, help="L3 每原型出场局数保底")
     parser.add_argument("--batch", type=int, default=512, help="L2 的批大小")
     args = parser.parse_args(argv)
@@ -421,7 +421,7 @@ def main(argv=None) -> int:
         alarms.append(alarm("L1", "samples", str(error), "critical"))
         return finish(1)
     if not paths:
-        alarms.append(alarm("L1", "samples", f"{directory}: 没有 .ls4 样本文件", "critical"))
+        alarms.append(alarm("L1", "samples", f"{directory}: 没有 .ls5 样本文件", "critical"))
         return finish(1)
     tasks_path = args.tasks or next((directory / name for name in (f"tasks-r{args.round}.tsv", "tasks.tsv")
                                      if (directory / name).is_file()), None)

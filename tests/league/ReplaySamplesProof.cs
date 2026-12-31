@@ -6,7 +6,7 @@ using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
 // 重放记录 → 样本（sim/league/ReplaySamples.cs）：负责人真实对局的记录走重放器，在每个决定上取观察和答案，
-// 写成 solostone-samples/4 的样本文件。钉住：同一种子的镜像局，重放转换出的样本和 RecordingPolicy 直接记的
+// 写成 solostone-samples/5 的样本文件。钉住：同一种子的镜像局，重放转换出的样本和 RecordingPolicy 直接记的
 // 样本逐决定一致（局面状态行、动作块、答案、阶段、换牌掩码、原型对、结果头；换牌的决定不带动作块）；每局块
 // 的我的画像是记录内嵌牌表的画像（Archetypes.Profile，设计第 2 节），原型对不上时画像仍按记录的牌表算；
 // 记录没带牌表时转换照走、画像传 null（观察自己从可见段算），并按方报出来；做不了的决定按数报，不静默。
@@ -39,8 +39,8 @@ internal static class ReplaySamplesProof
                 + $" skipped ({converted.Skipped} vs {directSkipped};" + string.Join(" | ", converted.Notes) + ")");
             for (int seat = 0; seat < 2; seat++)
             {
-                Check(converted.Files[seat].EndsWith(".ls4"),
-                    $"seed {seed}, seat {seat + 1}: the file is .ls4 ({Path.GetFileName(converted.Files[seat])})");
+                Check(converted.Files[seat].EndsWith(".ls5"),
+                    $"seed {seed}, seat {seat + 1}: the file is .ls5 ({Path.GetFileName(converted.Files[seat])})");
                 SampleSet mine = Read(direct[seat]);
                 SampleSet theirs = Read(File.ReadAllBytes(converted.Files[seat]));
                 Check(theirs.Games.Count == 1, $"seed {seed}, seat {seat + 1}: one game block ({theirs.Games.Count})");
@@ -92,6 +92,12 @@ internal static class ReplaySamplesProof
                         + $" an=[{string.Join(",", got.ActionNum)}]");
                     Check(got.Rollouts == 0 && !got.Labelled,
                         $"seed {seed}, seat {seat + 1}, decision {d}: a converted decision carries no roll-forward label (rollouts {got.Rollouts})");
+                    // 质量块（格式 5）只有搜索座位给：重演转换没有搜索，两份文件的决定头都是全 0。
+                    Check(got.Flags == DecisionQualityFlags.None && got.Attempts == 0 && got.Completed == 0 && got.Refused == 0
+                            && got.Voided == 0 && got.Fault == 0 && got.Dead == 0 && got.Unindexed == 0
+                            && want.Flags == DecisionQualityFlags.None && want.Attempts == 0 && want.Completed == 0,
+                        $"seed {seed}, seat {seat + 1}, decision {d}: both files carry an all-zero quality block (converted flags {got.Flags},"
+                        + $" direct flags {want.Flags}, attempts {got.Attempts}/{want.Attempts})");
                     if (got.Mulligan)
                         Check(got.Actions == 0 && got.ActionCard.Length == 0 && got.ActionCard2.Length == 0 && got.ActionNum.Length == 0,
                             $"seed {seed}, seat {seat + 1}, decision {d}: a mulligan decision carries no action rows");

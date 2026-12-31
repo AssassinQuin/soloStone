@@ -54,8 +54,9 @@ def tearDownModule():
 
 
 def write_samples(path, tag, games):
-    """照 solostone-samples/4 写一份小文件：固定 20 张卡的词表、三条原型、每一局两个普通决定（各 2 个动作行）。
-    牌表号、种子、先手、胜负按 game 字典写；质量位只在 finished 里（已知质量 2 加打完 1）。"""
+    """照 solostone-samples/5 写一份小文件：固定 20 张卡的词表、三条原型、每一局两个普通决定（各 2 个动作行）。
+    牌表号、种子、先手、胜负按 game 字典写；质量位只在 finished 里（已知质量 2 加打完 1）；决定头的质量块全 0
+    （-2 决定按访问数之和填尝试数和回传数，没有拒答）。"""
     out = bytearray(S.MAGIC)
     out += struct.pack("<ii", S.WIDTH, len(VOCAB))
     for name in VOCAB:
@@ -86,6 +87,8 @@ def write_samples(path, tag, games):
             n = S.FIXED_ROWS + S.ACTIVATION_ROWS + hand + mine + theirs + counts
             out += struct.pack("<iiiiiifiiiiii", index, d["seat"], d["turn"], 1, d["label"], 2, d["value"], hand, mine,
                                theirs, counts, actions, 0)
+            completed = sum(d["visits"]) if d["label"] == -2 and d.get("visits") else 0
+            out += struct.pack("<I7i", 0, completed, completed, 0, 0, 0, 0, 0)   # 格式 5 的质量块
             out += struct.pack("<i", n)
             rng = np.random.default_rng(d["seed"])
             rows = rng.integers(-1, len(VOCAB), (n, 2))
@@ -204,11 +207,16 @@ class FreezeWithoutPartition(LeagueCase):
         data = self.tmp_path / "samples"
         data.mkdir()
         records = [r for seed in seeds_where(False, 3) + seeds_where(True, 2) for r in pair(seed)]
-        write_samples(data / "a.ls4", "shard1", records)
+        write_samples(data / "a.ls5", "round-3; gumbel=1; sim=abc1234; model=feedfacebeef; sims=64; wave=32; strict-pool=1", records)
         lock = self.tmp_path / "lock.json"
         report = freeze(lock, data)
-        self.assertEqual(set(json.loads(lock.read_text(encoding="utf-8"))),
-                         {"format", "files", "seats", "mod", "below", "strict", "rule", "directories", "sha256"})
+        saved = json.loads(lock.read_text(encoding="utf-8"))
+        self.assertEqual(set(saved), {"format", "sample_format", "quality", "simulators", "models", "files", "seats", "mod",
+                                      "below", "strict", "rule", "directories", "sha256"})
+        # 清单记样本格式和说明里的 sim=、model= 令牌：冻结清单从这里取模拟器和模型摘要
+        self.assertEqual((saved["format"], saved["sample_format"], saved["quality"]),
+                         ("solostone-corpus/2", "solostone-samples/5", S.CACHE_VERSION))
+        self.assertEqual((saved["simulators"], saved["models"]), (["sim=abc1234"], ["model=feedfacebeef"]))
         split = report["split"]
         self.assertEqual((split["rule"], split["mod"], split["below"], split["split_version"], split["partition"]), ("hash", 10, 1, 2, None))
         self.assertEqual((split["train"]["games"], split["validation"]["games"], split["blind"]["games"]), (6, 4, 0))
@@ -225,7 +233,7 @@ class FreezeWithoutPartition(LeagueCase):
         data = self.tmp_path / "samples"
         data.mkdir()
         records = [r for seed in seeds_where(False, 6) for r in pair(seed)]
-        write_samples(data / "a.ls4", "batch-1", records)
+        write_samples(data / "a.ls5", "batch-1", records)
         lock = self.tmp_path / "lock.json"
         with self.assertRaises(ValueError) as caught:
             freeze(lock, data)
@@ -243,7 +251,7 @@ class FreezeWithoutPartition(LeagueCase):
         for name, winner in (("won", 1), ("lost", 2)):
             data = self.tmp_path / name
             data.mkdir()
-            write_samples(data / "a.ls4", name, [r for seed in seeds for r in pair(seed, winner=winner)])
+            write_samples(data / "a.ls5", name, [r for seed in seeds for r in pair(seed, winner=winner)])
             lock = self.tmp_path / f"{name}.json"
             freeze(lock, data, extra=["--holdout-frac", "0.5"])
             with quiet():
@@ -257,31 +265,31 @@ class FreezeWithoutPartition(LeagueCase):
         data = self.tmp_path / "samples"
         data.mkdir()
         records = [r for seed in seeds_where(False, 3) + seeds_where(True, 1) for r in pair(seed)]
-        write_samples(data / "a.ls4", "shard1", records)
-        write_samples(data / "copy.ls4", "reexport", [dict(records[0])])      # 同一局换了说明文字再导一份
+        write_samples(data / "a.ls5", "shard1", records)
+        write_samples(data / "copy.ls5", "reexport", [dict(records[0])])      # 同一局换了说明文字再导一份
         lock = self.tmp_path / "lock.json"
         with self.assertRaisesRegex(ValueError, f"duplicate game: seed {records[0]['seed']} first 1 decks 'deck-A'/'deck-B'") as caught:
             freeze(lock, data)
-        self.assertIn("a.ls4 and", str(caught.exception))
-        self.assertIn("copy.ls4", str(caught.exception))
+        self.assertIn("a.ls5 and", str(caught.exception))
+        self.assertIn("copy.ls5", str(caught.exception))
         self.assertFalse(lock.exists())
 
     def test_the_same_file_name_in_two_directories_is_a_warning_and_identical_content_is_still_refused(self):
         first, second = self.tmp_path / "batch-1", self.tmp_path / "batch-2"
         first.mkdir(), second.mkdir()
-        write_samples(first / "shard.ls4", "t1", [r for seed in seeds_where(False, 2) for r in pair(seed)])
-        write_samples(second / "shard.ls4", "t2", [r for seed in seeds_where(True, 1) for r in pair(seed)])
+        write_samples(first / "shard.ls5", "t1", [r for seed in seeds_where(False, 2) for r in pair(seed)])
+        write_samples(second / "shard.ls5", "t2", [r for seed in seeds_where(True, 1) for r in pair(seed)])
         lock = self.tmp_path / "lock.json"
         report = freeze(lock, first, second)
         warning = [line for line in report["split"]["warnings"] if "several directories" in line]
         self.assertEqual(len(warning), 1)
-        self.assertIn("'shard.ls4'", warning[0])
+        self.assertIn("'shard.ls5'", warning[0])
         self.assertIn("batch-1, batch-2", warning[0])
         same = [r for seed in seeds_where(False, 2) for r in pair(seed)]
-        write_samples(second / "shard.ls4", "t2", same)                                     # 同样的局换了说明文字：摘要不同
-        with self.assertRaisesRegex(ValueError, "duplicate game: seed 1000 .* is in both .*batch-1/shard.ls4 and .*batch-2/shard.ls4"):
+        write_samples(second / "shard.ls5", "t2", same)                                     # 同样的局换了说明文字：摘要不同
+        with self.assertRaisesRegex(ValueError, r"duplicate game: seed 1000 .* is in both .*batch-1[/\\]shard\.ls5 and .*batch-2[/\\]shard\.ls5"):
             freeze(self.tmp_path / "lock2.json", first, second)
-        write_samples(second / "shard.ls4", "t1", same)                                     # 字节相同：摘要这一关先拦（不许退）
+        write_samples(second / "shard.ls5", "t1", same)                                     # 字节相同：摘要这一关先拦（不许退）
         with self.assertRaisesRegex(ValueError, "duplicate corpus content"):
             freeze(self.tmp_path / "lock3.json", first, second)
 
@@ -300,7 +308,7 @@ class FreezeWithPartition(LeagueCase):
     def write(self, records, name="samples"):
         data = self.tmp_path / name
         data.mkdir()
-        write_samples(data / "a.ls4", "shard1", records)
+        write_samples(data / "a.ls5", "shard1", records)
         return data
 
     def test_families_are_held_out_before_the_seed_split_and_the_lock_carries_the_partition(self):
@@ -403,7 +411,7 @@ class FreezeWithPartition(LeagueCase):
         blind_record["their_deck"] = ""                                                     # 采样时没点名牌表
         second = self.tmp_path / "samples2"
         second.mkdir()
-        write_samples(second / "a.ls4", "shard1", [r for seed in free for r in pair(seed, "A", "A")] + [blind_record])
+        write_samples(second / "a.ls5", "shard1", [r for seed in free for r in pair(seed, "A", "A")] + [blind_record])
         with self.assertRaisesRegex(ValueError, f"seed {free[0] + 8} first 1 decks 'deck-A'/'': the sample carries no deck identity"):
             freeze(self.tmp_path / "lock2.json", second, extra=["--partition", str(self.partition)])
 
@@ -455,7 +463,7 @@ class LockAndParent(LeagueCase):
     def test_an_edited_lock_names_the_edited_field_and_an_added_file_names_the_file(self):
         data = self.tmp_path / "samples"
         data.mkdir()
-        write_samples(data / "a.ls4", "shard1", self.records())
+        write_samples(data / "a.ls5", "shard1", self.records())
         lock = self.tmp_path / "lock.json"
         freeze(lock, data)
         saved = json.loads(lock.read_text(encoding="utf-8"))
@@ -464,13 +472,29 @@ class LockAndParent(LeagueCase):
         with self.assertRaisesRegex(ValueError, "corpus differs from lock: the lock's own sha256 does not match") as caught:
             with quiet():
                 C.verify(lock)
-        self.assertIn("a field of the lock was edited (seats, mod, below, strict, rule, partition)", str(caught.exception))
+        self.assertIn("a field of the lock was edited (format, sample_format, quality, simulators, models, seats, mod, below, strict,"
+                      " rule, partition)", str(caught.exception))
         saved["mod"] = 10
         lock.write_text(json.dumps(saved), encoding="utf-8")
-        write_samples(data / "another.ls4", "added", [game(9000, 1, "A", "A")])
-        with self.assertRaisesRegex(ValueError, "corpus differs from lock: file another.ls4 in samples was added"):
+        write_samples(data / "another.ls5", "added", [game(9000, 1, "A", "A")])
+        with self.assertRaisesRegex(ValueError, "corpus differs from lock: file another.ls5 in samples was added"):
             with quiet():
                 C.verify(lock)
+
+    def test_a_format_1_lock_is_refused_with_the_resample_remedy(self):
+        """格式 4 样本冻结过的清单（solostone-corpus/1）在训练前重建时被拒：重采一遍再冻结，不混进一般的字段差别。"""
+        data = self.tmp_path / "samples"
+        data.mkdir()
+        write_samples(data / "a.ls5", "shard1", self.records())
+        lock = self.tmp_path / "lock.json"
+        freeze(lock, data)
+        saved = json.loads(lock.read_text(encoding="utf-8"))
+        saved["format"] = "solostone-corpus/1"
+        for key in ("sample_format", "quality", "simulators", "models"):
+            del saved[key]
+        lock.write_text(json.dumps(saved), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "solostone-corpus/1.*resample with the current simulator and refreeze"):
+            C.verify(lock)
 
     def test_check_parent_reads_the_rule_the_version_and_the_partition_digest(self):
         held = C.read_partition(partition_file(self.tmp_path / "decks.json", self.FAMILIES))
@@ -495,7 +519,7 @@ class LockAndParent(LeagueCase):
         free = seeds_where(False, 2) + seeds_where(True, 1)
         data = self.tmp_path / "samples"
         data.mkdir()
-        write_samples(data / "a.ls4", "shard1", [r for seed in free for r in pair(seed, "A", "A")])
+        write_samples(data / "a.ls5", "shard1", [r for seed in free for r in pair(seed, "A", "A")])
         first = partition_file(self.tmp_path / "decks.json", self.FAMILIES)
         lock = self.tmp_path / "lock.json"
         freeze(lock, data, extra=["--partition", str(first)])

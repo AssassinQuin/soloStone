@@ -14,10 +14,11 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // τ=1e-9（极限）落在访问最大者上（Gumbel 开关两路都钉）；② τ=1 时终选动作的经验分布（160 个种子的
 // 独立抽签汇总）在访问分布的期望周围 10σ 之内、ΣS = 种子数、零访问的动作一次都不被抽中（合法集外/
 // 支持集外永不被选中）、抽中的动作不止一个（不是变相 argmax）；③ 窗口——Search 级 MoveIndex ≥ MOVES
-// 逐位回到 argmax、窗口内同种子重放同一签；MctsPolicy 的接线：按局数好的决定号传给搜索（窗口内选
-// 独立搜索重放的那个签、窗外选 argmax 那个）；④ 签在第一次读 ChosenIndex 时抽一次并缓存（同一实例
-// 读两次同一个动作）；⑤ 没有产出（全部模拟作废）时温度路径也回 -1。样本答案（改进策略量化计数）的
-// 合同不动——开关只换终选。场景用评估器桩（不起 ONNX）。
+// 逐位回到 argmax、窗口内同种子重放同一签；MctsPolicy 的接线：按局数好的决定号 k 传给搜索，搜索种子是
+// MctsPolicy.DecisionSeed(座位种子, k)（随机流按决定分开：同一局里两个形状相同的根不再吃同一份噪声和同一支签），
+// 窗口内（k &lt; MOVES）的终选等于以这个派生种子独立建搜索、MoveIndex = k 重放的那一签，窗外等于同种子搜索的 argmax；
+// ④ 签在第一次读 ChosenIndex 时抽一次并缓存（同一实例读两次同一个动作）；⑤ 没有产出（全部模拟作废）时温度路径
+// 也回 -1。样本答案（改进策略量化计数）的合同不动——开关只换终选。场景用评估器桩（不起 ONNX）。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class SearchPickTempProof
 {
@@ -43,7 +44,8 @@ internal static class SearchPickTempProof
             + " distribution within ten sigma of its expectation with every draw inside the visited support"
             + " (zero-visit actions are never picked) and more than one action drawn;"
             + " the moves window keeps the sampled picks inside the first N decisions of the seat's game and the argmax"
-            + " outside (search-level and through the mcts policy's per-game counter), the draw is cached across reads,"
+            + " outside (search-level and through the mcts policy's per-game counter, each decision searching under its"
+            + " own derived seed), the draw is cached across reads,"
             + " and a search without output still names no action");
     }
 
@@ -156,7 +158,11 @@ internal static class SearchPickTempProof
     }
 
     // ④ 窗口：Search 级——MOVES=2 时 MoveIndex 0/1 各自重放同一个签，MoveIndex ≥ 2 逐位回到 argmax；
-    // MctsPolicy 的接线——同一局里数好的决定号传给搜索：窗口内（0/1）选独立搜索重放的签，窗外（2）选 argmax。
+    // MctsPolicy 的接线——同一局里数好的决定号 k 传给搜索，搜索种子是 MctsPolicy.DecisionSeed(座位种子, k)
+    // （随机流按决定分开：以前每个决定都拿座位种子原样进搜索，同一局里形状相同的根吃同一份噪声和同一支签，
+    // 所以旧合同是「第 1 个决定重放第 0 个决定的那一签」；现在每个决定各有一棵树、一支签，对照搜索必须用
+    // 同一个派生种子建）：窗口内（0/1）的终选等于以 DecisionSeed(444, k) 独立建搜索、MoveIndex = k 重放的签，
+    // 窗外（2）等于以 DecisionSeed(444, 2) 建的搜索的 argmax。
     private static void MovesWindowGatesTheTemperature(DeckList deck)
     {
         (Game game, Controller actor, List<PlayerTask> legal) = Decision(deck, 11);
@@ -175,16 +181,23 @@ internal static class SearchPickTempProof
         Check(outside == argmax,
             $"outside the moves window the pick is bitwise the argmax ({outside} against {argmax})");
 
+        // 随机流的粒度：MctsPolicy 的第 k 个决定用 DecisionSeed(座位种子, k) 建搜索——第 0 个决定就是座位种子
+        // （只做一个决定的调用方逐位不变），之后每个决定一个新种子。
+        Check(MctsPolicy.DecisionSeed(444, 0) == 444
+            && MctsPolicy.DecisionSeed(444, 1) != 444
+            && MctsPolicy.DecisionSeed(444, 1) != MctsPolicy.DecisionSeed(444, 2),
+            "the policy derives a distinct search seed per decision (decision 0 keeps the seat seed)");
+
         // MctsPolicy 接线：温度座位同一局里三个决定占号 0/1/2——静态旗标在整个驱动段保持开着（静态是进程级的），
-        // 关旗标的对照座位在嵌套的 WithPick(0,0) 里跑。
+        // 关旗标的对照在嵌套的 WithPick(0,0) 里跑。
         // 签在旗标作用域内读：ChosenIndex 抽签按当时的静态旗标走路径，作用域外读会对非 Gumbel 树走 Gumbel 路（无候选，-1）。
         int outsideArgmax = default;
         int insidePick0 = default, insidePick1 = default;
         WithPick(1, 2, () => WithGumbel(false, () =>
         {
-            insidePick0 = RunAt(game, actor, legal, 444, moveIndex: 0).ChosenIndex;
-            insidePick1 = RunAt(game, actor, legal, 444, moveIndex: 1).ChosenIndex;
-            WithPick(0, 0, () => outsideArgmax = RunSearch(game, actor, legal, 444).ChosenIndex);
+            insidePick0 = RunAt(game, actor, legal, MctsPolicy.DecisionSeed(444, 0), moveIndex: 0).ChosenIndex;
+            insidePick1 = RunAt(game, actor, legal, MctsPolicy.DecisionSeed(444, 1), moveIndex: 1).ChosenIndex;
+            WithPick(0, 0, () => outsideArgmax = RunSearch(game, actor, legal, MctsPolicy.DecisionSeed(444, 2)).ChosenIndex);
         }));
         PlayerTask pick0 = null, pick1 = null, pick2 = null, mirrored = null;
         int lastChosen = default;
@@ -195,18 +208,25 @@ internal static class SearchPickTempProof
             pick1 = on.Choose(game, actor, legal);
             pick2 = on.Choose(game, actor, legal);
             lastChosen = on.LastChosen;
-            WithPick(0, 0, () => mirrored = new MctsPolicy(new KindEvaluator(), 444, Simulations).Choose(game, actor, legal));
+            // 关温度的对照走同一个决定号：第 2 个决定同样用 DecisionSeed(444, 2) 建 argmax 搜索。
+            WithPick(0, 0, () =>
+            {
+                var off = new MctsPolicy(new KindEvaluator(), 444, Simulations);
+                off.Choose(game, actor, legal);
+                off.Choose(game, actor, legal);
+                mirrored = off.Choose(game, actor, legal);
+            });
         }));
         Check(IndexIn(legal, pick0) == insidePick0,
             $"the policy's first decision carries the in-window sample ({IndexIn(legal, pick0)} against {insidePick0})");
         Check(IndexIn(legal, pick1) == insidePick1,
-            $"the policy's second decision carries the next in-window sample ({IndexIn(legal, pick1)} against {insidePick1})");
+            $"the policy's second decision carries the in-window sample of its own seed ({IndexIn(legal, pick1)} against {insidePick1})");
         Check(IndexIn(legal, pick2) == outsideArgmax,
             $"the policy's third decision is outside the window and picks the argmax ({IndexIn(legal, pick2)} against {outsideArgmax})");
         Check(lastChosen == IndexIn(legal, pick2),
             "the policy's LastChosen restates the final pick");
         Check(ReferenceEquals(mirrored, pick2),
-            "a policy with the temperature off picks the same action outside the window");
+            "a policy with the temperature off picks the same action on the same decision number outside the window");
     }
 
     // —— 场景帮手 ——

@@ -219,3 +219,26 @@ class Arena(LeagueCase):
         stats["refused_leaves"] = 6
         refused = rules.assess(rules.Schedule(("a",), 2, 1), lambda *_: ([1, 2], [], stats))
         self.assertIn("all leaves refused", refused["blocked"])
+
+    def test_attempt_denominator_shares(self):
+        """汇总行带 attempts（格式 5 起的搜索出口分账）：拒答和死路加截断都按尝试数摊，只降级不拦判定。"""
+        p = self.tmp_path / "quality.log"
+        p.write_text("mcts: 4 searchable decisions, 0 fell back to the first legal action (0.0%), the tree picked in 4 (100.0%),"
+                     " attempts 8, root visits 6 overall (1.5 of 16 per decision), 10 ms total (2.5 ms per decision);"
+                     " segments clone 0 / world 0 / tree 0 / encode 0 / eval 0 ms (disjoint); tree reuse candidates 0 (0.0%);"
+                     " worlds 0 sampled, provenance redrawn 0, residual kept 0, keep short 0, install failures 0;"
+                     " void simulations 0 (clone 0 / eval 0 / install 0 / act 0 / root 0);"
+                     " refused leaves 2 (dead ends 1 / truncated 1 / illegal values 0); wave size 32; overflow decisions 0;"
+                     " internal faults 0 in 0 kinds\n"
+                     "search depth: 6 completed, 16 steps, max 5, turn+1 4, turn+2 3, turn+4 1\n"
+                     "blank plays 0 on 0 cards without behaviour\n")
+        stats = matrix.health(p, True)
+        self.assertEqual((stats["attempts"], stats["refused_leaves"], stats["dead_ends"], stats["truncated"],
+                          stats["illegal_values"]), (8, 2, 1, 1, 0))
+        result = rules.assess(rules.Schedule(("a",), 2, 1), lambda *_: ([1, 2], [], stats))
+        self.assertEqual(result["refused_share"], 4 / 16)
+        self.assertEqual(result["dead_share"], 4 / 16)
+        self.assertEqual(result["health_status"], "degraded")
+        self.assertNotIn("degraded", result["blocked"])
+        clean = dict(stats, refused_leaves=0, dead_ends=0, truncated=0)
+        self.assertEqual(rules.assess(rules.Schedule(("a",), 2, 1), lambda *_: ([1, 2], [], clean))["health_status"], "ok")

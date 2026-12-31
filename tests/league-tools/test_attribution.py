@@ -1,8 +1,8 @@
-"""attribution(tools/league/attribution.py)的测试：手写的最小 .ls4 上 card / route 的条件计数与 delta 算术。
+"""attribution(tools/league/attribution.py)的测试：手写的最小 .ls5 上 card / route 的条件计数与 delta 算术。
 覆盖：窗内/窗外与回合边界（≤ --turn）、换牌决定的动作不进条件、没打完的局两侧都不进、平局 0.5、
 n_with + n_without = 打完局数、win_without 无分母时是「-」、--out 的 TSV/JSON 两形、route 的牌表键×类号分组、
 --routes 载荷读回与现算同表。宿主 Python（无 torch）可跑：只 import league.train.samples（numpy）。
-样本文件自己写（test_train 的 write_samples 走 torch 闸后的 S，这组不拉它），格式照 solostone-samples/4。"""
+样本文件自己写（test_train 的 write_samples 走 torch 闸后的 S，这组不拉它），格式照 solostone-samples/5。"""
 import io
 import json
 import contextlib
@@ -60,9 +60,10 @@ def _state_block(out, hand=2):
 
 
 def _decision(out, seat, turn, kind, plays):
-    """一个决定：头（52 字节）在前，然后手牌 2、随从与计数 0 的状态块，动作行 = plays（每项一个动作行的卡，
-    第二卡 -1、数 0）；答案 0、往后模拟 0——归因不读它们。"""
+    """一个决定：头（13 个数接 8 个 int 的质量块，84 字节）在前，然后手牌 2、随从与计数 0 的状态块，动作行 = plays
+    （每项一个动作行的卡，第二卡 -1、数 0）；答案 0、往后模拟 0、质量块全 0——归因不读它们。"""
     out += struct.pack("<iiiiiifiiiiii", 0, seat, turn, kind, 0, 2, float("nan"), 2, 0, 0, 0, len(plays), 0)
+    out += struct.pack("<I7i", 0, 0, 0, 0, 0, 0, 0, 0)
     _state_block(out)
     out += struct.pack("<i", len(plays))
     for card in plays:                                # 列主序：先全部动作行的卡，再全部第二卡（照读侧 _action_block）
@@ -92,8 +93,8 @@ def _game(out, number, winner, finished, turns, mine_arch, their_arch, decisions
         _decision(out, seat, turn, kind, plays)
 
 
-def write_ls4(path, games):
-    """照 solostone-samples/4 写一份小文件：头（卡表、原型表、说明）、逐局、文件尾。"""
+def write_ls5(path, games):
+    """照 solostone-samples/5 写一份小文件：头（卡表、原型表、说明）、逐局、文件尾。"""
     out = bytearray(S.MAGIC)
     out += struct.pack("<ii", S.WIDTH, len(VOCAB))
     for name in VOCAB:
@@ -185,7 +186,7 @@ class CardCommand(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = Path(tempfile.mkdtemp())
-        write_ls4(cls.tmp / "games-0.ls4", fixture())
+        write_ls5(cls.tmp / "games-0.ls5", fixture())
 
     def test_turn6_table(self):
         """回合 6 的表：AAA 只算 g0（换牌动作与第 7/8 回合的打出都不进）、g5 没打完不进（n_without = 3 不是 4）、
@@ -248,8 +249,8 @@ class RouteCommand(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = Path(tempfile.mkdtemp())
-        write_ls4(cls.tmp / "games-0.ls4", fixture())
-        s = S.load([cls.tmp / "games-0.ls4"], cache=False)
+        write_ls5(cls.tmp / "games-0.ls5", fixture())
+        s = S.load([cls.tmp / "games-0.ls5"], cache=False)
         # 现算与训练同配方（赢了的打完局；g6 平局与没牌表号的进不了拟合）：先拟一份，存成 to_json 载荷供 --routes 读。
         cls.routes = S.Routes.fit(s, np.nonzero(s.won())[0], classes=2, min_games=2, min_share=0.05)
         (cls.tmp / "routes.json").write_text(json.dumps(cls.routes.to_json(s.vocab), ensure_ascii=False), encoding="utf-8")

@@ -34,8 +34,8 @@ using SabberStoneCore.Model;
 // --parallel N（默认 1 = 串行，行为不变）：N 个 worker 并行打这轮的局。每局的一切由局种子定（引擎的随机数、策略的
 //     种子、@ 原型抽的牌表、先手），worker 只是认领局号，所以并行不改任何一局的字节：同一份 --seed 重打，样本和对局
 //     日志与串行逐字节一致（只有样本文件尾的打局/往后模拟两个墙钟毫秒是这次运行自己的，串行重跑它们也不一样）。
-//     样本文件每个 worker 先各写一份（games-<种子>-p<worker>-seat<N>.ls4，头里的 tag 照串行写），全部打完照串行的布局
-//     合并成 games-<种子>-seat<N>.ls4（SampleWriter.Merge）再删分片；对局日志和回放记录一局一个文件，worker 之间天然
+//     样本文件每个 worker 先各写一份（games-<种子>-p<worker>-seat<N>.ls5，头里的 tag 照串行写），全部打完照串行的布局
+//     合并成 games-<种子>-seat<N>.ls5（SampleWriter.Merge）再删分片；对局日志和回放记录一局一个文件，worker 之间天然
 //     不冲突。GPU 评估会话进程级共享（OnnxEvaluator.Session），worker 并发进同一个会话、模型只装载一次；mcts 的树和
 //     编码是各 worker 自己的 CPU 活，worker 数就是并行度。汇总行合并各 worker 的计数照串行打；进度行在整轮墙上计，
 //     逐局行（--verbose）照完成次序打。只管普通对局（--matrix 自己有 --shard，--parallel 配它会报错）。
@@ -319,7 +319,7 @@ static WorkerRun PlayWorkerGames(CommandLine options, string meta, DeckList deck
     return new WorkerRun { Seats = seats, Results = results };
 }
 
-// 样本分片的合并收尾：每个座位把各 worker 的分片合成串行布局的一份 games-<种子>-seat<N>.ls4，然后删全部分片。
+// 样本分片的合并收尾：每个座位把各 worker 的分片合成串行布局的一份 games-<种子>-seat<N>.ls5，然后删全部分片。
 static void MergeSamples(CommandLine options, Task<WorkerRun>[] workers, List<GameResult> results, long wallMs)
 {
     string tag = "games-" + options.Seed;
@@ -328,9 +328,9 @@ static void MergeSamples(CommandLine options, Task<WorkerRun>[] workers, List<Ga
     {
         var parts = new List<(string Path, RecordingPolicy Recorder)>();
         for (int worker = 0; worker < workers.Length; worker++)
-            parts.Add((Path.Combine(options.SamplesDir, $"{tag}-p{worker}-seat{seat}.ls4"), workers[worker].Result.Seats.Recorder(seat)));
+            parts.Add((Path.Combine(options.SamplesDir, $"{tag}-p{worker}-seat{seat}.ls5"), workers[worker].Result.Seats.Recorder(seat)));
         // 合并文件的头用 seatpolicies 自己拼的整条说明（轮次 tag 加配置），和串行的文件头逐字节一致。
-        SampleWriter.Merge(Path.Combine(options.SamplesDir, $"{tag}-seat{seat}.ls4"), workers[0].Result.Seats.SampleTag, parts,
+        SampleWriter.Merge(Path.Combine(options.SamplesDir, $"{tag}-seat{seat}.ls5"), workers[0].Result.Seats.SampleTag, parts,
             options.Seed, options.Games,
             new SampleRunSummary
             {
@@ -341,7 +341,7 @@ static void MergeSamples(CommandLine options, Task<WorkerRun>[] workers, List<Ga
     }
     for (int worker = 0; worker < workers.Length; worker++)
         for (int seat = 1; seat <= 2; seat++)
-            File.Delete(Path.Combine(options.SamplesDir, $"{tag}-p{worker}-seat{seat}.ls4"));
+            File.Delete(Path.Combine(options.SamplesDir, $"{tag}-p{worker}-seat{seat}.ls5"));
 }
 
 // 汇总行（串行和并行共用，一条不差）：decks/policies/finished/turns/time/blank、mcts 和 1,000 局预估、往后模拟的读数、
@@ -764,12 +764,15 @@ static void MctsSummary(IReadOnlyList<MctsPolicy> mctsSeats, TextWriter writer)
     long dec = mctsSeats.Sum(m => m.Decisions), fb = mctsSeats.Sum(m => m.Fallbacks),
          overflow = mctsSeats.Sum(m => m.OverflowDecisions),
          built = mctsSeats.Sum(m => m.SearchBuilt), visits = mctsSeats.Sum(m => m.SumRootVisits),
+         attempts = mctsSeats.Sum(m => m.SumAttempts),
          ms = mctsSeats.Sum(m => m.TotalMs),
          cloneMs = mctsSeats.Sum(m => m.CloneMs), treeMs = mctsSeats.Sum(m => m.TreeMs),
          evalMs = mctsSeats.Sum(m => m.EvalMs), worldMs = mctsSeats.Sum(m => m.WorldMs),
          encodeMs = mctsSeats.Sum(m => m.EncodeMs),
          voided = mctsSeats.Sum(m => m.VoidSimulations),
-         refused = mctsSeats.Sum(m => m.RefusedLeaves);
+         refused = mctsSeats.Sum(m => m.RefusedLeaves),
+         dead = mctsSeats.Sum(m => m.DeadEnds), truncated = mctsSeats.Sum(m => m.Truncated),
+         illegal = mctsSeats.Sum(m => m.IllegalValues);
     int worlds = mctsSeats.Sum(m => m.WorldsSampled), reuse = mctsSeats.Sum(m => m.ReuseCandidates),
         redrawn = mctsSeats.Sum(m => m.ProvenanceRedrawn),
         residual = mctsSeats.Sum(m => m.ResidualKept), shortSlots = mctsSeats.Sum(m => m.KeepShort),
@@ -784,7 +787,7 @@ static void MctsSummary(IReadOnlyList<MctsPolicy> mctsSeats, TextWriter writer)
     long internalFaults = faultKinds.Values.Sum();
     double Rate(long part) => dec == 0 ? 0 : 100.0 * part / dec;
     writer.WriteLine($"mcts: {dec} searchable decisions, {fb} fell back to the first legal action ({Rate(fb):F1}%),"
-        + $" the tree picked in {built} ({Rate(built):F1}%), root visits {visits} overall"
+        + $" the tree picked in {built} ({Rate(built):F1}%), attempts {attempts}, root visits {visits} overall"
         + $" ({(dec == 0 ? 0 : (double)visits / dec):F1} of {mctsSeats[0].Simulations} per decision),"
         + $" {ms} ms total ({(dec == 0 ? 0 : (double)ms / dec):F1} ms per decision)"
         + $"; segments clone {cloneMs} / world {worldMs} / tree {treeMs} / encode {encodeMs} / eval {evalMs} ms (disjoint)"
@@ -792,7 +795,7 @@ static void MctsSummary(IReadOnlyList<MctsPolicy> mctsSeats, TextWriter writer)
         + $"; worlds {worlds} sampled, provenance redrawn {redrawn}, residual kept {residual},"
         + $" keep short {shortSlots}, install failures {installFails}"
         + $"; void simulations {voided} (clone {cloneFails} / eval {evalFails} / install {installFails} / act {actRejects} / root {rootFails})"
-        + $"; refused leaves {refused}; wave size {mctsSeats[0].WaveSize}; overflow decisions {overflow}"
+        + $"; refused leaves {refused} (dead ends {dead} / truncated {truncated} / illegal values {illegal}); wave size {mctsSeats[0].WaveSize}; overflow decisions {overflow}"
         + $"; internal faults {internalFaults} in {faultKinds.Count} kinds");
     long requested = mctsSeats.Sum(m => m.InferenceRows.Requested);
     long inferred = mctsSeats.Sum(m => m.InferenceRows.Inferred);

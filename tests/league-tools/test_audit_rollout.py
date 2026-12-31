@@ -17,7 +17,7 @@ class AuditRollout(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.path = Path(directory.name) / "rollout.ls4"
+        self.path = Path(directory.name) / "rollout.ls5"
         # K、终结、威胁、崩溃、未完成。与 C# proof 使用同一组边界。
         counts = [(4, 2, 1, 0, 0), (8, 2, 1, 2, 2), (9, 2, 1, 2, 3), (4, 0, 0, 1, 3),
                   (4, 2, 0, 1, 1), (4, 0, 2, 1, 1), (0, 0, 0, 0, 0)]

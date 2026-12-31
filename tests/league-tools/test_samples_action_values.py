@@ -1,8 +1,8 @@
 """search_action_values 读侧的测试：逐动作搜索均值是 -2 决定访问段后面的可选尾巴（写侧 SOLOSTONE_RECORD_Q 门控，
 sim/league/Sampling.cs；门关的写侧字节逐位不变由 SamplesProof 钉——Python 造不出 C# 写侧的字节）。
 尾巴的认段：访问段开头的个数把整段数完——个数正好是动作数是老形状；2×动作数 + 1 且哨兵 -1 在访问数之后是
-开了均值的形状（访问数非负，-1 不可能是访问数）。这里用独立的小字节写入器（格式 4 的排法，对齐
-test_samples_search_value.write_ls4）造四种决定各一条的两种文件——老形状（门关）和带均值段（门开），断言：
+开了均值的形状（访问数非负，-1 不可能是访问数）。这里用独立的小字节写入器（格式 5 的排法，对齐
+test_samples_search_value.write_ls5）造四种决定各一条的两种文件——老形状（门关）和带均值段（门开），断言：
 (a) 老形状照旧读：visits 一字不差、means 全 None、measure 的均值计数是 0（门关文件读侧零变化）；
 (b) 均值段读回来逐位一致（NaN 含在内），visits 裁回动作数那么多，解码进内存和磁盘缓存两条装载路一致；
 (c) 不调新派生的旧读路（label、value、outcome、row_kinds、动作行、策略目标用的归一化 visits）对门开文件照常工作；
@@ -48,22 +48,23 @@ def bits(values):
 
 
 def decision(*, label, value, kind=1, visits=None, means=None, seat=1, turn=5, hand=2, mine=1, theirs=1, counts=2,
-             actions=2, seed=0):
+             actions=2, seed=0, q=(0,) * 8):
     """一个决定：状态行 n = 18 固定 + 1 激活 + 手牌 + 我的随从 + 对方的随从 + 计数；动作单独 actions 行；
-    rollouts 0（这一测不往后模拟）；means 是逐动作均值（None = 门关形状的尾巴）。"""
+    rollouts 0（这一测不往后模拟）；means 是逐动作均值（None = 门关形状的尾巴）；q 是格式 5 的质量块（缺省全 0）。"""
     rows = S.FIXED_ROWS + S.ACTIVATION_ROWS + hand + mine + theirs + counts
     rng = np.random.default_rng(seed)
     return dict(seat=seat, turn=turn, kind=kind, label=label, phase=3, value=value, hand=hand, mine=mine,
-                theirs=theirs, counts=counts, actions=actions, visits=visits, means=means,
+                theirs=theirs, counts=counts, actions=actions, visits=visits, means=means, q=q,
                 cards=rng.integers(-1, len(VOCAB), (rows, 2)), decks=np.full(rows, -1),
                 nums=rng.integers(-100, 1000, (rows, S.WIDTH)),
                 acards=rng.integers(-1, len(VOCAB), (actions, 2)), anums=rng.integers(-100, 1000, (actions, S.WIDTH)))
 
 
-def write_ls4(path, decisions):
-    """照 solostone-samples/4 写一份一局的小文件：头（词表、空原型表、说明）、一局、文件尾。
-    决定的排法：头 13 个数、状态行块（行数 int 加四列）、动作块（行数 int 加三列）；答案 -2 的尾巴带访问段
-    ——个数把整段数完：means 是 None 是老形状（只有访问数），给了是门开的形状（访问数、哨兵 -1、每个动作一个 float）。"""
+def write_ls5(path, decisions):
+    """照 solostone-samples/5 写一份一局的小文件：头（词表、空原型表、说明）、一局、文件尾。
+    决定的排法：头 13 个数接 8 个 int 的质量块、状态行块（行数 int 加四列）、动作块（行数 int 加三列）；答案 -2 的
+    尾巴带访问段——个数把整段数完：means 是 None 是老形状（只有访问数），给了是门开的形状（访问数、哨兵 -1、每个动作
+    一个 float）。"""
     out = bytearray(S.MAGIC)
     out += struct.pack("<ii", S.WIDTH, len(VOCAB))
     for name in VOCAB:
@@ -83,6 +84,7 @@ def write_ls4(path, decisions):
     for index, d in enumerate(decisions):
         out += struct.pack("<iiiiiifiiiiii", index, d["seat"], d["turn"], d["kind"], d["label"], d["phase"], d["value"],
                            d["hand"], d["mine"], d["theirs"], d["counts"], d["actions"], 0)
+        out += struct.pack("<I7i", *d["q"])                                # 格式 5 的质量块
         rows = len(d["cards"])
         out += struct.pack("<i", rows)                                     # 状态行块的行数
         out += struct.pack(f"<{rows}i", *d["cards"][:, 0].tolist())
@@ -108,19 +110,20 @@ def write_ls4(path, decisions):
 
 
 def four_decisions(means=False):
-    """四种决定各一条：搜索过的（根值 0.62，3 个动作）、搜索了但没访问出的（回退，nan，2 个动作）、老师判下标的
-    （value 是别家语义）、换牌的（留位掩码答案）。means=True 时两个 -2 决定带均值段（回退照实写全 NaN：
-    没访问过就是没访问过），另加一个唯一合法动作的 -2（均值 [nan]，覆盖 2×1+1 的段长）。"""
+    """四种决定各一条：搜索过的（根值 0.62，3 个动作，10 次尝试全部回传）、搜索了但没访问出的（两次尝试都进死路，
+    回退，nan，2 个动作）、老师判下标的（value 是别家语义）、换牌的（留位掩码答案）。means=True 时两个 -2 决定带
+    均值段（回退照实写全 NaN：没访问过就是没访问过），另加一个唯一合法动作的 -2（均值 [nan]，覆盖 2×1+1 的段长）。"""
     out = [
-        decision(label=-2, value=0.62, visits=[3, 0, 7], turn=5, actions=3, seed=1,
+        decision(label=-2, value=0.62, visits=[3, 0, 7], turn=5, actions=3, seed=1, q=(0, 10, 10, 0, 0, 0, 0, 0),
                  means=[0.4, float("nan"), 0.9] if means else None),
         decision(label=-2, value=float("nan"), visits=[0, 0], turn=7, seed=2,
+                 q=(S.Q_FALLBACK | S.Q_DEAD_END, 2, 0, 0, 0, 0, 2, 0),
                  means=[float("nan"), float("nan")] if means else None),
         decision(label=1, value=0.9, turn=9, seed=3),
         decision(label=0b101, value=float("nan"), kind=0, turn=0, hand=3, mine=0, theirs=0, counts=0, actions=0, seed=4),
     ]
     if means:
-        out.append(decision(label=-2, value=float("nan"), visits=[1], turn=11, actions=1, seed=5,
+        out.append(decision(label=-2, value=float("nan"), visits=[1], turn=11, actions=1, seed=5, q=(0, 1, 1, 0, 0, 0, 0, 0),
                             means=[float("nan")]))
     return out
 
@@ -128,10 +131,10 @@ def four_decisions(means=False):
 class ActionValues(LeagueCase):
     def setUp(self):
         super().setUp()
-        self.plain = self.tmp_path / "plain.ls4"       # 门关形状（老尾巴）
-        self.gated = self.tmp_path / "gated.ls4"       # 门开形状（访问数、哨兵 -1、逐动作均值）
-        write_ls4(self.plain, four_decisions())
-        write_ls4(self.gated, four_decisions(means=True))
+        self.plain = self.tmp_path / "plain.ls5"       # 门关形状（老尾巴）
+        self.gated = self.tmp_path / "gated.ls5"       # 门开形状（访问数、哨兵 -1、逐动作均值）
+        write_ls5(self.plain, four_decisions())
+        write_ls5(self.gated, four_decisions(means=True))
 
     # (a) 门关的文件读侧零变化：visits 一字不差，均值全是 None，measure 的均值计数是 0。
     def test_gate_off_file_reads_exactly_as_before(self):
@@ -190,7 +193,7 @@ class ActionValues(LeagueCase):
     def test_a_broken_sentinel_is_refused(self):
         raw = bytearray(self.gated.read_bytes())
         raw[len(raw) - 48 - 4 - 4] = 0              # 最后一条 -2 决定（唯一合法动作，1 个均值）的哨兵槽：文件尾 48 字节在前
-        broken = self.tmp_path / "broken.ls4"
+        broken = self.tmp_path / "broken.ls5"
         broken.write_bytes(raw)
         with self.assertRaises(ValueError):
             S.load([broken], cache=False)
@@ -200,7 +203,7 @@ class ActionValues(LeagueCase):
         raw = bytearray(self.gated.read_bytes())
         at = len(raw) - 48 - (4 + 4 + 4 + 4)        # 最后一条 -2 决定（唯一合法动作）尾巴的个数槽：访问 1 个 + 哨兵 + 均值 1 个
         struct.pack_into("<i", raw, at, 5)
-        broken = self.tmp_path / "shaped.ls4"
+        broken = self.tmp_path / "shaped.ls5"
         broken.write_bytes(raw)
         with self.assertRaises(ValueError):
             S.load([broken], cache=False)

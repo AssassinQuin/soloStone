@@ -232,7 +232,7 @@ def render(raw: str, names: dict) -> str:
                                      "pick": parts[8], "prob": float(parts[12])})
         elif line.startswith("  advised "):
             block["advised"] = int(line.split()[1])
-        elif line.startswith("  refused ") or line.startswith("  skipped"):
+        elif line.startswith("  refused ") or line.startswith("  padding") or line.startswith("  skipped"):
             block["body"].append(_refusal_line(line))
     flush()
 
@@ -286,6 +286,11 @@ def _refusal_line(line: str) -> str:
         return "  模型拒答（这手没有建议）：模型只有价值头、没有策略头，不挑动作"
     if line.startswith("  refused no-actions"):
         return "  模型拒答（这手没有建议）：没有可打分的动作"
+    if line.startswith("  padding"):
+        # 四类拒答的第三类（填充）：策略头对所有合法动作的分数都在掩码线上，第 1 项是引擎落的，不是网络的判断。
+        return "  模型没有建议（填充）：每个合法动作的分数都在掩码线上，合法清单第 1 项不是网络挑的"
+    if "all leaves refused" in line:
+        return "  搜索拒答（这手没有建议）：搜索的叶子全部被价值网络拒答"
     if line.startswith("  skipped"):
         return "  这手跳过：" + line.split(": ", 1)[-1]
     return "  " + line.strip()

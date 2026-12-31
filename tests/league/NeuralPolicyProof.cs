@@ -241,6 +241,9 @@ internal static class NeuralPolicyProof
         var on = new NeuralPolicy(model, 4);
         GameResult onResult = Runner.Play(spec, new Checking(on), new GreedyPolicy(9), check: true);
         Check(on.Fallbacks == 0, "the switch on, the fixture model answers every decision without falling back");
+        // 退回种类（日志和 advise 按它报原因）：策略头给分的决定不记种类、全在掩码线上的填充一次都没有。
+        Check(on.LastFallbackKind == FallbackKind.None && on.PaddingPicks == 0,
+            $"the fixture model's policy head picks every decision: no fallback kind ({on.LastFallbackKind}), no padding ({on.PaddingPicks})");
         NeuralPolicy.RefuseUnseenCards = false;
         GameResult offResult;
         try

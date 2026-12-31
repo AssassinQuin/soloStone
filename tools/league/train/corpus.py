@@ -288,8 +288,10 @@ class Corpus:
 
 
 def inspect(path, directories, seats, mod, below, strict, partition=None):
-    """重扫目录以发现增删。每份文件只保留名字、来源序号和内容摘要；有分区文件时清单多一项它的相对路径和内容摘要。"""
-    paths, files, seen = [], [], set()
+    """重扫目录以发现增删。每份文件只保留名字、来源序号和内容摘要；有分区文件时清单多一项它的相对路径和内容摘要。
+    清单还记样本格式（魔数、缓存的格式版本）和每份文件说明里的 sim=、model= 令牌的集合：冻结清单从这里取模拟器和
+    模型摘要，不加新字段。"""
+    paths, files, seen, tags = [], [], set(), []
     for group, directory in enumerate(directories):
         inputs = S.files_in(path.parent / directory)
         if not inputs:
@@ -302,9 +304,14 @@ def inspect(path, directories, seats, mod, below, strict, partition=None):
             seen.add(digest)
             files.append([group, source.name, digest])
             paths.append(source)
+            tags.append(S.head(source)[2])
     if not files or not 0 < below < mod or type(strict) is not bool:
         raise ValueError("invalid corpus settings")
-    data = dict(format="solostone-corpus/1", files=files, seats=seats, mod=mod, below=below, strict=strict, rule="hash")
+    tokens = {token for tag in tags for token in tag.split("; ")}
+    data = dict(format="solostone-corpus/2", sample_format=S.SAMPLE_FORMAT, quality=S.CACHE_VERSION,
+                simulators=sorted(token for token in tokens if token.startswith("sim=")),
+                models=sorted(token for token in tokens if token.startswith("model=")),
+                files=files, seats=seats, mod=mod, below=below, strict=strict, rule="hash")
     if partition is not None:
         data["partition"] = dict(path=Path(os.path.relpath(partition.path, path.parent)).as_posix(), sha256=partition.digest)
     digest = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
@@ -325,7 +332,7 @@ def _locked_partition(path, saved):
 def _differences(saved, current):
     """清单和重扫结果的差别，逐项说出改了什么：文件增删或换了内容、分区文件换了、清单自己的字段被改（摘要对不上）。"""
     out = []
-    for key in ("format", "seats", "mod", "below", "strict", "rule"):
+    for key in ("format", "sample_format", "quality", "simulators", "models", "seats", "mod", "below", "strict", "rule"):
         if saved.get(key) != current.get(key):
             out.append(f"{key}: locked {saved.get(key)!r}, now {current.get(key)!r}")
     was = {(group, name): digest for group, name, digest in saved.get("files", [])}
@@ -343,8 +350,8 @@ def _differences(saved, current):
         out.append(f"partition: locked {json.dumps(saved.get('partition'))}, now {json.dumps(current.get('partition'))}"
                    " (the partition file changed since the freeze; restore it or refreeze)")
     if not out:
-        out.append("the lock's own sha256 does not match its content: a field of the lock was edited (seats, mod, below, strict, rule,"
-                   " partition); refreeze")
+        out.append("the lock's own sha256 does not match its content: a field of the lock was edited (format, sample_format,"
+                   " quality, simulators, models, seats, mod, below, strict, rule, partition); refreeze")
     return out
 
 
@@ -373,9 +380,13 @@ def freeze(path, sources, seats, fraction, strict, partition=None):
 
 
 def verify(path):
-    """训练前重建清单，任何不一致均中止，并说出是哪一项。通过后这份清单成为 active()，save_model 从它取切分身份。"""
+    """训练前重建清单，任何不一致均中止，并说出是哪一项。通过后这份清单成为 active()，save_model 从它取切分身份。
+    格式 4 样本（清单 solostone-corpus/1，没有决定头的质量块）冻结过的清单在这里就拒：重采一遍再冻结。"""
     global _ACTIVE
     saved = json.loads(path.read_text(encoding="utf-8"))
+    if saved.get("format") == "solostone-corpus/1":
+        raise ValueError("corpus differs from lock: format: locked 'solostone-corpus/1' (format-4 samples without the per-decision"
+                         " quality block), now 'solostone-corpus/2'; resample with the current simulator and refreeze")
     held = _locked_partition(path, saved)
     corpus, current = inspect(path, saved["directories"], saved["seats"], saved["mod"], saved["below"], saved["strict"], held)
     if current != saved:

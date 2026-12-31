@@ -157,6 +157,12 @@ public static class Advise
                     writer.WriteLine("  refused no-actions (nothing was scored)");
                     return;
                 }
+                if (NeuralPolicy.AllMasked(result.Logits, count))
+                {
+                    // 真行动作的分数全在掩码线上（③类填充）：网络策略照合法清单第一项出手，那不是网络的判断，不当建议报。
+                    writer.WriteLine("  padding all-masked (every action score sits on the mask line; the first legal action is not the model's pick)");
+                    return;
+                }
                 // 置信度是合法动作 logits 上的 softmax（按最大分平移，防止溢出）；前三个候选按它排。
                 double max = double.NegativeInfinity;
                 for (int i = 0; i < count; i++) max = Math.Max(max, result.Logits[i]);

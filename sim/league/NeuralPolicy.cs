@@ -26,6 +26,23 @@ namespace LeagueSim;
 /// <para>一个回合里同一种动作至多挑 <see cref="RepeatLimit"/> 次（<see cref="Guarded"/> 记它起作用的次数；拿和记走
 /// <see cref="RepeatGuard"/>，限的次数从这里的常量收进去）。学来的循环没有「该停了」这一步。</para>
 /// </summary>
+/// <summary>网络策略这一次没有按策略头挑动作的原因（advise 的 refusal 行按名字读：unseen / no-policy-head / keep-all / no-actions / padding）。</summary>
+public enum FallbackKind
+{
+    /// <summary>按策略头挑了。</summary>
+    None,
+    /// <summary>输入里有训练时没见过的卡，拒答开关开着。</summary>
+    Unseen,
+    /// <summary>模型没有策略头。</summary>
+    NoPolicyHead,
+    /// <summary>换牌合不成「留」的决定，全留。</summary>
+    KeepAll,
+    /// <summary>没有可答的合法动作。</summary>
+    NoActions,
+    /// <summary>全部真行动作的分数都在掩码线上（≤ −1e9），落到下标 0。</summary>
+    Padding,
+}
+
 public sealed class NeuralPolicy : IValuePolicy
 {
     /// <summary>状态张量的行数（<see cref="Observation.MaxRows"/> 的别名，对拍的 dump 和 proof 用它点名这一段）。</summary>
@@ -60,14 +77,18 @@ public sealed class NeuralPolicy : IValuePolicy
     /// <summary>上一次输入被截断时的具体原因；没有截断则为 None。截断是诊断，不改变决定（动作的截断不退回）。</summary>
     public ObservationOverflow LastOverflowReasons { get; private set; }
     public float LastValue { get; private set; } = float.NaN;
+    /// <summary>上一次决定没有按策略头挑的原因（<see cref="FallbackKind"/>）；全留和填充不计 <see cref="Fallbacks"/>，但这里照记。</summary>
+    public FallbackKind LastFallbackKind { get; private set; }
+    /// <summary>全部真行动作的分数都在掩码线上、落到下标 0 的决定数（③类填充：动作空间的索引没给信息，引擎替它挑了第一个）。</summary>
+    public int PaddingPicks { get; private set; }
 
     /// <summary>每答一个决定调用一次：编好的观察和评估器这次的完整输出。在拒答检查之前调——拒答的决定也喂过对拍
     /// （--dump-model）。</summary>
     public Action<Observation, EvaluatorResult> OnOutput { get; set; }
 
     /// <summary>一个回合里同一种动作（同一种类、同一张牌、同一个目标，是一个选择的话再加上选的是哪几张）至多给网络挑这么多次。
-    /// <para>线策略的循环靠一个编码里没有的计数知道什么时候停（这一回合转了几轮），学它的网络不知道：第一代（2026-12-14）自己打的时候
-    /// 4,106 局里 401 局一个回合超过 300 个动作，最后一步都是激活恩佐斯或者在它的选择里挑。过了这个数，这一种动作这一回合不再给它挑；
+    /// <para>线策略的循环靠一个编码里没有的计数知道什么时候停（这一回合转了几轮），学它的网络不知道：自己打的时候实测过
+    /// 几千局里每十局有约一局一个回合超过 300 个动作，最后一步都是激活恩佐斯或者在它的选择里挑。过了这个数，这一种动作这一回合不再给它挑；
     /// 剩下的一个不剩时照原样给。和贪心策略的「重复可打的牌」是同一条规则：策略要有防空转的护栏（拿和记在 <see cref="RepeatGuard"/>，
     /// 这里的常量只是把数字递给它）。</para></summary>
     public const int RepeatLimit = 24;
@@ -101,6 +122,7 @@ public sealed class NeuralPolicy : IValuePolicy
         Interlocked.Increment(ref AllDecisions);
         LastValue = float.NaN;
         LastWasFallback = false;
+        LastFallbackKind = FallbackKind.None;
         LastOverflowReasons = ObservationOverflow.None;
         IReadOnlyList<PlayerTask> allowed = player.Choice?.ChoiceType == ChoiceType.MULLIGAN ? legal : Allowed(game, legal);
         Observation observation = Observation.Build(game, player, allowed);
@@ -109,13 +131,16 @@ public sealed class NeuralPolicy : IValuePolicy
         OnnxEvaluator.PackDecks(observation, LastDeckNum, 0, LastDeckValid, 0);
         EvaluatorResult result = _evaluator.Evaluate(new[] { observation })[0];
         OnOutput?.Invoke(observation, result);
-        if (RefuseUnseenCards && result.Unseen != 0) return Fallback(game, player, allowed);
+        if (RefuseUnseenCards && result.Unseen != 0) return Fallback(game, player, allowed, FallbackKind.Unseen);
         LastValue = result.Value;
         if (observation.Mulligan)
         {
             // 模型没有换牌头（V 模型）时不合成「留」，直接退「全留」；连「全留」都合成不出才记退回。
             PlayerTask kept = result.HasKeep ? Keep(observation, result.Keep, legal) : null;
-            return kept ?? KeepAll(legal) ?? Fallback(game, player, legal);
+            if (kept != null) return kept;
+            PlayerTask all = KeepAll(legal);
+            if (all != null) { LastFallbackKind = FallbackKind.KeepAll; return all; }
+            return Fallback(game, player, legal, FallbackKind.KeepAll);
         }
         if (!result.HasLogits)
         {
@@ -123,14 +148,28 @@ public sealed class NeuralPolicy : IValuePolicy
             if (Interlocked.CompareExchange(ref _noLogitsSaid, 1, 0) == 0)
                 Console.WriteLine("neural policy: the model has no logits head (a value-only model);"
                     + " every action decision falls back to the first legal action");
-            return Fallback(game, player, allowed);
+            return Fallback(game, player, allowed, FallbackKind.NoPolicyHead);
         }
         int count = Math.Min(observation.ActionCount, result.Logits.Length);
-        if (count == 0) return Fallback(game, player, allowed);
+        if (count == 0) return Fallback(game, player, allowed, FallbackKind.NoActions);
         int best = Pick(result.Logits, count);
+        if (AllMasked(result.Logits, count))
+        {
+            // 全部分数都在掩码线上：下标 0 是引擎落下去的，不是网络的判断（③类填充，只计数不退回）。
+            PaddingPicks++;
+            LastFallbackKind = FallbackKind.Padding;
+        }
         PlayerTask chosen = allowed[best];
         RepeatGuard.Count(game, chosen, _repeats);
         return chosen;
+    }
+
+    /// <summary>真行动作的分数全在掩码线上（≤ −1e9）：策略头没给任何信息。军师（Advise）按同一条判据报「填充」。</summary>
+    internal static bool AllMasked(float[] logits, int count)
+    {
+        for (int i = 0; i < count; i++)
+            if (!(logits[i] <= -1e9f) && !float.IsNaN(logits[i])) return false;
+        return true;
     }
 
     // 分数最高的一条（带温度时按分数加权抽，温度是相对第一行的指数）。
@@ -177,12 +216,14 @@ public sealed class NeuralPolicy : IValuePolicy
         return kept;
     }
 
-    // 不硬答的退回：取合法清单的第一项（不再退回贪心），照旧计数；换牌之外的决定照旧给护栏记一笔。
-    private PlayerTask Fallback(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
+    // 不硬答的退回：取合法清单的第一项（不再退回贪心），照旧计数；换牌之外的决定照旧给护栏记一笔。kind 记在
+    // LastFallbackKind 上（日志和 advise 按它报原因）。
+    private PlayerTask Fallback(Game game, Controller player, IReadOnlyList<PlayerTask> legal, FallbackKind kind)
     {
         Fallbacks++;
         Interlocked.Increment(ref AllFallbacks);
         LastWasFallback = true;
+        LastFallbackKind = kind;
         if (legal.Count == 0) return null;
         PlayerTask task = legal[0];
         if (player.Choice?.ChoiceType != ChoiceType.MULLIGAN) RepeatGuard.Count(game, task, _repeats);

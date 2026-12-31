@@ -1,7 +1,7 @@
 """hsmonk_compare(tools/league/train/hsmonk_compare.py)的测试：映射加载（null 与非法值）、HSMonk 页缺
 win_rate 的容错、镜像任务的双座记账（一胜一负）与跨原型记账、缺文件计数、min-games 的「样本不足」排除、
 Wilson 区间数值、share_all 加权聚合与最终判定行、渲染与 CLI 端到端。
-样本 fixture 照 test_train.write_samples 的同一布局写小 .ls4（只填读侧要的字段）；samples 要 numpy，
+样本 fixture 照 test_train.write_samples 的同一布局写小 .ls5（只填读侧要的字段）；samples 要 numpy，
 没有就整组跳过（训练 venv 之外装不上 torch 不影响这组）。"""
 import json
 import struct
@@ -46,9 +46,9 @@ def _decision(seat):
                 counts=0, actions=0, rows=[(0, -1)] * n, num=[[0] * S.WIDTH] * n, arows=[], anum=[])
 
 
-def write_ls4(path, games, seat):
-    """照 test_train.write_samples 的同一布局写一份单座位小文件。games 每项是
-    (winner, finished, mine_arch, their_arch)；每局挂一个座位为 seat 的最小决定。"""
+def write_ls5(path, games, seat):
+    """照 test_train.write_samples 的同一布局（格式 5）写一份单座位小文件。games 每项是
+    (winner, finished, mine_arch, their_arch)；每局挂一个座位为 seat 的最小决定，质量块全 0。"""
     vocab = ["CARD_00"]
     out = bytearray(S.MAGIC)
     out += struct.pack("<ii", S.WIDTH, len(vocab))
@@ -85,6 +85,7 @@ def write_ls4(path, games, seat):
             out += struct.pack("<iiiiiifiiiiii", index, d["seat"], d["turn"], d["kind"], d["label"],
                                d["phase"], d["value"], d["hand"], d["mine"], d["theirs"], d["counts"],
                                d["actions"], 0)
+            out += struct.pack("<I7i", 0, 0, 0, 0, 0, 0, 0, 0)   # 格式 5 的质量块
             out += struct.pack("<i", len(d["rows"]))
             for card, _ in d["rows"]:
                 out += struct.pack("<i", card)
@@ -117,7 +118,7 @@ def build_fixture(directory):
     for line_no, seats in plans.items():
         for seat, (games, mine) in seats.items():
             games = [(w, f, mine, 0) for w, f in games]
-            write_ls4(Path(directory) / f"games-{H.seed_of(SEED, line_no)}-seat{seat}.ls4", games, seat)
+            write_ls5(Path(directory) / f"games-{H.seed_of(SEED, line_no)}-seat{seat}.ls5", games, seat)
     return ROWS, plans
 
 
@@ -187,7 +188,7 @@ class CollectTests(unittest.TestCase):
 
     def test_seat_mismatch_counts_and_accounts_by_sample_side(self):
         """样本侧原型与任务表对不上：计数进 seat_mismatch，记账跟样本侧（数据赢过假设）。"""
-        write_ls4(self.root / f"games-{H.seed_of(SEED, 7)}-seat1.ls4", [(1, 1, 1, 0)], 1)  # mine=Beta
+        write_ls5(self.root / f"games-{H.seed_of(SEED, 7)}-seat1.ls5", [(1, 1, 1, 0)], 1)  # mine=Beta
         rows = self.rows + [(7, "X_vs_Y", "@Alpha", "@Beta", 1)]
         data = H.collect(self.root, rows, SEED)
         self.assertEqual(len(data["seat_mismatch"]), 1)
@@ -196,8 +197,8 @@ class CollectTests(unittest.TestCase):
         self.assertEqual(data["tally"]["Beta"]["n"], 3)            # 原 2 局 + 错位文件里 Beta 的 1 胜
 
     def test_truncated_file_is_counted_not_fatal(self):
-        path = self.root / f"games-{H.seed_of(SEED, 8)}-seat1.ls4"
-        write_ls4(path, [(1, 1, 0, 0)], 1)
+        path = self.root / f"games-{H.seed_of(SEED, 8)}-seat1.ls5"
+        write_ls5(path, [(1, 1, 0, 0)], 1)
         path.write_bytes(path.read_bytes()[:-6])                   # 剁掉文件尾：读侧报错，计数跳过
         rows = self.rows + [(8, "Trunc_mirror", "@Alpha", "@Alpha", 1)]
         data = H.collect(self.root, rows, SEED)
@@ -296,10 +297,10 @@ class RenderAndMainTests(unittest.TestCase):
         samples = root / "round2"
         samples.mkdir()
         # round 2 的种子基是 42000：镜像 4 局全胜（seat1 视角），跨原型 Beta 在 seat2 全胜，Epsilon 缺文件。
-        write_ls4(samples / "games-42000-seat1.ls4", [(1, 1, 0, 0)] * 2, 1)
-        write_ls4(samples / "games-42000-seat2.ls4", [(2, 1, 0, 0)] * 2, 2)
-        write_ls4(samples / "games-43000-seat1.ls4", [(2, 1, 0, 0)] * 2, 1)
-        write_ls4(samples / "games-43000-seat2.ls4", [(2, 1, 1, 0)] * 2, 2)
+        write_ls5(samples / "games-42000-seat1.ls5", [(1, 1, 0, 0)] * 2, 1)
+        write_ls5(samples / "games-42000-seat2.ls5", [(2, 1, 0, 0)] * 2, 2)
+        write_ls5(samples / "games-43000-seat1.ls5", [(2, 1, 0, 0)] * 2, 1)
+        write_ls5(samples / "games-43000-seat2.ls5", [(2, 1, 1, 0)] * 2, 2)
         (samples / "tasks-r2.tsv").write_text(
             "Alpha_mirror|@Alpha|@Alpha|2\nAlpha_vs_Beta|@Alpha|@Beta|2\nEpsilon_mirror|@Epsilon|@Epsilon|1\n",
             encoding="utf-8")

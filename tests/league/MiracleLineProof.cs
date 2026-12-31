@@ -394,7 +394,7 @@ internal static class MiracleLineProof
             Check(result.Finished, "the labelled druid mirror finished: " + (result.Error ?? "-"));
             for (int seat = 1; seat <= 2; seat++)
             {
-                using var stream = File.OpenRead(Path.Combine(options.SamplesDir, $"miracle-seat{seat}.ls4"));
+                using var stream = File.OpenRead(Path.Combine(options.SamplesDir, $"miracle-seat{seat}.ls5"));
                 SampleSet set = SampleSet.Read(stream);
                 Check(set.Tag.Contains("answers labelled by line-miracle-druid", StringComparison.Ordinal),
                     $"seat {seat}: the file header names the druid labeler ({set.Tag})");

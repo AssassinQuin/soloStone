@@ -119,6 +119,10 @@ public sealed class SeatPolicies : IDisposable
             if (search.RefusedLeaves > 0) quality |= SampleQuality.SearchRefused;
             if (search.VoidSimulations > 0 || search.InternalFaults > 0) quality |= SampleQuality.SearchFault;
             if (search.OverflowDecisions > 0) quality |= SampleQuality.SearchOverflow;
+            // 四类拒答的局级位：词表外行（①）、死路或截断出口（③）、值不在 [0,1]（④）；②沿用的 SearchRefused。
+            if (search.VocabMissingDecisions > 0) quality |= SampleQuality.SearchVocabMissing;
+            if (search.DeadEnds + search.Truncated > 0) quality |= SampleQuality.SearchPadding;
+            if (search.IllegalValues > 0) quality |= SampleQuality.SearchIllegal;
         }
         foreach (RecordingPolicy recorder in _recorders) recorder?.CompleteGame(result, quality);
     }
@@ -168,15 +172,20 @@ public sealed class SeatPolicies : IDisposable
         Directory.CreateDirectory(options.SamplesDir);
         // 样本文件头里的说明：轮次的 tag 加配置说明（并行合并出的文件头照它写，才逐字节同串行）；
         // Gumbel 根目标开着时追加 gumbel=1——训练侧按它分桶、中途回退的混合语义样本目录靠它甄别（round-6）。
+        // 格式 5 起再带模拟器版本、模型摘要和搜索配置三个令牌：冻结清单从这里取，不加新字段。
+        string model = options.Model != null ? ModelDigest(options.Model) : null;
         seats.SampleTag = tag + "; " + seats.Description + seats.RolloutDescription + (Search.Gumbel ? "; gumbel=1" : "")
-            + (RecordQ ? "; record-q=1" : "");
+            + (RecordQ ? "; record-q=1" : "")
+            + "; sim=" + GitShort()
+            + (model == null ? "" : "; model=" + model)
+            + $"; sims={options.MctsSimulations}; wave={(options.MctsWave > 0 ? options.MctsWave : 32)}; strict-pool={(options.StrictPool ? 1 : 0)}";
         for (int seat = 1; seat <= 2; seat++)
         {
             int number = seat;
             if (options.Rollouts > 0)
                 seats._labelers[number - 1] = new RolloutLabeler(options.RolloutPolicy, options.Rollouts, options.RolloutSteps, options.Settings);
             // 文件名可以和头里的 tag 分开（--parallel 的分片文件带 worker 号，头里的 tag 照串行写，合并出的文件头才逐字节同串行）。
-            var stream = new FileStream(Path.Combine(options.SamplesDir, $"{fileTag ?? tag}-seat{number}.ls4"), FileMode.Create, FileAccess.Write);
+            var stream = new FileStream(Path.Combine(options.SamplesDir, $"{fileTag ?? tag}-seat{number}.ls5"), FileMode.Create, FileAccess.Write);
             seats._recorders[number - 1] = new RecordingPolicy(number, seats._acting[number - 1], new SampleWriter(stream, seats.SampleTag),
                 (game, player, legal) => seats.Label(number, game, player, legal),
                 (game, player, task, stats) => seats.Watch(number, game, player, task, stats),
@@ -189,9 +198,47 @@ public sealed class SeatPolicies : IDisposable
                 rollout: options.Rollouts > 0 ? (game, player, decision) => seats.Rollout(number, game, player, decision) : null,
                 visits: (game, player, legal) => seats.Visits(number, game, player, legal),
                 // 逐动作均值（门开才接线；关着回调是 null，访问段照旧，字节不变）。
-                means: RecordQ ? (Func<Game, Controller, IReadOnlyList<PlayerTask>, float[]>)((game, player, legal) => seats.Means(number, game, player, legal)) : null);
+                means: RecordQ ? (Func<Game, Controller, IReadOnlyList<PlayerTask>, float[]>)((game, player, legal) => seats.Means(number, game, player, legal)) : null,
+                // 决定的质量块：搜索座位每个决定一份（换牌也带：拒答的全留在里面），不是搜索座位是 null（写全 0）。
+                quality: (game, player, legal) => seats._search[number - 1]?.LastQuality);
         }
         return seats;
+    }
+
+    /// <summary>模拟器的版本（git 短号 7 位；读不到是 unknown）：文件头 tag 的 sim= 令牌，冻结清单从这里取模拟器摘要。
+    /// 直接读 .git（工作树里它是一个指向 gitdir 的文件），不起 git 进程；哪个环节读不到都落到 unknown，不拦采样。</summary>
+    internal static string GitShort()
+    {
+        try
+        {
+            string root = Directory.GetCurrentDirectory();
+            string dotGit = Path.Combine(root, ".git");
+            string gitDir;
+            if (Directory.Exists(dotGit)) gitDir = dotGit;
+            else if (File.Exists(dotGit))
+            {
+                string line = File.ReadLines(dotGit).First(l => l.StartsWith("gitdir:", StringComparison.Ordinal));
+                gitDir = Path.GetFullPath(line.Substring(7).Trim(), root);
+            }
+            else return "unknown";
+            string head = File.ReadAllText(Path.Combine(gitDir, "HEAD")).Trim();
+            string sha = head.StartsWith("ref:", StringComparison.Ordinal)
+                ? File.ReadAllText(Path.Combine(gitDir, head.Substring(5).Trim())).Trim()
+                : head;
+            return sha.Length >= 7 ? sha.Substring(0, 7) : "unknown";
+        }
+        catch (Exception) { return "unknown"; }
+    }
+
+    /// <summary>模型文件的 SHA-256 前 12 位（文件头 tag 的 model= 令牌）；读不到返回 null，令牌不写。</summary>
+    internal static string ModelDigest(string path)
+    {
+        try
+        {
+            using FileStream stream = File.OpenRead(path);
+            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).Substring(0, 12).ToLowerInvariant();
+        }
+        catch (Exception) { return null; }
     }
 
     /// <summary>一个座位的答案从哪里来：按 <c>--policy</c> 的策略名和有没有 <c>--labeler</c> 定（策略名是
@@ -431,7 +478,7 @@ public sealed class SeatPolicies : IDisposable
             // 耗时不进日志：它是墙钟数据，会把逐字节复现打破（proof game-log）；每个决定的耗时在策略身上（LastMs），
             // 跑完的汇总行照旧报，第 3 步的分相计时也走那里，不走日志。抽世界一行是纯计数，不影响逐字节复现。
             log.Raw($"# decision {number}, turn {turn}, seat {_seat}, {_mcts.Simulations} simulations, root visits {_mcts.LastRootVisits},"
-                + $" root value {GameLog.Value(_mcts.LastValue)}, chose #{_mcts.LastChosen}");
+                + $" root value {GameLog.Value(_mcts.LastValue)}, chose #{_mcts.LastChosen}, refused {_mcts.LastQuality.Refused} of {_mcts.LastQuality.Attempts} attempts");
             // 世界行：老读数（原型/版本/重抽/残差/发不满）照旧在前，后面接世界账——三个区按来源分的槽数（位置/身份/来路/残差/发牌）、
             // 公开扣减的张数和种数、池和版本牌表的大小、来路池不可用按牌表有放回抽的槽数，再接候选淘汰的汇总；--world-audit 时逐模拟的账各占一行。
             string worldAccount = _mcts.LastWorldAccount == null ? "" : " " + _mcts.LastWorldAccount.Summary(includeDrops: false);

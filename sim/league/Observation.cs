@@ -129,6 +129,11 @@ public sealed class Observation
     public short[] MineProfile { get; private set; }
     /// <summary>输入中有信息因固定容量而被截断；每种各占一位，给诊断用。各调用方按自己的需要挑原因。</summary>
     public ObservationOverflow OverflowReasons { get; private set; }
+    /// <summary>观察里 id 非空但词表外的行数（状态行加动作行）：①类词表缺失的判点——这些行写 -1，网络看不见它们。
+    /// 0 = 词表全覆盖。</summary>
+    public int UnindexedCards { get; private set; }
+    /// <summary>词表外的卡牌 ID（去重，最多 8 个；诊断和 proof 读）。</summary>
+    public IReadOnlyList<string> UnindexedIds { get; private set; } = Array.Empty<string>();
     /// <summary>与旧语义一致：只有动作段被截断才算——NeuralPolicy、Samples、dump-model 都以它为门，
     /// 换牌之外的段（计数、行数）截断只是记录，不改变调用方行为（proofs pin 这一点）。</summary>
     public bool Overflow => (OverflowReasons & ObservationOverflow.ActionLimit) != 0;
@@ -213,37 +218,74 @@ public sealed class Observation
 
         bool mulligan = me.Choice?.ChoiceType == ChoiceType.MULLIGAN;
         var observation = new Observation { Mulligan = mulligan, MineProfile = mineProfile ?? Archetypes.ProfileOf(me) };
+        // 词表外的卡（运行时定义、facts 没行的）：序号 -1 并计一次词表缺失，ID 留前 8 个给诊断；排序仍按原序号。
+        var unindexedIds = new List<string>();
+        int unindexed = 0;
+        int Idx(string id)
+        {
+            if (id == null) return None;
+            int at = CardIndex.Of(id);
+            if (at < 0)
+            {
+                unindexed++;
+                if (unindexedIds.Count < 8 && !unindexedIds.Contains(id)) unindexedIds.Add(id);
+            }
+            return at;
+        }
 
-        // 第 0 行：回合、先后手；两边依次是剩下的法力、水晶数、手牌数、牌库数、奥秘数，我自己的临时法力排在自己的水晶数后面；
-        // 最后是我过载锁住的、两边的随从数。
+        // 第 0 行：回合、先后手；我的场面攻击力、对方的场面攻击力、我能不能打死对方、对方能不能打死我（见 BoardAttack / Lethal），
+        // 我的手牌数、牌库数、奥秘数，对方的法力（轮到对方时是现值，否则是下一回合的预估，见 NextTurnMana），对方的水晶数、
+        // 手牌数、牌库数、奥秘数，对方的致死（13），两边的随从数。资源行已经有的数不再重复。
+        bool myTurn = game.CurrentPlayer.PlayerId == me.PlayerId;
         n[0] = Clip(game.Turn);
         n[1] = (short)Flag(game.FirstPlayer == me);
-        n[2] = Clip(me.RemainingMana);
-        n[3] = Clip(me.BaseMana);
-        n[4] = Clip(me.TemporaryMana);
+        n[2] = Clip(BoardAttack(me, myTurn));
+        n[3] = Clip(BoardAttack(them, !myTurn));
+        n[4] = (short)Flag(Lethal(me, them, myTurn));
         n[5] = Clip(me.HandZone.Count);
         n[6] = Clip(me.DeckZone.Count);
         n[7] = Clip(me.SecretZone.Count);
-        n[8] = Clip(them.RemainingMana);
+        n[8] = Clip(myTurn ? NextTurnMana(them) : them.RemainingMana);
         n[9] = Clip(them.BaseMana);
         n[10] = Clip(them.HandZone.Count);
         n[11] = Clip(them.DeckZone.Count);
         n[12] = Clip(them.SecretZone.Count);
-        n[13] = Clip(me.OverloadLocked);
+        n[13] = (short)Flag(Lethal(them, me, !myTurn));
         n[14] = Clip(me.BoardZone.Count);
         n[15] = Clip(them.BoardZone.Count);
         Add(None, None);
 
         // 第 1、2 行：我的资源、对方的资源（护甲、疲劳、过载、尸体、法力——都是客户端摆在对方面前的公开数）。
-        ResourceRow(me, n); Add(None, None);
-        ResourceRow(them, n); Add(None, None);
+        // 不轮到谁，谁的法力、过载就按下一回合的预估写（对手回合里的 RemainingMana/OverloadLocked 是上一回合的旧值）。
+        ResourceRow(me, myTurn, n);
+        // 我的资源行 10–15：手里现在出得起的张数、费用不过水晶数的、贵过下一回合水晶数加一的、最贵、最便宜、引擎判可打出的张数。
+        // 最贵/最便宜用 -1 当「还没见过」的哨兵：0 是真实费用（0 费牌），拿 0 当初值会把真 0 覆成后面的牌（proof 的 Wisp/无面）。
+        int affordable = 0, withinBase = 0, beyondNext = 0, maxCost = -1, minCost = -1, playable = 0;
+        foreach (IPlayable held in me.HandZone)
+        {
+            int cost = held.Cost;
+            if (cost <= me.RemainingMana) affordable++;
+            if (cost <= me.BaseMana) withinBase++;
+            if (cost > Math.Min(10, me.BaseMana + 1)) beyondNext++;
+            if (maxCost < 0 || cost > maxCost) maxCost = cost;
+            if (minCost < 0 || cost < minCost) minCost = cost;
+            if (held.IsPlayableByPlayer) playable++;
+        }
+        n[10] = Clip(affordable);
+        n[11] = Clip(withinBase);
+        n[12] = Clip(beyondNext);
+        n[13] = Clip(Math.Max(0, maxCost));
+        n[14] = Clip(Math.Max(0, minCost));
+        n[15] = Clip(playable);
+        Add(None, None);
+        ResourceRow(them, !myTurn, n); Add(None, None);
 
-        HeroRow(me.Hero, n); Add(CardIndex.Of(me.Hero.Card.Id), None);
-        PowerRow(me.Hero.HeroPower, n); Add(CardIndex.Of(me.Hero.HeroPower?.Card.Id), None);
-        BladeRow(me.Hero.Weapon, n); Add(CardIndex.Of(me.Hero.Weapon?.Card.Id), None);
-        HeroRow(them.Hero, n); Add(CardIndex.Of(them.Hero.Card.Id), None);
-        PowerRow(them.Hero.HeroPower, n); Add(CardIndex.Of(them.Hero.HeroPower?.Card.Id), None);
-        BladeRow(them.Hero.Weapon, n); Add(CardIndex.Of(them.Hero.Weapon?.Card.Id), None);
+        HeroRow(me.Hero, n); Add(Idx(me.Hero.Card.Id), None);
+        PowerRow(me.Hero.HeroPower, n); Add(Idx(me.Hero.HeroPower?.Card.Id), None);
+        BladeRow(me.Hero.Weapon, n); Add(Idx(me.Hero.Weapon?.Card.Id), None);
+        HeroRow(them.Hero, n); Add(Idx(them.Hero.Card.Id), None);
+        PowerRow(them.Hero.HeroPower, n); Add(Idx(them.Hero.HeroPower?.Card.Id), None);
+        BladeRow(them.Hero.Weapon, n); Add(Idx(them.Hero.Weapon?.Card.Id), None);
 
         // 我的卡组行：原型序号（Archetypes.OwnDeck 按版本牌表的多重集匹配——近似，见那里）、牌数、单卡最多几张（1 即高地）。
         (int ownArch, int ownSize, int ownCopies) = Archetypes.OwnDeck(me);
@@ -307,15 +349,15 @@ public sealed class Observation
         foreach (IPlayable held in hand.Take(MaxHand))
         {
             EntityRow(held, n);
-            Add(CardIndex.Of(held.Card.Id), None);
+            Add(Idx(held.Card.Id), None);
             handIds.Add(held.Id);
         }
         observation.Hand = handIds.Count;
 
         if (me.BoardZone.Count > MaxBoard) observation.OverflowReasons |= ObservationOverflow.MyBoardLimit;
         if (them.BoardZone.Count > MaxBoard) observation.OverflowReasons |= ObservationOverflow.TheirBoardLimit;
-        foreach (Minion minion in me.BoardZone.Take(MaxBoard)) { EntityRow(minion, n); Add(CardIndex.Of(minion.Card.Id), None); observation.Mine++; }
-        foreach (Minion minion in them.BoardZone.Take(MaxBoard)) { EntityRow(minion, n); Add(CardIndex.Of(minion.Card.Id), None); observation.Theirs++; }
+        foreach (Minion minion in me.BoardZone.Take(MaxBoard)) { EntityRow(minion, n); Add(Idx(minion.Card.Id), None); observation.Mine++; }
+        foreach (Minion minion in them.BoardZone.Take(MaxBoard)) { EntityRow(minion, n); Add(Idx(minion.Card.Id), None); observation.Theirs++; }
 
         // 激活计数：我这回合答过的、由场上实体引出的选择数（路线 A 0.2(a)），单独一行放在对方随从之后、计数段之前。
         n[0] = Clip(me[AnsweredChoicesRules.AnsweredBoardChoices]);
@@ -340,7 +382,7 @@ public sealed class Observation
                 break;
             }
             CountRow(Cards.FromId(id), zone, count, n);
-            Add(CardIndex.Of(id), None);
+            Add(Idx(id), None);
             counted++;
         }
         // 保留所有实时区域，剩余行能放下完整的原始牌表才追加，避免尾部截断形成有偏的卡牌集合。
@@ -373,9 +415,9 @@ public sealed class Observation
             var actionNum = new short[count * Width];
             for (int i = 0; i < count; i++)
             {
-                (int card, int card2) = ActionRow(game, me, legal[i], opener, n);
-                actionCard[i] = card;
-                actionCard2[i] = card2;
+                (string acting, string second) = ActionRow(game, me, legal[i], opener, n);
+                actionCard[i] = Idx(acting);
+                actionCard2[i] = Idx(second);
                 n.CopyTo(actionNum, i * Width);
                 Array.Clear(n);
             }
@@ -392,30 +434,61 @@ public sealed class Observation
         observation.Deck = decks.ToArray();
         observation.Num = nums.ToArray();
         observation.HandIds = handIds.ToArray();
+        observation.UnindexedIds = unindexedIds;
+        observation.UnindexedCards = unindexed;
         return observation;
     }
+
+    /// <summary>一个座位的场面攻击力：能攻击的随从的攻击合计（沉睡、冻结、攻击 0 的不算；轮到它时还要没用过），英雄带着
+    /// 武器再加武器的攻击。现在 = 轮到这个座位（只算这回合还能出手的），下一回合 = 不看过用过。</summary>
+    private static int BoardAttack(Controller side, bool now)
+    {
+        int sum = 0;
+        foreach (Minion minion in side.BoardZone)
+            if (!minion.IsDormant && !minion.IsFrozen && minion.AttackDamage > 0 && (!now || !minion.IsExhausted))
+                sum += minion.AttackDamage;
+        if (side.Hero.Weapon != null && side.Hero.Weapon.AttackDamage > 0 && (!now || !side.Hero.IsExhausted))
+            sum += side.Hero.Weapon.AttackDamage;
+        return sum;
+    }
+
+    /// <summary>这个座位的场面攻击力能不能越过嘲讽打死对方英雄（对方场上有嘲讽就不算；看英雄的生命加护甲）。</summary>
+    private static bool Lethal(Controller side, Controller other, bool now)
+    {
+        foreach (Minion minion in other.BoardZone)
+            if (minion.HasTaunt && !minion.IsDormant) return false;
+        return BoardAttack(side, now) >= other.Hero.Health + other.Hero.Armor;
+    }
+
+    /// <summary>一个座位下一回合开始时的剩余法力：水晶数加一（至多 10）减去这回合欠的过载（回合开始时过载锁上、
+    /// 用掉的和临时法力清零，见 Game.MainRessources）。</summary>
+    private static int NextTurnMana(Controller player) =>
+        Math.Max(0, Math.Min(10, player.BaseMana + 1) - player.OverloadOwed);
 
     /// <summary>
     /// 一行资源（我的、对方的）：0 护甲（Character.Armor），1 疲劳计数（Hero.Fatigue：已经疲劳过的次数，
     /// 上一次疲劳打了这么多点，下一次是它加一——Actions/Draw.cs），2 欠的过载（下一回合才锁上的那部分，
     /// Controller.OverloadOwed），3 已锁的过载（Controller.OverloadLocked），4 尸体（控制者身上的 CORPSES，
     /// 见 Actions/CorpseRules.cs），5 水晶数（BaseMana），6 剩余法力（RemainingMana），7 临时法力（TemporaryMana），
-    /// 8 本局用掉的尸体（CORPSES_SPENT_THIS_GAME），9 本局锁过的法力合计（OverloadThisGame），10–15 为 0。
+    /// 8 本局用掉的尸体（CORPSES_SPENT_THIS_GAME），9 本局锁过的法力合计（OverloadThisGame）；
+    /// 对方那行的 10–15 为 0，我这行由 Build 填手牌的可打性。
     /// 两边都编：护甲、疲劳、过载、尸体都是客户端摆在对方面前的公开数；尸体的可见性按 wiki 的 Corpse 页核实过
     /// （死骑的计数随时可见，别的职业出了死骑牌才显示，总数等于对面公开的随从死亡数）——两格都是
     /// 公开信息，对方的两格编真值，不写 0。
+    /// 轮到这个座位（now）时 3、6、7 是现值；不轮到时它上一回合的剩余法力和已锁过载是旧值，按下一回合开局写：
+    /// 6 是水晶数加一减欠的过载（<see cref="NextTurnMana"/>），3 是欠的过载（开局锁上），7 是 0（开局清零）。
     /// </summary>
-    private static void ResourceRow(Controller player, short[] n)
+    private static void ResourceRow(Controller player, bool now, short[] n)
     {
         Hero hero = player.Hero;
         n[0] = Clip(hero.Armor);
         n[1] = Clip(hero.Fatigue);
         n[2] = Clip(player.OverloadOwed);
-        n[3] = Clip(player.OverloadLocked);
+        n[3] = Clip(now ? player.OverloadLocked : player.OverloadOwed);
         n[4] = Clip(player[GameTag.CORPSES]);
         n[5] = Clip(player.BaseMana);
-        n[6] = Clip(player.RemainingMana);
-        n[7] = Clip(player.TemporaryMana);
+        n[6] = Clip(now ? player.RemainingMana : NextTurnMana(player));
+        n[7] = Clip(now ? player.TemporaryMana : 0);
         n[8] = Clip(player[GameTag.CORPSES_SPENT_THIS_GAME]);
         n[9] = Clip(player.OverloadThisGame);
     }
@@ -424,6 +497,7 @@ public sealed class Observation
     /// 一张卡的定义的关键字位（实体行第 6 格和计数行第 7 格同一套，共享这一个源头）：嘲讽 1、圣盾 2、潜行 8、
     /// 亡语 32、战吼 64、奥秘 128、突袭 256、冲锋 512、风怒 1024、剧毒 2048、吸血 4096、复生 8192、传说 16384。
     /// 冻结 4 和被沉默 16 是场上随从的状态，卡的定义里没有（实体行自己另加）；计数行按定义读，这两位恒 0。
+    /// 16 位放不进一个 16 位有符号的 short：行里拆成低 8 位（第 6 格）和高 8 位（右移 8，实体行第 13 格、计数行第 12 格）。
     /// </summary>
     internal static int KeywordBits(Card card) =>
         Flag(card.Taunt) * 1 | Flag(card.DivineShield) * 2 | Flag(card.Stealth) * 8
@@ -433,14 +507,14 @@ public sealed class Observation
 
     /// <summary>
     /// 一个实体的一行（手牌、场上的随从、英雄、技能）：
-    /// 0 卡的类型，1 职业，2 费用（手里和技能是现在的费用），3 攻击，4 生命，5 生命上限，
-    /// 6 关键字（嘲讽 1、圣盾 2、冻结 4、潜行 8、被沉默 16、亡语 32、战吼 64、奥秘 128、突袭 256、冲锋 512、风怒 1024、
-    /// 剧毒 2048、吸血 4096、复生 8192、传说 16384；不在场上的实体从 <see cref="KeywordBits"/> 的定义位起，
-    /// 场上的随从读现在的值，加上的、被沉默的都对），
-    /// 7 状态（免疫 1、沉睡 2、用过了 4、现在能行动 8、待销毁 16、在手里并且出得起 32、现在能打出 64、带着武器 128、法术 256、
-    /// 武器 512、地标 1024、带着附魔 2048、可收集 4096、引擎有行为 8192、多职业 16384），
+    /// 0 卡的类型，1 职业，2 费用（手里和技能是现在的费用），3 攻击，4 生命，5 生命上限（受到的伤害是 5 减 4），
+    /// 6 关键字的低 8 位（嘲讽 1、圣盾 2、冻结 4、潜行 8、被沉默 16、亡语 32、战吼 64、奥秘 128），13 关键字的高 8 位
+    /// （突袭 256、冲锋 512、风怒 1024、剧毒 2048、吸血 4096、复生 8192、传说 16384 各右移 8；不在场上的实体从
+    /// <see cref="KeywordBits"/> 的定义位起，场上的随从读现在的值，加上的、被沉默的都对），
+    /// 7 状态（免疫 1、沉睡 2、用过了 4、现在能行动 8、待销毁 16、在手里并且出得起 32、现在能打出 64、带着武器 128、
+    /// 带着附魔 2048——只放随局面变的战术位；卡的类型（法术、武器、地标）第 0 格已有，可收集、引擎有行为、多职业是卡的常量，不进观测），
     /// 8 位置（手牌和场面从左数，从 1 起），9 这回合行动过几次（随从的攻击、技能的使用），10 古神用过的技能（四位），
-    /// 11 古神现在能不能激活，12 种族，13 受到的伤害，14 卡牌本来的费用，15 英雄技能的伤害加成（英雄行）或法强（随从行）。
+    /// 11 古神现在能不能激活，12 种族，14 卡牌本来的费用，15 英雄技能的伤害加成（英雄行）或法强（随从行）。
     /// </summary>
     private static void EntityRow(IPlayable entity, short[] n)
     {
@@ -459,10 +533,9 @@ public sealed class Observation
             n[3] = Clip(character.AttackDamage);
             n[4] = Clip(character.Health);
             n[5] = Clip(character.BaseHealth);
-            n[13] = Clip(character.Damage);
         }
         // 场上的随从读现在的值（加上的、被沉默的都对）；不在场上的从卡的定义起（KeywordBits），实体上另有的一起并上。
-        n[6] = Clip(minion != null
+        int keyword = minion != null
             ? Flag(minion.HasTaunt) * 1 | Flag(minion.HasDivineShield) * 2 | Flag(character.IsFrozen) * 4 | Flag(minion.HasStealth) * 8
                 | Flag(minion.IsSilenced) * 16 | Flag(minion.HasDeathrattle) * 32 | Flag(minion.HasBattleCry) * 64 | Flag(card.IsSecret) * 128
                 | Flag(minion.IsRush) * 256 | Flag(minion.HasCharge) * 512 | Flag(character.HasWindfury) * 1024
@@ -471,14 +544,15 @@ public sealed class Observation
             : KeywordBits(card)
                 | Flag(character?.IsFrozen == true) * 4 | Flag(entity.HasDeathrattle) * 32
                 | Flag(character?.HasWindfury == true) * 1024 | Flag(entity.HasLifeSteal) * 4096
-                | Flag(entity[GameTag.REBORN] == 1) * 8192);
+                | Flag(entity[GameTag.REBORN] == 1) * 8192;
+        n[6] = Clip(keyword & 255);
+        n[13] = Clip(keyword >> 8);
         bool acts = onBoard && minion.CanAttack || hero != null && hero.CanAttack
             || power != null && !power.IsExhausted && power.Cost <= entity.Controller.RemainingMana;
         n[7] = Clip(Flag(character?.IsImmune == true) * 1 | Flag(minion?.IsDormant == true) * 2 | Flag(entity.IsExhausted) * 4 | Flag(acts) * 8
             | Flag(entity.ToBeDestroyed) * 16 | Flag(inHand && entity.Cost <= entity.Controller.RemainingMana) * 32 | Flag(entity.IsPlayableByPlayer) * 64
-            | Flag(hero?.Weapon != null) * 128 | Flag(card.Type == CardType.SPELL) * 256 | Flag(card.Type == CardType.WEAPON) * 512
-            | Flag(card.Type == CardType.LOCATION) * 1024 | Flag(entity.AppliedEnchantments != null && entity.AppliedEnchantments.Count != 0) * 2048
-            | Flag(card.Collectible) * 4096 | Flag(card.Implemented) * 8192 | Flag(card[GameTag.MULTIPLE_CLASSES] != 0) * 16384);
+            | Flag(hero?.Weapon != null) * 128
+            | Flag(entity.AppliedEnchantments != null && entity.AppliedEnchantments.Count != 0) * 2048);
         n[8] = Clip(entity.ZonePosition);
         n[9] = Clip(minion != null ? minion.NumAttacksThisTurn : power != null ? entity.Controller.HeroPowerActivationsThisTurn : 0);
         n[10] = Clip(minion != null ? OldGodRules.UsedAbilities(minion) : 0);
@@ -490,9 +564,9 @@ public sealed class Observation
 
     /// <summary>
     /// 计数行的一行（一张卡在一个区域里的合计）：0 区域、1 张数照旧；后 14 格带这张卡的内容（读卡的定义）：
-    /// 2 卡的类型（CARDTYPE），3 职业，4 费用，5 攻击，6 生命（武器是耐久），7 关键字位（和实体行第 6 格同一套，
+    /// 2 卡的类型（CARDTYPE），3 职业，4 费用，5 攻击，6 生命（武器是耐久），7 关键字位的低 8 位（和实体行第 6 格同一套，
     /// <see cref="KeywordBits"/>），8 种族，9 传说（RARITY == LEGENDARY），10 可收集，11 引擎有行为（Implemented），
-    /// 12–15 为 0。
+    /// 12 关键字位的高 8 位，13–15 为 0。
     /// </summary>
     private static void CountRow(Card card, int zone, int count, short[] n)
     {
@@ -504,11 +578,13 @@ public sealed class Observation
         n[4] = Clip(card.Cost);
         n[5] = Clip(card[GameTag.ATK]);
         n[6] = Clip(card[GameTag.HEALTH]);
-        n[7] = Clip(KeywordBits(card));
+        int keyword = KeywordBits(card);
+        n[7] = Clip(keyword & 255);
         n[8] = Clip(card[GameTag.CARDRACE]);
         n[9] = (short)Flag(card.Rarity == Rarity.LEGENDARY);
         n[10] = (short)Flag(card.Collectible);
         n[11] = (short)Flag(card.Implemented);
+        n[12] = Clip(keyword >> 8);
     }
 
     private static void HeroRow(Hero hero, short[] n) => EntityRow(hero, n);
@@ -518,7 +594,8 @@ public sealed class Observation
         if (power != null) EntityRow(power, n);
     }
 
-    /// <summary>武器行：攻击、耐久、耐久上限；没有武器时整行留空。</summary>
+    /// <summary>武器行：攻击、耐久、耐久上限；关键字位（风怒、剧毒、吸血都是高位）按实体行的拆法放在 13 格（右移 8），
+    /// 6 格是 0；没有武器时整行留空。</summary>
     private static void BladeRow(Weapon weapon, short[] n)
     {
         if (weapon == null) return;
@@ -528,9 +605,8 @@ public sealed class Observation
         n[3] = Clip(weapon.AttackDamage);
         n[4] = Clip(weapon.Durability);
         n[5] = Clip(weapon.Card[GameTag.HEALTH]);
-        n[6] = Clip(Flag(weapon.Card[GameTag.WINDFURY] == 1 || weapon.Card[GameTag.MEGA_WINDFURY] == 1) * 1024
-            | Flag(weapon.Poisonous || weapon.Card.Poisonous) * 2048 | Flag(weapon.HasLifeSteal || weapon.Card.LifeSteal) * 4096);
-        n[7] = Clip(Flag(weapon.Card.Collectible) * 4096 | Flag(weapon.Card.Implemented) * 8192);
+        n[13] = Clip((Flag(weapon.Card[GameTag.WINDFURY] == 1 || weapon.Card[GameTag.MEGA_WINDFURY] == 1) * 1024
+            | Flag(weapon.Poisonous || weapon.Card.Poisonous) * 2048 | Flag(weapon.HasLifeSteal || weapon.Card.LifeSteal) * 4096) >> 8);
         n[8] = 1;
         n[14] = Clip(weapon.Card.Cost);
     }
@@ -561,15 +637,15 @@ public sealed class Observation
         entity == null ? 0 : entity.Controller.PlayerId == me.PlayerId ? 1 : 2;
 
     /// <summary>
-    /// 动作的一行 16 个数（现在进 <see cref="ActionNum"/>，不再占状态行）：<see cref="ActionCard"/> 是做出动作的那张卡
-    /// （一个选择是选中的那张，发射星舰是那艘船），<see cref="ActionCard2"/> 是第二张卡（打谁、泰坦的哪个技能；一个选择是
-    /// 引出这个选择的那张牌，比如恩佐斯的技能、要目标的法术）。
+    /// 动作的一行 16 个数（现在进 <see cref="ActionNum"/>，不再占状态行）：返回两张卡的 ID（<see cref="ActionCard"/> 是做出动作的那张卡
+    /// （一个选择是选中的那张，发射星舰是那艘船），第二张是 <see cref="ActionCard2"/>（打谁、泰坦的哪个技能；一个选择是
+    /// 引出这个选择的那张牌，比如恩佐斯的技能、要目标的法术）），词表序号由 Build 经 Idx 查（词表外的卡在那里计）。
     /// 0 动作的种类（引擎的编号加一），1 来源和我是什么关系（见 <see cref="Relation"/>），2 目标和我是什么关系，
     /// 3 来源的费用，4 来源的攻击，5 来源的生命，6 来源的关键字（见 <see cref="Marks"/>），7 目标的攻击，8 目标的生命，
     /// 9 目标的生命上限，10 目标的关键字，11 这一击能不能打死目标，12 攻击的一方能不能活着，13 二选一的下标或泰坦技能的下标，
     /// 14 目标是谁的，15 来源是谁的。
     /// </summary>
-    private static (int Card, int Card2) ActionRow(Game game, Controller me, PlayerTask task, IPlayable opener, short[] n)
+    private static (string Card, string Card2) ActionRow(Game game, Controller me, PlayerTask task, IPlayable opener, short[] n)
     {
         // 重演的合法动作仍引用执行中的实体，动作特征与状态行都从同一份动作前快照取。
         IPlayable AtDecision(IPlayable entity) => entity != null && game.IdEntityDic.TryGetValue(entity.Id, out var captured)
@@ -629,7 +705,6 @@ public sealed class Observation
         }
         n[14] = (short)Side(me, picked);
         n[15] = (short)Side(me, source);
-        int acting = CardIndex.Of(sourceCard?.Id), second = CardIndex.Of(pickedCard?.Id);
-        return task is ChooseTask ? (second, acting) : (acting, second);
+        return task is ChooseTask ? (pickedCard?.Id, sourceCard?.Id) : (sourceCard?.Id, pickedCard?.Id);
     }
 }

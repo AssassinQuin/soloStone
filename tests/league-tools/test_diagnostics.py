@@ -92,7 +92,7 @@ class Layer1Tests(unittest.TestCase):
         mull = np.asarray(s.kind) == 0
         lab = np.asarray(s.label)
         alarms = []
-        stats = D.layer1_pipeline(s, s.row_kinds(), ["a.ls4", "b.ls4"], None, alarms)
+        stats = D.layer1_pipeline(s, s.row_kinds(), ["a.ls5", "b.ls5"], None, alarms)
         checks = {(a["layer"], a["check"]) for a in alarms}
         self.assertIn(("L1", "visits-write"), checks)
         self.assertTrue(all(a["severity"] == "critical" for a in alarms if a["check"] == "visits-write"))
@@ -110,7 +110,7 @@ class Layer1Tests(unittest.TestCase):
         """全部普通决定写了 -2：不报警，占比 100%。"""
         s = visits_written(TT.synthetic(decisions=8000, games=400, seed=5))
         alarms = []
-        stats = D.layer1_pipeline(s, s.row_kinds(), ["a.ls4"], None, alarms)
+        stats = D.layer1_pipeline(s, s.row_kinds(), ["a.ls5"], None, alarms)
         self.assertEqual(stats["visits_share_of_play"], 1.0)
         self.assertFalse([a for a in alarms if a["check"] == "visits-write"])
 
@@ -131,7 +131,7 @@ class Layer1Tests(unittest.TestCase):
         alarms = []
         with mock.patch.object(S.Samples, "row_kinds", broken):
             kinds = s.row_kinds()
-            stats = D.layer1_pipeline(s, kinds, ["a.ls4"], None, alarms)
+            stats = D.layer1_pipeline(s, kinds, ["a.ls5"], None, alarms)
         checks = {a["check"] for a in alarms if a["layer"] == "L1"}
         self.assertIn("row-kinds-chunk", checks)
         self.assertIn("row-kinds-segment", checks)
@@ -185,8 +185,8 @@ class CliTests(unittest.TestCase):
     def test_main_exit_code_and_report(self):
         games = TT.two_games()
         tmp = Path(tempfile.mkdtemp())
-        TT.write_samples(tmp / "games-1000-seat1.ls4", TT.VOCAB, "t", [games[0]], arch=TT.ARCH)
-        TT.write_samples(tmp / "games-1000-seat2.ls4", TT.VOCAB, "t", [games[1]], arch=TT.ARCH)
+        TT.write_samples(tmp / "games-1000-seat1.ls5", TT.VOCAB, "t", [games[0]], arch=TT.ARCH)
+        TT.write_samples(tmp / "games-1000-seat2.ls5", TT.VOCAB, "t", [games[1]], arch=TT.ARCH)
         (tmp / "tasks-r4.tsv").write_text("tag|@Arch A|@Arch C|1\n", encoding="utf-8")
         out = tmp / "report.json"
         with _quiet():

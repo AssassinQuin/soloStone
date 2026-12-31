@@ -121,8 +121,18 @@ def assess(schedule: Schedule, results: Results):
     result["health"] = dict(counts)
     if counts["completed"]:
         result["depth"] = {k: counts[k] / counts["completed"] for k in ("steps", "turn1", "turn2", "turn4")}
-    if counts["completed"] and "refused_leaves" in counts:
-        result["refused_share"] = counts["refused_leaves"] / counts["completed"]
+    # 拒答和填充按尝试数摊（格式 5 的汇总行带 attempts）：refused_share 是停在拒答叶的槽占尝试数的比例，dead_share 是死路加
+    # 截断的槽；旧日志没有 attempts 时退按完成数算 refused_share。两者只降级（health_status degraded），不拦判定。
+    attempts = counts.get("attempts")
+    if "refused_leaves" in counts:
+        if attempts:
+            result["refused_share"] = counts["refused_leaves"] / attempts
+        elif counts["completed"]:
+            result["refused_share"] = counts["refused_leaves"] / counts["completed"]
+    if attempts:
+        result["dead_share"] = (counts.get("dead_ends", 0) + counts.get("truncated", 0)) / attempts
+    refused_share, dead_share = result.get("refused_share", 0.0), result.get("dead_share", 0.0)
+    result["health_status"] = "degraded" if (refused_share or dead_share) else "ok"
     result["blocked"] = [key for key in ("fallbacks", "faults", "void", "overflow") if counts[key]]
     if counts["completed"] and counts["refused_leaves"] >= counts["completed"]:
         result["blocked"].append("all leaves refused")
