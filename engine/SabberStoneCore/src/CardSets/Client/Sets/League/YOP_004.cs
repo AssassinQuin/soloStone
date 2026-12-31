@@ -1,3 +1,4 @@
+// 铁锈特使拉斯维克斯的亡语和九种终极传说随从的效果。
 using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
@@ -7,6 +8,7 @@ using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 using SabberStoneCore.Triggers;
 
@@ -215,29 +217,25 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             };
         }
 
-        // 卡内雷萨德 Prime（BT_309t，dbf 57155）：8 费 7/6 传说。「Battlecry: Summon 3 friendly Demons that died this game.」
-        // 从对局历史里找本玩家死过的恶魔（HistoryFacts.Query.Deaths，Deaths() 不开 History 也在记），最近的先来，
-        // 按死亡的卡牌定义召唤（复活的规矩：传定义不传 ID，PITFALLS）；同一张死过两次算两次机会，总共最多三只。
-        // 读法（页面没有备注）：最多三只、按死亡的先后取最近的；召唤物满场即停。
+        // 终极坎雷萨德（BT_309t）按死亡事件抽样。同名恶魔死亡两次应有两份候选，较早死亡的也能被选中。
         [LeagueCard("BT_309t", 57155, Version = "84ba20b72885")]
         internal static void ConfigureKanrethadPrime(Card card)
         {
             card.Implemented = true;
             card.Power = new Power {
                 PowerTask = new CustomTask((game, controller, source, target, stack) => {
-                    var context = new EffectContext(game, controller.Id, source.Id, target?.Id, stack);
-                    var demons = game.HistoryFacts.Query.Deaths()
-                        .Where(f => f.ControllerId == controller.Id)
-                        .Reverse()
-                        .Select(f => f.Definition?.Materialize())
-                        .Where(c => c != null && c.Type == CardType.MINION && c.IsRace(Race.DEMON))
-                        .Distinct()
-                        .Take(3)
-                        .ToArray();
-                    foreach (Card demon in demons)
+                    int count = System.Math.Min(3, controller.BoardZone.FreeSpace);
+                    if (count <= 0) return;
+                    var deaths = game.HistoryFacts.Query.FriendlyDeaths(controller.Id, race: Race.DEMON).ToArray();
+                    if (deaths.Length > count)
+                    {
+                        deaths = deaths.ChooseNElements(count, game.Random);
+                        game.OnRandomHappened(true);
+                    }
+                    foreach (var death in deaths)
                     {
                         if (controller.BoardZone.IsFull) return;
-                        context.Summon(demon);
+                        ComplexTask.SummonRecordedDeath(controller, source, death);
                     }
                 })
             };
