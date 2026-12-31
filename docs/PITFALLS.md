@@ -1894,6 +1894,10 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
 
 ## Replay records and the store
 
+- 回放校正余额时，RemainingMana 已扣掉 OverloadLocked。把总水晶与余额的差全写入 RESOURCES_USED 会重复扣过载，影响后续动作。三处校正共用 ReplayResync.RestoreSpentMana，锁定量与余额冲突时保留差异。
+
+- 同名药水可能对应不同配方。匿名记录只支持在原手牌格验证兼容解，不能据此还原真实成分。克隆试配要同时核对目标和结算状态，推断局不进严格训练。回归见 audit-retry。
+
 - 同名随从相邻时，只比卡号可能把刚入场的副本放到已能攻击的随从位置。优先用记录的 position，同回合、缺位置时才用已有随从的攻击状态区分。不可跨回合推断。
 
 - 残骸支付资格跟玩家走。只读 Game.EnableCorpses 会漏掉开局死亡骑士和换英雄后取得权限的玩家。卡牌分支和费用校验用 CorpseRules.CanSpend，实际结算用 TrySpend。回归覆盖 blood-dk-line、card-SC_004 和 card-MIS_101。
