@@ -62,7 +62,7 @@ wild total=6507 in_table=4202 implemented=3951 missing_by_set=[('SPACE', 160), (
 | 5 | 指纹只盖一部分 | `[StandardCard]` 911 张没有指纹；`[LeagueCard]` 1,029 个 id 里 973 个带指纹，另有 22 处登记的 id 是常量、数不到；`facts/league/legacy-fingerprints.json` 是 `{}`；`tests/league/LeagueFactsProof.cs:102` 写死 `1008 + generated.Length` | 实测、静态核实 |
 | 6 | `Implemented` 是自报的布尔值 | `Card.cs:861` 是自动属性；`CardContainer.cs:63-71` 里 CardDef 带任意 Power、Task、Aura、Trigger、Enchant 就算 true，一个都不带也算 true；卡文件自己写 `card.Implemented = true`。`Sets/League/` 里 48 个文件注释写着「近似」，`Implemented` 仍是 true | 静态核实、实测 |
 | 7 | 半实现的例子 | TIME_064 时空领主戴欧斯，源表文本「你的战吼，亡语，英雄技能和回合结束效果会触发两次」，卡文件只给了战吼和亡语各加一（`Sets/TIME_TRAVEL/ChronoLordDeios.cs:15-22`） | 静态核实 |
-| 8 | 每卡 proof 覆盖不到一半 | `tests/league/Cards/` 344 个文件，对 1,030 + 911 张登记卡。从池卡里抽 30 张：5 张有专属 proof，11 张没有任何 proof 提到 | 实测、车道 |
+| 8 | 每卡 proof 覆盖不到一半 | `tests/league/Cards/` 344 个文件，对 1,030 + 911 张登记卡。全量（普查工具 proof 行，2026-12-31）：源表可收集、在引擎表、已实现的 3,976 张里，有专属 proof 的 295（7.4%），被任意 proof 文件提及的再 655，什么都没有的 3,026（76.2%）。从池卡里抽 30 张的小样本同向：5 张有专属 proof，11 张没有任何 proof 提到 | 实测、车道 |
 | 9 | `wild.json` 跟着对手池走 | 池里没用的狂野卡永远进不了表，也拿不到定义行和指纹；46 行在表却没有卡文件（29 张靠上游 CardDef 算已实现） | 实测、静态核实 |
 | 10 | 生成器不对照卡表 | `cardgen/generate.py` 按「文件已存在」判幂等；first-batch 规格写 2 张（REV_845、CORE_REV_845）跳 1 张（GDB_331 缺 token 参数），native-minions 规格全跳 | 实测 |
 
