@@ -7,6 +7,7 @@ using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks.PlayerTasks;
 
 internal static class BAR_080Proof
 {
@@ -17,10 +18,29 @@ internal static class BAR_080Proof
     {
         MechanicProof.Registered(Id);
         Numbers();
+        BattlecryNeedsTargetOnlyWhenAvailable();
         SwapsWithMyOwnHandMinion();
         SwapsWithTheOpponentHandMinion();
         NoMinionInHandBouncesItBack();
         Smoke();
+    }
+
+    private static void BattlecryNeedsTargetOnlyWhenAvailable()
+    {
+        var player = MechanicProof.NewGame().Player1;
+        MechanicProof.SetHand(player, Id);
+        MechanicProof.Mana(player, 5);
+        MechanicProof.Play(player, MechanicProof.InHand(player, Id));
+        Check(player.BoardZone.Single().Card.Id == Id && player.HandZone.Count == 0,
+            "Vol'jin can enter an empty board without bouncing himself");
+
+        var other = MechanicProof.NewGame().Player1;
+        var target = LeagueCardsProof.Summon(other, MechanicProof.Ogre);
+        MechanicProof.SetHand(other, Id);
+        MechanicProof.Mana(other, 5);
+        var options = MechanicProof.Finds(other, PlayerTaskType.PLAY_CARD, MechanicProof.InHand(other, Id));
+        Check(options.Length > 0 && options.All(task => task.Target == target),
+            "an available battlecry target cannot be skipped");
     }
 
     private static void Numbers()
