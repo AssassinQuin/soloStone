@@ -11,6 +11,31 @@ internal static class RazaTheChainedProof
 {
     private const string Id = "CFM_020", Frost = "WW_0700p2";
 
+    private static void CheckDeathrattle(Game game, StepInfo play)
+    {
+        var stone = LeagueCardsProof.Summon(game.Player2, "TLC_467");
+        Damage(game, stone, stone.Health - 1);
+        var use = new StepInfo { Actor = 1, Turn = game.Turn, Kind = "block", Block = "PLAY",
+            Source = new() { Zone = "PLAY", Card = Frost, Kind = "HERO_POWER", Player = 1 },
+            Target = new() { Zone = "PLAY", Card = stone.Card.Id, Kind = "MINION", Player = 2, Pos = 1 },
+            State = ReplayCapture.CaptureState(game) };
+        var trial = game.CloneExact();
+        ReplayRetry.BurnRandom(trial, 9);
+        CostRules.AddNextHeroPowerRule(trial.Player1, setCost: 0, expiryTurn: trial.Turn);
+        var power = trial.Player1.Options().OfType<HeroPowerTask>().First(t => t.Target?.Id == stone.Id);
+        Check(trial.Process(power) && trial.Player2.HandZone.Count == game.Player2.HandZone.Count + 2,
+            "the targeted deathrattle grants two random spells");
+        var record = new ReplayRecord { LocalPlayer = 2, Steps = new() { play, use }, Final = ReplayCapture.CaptureState(trial) };
+        var report = new ReplayReport();
+        record.Final.P1.Hero.Armor++;
+        ReplaySubstitute.EnsureHandCard(game, record, 1, report);
+        Check(report.Retries.Count == 0 && game.Player1.Hero.HeroPower.Cost == 2, "matching draws cannot override armor");
+        record.Final.P1.Hero.Armor--;
+        Check(ReplayExecute.ExecuteStep(game, record, 1, report, null) == null && report.RetriedSteps.Contains(2)
+            && ReplayState.CompareState(game, record.Final, 2).Count == 0,
+            "an inferred power must reproduce the ordered spells and every visible field");
+    }
+
     [GroupProof("card-CFM_020")]
     internal static void Run()
     {
@@ -39,6 +64,7 @@ internal static class RazaTheChainedProof
             Source = new() { Zone = "PLAY", Card = Frost, Kind = "HERO_POWER", Player = 1 },
             Target = new() { Zone = "PLAY", Card = game.Player2.Hero.Card.Id, Kind = "HERO", Player = 2 },
             State = ReplayCapture.CaptureState(game) };
+        CheckDeathrattle(game.CloneExact(), play);
         var clone = game.CloneExact();
         CostRules.AddNextHeroPowerRule(clone.Player1, setCost: 0, expiryTurn: clone.Turn);
         var power = clone.Player1.Options().OfType<HeroPowerTask>().First(t => t.Target == clone.Player2.Hero);

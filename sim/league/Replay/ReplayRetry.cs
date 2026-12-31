@@ -439,11 +439,17 @@ internal static class ReplayRetry
     internal static void BurnRandom(Game game, int draws)
     {
         if (draws <= 0) return;
+        var random = RandomSource(game);
+        for (int i = 0; i < draws; i++) random.Next();
+    }
+
+    internal static Util.DeepCloneableRandom RandomSource(Game game)
+    {
         var property = typeof(Game).GetProperty("Random", BindingFlags.NonPublic | BindingFlags.Instance)
             ?? throw new InvalidOperationException("the engine no longer exposes its random source (Game.Random)");
         if (property.GetValue(game) is not Util.DeepCloneableRandom random)
             throw new InvalidOperationException("the engine's random source is not Util.DeepCloneableRandom");
-        for (int i = 0; i < draws; i++) random.Next();
+        return random;
     }
 
     // 在克隆上把一步完整走一遍（比状态、摆牌库、执行）。克隆上不写报告，行不行只看结果。

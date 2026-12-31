@@ -60,14 +60,51 @@ internal static class ReplaySubstitute
                 break;
             }
         if (!played || Runner.Legal(game).OfType<HeroPowerTask>().Any()) return;
-        var clone = game.CloneExact();
-        CostRules.AddNextHeroPowerRule(Player(clone, step.Actor), setCost: 0, expiryTurn: step.Turn);
-        if (ReplayMatch.FindTask(clone, Runner.Legal(clone), record, s, out var task, out _, out _, 0) != null
-            || task is not HeroPowerTask || !Runner.Act(clone, task) || HasPendingChoice(clone)
-            || ReplayState.CompareState(clone, next, record.LocalPlayer, null, true).Count != 0) return;
-        CostRules.AddNextHeroPowerRule(actor, setCost: 0, expiryTurn: step.Turn);
-        report?.RetriedSteps.Add(s + 1);
-        report?.Retries.Add($"step {s + 1}: inferred a single free hero power after CFM_020 from the recorded result");
+        foreach (int burn in PowerDrawOffsets(game, record, step, next))
+        {
+            var clone = game.CloneExact();
+            ReplayRetry.BurnRandom(clone, burn);
+            CostRules.AddNextHeroPowerRule(Player(clone, step.Actor), setCost: 0, expiryTurn: step.Turn);
+            if (ReplayMatch.FindTask(clone, Runner.Legal(clone), record, s, out var task, out _, out _, 0) != null
+                || task is not HeroPowerTask || !Runner.Act(clone, task) || HasPendingChoice(clone)
+                || ReplayState.CompareState(clone, next, record.LocalPlayer, null, true).Count != 0) continue;
+            ReplayRetry.BurnRandom(game, burn);
+            CostRules.AddNextHeroPowerRule(actor, setCost: 0, expiryTurn: step.Turn);
+            report?.RetriedSteps.Add(s + 1);
+            report?.Retries.Add($"step {s + 1}: inferred a single free hero power after CFM_020 from the recorded result"
+                + $", {burn} random draws burned");
+            return;
+        }
+    }
+
+    // 亡语连续抽两次邪能法术。只在记录完整保留原手牌并揭示两张新牌时，预筛随机流上的相邻结果。
+    // 预筛不改动原局。即使两张牌都命中，仍须由技能实算并核对下一状态。
+    private static IEnumerable<int> PowerDrawOffsets(Game game, ReplayRecord record, StepInfo step, StateInfo next)
+    {
+        yield return 0;
+        if (step.Target is not { Kind: "MINION", Zone: "PLAY", Card: "TLC_467", Pos: > 0 } target
+            || target.Player != record.LocalPlayer) yield break;
+        var owner = Player(game, record.LocalPlayer);
+        var hand = step.State.Player(record.LocalPlayer)?.Hand;
+        var result = next.Player(record.LocalPlayer)?.Hand;
+        if (hand == null || result == null || result.Count != hand.Count + 2 || !hand.SequenceEqual(result.Take(hand.Count))
+            || target.Pos > owner.BoardZone.SlotCount || owner.BoardZone.GetSlot(target.Pos - 1) is not Minion stone
+            || stone.Card.Id != target.Card || stone.IsSilenced) yield break;
+        var pool = OfflineCardPools.Candidates(game, owner.HeroClass,
+            OfflinePoolFilter.Random(type: CardType.SPELL, spellSchool: 7), stone.Card.AssetId);
+        if (!pool.Any(c => c.Id == result[^2]) || !pool.Any(c => c.Id == result[^1])) yield break;
+        var random = ReplayRetry.RandomSource(game).Clone();
+        string previous = pool[random.Next(pool.Count)].Id;
+        for (int offset = 0; offset < 131072; offset++)
+        {
+            string current = pool[random.Next(pool.Count)].Id;
+            if (offset > 0 && previous == result[^2] && current == result[^1])
+            {
+                yield return offset;
+                yield break;
+            }
+            previous = current;
+        }
     }
 
     // 对手打出的手牌，日志到打出时才揭晓。重演时引擎手里那张可能是随机生成的另一张（发现、随机给牌），
