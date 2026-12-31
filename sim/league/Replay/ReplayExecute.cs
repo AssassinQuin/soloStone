@@ -47,6 +47,59 @@ internal static class ReplayExecute
         return true;
     }
 
+    /// <summary>匿名对手从牌库发现后立即打出同一手牌格，且右侧出现此前没有的同名 2/2 副本时才试算赠礼。</summary>
+    internal static bool HasNightmareEvidence(ReplayRecord record, int s)
+    {
+        var step = record.Steps[s];
+        if (step.Source is not { Zone: "HAND", Card: "EDR_856" } || IsEngineRecord(record)
+            || step.Actor == record.LocalPlayer || step.Block != "PLAY" || step.PickedCard == null
+            || s + 1 >= record.Steps.Count) return false;
+        var play = record.Steps[s + 1];
+        if (play.Actor != step.Actor || play.Turn != step.Turn || play.Block != "PLAY"
+            || play.Source is not { Zone: "HAND", Kind: "MINION", Pos: > 0 } src
+            || src.Player != step.Actor || src.Card != step.PickedCard) return false;
+        var before = play.State?.Player(step.Actor);
+        var next = s + 2 < record.Steps.Count ? record.Steps[s + 2].State : record.Final;
+        var board = next?.Player(step.Actor)?.Board;
+        if (next?.Turn != step.Turn || before?.Hand?.Count != src.Pos || before.Board == null
+            || before.Hand[^1] != null && before.Hand[^1] != src.Card
+            || step.State?.Player(step.Actor)?.Deck != before.Deck + 1
+            || before.Board.Any(m => m.Card == src.Card) || board?.Count != before.Board.Count + 2) return false;
+        int slot = board.FindIndex(m => m.Card == src.Card);
+        return slot >= 0 && slot + 1 < board.Count && board[slot + 1] is { Attack: 2, Health: 2 } copy
+            && copy.Card == src.Card && board.Count(m => m.Card == src.Card) == 2;
+    }
+
+    // 只调整发现前的随机流。牌库抽取、赠礼附魔、打出与复制都由引擎执行，试算不提交决定样本。
+    private static void RetryNightmare(Game game, ReplayRecord record, int s, ReplayReport report)
+    {
+        var play = record.Steps[s + 1];
+        var after = s + 2 < record.Steps.Count ? record.Steps[s + 2].State : record.Final;
+        var comparison = new ReplayReport();
+        comparison.Ignored.UnionWith(report.Ignored.Where(field => field == $"p{play.Actor}.secrets"));
+        for (int burn = 0; burn < 64; burn++)
+        {
+            var trial = game.CloneExact();
+            BurnRandom(trial, burn);
+            if (ExecuteStep(trial, record, s, null, null) != null || HasPendingChoice(trial)) continue;
+            var hand = Player(trial, play.Actor).HandZone;
+            if (hand.Count != play.Source.Pos) continue;
+            var picked = hand[hand.Count - 1];
+            if (picked.Card.Id != play.Source.Card || !DarkGifts.GiftsOf(picked).Any(e =>
+                    e.Card.Id == "EDR_100t5e" && e.Creator?.Card.Id == "EDR_100t5"
+                    && trial.IdEntityDic.TryGetValue(DarkGifts.RecipeSource(trial, e.Creator[GameTag.CREATOR]), out var source)
+                    && source.Card.Id == "EDR_856" && source.Controller == picked.Controller)) continue;
+            if (CompareState(trial, play.State, record.LocalPlayer, comparison, true).Count != 0
+                || ExecuteStep(trial, record, s + 1, null, null) != null || HasPendingChoice(trial)
+                || CompareState(trial, after, record.LocalPlayer, comparison, true).Count != 0) continue;
+            if (burn == 0) return;
+            BurnRandom(game, burn);
+            report.RetriedSteps.Add(s + 1);
+            report.Retries.Add($"step {s + 1}: inferred Living Nightmare on {picked.Card.Id}, {burn} random draws burned");
+            return;
+        }
+    }
+
     // 执行一步（状态已经比过、快照已经拍过）：摆牌库、补手牌、找到合法的决定、执行、答这一步里带着的选择。
     // 返回 null 表示走通了；report 为 null 时不记发现。
     internal static string ExecuteStep(Game game, ReplayRecord record, int s, ReplayReport report, Action<ReplayDecision> onDecision,
@@ -56,6 +109,7 @@ internal static class ReplayExecute
         int number = s + 1;
         try
         {
+            if (report != null && HasNightmareEvidence(record, s)) RetryNightmare(game, record, s, report);
             string scriptError = ScriptDecks(record, s, game, report);
             if (scriptError != null) return $"cannot script step {number} (turn {step.Turn}): {scriptError}";
             // 记录点名的牌引擎没有、或者有这张卡没有行为：先记一笔，这一步之后对不上时就看得出是哪儿的事。
