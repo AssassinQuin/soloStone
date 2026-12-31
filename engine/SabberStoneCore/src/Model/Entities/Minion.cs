@@ -647,6 +647,8 @@ namespace SabberStoneCore.Model.Entities
                 bool hadRush = IsRush;
                 this[GameTag.RUSH] = value ? 1 : 0;
                 if (hadRush && !IsRush) UpdateAttackReadinessAfterKeywordLoss();
+                // 战吼也会直接授予突袭。与附魔共用入场回合和剩余攻击次数的校验。
+                else if (!hadRush && IsRush) UpdateAttackReadinessAfterKeywordGain();
             }
 		}
 
