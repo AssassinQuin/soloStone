@@ -32,7 +32,7 @@ namespace LeagueSim;
 /// （0=没下），2 一件不留首次上场的回合（0=没下），3 暗影步回手巨怪的次数，4 峰值单回合用牌数，
 /// 5 峰值单回合抽牌数，6 掠夺者带目标打出的次数（清场连招发动数），7 本局施放法术总数（巨人燃料）。</para>
 /// </summary>
-public sealed class MiracleRogueLinePolicy : IJudging
+public sealed class MiracleRogueLinePolicy : IPolicy
 {
     public const int PhaseMulligan = 1, PhaseOrdinary = 2, PhaseDig = 3, PhaseDefend = 4, PhaseCombo = 5,
         PhaseFinish = 6, PhaseSetup = 7, PhasePressure = 8;

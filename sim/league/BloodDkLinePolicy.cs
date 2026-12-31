@@ -48,7 +48,7 @@ namespace LeagueSim;
 /// 2 雷诺打出的回合（0=没打），3 孤胆游侠雷诺打出的回合（0=没打），4 英雄攻击总次数，
 /// 5 峰值单回合抽牌数，6 吸血鬼之血打出的回合（0=没打），7 宝珠滤顶（选新的命运）的次数。</para>
 /// </summary>
-public sealed class BloodDkLinePolicy : IJudging
+public sealed class BloodDkLinePolicy : IPolicy
 {
     public const int PhaseMulligan = 1, PhaseOrdinary = 2, PhaseDig = 3, PhaseDefend = 4,
         PhaseWeapon = 5, PhaseClear = 6, PhaseHero = 7, PhaseFinish = 8, PhaseDisrupt = 9;

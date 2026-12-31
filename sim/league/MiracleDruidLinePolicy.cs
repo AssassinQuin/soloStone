@@ -18,7 +18,7 @@ namespace LeagueSim;
 /// 2 贴过法强，3 维斯塔上场的回合（0=没下），4 维斯塔窗口里施放的法术数，5 峰值单回合抽牌数，
 /// 6 光子炮台击杀数，7 牌库抽空过。</para>
 /// </summary>
-public sealed class MiracleDruidLinePolicy : IJudging
+public sealed class MiracleDruidLinePolicy : IPolicy
 {
     public const int PhaseMulligan = 1, PhaseOrdinary = 2, PhaseDig = 3, PhaseSetup = 4, PhaseLoop = 5, PhaseRecast = 6,
         PhaseDefend = 7;

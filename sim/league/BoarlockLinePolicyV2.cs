@@ -28,7 +28,7 @@ namespace LeagueSim;
 /// 2 激活次数，3 剑装上的回合（0=没装），4 己方野猪死亡的峰值（=死亡数），5 本局弃掉过的随从数峰值，
 /// 6 恩佐斯被弃掉过（0/1——只有焊装在统领当得上回收口时才许把它送进弃牌池，统计里留眼睛），7 焊装打过的次数。</para>
 /// </summary>
-public sealed class BoarlockLinePolicyV2 : IJudging
+public sealed class BoarlockLinePolicyV2 : IPolicy
 {
     public const int PhaseMulligan = 1, PhaseOrdinary = 2, PhaseDig = 3, PhaseDefend = 4, PhaseKill = 5,
         PhaseLoop = 6, PhaseSetup = 7, PhaseCombo = 8, PhaseFinish = 9;

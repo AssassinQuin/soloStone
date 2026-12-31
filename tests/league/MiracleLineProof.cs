@@ -8,7 +8,7 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 黑市拍卖师走引擎真实路径（花 1..cost-1、费用减花的+1、当回合 PREPARING 锁着打不出、下回合按减完的费用落地）；
 // 雷霆绽放「复原 2 费」在本仓引擎是退回已花的法力、拍完过载 2，这条引擎行为在这里实机钉；拍卖师在场后照指导的
 // 顺序回费→抽→叠法强→燃面；对手职业分三路（快攻活命不裸下、维斯塔只在非快攻下）；线外局面交给贪心且烧脸被拿走；
-// 样本链路 --labeler line-miracle-druid 照野猪术同款钉。检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
+// 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class MiracleLineProof
 {
     private const string MetaFile = "data/league/wild-meta-2026-12.json";
@@ -75,7 +75,6 @@ internal static class MiracleLineProof
         TheAggroBranchDefendsBeforeItPreps(druid, aggro);
         TheGuardrailsHoldWithoutTheEngine(druid, control);
         (int[] phases, int games, int unfinished) = RealGames(druid, aggro, control);
-        TheSampleChainLabelsTheDruid(druid);
         Console.WriteLine($"PASS league miracle druid line policy: the mulligan follows the guide's hsmonk table card by card,"
             + $" the Prepare instalment pays the 9-cost Auctioneer down (5 mana now, a 3-cost landing next turn, locked while preparing),"
             + $" the spell loop stacks spell damage before burning the face, the aggro branch clears a killable threat or freezes before"
@@ -372,52 +371,6 @@ internal static class MiracleLineProof
             $"the aggro branch defends in the real games ({phases[MiracleDruidLinePolicy.PhaseDefend]} defend decisions)");
         Check(landed >= 1, $"the Auctioneer lands in {landed} of the {games} games");
         return (phases, games, unfinished);
-    }
-
-    // 断言 7（样本链路）：--labeler line-miracle-druid 的对局，文件头写老师名字，每个答案落在合法集里，阶段是老师的；
-    // SourceOf 里线策略自己判自己的座位。
-    private static void TheSampleChainLabelsTheDruid(DeckList druid)
-    {
-        Check(SeatPolicies.SourceOf("line-miracle-druid", null) == AnswerSource.Self
-            && SeatPolicies.SourceOf("line-miracle-druid", "line-miracle-druid") == AnswerSource.Self,
-            "the druid line judges its own seat like the boarlock line");
-        string root = Path.Combine(Path.GetTempPath(), "league-samples-miracle-" + Guid.NewGuid().ToString("N"));
-        try
-        {
-            var options = CommandLine.Parse(new[] { "--policy", "greedy", "--opponent-policy", "greedy",
-                "--labeler", "line-miracle-druid", "--samples-dir", root });
-            using var seats = SeatPolicies.Open(options, "miracle");
-            var spec = new GameSpec(druid, druid, Seed: 11, FirstPlayer: 1);
-            IPolicy first = seats.Seat(1, druid, druid, spec.Seed), second = seats.Seat(2, druid, druid, spec.Seed);
-            GameResult result = Runner.Play(spec, first, second);
-            seats.Finish(0, 0);
-            Check(result.Finished, "the labelled druid mirror finished: " + (result.Error ?? "-"));
-            for (int seat = 1; seat <= 2; seat++)
-            {
-                using var stream = File.OpenRead(Path.Combine(options.SamplesDir, $"miracle-seat{seat}.ls5"));
-                SampleSet set = SampleSet.Read(stream);
-                Check(set.Tag.Contains("answers labelled by line-miracle-druid", StringComparison.Ordinal),
-                    $"seat {seat}: the file header names the druid labeler ({set.Tag})");
-                int answers = 0;
-                foreach (SampleDecision decision in set.Games.SelectMany(game => game.Decisions))
-                {
-                    answers++;
-                    Check(decision.Label >= 0 && decision.Visits == null && decision.Phase > 0,
-                        $"seat {seat}, step {decision.Step}: a labelled seat answers with the teacher's index or keep mask"
-                        + $" (label {decision.Label}, phase {decision.Phase}), never visit counts");
-                    Check(decision.Mulligan
-                            ? decision.Actions == 0 && (decision.Label >> decision.Hand) == 0
-                            : decision.Label < decision.Actions,
-                        $"seat {seat}, step {decision.Step}: the teacher's answer sits inside the"
-                        + $" {(decision.Mulligan ? "hand" : "action")} rows (label {decision.Label}, actions {decision.Actions})");
-                }
-                Check(answers > 10, $"seat {seat}: the labelled mirror wrote {answers} answered decisions");
-            }
-        }
-        finally
-        {
-            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
-        }
     }
 
     // 线策略加上记账：每个决定它挑的动作必须在合法清单里，按阶段计数，每局的统计照录音策略那样记。

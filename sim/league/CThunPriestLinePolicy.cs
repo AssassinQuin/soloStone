@@ -34,7 +34,7 @@ namespace LeagueSim;
 /// （0=没有；Watch 在动作前调它是精确的 ×4 点击，在动作后调是完成点击那一跳），4 永恒奴役/安息打出的次数，
 /// 5 巴内斯上场的回合（0=没有），6 暗影精华打出的次数，7 灵质处决与灵质复活牌打出的次数。</para>
 /// </summary>
-public sealed class CThunPriestLinePolicy : IJudging
+public sealed class CThunPriestLinePolicy : IPolicy
 {
     public const int PhaseMulligan = 1, PhaseOrdinary = 2, PhaseDig = 3, PhaseDefend = 4, PhaseCombo = 5,
         PhaseLoop = 6, PhaseFinish = 7;

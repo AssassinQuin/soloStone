@@ -33,7 +33,7 @@ namespace LeagueSim;
 /// 4 治疗石打出的次数，5 熔核或血肉巨人首次落地的回合（0=没有），6 恐魔落地的回合（0=没有），
 /// 7 防守 AoE（亵渎/地狱烈焰/子弹幕/火焰灾祸）打出的次数。</para>
 /// </summary>
-public sealed class SeedlockLinePolicy : IJudging
+public sealed class SeedlockLinePolicy : IPolicy
 {
     public const int PhaseMulligan = 1, PhaseOrdinary = 2, PhaseDig = 3, PhaseDefend = 4, PhaseSeed = 5,
         PhaseGiants = 6, PhaseFinish = 7;

@@ -7,34 +7,20 @@ using SabberStoneCore.Tasks.PlayerTasks;
 namespace LeagueSim;
 
 /// <summary>
-/// 会「判」的策略：除了自己挑动作，还能给一个局面标答案（该挑哪个动作、用的是哪条规则），给一局记数。
-/// 录音策略拿它当老师：老师自己打的时候，和自己不打工、只给网络的局面标答案的时候，走的是同一个 <see cref="Judge"/>。
-/// </summary>
-public interface IJudging : IPolicy
-{
-    /// <summary>最近一次判的结果：它自己挑动作时挑的那个，和那一步属于哪条规则。</summary>
-    (PlayerTask Task, int Phase) Last { get; }
-
-    (PlayerTask Task, int Phase) Judge(Game game, Controller me, IReadOnlyList<PlayerTask> legal);
-
-    /// <summary>每个决定之后记一次，记到这一局的统计里（8 个数，各自是什么由实现写明）。</summary>
-    void Watch(Game game, Controller me, PlayerTask task, int[] stats);
-}
-
-/// <summary>
 /// 野猪术的线策略：照负责人的赢法打（tracker 第 3 节「负责人的真实赢法」），线上没有规则的局面交给贪心。
-/// 它在模拟器里，不在引擎里：点名卡牌 ID 是它的本职，引擎一行不动。
+/// 它在模拟器里，不在引擎里：点名卡牌 ID 是它的本职，引擎一行不动。线策略当判官/老师的接线已随训练线退役
+/// （REFACTOR F1），它只作测试对手与战术用例来源；下面的 Judge/Last/Watch 是 proof 用的战术自检口。
 /// <para>线：只弃恩佐斯，梦境之末（BE_017），别的随从不弃；残暴的恐龙统领（UNG_830）当回合下、当回合死（黑暗契约 LOOT_017
 /// 或末日仪式 Story_09_RitualofDoom），亡语把弃掉的恩佐斯拉回来；恩佐斯一回合激活两次、四个技能各一次，每个恩佐斯转一轮：
 /// 恩佐斯的大军（BE_017t5）拉回恐龙统领、自爆绵羊（GVG_076）、艾尔文野猪（SW_075），恩佐斯的操纵（BE_017t4）打在绵羊上，
 /// 三下把它们全炸死（野猪的死加一），恐龙统领的亡语再拉回一个恩佐斯。死满十只野猪装上锯齿符文剑（SW_075t）。</para>
-/// <para>规则是看局面判断下一步的，不是一张固定的出牌表：网络走岔一步之后的局面，老师照样标得出答案。</para>
-/// <para>阶段（写进样本的 phase，训练按它加权、分阶段报吻合率）：
+/// <para>规则是看局面判断下一步的，不是一张固定的出牌表：网络走岔一步之后的局面，答案照样标得出。</para>
+/// <para>阶段（曾是样本的 phase 口径）：
 /// 1 换牌，2 普通出牌（交给贪心），3 弃牌的选择，4 把绵羊或野猪送进墓地，5 起手（下恐龙统领、杀它），6 恩佐斯的激活、技能和目标。</para>
 /// <para>每局的统计（<see cref="Watch"/> 写的 8 个数）：0 激活恩佐斯几次，1 操纵打在绵羊上几次，2 见过锯齿符文剑，
 /// 3 恩佐斯上过场，4 第一次激活是第几回合，5 墓地里最多有几只野猪，6 弃掉过恩佐斯，7 没用。</para>
 /// </summary>
-public sealed class BoarlockLinePolicy : IJudging
+public sealed class BoarlockLinePolicy : IPolicy
 {
     public const int PhaseMulligan = 1, PhaseOrdinary = 2, PhaseDiscard = 3, PhaseFeed = 4, PhaseSetup = 5, PhaseLoop = 6;
 
@@ -145,7 +131,7 @@ public sealed class BoarlockLinePolicy : IJudging
 
     // 恩佐斯在场：先激活它，技能和目标照下面的次序选。别的局面不管。
     // 循环什么时候停：野猪死过的时候每一轮野猪的死加一，死满十只装上剑，装上剑以后只为「召唤」「领域」激活（各一次），不再转；
-    // 野猪一只都没死过时循环出不了剑（2026-12-14：一只野猪都没死过的 400 多局，循环转到一个回合 300 个动作的上限），
+    // 野猪一只都没死过时循环出不了剑（历史对局里循环转到一个回合 300 个动作的上限，细节在 tracker），
     // 只当清场用，每回合至多 <see cref="FreeCyclesATurn"/> 轮。轮数按这一回合操纵打在绵羊上的次数算。
     public const int FreeCyclesATurn = 2, MaxSheepCyclesATurn = 30;
 

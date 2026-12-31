@@ -308,6 +308,14 @@ def inspect(path, directories, seats, mod, below, strict, partition=None):
     if not files or not 0 < below < mod or type(strict) is not bool:
         raise ValueError("invalid corpus settings")
     tokens = {token for tag in tags for token in tag.split("; ")}
+    # 来源闸（REFACTOR F1）：老师判答案的样本不得进训练语料——「answers labelled by」是已退役的 --labeler 接线
+    # 写进文件头的标记；现在模拟器本身已造不出这种文件，这道闸拦的是退役前的旧目录回流。
+    taught = sorted((source.name, token) for source, tag in zip(paths, tags)
+                    for token in tag.split("; ") if token.startswith("answers labelled by"))
+    if taught:
+        raise ValueError("corpus holds teacher-labelled samples: the judge wiring is retired and demonstration labels must"
+                         " not enter self-play training (REFACTOR F1); drop these files - "
+                         + "; ".join(f"{name} ({token})" for name, token in taught))
     data = dict(format="solostone-corpus/2", sample_format=S.SAMPLE_FORMAT, quality=S.CACHE_VERSION,
                 simulators=sorted(token for token in tokens if token.startswith("sim=")),
                 models=sorted(token for token in tokens if token.startswith("model=")),

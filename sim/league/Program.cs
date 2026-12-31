@@ -10,17 +10,14 @@ using SabberStoneCore.Model;
 //       [--policy greedy|random] [--opponent-policy ...] [--check] [--verbose] [--log-dir DIR] [--list] [--describe]
 //       [--record-dir DIR] [--replay FILE ...] [--replay-dir DIR] [--replay-report FILE] [--replay-continue] [--cards FILE]
 //       [--first 1|2] [--matrix ID,ID,... --vs ID --shard I/N --out FILE --trace-dir DIR --trace-games N]
-//       [--as-deck ID --as-policy NAME] [--labeler NAME] [--samples-dir DIR [--sample-seats 1|2|deck|both]] [--model FILE] [--temperature T]
+//       [--as-deck ID --as-policy NAME] [--samples-dir DIR [--sample-seats 1|2|deck|both]] [--model FILE] [--temperature T]
 //       [--parallel N]
-//       [--deck @原型名] [--opponent @原型名] [--rollouts K --rollout-policy NAME [--rollout-every N] [--rollout-steps CAP]]
+//       [--deck @原型名] [--opponent @原型名]
 //       [--advise-record FILE [--seat 1|2] --model FILE [--out FILE]]
 //       [--model2 FILE] [--dump-model FILE --dump-decisions N] [--dump-vocab FILE]
 //       [--samples-from-replay DIR --samples-out DIR]
 // --deck / --opponent 点了 "@原型名"（如 @Boarlock）：每局每个座位从这个原型的版本牌表里按局数占比各抽一副，种子定。
-// --rollouts：每个抽中的决定往后模拟 K 局（克隆当前局面，两边用 --rollout-policy 打到结束或 --rollout-steps），记终结 / 威胁 /
-//     都不是 / 崩了 / 没打完五格进样本（sim/league/RolloutLabels.cs）；只标轮到这个座位出牌的普通决定，每 --rollout-every 个抽 1 个。
-//     往后模拟的策略只能是线策略（贪心、随机、网络都不参与）；汇总行报标注耗时和打局耗时的比，并给出守住「不超过打局耗时」的 --rollout-every。
-// 策略的名字：greedy、random、line-boarlock（野猪术的线策略，当老师）、neural（要 --model）、mcts（要 --model，可选 --mcts-simulations、--mcts-wave N）。
+// 策略的名字：greedy、random、line-*（九个脚本线策略，测试对手与战术用例）、neural（要 --model）、mcts（要 --model，可选 --mcts-simulations、--mcts-wave N）。
 // --mcts-wave：mcts 一波攒多少个叶子交一次评估（默认 32；1 = 逐叶）。--profile-search：汇总行多打一行三处 CPU 热路径剖面读数
 // （keys / steps / legal+encode 毫秒），默认关。--world-audit：mcts 每个抽世界的尝试多一行账（三个区按来源分的槽数、公开扣减、
 // 候选淘汰原因、逐槽的卡牌 ID），有 --log-dir 写进决定块、没有就打控制台；汇总行多一行 world sampling 的槽账和无解计数。默认关。
@@ -45,7 +42,6 @@ using SabberStoneCore.Model;
 // 访问数、平均价值、树选的下标、根价值、耗时；一行一个动作和做完后的可见状态；结果尾行），见 sim/league/GameLog.cs。
 // --log-dir 是普通对局每局都写（game-<种子>-first<先手>.log）；--trace-dir 是矩阵的（键1-键2-种子-先手.log，
 // 前几局和没打完的照 --trace-games 的门）。同一份种子重打，日志逐字节相同（proof game-log）。
-// --labeler：网络自己打的时候请一个策略在旁边标答案（老师只判、不出手）；配 mcts 且不记样本时，量老师判票的一致率。
 // --first 第一局谁先手（之后逐局轮流）；单独重打某一局时用。--matrix 见下面 Matrix 上的说明。
 // --record-dir 一边打一边把每局写成回放记录（不洗牌开局，随机数才跟重演的一局同流）；
 // --replay / --replay-dir 把记录在引擎里重演一遍，每步之前比可见状态，全部对上退出码才是 0；
@@ -147,8 +143,7 @@ for (int game = 1; game <= options.Games; game++)
                 + $" / clone {seats.MctsSeats.Sum(m => m.CloneFailures)} / eval {seats.MctsSeats.Sum(m => m.EvalFailures)}"
                 + $" / act {seats.MctsSeats.Sum(m => m.ActRejects)} / root {seats.MctsSeats.Sum(m => m.RootEvalFailedSlots)})"
                 + $", internal faults {seats.MctsSeats.Sum(m => m.InternalFaults)}, residual kept {seats.MctsSeats.Sum(m => m.ResidualKept)}"
-                + $", keep short {seats.MctsSeats.Sum(m => m.KeepShort)}, unsolvable worlds {seats.MctsSeats.Sum(m => m.WorldUnsolvable)}")
-            + (options.Rollouts > 0 ? $", labelled {seats.Labelled}" : ""));
+                + $", keep short {seats.MctsSeats.Sum(m => m.KeepShort)}, unsolvable worlds {seats.MctsSeats.Sum(m => m.WorldUnsolvable)}"));
 }
 clock.Stop();
 
@@ -162,8 +157,7 @@ if (options.RecordDir != null)
     return results.All(r => r.Finished) ? 0 : 1;
 }
 
-int finishedCount = PrintRunSummary(options, results, seats.Description, seats.MctsSeats, seats.Agreement,
-    seats.LabelMs, seats.Labelled, seats.LabelsVoid, seats.Summary(), clock.ElapsedMilliseconds, deck1, deck2);
+int finishedCount = PrintRunSummary(options, results, seats.Description, seats.MctsSeats, clock.ElapsedMilliseconds, deck1, deck2);
 // 文件尾（终局痕迹、往后模拟的读数）：汇总打完再落，任何一条 return 之前都过这里；Dispose 没见人调过就按 0 补一次。
 seats.Finish(results.Count(r => r.Crashed), clock.ElapsedMilliseconds);
 return finishedCount == results.Count ? 0 : 1;
@@ -259,28 +253,10 @@ static int ParallelRun(CommandLine options, string meta, DeckList deck1, DeckLis
         return results.All(r => r.Finished) ? 0 : 1;
     }
 
-    // 汇总的 seats 一侧读数全是各 worker 的合并值（mcts 座位、判票、往后模拟的标签）。
-    long judged = 0, agree = 0;
-    foreach (var task in workers)
-    {
-        judged += task.Result.Seats.Agreement.Judged;
-        agree += task.Result.Seats.Agreement.Agree;
-    }
-    long rollouts = 0, crashed = 0, unfinished = 0;
-    string firstCrash = null;
-    foreach (var task in workers)
-    {
-        (long labelRollouts, long labelCrashed, long labelUnfinished, string labelCrash) = task.Result.Seats.Summary();
-        rollouts += labelRollouts;
-        crashed += labelCrashed;
-        unfinished += labelUnfinished;
-        firstCrash ??= labelCrash;
-    }
+    // 汇总的 seats 一侧读数全是各 worker 的合并值（mcts 座位）。
     int finished = PrintRunSummary(options, results, workers[0].Result.Seats.Description,
-        workers.SelectMany(task => task.Result.Seats.MctsSeats).ToList(), (judged, agree),
-        workers.Sum(task => task.Result.Seats.LabelMs),
-        workers.Sum(task => task.Result.Seats.Labelled), workers.Sum(task => task.Result.Seats.LabelsVoid),
-        (rollouts, crashed, unfinished, firstCrash), clock.ElapsedMilliseconds, deck1, deck2);
+        workers.SelectMany(task => task.Result.Seats.MctsSeats).ToList(),
+        clock.ElapsedMilliseconds, deck1, deck2);
     if (options.SamplesDir != null) MergeSamples(options, workers, results, clock.ElapsedMilliseconds);
     return finished == results.Count ? 0 : 1;
 }
@@ -323,7 +299,6 @@ static WorkerRun PlayWorkerGames(CommandLine options, string meta, DeckList deck
 static void MergeSamples(CommandLine options, Task<WorkerRun>[] workers, List<GameResult> results, long wallMs)
 {
     string tag = "games-" + options.Seed;
-    long labelTotal = workers.Sum(task => task.Result.Seats.LabelMs);
     for (int seat = 1; seat <= 2; seat++)
     {
         var parts = new List<(string Path, RecordingPolicy Recorder)>();
@@ -335,8 +310,7 @@ static void MergeSamples(CommandLine options, Task<WorkerRun>[] workers, List<Ga
             new SampleRunSummary
             {
                 GamesCrashed = results.Count(r => r.Crashed),
-                GameMs = Math.Max(0, wallMs - labelTotal),   // 打局的墙钟毫秒扣掉往后模拟花的（串行的文件尾同一条公式）
-                LabelMs = parts.Sum(part => part.Recorder.LabelMs),
+                GameMs = Math.Max(0, wallMs),
             });
     }
     for (int worker = 0; worker < workers.Length; worker++)
@@ -344,12 +318,11 @@ static void MergeSamples(CommandLine options, Task<WorkerRun>[] workers, List<Ga
             File.Delete(Path.Combine(options.SamplesDir, $"{tag}-p{worker}-seat{seat}.ls5"));
 }
 
-// 汇总行（串行和并行共用，一条不差）：decks/policies/finished/turns/time/blank、mcts 和 1,000 局预估、往后模拟的读数、
-// 崩了/停摆、判票和没打完的明细。seats 一侧的读数（描述、mcts 座位、判票、标签）由调用方给——并行是各 worker 的合并值，
-// 串行是 seats 自己的。返回打完的局数（退出码：全部打完才是 0）。
+// 汇总行（串行和并行共用，一条不差）：decks/policies/finished/turns/time/blank、mcts 和 1,000 局预估、崩了/停摆的明细。
+// seats 一侧的读数（描述、mcts 座位）由调用方给——并行是各 worker 的合并值，串行是 seats 自己的。
+// 返回打完的局数（退出码：全部打完才是 0）。
 static int PrintRunSummary(CommandLine options, List<GameResult> results, string description,
-    IReadOnlyList<MctsPolicy> mctsSeats, (long Judged, long Agree) agreement, long labelMsTotal, int labelled, int labelsVoid,
-    (long Rollouts, long Crashed, long Unfinished, string FirstCrash) labels, double totalMs, DeckList deck1, DeckList deck2)
+    IReadOnlyList<MctsPolicy> mctsSeats, double totalMs, DeckList deck1, DeckList deck2)
 {
     // 按原型抽的一侧报原型名和抽法；单副照旧报名字和 deck_id（按原型抽时 deck1/deck2 是最后一局抽到的那副，不报它们）。
     static string DeckLabel(DeckList deck, string name) => name.StartsWith('@')
@@ -377,21 +350,7 @@ static int PrintRunSummary(CommandLine options, List<GameResult> results, string
             Console.WriteLine($"at this rate 1,000 games ≈ {totalMs / results.Count * 1000 / 60000:F1} min"
                 + $" (based on {results.Count} games, {results.Count - finished.Count} unfinished)");
     }
-    if (options.Rollouts > 0)
-    {
-        double labelMs = labelMsTotal;   // 标注的毫秒由调用方合计（Summary 的四元组只带往后模拟的局数和两条故障读数）
-        double gameMs = Math.Max(1, totalMs - labelMs);
-        long completed = labels.Rollouts - labels.Crashed - labels.Unfinished;
-        Console.WriteLine($"rollout labels: {options.RolloutPolicy}, K {options.Rollouts}, one decision in {options.RolloutEvery}, step cap {options.RolloutSteps};"
-            + $" {labelled} decisions labelled, {labelsVoid} void; rollouts {labels.Rollouts} (completed {completed}, crashed {labels.Crashed}, unfinished {labels.Unfinished});"
-            + $" labels {labelMs / 1000.0:F1} s, games {gameMs / 1000.0:F1} s ({labelMs / gameMs:F2}x);"
-            + $" at this rate --rollout-every {Math.Max(1, (int)Math.Ceiling(options.RolloutEvery * labelMs / gameMs))} keeps labels at 1.0x the games");
-        if (labels.FirstCrash != null) Console.WriteLine("rollout crash (first): " + labels.FirstCrash);
-    }
     Console.WriteLine($"sampling: {results.Count(r => r.Crashed)} game(s) threw, {results.Count(r => !r.Finished && !r.Crashed)} stalled");
-    if (agreement.Judged != 0)
-        Console.WriteLine($"teacher agreement: {options.Labeler} picked the same action in {agreement.Agree} of {agreement.Judged}"
-            + $" searchable decisions ({100.0 * agreement.Agree / agreement.Judged:F1}%)");
     foreach (var stalled in results.Where(r => !r.Finished).Take(5))
         Console.WriteLine("NOT FINISHED: " + stalled.Error);
     return finished.Count;
@@ -841,7 +800,7 @@ internal sealed class ParallelRunState
     public ParallelRunState(int games) => Queue = new ConcurrentQueue<int>(Enumerable.Range(1, games));
 }
 
-// 一个并行 worker 的收成：它的 SeatPolicies（描述、mcts 座位、判票和标签的读数、分片 writer 上的块跨度）和它打的局。
+// 一个并行 worker 的收成：它的 SeatPolicies（描述、mcts 座位、分片 writer 上的块跨度）和它打的局。
 internal sealed class WorkerRun
 {
     public SeatPolicies Seats;

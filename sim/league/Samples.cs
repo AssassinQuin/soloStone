@@ -89,8 +89,8 @@ public sealed record DecisionQuality(DecisionQualityFlags Flags, int Attempts, i
 /// 按卡牌序号升序；这个座位打出的牌各是几张，没有是 0 对）、决定数（int），然后是各个决定。</para>
 /// <para>一个决定：84 字节的头 = 格式 3 的 48 字节（在一局里是第几个决定、谁的（1、2）、第几回合、种类（0 换牌，1 普通）、
 /// 答案、阶段、策略当时报的胜率（单精度，没有是 NaN），手牌、我的随从、对方的随从、计数各几行，动作张量几行）
-/// 加一个 int rollouts（这个决定往后模拟了几局，没标是 0），再加格式 5 的质量块 8 个 int（<see cref="DecisionQuality"/>：
-/// q_flags、q_attempts、q_completed、q_refused、q_voided、q_fault、q_dead、q_unindexed；换牌、老师座位、重演转换全 0）；
+/// 加一个 int rollouts（前推标签已退役，写侧恒 0；字段保留，旧文件读侧仍认），再加格式 5 的质量块 8 个 int（<see cref="DecisionQuality"/>：
+/// q_flags、q_attempts、q_completed、q_refused、q_voided、q_fault、q_dead、q_unindexed；换牌、重演转换、搜索以外的路径全 0）；
 /// 然后是状态行块（行数 int，然后每行 44 个字节：
 /// 卡牌序号、第二张卡、原型序号各 int，数 16 个 short——先写全部行的卡牌序号、再全部第二张卡、再全部原型序号、
 /// 再全部数，和格式 2 的行一个排法；状态行里没有动作行）；然后是动作块（动作数 int，行同样是 44 个字节、
@@ -101,10 +101,9 @@ public sealed record DecisionQuality(DecisionQualityFlags Flags, int Attempts, i
 /// 单精度搜索均值（MctsPolicy.LastMeanValues，和合法清单同序，没访问过的动作是 NaN），尾巴的个数把整段数完
 /// = 2×动作数 + 1；没开时个数正好是动作数，字节与旧文件逐位相同。访问数非负，-1 不可能是访问数，读侧按个数与
 /// 哨兵认段；不知道这段的旧读侧按个数把整段读走，不炸。
-/// 阶段是标答案的那一方给的（线策略用到哪条规则），没有是 0；下限各来源一致——1 换牌、2 普通，3 起是各线
-/// 自己的阶段号（文件头 tag 认来源）。rollouts &gt; 0 的决定在尾巴上再有四个 int：
-/// 往后模拟里终结的局数、威胁的局数、崩了的局数、没打完的局数（「都不是」= rollouts 减这四个；
-/// 崩了的加没打完的超过一半，标签作废）。没标的决定两个尾巴都没有。</para>
+/// 阶段是标答案的那一方给的，没有是 0；下限各来源一致——1 换牌、2 普通，3 起是来源自己的阶段号（文件头 tag 认来源）。
+/// 旧文件的 rollouts &gt; 0 决定在尾巴上还有四个 int（终结/威胁/崩了/没打完的分格，有效性见 <see cref="RolloutLabel"/>）；
+/// 新写的决定没有这个尾巴。</para>
 /// <para>文件尾（最后一局之后）：int -1，然后 7 个 int——没打完的局数（这一份文件里 finished == 0 的局）、
 /// 采集时抛了的局数（调用方给）、局数、决定数、往后模拟的局数、其中崩了的、其中没打完的——再加两个 long：
 /// 打这些局的墙钟毫秒、往后模拟的墙钟毫秒。文件在文件尾的最后一个字节结束；没有文件尾的文件是被截断的，读侧报错。
@@ -125,7 +124,6 @@ public sealed class SampleWriter : IDisposable
     private int _decisions;
     private int _index;
     private bool _finished;   // 文件尾写过了：再写抛 InvalidOperationException，Dispose 不再补一份全 0 的
-    private long _labelMs;    // 往后模拟花的墙钟毫秒（rollout.Ms 累上来），文件尾写出
 
     /// <summary>落过盘的每局块的字节跨度（并行采集的合并照它把各分片的局块抄成串行布局）；只在采集端有读数。</summary>
     public IReadOnlyList<SampleSpan> Spans => _spans;
@@ -157,39 +155,36 @@ public sealed class SampleWriter : IDisposable
 
     public int Games { get; private set; }
     public int Decisions { get; private set; }
-    /// <summary>已经写出的前推标签数及其中作废的标签数。</summary>
+    /// <summary>前推标签已退役：不再有写出来的标签，两个计数恒 0（读侧的旧文件仍带着它们）。</summary>
     public int Labelled { get; private set; }
     public int LabelsVoid { get; private set; }
     /// <summary>到今为止写出去的对局里没打完的（finished == 0）几局；文件尾写出。</summary>
     public int UnfinishedGames { get; private set; }
-    /// <summary>到今为止往后模拟的局数，其中崩了的、没打完的各几局；文件尾写出。</summary>
+    /// <summary>前推标签已退役：三个计数恒 0（文件尾的格式字段照写，读侧的旧文件仍带着它们）。</summary>
     public long Rollouts { get; private set; }
     public long RolloutCrashed { get; private set; }
     public long RolloutUnfinished { get; private set; }
 
-    /// <summary>记一个决定。答案和阶段见类上的说明。rollout 是这个决定往后模拟的分格（没标传 null）；
-    /// quality 是质量块（搜索座位给；老师座位和换牌不给，写全 0）。</summary>
+    /// <summary>记一个决定。答案和阶段见类上的说明。quality 是质量块（搜索座位给；其余座位不给，写全 0）。</summary>
     public void Decision(int step, int seat, int turn, Observation observation, int label, int phase, float value,
-        RolloutLabel rollout = null, DecisionQuality quality = null)
+        DecisionQuality quality = null)
     {
-        Write(step, seat, turn, observation, label, null, phase, value, rollout, null, quality);
+        Write(step, seat, turn, observation, label, null, phase, value, null, quality);
     }
 
     /// <summary>搜索自博弈各轮的决定：答案是各动作的访问次数（和合法清单同序），样本里写成 -2 加决定尾巴上的一串数。
     /// means 是逐动作搜索均值（同序、没访问过的动作是 NaN；写侧的门开了才给，null 照旧不写均值段）；
     /// quality 是质量块（MctsPolicy.LastQuality，SeatPolicies 接线）。</summary>
     public void Decision(int step, int seat, int turn, Observation observation, int[] visits, int phase, float value,
-        RolloutLabel rollout = null, float[] means = null, DecisionQuality quality = null)
+        float[] means = null, DecisionQuality quality = null)
     {
         if (visits == null) throw new ArgumentNullException(nameof(visits), "the visit counts of an answered decision are never null");
-        Write(step, seat, turn, observation, -2, visits, phase, value, rollout, means, quality);
+        Write(step, seat, turn, observation, -2, visits, phase, value, means, quality);
     }
 
     private void Write(int step, int seat, int turn, Observation observation, int label, int[] visits, int phase, float value,
-        RolloutLabel rollout, float[] means, DecisionQuality quality)
+        float[] means, DecisionQuality quality)
     {
-        if (rollout != null && rollout.K == 0)
-            throw new ArgumentException("an unlabelled decision passes null, not an empty rollout", nameof(rollout));
         int rows = observation.Rows;
         if (observation.ActionCard == null || observation.ActionCard2 == null || observation.ActionNum == null
             || observation.ActionCard.Length != observation.ActionCount || observation.ActionCard2.Length != observation.ActionCount
@@ -227,8 +222,8 @@ public sealed class SampleWriter : IDisposable
         _pending.Write(observation.Theirs);
         _pending.Write(observation.Counts);
         _pending.Write(observation.ActionCount);   // 头的 actions 字段：动作张量的行数
-        _pending.Write(rollout?.K ?? 0);           // 头的 rollouts 字段（第 6 步）：这个决定往后模拟了几局，没标是 0
-        // 质量块（格式 5）：8 个 int，每个决定固定有。没有的（老师座位、重演转换、换牌以外的非搜索路径）写全 0。
+        _pending.Write(0);                         // 头的 rollouts 字段（第 6 步）：前推标签已退役，恒 0（字段保留，旧文件仍可读）
+        // 质量块（格式 5）：8 个 int，每个决定固定有。没有的（重演转换、搜索以外的路径）写全 0。
         _pending.Write((int)(quality?.Flags ?? DecisionQualityFlags.None));
         _pending.Write(quality?.Attempts ?? 0);
         _pending.Write(quality?.Completed ?? 0);
@@ -259,20 +254,6 @@ public sealed class SampleWriter : IDisposable
                 _pending.Write(-1);   // 哨兵：访问数非负，-1 不可能是访问数，读侧拿它核对段从这里开始
                 foreach (float mean in means) _pending.Write(mean);
             }
-        }
-        // 决定的尾巴（第 6 步）：标了往后模拟的再写四个分格，「都不是」= rollouts 减这四个。
-        if (rollout != null && rollout.K > 0)
-        {
-            _pending.Write(rollout.Finish);
-            _pending.Write(rollout.Threat);
-            _pending.Write(rollout.Crash);
-            _pending.Write(rollout.Unfinished);
-            Labelled++;
-            if (!rollout.Valid) LabelsVoid++;
-            Rollouts += rollout.K;
-            RolloutCrashed += rollout.Crash;
-            RolloutUnfinished += rollout.Unfinished;
-            _labelMs += rollout.Ms;
         }
         _decisions++;
     }
@@ -412,7 +393,8 @@ public sealed class SampleWriter : IDisposable
 /// 第几局）、这局的种子（并行合并照它排出串行的局次序）、块的起止（含块头 4 字节的下标 int）。</summary>
 public sealed record SampleSpan(int Index, int Seed, long Start, long End);
 
-/// <summary>文件尾里由采集端给的几个数（第 6 步）：采集时抛了的局数，打这些局和往后模拟的墙钟毫秒。</summary>
+/// <summary>文件尾里由采集端给的几个数（第 6 步）：采集时抛了的局数，打这些局的墙钟毫秒
+/// （LabelMs 是退役的前推标签字段，格式保留，恒 0）。</summary>
 public sealed class SampleRunSummary
 {
     public int GamesCrashed;
@@ -443,11 +425,11 @@ public sealed class SampleDecision
     /// <summary>动作块：和合法清单同序的动作行，行数是 <see cref="Actions"/>。</summary>
     public int[] ActionCard, ActionCard2;
     public short[] ActionNum;
-    /// <summary>这个决定往后模拟了几局（第 6 步），没标是 0；标了的话四个分格跟着（「都不是」= rollouts 减这四个）。</summary>
+    /// <summary>前推标签的格式字段（第 6 步，已退役）：新文件恒 0；旧文件标了的话四个分格跟着（「都不是」= rollouts 减这四个）。</summary>
     public int Rollouts, Finish, Threat, Crash, Unfinished;
     public bool Mulligan => Kind == 0;
     public bool Labelled => Rollouts > 0;
-    /// <summary>崩了的加没打完的没超过一半，标签可信。</summary>
+    /// <summary>崩了的加没打完的没超过一半，标签可信（<see cref="RolloutLabel"/> 的读侧规则）。</summary>
     public bool LabelValid => RolloutLabel.IsValid(Rollouts, Rollouts - Crash - Unfinished);
     public int Rows => Card.Length;
 }
@@ -677,12 +659,10 @@ public sealed class SampleSet
 /// 把一个策略的每个决定写成样本：它做决定之前先把局面编码，做完（有人标答案的话再标上）再记一行。
 /// 它自己不挑动作。换一个对局就是上一局结束了，那一局这时候才写出去，结果从打完的对局上读；
 /// 最后一个对局在 <see cref="Dispose"/> 的时候写。
-/// <para>watch：每局统计的钩子，记这条线走到哪一步（几号位、做了什么、8 个计数），线策略自己提供。</para>
-/// <para>decks：两边的牌表号（统计文件的 deck_id），局完了问一次，第 6 步写进每局块；不给是空串。
-/// rollout：这个座位普通决定（不是换牌、不是对方回合里让我答的选择）的往后模拟标签，
-/// <see cref="RolloutLabeler.Label"/> 的返回值；标签、作废数和墙钟毫秒都从它来，文件尾的 label ms 也由它累。</para>
+/// <para>watch：每局统计的钩子，记这条线走到哪一步（几号位、做了什么、8 个计数），策略自己提供。</para>
+/// <para>decks：两边的牌表号（统计文件的 deck_id），局完了问一次，第 6 步写进每局块；不给是空串。</para>
 /// <para>label 和 visits 两种答案来源互斥，由接线的一方按座位的角色给（SeatPolicies 的 <see cref="AnswerSource"/>）：
-/// label 是老师或会判的策略给的「哪一个动作」（普通决定是合法清单里的下标，换牌是留下的那一个 ChooseTask，
+/// label 是接线方给的「哪一个动作」（普通决定是合法清单里的下标，换牌是留下的那一个 ChooseTask，
 /// 录音策略换成留位）；visits 是搜索自博弈座位给的根访问分布——普通决定的答案写 -2，换牌没有访问分布，
 /// 答案仍是 label 给的留位（搜索座位的换牌不搜索，是它自己的换牌头留的）。两个都不给的决定没有答案（-1）。
 /// means 是同一搜索座位的逐动作根均值（写侧的门 SOLOSTONE_RECORD_Q 开了才接线）：跟着 visits 一起取一起查长度，
@@ -708,8 +688,6 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
     private readonly Func<Game, Controller, (int Mine, int Theirs)> _archetypes;
     /// <summary>这一局的牌表号对（统计文件的 deck_id）：局完了问一次，第 6 步写进每局块；不给是空串。</summary>
     private readonly Func<Game, Controller, (string Mine, string Theirs)> _decks;
-    /// <summary>这个座位普通决定的往后模拟标签（第 6 步）：换牌和对方回合的选择不标（这两个头没有标签）。</summary>
-    private readonly Func<Game, Controller, int, RolloutLabel> _rollout;
     private bool _searchFallback;
     private readonly int[] _stats = new int[SampleWriter.Stats];
     private Game _game;
@@ -723,7 +701,6 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
         Action<Game, Controller, PlayerTask, int[]> watch = null,
         Func<Game, Controller, (int Mine, int Theirs)> archetypes = null,
         Func<Game, Controller, (string Mine, string Theirs)> decks = null,
-        Func<Game, Controller, int, RolloutLabel> rollout = null,
         Func<Game, Controller, IReadOnlyList<PlayerTask>, int[]> visits = null,
         Func<Game, Controller, IReadOnlyList<PlayerTask>, float[]> means = null,
         Func<Game, Controller, IReadOnlyList<PlayerTask>, DecisionQuality> quality = null)
@@ -735,7 +712,6 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
         _watch = watch;
         _archetypes = archetypes;
         _decks = decks;
-        _rollout = rollout;
         _visits = visits;
         _means = means;
         _quality = quality;
@@ -749,15 +725,6 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
     /// <summary>没记下来的决定：普通决定的下标答案指着一个被动作张量截掉的动作（下标越过了落盘的动作行），
     /// 或者访问分布比截断后的动作行长（它和合法清单同序，长出来的那截没有动作行）。换牌不会被截。</summary>
     public int Skipped { get; private set; }
-
-    /// <summary>已落盘且带前推标签的决定数。</summary>
-    public int Labelled => _writer?.Labelled ?? 0;
-
-    /// <summary>标签作废的决定数：崩了的加没打完的超过一半（作废规则见 <see cref="SampleWriter"/> 的类说明）。</summary>
-    public int LabelsVoid => _writer?.LabelsVoid ?? 0;
-
-    /// <summary>往后模拟花的墙钟毫秒（这个策略记下的），<see cref="Finish"/> 转给文件尾的 label ms。</summary>
-    public long LabelMs { get; private set; }
 
     public PlayerTask Choose(Game game, Controller player, IReadOnlyList<PlayerTask> legal)
     {
@@ -776,13 +743,6 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
             Array.Clear(_stats);
         }
         Observation observation = Observation.Build(game, player, legal);
-        RolloutLabel rollout = null;
-        // 换牌的决定和对方回合里让我做的选择不做往后模拟：这两个头在这些决定上没有标签（12-16 第 3 节）。
-        if (_rollout != null && !observation.Mulligan && game.CurrentPlayer.PlayerId == player.PlayerId)
-        {
-            rollout = _rollout(game, player, _steps);
-            LabelMs += rollout?.Ms ?? 0;
-        }
         PlayerTask task = _inner.Choose(game, player, legal);
         int label = -1, phase = 0;
         if (_label != null)
@@ -825,8 +785,8 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
             float value = _inner is IValuePolicy valued ? valued.LastValue : float.NaN;
             bool cut = !observation.Mulligan && (visits != null ? observation.ActionCount < legal.Count : label >= observation.ActionCount);
             if (cut) Skipped++;
-            else if (visits != null) _writer.Decision(_steps++, _seat, game.Turn, observation, visits, phase, value, rollout, means, quality);
-            else _writer.Decision(_steps++, _seat, game.Turn, observation, label, phase, value, rollout, quality);
+            else if (visits != null) _writer.Decision(_steps++, _seat, game.Turn, observation, visits, phase, value, means, quality);
+            else _writer.Decision(_steps++, _seat, game.Turn, observation, label, phase, value, quality);
         }
         _watch?.Invoke(game, player, task, _stats);
         return task;
@@ -881,7 +841,7 @@ public sealed class RecordingPolicy : IPolicy, IDisposable
     public void Finish(int gamesCrashed, long gameMs)
     {
         Close();
-        _writer?.Finish(new SampleRunSummary { GamesCrashed = gamesCrashed, GameMs = Math.Max(0, gameMs), LabelMs = LabelMs });   // Dispose 兜底的 Finish(0, 0) 会算出负的打局毫秒，钳到 0
+        _writer?.Finish(new SampleRunSummary { GamesCrashed = gamesCrashed, GameMs = Math.Max(0, gameMs) });   // Dispose 兜底的 Finish(0, 0) 会算出负的打局毫秒，钳到 0
     }
 
     public void Dispose()

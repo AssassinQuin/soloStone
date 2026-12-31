@@ -413,9 +413,8 @@ internal static class HighlanderDhLineProof
     {
         Check(Policies.Create("line-highlander-dh", 1) is HighlanderDhLinePolicy,
             "Policies.Create builds the line by kind name");
-        Check(SeatPolicies.SourceOf("line-highlander-dh", null) == AnswerSource.Self
-            && SeatPolicies.SourceOf("line-highlander-dh", "line-highlander-dh") == AnswerSource.Self,
-            "the DH line judges its own seat like the boarlock line");
+        Check(SeatPolicies.SourceOf("line-highlander-dh") == AnswerSource.None,
+            "the line is a test opponent now: the judge wiring is retired and its seat records no answer");
         var phases = new int[9];
         int games = 0, unfinished = 0;
         foreach ((DeckList other, string label) in new[] { (aggro, "aggro"), (control, "control"), (combo, "combo") })

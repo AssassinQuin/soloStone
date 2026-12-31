@@ -36,7 +36,7 @@ namespace LeagueSim;
 /// 2 激活次数，3 1/1 尤格首次进场的回合（0=没发生），4 暗影步回收尤格的次数，5 幻术师亡语拉出尤格的回合
 /// （0=没发生），6 死亡之影打出的次数，7 尤格的自主额外回合是否发生过（0/1）。</para>
 /// </summary>
-public sealed class IllusionistRogueLinePolicy : IJudging
+public sealed class IllusionistRogueLinePolicy : IPolicy
 {
     public const int PhaseMulligan = 1, PhaseOrdinary = 2, PhaseDig = 3, PhaseDefend = 4, PhaseCarry = 5,
         PhaseLoop = 6, PhaseSetup = 7, PhaseFinish = 8;

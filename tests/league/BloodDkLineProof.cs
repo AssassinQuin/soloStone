@@ -626,9 +626,8 @@ internal static class BloodDkLineProof
     {
         Check(Policies.Create("line-blood-dk", 1) is BloodDkLinePolicy,
             "Policies.Create builds the line by kind name");
-        Check(SeatPolicies.SourceOf("line-blood-dk", null) == AnswerSource.Self
-            && SeatPolicies.SourceOf("line-blood-dk", "line-blood-dk") == AnswerSource.Self,
-            "the blood DK line judges its own seat like the boarlock line");
+        Check(SeatPolicies.SourceOf("line-blood-dk") == AnswerSource.None,
+            "the line is a test opponent now: the judge wiring is retired and its seat records no answer");
         var phases = new int[10];
         int games = 0, unfinished = 0;
         foreach ((DeckList other, string label) in new[] { (aggro, "aggro"), (control, "control"), (combo, "combo") })

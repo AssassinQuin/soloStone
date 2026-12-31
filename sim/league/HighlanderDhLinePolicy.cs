@@ -39,7 +39,7 @@ namespace LeagueSim;
 /// 打出的回合（0=没打），2 打过的最高门阶（2-5，0=没打），3 克苏恩四条点满的首个回合（0=没满），
 /// 4 英雄攻击总次数，5 峰值单回合抽牌数，6 雷诺打出的回合（0=没打），7 布洛克斯加的奋战队数。</para>
 /// </summary>
-public sealed class HighlanderDhLinePolicy : IJudging
+public sealed class HighlanderDhLinePolicy : IPolicy
 {
     public const int PhaseMulligan = 1, PhaseOrdinary = 2, PhaseDig = 3, PhaseDefend = 4, PhaseAttack = 5,
         PhaseCthun = 6, PhaseFinish = 7, PhaseDisrupt = 8;

@@ -2,8 +2,7 @@ using SabberStoneCore.Enums;
 
 namespace LeagueSim;
 
-/// <summary>命令行参数。不带参数也能跑：野猪术内战 20 局，贪心策略。
-/// 往后模拟的标签（--rollouts 配 --rollout-policy）：抽中的合格决定克隆局面往后打到终局，五格结果进样本。</summary>
+/// <summary>命令行参数。不带参数也能跑：野猪术内战 20 局，贪心策略。</summary>
 public sealed class CommandLine
 {
     public const string Boarlock = "db69f7397791";
@@ -39,12 +38,11 @@ public sealed class CommandLine
     public string TraceDir { get; private set; }
     public int TraceGames { get; private set; } = 3;
 
-    // 训练那一线：--as-deck 配 --as-policy（拿着这副牌表的座位用这种策略），--labeler（在旁边标答案的老师），
+    // 训练那一线：--as-deck 配 --as-policy（拿着这副牌表的座位用这种策略），
     // --samples-dir 配 --sample-seats（1、2、deck、both），--policy neural 和 mcts 都要的 --model 和 --temperature；
-    // --mcts-simulations 给 mcts 策略用。
+    // --mcts-simulations 给 mcts 策略用。线策略当判官的旗子（--labeler、--rollouts 族）已随训练线退役。
     public string AsDeck { get; private set; }
     public string AsPolicy { get; private set; } = "greedy";
-    public string Labeler { get; private set; }
     public string SamplesDir { get; private set; }
     public string SampleSeats { get; private set; } = "both";
     public string Model { get; private set; }
@@ -65,12 +63,6 @@ public sealed class CommandLine
     /// <summary>--world-audit：每个抽世界的尝试在对局日志的决定块里多写一行账（三个区逐槽的卡牌 ID、槽数、公开扣减、候选淘汰原因）；
     /// 不给 --log-dir 时逐行打到控制台。诊断用，不改搜索。</summary>
     public bool WorldAudit { get; private set; }
-
-    // 往后模拟的标签：--rollouts 配 --rollout-policy（只能是线策略），--rollout-every / --rollout-steps 给抽样的节奏和步数上限。
-    public int Rollouts { get; private set; }            // --rollouts K：每个抽中的决定往后模拟几局；0 = 不做
-    public int RolloutEvery { get; private set; } = RolloutLabel.DefaultEvery;   // --rollout-every N：一个座位的合格决定里每 N 个抽 1 个
-    public int RolloutSteps { get; private set; } = RolloutLabel.DefaultSteps;   // --rollout-steps CAP：一局往后模拟的步数上限
-    public string RolloutPolicy { get; private set; }    // --rollout-policy NAME：往后模拟两边的策略，只能是线策略
 
     // 重放记录 → 样本：--samples-from-replay 收一份记录（.json）或一个目录，--samples-out 给输出目录。
     public string SamplesFromReplay { get; private set; }
@@ -126,7 +118,6 @@ public sealed class CommandLine
                 case "--trace-games": options.TraceGames = int.Parse(Next()); break;
                 case "--as-deck": options.AsDeck = Next(); break;
                 case "--as-policy": options.AsPolicy = Next(); break;
-                case "--labeler": options.Labeler = Next(); break;
                 case "--samples-dir": options.SamplesDir = Next(); break;
                 case "--sample-seats": options.SampleSeats = Next(); break;
                 case "--samples-from-replay": options.SamplesFromReplay = Next(); break;
@@ -140,10 +131,6 @@ public sealed class CommandLine
                 case "--mcts-wave": options.MctsWave = int.Parse(Next()); break;
                 case "--profile-search": options.ProfileSearch = true; break;
                 case "--world-audit": options.WorldAudit = true; break;
-                case "--rollouts": options.Rollouts = int.Parse(Next()); break;
-                case "--rollout-every": options.RolloutEvery = int.Parse(Next()); break;
-                case "--rollout-steps": options.RolloutSteps = int.Parse(Next()); break;
-                case "--rollout-policy": options.RolloutPolicy = Next(); break;
                 case "--dump-model": options.DumpModel = Next(); break;
                 case "--dump-decisions": options.DumpDecisions = int.Parse(Next()); break;
                 case "--dump-vocab": options.DumpVocab = Next(); break;
@@ -155,13 +142,6 @@ public sealed class CommandLine
         if (options.ComboBudget < 0 || options.ComboBudget > 0 && (options.LogDir == null || options.RecordDir != null))
             throw new ArgumentException("--combo-budget needs a nonnegative budget and --log-dir without --record-dir");
         if (options.MctsWave < 0) throw new ArgumentException("--mcts-wave is 0 (the default) or the number of leaves per batch");
-        if (options.Rollouts < 0) throw new ArgumentException("--rollouts is 0 (off) or the number of roll-forward games per drawn decision");
-        if (options.RolloutEvery < 1) throw new ArgumentException("--rollout-every draws 1 decision in N, N is 1 or more");
-        if (options.RolloutSteps < 1) throw new ArgumentException("--rollout-steps caps the steps of a roll-forward game, 1 or more");
-        if (options.Rollouts > 0 && options.RolloutPolicy == null)
-            throw new ArgumentException("--rollouts needs --rollout-policy (a line policy such as line-boarlock)");
-        if (options.RolloutPolicy != null && !options.RolloutPolicy.StartsWith("line-"))
-            throw new ArgumentException("the roll-forward labels are played by a line policy (--rollout-policy line-…); greedy, random, neural and mcts never play them");
         return options;
     }
 }

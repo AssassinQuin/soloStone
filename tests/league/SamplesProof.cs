@@ -17,8 +17,8 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 单精度均值（个数 2×动作数 + 1，读侧裁回；门关字节逐位不变）；均值跟着搜索自己的 LastMeanValues 走；
 // 文件头带着原型词表，一局带着两个座位的原型序号；每一行的原型序号（候选行、我的卡组行之外是 -1）读写一样；
 // 每局的结果对得上模拟器的结果；同样的种子重跑写出同样的字节；落到磁盘上再读也一样。
-// 答案来源按配置定（SeatPolicies.SourceOf：线策略自己、--labeler 的老师、没配老师的 mcts 搜索自博弈、其余没有）：
-// 搜索自博弈的普通决定一律 -2 加根访问分布、换牌是留位，没有 -1；配了老师的 mcts 答案是老师的下标；线策略带着对局日志答案不丢。
+// 答案来源按配置定（SeatPolicies.SourceOf：只有 mcts 是搜索自博弈，其余没有答案——线策略判官与 --labeler 已退役）：
+// 搜索自博弈的普通决定一律 -2 加根访问分布、换牌是留位，没有 -1。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 internal static class SamplesProof
 {
@@ -180,8 +180,8 @@ internal static class SamplesProof
             + $" {decisions} decisions, {first.Bytes[0].Length + first.Bytes[1].Length} bytes, vocabulary {CardIndex.Count} cards"
             + $", archetype vocabulary {Archetypes.Table.Count}; with the answer-index invariant on, line, greedy, neural and mcts fixtures"
             + $" record three games each on both seats, every plain answer sits inside its action rows and every keep mask inside the hand rows;"
-            + " the answer source follows the configuration (the line policy judges for itself, a labeler teaches the other seats,"
-            + " mcts without a labeler is search self-play, the rest have no answer): through SeatPolicies an mcts mirror answers -2"
+            + " the answer source follows the configuration (only mcts is search self-play, every other policy has no answer -"
+            + " the line-policy judge and the labeler are retired): through SeatPolicies an mcts mirror answers -2"
             + " on every plain decision (one count per action row; under the gumbel root the improved-policy counts keep mass on every"
             + " action, without it the raw visit counts add up per seat to the searches' root visits) and the keep mask on the mulligan,"
             + " never -1; decision by decision the counts equal the search's own readouts"
@@ -190,8 +190,7 @@ internal static class SamplesProof
             + " gate-off bytes untouched); the format-5 quality block rides with every decision head (all zero off the search"
             + " seats; on them each decision conserves attempts = completed + refused + dead + voided and the per-seat sums equal"
             + " the policies' own counters), a block that does not add up is refused by the writer, LSAMPLE4 files are refused"
-            + " with the resample message; a labelled mcts answers with the teacher's index;"
-            + " a line policy behind the game-log wrapper keeps its answers; greedy answers -1");
+            + " with the resample message; greedy answers -1");
     }
 
     // 两局野猪术内战，贪心对贪心，两个座位都记。标答案的一方：换牌全留（阶段 1），其余指第一个合法动作（阶段 3）。
@@ -298,7 +297,8 @@ internal static class SamplesProof
     }
 
     // 不变值④（设计第 3 节）：--check 下录音策略在每个决定上查答案下标指回策略交回来的任务实例。
-    // 四种策略各三局、两个座位都录：line（自己会判，答案就是 Last）、greedy、neural fixture、mcts fixture（后三种请线策略标答案）。
+    // 四种策略各三局、两个座位都录：line（答案就是 Last）、greedy、neural fixture、mcts fixture（后三种的答案由
+    // 显式的 label 回调请线策略标——录音策略自己的接线面，不是已退役的 SeatPolicies 判官路径）。
     // 样本读回来的每个普通决定答案在动作行内，每个换牌掩码不超过手牌行数、每一位是 0 或 1；动作行数 = min(合法动作数, 512)（换牌是 0）。
     private static void RecordedPolicyKinds()
     {
@@ -521,26 +521,24 @@ internal static class SamplesProof
             + $" its sample decision rows, the {outcomes} outcome cells are inside {{0, 0.5, 1}}");
     }
 
-    // 搜索自博弈的答案（设计第 3、6、8 节）：没配老师的 mcts 座位每个普通决定的答案是 -2 加根访问分布，换牌是留位；
+    // 搜索自博弈的答案（设计第 3、6、8 节）：mcts 座位每个普通决定的答案是 -2 加根访问分布，换牌是留位；
     // 答案来源按配置定（SeatPolicies.SourceOf），不从策略实现了哪个接口推。钉住：
-    // ① 配置表；② 真实接线（SeatPolicies，mcts 对 mcts，--samples-dir）：普通决定全是 -2、计数和动作行同长、
-    // 没有负数——Gumbel 根目标（缺省开）下答案是改进策略的量化计数（每动作 ≥ 1、和 ≥ 合法数），回退路径
-    // （SOLOSTONE_GUMBEL=0）下是原始访问数（逐座位之和 = 搜索座位身上的 SumRootVisits 加唯一合法动作的决定数），
-    // 没有 -1，换牌是全留的留位（fixture 的换牌头全留）；③ 手工接线逐决定对搜索自己的读数（和 = LastRootVisits、
-    // 长度 = 合法动作数；终选的复算合同按 Gumbel 与回退分开钉——SOLOSTONE_PICK_TEMP 开（缺省 0＝argmax）时
-    // 终选是访问分布的采样，复算合同只钉缺省关的路径）；④ 配了 --labeler 答案回到老师的下标，没有 -2；
-    // ⑤ 线策略带 --log-dir 答案不丢（壳不转发接口，按类型推会把它推成「没有答案」）；⑥ 贪心不配老师照旧 -1。
+    // ① 配置表（只有 mcts 是搜索自博弈，线策略判官与 --labeler 已退役，其余没有答案）；② 真实接线（SeatPolicies，
+    // mcts 对 mcts，--samples-dir）：普通决定全是 -2、计数和动作行同长、没有负数——Gumbel 根目标（缺省开）下答案是
+    // 改进策略的量化计数（每动作 ≥ 1、和 ≥ 合法数），回退路径（SOLOSTONE_GUMBEL=0）下是原始访问数（逐座位之和 =
+    // 搜索座位身上的 SumRootVisits 加唯一合法动作的决定数），没有 -1，换牌是全留的留位（fixture 的换牌头全留）；
+    // ③ 手工接线逐决定对搜索自己的读数（和 = LastRootVisits、长度 = 合法动作数；终选的复算合同按 Gumbel 与回退分开钉
+    // ——SOLOSTONE_PICK_TEMP 开（缺省 0＝argmax）时终选是访问分布的采样，复算合同只钉缺省关的路径）；
+    // ④ 贪心照旧 -1。线策略对线策略记样本也已无答案（SourceOf 不给 Self），老师判答案的接线一并退役。
     private static void SearchSelfPlayAnswers()
     {
-        Check(SeatPolicies.SourceOf("line-boarlock", null) == AnswerSource.Self
-                && SeatPolicies.SourceOf("line-boarlock", "line-boarlock") == AnswerSource.Self
-                && SeatPolicies.SourceOf("mcts", null) == AnswerSource.Search
-                && SeatPolicies.SourceOf("mcts", "line-boarlock") == AnswerSource.Teacher
-                && SeatPolicies.SourceOf("neural", "line-boarlock") == AnswerSource.Teacher
-                && SeatPolicies.SourceOf("greedy", null) == AnswerSource.None
-                && SeatPolicies.SourceOf("random", null) == AnswerSource.None,
-            "the answer source follows the configuration: the line policy judges for itself, a labeler teaches every other seat,"
-            + " mcts without a labeler is search self-play, the rest have no answer");
+        Check(SeatPolicies.SourceOf("mcts") == AnswerSource.Search
+                && SeatPolicies.SourceOf("line-boarlock") == AnswerSource.None
+                && SeatPolicies.SourceOf("neural") == AnswerSource.None
+                && SeatPolicies.SourceOf("greedy") == AnswerSource.None
+                && SeatPolicies.SourceOf("random") == AnswerSource.None,
+            "the answer source follows the configuration: mcts is search self-play, every other policy (line, neural,"
+            + " greedy, random) has no answer - the judge wiring is retired");
         var decks = DeckList.AllFromMetaFile(DeckList.FindFile(MetaFile));
         DeckList boarlock = decks.First(deck => deck.Id == CommandLine.Boarlock);
         string root = Path.Combine(Path.GetTempPath(), "league-samples-search-" + Guid.NewGuid().ToString("N"));
@@ -549,8 +547,6 @@ internal static class SamplesProof
             SearchedAnswersThroughSeatPolicies(boarlock, Path.Combine(root, "search"));
             SearchedAnswersThroughSeatPolicies(boarlock, Path.Combine(root, "search-q"), recordQ: true);
             LoggingPreservesSearch(boarlock, Path.Combine(root, "transparent"));
-            TeacherAnswersWithALabeler(boarlock, Path.Combine(root, "labelled"));
-            LineAnswersSurviveTheLog(boarlock, Path.Combine(root, "logged"));
             GreedyHasNoAnswer(boarlock, Path.Combine(root, "greedy"));
         }
         finally
@@ -781,58 +777,7 @@ internal static class SamplesProof
             Check(finiteMeans > 0, $"the gate-on run carried real per-action means in {finiteMeans} decision(s)");
     }
 
-    // ④：mcts 对 mcts 配了 --labeler：答案来源是老师，普通决定是老师的下标、换牌是老师的留位，阶段是老师的，没有 -2。
-    private static void TeacherAnswersWithALabeler(DeckList deck, string dir)
-    {
-        string[] search = { "--policy", "mcts", "--opponent-policy", "mcts", "--model", TinyEvaluator(),
-            "--mcts-simulations", SearchSimulations, "--mcts-wave", SearchWave, "--labeler", "line-boarlock" };
-        (SampleSet[] sets, _) = PlayThroughSeatPolicies(search.Concat(new[] { "--samples-dir", dir, "--check" }).ToArray(), deck, 6, "labelled");
-        int answers = 0;
-        for (int seat = 0; seat < 2; seat++)
-        {
-            Check(sets[seat].Tag.Contains("answers labelled by line-boarlock", StringComparison.Ordinal),
-                $"seat {seat + 1}: the file header names the labeler ({sets[seat].Tag})");
-            foreach (SampleDecision decision in sets[seat].Games.SelectMany(game => game.Decisions))
-            {
-                answers++;
-                Check(decision.Label >= 0 && decision.Visits == null && decision.Phase > 0,
-                    $"seat {seat + 1}, step {decision.Step}: a labelled seat answers with the teacher's index or keep mask"
-                    + $" (label {decision.Label}, phase {decision.Phase}), never visit counts");
-                Check(decision.Mulligan
-                        ? decision.Actions == 0 && (decision.Label >> decision.Hand) == 0
-                        : decision.Label < decision.Actions,
-                    $"seat {seat + 1}, step {decision.Step}: the teacher's answer sits inside the {(decision.Mulligan ? "hand" : "action")} rows");
-            }
-        }
-        Check(answers > 20, $"the labelled mirror wrote {answers} answered decisions");
-    }
-
-    // ⑤：线策略对线策略带 --log-dir： LoggedPolicy 包在线策略外面，答案（下标、留位、阶段）照旧一条不丢。
-    private static void LineAnswersSurviveTheLog(DeckList deck, string dir)
-    {
-        string logDir = Path.Combine(dir, "logs");
-        (SampleSet[] sets, _) = PlayThroughSeatPolicies(new[]
-        {
-            "--policy", "line-boarlock", "--opponent-policy", "line-boarlock", "--samples-dir", Path.Combine(dir, "samples"), "--log-dir", logDir, "--check",
-        }, deck, 7, "logged");
-        string[] logs = Directory.Exists(logDir) ? Directory.GetFiles(logDir) : Array.Empty<string>();
-        Check(logs.Length == 1, $"one game log was written beside the samples ({logs.Length})");
-        for (int seat = 0; seat < 2; seat++)
-        {
-            int answers = 0;
-            foreach (SampleDecision decision in sets[seat].Games.SelectMany(game => game.Decisions))
-            {
-                answers++;
-                Check(decision.Label >= 0 && decision.Phase > 0 && decision.Visits == null,
-                    $"seat {seat + 1}, step {decision.Step}: the line policy's answer survives the log wrapper (label {decision.Label}, phase {decision.Phase})");
-                Check(decision.Mulligan ? (decision.Label >> decision.Hand) == 0 : decision.Label < decision.Actions,
-                    $"seat {seat + 1}, step {decision.Step}: the answer sits inside the {(decision.Mulligan ? "hand" : "action")} rows");
-            }
-            Check(answers > 20, $"seat {seat + 1}: the logged line mirror wrote {answers} answered decisions");
-        }
-    }
-
-    // ⑥：贪心对贪心不配老师：没有答案，-1、没有访问数、阶段 0，换牌也一样。
+    // ④：贪心不配老师：没有答案，-1、没有访问数、阶段 0，换牌也一样。
     private static void GreedyHasNoAnswer(DeckList deck, string dir)
     {
         (SampleSet[] sets, _) = PlayThroughSeatPolicies(new[] { "--policy", "greedy", "--opponent-policy", "greedy", "--samples-dir", dir, "--check" }, deck, 8, "greedy");
@@ -856,7 +801,7 @@ internal static class SamplesProof
         var recorder = new RecordingPolicy(1, probe, new SampleWriter(stream, "proof-search"),
             // 照 SeatPolicies.Label 的搜索分支：换牌的答案是它留下的那一个 ChooseTask，普通决定不在这里答。
             (game, player, legal) => player.Choice?.ChoiceType == ChoiceType.MULLIGAN ? (legal[search.LastChosen], 0) : (null, 0),
-            null, null, null, null,
+            null, null, null,
             visits: (game, player, legal) => search.LastVisitCounts,
             means: (game, player, legal) => search.LastMeanValues);
         GameResult result = Runner.Play(new GameSpec(deck, deck, 9, 1), recorder, new GreedyPolicy(2), check: true);
@@ -1040,7 +985,7 @@ internal static class SamplesProof
         }
         using (var writer = new SampleWriter(withMeans, "visits"))
         {
-            writer.Decision(0, 1, game.Turn, observation, new[] { 3 }, PlainPhase, 0.5f, null, means);
+            writer.Decision(0, 1, game.Turn, observation, new[] { 3 }, PlainPhase, 0.5f, means);
             writer.End(true, 1, game.Turn, 1, new int[SampleWriter.Stats], Archetypes.IndexOf("Boarlock"), Archetypes.IndexOf("XL Seedlock"));
         }
         byte[] plainBytes = plain.ToArray(), meanBytes = withMeans.ToArray();
@@ -1068,7 +1013,7 @@ internal static class SamplesProof
         var withQuality = new MemoryStream();
         using (var writer = new SampleWriter(withQuality, "visits"))
         {
-            writer.Decision(0, 1, game.Turn, observation, new[] { 3 }, PlainPhase, 0.5f, null, null, quality);
+            writer.Decision(0, 1, game.Turn, observation, new[] { 3 }, PlainPhase, 0.5f, null, quality);
             writer.End(true, 1, game.Turn, 1, new int[SampleWriter.Stats], Archetypes.IndexOf("Boarlock"), Archetypes.IndexOf("XL Seedlock"));
         }
         using (var read = new MemoryStream(withQuality.ToArray())) set = SampleSet.Read(read);
@@ -1082,7 +1027,7 @@ internal static class SamplesProof
             $"the quality block rides inside the fixed head: the file size does not move ({withQuality.Length} against {plainBytes.Length})");
         using (var writer = new SampleWriter(new MemoryStream(), "visits"))
             Check(Throws<InvalidOperationException>(() => writer.Decision(0, 1, game.Turn, observation, new[] { 3 }, PlainPhase, 0.5f,
-                    null, null, quality with { Completed = 13 })),
+                    null, quality with { Completed = 13 })),
                 "a quality block that does not add up is refused by the writer");
     }
 
