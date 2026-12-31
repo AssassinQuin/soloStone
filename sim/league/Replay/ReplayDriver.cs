@@ -123,7 +123,17 @@ internal static class ReplayDriver
             string error;
             try
             {
-                error = ExecuteStep(game, record, s, report, onDecision);
+                var recovered = ReplayHealing.TrySingletonHeal(game, record, s, report);
+                if (recovered != null)
+                {
+                    game = recovered;
+                    error = null;
+                }
+                else
+                {
+                    ReplayHealing.MatchTitanSummon(game, record, s, report);
+                    error = ExecuteStep(game, record, s, report, onDecision);
+                }
             }
             catch (Exception caught) when (continueOnMismatch)
             {
