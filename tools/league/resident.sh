@@ -97,7 +97,7 @@ case ${1:-} in
     # exec：宿主机侧 --call 包 docker exec（stdout 原样、退出码保留）；detach：容器侧 --call 包后台命令
     # （命令经环境变量传进容器，容器侧 logsetup 写挂载盘上的同一日志根）。
     PY=$(pick_python)
-    COMPOSED="if [ -f /src/tools/league/build_gate.sh ] && [ \"\${SOLOSTONE_NO_GATE:-0}\" != 1 ]; then cd /src && bash tools/league/build_gate.sh; fi && { $*; }"
+    COMPOSED="cd /src || exit 1"$'\n'$GATED_COMMAND$'\n'"$*"
     if [[ $mode == exec ]]; then
       exec "$PY" -I -B "$ROOT/tools/league/logsetup.py" --call container exec -- docker exec "$NAME" bash -c "$COMPOSED"
     fi

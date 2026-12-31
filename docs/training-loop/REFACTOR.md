@@ -126,7 +126,7 @@ bash tools/league/resident.sh status
 # 确认当前没有其他任务占用后，在 GPU 机启动
 SOLOSTONE_GPU=1 SOLOSTONE_ORT_DEVICE=cuda bash tools/league/resident.sh start
 bash tools/league/resident.sh exec 'dotnet --version && nvidia-smi && /cache/venv-train-linux/bin/python -I -B -c "import torch; print(torch.__version__,torch.cuda.is_available()); assert torch.cuda.is_available()"'
-bash tools/league/resident.sh exec 'dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release && dotnet run -c Release --project tests/league/LeagueProof.csproj -- --league-search-only --league-search-invariants-only --league-search-planning-only --league-evaluator-only --league-samples-only --league-observation-only --league-neural-policy-only --league-selfplay-only --league-mcts-canary-only --search-pick-temp-only --search-root-noise-only'
+bash tools/league/resident.sh exec 'dotnet run -c Release --no-build --project tests/league/LeagueProof.csproj -- --league-search-only --league-search-invariants-only --league-search-planning-only --league-evaluator-only --league-samples-only --league-observation-only --league-neural-policy-only --league-selfplay-only --league-mcts-canary-only --search-pick-temp-only --search-root-noise-only'
 bash tools/league/resident.sh exec '/cache/venv-train-linux/bin/python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"'
 ```
 
@@ -197,7 +197,7 @@ arena_check 8 9735001
 arena_check 8 9734001
 ```
 
-收尾运行全量 `dotnet run -c Release --project tests/league/LeagueProof.csproj`、工具测试、严格 JSON 解析、公开信息不泄漏测试和第二轮回采。仅停止本任务启动的 resident。保留 private 下记录，不提交模型、日志或私人路径。
+收尾运行全量 `bash tools/league/proof-run.sh --all`、工具测试、严格 JSON 解析、公开信息不泄漏测试和第二轮回采。仅停止本任务启动的 resident。保留 private 下记录，不提交模型、日志或私人路径。
 
 ## 9. 交付要求
 

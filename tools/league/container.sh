@@ -4,22 +4,20 @@
 #
 #   bash tools/league/container.sh '<命令>'        挂载盘：整个仓库读写挂到 /src，命令写的文件落回这棵树
 #     bash tools/league/container.sh 'python tools/gen_league_facts.py'
-#   bash tools/league/container.sh --fast '<命令>'  Linux 卷：先把工作树同步进 /cache/tree-<id>/，在那里跑。编译、proof、模拟器、量具用这种
-#     bash tools/league/container.sh --fast 'dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release'
-#     bash tools/league/container.sh --fast 'dotnet run -c Release --project tests/league/LeagueProof.csproj -- --card-AV_205-only'
-#   bash tools/league/container.sh --head [--with <文件>]... '<命令>'   Linux 卷，内容换成已提交的 HEAD，再叠加上面点名的文件
-#     bash tools/league/container.sh --head 'dotnet run -c Release --project tests/league/LeagueProof.csproj'
+#   bash tools/league/container.sh --fast '<命令>'  一次性容器内解包工作树，构建缓存放卷上。编译、proof、模拟器、量具用这种
+#     bash tools/league/container.sh --fast 'true'
+#     bash tools/league/container.sh --fast 'dotnet run -c Release --no-build --project tests/league/LeagueProof.csproj -- --card-AV_205-only'
+#   bash tools/league/container.sh --head [--with <文件>]... '<命令>'   一次性容器，内容换成已提交的 HEAD，再叠加上面点名的文件
+#     bash tools/league/container.sh --head 'dotnet run -c Release --no-build --project tests/league/LeagueProof.csproj'
 #   bash tools/league/container.sh --lane [--fast|--head] '<命令>'   资源车道：不占主锁，与常驻并行跑（一般由 tools/league/rc.sh
 #     调度；自己手调可以，两条车道调用不能并行——车道锁会拦）。构建缓存与树同步目录用车道自己的 /cache/build-*-lane-<id>。
 #
 # 长跑（采样、训练轮次）用常驻容器：tools/league/resident.sh 起一个不退出的容器、占着同一把锁（持有人记成 container:<名字>），
 # 下面的等锁认这种持有人——看容器在不在，不看进程。
 #
-# 为什么有 --fast：挂载盘上文件访问慢，空编译 15 秒、改一个卡牌文件重编 24 秒；卷上是 4 秒和 14 秒，同步一次 3 秒，
-# 所以「改卡、重编、只跑这张卡的 proof」一轮 20 秒（连同同步和启动），一次调用就够（2026-12-13 量的）。整套 proof 从第 5 步起要几十分钟，
-# 当后台命令跑（CONTAINER_TIMEOUT 调大，输出进文件）。
+# --fast 只读取工作区。构建结果留在独立缓存，快照中的修改随容器退出消失。
 # --fast 带过去的是 git 列得出的文件：已跟踪的，加上未跟踪又没被忽略的，带着没提交的改动；被忽略的目录（private/、
-# references/、data/carddb）和命令在卷上写出来的文件都不在这棵树上。要读它们，或者要把生成的文件留在树上，用挂载盘那种。
+# references/、data/carddb）和之前容器生成的文件都不在这棵树上。要读它们，或者要把生成的文件留在树上，用挂载盘那种。
 # --head 给「别的会话的半成品让共享树编不过」的时候用：量的是 HEAD，不是工作树。
 #
 # 镜像建一次：docker build -t solostone-dev .（仓库根目录；环境变量 IMAGE 换镜像）。
@@ -74,7 +72,9 @@ WITH=()
 while [[ $# -gt 0 ]]; do
   case $1 in
     --lane) LANE=1 ;;
-    --fast|--head) MODE=${1#--} ;;
+    --fast|--head)
+      [[ $MODE == tree ]] || { echo "container: choose one snapshot mode" >&2; exit 2; }
+      MODE=${1#--} ;;
     --with)
       if [[ $# -lt 2 || -z $2 ]]; then usage >&2; echo "container: --with needs a file" >&2; exit 2; fi
       WITH+=("$2"); shift ;;
@@ -131,45 +131,12 @@ if [[ $LANE != 1 && -d "$OTHER" ]]; then
   fi
 fi
 
-# 容器里同步用的那一段：tar 从标准输入进来（树，加几份清单），解到卷上的目录里，然后接着执行用户的命令。
-# 清单都写成 solostone-<名字>，免得和仓库里的文件重名。
-SYNC=$(cat <<'EOF'
-set -euo pipefail
-mkdir -p "$SOLOSTONE_DIR/.sync"
+# 只复用编译缓存。每次解包到一次性容器的空目录，旧卷中的源码和伴生文件不会混入。
+export COPYFILE_DISABLE=1
+SYNC='set -eo pipefail
+mkdir "$SOLOSTONE_DIR"
 cd "$SOLOSTONE_DIR"
-tar -xf -
-mv solostone-list .sync/list.new
-# 编译只比时间戳，而文件的 mtime 来自宿主机（--head 时是提交时间），和容器的钟不保证一致：这次变过的文件的 mtime
-# 一律改成容器的现在，免得刚改的文件看起来不比上一次的产物新，被漏编。
-if [[ -f solostone-hostnow ]]; then
-  # --fast：上次同步之后在宿主机上改过的，就是比上次的时刻新的那些。只在树的清单里找：整个目录里找会把上一次编译写出的
-  # bin/ 和 obj/ 也算进来（它们也比上次的时刻新），一次 touch 给所有文件同一个时间戳，产物就不比刚改的源文件旧，编译于是
-  # 被跳过，改过的 proof 没进 dll（2026-12-13，七秒跑完，runner 报 no league proof is named card-BT_025）。
-  mv solostone-hostnow .sync/hostnow.new
-  if [[ -f .sync/hostnow ]]; then
-    # 起点要写在 find 的表达式前面，xargs 只会往后接参数，所以经 sh -c "$@" 传；清单里有、卷上没有的文件（刚删的）跳过，不算错。
-    # 改动过的文件 touch 到未来 1 秒：obj/ 里上一次构建（包括失败的那次）留下的同秒时间戳再也压不住源文件，MSBuild 必须重编。
-    xargs -0 -r -a .sync/list.new sh -c 'find "$@" -type f -newer .sync/hostnow -print0 2>/dev/null || true' sh | xargs -0 -r touch -d "@$(($(date +%s) + 1))"
-  fi
-elif [[ -f .sync/head && "$(cat .sync/head)" == "$SOLOSTONE_HEAD" ]]; then
-  # --head，HEAD 没变：只有 --with 叠上来的文件是新的。
-  xargs -0 -r touch < solostone-touch
-else
-  xargs -0 -r touch < .sync/list.new
-fi
-# 上次有、这次没有的文件从卷上去掉，免得还在被编译（工作树里删了，或者 HEAD 里删了）。
-# 两份清单先去重：--head --with 一个 HEAD 里也有的文件（改过还没提交的），清单里它出现两次，comm 会把多出来的那一份
-# 当成「没了」而从卷上删掉，下一次构建就报这个文件不存在（2026-12-14 两次：LeagueCards.cs、MaskedReveler.cs）。
-if [[ -f .sync/list ]]; then
-  LC_ALL=C comm -z -23 <(LC_ALL=C sort -z -u .sync/list) <(LC_ALL=C sort -z -u .sync/list.new) | xargs -0 -r rm -f --
-fi
-mv .sync/list.new .sync/list
-[[ ! -e .sync/hostnow.new ]] || mv .sync/hostnow.new .sync/hostnow
-rm -f solostone-touch
-[[ -z "${SOLOSTONE_HEAD:-}" ]] || printf '%s' "$SOLOSTONE_HEAD" > .sync/head
-set +euo pipefail
-EOF
-)
+tar -xf -'
 
 # 每次调用的输出照负责人 2026-12-18/20 的规矩落进统一日志根（private/logs/container/，<UTC戳>-call.log，
 # 首行标准头）；tee 在宿主机这边跑，PIPESTATUS 保留 docker run 的退出码（含 timeout 的 124）。fast/head
@@ -192,60 +159,46 @@ run_logged() {
   return "$rc"
 }
 
+echo "container: mode=$MODE lane=$LANE" >&2
 case $MODE in
   tree)
-    # 源内容哈希闸（build_gate.sh，负责人 2026-12-20）：跑之前先把「源与上次构建不一致」的项目强制重编，
-    # 杜绝跑旧 dll。SOLOSTONE_NO_GATE=1 跳过；脚本没同步到（--head 且还没提交）时放行不拦。
-    COMPOSED="if [ -f tools/league/build_gate.sh ]; then bash tools/league/build_gate.sh; fi && { $*; }"
+    COMPOSED=$GATED_COMMAND$'\n'"$*"
     # 主路树模式与常驻 exec 共用 /cache/build-src；车道另起 /cache/build-lane-<id>，并行构建不互踩。
     BUILD_CACHE=/cache/build-src
     if [[ $LANE == 1 ]]; then BUILD_CACHE=/cache/build-lane-$ID; fi
     run_logged "$CALLNAME" "$TIMEOUT_CMD" "$CAP" docker run --rm --label "$CALL_LABEL" -v "$ROOT_WIN:/src" -v "$CACHE:/cache" -w /src \
       ${GPU_FLAGS} \
       ${ORT_FLAGS} \
-      ${SOLOSTONE_NO_GATE:+-e SOLOSTONE_NO_GATE="$SOLOSTONE_NO_GATE"} \
       -e NUGET_PACKAGES=/cache/.nuget/packages -e SOLOSTONE_BUILD_CACHE=$BUILD_CACHE -e SOLOSTONE_REPO=/src "$IMAGE" \
       bash -c "$COMPOSED"
     ;;
   fast)
-    # 车道与主路各用一棵树（lane 后缀），并行同步不互踩。
-    DIR=/cache/tree-$ID
-    if [[ $LANE == 1 ]]; then DIR=/cache/tree-lane-$ID; fi
-    # 清单过滤掉已删未提交的路径（git ls-files 看索引、tar 看磁盘），未提交的文件删除不再炸同步。
-    while IFS= read -r -d '' f; do [ -f "$f" ] && printf '%s\0' "$f"; done < \
-      <(git ls-files -co --exclude-standard -z) > "$TMP/solostone-list"
-    # --no-xattrs：bsdtar 不再为带扩展属性的文件写 ._ AppleDouble 伴生条目（2026-12-20 曾以 ._X.cs 污染卷上树，
-    # CS2015 炸编译；这条不依赖 COPYFILE_DISABLE 前缀——numbers.py 自起的内层调用继承不到它）。
+    git ls-files -co --exclude-standard -z > "$TMP/paths"
+    while IFS= read -r -d '' f; do
+      if [[ -f $f ]]; then printf '%s\0' "$f"; fi
+    done < "$TMP/paths" > "$TMP/solostone-list"
     tar --null --no-recursion --no-xattrs -T "$TMP/solostone-list" -cf "$TMP/tree.tar"
-    # 树都读完之后才建这个空文件：它的 mtime 是这一次同步的宿主机时刻，下一次同步拿它比「哪些文件改过了」。
-    : > "$TMP/solostone-hostnow"
-    tar -rf "$TMP/tree.tar" -C "$TMP" solostone-list solostone-hostnow
     ;;
   head)
-    DIR=/cache/head-$ID
-    if [[ $LANE == 1 ]]; then DIR=/cache/head-lane-$ID; fi
-    git ls-tree -r --name-only -z HEAD > "$TMP/solostone-list"
-    git archive --format=tar HEAD > "$TMP/tree.tar"
-    : > "$TMP/solostone-touch"
+    HEAD_ID=$(git rev-parse HEAD)
+    git archive --format=tar "$HEAD_ID" > "$TMP/tree.tar"
     if [[ ${#WITH[@]} -gt 0 ]]; then
       printf '%s\0' "${WITH[@]}" > "$TMP/solostone-touch"
-      cat "$TMP/solostone-touch" >> "$TMP/solostone-list"
       tar --null --no-recursion --no-xattrs -T "$TMP/solostone-touch" -rf "$TMP/tree.tar"
     fi
-    tar -rf "$TMP/tree.tar" -C "$TMP" solostone-list solostone-touch
     ;;
 esac
 if [[ $MODE != tree ]]; then
   # 组合成一段脚本再交给 bash -c（先落变量：出错时可转储看真实内容）。
-  COMPOSED=$SYNC$'\n'"cd $DIR"$'\n'"if [ -f tools/league/build_gate.sh ]; then bash tools/league/build_gate.sh; fi && { $*; }"
+  COMPOSED=$SYNC$'\n'$GATED_COMMAND$'\n'"$*"
   # 车道的构建缓存也另起目录，与主路 --fast 的 build-tree-<id> 并行不互踩。
   BUILD_CACHE=/cache/build-tree-$ID
   if [[ $LANE == 1 ]]; then BUILD_CACHE=/cache/build-tree-lane-$ID; fi
+  if [[ $MODE == head ]]; then BUILD_CACHE=$BUILD_CACHE-head; fi
   run_logged "$CALLNAME" "$TIMEOUT_CMD" "$CAP" docker run --rm --label "$CALL_LABEL" -i -v "$CACHE:/cache" \
     ${GPU_FLAGS} \
     ${ORT_FLAGS} \
-    ${SOLOSTONE_NO_GATE:+-e SOLOSTONE_NO_GATE="$SOLOSTONE_NO_GATE"} \
-    -e NUGET_PACKAGES=/cache/.nuget/packages -e SOLOSTONE_DIR="$DIR" -e SOLOSTONE_HEAD="$(git rev-parse HEAD)" \
+    -e NUGET_PACKAGES=/cache/.nuget/packages -e SOLOSTONE_DIR=/tmp/solostone-source -e SOLOSTONE_HEAD="${HEAD_ID:-$(git rev-parse HEAD)}" \
     -e SOLOSTONE_BUILD_CACHE=$BUILD_CACHE \
     "$IMAGE" bash -c "$COMPOSED" < "$TMP/tree.tar"
 fi

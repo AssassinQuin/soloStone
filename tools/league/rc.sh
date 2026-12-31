@@ -5,11 +5,11 @@
 # 显式 resident.sh stop 才停。常驻在跑且主机余量充裕（host_room：CPU 与内存两条都过，阈值在
 # logging.conf）时改走资源车道：container.sh --lane 起一次性容器在常驻旁边并行跑，不等主锁。
 # 车道自己的锁（container_common.sh 的 LANE_LOCK）保证一次只放一条；构建缓存与树同步目录用车道自己的
-# （/cache/build-*-lane-<id>、/cache/tree-lane-<id>），不与常驻的 /cache/build-src 和主路 --fast 的
-# build-tree-<id> 互踩；车道忙（等 SOLOSTONE_LANE_WAIT 秒拿不到车道锁）或余量不够就退回常驻 exec。
-# 用法与 container.sh 同一个写法；--fast/--head/--with 只在走车道那次生效（常驻 exec 跑在挂载盘上）：
-#   bash tools/league/rc.sh 'dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release'
-#   bash tools/league/rc.sh --fast 'dotnet run -c Release --project tests/league/LeagueProof.csproj -- --card-AV_205-only'
+# （/cache/build-*-lane-<id>），不与常驻的 /cache/build-src 和主路 --fast 的
+# build-tree-<id> 互踩；车道忙（等 SOLOSTONE_LANE_WAIT 秒拿不到车道锁）或余量不够时，仅挂载模式可退回常驻 exec。
+# 用法与 container.sh 同一个写法；--fast/--head/--with 必须使用指定快照，资源不足时返回失败：
+#   bash tools/league/rc.sh 'true'
+#   bash tools/league/rc.sh --fast 'dotnet run -c Release --no-build --project tests/league/LeagueProof.csproj -- --card-AV_205-only'
 # 长跑（采样、训练轮次）别指望这里的一次性车道——它带着 container.sh 的时长上限（CONTAINER_TIMEOUT，
 # 默认 25 分钟）；长跑直接 resident.sh exec/detach。SOLOSTONE_NO_LANE=1 关掉车道判定，照旧常驻优先。
 # container.sh 与 resident.sh 的直接用法不变；组合层（replay-round.sh、numbers.py、bench.sh）不改也照常。
@@ -70,10 +70,15 @@ if resident_running; then
     exit "$rc"
   fi
   if [[ ${#PASSTHRU[@]} -gt 0 ]]; then
-    echo "rc: --fast/--head/--with apply to the lane call only; the resident exec runs on the mount" >&2
+    echo "rc: snapshot lane unavailable, refusing to substitute the mounted tree" >&2
+    exit 1
   fi
   echo "rc: resident $RESIDENT_NAME is running; exec into it" >&2
   exec bash "$(dirname "$0")/resident.sh" exec "$CMDS"
+fi
+
+if [[ ${#PASSTHRU[@]} -gt 0 ]]; then
+  exec bash "$(dirname "$0")/container.sh" "${PASSTHRU[@]}" "$CMDS"
 fi
 
 echo "rc: no resident is running; starting one (it stays; stop it with: bash tools/league/resident.sh stop)" >&2

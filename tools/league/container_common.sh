@@ -2,6 +2,9 @@
 # container.sh 与 resident.sh 的共享样板：镜像/锁/仓库变量、Windows 路径改写、GPU 注入、等锁放锁。
 # 只被这两个入口 source，不直接执行；锁协议（pid 持有人、container:<名字>、空目录 30 秒作废、25 分钟放弃）一字不差。
 
+# 各入口先验证构建，再执行任务。检查脚本缺失、编译失败或管道前段失败都须返回非零。
+GATED_COMMAND='set -eo pipefail
+bash tools/league/build_gate.sh'
 IMAGE=${IMAGE:-solostone-dev}
 CACHE=${CACHE:-solostone-work}
 ROOT=$(git rev-parse --show-toplevel)
@@ -15,7 +18,7 @@ LOCK="$GIT_DIR/solostone-container.lock"
 
 # 资源车道（tools/league/rc.sh，负责人 2026-12-21）：常驻占着主锁时长跑，短命令的一次性调用在主机
 # 余量充裕时从这把锁并行进去（container.sh --lane），不等主锁；车道一次只放一条。构建缓存与树同步
-# 目录都用车道自己的（/cache/build-*-lane-<id>、/cache/tree-lane-<id>），不与常驻的 /cache/build-src
+# 目录都用车道自己的（/cache/build-*-lane-<id>），不与常驻的 /cache/build-src
 # 和主路 --fast 的 build-tree-<id> 互踩。
 LANE_LOCK="$GIT_DIR/solostone-container-lane.lock"
 

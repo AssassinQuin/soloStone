@@ -23,8 +23,8 @@ META = "data/league/wild-meta-2026-12.json"
 # 进容器的步 (proof、量具) 的整份输出落在这里, 一次运行一个目录; private/ 不提交。
 # 2026-12-20 起统一日志根是 private/logs/（负责人：日志统一放、统一格式），量具的输出在 gauge/ 域下。
 RUN_LOGS = ROOT / "private" / "logs" / "gauge" / ("numbers-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
-PROOF_COMMAND = "dotnet run -c Release --project tests/league/LeagueProof.csproj 2>&1"
-GAUGE_COMMAND = ("dotnet run -c Release --project tools/league/coverage/cardcov.csproj -- "
+PROOF_COMMAND = "dotnet run -c Release --no-build --project tests/league/LeagueProof.csproj 2>&1"
+GAUGE_COMMAND = ("dotnet run -c Release --no-build --project tools/league/coverage/cardcov.csproj -- "
                  + META + " /tmp/numbers-cards.tsv /tmp/numbers-decks.tsv 2>&1")
 
 # 各处的源码行数(瘦身量具, 2026-12-19 起): .cs 和 .py, 不算 obj/ 和 bin/ 里的。

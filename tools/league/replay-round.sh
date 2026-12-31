@@ -29,7 +29,7 @@ cleanup() {
 trap cleanup EXIT
 
 # 2) 后台重演（resident detach 自动先过 build gate；日志按统一根落盘，每行带 UTC 日期）。
-bash tools/league/resident.sh detach 'cd /src && dotnet run -c Release --project sim/league/LeagueSim.csproj -- --replay-dir private/replay-store/records --replay-continue --replay-report private/replay-store/checks/replay-'"$NAME"'.json; echo "exit=$?" > private/replay-store/checks/run-'"$NAME"'.exit' >/dev/null
+bash tools/league/resident.sh detach 'rc=0; dotnet run -c Release --no-build --project sim/league/LeagueSim.csproj -- --replay-dir private/replay-store/records --replay-continue --replay-report private/replay-store/checks/replay-'"$NAME"'.json || rc=$?; echo "exit=$rc" > private/replay-store/checks/run-'"$NAME"'.exit; exit "$rc"' >/dev/null || exit 1
 say "replay-round: $NAME running (log: private/logs/container/detach-*.log)"
 
 # 3) 轮询完成标记；容器没了也退（wait_job.sh 的探针契约：0 完成 / 1 未完 / ≥2 探针坏）。
@@ -45,6 +45,8 @@ if [[ $wrc -ne 0 ]]; then
   exit 1
 fi
 say "replay-round: finished ($(cat "private/replay-store/checks/run-$NAME.exit" 2>/dev/null || echo missing))"
+
+[[ $(cat "private/replay-store/checks/run-$NAME.exit") == exit=0 ]] || exit 1
 
 # 4) 与上一轮对比（roundcmp 自动挑 checks/ 里最近其它一轮）。
 python -I -B tools/league/roundcmp.py "private/replay-store/checks/replay-$NAME.json"

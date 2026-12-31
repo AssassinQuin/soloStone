@@ -22,12 +22,12 @@ you finish; 2.3 is history and is read only where a question points into it.
 ## Build and test
 
 - .NET SDK **10.0.402** exactly (`global.json` pins it). Python 3.11 with `pip install -r tools/league/requirements.txt`.
-- Engine: `dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release` (warnings are errors).
-- League proofs: `dotnet run -c Release --project tests/league/LeagueProof.csproj` runs all of them in a few seconds and
-    reports every failure; add `-- --<name>-only` for one (several names are allowed). A proof that crashes prints its stack.
+- Verify the Release build with `bash tools/league/container.sh --fast true`. The gate checks project inputs, DLLs and dependency copies.
+- Run `bash tools/league/proof-run.sh --all` for the working snapshot or `bash tools/league/proof-run.sh league-samples` for a group.
+  A valid run requires exit zero and a nonempty proof summary. Re-enter the wrapper after changing sources.
 - League tools: `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`.
-- The numbers a commit records (proofs, definitions, tool tests, the gauge's three): `python -I -B tools/league/numbers.py --gauge` prints them; none is copied by hand, and the output of its two container steps (proofs, gauge) lands in `private/logs/gauge/numbers-<stamp>/` (the unified log root, 2026-12-20). The sync tar runs with `--no-xattrs`, so bsdtar can no longer write `._*` AppleDouble companions into the volume tree (the 2026-12-20 CS2015 incident needed a `COPYFILE_DISABLE=1` export before — numbers.py's own inner container.sh calls never saw a prefix on your call; the export is harmless but no longer required). A stale `._*` already in a volume is deleted inside the container (`find /cache/tree-* -name "._*" -delete`) and the run repeated.
-- Simulator: `dotnet run -c Release --project sim/league/LeagueSim.csproj` plays 20 Boarlock mirror games; the options are
+- The numbers a commit records (proofs, definitions, tool tests, the gauge's three): `python -I -B tools/league/numbers.py --gauge` prints them; none is copied by hand, and the output of its two container steps (proofs, gauge) lands in `private/logs/gauge/numbers-<stamp>/` (the unified log root, 2026-12-20).
+- Simulator: `bash tools/league/container.sh 'dotnet run -c Release --no-build --project sim/league/LeagueSim.csproj'` plays 20 Boarlock mirror games; the options are
     listed at the top of `sim/league/Program.cs`, the interface (policies, search diagnostics, `--mcts-wave`, `--deck @`,
     `--profile-search`, roll-forward labels and their intervals) in the tracker's section 6.
     On the GPU: `SOLOSTONE_GPU=1 SOLOSTONE_ORT_DEVICE=cuda bash tools/league/container.sh …` and the run prints
@@ -53,23 +53,17 @@ you finish; 2.3 is history and is read only where a question points into it.
     cleanly: no container is left behind (a timed-out `container.sh` call removes its labelled container, `replay-round.sh`
     stops the resident it started). Rule (owner, 2026-12-18): everything run inside docker leaves a log file — never let a
     container command's output go nowhere. Stop the resident when done — it blocks every other container call.
-- Unified entry `bash tools/league/rc.sh '<command>'` (owner, 2026-12-21): if the resident is running, `exec` into it; if not, start one (the
-    resident is kept, only `resident.sh stop` stops it); when the resident is running and the host has headroom (CPU and memory thresholds in
-    `tools/league/logging.conf`), it instead goes through the resource lane `container.sh --lane` to run a one-shot call beside the resident in
-    parallel, without waiting on the lock (lane build cache `/cache/build-*-lane-<id>`, tree sync `/cache/tree-lane-<id>`; if the lane is busy or
-    headroom is lacking, fall back to the resident `exec`).
-- `--fast/--head/--with` of `rc.sh` only take effect on the lane call (the resident `exec` runs on the mount); a lane call is a one-shot call and
-    carries the 25-minute duration cap — long runs go straight to `resident.sh exec/detach`; the direct usages of `container.sh`/`resident.sh`
-    are unchanged (the lane call's log is `private/logs/container/<UTC戳>-lane.log`, the container label `solostone-lane=1`).
+- `bash tools/league/rc.sh '<command>'` uses or starts the resident and can use a separate resource lane.
+  Explicit `--fast` or `--head [--with file]` always uses a one-shot container. When the resident holds the main lock
+  and no lane is available, the command fails. Use `--tree` on proof-run.sh to request the mount explicitly.
+  Long jobs use `resident.sh exec/detach`. Keep the source tree stable through a run.
 - Trainer entry is `tools/train_league.py`. Use `freeze` before `fit`, then `evaluate`, `export` as needed and `parity`.
   These commands use the existing training environment. `arena` runs the simulator and `review` reads saved results.
   Write samples and weights below a fresh `private/` run directory in mounted mode.
 
-- No SDK on the host: build and run in the container. The root `Dockerfile` builds `solostone-dev`; the run lines are in
-  the tracker's 常用命令 table. `bash tools/league/container.sh '<command>'` runs a command in `solostone-dev` with the
-  whole repository mounted read-write, so builds, proofs and generated files land on this tree; `--fast` syncs the tree into the container's Linux volume first (3 s) and runs there, which builds, proofs, the simulator and the gauge use (a rebuild with one card's proof is one call of about 20 s); `--head` runs the committed HEAD instead, `--with <file>` adding files of the tree; it takes a lock, one at a
-  time. The sync tar carries `--no-xattrs`, so the host tar can no longer drop `._*` AppleDouble entries into the tree
-  (a stale one once shadowed a real file with truncated content — no `COPYFILE_DISABLE=1` prefix needed since 2026-12-21).
+- Run builds inside the container. The mount exposes `private/` and writes to the host.
+  `--fast` extracts tracked and nonignored untracked files in an empty container directory. `--head` uses the committed snapshot.
+  Run the SDK canary with `bash tools/league/container.sh --fast 'python3 -I -B -m unittest discover -s tests/league-tools -p test_build_inputs.py'`.
 - 归一的构建输出（负责人 2026-12-21「编译问题太多，模式太多，简化、归一」的落地）：容器里的构建把 bin/obj 统一落到
   共享卷的 `SOLOSTONE_BUILD_CACHE=/cache/build-*`（根 `Directory.Build.props` 的 ArtifactsPath），宿主挂载的仓库树只留
   源码；树模式用 `/cache/build-src`，`--fast` 每个工作树一份 `/cache/build-tree-<id>`，互不污染。`build_gate.sh`（每次

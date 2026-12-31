@@ -13,7 +13,7 @@ STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 CARDS="private/logs/gauge/cards-$STAMP.tsv"
 DECKS="private/logs/gauge/decks-$STAMP.tsv"
 cd "$ROOT"
-COPYFILE_DISABLE=1 bash tools/league/container.sh "cd /src && dotnet run -c Release --project tools/league/coverage/cardcov.csproj -- data/league/wild-meta-2026-12.json $CARDS $DECKS 2>/dev/null | grep -E '^(SUMMARY|DECKS|GAMES)' || true"
+COPYFILE_DISABLE=1 bash tools/league/container.sh "cd /src && dotnet run -c Release --no-build --project tools/league/coverage/cardcov.csproj -- data/league/wild-meta-2026-12.json $CARDS $DECKS | grep -E '^(SUMMARY|DECKS|GAMES)'"
 rc=${PIPESTATUS[0]}
 case ${1:-} in
   --no-behaviour) awk -F'\t' 'NR>1 && $1!="impl"' "$CARDS" | cut -f1,2,4,5 ;;

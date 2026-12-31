@@ -3,43 +3,20 @@
 # 容器挂载和同步可能保留旧时间戳，按源码、资源与项目引用的内容判断是否重编。
 # 只在构建成功后写戳，防止失败重试直接使用上次的 DLL。
 
-set -u
-if [[ ${SOLOSTONE_NO_GATE:-0} == 1 ]]; then exit 0; fi
+set -uo pipefail
+: "${SOLOSTONE_BUILD_CACHE:?build-gate: use container.sh or resident.sh}"
 
 # 配置（tools/league/logging.conf 是唯一配置处；环境变量已设的优先于 conf）。
 while IFS='=' read -r key value; do
   [[ $key =~ ^[A-Z_]+$ && -z ${!key:-} ]] && export "$key=$value"
 done < <(grep -E '^[A-Za-z_]+=' "$(dirname "${BASH_SOURCE[0]}")/logging.conf" 2>/dev/null)
 
-# 只认真项目根（白名单 SOLOSTONE_GATE_ROOTS；.superpowers、private 等本地草稿区里的旧工程拷贝不进闸），
-# SOLOSTONE_GATE_FIRST 指的库排最前（被依赖的先建）。
-roots=${SOLOSTONE_GATE_ROOTS:-engine sim tests tools}
-first=${SOLOSTONE_GATE_FIRST:-engine/SabberStoneCore/SabberStoneCore.csproj}
-projects=$( { [[ -n $first ]] && find "$first" -name '*.csproj' -not -path '*/bin/*' -not -path '*/obj/*' 2>/dev/null; \
-              for r in $roots; do find "$r" -name '*.csproj' -not -path '*/bin/*' -not -path '*/obj/*' 2>/dev/null; done; } \
-            | LC_ALL=C sort -u )
-
-inputs=$(python3 -I -B "$(dirname "${BASH_SOURCE[0]}")/build_inputs.py" <<< "$projects") || exit 1
-while IFS=$'\t' read -r hash proj; do
-  [[ -n "$proj" ]] || continue
-  # 归一的构建输出（2026-12-21）：SOLOSTONE_BUILD_CACHE 指了缓存目录时 obj 不在项目目录里，源哈希戳
-  # 统一放缓存下按项目相对路径命名，树里不再出现 obj/。
-  if [[ -n ${SOLOSTONE_BUILD_CACHE:-} ]]; then
-    objdir="$SOLOSTONE_BUILD_CACHE/sourcehash/${proj#./}"
-    stamp="$objdir.csproj.sourcehash"
-  else
-    objdir="$(dirname "$proj")/obj"
-    stamp="$objdir/$(basename "$proj" .csproj).sourcehash"
-  fi
-  output="${SOLOSTONE_BUILD_CACHE:-}/artifacts/bin/$(basename "$proj" .csproj)/release/$(basename "$proj" .csproj).dll"
-  if [[ ( -z ${SOLOSTONE_BUILD_CACHE:-} || -f "$output" ) && -f "$stamp" && "$(cat "$stamp" 2>/dev/null)" == "$hash" ]]; then continue; fi
-  echo "build-gate: ${proj#./} 的源内容与上次构建的哈希戳不一致，--no-incremental 重编（内容变了就一定要重编，mtime 靠不住）"
-  dotnet build "$proj" -c Release --no-dependencies --no-incremental --nologo -v minimal || exit 1
-  mkdir -p "$objdir"
-  printf '%s' "$hash" > "$stamp"
-done <<EOF
-$inputs
-EOF
+# 只扫描正式源码树。缺少必需工程时不能沿用其旧输出。
+for project in ${SOLOSTONE_GATE_REQUIRED:?missing gate configuration}; do
+  [[ -f $project ]] || { echo "build-gate: missing $project" >&2; exit 1; }
+done
+projects=$(find ${SOLOSTONE_GATE_ROOTS:?missing gate roots} -name '*.csproj' -not -path '*/bin/*' -not -path '*/obj/*' | LC_ALL=C sort -u) || exit 1
+python3 -I -B "$(dirname "${BASH_SOURCE[0]}")/build_inputs.py" --verify <<< "$projects" || exit 1
 
 # ONNX 原生库平铺（2026-12-21，归一构建的最后一环）：gpu.linux 包不带 runtime.json，deps.json 里永远没有
 # 原生条目，hostpolicy 只按输出根平铺探测 libonnxruntime.so。且官方包只带 linux-x64：aarch64 机器（这台

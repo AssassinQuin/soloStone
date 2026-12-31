@@ -1135,8 +1135,7 @@ these kinds.
   container steps need host docker, and the resident has no docker binary (its inner `container.sh` calls fail with
   `docker: command not found`). The tool tests need numpy/torch: run them in the training venv
   (`/cache/venv-train-linux/bin/python`) or accept skips on the host python; the container's system python3 has no
-  numpy and 17 imports die (`test_train` family). A recreated resident loses its `git config --global safe.directory`
-  seeds — reseed `/src` and the `/cache/tree-*` volumes, or `build_gate.sh`'s git step dies with `dubious ownership`.
+  numpy. The build gate reads inputs directly and needs no Git checkout inside the container.
 - **search_graph 的 qn 前缀是文件路径，不是 C# 命名空间（2026-12-21）。** `engine.SabberStoneCore.src.Loader.StandardSets`
   里的 `src.Loader` 是目录（`src/Loader/`），真正的命名空间是 `SabberStoneCore.Loader`（和 LeaguePools 同一个）。宿主没有
   C# LSP，语法错误要到容器编译才暴露；引用别处类型前先读目标文件头几行拿真 namespace，别用 qn 前缀或别的文件的
@@ -1149,18 +1148,7 @@ these kinds.
   (about 61 minutes) hit it twice before the cause was found. *Rule:* a call expected to run past 25 minutes gets
   `CONTAINER_TIMEOUT=<seconds>` on the call, and its output streams to a file without a `tail` pipe so partial
   output survives.
-- **Proofs can run a stale engine dll (2026-12-19, FIXED 2026-12-20).** MSBuild's up-to-date check can pass on a project whose
-  sources just changed when earlier failed builds left same-second timestamps in `obj/`, so a proof runs against the
-  previous binary — the session burned five fix rounds "fixing" a loader that was already correct, because every run
-  kept the same failure. The root of the whole class (the owner asked for the general fix on 2026-12-20): bind mounts
-  and tar round-trips carry untrustworthy mtimes (documented Docker limitation) and MSBuild's incremental check keys on
-  timestamps. **The fix: `tools/league/build_gate.sh` — every `container.sh` and `resident.sh exec/detach` call now
-  runs it first.** Each project's `obj/.solo-sourcehash` holds a content hash of its `.cs`/`.csproj` sources; the gate
-  recomputes and, on mismatch, rebuilds with `--no-incremental` (a full rebuild, but only when content actually
-  changed). Fresh calls pay ~2 s of hashing; staleness can no longer execute. `SOLOSTONE_NO_GATE=1` skips it, and
-  raw `docker exec` calls bypass it — chain `bash tools/league/build_gate.sh` yourself in those. *Rule:* when a run
-  shows the same failure after a verified fix, suspect the gate was bypassed first; `rm -rf obj bin` remains the
-  sledgehammer. The same applies to a debug `Console.WriteLine` that never prints.
+- **旧 DLL 可让回归误报通过。** 时间戳无法证明源码和产物一致。用 `proof-run.sh` 校验源码、引用链、产物摘要与运行目录的依赖副本。重编后再次检查源内容，通过才写凭据。换过源码就重新进脚本。
 - **bin/obj 不再住在仓库树里（2026-12-21，归一构建）。** 当天树模式十个 onnx proof 全挂的三层根因：① 树里的 bin/ 是
   几个月攒下的陈旧产物（win-x64 原生库残留，增量构建不清不补）；② ONNX 的 gpu.linux 包不带 runtime.json，无 RID 的
   还原不导入它的拷贝 targets，deps.json 里永远没有 Linux 原生条目；③ 这台 Mac 的容器是 arm64，官方包只带 linux-x64，
@@ -1231,30 +1219,9 @@ these kinds.
 
 - **The bind mount is the slow part, not the build (2026-12-13, measured).** In `solostone-dev` an empty build takes 14.7 s and a rebuild after one card file 24 s on the Windows bind mount, and 3.6 s and 13.8 s on the container's Linux volume; a full sync of the tree (2,454 files, 33 MB) takes 3 s. So `bash tools/league/container.sh --fast '<command>'` syncs the tree into `/cache/tree-<id>` on the volume and runs there: a card file changed, the engine rebuilt and that card's proof run is one call of about 20 s; the full suite is about 28 s and stays a background command. The mode stamps the files that changed with the container's clock (MSBuild compares timestamps only, and the host's clock and the container's are not guaranteed to agree) and removes the files the tree no longer lists; the ignored directories (`private/`) and the files a command writes are not on the tree in that mode, so a command that needs them keeps the plain mode. `--head [--with <file>] '<command>'` builds the committed HEAD in `/cache/head-<id>` instead, for a tree another session has half-edited. *Rule:* build, prove and simulate with `--fast`; measure from `--head` when the shared tree does not compile. Check: `tools/league/container.sh`.
 - **A host script that starts `container.sh` must find Git's bash itself (2026-12-13).** `numbers.py` first ran `bash` from Python and got the WSL one in `System32` ("failed to connect to the docker API at unix:///var/run/docker.sock"): Windows resolves `bash` from the PATH before Git's. *Rule:* locate it from `git --exec-path` (`<Git>\bin\bash.exe`), as `numbers.git_bash` does; inside Git Bash `bash` is already the right one. Check: `test_numbers.py`, "on Windows it is Git's bash".
-- **`--fast` touched the build outputs together with the changed files (until 2026-12-13).** The sync looked for "newer than the previous
-  sync" with a `find` over the whole volume directory, so the `bin/` and `obj/` files the last build had written (124 that day) were in
-  the set, and `touch` gives every operand of one call the same timestamp: the proof assembly came out stamped like the proof sources
-  changed in that round, MSBuild saw no input newer than its output and skipped the compile, and the runner answered `FAIL no league
-  proof is named card-BT_025` after seven seconds (the dll still held `RazorscaleProof` and none of the five new classes). It shows only
-  after a round whose build succeeded and whose next round changes files that already exist: a new file changes the compile list and
-  compiles anyway, and a failed build leaves the old output behind. *Rule:* `--fast` touches only the files of the tree list that are
-  newer than the previous sync; the outputs keep the time the build gave them (a round that finishes in seven seconds after a change
-  compiled nothing). The first fix stopped before the user's command and the call printed nothing with exit code 0: `xargs` appends its
-  arguments after the fixed ones, so `xargs … find -type f …` put the starting points after the expression and the sync died under
-  `set -euo pipefail`, while the caller's `grep | cut | head` reported its last stage. Begin a test of the sync with `echo reached`; end a
-  step that may fail on a vanished file with `|| true`. Check: the `--fast` block of `tools/league/container.sh`; a source changed after a
-  successful build is recompiled (2026-12-13: sources 09:22:49, engine dll 09:22:58, proof dll 09:23:01). The same failure was met once more from a worktree that day (`--trace-dir` was refused twice in a row after the simulator that reads it was written: the source and the last build's dll at one timestamp to the nanosecond); its first fix pruned `bin` and `obj`, the tree list is the better one. *Rule:* when an option written a minute ago is refused, compare the mtimes of the source and of the dll before reading the code again.
+- **快照只复用构建缓存。** 旧同步逻辑通过 touch 调整时间戳，可能把产物和源码设为同一时间。现行流程在空目录解包，按内容重编。
 - **The container lock was per worktree (2026-12-13).** `git rev-parse --absolute-git-dir` answers `.git/worktrees/<name>` inside a worktree, so two worktrees could build at once. The lock is taken in `--git-common-dir` now.
-- **A control build leaves the container's copy in the control state (2026-12-13).** To show that a proof fails without its fix, the
-  script swapped one expression in the container's copy (`--fast`) and swapped it back. Edits made in the container never reach
-  the tree, but the tree's file is not newer than the last sync either: the next `--fast` extracts it with its old time, MSBuild
-  sees no input newer than the dll built from the control and skips the compile, so the engine stays in the control state while
-  the tree reads right. And the restore counted a text that two pre-existing lines contain as well, stopped at its assertion and
-  left the container's copy in the control state; `git checkout` was no way back, since the file held uncommitted work. *Rule:*
-  after a control run `touch` the file on the host; swap back with the same replacement and count only what the first swap made;
-  never `git checkout` a file with uncommitted work. A control that comments a statement out after an unbraced `if` gets CS1023,
-  one that leaves `;` gets CS0642 and `if (false) return;` gets CS0162 (warnings are errors): keep the statement (`_ = x;`) or
-  invert the condition. Proof that the right file was compiled: a proof that fails in the control state passes.
+- **对照实验** 分别用 `--head` 和 `--fast`，两者独立缓存。不要在一次容器调用里改源码再直接运行旧 DLL。
 - **A control that swaps out part of a fix proves nothing (2026-12-13).** The Jailer's fix has two parts, the check that the
   card was never in play and the forgetting after a return; the first control swapped the first part only, the proof passed,
   and the fix looked unpinned. A text that names the fix must be unique too: the same line existed in a second function.
@@ -1306,14 +1273,7 @@ these kinds.
   trap, this time without `--fast`). *Check:* grep the built dll for the marker string (as **UTF-16LE** — .NET literals do not
   appear as ASCII) before trusting a silent run.
 
-- **A host tar into the container carries macOS metadata files.** The first `--fast` sync copied `._*` AppleDouble
-  entries (tar's `LIBARCHIVE.xattr` warnings in its output are the sign), and a stale one (`._fixture.py` from an
-  earlier run) shadowed the real file with truncated content — a SyntaxError in the container whose host file was
-  intact. *Rule (updated 2026-12-21):* the sync tar itself now runs `--no-xattrs`, so companions cannot enter the sync
-  and the `COPYFILE_DISABLE=1` prefix is no longer required (it never reached numbers.py's inner calls anyway); when a
-  container-side file looks corrupted while the host copy is correct, `find . -name "._*" -delete` in the tree and
-  re-sync. Check: the `--fast` sync block of `tools/league/container.sh`.
-
+- **macOS 元数据污染。** 旧卷遗留的 `._SabberStoneCore.csproj` 会让 XML 解析失败。打包禁用元数据，解包用一次性目录，不需要手工清卷。
 - **A just-edited file can read stale in the container's mount mode.** A file edited on the host seconds earlier
   appeared truncated (`'(' was never closed` at a line the host file did not have) inside a mount-mode container call,
   and was correct on the next read. Virtiofs serves an old cached page; nothing on the host is wrong. *Rule:* before
@@ -1351,10 +1311,9 @@ these kinds.
   the project folder, and `dotnet run` behind `timeout` leaves its child alive.
 
 - **Files written by a command inside the container never come back to the host tree in `--fast` mode** — the
-  command runs on the Linux volume (`/cache/tree-*`); the host `git add` sees nothing, and the next sync wipes
-  the volume copy. A conversion run in `--fast` looked "done" while the host tree was untouched and the next
+  command runs in a disposable snapshot and the host checkout stays unchanged. A conversion run in `--fast` looked "done" while the host tree was untouched and the next
   build compiled the stale tree (2026-12-20, the stock-card conversion). *Rule:* generators/conversions that
-  must land on the host run through the resident (`resident.sh start` → `docker exec` — /src is a read-write
+  must land on the host run through the resident (`resident.sh start` → `resident.sh exec` — /src is a read-write
   bind mount, writes land on the host), then `resident.sh stop` IMMEDIATELY — a resident left up holds the
   container lock and every queued call sits invisible. *Check:* `git status` shows the files after the run.
 - **`resident.sh stop` resolves the resident by the CURRENT checkout's tree hash** — running it from the main
@@ -1365,14 +1324,7 @@ these kinds.
   「容器进程都没跑东西了呀」). container.sh now prints a progress line every 30 s ("still waiting for the lock
   (Ns), holder: …"); if you see none and nothing runs, the holder is a resident (stop it) or a dead pid (the
   30 s stale-dir rule reclaims it).
-- **Files created INSIDE the volume persist forever** — the sync's cleanup only removes files that were in the
-  PREVIOUS sync's list; a volume-only file (created by an in-container run) is in no list, survives every sync,
-  and collides with host classes at the next build (2026-12-20: mover-era junk in `tree-<hash>` produced
-  phantom CS0101/CS0111 that looked like conversion bugs). *Rule:* after any in-container experiment that
-  creates files, purge the tree volume: `docker run --rm -v solostone-work:/cache solostone-dev rm -rf
-  /cache/tree-<hash>` (hash = sha1 of the checkout path, first 8). *Check:* an error naming a `.cs` that does
-  not exist in `git status`.
-
+- **旧卷可能残留未被清单记录的源码。** 快照只从本次归档取文件。
 - **全量 proof 闸不要在 GPU 注入的常驻里裸跑**：`resident.sh exec` 继承常驻的 `SOLOSTONE_GPU=1/ORT_DEVICE=cuda`
   环境会漏进 proof——neural-policy 的 route parity 闸（1e-5 容差）被 CUDA 批 GEMM 的归约序打破，报 4.7e-4 的伪红
   （2026-12-23 round-5 采样窗口实测；**2026-12-24 又踩一次**——跑链前没读这节，proof 在常驻里直接红）。
@@ -1503,11 +1455,7 @@ result). The store is local only.
   *Check:* 抓这类病用 `printf '%s' "${ARR[0]}" | od -c`，别信肉眼。
 ## Workflow scripts on this host
 
-- **源码变化后的第一波并发任务必须先串行暖构建**：发波脚本（deconfound/linepool/sample/ab）里每个任务
-  都过 `build_gate.sh`——源哈希一变，同一波的 N 个任务各自 `--no-incremental` 全量重编整条依赖链，
-  在共享卷 `/cache/build-*` 上写竞争撞文件锁（MSB3026 复制重试→MSB4018 GenerateDepsFile「being used
-  by another process」），全波红。暖场时没撞是因为闸哈希一致全跳过；2026-12-24 五笔提交后首发
-  256-sims 标定链实测（WAVE=2 两任务同时重编引擎）。
+- **并发构建争用。** 同一缓存的构建检查和重编由文件锁串行执行，避免 MSB3026、MSB4018。任务运行期间仍需固定源码。
 
 - **查活进程别跨命名空间，更别拿另一个命名空间的号去 kill**：Git Bash（MSYS）的 `$$`/pidfile 是 MSYS pid，
   PowerShell `Get-Process -Id` 吃的是 Windows pid——两套编号不同，拿 MSYS pid 去 PowerShell 查会误判

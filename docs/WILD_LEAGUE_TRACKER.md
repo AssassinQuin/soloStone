@@ -34,19 +34,19 @@
 
 | 做什么 | 命令 |
 |---|---|
-| 引擎编译（Release，警告当错误） | `dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release` |
+| 校验 Release 构建 | `bash tools/league/container.sh --fast true`，检查源码、资源、项目引用和输出 DLL |
 | 联赛工具的单测 | `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"` |
-| 覆盖量具（先编译引擎，输出目录自己建，别放进仓库） | `dotnet run -c Release --project tools/league/coverage/cardcov.csproj -- data/league/wild-meta-2026-12.json <目录>/cards.tsv <目录>/decks.tsv`，然后 `python -I -B tools/league/coverage/analyze.py <目录>` |
-| 宿主机不装 SDK：在容器里编译（镜像 `solostone-dev` 自带 SDK 10.0.402、Python、mono） | 建一次：`docker build -t solostone-dev .`（官方源慢的时候，把构建参数 `REGISTRY` 换成一个当时可用的镜像代理；2026-12-09 试过哪两个记在第 2 节）。跑：仓库只读挂到 `/src`，拷进容器再编译，宿主机上不留任何产物<br>`docker run --rm -i -v "$PWD":/src:ro solostone-dev bash -c 'cd /work && tar -C /src -cf - engine tools data facts global.json | tar -xf - && dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release'`。要留输出（量具的表格）再挂一个可写目录，比如 `-v "$OUT":/out`，把输出路径写成 `/out/...` |
+| 覆盖量具 | `bash tools/league/cardcov-ask.sh --all-rows`，再用 `tools/league/coverage/analyze.py` 分析输出 |
+| 构建缓存金丝雀 | `bash tools/league/container.sh --fast 'python3 -I -B -m unittest discover -s tests/league-tools -p test_build_inputs.py'`，用容器内真实 SDK 验证同时间戳改动和过期 DLL |
 | 生成联赛卡牌定义 | `python tools/gen_league_facts.py` |
-| 宿主机不装 SDK：在容器里跑联赛 proof | `docker run --rm -v "$PWD":/src:ro -v <卷名>:/work solostone-dev bash -c 'cd /work && git -c safe.directory=* -C /src ls-files -co --exclude-standard -z | tar -C /src --null -T - -cf - | tar -xf - && dotnet run -c Release --project tests/league/LeagueProof.csproj'`。跑模拟器就把末尾的 `dotnet run -c Release --project tests/league/LeagueProof.csproj` 换成 `dotnet run -c Release --project sim/league/LeagueSim.csproj -- <参数>`。`<卷名>` 换成自己起的一个命名卷的名字；它留着编译产物，下次是增量编译 |
-| 快：编译、proof、模拟器、量具在容器的 Linux 卷上跑（改卡、重编、只跑这张卡的 proof 一轮 20 秒） | `bash tools/league/container.sh --fast '<命令>'`，例如 `--fast 'dotnet run -c Release --project tests/league/LeagueProof.csproj -- --card-AV_205-only'`。别的会话的半成品让共享树编不过时用 `--head [--with <文件>] '<命令>'`，量的是 HEAD。要留住生成的文件、或者要读 `private/`，用上面两行那种挂载盘的跑法 |
+| 全量验证当前工作区 | `bash tools/league/proof-run.sh --all`，命令返回零且有非空 PASS 汇总才能通过 |
+| 快照 | `--fast` 和 `--head` 分别解包工作区与已提交快照到一次性容器空目录。需要叠加文件用 `bash tools/league/container.sh --head --with <文件> <命令>`。指定快照不可用时停止 |
 | 写进本文件的数字（proof 数、定义数、工具单测数、卡表指纹、量具的三样） | `python -I -B tools/league/numbers.py --gauge` |
-| 跑联赛模拟器 | `dotnet run -c Release --project sim/league/LeagueSim.csproj`。不带参数：贪心策略打 20 局野猪术内战。参数写在 `--` 后面，例如 `-- --games 30 --seed 1 --policy greedy --opponent-policy random --check --verbose`；`--list` 列出对手池里的牌表，`--describe` 列出一副牌表里的每一张牌。全部参数和默认值见 `sim/league/Program.cs` 开头和 `sim/league/CommandLine.cs`。先手逐局交替；全部打完退出码 0，有一局没打完是 1。接口见第 6 节 |
+| 跑联赛模拟器 | `bash tools/league/container.sh 'dotnet run -c Release --no-build --project sim/league/LeagueSim.csproj'`。不带参数：贪心策略打 20 局野猪术内战。参数写在 `--` 后面，例如 `-- --games 30 --seed 1 --policy greedy --opponent-policy random --check --verbose`；`--list` 列出对手池里的牌表，`--describe` 列出一副牌表里的每一张牌。全部参数和默认值见 `sim/league/Program.cs` 开头和 `sim/league/CommandLine.cs`。先手逐局交替；全部打完退出码 0，有一局没打完是 1。接口见第 6 节 |
 | 训练的虚拟环境（CPU torch，`private/` 下不入库；绑定容器镜像的 `/usr/bin/python3`，镜像重建后要重建；2026-12-17 在这台 Mac 上建） | 建一次：`bash tools/league/container.sh 'python3 -m venv private/train-venv && private/train-venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu && private/train-venv/bin/pip install onnx onnxruntime -r tools/league/requirements.txt'`。用：`bash tools/league/container.sh 'private/train-venv/bin/python -I -B tools/train_league.py <fit|evaluate|parity> …'`。读写 `private/` 的调用都不加 `--fast`（挂载盘模式文件才落回树里） |
 | 从对局日志生成重放记录（只在负责人本机跑；日志和记录都不入库） | `python -I -B tools/league/replay_from_log.py --out <目录> [--dump [--states]] [--game N ...] <Power.log> ...`。每局一个 JSON 文件（`game-<会话名>-<第几局>.json`），格式 `solostone-replay/1` 写在文件开头。读日志的规矩见第 7 节 |
 | 把本机的对局存成记录库（不入库；给训练校验挑局用，只在负责人本机跑） | `python -I -B tools/league/replay_store.py update private/replay-store --logs <客户端的 Logs 目录>`：没转过的会话（或日志变长了的）逐局转成记录，重写 `index.json`；跳过的局按原因记在 `sessions.json`。`add <库> <记录或目录>` 收进别处生成的记录。然后问引擎、重放、并进索引：`python -I -B tools/league/replay_store.py cards <库> > 卡牌清单`，`dotnet run -c Release --project sim/league/LeagueSim.csproj -- --cards <卡牌清单>` 回答每张卡有没有行为（在引擎自己的进程里问）；`-- --replay-dir private/replay-store/records --replay-report <文件>` 重放并写检查结果；`replay_store.py index <库> --replay-report <文件> --support <回答>` 并进索引。布局和条目见工具开头的说明 |
-| 跑 proof 只看结果（2026-12-20 的机械流程脚本化） | `bash tools/league/proof-run.sh --fast [<名>...]`（`--all` 跑全套；`--tree` 挂载模式）：过滤警告/还原噪声，只回 build-gate 行、build 戳、PASS/FAIL 与失败信息，退出码透传 |
+| 单组验证 | `bash tools/league/proof-run.sh league-samples` 默认工作区快照。指定 `--tree` 用挂载树，`--head` 只验提交 |
 | 池子覆盖率问答 | `bash tools/league/cardcov-ask.sh`（`--no-behaviour` 无行为卡清单 / `--unplayable` 开不了的牌表 / `--all-rows` 给 tsv 路径）：cardcov 跑容器，tsv 落 private/logs/gauge/ |
 | 词表+夹具+五证一条龙 | `bash tools/league/fixture-cycle.sh [前缀]`：dump-vocab → 两只 fixture ONNX 重造（训练 venv）→ 五条词表敏感 proof；注册表一动就跑它 |
 | 全库重演一轮+对账 | `bash tools/league/replay-round.sh [轮名]`：确保常驻容器、detach 重演、等完成用 wait_job.sh（完成标记 / 容器没了就退）、完成后自动跑 tools/league/roundcmp.py 与上一轮逐局对比；脚本自己起的常驻容器任务结束即停 |
@@ -96,6 +96,7 @@
 
 | 项 | 现状 |
 |---|---|
+| 构建与回归 | 容器入口强制校验 Release DLL 及依赖副本。快照按次解包，常驻构建按缓存加锁。测试命令见上表 |
 | 训练与对抗评估 | 日志保留搜索根值，硬币身份公开。严格准入隔离拒答局，同批相同网络输入复用。CPU 混合价值训练和跨端对齐通过。未见卡覆盖、有效访问、牌表留出、平局计分与 GPU 待验，未晋级。[任务和实测](training-loop/REFACTOR.md) |
 | 相邻伤害（audit-adjacent） | 侏儒飞行员诺莉亚（TOY_100）使用 CombatRules.Cleave。战斗伤害前锁定相邻实体，原目标死亡或亡语补位不改变落点，覆盖左端、中间、右端。 |
 | 双目标（audit-dual） | 混乱吞噬（TTN_932）出牌前检查友方祭品，选择界面复用同一条件。保留先选敌方再选友方的两步记录，验证四组目标与录制重演。 |

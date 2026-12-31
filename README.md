@@ -44,8 +44,8 @@ Progress at a glance. Every number behind a row lives in the tracker, `docs/WILD
 ## Build and test
 
 - .NET SDK 10.0.402 exactly (`global.json` pins it); Python 3.11.
-- `dotnet build engine/SabberStoneCore/SabberStoneCore.csproj -c Release`
-- `dotnet run -c Release --project tests/league/LeagueProof.csproj`
+- `bash tools/league/container.sh --fast true` verifies the Release build and DLL dependencies.
+- `bash tools/league/proof-run.sh --all` runs the working snapshot. Use `bash tools/league/proof-run.sh league-samples` for one group.
 - `pip install -r tools/league/requirements.txt`, then `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`
 - The [training guide](docs/training-loop/RUN.md) covers deck-aware sampling, combo traces, the optional `--heads plan` objective and turn coverage.
 - The trainer and paired arena share `tools/train_league.py`. The trainer (`freeze|fit|evaluate|export|parity|winloss`) needs torch, onnx and onnxruntime;
@@ -55,7 +55,7 @@ Progress at a glance. Every number behind a row lives in the tracker, `docs/WILD
 
 ## Run the simulator
 
-`dotnet run -c Release --project sim/league/LeagueSim.csproj` plays 20 Boarlock mirror games with the greedy policy and
+`bash tools/league/container.sh 'dotnet run -c Release --no-build --project sim/league/LeagueSim.csproj'` plays 20 Boarlock mirror games with the greedy policy and
 prints the results. Options go after `--`, for example `-- --games 30 --policy greedy --opponent-policy random --check`;
 `--check` verifies the game's invariants after every action. The full list is at the top of `sim/league/Program.cs`.
 
