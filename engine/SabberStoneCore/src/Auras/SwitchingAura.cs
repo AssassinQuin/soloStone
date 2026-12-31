@@ -23,6 +23,7 @@ using SabberStoneCore.Model.Entities;
 
 namespace SabberStoneCore.Auras
 {
+	/// <summary>首张牌减费光环只在控制者自己的回合开启。</summary>
 	public class SwitchingAura : Aura
 	{
 		private readonly SelfCondition _initialisationCondtion;
@@ -79,7 +80,7 @@ namespace SabberStoneCore.Auras
 
 			if (!cloning)
 			{
-				if (!instance._initialisationCondtion.Eval(owner))
+				if (owner.Controller != owner.Game.CurrentPlayer || !instance._initialisationCondtion.Eval(owner))
 					instance.On = false;
 				else
 					instance.AuraUpdateInstructionsQueue.Enqueue(new AuraUpdateInstruction(Instruction.AddAll), 1);
@@ -151,7 +152,8 @@ namespace SabberStoneCore.Auras
 
 		private void TurnOn(IEntity source)
 		{
-			if (On) return;
+			// 双方的回合开始共用同一事件。对手回合提前减费也会改变按手牌费用结算的效果。
+			if (On || source != Owner.Controller) return;
 
 			On = true;
 			AuraUpdateInstructionsQueue.Enqueue(new AuraUpdateInstruction(Instruction.AddAll), 1);

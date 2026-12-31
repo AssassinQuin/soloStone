@@ -893,6 +893,8 @@ internal static class LeaguePriest1Proof
         // 这个回合用过法术：回合结束时还在。对面施放法术不算自己的。
         EndTurn(game);
         Check(LoveCount(player) == 1, "a turn with a spell played keeps Love Everlasting");
+        Check(Cost(player, "CS2_029") == 4 && Cost(player, "CS2_023") == 3,
+            "the opponent's turn does not discount the controller's hand");
         Play(game.Player2, "CFM_630");
         EndTurn(game);
         Check(LoveCount(player) == 1, "the opponent's spell does not end Love Everlasting");
