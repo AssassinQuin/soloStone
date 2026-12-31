@@ -188,6 +188,12 @@ internal static class ReplayRetry
             string error;
             try { error = ExecuteStep(clone, record, s - 1, null, collect, alt); } catch { continue; }
             if (error != null) { declined ??= $"re-executing the previous step failed: {error}"; continue; }
+            if (!IsEngineRecord(record))
+            {
+                int actor = record.Steps[s - 1].Actor;
+                AlignSummonSurvivors(Player(snapshot.Game, actor), Player(clone, actor),
+                    record.Steps[s].State?.Player(actor)?.Board);
+            }
             var diffs = CompareState(clone, record.Steps[s].State, record.LocalPlayer, null, !IsEngineRecord(record));
             var countShort = new Dictionary<int, int>();
             var recorded = new Dictionary<(int Player, int Slot), string>();
@@ -341,6 +347,40 @@ internal static class ReplayRetry
             NoteOnce(report, $"forced declined {s}", $"step {s + 1}: the forced-summon ladder declined every stream;"
                 + " the first stream's reason: " + declined);
         return null;
+    }
+
+    /// <summary>补随机召唤前按原实体顺序对齐留场随从，避免把挪位误判为换卡。</summary>
+    internal static void AlignSummonSurvivors(Controller before, Controller after, List<MinionState> want)
+    {
+        var board = after.BoardZone;
+        if (want == null || board.SlotCount != want.Count || board.SlotCount != board.Count
+            || before.BoardZone.SlotCount != before.BoardZone.Count || before.BoardZone.Count >= board.Count) return;
+        var old = before.BoardZone.ToArray();
+        if (!old.Any(m => m.IsRush && !m.AttackableByRush && want.Count(w => w.Card == m.Card.Id) > old.Count(o => o.Card.Id == m.Card.Id)))
+            return;
+        var survivors = board.Where(m => old.Any(o => o.Id == m.Id)).ToArray();
+        if (!survivors.Select(m => m.Id).SequenceEqual(old.Select(m => m.Id))) return;
+
+        // 从左和从右匹配得到相同的格位，才有唯一的保序映射。先验完全部位置再交换。
+        bool Matches(int i, int slot) => want[slot].Kind == "MINION" && survivors[i].Card.Id == old[i].Card.Id
+            && want[slot].Card == old[i].Card.Id && want[slot].Health == survivors[i].Health
+            && want[slot].Attack == survivors[i].AttackDamage;
+        var slots = new int[old.Length];
+        int pos = 0;
+        for (int i = 0; i < old.Length; i++)
+        {
+            while (pos < want.Count && !Matches(i, pos)) pos++;
+            if (pos == want.Count) return;
+            slots[i] = pos++;
+        }
+        pos = want.Count - 1;
+        for (int i = old.Length - 1; i >= 0; i--)
+        {
+            while (pos >= 0 && !Matches(i, pos)) pos--;
+            if (pos-- != slots[i]) return;
+        }
+        for (int i = 0; i < old.Length; i++)
+            if (board[slots[i]] != survivors[i]) board.Swap(board[slots[i]], survivors[i]);
     }
 
     /// <summary>在克隆上验证匿名药水配方，只接受原手牌格、目标和下一可见状态都一致的打法。</summary>

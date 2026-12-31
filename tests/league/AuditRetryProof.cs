@@ -32,6 +32,7 @@ internal static class AuditRetryProof
         CheckBoardRepair();
         CheckHiddenCharge();
         CheckSurvivingRush();
+        CheckSummonSurvivors();
         CheckTitanSummon();
         CheckOverloadBalance();
         CheckMagneticPosition();
@@ -163,6 +164,28 @@ internal static class AuditRetryProof
         step.State.P2.Board.Add(added);
         record.Final.P2.Board.Add(added);
         MechanicProof.Check(!Evidence(), "a potential copy source is ambiguous");
+    }
+
+    private static void CheckSummonSurvivors()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.Summon(player, Ogre);
+        var original = LeagueCardsProof.Summon(player, "REV_015");
+        original.AttackableByRush = false;
+        game.RushMinions.Remove(original.Id);
+        var trial = game.CloneExact();
+        var owner = trial.Player1;
+        var fresh = LeagueCardsProof.Summon(owner, "REV_015");
+        var want = ReplayCapture.CaptureState(trial).P1.Board;
+        ReplayRetry.AlignSummonSurvivors(player, owner, want);
+        MechanicProof.Check(owner.BoardZone[2] == fresh, "ambiguous copies stay in place");
+        want.Insert(0, want[2]);
+        want.RemoveAt(3);
+        ReplayRetry.AlignSummonSurvivors(player, owner, want);
+        MechanicProof.Check(owner.BoardZone[0] == fresh && fresh.AttackableByRush
+            && owner.BoardZone[2].Id == original.Id && !owner.BoardZone[2].AttackableByRush,
+            "the original follows its surviving neighbor and keeps hero attack eligibility");
     }
 
     private static void CheckSurvivingRush()
