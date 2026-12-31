@@ -194,9 +194,18 @@ public sealed class BloodDkLinePolicy : IJudging
 
     /// <summary>对局按对手职业分三路（指导第 3 节的分支）：战/萨/骑/猎/瞎是快攻一路（防线费用回合 2-4 成型，
     /// 麦芽岩浆清场+雷诺回满反打），法/德/术是组合技一路（在对手凑件窗口前打断），牧/贼/死骑是控场一路
-    /// （宝珠全程滤顶锁质量、杖轴磨血、英雄牌接力打资源战）。萨满按狂野常见形态归快攻；影牧/宇宙牧这类
-    /// 职业内变体职业字段分不出，按类的多数形态走。</summary>
-    internal static OppKind OpponentKind(Controller me) => ClassToKind(me.Opponent.HeroClass);
+    /// （宝珠全程滤顶锁质量、杖轴磨血、英雄牌接力打资源战）。萨满按狂野常见形态归快攻；职业内变体照野猪术
+    /// v2 的在案升档口径（BoarlockLinePolicyV2.OpponentKind）：控场一路的对手在前 6 个自己回合里铺出
+    /// ≥2 只、合计 ≥4 攻（影牧这类小随从快攻形态），就按快攻打——防线件、清场门、锋鳞全程走快攻路；
+    /// 换牌时场上还没铺开，照职业字段走（留牌表仍是控场那张，是本线的已知残差）。</summary>
+    internal static OppKind OpponentKind(Controller me)
+    {
+        OppKind kind = ClassToKind(me.Opponent.HeroClass);
+        if (kind == OppKind.Control && OwnTurn(me) <= 6
+            && me.Opponent.BoardZone.Count >= 2 && me.Opponent.BoardZone.Sum(minion => minion.AttackDamage) >= 4)
+            return OppKind.Aggro;
+        return kind;
+    }
 
     internal enum OppKind { Aggro, Combo, Control }
 
@@ -322,8 +331,8 @@ public sealed class BloodDkLinePolicy : IJudging
         VampiricBlood => EffectiveHealth(me) <= BloodLine ? 90 : 55,
         Staff => OwnTurn(me) >= StaffSwapTurn ? 85 : 40,
         Orb => 80,
-        DirtyRat => ClassToKind(me.Opponent.HeroClass) == OppKind.Combo ? 78 : 25,
-        Patchwerk => ClassToKind(me.Opponent.HeroClass) == OppKind.Combo ? 75 : 45,
+        DirtyRat => OpponentKind(me) == OppKind.Combo ? 78 : 25,
+        Patchwerk => OpponentKind(me) == OppKind.Combo ? 75 : 45,
         Kerrigan => 72,
         RenoLoneRanger => 70,
         Magma => me.Opponent.BoardZone.Count >= 3 ? 75 : 40,
@@ -341,13 +350,13 @@ public sealed class BloodDkLinePolicy : IJudging
         Devour => 50,
         DarkRune => 50,
         Doctor or Spider => 48,
-        Etc => ClassToKind(me.Opponent.HeroClass) == OppKind.Combo ? 55 : 35,
+        Etc => OpponentKind(me) == OppKind.Combo ? 55 : 35,
         Scion or Zephrys => 45,
         Despair => 40,
         Sitadel => me.Opponent.HandZone.Count >= 5 ? 55 : 30,
         Frostwalk => me.Opponent.HandZone.Count >= 4 ? 60 : 25,
-        Razorscale => ClassToKind(me.Opponent.HeroClass) == OppKind.Aggro && OwnTurn(me) <= 4 ? 60 : 25,
-        Watchpost => ClassToKind(me.Opponent.HeroClass) == OppKind.Combo ? 45 : 30,
+        Razorscale => OpponentKind(me) == OppKind.Aggro && OwnTurn(me) <= 4 ? 60 : 25,
+        Watchpost => OpponentKind(me) == OppKind.Combo ? 45 : 30,
         WanderingWretch => 10,   // 烧双方 1 费法术（自己的符文熔铸/黑暗符文也在射程），只反 1 费法术 OTK 才拿
         Construct or Hatchery => 40,
         Finley => 20,

@@ -141,7 +141,7 @@ internal static class BloodDkLineProof
         TheBloodLedgerPaysUnderCorpses(dk, control);
         TheClearDetonatesTheStaffAndClears(dk, control);
         TheHeroRelayAndTheDefendHold(dk, control);
-        TheDisruptAndTheGuardrailsHold(dk, combo);
+        TheDisruptAndTheGuardrailsHold(dk, control, combo);
         (int[] phases, int games, int unfinished) = RealGames(dk, aggro, control, combo);
         Console.WriteLine($"PASS league XL highlander blood DK line policy: the mulligan follows the guide's three branch tables,"
             + $" the weapon line equips the Sphere of Sapience, buries the expensive top card through the A New Fate pick and swaps to the"
@@ -505,15 +505,29 @@ internal static class BloodDkLineProof
         Check(blood.Hero.Health == 29, $"only the free stage paid out without corpses (health {blood.Hero.Health})");
     }
 
-    // 断言 6（打断与护栏）：德鲁伊对手归类组合技；脏鼠对手手牌 ≥4 才拍；帕奇维克费用回合 4 起拍、布莱恩先站；
-    // 乐队的彩带挑吸血鬼之血（游荡恶鬼压底）；线外局面交给贪心时被闸的卡一张不出；停手线以下的僵局兜底
-    // 先攻脸、再开发最便宜随从、再没有就施最便宜的法术。
-    private static void TheDisruptAndTheGuardrailsHold(DeckList dk, DeckList combo)
+    // 断言 6（打断与护栏）：德鲁伊对手归类组合技；牧师对手按铺场升档快攻；脏鼠对手手牌 ≥4 才拍；帕奇维克
+    // 费用回合 4 起拍、布莱恩先站；乐队的彩带挑吸血鬼之血（游荡恶鬼压底）；线外局面交给贪心时被闸的卡一张不出；
+    // 停手线以下的僵局兜底先攻脸、再开发最便宜随从、再没有就施最便宜的法术。
+    private static void TheDisruptAndTheGuardrailsHold(DeckList dk, DeckList control, DeckList combo)
     {
         var game = Runner.NewGame(new GameSpec(dk, combo, 19, 1));
         Controller me = game.Player1;
         AdvanceToMyTurn(game, 3);
         Check(BloodDkLinePolicy.OpponentKind(me) == BloodDkLinePolicy.OppKind.Combo, "the Druid deck is classified as combo");
+
+        // 影牧升档（职业内变体）：牧师被职业字段归控场，前 6 个自己回合里对面铺出 ≥2 只、合计 ≥4 攻就按快攻打；
+        // 差一只或攻击合计不满都不升档（宝珠轴/清场门/防线件按快攻路走的前提是升档真的发生）。
+        var shadowGame = Runner.NewGame(new GameSpec(dk, control, 23, 1));
+        Controller shadow = shadowGame.Player1;
+        AdvanceToMyTurn(shadowGame, 3);
+        Check(BloodDkLinePolicy.OpponentKind(shadow) == BloodDkLinePolicy.OppKind.Control,
+            "the priest deck starts as control before any board tell");
+        LeagueCardsProof.Summon(shadow.Opponent, MechanicProof.Ogre);
+        Check(BloodDkLinePolicy.OpponentKind(shadow) == BloodDkLinePolicy.OppKind.Control,
+            "one body under the flood line stays control");
+        LeagueCardsProof.Summon(shadow.Opponent, MechanicProof.Ogre);
+        Check(BloodDkLinePolicy.OpponentKind(shadow) == BloodDkLinePolicy.OppKind.Aggro,
+            "two flooded bodies with four-plus total attack upgrade the priest to the aggro route");
         var line = new BloodDkLinePolicy(new GreedyPolicy(8));
 
         LeagueCardsProof.SetHand(game, me, DirtyRat);

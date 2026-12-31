@@ -965,6 +965,16 @@ these kinds.
   recycling draws replay identically, `league-replay-samples` is the gate). Check: `league-titan-growth-fuse`,
   `league-task-drain-budget`.
 
+  Gate A/B attribution, two traps paid for on 2026-12-31 (bdk-line-fix 影牧/海盗战塌方归因): (1) `gate.sh --vs`
+  子集**重排任务 idx**，种子块跟着清单位移（`201000 + 100×本跑清单内的 idx`）——子集臂与全跑臂的同名对手种子
+  不同，逐局对拍前必须先对上 tsv 的 seed 列；把异种子臂当同臂比，会读出幽灵翻转（实测同对手两臂被读成 3/20
+  翻转，实为种子块 2012xx vs 2011xx）。种子块本身也有局级方差（同线同引擎 Pirate 种子块 2012xx 7/20 vs 2011xx
+  4/20），跨种子块的胜负差不能当改动效果。(2) 决策面 no-op 的源改动要用**同种子逐位对拍**实证，不能靠读代码
+  断言了事——正例：升档改动对 Warrior=Aggro 的海盗战五个门取同值，diag 与 refix 同种子 20/20 逐位一致，no-op
+  坐实；同二进制同种子则逐位复现（diag 与 headbase 的 Shadow 20/20 一致，rootnoise 轮先例）。同时代引擎批次
+  （searchfix/双循环/卡行为修复）对同种子局是真实扰动源，改前臂必须与改后臂**同引擎构建**，拿旧标尺的数字
+  做对照会把引擎收益记到线改动头上（25%→35% 里 +2 局属引擎批次、+1 局才属线改动）。
+
 ## Facts and merging a batch
 
 - **给 wild.json 加新卡 = 词表漂移，模型相关的一切即刻红**（2026-12-25 实测）：引擎卡牌词表由 Cards
@@ -1368,6 +1378,11 @@ these kinds.
   *Rule:* 测试要用 sim/league 的 internal 成员，在 `LeagueSim.csproj` 加 `<InternalsVisibleTo Include="LeagueProof" />`
   （引擎 `SabberStoneCore.csproj` 早有同款）；引擎侧同理。CS0117 且源码确有该成员 → 先查 ref 程序集再查别的。
   *Check:* `strings obj/**/ref/*.dll | grep <成员名>` 无命中即实锤。
+- **Copy-Item 恢复源文件保留原 LastWriteTime，MSBuild 判源未变跳过重编译**（2026-12-31 bdk-line-fix 实测）：
+  checkout→跑→copy 回的往返里，恢复件的 mtime 还是改动时刻的旧值、早于中途构建出的 dll——proof 拿陈旧
+  二进制跑，行为对不上源码（红在「升档没发生」，诊断值 board=2/atk=12/ownTurn=3 条件全满足却 kind=Control：
+  旧二进制里根本没有升档分支；同机制也能产假绿）。*Rule:* copy 恢复源文件后先 touch 刷 mtime 再跑；proof/闸
+  的红先核 build 行的 dll 时间与源 mtime 的先后，再怀疑代码。
 - **工具测试里起宿主进程的用例只能在宿主跑**：`test_scripts.py` 的干跑用例通过 Git Bash（`GITBASH` 路径）起
   `bash private/train-run/loop/*.sh`——在 Linux 容器里跑 unittest 这 4 个用例 Popen 直接 FileNotFoundError
   （LOOP_READY 只查 loop/ 目录在不在，查不出宿主工具缺失）。2026-12-24 实测：容器 4 errors、宿主 365 OK。
