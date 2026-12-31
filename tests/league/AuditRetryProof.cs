@@ -187,6 +187,13 @@ internal static class AuditRetryProof
         Repair();
         MechanicProof.Check(minion.NumAttacksThisTurn == 0 && !minion.IsExhausted,
             "engine recordings preserve authoritative exhaustion");
+        record.Source = null;
+        minion.HasCharge = false;
+        minion.IsExhausted = true;
+        want[0].Exhausted = true;
+        Repair();
+        MechanicProof.Check(minion.NumAttacksThisTurn == 0 && minion.IsExhausted,
+            "summoning sickness is not an attack spent before gaining Charge");
     }
 
     private static void CheckBoardRepair()

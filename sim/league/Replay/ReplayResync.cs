@@ -215,11 +215,12 @@ internal static class ReplayResync
         }
         for (int i = 0; i < want.Count; i++)
         {
-            // 隐藏方 EXHAUSTED 不参与状态比较，也不能据此给未换位的冲锋随从虚记一次攻击。
+            // 隐藏方 EXHAUSTED 不参与状态比较，也不能据此给未换位的随从虚记一次攻击。
             var entity = have[i];
-            bool keepCharge = alike && record != null && !IsEngineRecord(record) && playerNumber != record.LocalPlayer
-                && entity is Minion { HasCharge: true } current && current.IsSilenced == want[i].Silenced;
-            Fit(entity, want[i], keepCharge);
+            bool keepAttackState = alike && record != null && !IsEngineRecord(record) && playerNumber != record.LocalPlayer
+                && entity is Minion current && current.IsSilenced == want[i].Silenced
+                && (current.HasCharge || current.IsExhausted == want[i].Exhausted);
+            Fit(entity, want[i], keepAttackState);
         }
         if (!alike)
             for (int i = 0; i < want.Count; i++)
