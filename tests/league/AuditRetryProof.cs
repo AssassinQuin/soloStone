@@ -151,6 +151,17 @@ internal static class AuditRetryProof
         play.Turn--;
         next.Draws.Clear();
         MechanicProof.Check(ReplayRetry.MapSecondPick(record, 1) == null, "an unrelated choice cannot seed a deck");
+        play.Source.Card = "TLC_515";
+        record.Steps[1] = Draw("TLC_515");
+        record.Steps[3] = Draw("BE_017");
+        MechanicProof.Check(ReplayRetry.MapSecondPick(record, 1) == null, "inner map answer belongs to the inner map");
+        record.Steps.Add(Draw("DED_004"));
+        MechanicProof.Check(ReplayRetry.MapSecondPick(record, 1) == "DED_004", "outer map resolves last");
+        record.Steps.Insert(4, next);
+        record.Steps.Insert(2, next);
+        MechanicProof.Check(ReplayRetry.MapSecondPick(record, 1) == "DED_004", "extra non-draw choices stay separate");
+        next.Turn++;
+        MechanicProof.Check(ReplayRetry.MapSecondPick(record, 1) == null, "never cross turns between maps");
     }
 
     private static void CheckBranch(bool bury)

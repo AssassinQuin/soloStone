@@ -420,18 +420,35 @@ internal static class ReplayRetry
         if (IsEngineRecord(record) || s < 1 || s + 2 >= record.Steps.Count) return null;
         var first = record.Steps[s];
         var map = record.Steps[s - 1];
-        var play = record.Steps[s + 1];
-        var next = record.Steps[s + 2];
-        if (map.Source?.Card != "TLC_515" || map.Kind != "option" || first.Actor != record.LocalPlayer
-            || record.DeckOf(first.Actor) != null || first.Kind != "choice" || first.Choice != "GENERAL"
-            || first.PickedCard == null || first.PickedCard == "TLC_515"
-            || play.Kind != "option" || play.Source?.Zone != "HAND" || play.Source.Card != first.PickedCard
-            || next.Kind != "choice" || next.Choice != "GENERAL" || next.PickedCard == null
-            || !first.DrawsOf(first.Actor).Any(d => d.Tag == DrawEntry.Deck && d.Card == first.PickedCard)
-            || !next.DrawsOf(first.Actor).Any(d => d.Tag == DrawEntry.Deck && d.Card == next.PickedCard)
-            || ReplayCapture.SameCard(first.PickedCard, next.PickedCard)) return null;
-        return new[] { map, play, next }.All(t => t.Actor == first.Actor && t.Turn == first.Turn)
-            ? next.PickedCard : null;
+        bool SameTurn(StepInfo step) => step.Actor == first.Actor && step.Turn == first.Turn;
+        bool General(StepInfo step) => SameTurn(step) && step.Kind == "choice"
+            && step.Choice == "GENERAL" && step.PickedCard != null;
+        bool DeckAnswer(StepInfo step) => General(step)
+            && step.DrawsOf(first.Actor).Any(d => d.Tag == DrawEntry.Deck && d.Card == step.PickedCard);
+        if (map.Source?.Card != "TLC_515" || map.Kind != "option" || !SameTurn(map)
+            || first.Actor != record.LocalPlayer || record.DeckOf(first.Actor) != null || !DeckAnswer(first)) return null;
+
+        int i = s + 1;
+        // 连用两张地图时，内层先发现，外层再补选。两次抽牌都可能插入一次不从牌库取牌的选择。
+        bool nested = first.PickedCard == "TLC_515";
+        void SkipExtraChoice()
+        {
+            if (i < record.Steps.Count && General(record.Steps[i])
+                && !record.Steps[i].DrawsOf(first.Actor).Any()) i++;
+        }
+        if (nested) SkipExtraChoice();
+        if (i >= record.Steps.Count) return null;
+        var play = record.Steps[i++];
+        if (!SameTurn(play) || play.Kind != "option" || play.Source?.Zone != "HAND"
+            || play.Source.Card != first.PickedCard) return null;
+        if (nested)
+        {
+            if (i >= record.Steps.Count || !DeckAnswer(record.Steps[i++])) return null;
+            SkipExtraChoice();
+        }
+        if (i >= record.Steps.Count || !DeckAnswer(record.Steps[i])) return null;
+        string second = record.Steps[i].PickedCard;
+        return ReplayCapture.SameCard(first.PickedCard, second) ? null : second;
     }
 
     // 上一步之后有牌自己从牌库里出来了（打出海盗以后 CFM_637 自己从牌库跳出来这类）：它不进手牌，不算抽牌，
