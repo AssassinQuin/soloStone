@@ -28,6 +28,7 @@ internal static class AuditRetryProof
         CheckBand();
         CheckCrossTypeDeckReplacement();
         CheckCorruptedPick();
+        CheckCostEvidence();
     }
 
     private static void CheckRewindEvidence()
@@ -94,6 +95,29 @@ internal static class AuditRetryProof
         MechanicProof.Check(ReplayRetry.DeckPick(record, 1)?.Card == "DMF_054", "seed the original spell before corruption");
         answer.Draws[0] = new DrawEntry(2, Ogre, DrawEntry.Deck);
         MechanicProof.Check(!ReplayRetry.DeckPick(record, 1).HasValue, "unrelated forms do not imply corruption");
+    }
+
+    private static void CheckCostEvidence()
+    {
+        StateInfo State(int mana, int left) => new() { Turn = 5, P2 = new PlayerState { Mana = mana, ManaLeft = left } };
+        var play = new StepInfo { Actor = 2, Turn = 5, Kind = "block", Block = "PLAY",
+            Source = new() { Zone = "HAND", Card = "EX1_164" }, State = State(6, 6) };
+        var record = new ReplayRecord { Steps = new() { play }, Final = State(8, 3) };
+        MechanicProof.Check(ReplaySubstitute.RecordedPlayCost(record, 0) == null, "ramp is not a discount");
+        record.Final = State(6, 3);
+        play.Source.Card = "VAC_907";
+        MechanicProof.Check(ReplaySubstitute.RecordedPlayCost(record, 0) == null, "hidden mana restoration is not a discount");
+        play.Source.Card = Ogre;
+        MechanicProof.Check(ReplaySubstitute.RecordedPlayCost(record, 0) == 3, "ordinary payment uses the observed difference");
+        var game = ProofScaffold.NewGame(CardClass.MAGE);
+        var player = game.Player1;
+        MechanicProof.SetHand(player, Ogre);
+        MechanicProof.Mana(player, 10);
+        var held = MechanicProof.InHand(player, Ogre);
+        ReplaySubstitute.MakeAffordable(player, held, Ogre, null, 1, 4);
+        MechanicProof.Check(held.Cost == 4, "one two-mana reduction takes six to four");
+        MechanicProof.Play(player, held);
+        MechanicProof.Check(player.RemainingMana == 6, "the engine pays the adjusted price exactly once");
     }
 
     private static void CheckBand()

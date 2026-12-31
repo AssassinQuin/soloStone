@@ -144,16 +144,17 @@ internal static class ReplaySubstitute
         return null;
     }
 
-    // 这一步若是一次手牌的打出，记录里它实际付掉的法力（之前剩的 − 之后剩的）：战吼、触发都不花法力，
-    // 这一步里花的就是打出那张的价。两边状态缺、或者法力反而变多（打出自己的分支回了法力，CFM_308 那类）
-    // 就读不出，返回 null。
-    private static int? RecordedPlayCost(ReplayRecord record, int s)
+    /// <summary>仅在同回合且法力水晶没有变化时从余额推断对手的付价。</summary>
+    internal static int? RecordedPlayCost(ReplayRecord record, int s)
     {
         var step = record.Steps[s];
         if (step.Source?.Zone != "HAND" || step.Source.Card == null) return null;
         if (step.Block != null && step.Block != "PLAY") return null;
         int? before = step.State?.Player(step.Actor)?.ManaLeft;
         var afterState = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+        // 跳费和返费会同时改变余额。星夜露宿后两次选择不在对手日志里，保留引擎价格供分支验证。
+        if (afterState?.Turn != step.Turn || step.State?.Player(step.Actor)?.Mana != afterState?.Player(step.Actor)?.Mana
+            || step.Source.Card == "VAC_907") return null;
         int? after = afterState?.Player(step.Actor)?.ManaLeft;
         if (before == null || after == null || before.Value < after.Value) return null;
         return before.Value - after.Value;
@@ -163,14 +164,14 @@ internal static class ReplaySubstitute
     // 价格高了：记录读得出这一下的实付价（两条状态的法力差）就压到那个数，读不出退回老口径——压到
     // 当前剩的法力。目标取两者里小的（剩的法力比记录的实付价还低时压不到记录的数，出得起要紧）。
     // 都用永久的 SUB 修正压住（光环重算也顶不掉）。
-    private static void MakeAffordable(Controller actor, IPlayable card, string want, ReplayReport report, int number,
+    internal static void MakeAffordable(Controller actor, IPlayable card, string want, ReplayReport report, int number,
         int? recordedCost = null)
     {
         int target = Math.Min(recordedCost ?? int.MaxValue, Math.Max(0, actor.RemainingMana));
         if (card.Cost <= target) return;
         int had = card.Cost;
         int gap = had - target;
-        card.Cost = target;
+        // 永久修正本身就会改标量，先写 Cost 再扣一次会把同一折扣应用两次。
         CostRules.AddModifier((Playable)card, EffectOperator.SUB, gap);
         report?.Notes.Add($"step {number}: {want}'s cost set from {had} to {card.Cost}"
             + (recordedCost.HasValue
