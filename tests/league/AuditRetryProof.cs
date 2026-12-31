@@ -31,6 +31,12 @@ internal static class AuditRetryProof
         CheckCostEvidence();
         CheckBoardRepair();
         CheckMagneticPosition();
+        var game = MechanicProof.NewGame();
+        LeagueCardsProof.Summon(game.Player1, "SC_412");
+        game.DeathProcessingAndAuraUpdate();
+        var fitted = ReplaySubstitute.FitZilliax(game.Player1, new MinionState { Attack = 4, Health = 5 });
+        MechanicProof.Check(fitted?.ATK == 3 && fitted.Health == 5 && fitted.Power?.Aura != null,
+            "the existing attack aura is not part of the assembled modules");
     }
 
     private static void CheckMagneticPosition()

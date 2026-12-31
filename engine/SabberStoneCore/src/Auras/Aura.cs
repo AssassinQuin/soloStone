@@ -639,10 +639,25 @@ namespace SabberStoneCore.Auras
             else ((Effect)effect).ApplyTo(controller.ControllerAuraEffects, _ownerId);
         }
 
+        /// <summary>汇总新随从入场前可确定的无条件攻血增减，不触发召唤或注册光环。</summary>
+        public static (int Attack, int Health) UnconditionalBoardStats(Controller owner)
+        {
+            int attack = 0, health = 0;
+            foreach (var aura in owner.BoardZone.Auras)
+                if (aura.On && aura.Condition == null && aura.Type is AuraType.BOARD or AuraType.BOARD_EXCEPT_SOURCE)
+                    aura.AddFlatStats(ref attack, ref health);
+            return (attack, health);
+        }
+
         /// <summary>计算磁力部件在场上应获得的加减攻血，不让部件占位或订阅光环。</summary>
         internal void AddMagneticStats(Minion part, ref int attack, ref int health)
         {
             if (!On || AppliedEntityIdCollection.Contains(part.Id) || Condition != null && !Condition.Eval(part)) return;
+            AddFlatStats(ref attack, ref health);
+        }
+
+        private void AddFlatStats(ref int attack, ref int health)
+        {
             foreach (var effect in Effects)
             {
                 if (effect.Operator is not (EffectOperator.ADD or EffectOperator.SUB)) continue;

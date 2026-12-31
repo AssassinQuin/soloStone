@@ -94,7 +94,7 @@ internal static class ReplaySubstitute
             zilliax = RecordedMinion(record, s, step.Actor, want);
             if (zilliax != null)
             {
-                Card fitted = FitZilliax(zilliax);
+                Card fitted = FitZilliax(actor, zilliax);
                 if (fitted != null)
                 {
                     build = fitted;
@@ -186,8 +186,10 @@ internal static class ReplaySubstitute
     // 触发器会把攻翻到 6，记录里它一直是 3，所以排除带触发的），再取带光环的（避雷针的
     // 「你的其他随从 +1 攻击」是状态里看得见的那条异能）。分不出就取第一个候选（模块按卡表序）。
     // 装错了差异照常报。
-    private static Card FitZilliax(MinionState played)
+    /// <summary>从落地后的可见攻血扣除既有战场光环，再选择对应的模块组合。</summary>
+    internal static Card FitZilliax(Controller actor, MinionState played)
     {
+        var bonus = SabberStoneCore.Auras.Aura.UnconditionalBoardStats(actor);
         var modules = DeckbuildingRules.ZilliaxModules
             .Select(id => ReplayCapture.CardOf(id))
             .Where(m => m != null)
@@ -205,7 +207,7 @@ internal static class ReplaySubstitute
                 Card composed;
                 try { composed = GeneratedDefinitionRules.Deluxe(modules[i], modules[j]); }
                 catch (Exception caught) when (caught is OverflowException or ArgumentException) { continue; }
-                if (composed.ATK != played.Attack || composed.Health != played.Health) continue;
+                if (composed.ATK + bonus.Attack != played.Attack || composed.Health + bonus.Health != played.Health) continue;
                 if (played.Taunt && composed[GameTag.TAUNT] != 1) continue;
                 if (best == null || Rank(composed) > Rank(best)) best = composed;
             }
