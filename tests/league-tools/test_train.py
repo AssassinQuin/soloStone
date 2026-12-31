@@ -242,6 +242,7 @@ def hand_written_bytes(state_count=None, action_count=None):
     return bytes(out), state_count_at, action_count_at
 
 
+@unittest.skipIf(torch is None, MISSING)
 class RowKindsChunkInvarianceTests(LeagueCase):
     def test_row_kinds_chunk_size_invariant(self):
         """row_kinds 分块算 position 时必须用块内相对起点（12-22 审计发现：减了绝对 start，
@@ -2775,6 +2776,7 @@ class ExportAligned(LeagueCase):
         self.assertIn("ok", printed.getvalue().splitlines()[0])
 
 
+@unittest.skipIf(torch is None, MISSING)
 class ValueTargetMix(LeagueCase):
     """价值目标的 λ 混合（--value-lambda）：缺省 1.0 逐位现状（value_target 不建、损失走老路）；混合的落格、
     掩码和损失路径；fit 把 λ 记进训练记录、拒掉越界的值。"""
@@ -2870,6 +2872,7 @@ class ValueTargetMix(LeagueCase):
                     "--epochs", "1", "--device", "cpu"])
 
 
+@unittest.skipIf(torch is None, MISSING)
 class SelectWithin(LeagueCase):
     """层内 Brier 选模（--select within）：within_brier 的分组与等权、两口径在两阵数据上偏好相反、score 把
     brier_within 并在 brier 旁边、fit 把口径记进训练记录并真的按它选。"""
@@ -2947,6 +2950,7 @@ class SelectWithin(LeagueCase):
         self.assertIn("selection within", printed.getvalue())
 
 
+@unittest.skipIf(torch is None, MISSING)
 class SearchSelect(LeagueCase):
     def test_visits_ignore_padding_plain_zero_and_forced(self):
         s = S.decode(self.files([([3, 1], -2), ([0, 0], -2), ([2], -2), (None, 1)]))
@@ -3060,6 +3064,7 @@ class AgreementSelect(LeagueCase):
         self.assertIn("selection agreement", printed.getvalue())
 
 
+@unittest.skipIf(torch is None, MISSING)
 class GpuCapThrottle(LeagueCase):
     """fit 的 GPU 节流（SOLOSTONE_GPU_CAP）：env 未设零开销；超线睡、在线不睡、到轮数放行；坏读数降级一次。
     read/sleep 都是注入的假件，不碰真 GPU。"""

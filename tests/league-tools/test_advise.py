@@ -8,7 +8,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
-from league import advise  # noqa: E402
+try:
+    from league import advise  # noqa: E402
+except ImportError as missing:  # 军师的重演链要 hslog：宿主解释器没有（训练 venv 里有），整组跳过
+    raise unittest.SkipTest(f"hslog is not in this Python (the training venv has it): {missing}")
 
 ANN, BOB = "Ann#1111", "Bob#2222"   # 假名:建议的输出里不许出现
 

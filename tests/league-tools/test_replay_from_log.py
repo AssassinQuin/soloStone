@@ -12,13 +12,17 @@ import logging
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+import unittest
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
-from hearthstone.enums import BlockType, GameTag  # noqa: E402
+try:
+    from hearthstone.enums import BlockType, GameTag  # noqa: E402
 
-from league import replay_from_log as replay  # noqa: E402
+    from league import replay_from_log as replay  # noqa: E402
+except ImportError as missing:  # 重演链要 hslog/hearthstone：宿主解释器没有（训练 venv 里有），整组跳过
+    raise unittest.SkipTest(f"hslog/hearthstone are not in this Python (the training venv has it): {missing}")
 
 from league_case import LeagueCase  # noqa: E402
 

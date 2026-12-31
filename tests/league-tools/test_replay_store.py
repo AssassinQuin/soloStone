@@ -7,14 +7,18 @@ import contextlib
 import io
 import json
 import sys
+import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
-from league import replay_store as store_tool  # noqa: E402
-from league import replay_from_log as replay  # noqa: E402
+try:
+    from league import replay_store as store_tool  # noqa: E402
+    from league import replay_from_log as replay  # noqa: E402
 
-import test_replay_from_log as base  # noqa: E402  只借它拼日志的函数, 不把它的用例领进来
+    import test_replay_from_log as base  # noqa: E402  只借它拼日志的函数, 不把它的用例领进来
+except ImportError as missing:  # 重演链要 hslog/hearthstone：宿主解释器没有（训练 venv 里有），整组跳过
+    raise unittest.SkipTest(f"hslog/hearthstone are not in this Python (the training venv has it): {missing}")
 from league_case import LeagueCase  # noqa: E402
 
 SESSION = base.SESSION_DIR[len("Hearthstone_"):]
