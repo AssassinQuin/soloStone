@@ -10,7 +10,7 @@ namespace LeagueSim;
 /// <summary>
 /// mcts 策略：蒙特卡洛树搜索的驱动器和读数壳（value-network V2 第 3 步；抽世界见 V2 第 5 步）。搜索本体在
 /// <see cref="Search"/>——策略头给叶子的先验、价值头在叶子上截断、终局用真实结果，没有 rollout，也不引用贪心或
-/// 随机策略（设计表 docs/superpowers/specs/2026-12-17-value-network-v2-revision-design.md 的 §8）。
+/// 随机策略（设计表 docs/superpowers/specs 下的 value-network-v2-revision-design 的 §8）。
 /// <para>每个可搜索的决定建一个 <see cref="Search"/>：评估器从构造进来（<c>--model</c> 的 ONNX 模型），
 /// 模拟数 <see cref="Simulations"/>、探索常数 <see cref="Exploration"/> 照旧可调。严格模式由 <see cref="StrictPool"/> 开启公开采样。
 /// 兼容模式在提供 <see cref="TheirTrueList"/> 时抽样，未提供时直接在副本中搜索。
@@ -26,8 +26,11 @@ namespace LeagueSim;
 /// （Gumbel 根目标的改进策略量化计数，样本写 -2；原始访问数在 <see cref="LastVisitCounts"/>，对局日志读），
 /// 换牌是 <see cref="LastChosen"/> 指的那一个 ChooseTask（留下的那几张，样本写留位）——设计第 3、6、8 节。
 /// 抽世界的读数：每个决定一份
-/// LastWorld*（抽到的原型/版本取世界记录的最后一条，重抽/残差/发不满是这次搜索的累计），跨决定累计
-/// WorldMs/WorldsSampled/ProvenanceRedrawn/ResidualKept/KeepShort/InstallFailures，Program 汇总打印。</para>
+/// LastWorld*（抽到的原型/版本取世界记录的最后一条，重抽/残差/发不满是这次搜索的累计），世界账 LastWorldAccount /
+/// LastWorldDrops / LastWorldFailure 按来源记槽、公开扣减和候选淘汰；跨决定累计
+/// WorldMs/WorldsSampled/ProvenanceRedrawn/ResidualKept/KeepShort/InstallFailures/WorldUnsolvable，Program 汇总打印。
+/// 无解（公开牌池填不满，WorldUnsolvableException）的每次尝试作废；一个决定每次尝试都无解就回退，回退行带原因和账本，
+/// 这局按 SearchFallback 隔离。</para>
 /// </summary>
 public sealed class MctsPolicy : IValuePolicy
 {
@@ -94,6 +97,15 @@ public sealed class MctsPolicy : IValuePolicy
     public int LastWorldResidual { get; private set; }
     /// <summary>上一次搜索里池发不满留下的槽数（这次搜索的累计）。</summary>
     public int LastWorldShort { get; private set; }
+    /// <summary>上一次搜索的世界账：三个区按来源分的槽数、公开扣减、池大小（分类和扣减只看公开证据，每次尝试相同）；
+    /// 没抽世界是 null。对局日志的 world 行和 proof 读它。</summary>
+    public WorldAccount LastWorldAccount { get; private set; }
+    /// <summary>上一次搜索里候选淘汰的汇总「原型:版本:原因(明细)×次数;…」（按次数降序）；没有淘汰是 null。</summary>
+    public string LastWorldDrops { get; private set; }
+    /// <summary>上一次搜索判无解的原因（每次尝试都是 <see cref="WorldUnsolvableException"/> 时有值）；没有是 null。</summary>
+    public WorldUnsolvableReason? LastWorldFailure { get; private set; }
+    /// <summary>--world-audit 开着时上一次搜索每个抽世界尝试的一行账；没开是空表。</summary>
+    public IReadOnlyList<string> LastWorldAudit { get; private set; } = Array.Empty<string>();
 
     // 聚合计数（SeatPolicies 收集实例、Program 汇总打印）：回答「搜索是否真的在跑」。
     /// <summary>真正跑过搜索的决定数（换牌和唯一合法动作不计）。</summary>
@@ -152,6 +164,21 @@ public sealed class MctsPolicy : IValuePolicy
     public int KeepShort { get; private set; }
     /// <summary>Install 抛了的次数累计（作废的原因之一）。</summary>
     public int InstallFailures { get; private set; }
+    /// <summary>抽世界判无解的尝试数累计（公开牌池填不满对手暗区，<see cref="WorldUnsolvableException"/>）。</summary>
+    public int WorldUnsolvable { get; private set; }
+    /// <summary>每次尝试都无解、整个决定回退的次数累计——这些局按 SearchFallback 隔离。</summary>
+    public int WorldUnsolvedDecisions { get; private set; }
+    /// <summary>抽世界抛了别种异常的尝试数累计（不是无解，是要查的故障）。</summary>
+    public int SampleFailures { get; private set; }
+    // 槽按来源分的累计（每个可搜索决定记一次：同一次搜索的每次尝试分类相同）：对手已知的、生成牌、残差、从版本牌表发的。
+    /// <summary>对手知道身份或位置的暗牌槽数累计（K）。</summary>
+    public long WorldKnownSlots { get; private set; }
+    /// <summary>生成牌槽数累计（T，含严格模式来路池不可用、按牌表有放回抽的）。</summary>
+    public long WorldProvenanceSlots { get; private set; }
+    /// <summary>残差槽数累计（R，只有兼容模式有）。</summary>
+    public long WorldResidualSlots { get; private set; }
+    /// <summary>从版本牌表发的槽数累计（U）。</summary>
+    public long WorldDealSlots { get; private set; }
 
     /// <summary>一波攒多少个叶子交一次评估（进 Search；GPU 批 32 起划算，1 = 逐叶）。</summary>
     public int WaveSize { get; set; } = 32;
@@ -177,6 +204,9 @@ public sealed class MctsPolicy : IValuePolicy
 
     /// <summary>第一次见到一种故障时调一次，参数是「种类 — 第一次的整行」；SeatPolicies 接它在容器输出里打一行。</summary>
     public Action<string> OnNewFaultKind { get; set; }
+
+    /// <summary>--world-audit 开着的每个决定之后调一次，参数是这次搜索每个抽世界尝试的一行账；SeatPolicies 没配日志时接它打到控制台。</summary>
+    public Action<IReadOnlyList<string>> OnWorldAudit { get; set; }
 
     private readonly IEvaluator _evaluator;
 
@@ -270,6 +300,8 @@ public sealed class MctsPolicy : IValuePolicy
         ResidualKept += search.ResidualKept;
         KeepShort += search.KeepShort;
         InstallFailures += search.InstallFailures;
+        WorldUnsolvable += search.WorldUnsolvable;
+        SampleFailures += search.SampleFailures;
         CloneFailures += search.CloneFailures;
         EvalFailures += search.EvalFailures;
         ActRejects += search.ActRejects;
@@ -331,6 +363,22 @@ public sealed class MctsPolicy : IValuePolicy
         LastWorldRedraw = search.ProvenanceRedrawn;
         LastWorldResidual = search.ResidualKept;
         LastWorldShort = search.KeepShort;
+        // 世界账：分类、公开扣减和池大小每次尝试相同（只看公开证据），淘汰原因按次数汇总；--world-audit 的逐模拟行原样带出。
+        LastWorldAccount = search.WorldAccount;
+        LastWorldFailure = search.WorldAccount?.Failure;
+        LastWorldDrops = search.WorldDrops.Count == 0 ? null : string.Join(";", search.WorldDrops
+            .OrderByDescending(pair => pair.Value.Count).ThenBy(pair => pair.Key, StringComparer.Ordinal)
+            .Select(pair => $"{pair.Key}×{pair.Value.Count}"));
+        LastWorldAudit = search.AuditLines;
+        if (search.AuditLines.Count != 0) OnWorldAudit?.Invoke(search.AuditLines);
+        if (LastWorldAccount != null)
+        {
+            // 槽按来源分只记一次：同一次搜索的每次尝试分类相同。
+            WorldKnownSlots += LastWorldAccount.Secret.Known + LastWorldAccount.Hand.Known + LastWorldAccount.Deck.Known;
+            WorldProvenanceSlots += LastWorldAccount.Secret.Provenance + LastWorldAccount.Hand.Provenance + LastWorldAccount.Deck.Provenance;
+            WorldResidualSlots += LastWorldAccount.Secret.Residual + LastWorldAccount.Hand.Residual + LastWorldAccount.Deck.Residual;
+            WorldDealSlots += LastWorldAccount.Secret.Deal + LastWorldAccount.Hand.Deal + LastWorldAccount.Deck.Deal;
+        }
 
         int chosen = search.ChosenIndex >= 0 && search.ChosenIndex < allowed.Count ? IndexOf(legal, allowed[search.ChosenIndex]) : -1;
 
@@ -339,11 +387,17 @@ public sealed class MctsPolicy : IValuePolicy
 
         PlayerTask task;
         if (search.Completed == 0)
-            task = Fallback(legal, search.RootEvalFailedSlots == search.Voided ? "root evaluation failed"
+        {
+            // 无解优先报：每次尝试都是公开牌池填不满（WorldUnsolvableException），原因和账本一起写进回退行，整局按 SearchFallback 隔离。
+            bool unsolvable = search.WorldUnsolvable > 0 && search.WorldUnsolvable == search.Voided;
+            if (unsolvable) WorldUnsolvedDecisions++;
+            task = Fallback(legal, unsolvable ? "public pool cannot fill the hidden slots (" + search.WorldAccount?.Failure + ")"
+                : search.RootEvalFailedSlots == search.Voided ? "root evaluation failed"
                 : search.CloneFailures == search.Voided ? "game clone failed"
                 : search.InstallFailures == search.Voided ? "world sampling or installation failed"
                 : search.EvalFailures == search.Voided ? "leaf evaluation failed"
                 : $"all simulations voided (root={search.RootEvalFailedSlots}, clone={search.CloneFailures}, world={search.InstallFailures}, leaf={search.EvalFailures})");
+        }
         else if (chosen < 0)
             task = Fallback(legal, "the search produced nothing");   // 树没有选出任何合法动作
         else
@@ -378,6 +432,10 @@ public sealed class MctsPolicy : IValuePolicy
         LastWorldRedraw = 0;
         LastWorldResidual = 0;
         LastWorldShort = 0;
+        LastWorldAccount = null;
+        LastWorldDrops = null;
+        LastWorldFailure = null;
+        LastWorldAudit = Array.Empty<string>();
     }
 
     // 回合内护栏：这一回合做得太多的那几种动作先拿走（RepeatGuard.Filter）；留下的一个不剩时 Filter 照原样给。

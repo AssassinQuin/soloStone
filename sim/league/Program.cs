@@ -22,7 +22,9 @@ using SabberStoneCore.Model;
 //     往后模拟的策略只能是线策略（贪心、随机、网络都不参与）；汇总行报标注耗时和打局耗时的比，并给出守住「不超过打局耗时」的 --rollout-every。
 // 策略的名字：greedy、random、line-boarlock（野猪术的线策略，当老师）、neural（要 --model）、mcts（要 --model，可选 --mcts-simulations、--mcts-wave N）。
 // --mcts-wave：mcts 一波攒多少个叶子交一次评估（默认 32；1 = 逐叶）。--profile-search：汇总行多打一行三处 CPU 热路径剖面读数
-// （keys / steps / legal+encode 毫秒），默认关。GPU 要两个环境变量：SOLOSTONE_GPU=1（容器拿得到显卡）、
+// （keys / steps / legal+encode 毫秒），默认关。--world-audit：mcts 每个抽世界的尝试多一行账（三个区按来源分的槽数、公开扣减、
+// 候选淘汰原因、逐槽的卡牌 ID），有 --log-dir 写进决定块、没有就打控制台；汇总行多一行 world sampling 的槽账和无解计数。默认关。
+// GPU 要两个环境变量：SOLOSTONE_GPU=1（容器拿得到显卡）、
 // SOLOSTONE_ORT_DEVICE=cuda（评估器挂 CUDA）；汇总行分段 clone / world / tree / encode / eval / memory 和「ms per decision」就是计时对照的读数。
 // --as-deck 配 --as-policy：拿着这副牌表的座位用这种策略，另一个座位照 --policy / --opponent-policy（矩阵里一副牌表两个座位都会坐到）。
 // --advise-record：军师模式（tracker M5 的批量版）。重演一份回放记录（负责人打过的那局），在 --seat 座位的每个决定上
@@ -59,6 +61,7 @@ if (options.ProfileSearch)
     Search.Profile = true;
     Search.ResetProfile();
 }
+Search.WorldAudit = options.WorldAudit;
 LeagueInvariants.Check = options.Check;
 string meta = DeckList.FindFile("data/league/wild-meta-2026-12.json");
 // 原型表：候选卡组行（Observation）和样本文件的原型词表都要用。一个职业的原型多于 3 个在这里就报错，不进对局。
@@ -142,7 +145,7 @@ for (int game = 1; game <= options.Games; game++)
                 + $" / clone {seats.MctsSeats.Sum(m => m.CloneFailures)} / eval {seats.MctsSeats.Sum(m => m.EvalFailures)}"
                 + $" / act {seats.MctsSeats.Sum(m => m.ActRejects)} / root {seats.MctsSeats.Sum(m => m.RootEvalFailedSlots)})"
                 + $", internal faults {seats.MctsSeats.Sum(m => m.InternalFaults)}, residual kept {seats.MctsSeats.Sum(m => m.ResidualKept)}"
-                + $", keep short {seats.MctsSeats.Sum(m => m.KeepShort)}")
+                + $", keep short {seats.MctsSeats.Sum(m => m.KeepShort)}, unsolvable worlds {seats.MctsSeats.Sum(m => m.WorldUnsolvable)}")
             + (options.Rollouts > 0 ? $", labelled {seats.Labelled}" : ""));
 }
 clock.Stop();
@@ -619,7 +622,7 @@ static string Rerun(CommandLine options, DeckList deck1, DeckList deck2, int see
 // 重演：一份份记录进引擎，每步之前比状态；一步对不上就停那份记录（后面的步没有意义了）。
 // --replay-continue：对不上不停。一处记一行（报告里写着之前那一步是什么动作、差在哪），然后照记录把引擎的可见
 // 状态整个校正过来，下一步从记录里的状态出发：后面再对不上就是那一步自己的事，所以一份记录报得出每一步自己的差异，
-// 按卡归并就是引擎做错的卡的清单。已知缺口（2026-12-13）：校正之后武器没保住、重排的手牌丢了费用附魔，这两类行是
+// 按卡归并就是引擎做错的卡的清单。已知缺口：校正之后武器没保住、重排的手牌丢了费用附魔，这两类行是
 // 重放器自己的。退出码：全部记录全部步骤都对上才是 0。合法动作清单（E5）的出入单独报告，不算对不上。
 // 重放记录 → 样本文件（ReplaySamples）：一份记录或一个目录。记录在 private/ 下，这条要挂载模式跑。
 static int SamplesFromReplay(CommandLine options)
@@ -795,6 +798,11 @@ static void MctsSummary(IReadOnlyList<MctsPolicy> mctsSeats, TextWriter writer)
     writer.WriteLine($"search depth: {visits} completed, {mctsSeats.Sum(m => m.DepthSteps)} steps, max {mctsSeats.Max(m => m.MaxDepthSteps)},"
         + $" turn+1 {mctsSeats.Sum(m => m.OpponentTurnSamples)}, turn+2 {mctsSeats.Sum(m => m.NextOwnTurnSamples)},"
         + $" turn+4 {mctsSeats.Sum(m => m.SecondOwnTurnSamples)}");
+    // 抽世界的账：槽按来源分的累计（每个可搜索决定记一次，同一次搜索的每次尝试分类相同）、无解的尝试和回退的决定、别种的抽世界异常。
+    writer.WriteLine($"world sampling: slots known {mctsSeats.Sum(m => m.WorldKnownSlots)} / provenance {mctsSeats.Sum(m => m.WorldProvenanceSlots)}"
+        + $" / residual {mctsSeats.Sum(m => m.WorldResidualSlots)} / dealt {mctsSeats.Sum(m => m.WorldDealSlots)}"
+        + $"; unsolvable attempts {mctsSeats.Sum(m => m.WorldUnsolvable)} in {mctsSeats.Sum(m => m.WorldUnsolvedDecisions)} fallen-back decisions"
+        + $"; other sample failures {mctsSeats.Sum(m => m.SampleFailures)}");
     foreach (KeyValuePair<string, int> fault in faultKinds.OrderByDescending(pair => pair.Value).Take(8))
         writer.WriteLine($"search fault kind: {fault.Value}x {fault.Key}");
     if (Search.Profile)

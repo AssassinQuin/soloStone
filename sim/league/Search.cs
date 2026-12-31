@@ -7,15 +7,17 @@ using SabberStoneCore.Tasks.PlayerTasks;
 
 namespace LeagueSim;
 
-/// <summary>一次完成的模拟的只读世界记录（proof 和对局日志读）：第几个模拟、抽到的原型和版本、残差的实体号。</summary>
-public sealed record WorldRecord(int SimIndex, int ArchetypeIndex, int VersionIndex, IReadOnlyList<int> ResidualEntityIds);
+/// <summary>一次完成的模拟的只读世界记录（proof 和对局日志读）：第几个模拟、抽到的原型和版本、残差的实体号、
+/// 这一次抽世界的账（槽数、公开扣减、淘汰原因；没抽世界是 null）；--world-audit 开着时 Slots 是三个区逐槽的卡牌 ID。</summary>
+public sealed record WorldRecord(int SimIndex, int ArchetypeIndex, int VersionIndex, IReadOnlyList<int> ResidualEntityIds,
+    WorldAccount Account = null, string Slots = null);
 
 /// <summary>根子节点的只读视图（proof 重算 PUCT 选择公式读）：对传入合法清单的下标、访问数、价值累计、先验、行动方。
 /// 建子次序和根展开时的合法清单同序；根还没展开时列表为空。</summary>
 public sealed record RootChildView(int ActionIndex, int Visits, double ValueSum, float Prior, int ActorId);
 
 /// <summary>
-/// 一次蒙特卡洛树搜索，是一个对象（value-network V2 第 3 步对象化；第 5 步抽世界；2026-12-18 改成波次批评估，
+/// 一次蒙特卡洛树搜索，是一个对象（value-network V2 第 3 步对象化；第 5 步抽世界；波次批评估，
 /// 负责人的 GPU 路线：<see cref="RunBatch"/> 一次推进 k 个模拟——k 个副本各自下行到叶子（虚损失占住走过的边，
 /// 后面的模拟岔开），k 个叶子攒成一批交 <see cref="IEvaluator.Evaluate"/>（GPU 批 32 起才有收益，见调研），
 /// 一次拿全部先验和值，撤掉虚损失、真值回传。没有 rollout：叶子由价值截断，终局用真实结果。
@@ -45,7 +47,7 @@ public sealed record RootChildView(int ActionIndex, int Visits, double ValueSum,
 /// 样本答案（改进策略量化计数/原始访问数）的写法不动：开关只换「终选选哪个动作」，不换「访问计数=样本答案」。</para>
 /// <para>- 一次模拟至多走 <see cref="MaxDescentSteps"/> 步（防停不下来的截断线），到了按平局回传。</para>
 /// <para>- <see cref="Done"/> 有尝试上限（模拟数的 4 倍）：全部模拟都作废时循环有界，调用方的
-/// `while (!Done)` 不会永转（2026-12-18 全套 proof 空转事故的护栏）。</para>
+/// `while (!Done)` 不会永转（全套 proof 空转事故的护栏，见 PITFALLS § Simulation）。</para>
 /// <para>派生种子按尝试次数编号（作废的也占号）：seed × 6364136223846793005 + simIndex × 1442695040888963407，
 /// 同一个种子和模拟数走出同一棵树、选同一个动作——所有数值路径不读墙钟（墙钟只进分相计数）。</para>
 /// </summary>
@@ -96,8 +98,17 @@ public sealed class Search
         ProfileStepTicks = 0;
         ProfileLegalEncodeTicks = 0;
     }
+
+    /// <summary>--world-audit：每个抽世界的尝试多攒一行账（三个区逐槽的卡牌 ID 加账本，<see cref="AuditLines"/>），
+    /// 对局日志的决定块里逐行列出。缺省关；开着只多攒字符串，不改搜索。</summary>
+    public static bool WorldAudit { get; set; }
     private int _worldsSampled, _provenanceRedrawn, _residualKept, _keepShort, _installFailures;
     private int _cloneFailures, _evalFailures, _actRejects, _rootEvalFailedSlots, _internalFaults;
+    // 抽世界这一步的细账：无解（WorldUnsolvableException）和别种异常分开计，账本和淘汰原因留给对局日志与 proof 读。
+    private int _worldUnsolvable, _sampleFailures;
+    private WorldAccount _worldAccount;                        // 本次搜索第一个尝试的账：分类和公开扣减只看公开证据，和种子无关
+    private readonly Dictionary<string, (int Count, string First)> _worldDrops = new(StringComparer.Ordinal);   // 候选淘汰按「原型:版本:原因(明细)」计
+    private readonly List<string> _auditLines = new();         // --world-audit 开着时每个尝试一行（三个区逐槽的卡牌 ID 加账本）
     private int _virtualLossLeft;
     private readonly List<string> _faultLog = new();
     private readonly Dictionary<string, (int Count, string First)> _faults = new(StringComparer.Ordinal);
@@ -307,8 +318,25 @@ public sealed class Search
     /// <summary>动作键里的实体号经路径映射换算过且换掉了的次数（跨世界靠路径映射对上的证据，proof 读它）。</summary>
     public int PathMapHits => _pathMapHitsThisSearch;
 
-    /// <summary>每次完成的模拟一条只读世界记录（第几个模拟、原型、版本、残差的实体号）。</summary>
+    /// <summary>每次完成的模拟一条只读世界记录（第几个模拟、原型、版本、残差的实体号、那一次的账）。</summary>
     public IReadOnlyList<WorldRecord> WorldLog => _worldLog;
+
+    /// <summary>本次搜索第一个尝试的世界账：槽按来源分、公开扣减、池大小。分类和扣减只看公开证据，和种子无关，
+    /// 每次尝试相同；没抽世界是 null。</summary>
+    public WorldAccount WorldAccount => _worldAccount;
+
+    /// <summary>候选淘汰按「原型:版本:原因(明细)」计的次数（这次搜索每次尝试的累计；无解的尝试也记在这里）。</summary>
+    public IReadOnlyDictionary<string, (int Count, string First)> WorldDrops => _worldDrops;
+
+    /// <summary>抽世界判无解（<see cref="WorldUnsolvableException"/>：公开牌池填不满对手暗区）的尝试数。
+    /// 每次尝试都无解时整个决定回退，原因里带账本。</summary>
+    public int WorldUnsolvable => _worldUnsolvable;
+
+    /// <summary>抽世界抛了别种异常的尝试数（不是无解，是要查的故障；原因记「world sample」）。</summary>
+    public int SampleFailures => _sampleFailures;
+
+    /// <summary>--world-audit 开着时每个尝试的一行账（没开是空表）：模拟号加 <see cref="WorldAccount.Summary"/> 加三个区逐槽的卡牌 ID。</summary>
+    public IReadOnlyList<string> AuditLines => _auditLines;
 
     /// <summary>根子节点对传入合法清单的访问数（与 legal 同序；树外动作 0）。Gumbel 开时这是<b>改进策略的量化计数</b>
     /// （×256 取整、和 ≥ 合法数、每动作 ≥ 1——样本答案的形状，「和 = 根访问数」不再成立）；原始访问数在
@@ -444,7 +472,7 @@ public sealed class Search
     }
 
     /// <summary>推进一波（兼容入口；一次调用 = 一波 ≤ WaveSize 个模拟——旧调用方的 for 循环就是护栏，
-    /// 一次调用绝不多跑，2026-12-18 的空转事故里这条语义被破坏过）。</summary>
+    /// 一次调用绝不多跑——空转事故里这条语义被破坏过，见 PITFALLS § Simulation）。</summary>
     public void Step() => RunWave(WaveSize);
 
     /// <summary>推进到完成：一波最多 <paramref name="waveSize"/> 个模拟——克隆＋抽世界＋下行（虚损失）攒一批叶子，
@@ -466,6 +494,7 @@ public sealed class Search
         public int PathMapHits;
         public byte[] ObsBeforeInstall;              // 装世界之前的根方观察编码（只给本次搜索第一个装成功的槽）
         public WorldSample Sample;
+        public WorldAccount Account;                  // 这一次抽世界的账（无解时是随异常来的那一份）
         public Node Node;
         public List<PlayerTask> Moves;               // 叶子上的合法清单（叶子评估/建子用）
         public readonly List<Node> VirtualLosses = new();
@@ -519,11 +548,25 @@ public sealed class Search
                     // 抽世界读的是真局面（根方三区不动），装的是副本；随机流从 simIndex 派生，和副本对局那条分开。
                     // 抽和装分两个 try：抽世界的故障（除零那族）不冒名 install，逐族计数才准。
                     slot.Sample = WorldSampler.Sample(_game, realThem, _rootBelief, _theirTrueList,
-                        (ulong)unchecked(_seedBase * WorldSeedC + simIndex * WorldSeedD), _strictPool);
+                        (ulong)unchecked(_seedBase * WorldSeedC + simIndex * WorldSeedD), _strictPool, out slot.Account);
+                    NoteWorldAccount(slot, null);
+                }
+                catch (WorldUnsolvableException ex)
+                {
+                    // 无解不是故障：公开证据和版本牌表对不上（或池太小），账本随异常来，按原因计；每次尝试都无解时决定回退。
+                    _installFailures++;
+                    _worldUnsolvable++;
+                    NoteWorldAccount(slot, ex.Account);
+                    Fault(slot, "world sample", ex);
+                    slot.Voided = true;
+                    slots.Add(slot);
+                    _worldTicks += Stopwatch.GetTimestamp() - worldStart;
+                    continue;
                 }
                 catch (Exception ex)
                 {
                     _installFailures++;
+                    _sampleFailures++;
                     Fault(slot, "world sample", ex);
                     slot.Voided = true;
                     slots.Add(slot);
@@ -743,7 +786,8 @@ public sealed class Search
             if (elapsedTurns >= 2) NextOwnTurnSamples++;
             if (elapsedTurns >= 4) SecondOwnTurnSamples++;
             if (slot.Sample != null)
-                _worldLog.Add(new WorldRecord(slot.SimIndex, slot.Sample.ArchetypeIndex, slot.Sample.VersionIndex, slot.Sample.ResidualEntityIds));
+                _worldLog.Add(new WorldRecord(slot.SimIndex, slot.Sample.ArchetypeIndex, slot.Sample.VersionIndex, slot.Sample.ResidualEntityIds,
+                    slot.Account, WorldAudit ? SlotIds(slot.Sample) : null));
             _completed++;
     }
 
@@ -1625,6 +1669,31 @@ public sealed class Search
         return priors;
     }
 
+
+    /// <summary>记一次尝试的账：第一个尝试的账本留作决定级的读数（分类和扣减与种子无关）；候选淘汰按「原型:版本:原因」累计；
+    /// --world-audit 开着时攒一行（模拟号、账本、三个区逐槽的卡牌 ID——无解的尝试没有世界，只有账）。</summary>
+    private void NoteWorldAccount(WaveSlot slot, WorldAccount unsolvable)
+    {
+        WorldAccount account = unsolvable ?? slot.Account;
+        if (account == null) return;
+        _worldAccount ??= account;
+        foreach (WorldDropRecord drop in account.Drops)
+        {
+            string key = drop.ToString();
+            _worldDrops[key] = _worldDrops.TryGetValue(key, out var seen) ? (seen.Count + 1, seen.First) : (1, $"sim {slot.SimIndex}");
+        }
+        if (!WorldAudit) return;
+        string text = $"sim {slot.SimIndex} {account.Summary()}";
+        if (slot.Sample != null) text += " slots " + SlotIds(slot.Sample);
+        _auditLines.Add(text);
+    }
+
+    /// <summary>一个世界三个区逐槽的卡牌 ID（null 槽是「-」）：手牌 / 牌库 / 奥秘按实体次序。</summary>
+    private static string SlotIds(WorldSample sample)
+    {
+        static string Row(Card[] cards) => cards == null ? "-" : string.Join("/", cards.Select(card => card?.Id ?? "-"));
+        return $"H:{Row(sample.HandSlots)} D:{Row(sample.DeckSlots)} S:{Row(sample.SecretSlots)}";
+    }
 
     /// <summary>记一条内部故障（类型＋消息＋哪个模拟；明细封顶 8 条，种类计数不封顶）。打一行到控制台的事交给
     /// 策略（<see cref="MctsPolicy"/> 按种类去重后经 SeatPolicies 打印）——搜索对象自己不写控制台。

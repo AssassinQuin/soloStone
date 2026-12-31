@@ -1,5 +1,6 @@
 using System.Linq;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Loader;
 using SabberStoneCore.Model;
 
 // 用同一张卡对照构筑判定和冻结的随机池成员，防止轮换改掉历史候选。

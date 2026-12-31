@@ -62,6 +62,9 @@ public sealed class CommandLine
     public bool StrictPool { get; private set; } = true;
     /// <summary>--profile-search：打开 Search 的三处 CPU 热路径剖面累计（Task 1），汇总行多打一行 profile 读数。</summary>
     public bool ProfileSearch { get; private set; }
+    /// <summary>--world-audit：每个抽世界的尝试在对局日志的决定块里多写一行账（三个区逐槽的卡牌 ID、槽数、公开扣减、候选淘汰原因）；
+    /// 不给 --log-dir 时逐行打到控制台。诊断用，不改搜索。</summary>
+    public bool WorldAudit { get; private set; }
 
     // 往后模拟的标签：--rollouts 配 --rollout-policy（只能是线策略），--rollout-every / --rollout-steps 给抽样的节奏和步数上限。
     public int Rollouts { get; private set; }            // --rollouts K：每个抽中的决定往后模拟几局；0 = 不做
@@ -136,6 +139,7 @@ public sealed class CommandLine
                 case "--strict-pool": options.StrictPool = true; break;
                 case "--mcts-wave": options.MctsWave = int.Parse(Next()); break;
                 case "--profile-search": options.ProfileSearch = true; break;
+                case "--world-audit": options.WorldAudit = true; break;
                 case "--rollouts": options.Rollouts = int.Parse(Next()); break;
                 case "--rollout-every": options.RolloutEvery = int.Parse(Next()); break;
                 case "--rollout-steps": options.RolloutSteps = int.Parse(Next()); break;

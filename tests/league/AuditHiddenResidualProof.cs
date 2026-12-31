@@ -40,13 +40,18 @@ internal static class AuditHiddenResidualProof
         var legacy = WorldSampler.Sample(b, b.Player2, belief, null, 71);
         MechanicProof.Check(legacy.Residual >= 8, "legacy sampling retains foreign cards");
         WorldSample Draw(Game g) => WorldSampler.Sample(g, g.Player2, belief, null, 71, strictPool: true);
+        // 来路不是开局的槽走重抽、不读真牌；FromDeck 的池是对方自己的牌库、根方看不见，严格模式连列都不列，按版本牌表有放回抽一张。
+        // 这张标记两边各标同一张：槽的构成相同，世界才该相同；b 的真牌（候选外的 outside）在它的来路池里也列不出来，世界里不能有它。
+        HiddenZoneRules.SetProvenance(a.Player2.HandZone[0], new Provenance(ProvenanceKind.FromDeck));
         HiddenZoneRules.SetProvenance(b.Player2.HandZone[0], new Provenance(ProvenanceKind.FromDeck));
         var x = Draw(a);
         var y = Draw(b);
         MechanicProof.Check(x.Residual == 0 && y.ResidualEntityIds.Count == 0 && y.KeepShort == 0
             && x.HandSlots.SequenceEqual(y.HandSlots) && x.DeckSlots.SequenceEqual(y.DeckSlots)
             && y.HandSlots.Concat(y.DeckSlots).All(c => c != null && c.Id != outside),
-            "no private residual or unchanged anonymous slot may enter the sampled world");
+            "no private residual or unchanged anonymous slot may enter the sampled world"
+            + $" (hand [{string.Join("/", x.HandSlots.Select(c => c?.Id))}] vs [{string.Join("/", y.HandSlots.Select(c => c?.Id))}],"
+            + $" residual {x.Residual}/{y.Residual}, short {y.KeepShort})");
 
         using var evaluator = new Probe(belief);
         Search RunSearch(Game game, string id)

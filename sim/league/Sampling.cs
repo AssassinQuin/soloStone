@@ -233,6 +233,9 @@ public sealed class SeatPolicies : IDisposable
         {
             _mctsSeats.Add(mcts);
             mcts.OnNewFaultKind = NoteFault;   // 故障日志：每种整轮打一行，其余进汇总行
+            // --world-audit：配了日志时逐模拟的账由 LoggedPolicy 写进决定块；没配就打控制台（诊断行，不走会缓冲的 RunOutput）。
+            if (_options.WorldAudit && Log == null)
+                mcts.OnWorldAudit = lines => { foreach (string line in lines) Console.WriteLine("world audit seat " + seat + ": " + line); };
             // 严格模式不把对手主牌表交给策略。兼容模式仍按座位传表。
             mcts.StrictPool = _options.StrictPool;
             if (!mcts.StrictPool && theirDeck != null)
@@ -420,15 +423,22 @@ public sealed class SeatPolicies : IDisposable
             }
             if (_mcts.LastFallback != null)
             {
-                log.Raw($"# decision {number}, turn {turn}, seat {_seat}: search fell back ({_mcts.LastFallback}), first legal action chosen {Desc(task)}");
+                // 回退行带世界账：无解时原因之后是那一次的账（槽数、公开扣减、淘汰原因），首项合法动作只是照规则打出、不是搜索的答案。
+                string account = _mcts.LastWorldAccount == null ? "" : " [" + _mcts.LastWorldAccount.Summary() + "]";
+                log.Raw($"# decision {number}, turn {turn}, seat {_seat}: search fell back ({_mcts.LastFallback}){account}, first legal action chosen {Desc(task)}");
                 return task;
             }
             // 耗时不进日志：它是墙钟数据，会把逐字节复现打破（proof game-log）；每个决定的耗时在策略身上（LastMs），
             // 跑完的汇总行照旧报，第 3 步的分相计时也走那里，不走日志。抽世界一行是纯计数，不影响逐字节复现。
             log.Raw($"# decision {number}, turn {turn}, seat {_seat}, {_mcts.Simulations} simulations, root visits {_mcts.LastRootVisits},"
                 + $" root value {GameLog.Value(_mcts.LastValue)}, chose #{_mcts.LastChosen}");
+            // 世界行：老读数（原型/版本/重抽/残差/发不满）照旧在前，后面接世界账——三个区按来源分的槽数（位置/身份/来路/残差/发牌）、
+            // 公开扣减的张数和种数、池和版本牌表的大小、来路池不可用按牌表有放回抽的槽数，再接候选淘汰的汇总；--world-audit 时逐模拟的账各占一行。
+            string worldAccount = _mcts.LastWorldAccount == null ? "" : " " + _mcts.LastWorldAccount.Summary(includeDrops: false);
+            string drops = _mcts.LastWorldDrops == null ? "" : " drops=" + _mcts.LastWorldDrops;
             log.Raw($"#   world: arch={_mcts.LastWorldArch} ver={_mcts.LastWorldVersion} redraw={_mcts.LastWorldRedraw}"
-                + $" resid={_mcts.LastWorldResidual} short={_mcts.LastWorldShort}");
+                + $" resid={_mcts.LastWorldResidual} short={_mcts.LastWorldShort}{worldAccount}{drops}");
+            foreach (string line in _mcts.LastWorldAudit) log.Raw("#   world: " + line);
             for (int i = 0; i < legal.Count; i++)
             {
                 float value = i < _mcts.LastMeanValues.Length ? _mcts.LastMeanValues[i] : float.NaN;
