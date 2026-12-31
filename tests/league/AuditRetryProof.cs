@@ -8,6 +8,7 @@ using SabberStoneCore.CardSets.Client;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.SimpleTasks;
 using SabberStoneCore.Tasks.PlayerTasks;
 
@@ -33,6 +34,7 @@ internal static class AuditRetryProof
         CheckHiddenCharge();
         CheckSurvivingRush();
         CheckSleepingSurvivor();
+        CheckLocationCooldown();
         CheckSummonSurvivors();
         CheckTitanSummon();
         CheckOverloadBalance();
@@ -165,6 +167,29 @@ internal static class AuditRetryProof
         step.State.P2.Board.Add(added);
         record.Final.P2.Board.Add(added);
         MechanicProof.Check(!Evidence(), "a potential copy source is ambiguous");
+    }
+
+    private static void CheckLocationCooldown()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        var location = (BoardObject)Entity.FromCard(player, Cards.FromId("VAC_522"));
+        player.BoardZone.Add(location);
+        var use = new StepInfo { Actor = 1, Block = "PLAY", Turn = game.Turn, State = ReplayCapture.CaptureState(game),
+            Source = new() { Player = 1, Card = location.Card.Id, Kind = "LOCATION", Zone = "PLAY", Pos = 2 } };
+        var record = new ReplayRecord { LocalPlayer = 2, Steps = new() { new(), use } };
+        void Repair() => ReplayResync.ResyncBoard(player, 1, use.State.P1.Board, null, record, 0);
+        location[GameTag.LOCATION_ACTION_COOLDOWN] = 1;
+        location[GameTag.EXHAUSTED] = 1;
+        Repair();
+        MechanicProof.Check(!LocationRules.CanActivate(player, location, null), "a different slot cannot reopen a location");
+        use.Source.Pos = 1;
+        record.Source = new SourceInfo { Session = "solostone" };
+        Repair();
+        MechanicProof.Check(!LocationRules.CanActivate(player, location, null), "engine records cannot infer a reopen");
+        record.Source = null;
+        Repair();
+        MechanicProof.Check(LocationRules.CanActivate(player, location, null), "an explicit ready activation restores both cooldown tags");
     }
 
     private static void CheckSleepingSurvivor()

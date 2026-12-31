@@ -236,6 +236,16 @@ internal static class ReplayResync
                 && entity is Minion current && current.IsSilenced == want[i].Silenced
                 && (current.HasCharge || current.IsExhausted == want[i].Exhausted);
             Fit(entity, want[i], keepAttackState);
+            // 漏记的动作可能重开地标。仅在下一步明确使用同一格且状态已就绪时同步冷却。
+            if (entity is BoardObject location && !want[i].Exhausted && location.Durability > 0
+                && record?.Steps != null && !IsEngineRecord(record) && afterStep >= 0 && afterStep + 1 < record.Steps.Count)
+            {
+                var action = record.Steps[afterStep + 1];
+                if (action.Actor == playerNumber && action.Turn == player.Game.Turn && action.Block == "PLAY"
+                    && action.Source is { Kind: "LOCATION", Zone: "PLAY" } src && src.Player == playerNumber
+                    && src.Pos == i + 1 && src.Card == location.Card.Id)
+                    LocationRules.Reopen(location);
+            }
         }
         if (!alike)
             for (int i = 0; i < want.Count; i++)
