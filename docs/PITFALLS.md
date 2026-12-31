@@ -1088,6 +1088,8 @@ these kinds.
 
 ## Building and proving on this machine
 
+- 把 csproj 文件本身交给 find 会漏掉同目录源码，新增证明可能跑在旧 DLL 上。构建闸按源码、资源、配置与引用链计算摘要。改闸时用内容改变但时间戳不变的文件验证。
+
 - `SOLOSTONE_GPU=0` 必须省略 Docker 的显卡参数。Shell 仍把字符串 0 当成非空。量具同时检查子进程退出码和 proof 汇总，任一失败都不能发布。
 - 卡牌生成器要读基础文件的 `cards` 外层，并按运行时实际装载的英文卡面生成断言。不同版本会用关键词替换旧卡面的描述，法术和英雄技能的指定限制仍需分别验证。
 
@@ -1713,6 +1715,8 @@ For whoever writes the next dynamic workflow here.
 
 
 ## Training, samples and the evaluator
+
+- 策略包装器须转发根值，开关日志用同种子逐决定比较。后手硬币身份公开，不能算成额外未知起始牌，也不能锁定手牌位置。搜索没有整局回退仍可能部分拒答，冻结须查双方共享的审计位。
 
 - **Search budget does not tell you the turn horizon.** In six Boarlock mirrors with the tiny evaluator, seeds 909123–909128, three simulations and wave size one, 183 of 1,332 completed simulations crossed one turn boundary and none crossed two. With 32 simulations and the same seeds, 1,754 of 15,584 crossed two and only three crossed four. Different decisions produced different trajectories. Inspect `search depth` and compare coverage at a fixed wave size. The training windows come from game outcomes and measure a different quantity.
 
