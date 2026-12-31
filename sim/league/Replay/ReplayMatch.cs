@@ -99,6 +99,9 @@ internal static class ReplayMatch
             ? game.IdEntityDic[offer.Choices[0]].Card.Id : "?";
         found = offers.FirstOrDefault(offer => ReplayCapture.SameCard(CardOf(offer), want));
         if (found != null) return null;
+        // 回溯按钮是控制指令，不能把未知答案替换为第一项后更换卡牌。
+        if (offers[0].Controller.Choice?.ChoiceAction == ChoiceAction.REWIND)
+            return $"pick {want} is not among the engine's offers [{string.Join(", ", offers.Select(CardOf))}] (rewind)";
         // 从牌库里挑走的（DeckPick）：不换——效果读的是牌库内容，占位牌库喂不出过滤的候选，后面的选择
         // 就开不出来。照旧报出去，重试的路上补种进牌库重做（TryRetry 的 plant）。
         var deckPick = DeckPick(record, s);

@@ -349,7 +349,10 @@ internal static class ReplayRetry
     // sample 非空时这一步的决定收进它（TryRetry 的试走：采纳与否定了才知道，先收后发）。
     private static bool ReplayOneOnClone(Game clone, ReplayRecord record, int s, List<ReplayDecision> sample = null, int altAnswer = 0)
     {
-        clone = CompareBefore(clone, record, s, null, out var diffs) ?? clone;
+        // 正常执行延后比较挂起的选择，重试也必须使用相同的快照边界。
+        var diffs = new List<string>();
+        if (IsEngineRecord(record) || record.Steps[s].Kind != "choice" || !HasPendingChoice(clone))
+            clone = CompareBefore(clone, record, s, null, out diffs) ?? clone;
         // 决定自带动作前快照，后续试走会继续修改当前局面。
         Action<ReplayDecision> collect = sample == null ? null : sample.Add;
         return diffs.Count == 0 && ExecuteStep(clone, record, s, null, collect, altAnswer) == null;
@@ -378,6 +381,12 @@ internal static class ReplayRetry
         var step = record.Steps[s];
         string pick = step.PickedCard;
         if (pick == null) return null;
+        // 暗影视界复制的是牌库法术，不产生抽牌事件。只用日志中同一玩家紧邻的答案补未知牌库。
+        if (!IsEngineRecord(record) && step.Kind == "choice" && s > 0 && record.DeckOf(step.Actor) == null
+            && record.Steps[s - 1] is { Source.Card: "UNG_029" } previous
+            && previous.Actor == step.Actor && previous.Turn == step.Turn
+            && ReplayCapture.CardOf(pick)?.Type == CardType.SPELL)
+            return (step.Actor, pick);
         foreach (var draw in step.DrawsOf(step.Actor))
         {
             if (draw.Card == null || !ReplayCapture.SameCard(draw.Card, pick)) continue;

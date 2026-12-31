@@ -470,7 +470,8 @@ namespace SabberStoneCore.Model
 			_nextDecisionId = game._nextDecisionId;
 			_optionsDecisionId = game._optionsDecisionId;
             SpellCompletion = detached ? null : game.SpellCompletion?.Clone();
-            RewindDisabled = derivedSeed.HasValue || game.RewindDisabled;
+            // 派生种子只换随机流。只有脱离结算的只读副本允许丢弃待答的回溯。
+            RewindDisabled = detached || game.RewindDisabled;
             Rewind = RewindDisabled ? null : game.Rewind?.Clone();
             ClearWeapons = game.ClearWeapons == null ? null : new List<int>(game.ClearWeapons);
 
@@ -522,7 +523,7 @@ namespace SabberStoneCore.Model
 
 			RestoreCloneSubscriptions(game);
             Resolution = detached ? new ResolutionScheduler() : game.Resolution.CloneBoundary();
-            if (derivedSeed.HasValue && game.Rewind?.Stage == RewindStage.Offered)
+            if (RewindDisabled && game.Rewind?.Stage == RewindStage.Offered)
                 ControllerById(game.Rewind.ControllerId).Choice = null;
 
 			TaskQueue = new TaskQueue(this);

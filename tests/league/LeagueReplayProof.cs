@@ -24,6 +24,19 @@ internal static class LeagueReplayProof
         Check(DeckScripting.FillerCard().Id == FillerId, "the replay filler card is " + FillerId);
 
         var records = WriteAndReplay(dir, deck);
+        var root = MechanicProof.NewGame();
+        MechanicProof.SetHand(root.Player1, "TIME_038");
+        MechanicProof.Mana(root.Player1, 10);
+        var branch = root.CloneForSimulation(42);
+        Check(!branch.RewindDisabled, "a new random stream must not disable rewind");
+        MechanicProof.Play(branch.Player1, MechanicProof.InHand(branch.Player1, "TIME_038"));
+        Check(branch.Rewind != null && branch.Player1.Choice?.ChoiceAction == ChoiceAction.REWIND,
+            "the simulation should offer rewind");
+        var answer = branch.CloneForSimulation(43);
+        Check(answer.Rewind != null && answer.Player1.Choice?.ChoiceAction == ChoiceAction.REWIND
+            && answer.Process(ChooseTask.Pick(answer.Player1, answer.Rewind.KeepEntityId))
+            && answer.Rewind == null && branch.Rewind != null && root.Player1.HandZone.Count == 1,
+            "a seeded branch answers independently of its parent");
         Corrupt(records);
         ContinueStaysClean(records);
         BottomOffersStayPut();
