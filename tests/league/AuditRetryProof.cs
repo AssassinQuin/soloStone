@@ -30,6 +30,7 @@ internal static class AuditRetryProof
         CheckCorruptedPick();
         CheckCostEvidence();
         CheckBoardRepair();
+        CheckOverloadBalance();
         CheckMagneticPosition();
         CheckDuplicatePlacement();
         var game = MechanicProof.NewGame();
@@ -71,6 +72,23 @@ internal static class AuditRetryProof
         play.Position = null;
         record.Final = Board(2, 2);
         MechanicProof.Check(ReplayMatch.MagneticPosition(record, 0) == null, "multiple changes are not a known placement");
+    }
+
+    private static void CheckOverloadBalance()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        MechanicProof.Mana(player, 6);
+        player.OverloadLocked = 4;
+        var state = ReplayCapture.CaptureState(game);
+        state.P1.ManaLeft = 1;
+        ReplayResync.Resync(game, state, new ReplayRecord { LocalPlayer = 1 }, new ReplayReport(), null, -1);
+        MechanicProof.Check(player.UsedMana == 1 && player.RemainingMana == 1 && player.OverloadLocked == 4,
+            "the recorded balance already includes locked crystals");
+        state.P1.ManaLeft = 3;
+        ReplayResync.RestoreSpentMana(player, state.P1);
+        MechanicProof.Check(player.UsedMana == 0 && player.RemainingMana == 2 && player.OverloadLocked == 4,
+            "an impossible balance cannot unlock overload");
     }
 
     private static void CheckBoardRepair()

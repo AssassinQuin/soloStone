@@ -17,6 +17,13 @@ namespace LeagueSim;
 
 internal static class ReplayResync
 {
+    /// <summary>按可见余额恢复已花费法力，保留当前锁定的过载水晶。</summary>
+    internal static void RestoreSpentMana(Controller player, PlayerState want)
+    {
+        // RemainingMana 会另扣过载。记录与锁定量冲突时保留差异，不改锁定量。
+        player[GameTag.RESOURCES_USED] = Math.Max(0, want.Mana - want.ManaLeft - player.OverloadLocked);
+    }
+
     // 接着比时照记录校正引擎的可见状态，让下一步从记录里的状态出发：之后还对不上，就是那一步自己的事，不是上一处的后遗症。
     // 校正的是英雄（血、护甲、攻击力、冰冻、免疫）、法力、牌库张数、英雄技能用没用过、手牌（张数；本地方逐张点名，
     // 连费用）、战场（哪些随从、攻、血、旗标）和武器。推不出来的只有奥秘是哪几张（记录只有张数）：引擎里多了的拿走，
@@ -68,7 +75,7 @@ internal static class ReplayResync
             // 开始长水晶又把总水晶压回引擎的 10，下一步照旧对不上（AdoptHiddenMana 同一条路）。
             if (want.Mana > player[GameTag.MAXRESOURCES]) player[GameTag.MAXRESOURCES] = want.Mana;
             player[GameTag.RESOURCES] = want.Mana;
-            player[GameTag.RESOURCES_USED] = Math.Max(0, want.Mana - want.ManaLeft);
+            RestoreSpentMana(player, want);
         }
     }
 

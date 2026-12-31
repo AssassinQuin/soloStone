@@ -170,7 +170,7 @@ internal static class ReplayState
             {
                 player[GameTag.TEMP_RESOURCES] = 0;
                 player[GameTag.RESOURCES] = want.Mana;
-                player[GameTag.RESOURCES_USED] = Math.Max(0, want.Mana - want.ManaLeft);
+                ReplayResync.RestoreSpentMana(player, want);
                 NoteOnce(report, $"price p{p}@{s}", $"step {s + 1}: p{p}'s mana set from {hadMana}/{hadLeft} to"
                     + $" the record's {want.Mana}/{want.ManaLeft} after p{last.Actor} played {last.Source?.Card ?? "-"}"
                     + " (the price came from an effect the replay cannot see)");
@@ -221,7 +221,7 @@ internal static class ReplayState
         // 上限跟着抬（只抬不压）：回合开始长水晶以它为顶，下一次 +1 引擎自己就长得出来。
         if (want.Mana > player[GameTag.MAXRESOURCES]) player[GameTag.MAXRESOURCES] = want.Mana;
         player[GameTag.RESOURCES] = want.Mana;
-        player[GameTag.RESOURCES_USED] = Math.Max(0, want.Mana - want.ManaLeft);
+        ReplayResync.RestoreSpentMana(player, want);
         NoteOnce(report, $"hidden mana p{hidden}@{s}", $"step {s + 1}: p{hidden}'s mana set from {hadMana}/{hadLeft} to"
             + $" the record's {want.Mana}/{want.ManaLeft} (the owner's ruling: mana crystals may exceed 10; the hidden"
             + " seat's cap-raising card was never revealed, so its mana trajectory is adopted from the record)");
