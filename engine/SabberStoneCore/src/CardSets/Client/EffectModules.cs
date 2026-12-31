@@ -22,6 +22,11 @@ namespace SabberStoneCore.CardSets.Client
         private static readonly HashSet<int> LeagueModules = new HashSet<int>();
         internal static bool HasLeagueModule(int dbfId) => LeagueModules.Contains(dbfId);
 
+        // 只在装载层绑定具体卡类，核心结算只调用规则阶段。
+        internal static readonly Actions.CardLifecycleRules Lifecycle = new Actions.CardLifecycleRules(
+            Sets.AzalinaSoulsever.PrepareDecks, Sets.MugZee.Refresh, Sets.GennCursedKing.Refresh,
+            Sets.DeathwingWorldbreaker.Refresh, Sets.Isiset.Refresh, Sets.Isiset.FreezeGate);
+
         internal static void Apply(Dictionary<string, Card> cards)
         {
             void Register(int dbfId, string id, Action<Card> configure = null) => RegisterModule(cards, dbfId, id, configure);
