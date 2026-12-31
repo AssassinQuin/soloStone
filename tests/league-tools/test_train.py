@@ -334,7 +334,8 @@ def seeded_records(count):
     for g in range(count):
         seed, seat = 1000 + g // 2, 1 + g % 2
         winner = 1 if (g // 2) % 3 == 0 else 2
-        records.append(dict(winner=winner, finished=1, turns=12 + g % 5, mine_arch=0, their_arch=2, stats=[0] * 8, seed=seed,
+        # 这些是已知质量且正常结束的合成对局，写入 finished 和 Known 两个位。
+        records.append(dict(winner=winner, finished=1 | 2, turns=12 + g % 5, mine_arch=0, their_arch=2, stats=[0] * 8, seed=seed,
                             first=1 + (g // 2) % 2, mine_deck="deck-A", trace=[(3, 1)] if winner == seat else [(7, 1)],
                             decisions=[decision(seat, 0, 0, 0b11, 1, seed=seed, hand=2, mine=0, theirs=0, counts=0, actions=0),
                                        decision(seat, 3, 1, 1, 2, seed=seed + 1, roll=(16, 0, 0, 0)) if winner == seat else
