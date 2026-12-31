@@ -140,6 +140,7 @@ internal static class ReplayDriver
                     : step.Kind == "choice" && DeckPick(record, s).HasValue ? s - 1 : -1;
                 var pick = DeckPick(record, s);
                 (int Player, List<string> Cards)? plant = pick.HasValue ? (pick.Value.Player, new List<string> { pick.Value.Card }) : null;
+                if (plant.HasValue && MapSecondPick(record, s) is string second) plant.Value.Cards.Add(second);
                 if (baseStep >= 0 && (retry = TryRetry(record, report, snapshots, baseStep, s, plant, onDecision)) != null)
                 {
                     report.RetriedSteps.Add(number);

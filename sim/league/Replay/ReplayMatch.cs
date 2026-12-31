@@ -110,6 +110,9 @@ internal static class ReplayMatch
         string CardOf(ChooseTask offer) => offer.Choices.Count != 0 && game.IdEntityDic.ContainsKey(offer.Choices[0])
             ? game.IdEntityDic[offer.Choices[0]].Card.Id : "?";
         found = offers.FirstOrDefault(offer => ReplayCapture.SameCard(CardOf(offer), want));
+        if (found != null && MapSecondPick(record, s) is string second
+            && !offers.Any(o => ReplayCapture.SameCard(CardOf(o), second)))
+            return $"the subsequent deck pick {second} is missing from the map offers [{string.Join(", ", offers.Select(CardOf))}]";
         if (found != null) return null;
         if (step.Choice == "TARGET" && offers.Any(o => o.Choices.Count != 0
             && game.IdEntityDic.TryGetValue(o.Choices[0], out var entity) && entity.Zone?.Type == Zone.PLAY))

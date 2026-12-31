@@ -24,6 +24,8 @@ internal static class AuditRetryProof
         CheckBranch(bury: false);
         CheckRejectedAnswer();
         CheckCrossTypeDeckReplacement();
+        CheckMap();
+
     }
 
     private static void CheckCrossTypeDeckReplacement()
@@ -52,6 +54,26 @@ internal static class AuditRetryProof
                 && restored.Player1.DeckZone.Single(c => c.Id == actual.Id).Card.Id == spell[0],
                 "cross-type replacement survives snapshot residence validation");
         }
+    }
+
+    private static void CheckMap()
+    {
+        StepInfo Draw(string card) => new() { Actor = 1, Turn = 3, Kind = "choice", Choice = "GENERAL",
+            Pick = new() { card }, Draws = new() { new DrawEntry(1, card, DrawEntry.Deck) } };
+        var pick = Draw("CFM_630");
+        var play = new StepInfo { Actor = 1, Turn = 3, Kind = "option", Source = new() { Zone = "HAND", Card = "CFM_630" } };
+        var next = Draw("CORE_EX1_145");
+        var record = new ReplayRecord { LocalPlayer = 1, Steps = new() {
+            new() { Actor = 1, Turn = 3, Kind = "option", Source = new() { Card = "TLC_515" } }, pick, play, next } };
+        MechanicProof.Check(ReplayRetry.MapSecondPick(record, 1) == "CORE_EX1_145", "map retains the second deck draw");
+        next.Actor = 2;
+        MechanicProof.Check(ReplayRetry.MapSecondPick(record, 1) == null, "another player cannot supply the answer");
+        next.Actor = 1;
+        play.Turn++;
+        MechanicProof.Check(ReplayRetry.MapSecondPick(record, 1) == null, "map expires at turn end");
+        play.Turn--;
+        next.Draws.Clear();
+        MechanicProof.Check(ReplayRetry.MapSecondPick(record, 1) == null, "an unrelated choice cannot seed a deck");
     }
 
     private static void CheckBranch(bool bury)

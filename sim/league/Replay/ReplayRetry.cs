@@ -395,6 +395,26 @@ internal static class ReplayRetry
         return null;
     }
 
+    /// <summary>异教地图立即打出首选时，后续从剩余选项抽出的牌也必须在第一次发现里。</summary>
+    internal static string MapSecondPick(ReplayRecord record, int s)
+    {
+        if (IsEngineRecord(record) || s < 1 || s + 2 >= record.Steps.Count) return null;
+        var first = record.Steps[s];
+        var map = record.Steps[s - 1];
+        var play = record.Steps[s + 1];
+        var next = record.Steps[s + 2];
+        if (map.Source?.Card != "TLC_515" || map.Kind != "option" || first.Actor != record.LocalPlayer
+            || record.DeckOf(first.Actor) != null || first.Kind != "choice" || first.Choice != "GENERAL"
+            || first.PickedCard == null || first.PickedCard == "TLC_515"
+            || play.Kind != "option" || play.Source?.Zone != "HAND" || play.Source.Card != first.PickedCard
+            || next.Kind != "choice" || next.Choice != "GENERAL" || next.PickedCard == null
+            || !first.DrawsOf(first.Actor).Any(d => d.Tag == DrawEntry.Deck && d.Card == first.PickedCard)
+            || !next.DrawsOf(first.Actor).Any(d => d.Tag == DrawEntry.Deck && d.Card == next.PickedCard)
+            || ReplayCapture.SameCard(first.PickedCard, next.PickedCard)) return null;
+        return new[] { map, play, next }.All(t => t.Actor == first.Actor && t.Turn == first.Turn)
+            ? next.PickedCard : null;
+    }
+
     // 上一步之后有牌自己从牌库里出来了（打出海盗以后 CFM_637 自己从牌库跳出来这类）：它不进手牌，不算抽牌，
     // 记录里没有它，只看得出牌库少了几张、战场上多了几张。记录里没有牌表，重演的牌库里没揭晓过的都是填充卡；
     // 结果里多出来的那张就是从牌库里出来的，补种进牌库再重做这一步（TryDeckOuts）。
