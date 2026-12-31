@@ -8,6 +8,7 @@ using SabberStoneCore.CardSets.Client;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.SimpleTasks;
 using SabberStoneCore.Tasks.PlayerTasks;
 
@@ -32,6 +33,9 @@ internal static class AuditRetryProof
         CheckBoardRepair();
         CheckHiddenCharge();
         CheckSurvivingRush();
+        CheckSleepingSurvivor();
+        CheckLocationCooldown();
+        CheckSummonSurvivors();
         CheckTitanSummon();
         CheckOverloadBalance();
         CheckMagneticPosition();
@@ -165,6 +169,70 @@ internal static class AuditRetryProof
         MechanicProof.Check(!Evidence(), "a potential copy source is ambiguous");
     }
 
+    private static void CheckLocationCooldown()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        var location = (BoardObject)Entity.FromCard(player, Cards.FromId("VAC_522"));
+        player.BoardZone.Add(location);
+        var use = new StepInfo { Actor = 1, Block = "PLAY", Turn = game.Turn, State = ReplayCapture.CaptureState(game),
+            Source = new() { Player = 1, Card = location.Card.Id, Kind = "LOCATION", Zone = "PLAY", Pos = 2 } };
+        var record = new ReplayRecord { LocalPlayer = 2, Steps = new() { new(), use } };
+        void Repair() => ReplayResync.ResyncBoard(player, 1, use.State.P1.Board, null, record, 0);
+        location[GameTag.LOCATION_ACTION_COOLDOWN] = 1;
+        location[GameTag.EXHAUSTED] = 1;
+        Repair();
+        MechanicProof.Check(!LocationRules.CanActivate(player, location, null), "a different slot cannot reopen a location");
+        use.Source.Pos = 1;
+        record.Source = new SourceInfo { Session = "solostone" };
+        Repair();
+        MechanicProof.Check(!LocationRules.CanActivate(player, location, null), "engine records cannot infer a reopen");
+        record.Source = null;
+        Repair();
+        MechanicProof.Check(LocationRules.CanActivate(player, location, null), "an explicit ready activation restores both cooldown tags");
+    }
+
+    private static void CheckSleepingSurvivor()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        MechanicProof.Damage(game, LeagueCardsProof.Summon(player, "SW_323"), 99);
+        var body = player.BoardZone[0];
+        void LoseWisp() => MechanicProof.Damage(game, LeagueCardsProof.Summon(player, MechanicProof.Wisp), 99);
+        LoseWisp();
+        var record = new ReplayRecord { Steps = new() { new() { State = ReplayCapture.CaptureState(game) } } };
+        var want = ReplayCapture.CaptureState(game).P1.Board;
+        want.Add(new() { Kind = "MINION", Card = Ogre, Attack = 6, Health = 7 });
+        ReplayResync.ResyncBoard(player, 1, want, null, record, 0);
+        MechanicProof.Check(player.BoardZone[0] == body && body.IsDormant, "repair keeps the sleeping entity");
+        for (int i = 0; i < 3; i++) LoseWisp();
+        MechanicProof.Check(body.IsDormant, "repair does not advance the counter");
+        LoseWisp();
+        MechanicProof.Check(!body.IsDormant, "the death before repair still counts toward awakening");
+    }
+
+    private static void CheckSummonSurvivors()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.Summon(player, Ogre);
+        var original = LeagueCardsProof.Summon(player, "REV_015");
+        original.AttackableByRush = false;
+        game.RushMinions.Remove(original.Id);
+        var trial = game.CloneExact();
+        var owner = trial.Player1;
+        var fresh = LeagueCardsProof.Summon(owner, "REV_015");
+        var want = ReplayCapture.CaptureState(trial).P1.Board;
+        ReplayRetry.AlignSummonSurvivors(player, owner, want);
+        MechanicProof.Check(owner.BoardZone[2] == fresh, "ambiguous copies stay in place");
+        want.Insert(0, want[2]);
+        want.RemoveAt(3);
+        ReplayRetry.AlignSummonSurvivors(player, owner, want);
+        MechanicProof.Check(owner.BoardZone[0] == fresh && fresh.AttackableByRush
+            && owner.BoardZone[2].Id == original.Id && !owner.BoardZone[2].AttackableByRush,
+            "the original follows its surviving neighbor and keeps hero attack eligibility");
+    }
+
     private static void CheckSurvivingRush()
     {
         var game = MechanicProof.NewGame();
@@ -183,6 +251,10 @@ internal static class AuditRetryProof
         ReplayResync.ResyncBoard(player, 1, now.P1.Board, null, record, 0);
         MechanicProof.Check(player.BoardZone[1] == old && !old.AttackableByRush,
             "a unique Rush survivor does not re-enter play during board repair");
+        LeagueCardsProof.Summon(player, "REV_015");
+        ReplayResync.ResyncBoard(player, 1, now.P1.Board, null, record, 0);
+        MechanicProof.Check(player.BoardZone[1] == old && !old.AttackableByRush,
+            "a fresh Rush duplicate cannot replace a proven survivor");
         previous.P1.Board.Clear();
         now.P1.Board.RemoveAt(0);
         ReplayResync.ResyncBoard(player, 1, now.P1.Board, null, record, 0);

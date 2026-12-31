@@ -168,7 +168,7 @@ internal static class ReplayResync
                 player.HandZone[i].Cost = cost;
     }
 
-    /// <summary>校正可见战场，保留可辨认的泰坦技能进度和跨回合突袭随从的入场状态。</summary>
+    /// <summary>校正可见战场，保留可辨认的泰坦技能、休眠进度和跨回合突袭随从的入场状态。</summary>
     internal static void ResyncBoard(Controller player, int playerNumber, List<MinionState> want, ReplayReport report,
         ReplayRecord record, int afterStep)
     {
@@ -185,9 +185,24 @@ internal static class ReplayResync
             foreach (var entity in have)
             {
                 if (entity is not Minion minion) continue;
-                if (!minion.HasUsedTitanAbility && !SurvivingRush(minion, record, afterStep, playerNumber)) continue;
                 bool Matches(MinionState slot) => slot.Card == entity.Card.Id && slot.Kind == "MINION";
-                if (have.Count(other => other.Card.Id == entity.Card.Id) != 1 || want.Count(Matches) != 1) continue;
+                if (want.Count(Matches) != 1) continue;
+                bool rush = SurvivingRush(minion, record, afterStep, playerNumber);
+                if (!minion.HasUsedTitanAbility && !rush)
+                {
+                    // 休眠进度在原实体的附魔上。只有前后快照都唯一且攻血未变时才能认回原随从。
+                    if (!minion.IsDormant || !DormantRules.HasState(minion) || record?.Steps == null
+                        || afterStep < 0 || afterStep >= record.Steps.Count) continue;
+                    var previous = record.Steps[afterStep].State?.Player(playerNumber)?.Board;
+                    if (previous == null || previous.Count(Matches) != 1) continue;
+                    var old = previous.First(Matches);
+                    var next = want.First(Matches);
+                    if (old.Attack != next.Attack || old.Health != next.Health || next.Silenced
+                        || minion.Health != next.Health || minion.AttackDamage != next.Attack) continue;
+                }
+                // 本回合才入场、仍受突袭限制的同名副本不可能是跨回合留场的原随从。
+                if (have.Any(other => other != entity && other.Card.Id == entity.Card.Id
+                    && (!rush || minion.HasUsedTitanAbility || other is not Minion { AttackableByRush: true }))) continue;
                 pairs.Add((entity.Id, want.FindIndex(Matches)));
             }
             if (pairs.SequenceEqual(pairs.OrderBy(pair => pair.Slot)))
@@ -221,6 +236,16 @@ internal static class ReplayResync
                 && entity is Minion current && current.IsSilenced == want[i].Silenced
                 && (current.HasCharge || current.IsExhausted == want[i].Exhausted);
             Fit(entity, want[i], keepAttackState);
+            // 漏记的动作可能重开地标。仅在下一步明确使用同一格且状态已就绪时同步冷却。
+            if (entity is BoardObject location && !want[i].Exhausted && location.Durability > 0
+                && record?.Steps != null && !IsEngineRecord(record) && afterStep >= 0 && afterStep + 1 < record.Steps.Count)
+            {
+                var action = record.Steps[afterStep + 1];
+                if (action.Actor == playerNumber && action.Turn == player.Game.Turn && action.Block == "PLAY"
+                    && action.Source is { Kind: "LOCATION", Zone: "PLAY" } src && src.Player == playerNumber
+                    && src.Pos == i + 1 && src.Card == location.Card.Id)
+                    LocationRules.Reopen(location);
+            }
         }
         if (!alike)
             for (int i = 0; i < want.Count; i++)

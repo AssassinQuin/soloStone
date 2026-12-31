@@ -34,12 +34,49 @@ internal static class ReplaySubstitute
         return record.Final?.Player(actor)?.Board?.FirstOrDefault(m => m.Card == id);
     }
 
+    // 匿名牌库的重复占位卡会令缚链者拉兹的战吼失效。只验证本次技能的实付价，不替未知牌库断言整局无重复。
+    private static void TryFreePower(Game game, ReplayRecord record, int s, ReplayReport report)
+    {
+        var step = record.Steps[s];
+        if (step.Source is not { Zone: "PLAY", Kind: "HERO_POWER", Card: not null } src || step.Block != "PLAY"
+            || step.Actor == record.LocalPlayer || src.Player != step.Actor || IsEngineRecord(record)
+            || record.DeckOf(step.Actor) != null || step.Turn != game.Turn) return;
+        var before = step.State?.Player(step.Actor);
+        var next = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+        var after = next?.Player(step.Actor);
+        if (next?.Turn != step.Turn || next.P1?.Hero == null || next.P2?.Hero == null
+            || before?.ManaLeft != 0 || after?.ManaLeft != 0 || before.Mana != after.Mana
+            || before.Power is not { Used: false } || after.Power is not { Used: true }
+            || before.Power.Card != src.Card || after.Power.Card != src.Card) return;
+        var actor = Player(game, step.Actor);
+        if (actor.RemainingMana != 0 || actor.Hero.HeroPower?.Card.Id != src.Card || actor.Hero.HeroPower.Cost <= 0
+            || !actor.BoardZone.Any(m => m.Card.Id == "CFM_020") || actor.DeckZone.Count(c => DeckScripting.IsFillerId(c.Card.Id)) < 2
+            || actor.DeckZone.Where(c => !DeckScripting.IsFillerId(c.Card.Id)).GroupBy(c => c.Card.Identity).Any(g => g.Count() > 1)) return;
+        bool played = false;
+        for (int i = s - 1; i >= 0 && record.Steps[i].Turn == step.Turn; i--)
+            if (record.Steps[i] is { Block: "PLAY", Source: { Zone: "HAND", Card: "CFM_020" } } prior && prior.Actor == step.Actor)
+            {
+                played = true;
+                break;
+            }
+        if (!played || Runner.Legal(game).OfType<HeroPowerTask>().Any()) return;
+        var clone = game.CloneExact();
+        CostRules.AddNextHeroPowerRule(Player(clone, step.Actor), setCost: 0, expiryTurn: step.Turn);
+        if (ReplayMatch.FindTask(clone, Runner.Legal(clone), record, s, out var task, out _, out _, 0) != null
+            || task is not HeroPowerTask || !Runner.Act(clone, task) || HasPendingChoice(clone)
+            || ReplayState.CompareState(clone, next, record.LocalPlayer, null, true).Count != 0) return;
+        CostRules.AddNextHeroPowerRule(actor, setCost: 0, expiryTurn: step.Turn);
+        report?.RetriedSteps.Add(s + 1);
+        report?.Retries.Add($"step {s + 1}: inferred a single free hero power after CFM_020 from the recorded result");
+    }
+
     // 对手打出的手牌，日志到打出时才揭晓。重演时引擎手里那张可能是随机生成的另一张（发现、随机给牌），
     // 或者引擎根本没生成出来。记录说此刻手里有它而引擎手里没有：照记录换进来，换掉一张记录里没揭晓的牌，
     // 手牌张数不变。这是重放时照记录补的，记一笔发现，不算对不上。
     internal static string EnsureHandCard(Game game, ReplayRecord record, int s, ReplayReport report)
     {
         var step = record.Steps[s];
+        if (step.Source?.Kind == "HERO_POWER") TryFreePower(game, record, s, report);
         if (step.Kind == "choice" || step.Actor == record.LocalPlayer || step.Source?.Zone != "HAND" || step.Source.Card == null)
             return null;
         var actor = Player(game, step.Actor);

@@ -22,6 +22,31 @@ namespace LeagueSim;
 
 internal static class ReplayExecute
 {
+    // 洞见之子在发现续接时先读所选牌的符文，再将它加入手牌。答完才换牌会给错关键词。
+    private static bool PrepareRuneOffer(Game game, ReplayRecord record, int s, int id, string want, ReplayReport report)
+    {
+        if (IsEngineRecord(record) || id == 0 || want == null) return false;
+        var actor = Player(game, record.Steps[s].Actor);
+        var choice = actor.Choice;
+        if (choice is not { ChoiceType: ChoiceType.GENERAL, ChoiceAction: ChoiceAction.STACK }
+            || !choice.Choices.Contains(id) || !game.IdEntityDic.TryGetValue(choice.SourceId, out var source)
+            || source.Card.Id != "BE_298" || !game.IdEntityDic.TryGetValue(id, out var offer)
+            || offer.Zone != actor.SetasideZone || offer[Generic.PrivateDecisionOfferTag] != actor.PlayerId
+            || offer[DiscoverRealRules.BoundEntity] != 0) return false;
+        var card = ReplayCapture.CardOf(want);
+        if (card == null || !card.Collectible || card.Class != CardClass.DEATHKNIGHT
+            || card.Type is not (CardType.MINION or CardType.SPELL or CardType.WEAPON or CardType.HERO)) return false;
+        int runes = card[GameTag.COST_BLOOD] + card[GameTag.COST_FROST] + card[GameTag.COST_UNHOLY];
+        if (runes is < 1 or > 2) return false;
+        // 跨类型换牌会重建实体。暂存区必须接回新对象，选择仍按原实体号结算。
+        actor.SetasideZone.Remove(offer);
+        var chosen = Generic.ChangeEntityBlock(actor, offer, card, true);
+        actor.SetasideZone.Add(chosen);
+        report?.RetriedSteps.Add(s + 1);
+        report?.Retries.Add($"step {s + 1}: restored rune discover offer {want} before the battlecry resolved");
+        return true;
+    }
+
     // 执行一步（状态已经比过、快照已经拍过）：摆牌库、补手牌、找到合法的决定、执行、答这一步里带着的选择。
     // 返回 null 表示走通了；report 为 null 时不记发现。
     internal static string ExecuteStep(Game game, ReplayRecord record, int s, ReplayReport report, Action<ReplayDecision> onDecision,
@@ -131,6 +156,8 @@ internal static class ReplayExecute
                 : new ReplayDecision(game.CloneExact(), step.Actor, task, legal, false, step, s)
                     { BlankPlay = Runner.BlankId(task) != null };
             // 挖底这类「选项替身绑着牌库真身」：答案落下那一刻效果就读真身，先把真身换成点名的牌。
+            if (adoptEntity.HasValue && PrepareRuneOffer(game, record, s, adoptEntity.Value, adoptWant, report))
+                adoptEntity = null;
             if (adoptEntity.HasValue)
                 PrepareBoundEntity(game, Player(game, step.Actor), adoptEntity.Value, adoptWant);
             var before = BoardIds(game);
@@ -309,6 +336,8 @@ internal static class ReplayExecute
                             swapped = true;
                         }
                     }
+                    if (swapped && PrepareRuneOffer(game, record, s, offerEntity, want, report))
+                        swapped = false;
                     if (swapped)
                         PrepareBoundEntity(game, Player(game, step.Actor), offerEntity, want);
                     var beforeAnswer = BoardIds(game);

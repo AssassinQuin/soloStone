@@ -23,6 +23,7 @@ internal static class RenoLoneRangerProof
         Numbers();
         PlayedWithDuplicates();
         PlayedWithoutDuplicates();
+        DormantMinionKeepsItsCounter();
         ArcaneBullet();
         FrostBullet();
         FireBullet();
@@ -86,6 +87,23 @@ internal static class RenoLoneRangerProof
             $"every enemy minion left the game and the friendly one stays: enemy board {game.Player2.BoardZone.Count}, own board {player.BoardZone.Count}");
         Check(raptor[GameTag.ZONE] == (int)Zone.REMOVEDFROMGAME && ogre[GameTag.ZONE] == (int)Zone.REMOVEDFROMGAME
             && game.Player2.GraveyardZone.Count == 0, "they are removed from the game, not destroyed");
+    }
+
+    private static void DormantMinionKeepsItsCounter()
+    {
+        var game = MechanicProof.NewGame(NoDuplicates(), MechanicProof.Deck());
+        var foe = game.Player2;
+        MechanicProof.Damage(game, LeagueCardsProof.Summon(foe, "SW_323"), 99);
+        var sleeper = foe.BoardZone.Single();
+        void KillWisp() => MechanicProof.Damage(game, LeagueCardsProof.Summon(foe, MechanicProof.Wisp), 99);
+        for (int i = 0; i < 4; i++) KillWisp();
+        Check(sleeper.IsDormant, "four friendly deaths leave the Rat King dormant");
+        var awake = LeagueCardsProof.Summon(foe, MechanicProof.Raptor);
+        Play(game.Player1);
+        Check(awake[GameTag.ZONE] == (int)Zone.REMOVEDFROMGAME && foe.BoardZone.Single() == sleeper
+            && sleeper.IsDormant, "Reno removes the awake minion without counting it as a death");
+        KillWisp();
+        Check(!sleeper.IsDormant && !sleeper.Untouchable, "the fifth death after Reno wakes the same Rat King");
     }
 
     private static void ArcaneBullet()
