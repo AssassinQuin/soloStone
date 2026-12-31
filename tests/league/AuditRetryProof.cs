@@ -30,6 +30,22 @@ internal static class AuditRetryProof
         CheckCorruptedPick();
         CheckCostEvidence();
         CheckBoardRepair();
+        CheckMagneticPosition();
+    }
+
+    private static void CheckMagneticPosition()
+    {
+        MinionState Mech(int n) => new() { Card = "GVG_044", Kind = "MINION", Attack = n, Health = n };
+        StateInfo Board(int a, int b) => new() { Turn = 4, P1 = new() { Board = new() { Mech(a), Mech(b) } } };
+        var play = new StepInfo { Actor = 1, Turn = 4, Kind = "block", Block = "PLAY", State = Board(1, 1),
+            Source = new() { Zone = "HAND", Kind = "MINION", Card = "TTN_719t7" } };
+        var record = new ReplayRecord { Steps = new() { play }, Final = Board(1, 2) };
+        MechanicProof.Check(ReplayMatch.MagneticPosition(record, 0) == 1, "the second of two identical hosts grew");
+        play.Position = 1;
+        MechanicProof.Check(ReplayMatch.MagneticPosition(record, 0) == null, "never override a recorded position");
+        play.Position = null;
+        record.Final = Board(2, 2);
+        MechanicProof.Check(ReplayMatch.MagneticPosition(record, 0) == null, "multiple changes are not a known placement");
     }
 
     private static void CheckBoardRepair()

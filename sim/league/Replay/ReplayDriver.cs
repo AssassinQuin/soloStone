@@ -172,7 +172,8 @@ internal static class ReplayDriver
                 }
                 continue;
             }
-            if (!report.ResyncedSteps.Contains(number) && !report.InferredRewindSteps.Contains(number)) report.FirstPassActions++;
+            if (!report.ResyncedSteps.Contains(number) && !report.InferredRewindSteps.Contains(number)
+                && !report.InferredMagneticSteps.Contains(number)) report.FirstPassActions++;
             // 这一步走通了：替身发现的选择要是把点名的牌落在了棋盘上（选项实体被召唤吃掉的那一类），
             // 趁下一步比较之前按可见结果采用（AdoptPickOutcome）；古神激活之后棋盘若与记录下一状态
             // 同一批随从、只是次序不同（军团召唤与亡语级联的落位差，patch 37.2 后的零售行为以记录为准），

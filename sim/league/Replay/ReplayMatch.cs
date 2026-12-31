@@ -328,6 +328,30 @@ internal static class ReplayMatch
         return "[" + string.Join("; ", items.Take(20)) + (items.Count > 20 ? "; ..." : "") + "]";
     }
 
+    /// <summary>匿名记录没有落位时，只从原顺序不变且唯一合格宿主攻血同时上升的战场推断磁力位置。</summary>
+    internal static int? MagneticPosition(ReplayRecord record, int s)
+    {
+        var step = record.Steps[s];
+        if (step.Position.HasValue || step.Source?.Zone != "HAND" || step.Source.Card == null
+            || ReplayCapture.CardOf(step.Source.Card)?.Modular != true || IsEngineRecord(record)) return null;
+        var before = step.State?.Player(step.Actor)?.Board;
+        var state = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+        var after = state?.Player(step.Actor)?.Board;
+        if (before == null || after == null || before.Count != after.Count || state.Turn != step.Turn) return null;
+        int? found = null;
+        for (int i = 0; i < before.Count; i++)
+        {
+            var old = before[i];
+            var current = after[i];
+            if (old.Card != current.Card || old.Kind != current.Kind) return null;
+            if (old.Attack == current.Attack && old.Health == current.Health) continue;
+            if (found.HasValue || old.Kind != "MINION" || old.Card == null || current.Attack <= old.Attack
+                || current.Health <= old.Health || !MagneticRules.Accepts(ReplayCapture.CardOf(step.Source.Card), ReplayCapture.CardOf(old.Card))) return null;
+            found = i;
+        }
+        return found;
+    }
+
     // 摆的位置：记录的 position 是客户端的 selectedPosition，战场从左数第几个（1 起），引擎的 ZonePosition 从 0 数。
     // 对手打出随从、地标时日志没有这一项：看这一步之后的战场。它插在原来的随从之间，原来的随从次序不变、只是
     // 往后挪。之后的战场只多它一张时，去掉它正好是之前的战场，去掉的那一位就是；多出来好几张时（战吼召唤的排在

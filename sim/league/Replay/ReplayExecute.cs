@@ -56,6 +56,19 @@ internal static class ReplayExecute
             var legal = Runner.Legal(game);
             string error = FindTask(game, legal, record, s, out var task, out var adoptEntity, out var adoptWant, altAnswer);
             if (error != null) return error;
+            bool inferredMagnetic = false;
+            if (task is PlayCardTask playTask && playTask.Source.Card.Modular)
+            {
+                int? slot = step.Position is > 0 ? step.Position.Value - 1 : MagneticPosition(record, s);
+                if (slot.HasValue)
+                {
+                    var placed = legal.OfType<PlayCardTask>().FirstOrDefault(t => t.Source == playTask.Source
+                        && t.ZonePosition == slot.Value && t.ActionTarget == playTask.ActionTarget && t.ChooseOne == playTask.ChooseOne);
+                    if (placed == null) return $"cannot replay step {number}: illegal magnetic position {slot.Value + 1}";
+                    task = placed;
+                    inferredMagnetic = !step.Position.HasValue;
+                }
+            }
             // 泰坦激活的分支没有记录（旧格式记录不带 branch、对手的块步也带不上）：老口径按首个可用的技能猜，
             // 猜错耗一串。改成从记录的后续状态反推：每个候选技能在克隆上走一遍，能走到记录下一段状态的算它
             // （证据 game-2026_12_11_08_46_21-07 第 50 步、12_08_18_56_32-13 第 53 步：引擎的技能和记录差一截）。
@@ -303,6 +316,7 @@ internal static class ReplayExecute
                     }
                 }
             }
+            if (inferredMagnetic) report?.InferredMagneticSteps.Add(number);
             if (inferredRewind) report?.InferredRewindSteps.Add(number);
             if (boundTarget) (report?.BoundTargetSteps ?? acceptedTargets)?.Add(number + 1);
             return null;
