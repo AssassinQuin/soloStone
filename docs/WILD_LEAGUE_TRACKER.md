@@ -88,7 +88,7 @@
 
 ## 2. 现状（2026-12-10）
 
-### 2.1 现在的状态（做完一个单元就改这张表；最后一次：2026-12-31，**对抗轮①λ 混合价值目标 A/B 过线：λ=0.5 进配方、λ05 接新基**——两臂同语料同种子 fit 只差 λ（INIT=base-v1-r8、staging 738 份、unfinished 0.5 真生效），λ05 对老师 59.3% ≥ λ0 55.3%（配对 Δ=+4.0pp、分歧 83/107、McNemar 精确 p=0.0949 方向正不显著，照协议字面线判过）；fit-base-v1.sh VALUE_LAMBDA 缺省改 0.5，后续 fit 的 INIT 指 fit-base-v1-lambda05/base-v1-lambda05.pt；停机计数保持 0；证据 private/train-run/expert-lines/lambda-result.txt；详见 2.3。上一条：重演批次③收口（缺卡 22 张＋六处行为修复＋词表重冻结 vocab-20261230），见 2.3。）
+### 2.1 现在的状态（做完一个单元就改这张表；最后一次：2026-12-31，**对抗轮②根噪声 A/B 不过线：噪声不采纳，停机计数 0→1**——同模型 lambda05.onnx 两臂各 600 局对老师线，噪声臂（SOLOSTONE_ROOT_NOISE=1，ALPHA/EPS 缺省）59.0% < 现行臂 59.3%（Δ=−0.3pp、分歧 72/70、McNemar p=0.9332 噪声内持平）；两臂逐局一致 458/600=噪声实质生效非 no-op，off 臂逐位复现 λ05 历史臂 356/600（600/600，二进制未漂）；不进采样配方；对抗轮下一项=终选温度（留给后续格）；证据 private/train-run/expert-lines/rootnoise-result.txt；详见 2.3。上一条：对抗轮①λ 混合价值目标 A/B 过线（λ=0.5 进配方、λ05 接新基），见 2.3。）
 
 | 项 | 现状 |
 |---|---|
@@ -191,6 +191,8 @@
 | 「每当本随从攻击时」（读不到被打目标） | `Actions/AfterAttackRules.Register(dbfId, 步骤)`：AFTER_ATTACK 的事件只有攻击者，触发里挂它返回的任务，步骤在攻击结算完之后跑 | `stack.Number1` 是被打目标的实体号；TheLeviathan 同一条路 | `card-TTN_330`、`card-TOY_100` |
 
 ### 2.3 历史（按时间的叙述，2026-12-13 之前每一步一条；不必读，有疑问再按加粗的标题查）
+
+**对抗轮②根噪声 A/B 不过线：噪声不采纳（2026-12-31）**：修复后协议步骤 3 的第二项（一次只改一项）。同模型同二进制两臂、无 fit 无导出（λ 格刚立的 λ05 现基直接用）：off=现行（噪声关）vs on=SOLOSTONE_ROOT_NOISE=1（ALPHA/EPS 走代码缺省 0.3/0.25；PICK_TEMP 关——终选温度是下一项）。配对对打照 searchfix/lambda 口径（宿主编排 rootnoise.sh：野猪术镜像 db69f7397791 驾线对 line-boarlock，mcts 64/32 修后搜索，SOLOSTONE_GUMBEL=0，每臂 10 片×60=600 局，种子基 51000 同 lambda.sh、先手逐局交替两臂一致；GPU 独占两臂串行=发车表先 off 后 on）：**off 356/600=59.3% [55.4,63.2] vs on 354/600=59.0% [55.0,62.9]，配对 Δ=−0.3pp；分歧 off 独胜 72／on 独胜 70，McNemar 精确 p=0.9332——噪声内持平**；零平局零未完、回合均值 19.7/20.0。内部效度双绿：**off 臂与 λ05 历史臂逐局一致 600/600**（HEAD 自 λ 对局后仅 docs 提交、二进制未漂，off=λ05 臂逐位复现，尺子同源坐实）；**两臂逐局一致 458/600**（142 局分叉=噪声实质改变搜索行为、非 no-op，env 生效坐实——判定平的不是「噪声没开」）。**处置：根噪声不采纳（不进采样配方，sample.sh/lib.sh 不动），停机计数 +1（0→1，线 3 不变）；对抗轮下一项=终选温度（SOLOSTONE_PICK_TEMP 族，留给后续格，不自行入队）**。证据：private/train-run/expert-lines/rootnoise-result.txt（判定行在尾）、两臂 TSV rootnoise-{off,on}-{0..9}.tsv 同目录、编排脚本 rootnoise.sh（all|play|collect 幂等）。
 
 **对抗轮①λ 混合价值目标 A/B 过线：λ=0.5 进配方、λ05 接新基（2026-12-31）**：修复后协议步骤 3 的第一项（一次只改一项）。两臂同语料同种子 fit 只差 λ 一面旗标（INIT=base-v1-r8 新基、SELECT=agreement、EPOCHS=25、UNFINISHED_WEIGHT=0.5 真生效——两臂命令头实证、seed=1；EXTRA_DIRS 四层含 arm1-r8stage staging 738 份——r8 重采样样本自此进交付语料，两臂同语料、样本效应不单独归因；语料 2,430 份/1,664,571 决定）：λ0=现行（VALUE_LAMBDA 缺省=1.0=关，7 轮早停 best=e2、holdout Brier 0.1188/agr 0.9096）vs λ05=0.5（9 轮早停 best=e4、0.1116/0.9098——校准增益与对局增益同向，round-7 λ 影子五臂的 Brier 最优臂这次对局面也赢了）。两臂各对 vocab-20261230 重导 onnx（carried 11,628/fresh 34=批次③新卡家族，野猪术镜像用不到、两侧对称，A/B 不受染；fit 全量结果备份 .fit-summary.json）。配对对打照 searchfix 口径（宿主编排 lambda.sh：野猪术镜像 db69f7397791 驾线对 line-boarlock，mcts 64/32 修后搜索，SOLOSTONE_GUMBEL=0，每臂 10 片×60=600 局，种子 51001+i×100、先手逐局交替两臂一致）：**λ05 356/600=59.3% [55.4,63.2] vs λ0 332/600=55.3% [51.3,59.3]，配对 Δ=+4.0pp；分歧 λ0 独胜 83／λ05 独胜 107，McNemar 精确 p=0.0949（方向正、不显著，照 searchfix-ab 先例按协议字面线判读不升级）**；零平局零未完、回合均值 19.9/19.7。**处置：λ=0.5 进配方（fit-base-v1.sh VALUE_LAMBDA 缺省已改 0.5），λ05 产物接新基——后续 fit 的 INIT=private/train-run/basesample/fit-base-v1-lambda05/base-v1-lambda05.pt；停机计数不动（保持 0）**；对抗轮下一项=根噪声（SOLOSTONE_ROOT_NOISE 族，未入队等排）。镜像口径下 r8 基线的绝对水平首次落 55% 档（与 searchfix 的 63.5% 不同模型不同尺子，不可比）。证据：private/train-run/expert-lines/lambda-result.txt（判定行在尾）、两臂 TSV lambda-{l0,l5}-{0..9}.tsv 同目录、编排脚本 lambda.sh（all 逐步幂等；本格修 VOCAB_C 未定义——lib.sh 只在 loop_init 赋值，不走 loop_init 的编排脚本要顶部自定）。
 
