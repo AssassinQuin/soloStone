@@ -37,6 +37,17 @@ internal static class LeagueReplayProof
             && answer.Process(ChooseTask.Pick(answer.Player1, answer.Rewind.KeepEntityId))
             && answer.Rewind == null && branch.Rewind != null && root.Player1.HandZone.Count == 1,
             "a seeded branch answers independently of its parent");
+        var duplicate = ReplayJson.Read(ReplayJson.Write(records[0]));
+        var option = duplicate.Steps.First(s => s.Actor == duplicate.LocalPlayer
+            && s.Kind is "option" or "end_turn" && s.Legal?.Length > 0);
+        option.Legal = option.Legal.Append(option.Legal[0]).ToArray();
+        Check(ReplayPlayer.Replay(duplicate, false).LegalFindings.Count > 0, "duplicate legal source went unnoticed");
+        var hidden = File.ReadAllText(DeckList.FindFile("data/replay-records/records/game-2026_12_21_21_06_05-19.json"));
+        var stopped = ReplayPlayer.Replay(ReplayJson.Read(hidden), false);
+        var continued = ReplayPlayer.Replay(ReplayJson.Read(hidden), false, true);
+        Check(!stopped.FullyMatched && stopped.Stage == "mulligan" && stopped.StepsCompared == 0
+            && !continued.FullyMatched && continued.OpeningFailure != null && continued.Continued
+            && continued.StepsCompared == continued.RecordedSteps, "hidden mulligan conflict was lost or stopped diagnostics");
         Corrupt(records);
         ContinueStaysClean(records);
         BottomOffersStayPut();

@@ -730,7 +730,7 @@ static void WriteReplayReport(string path, List<(string File, ReplayReport Repor
         recordedSteps = entry.Report?.RecordedSteps, firstPassActions = entry.Report?.FirstPassActions,
         retriedSteps = entry.Report?.RetriedSteps, resyncedSteps = entry.Report?.ResyncedSteps,
         skippedSteps = entry.Report?.SkippedSteps, deferredSteps = entry.Report?.DeferredSteps,
-        openingFailure = entry.Report?.Stage is "setup" or "mulligan" ? entry.Report.Details.FirstOrDefault() : null,
+        openingFailure = entry.Report?.OpeningFailure,
         mismatches = entry.Report?.Mismatches, stepsClean = entry.Report?.StepsClean, continued = entry.Report?.Continued,
     });
     Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);

@@ -20,6 +20,7 @@ namespace LeagueSim;
 /// <summary>一局记录的回放结果：比了哪些步、第一处对不上的地方（含全部差异）、合法动作清单的出入、重放时的发现。</summary>
 public sealed class ReplayReport
 {
+    public string OpeningFailure { get; internal set; }
     public string Stage { get; internal set; } = "step";        // setup / mulligan / step / final
     public int StepsCompared { get; internal set; }
     public int StepsMatched { get; internal set; }
@@ -55,7 +56,7 @@ public sealed class ReplayReport
     public bool Continued { get; internal set; }
     internal readonly HashSet<string> Noted = new();            // 记过一次的发现（同一条每一步都会再碰见）
     internal readonly HashSet<string> Ignored = new();          // 接着比时照记录补不上的那一项（如奥秘张数）：记过一处之后不再比
-    public bool FullyMatched => FirstMismatchStep < 0;
+    public bool FullyMatched => FirstMismatchStep < 0 && OpeningFailure == null;
     public string WinnerLine { get; internal set; }
 
     public override string ToString() => FullyMatched
@@ -96,14 +97,16 @@ public static class ReplayPlayer
         {
             report.Stage = "setup";
             report.FirstMismatchStep = 0;
+            report.OpeningFailure = setupError;
             report.Details.Add(setupError);
             return report;
         }
-        string mulliganError = ReplayMulligan(game, record, report, out game, onDecision);
+        string mulliganError = ReplayMulligan(game, record, report, out game, onDecision, continueOnMismatch);
         if (mulliganError != null)
         {
             report.Stage = "mulligan";
             report.FirstMismatchStep = 0;
+            report.OpeningFailure = mulliganError;
             report.Details.Add(mulliganError);
             return report;
         }

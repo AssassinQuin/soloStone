@@ -29,9 +29,21 @@ internal static class ReplayMatch
             : entry[0] is "HERO" or "HERO_POWER" ? entry[0]
             : $"{entry[0]} {(entry.Length > 1 && entry[1] != null ? ReplayCapture.EngineId(entry[1]) : "-")}";
         var want = step.Legal.Select(Normalize).OrderBy(id => id, StringComparer.Ordinal).ToList();
-        var have = ReplayCapture.LegalSignature(Runner.Legal(game)).Select(Normalize).OrderBy(id => id, StringComparer.Ordinal).ToList();
-        var engineOnly = have.Except(want).ToList();
-        var recordOnly = want.Except(have).ToList();
+        // 日志按来源列选项，目标和站位是子选项。引擎录制则每个完整任务占一行。
+        var tasks = Runner.Legal(game);
+        var have = ReplayCapture.LegalSignature(IsEngineRecord(record) ? tasks
+            : tasks.DistinctBy(t => (t.PlayerTaskType, t.Source?.Id)).ToList()).Select(Normalize).OrderBy(id => id, StringComparer.Ordinal).ToList();
+        // 同名卡有多份时仍需逐份抵消。
+        var engineOnly = new List<string>();
+        var recordOnly = new List<string>();
+        int i = 0, j = 0;
+        while (i < have.Count || j < want.Count)
+        {
+            int order = i == have.Count ? 1 : j == want.Count ? -1 : string.CompareOrdinal(have[i], want[j]);
+            if (order < 0) engineOnly.Add(have[i++]);
+            else if (order > 0) recordOnly.Add(want[j++]);
+            else { i++; j++; }
+        }
         if (engineOnly.Count == 0 && recordOnly.Count == 0) return;
         report.LegalFindings.Add($"step {s + 1}: legal actions differ: engine has [{string.Join(", ", engineOnly)}]"
             + $" not in the record; record has [{string.Join(", ", recordOnly)}] the engine does not offer");
