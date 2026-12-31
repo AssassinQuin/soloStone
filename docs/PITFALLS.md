@@ -343,8 +343,8 @@ these kinds.
 - **手牌里的随从读攻血用标签**（`p[GameTag.ATK]`）：`IPlayable` 上没有 `AttackDamage`/`Health`，那是 `ICharacter`
   的；手牌加成落在标签上，进场时带进去。Check: `card-AV_130`。
 
-- **磁力的合并附魔是 `<id>e`，卡表里有的命名成 `<id>e1`**（羁押装置 `TTN_700e1`）：`MagneticTask` 的解析加了
-  e → e1 的回落。离线池的清单只收可收集的卡，磁力合并的附魔卡要有联赛行（带行为）才能挂上。
+- **磁力落位按出牌前的物理格判定。** 满场只能选有效宿主，不临时放入第八个随从。手牌合并算打出，不另触发召唤。MagneticRules 优先读单卡声明的额外效果，普通合并附魔按 `<id>e`、`<id>e1` 查找。义肢假手另声明亡灵宿主。
+- 磁力部件合并时要计入战场提供的加减攻血。反过来，从已入场的奇利亚斯拟合模块时要扣除原有的无条件光环，否则会把光环加成误算进基础属性。
   Check: `card-TTN_700`。
 
 - **`ComplexTask.Create(ConditionTask, …)` 是无条件串联**：条件任务在里面只是顺序执行的一步，门不起作用；条件门要用
@@ -1893,6 +1893,8 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
   commands they build run inside the container; a host python path with spaces needs quoting at call sites.
 
 ## Replay records and the store
+
+- 同名随从相邻时，只比卡号可能把刚入场的副本放到已能攻击的随从位置。优先用记录的 position，同回合、缺位置时才用已有随从的攻击状态区分。不可跨回合推断。
 
 - 残骸支付资格跟玩家走。只读 Game.EnableCorpses 会漏掉开局死亡骑士和换英雄后取得权限的玩家。卡牌分支和费用校验用 CorpseRules.CanSpend，实际结算用 TrySpend。回归覆盖 blood-dk-line、card-SC_004 和 card-MIS_101。
 
