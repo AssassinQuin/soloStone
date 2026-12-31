@@ -23,9 +23,37 @@ internal static class AuditRetryProof
         CheckBranch(bury: true);
         CheckBranch(bury: false);
         CheckRejectedAnswer();
-        CheckCrossTypeDeckReplacement();
         CheckMap();
         CheckRewindEvidence();
+        CheckBand();
+        CheckCrossTypeDeckReplacement();
+    }
+
+    private static void CheckRewindEvidence()
+    {
+        StepInfo Step(params string[] cards) => new() { Actor = 1, Turn = 12, Kind = "option",
+            State = new StateInfo { P1 = new PlayerState { Hand = cards.ToList() } } };
+        var use = Step(Ogre);
+        use.Source = new() { Kind = "HERO_POWER", Card = "END_000p" };
+        var choice = Step(Ogre, Raptor);
+        choice.Kind = "choice";
+        choice.Choice = "GENERAL";
+        choice.Pick = new() { "SCH_259t" };
+        var after = Step(Ogre, Ogre);
+        var record = new ReplayRecord { LocalPlayer = 1, Steps = new() { use, choice, after } };
+        bool Inferred() => ReplayMatch.BronzeReplacedCard(record, 1);
+        MechanicProof.Check(Inferred(), "the generated minion alone changed");
+        after.State.P1.Hand[1] = Raptor;
+        MechanicProof.Check(!Inferred(), "an unchanged hand is ambiguous");
+        after.State.P1.Hand[1] = Ogre;
+        after.State.P1.Hand[0] = Raptor;
+        MechanicProof.Check(!Inferred(), "a changed prefix is not a reroll");
+        after.State.P1.Hand[0] = Ogre;
+        choice.Pick[0] = "TIME_000ta";
+        MechanicProof.Check(!Inferred(), "an explicit keep is never overridden");
+        choice.Pick[0] = "SCH_259t";
+        record.Source = new SourceInfo { Session = "solostone" };
+        MechanicProof.Check(!Inferred(), "engine answers must be exact");
     }
 
     private static void CheckCrossTypeDeckReplacement()
@@ -56,31 +84,17 @@ internal static class AuditRetryProof
         }
     }
 
-    private static void CheckRewindEvidence()
+    private static void CheckBand()
     {
-        StepInfo Step(params string[] cards) => new() { Actor = 1, Turn = 12, Kind = "option",
-            State = new StateInfo { P1 = new PlayerState { Hand = cards.ToList() } } };
-        var use = Step(Ogre);
-        use.Source = new() { Kind = "HERO_POWER", Card = "END_000p" };
-        var choice = Step(Ogre, Raptor);
-        choice.Kind = "choice";
-        choice.Choice = "GENERAL";
-        choice.Pick = new() { "SCH_259t" };
-        var after = Step(Ogre, Ogre);
-        var record = new ReplayRecord { LocalPlayer = 1, Steps = new() { use, choice, after } };
-        bool Inferred() => ReplayMatch.BronzeReplacedCard(record, 1);
-        MechanicProof.Check(Inferred(), "the generated minion alone changed");
-        after.State.P1.Hand[1] = Raptor;
-        MechanicProof.Check(!Inferred(), "an unchanged hand is ambiguous");
-        after.State.P1.Hand[1] = Ogre;
-        after.State.P1.Hand[0] = Raptor;
-        MechanicProof.Check(!Inferred(), "a changed prefix is not a reroll");
-        after.State.P1.Hand[0] = Ogre;
-        choice.Pick[0] = "TIME_000ta";
-        MechanicProof.Check(!Inferred(), "an explicit keep is never overridden");
-        choice.Pick[0] = "SCH_259t";
-        record.Source = new SourceInfo { Session = "solostone" };
-        MechanicProof.Check(!Inferred(), "engine answers must be exact");
+        StepInfo Choice(string id) => new() { Actor = 1, Turn = 10, Kind = "choice", Choice = "GENERAL", Pick = new() { id } };
+        var record = new ReplayRecord { LocalPlayer = 1, Steps = new() {
+            new() { Draws = new() { new DrawEntry(1, "ETC_080") } },
+            new() { Actor = 1, Turn = 10, Kind = "option", Source = new() { Zone = "HAND", Card = "ETC_080" } },
+            Choice("EX1_561"), Choice("LEG_CS3_031"), new() { Kind = "end_turn" }, Choice(Ogre) } };
+        MechanicProof.Check(ReplayOpening.RevealedBand(record, 1).Select(c => c.Id)
+            .SequenceEqual(new[] { "EX1_561", "LEG_CS3_031" }), "doubled battlecry reveals two band members");
+        record.Steps[0].Draws.Clear();
+        MechanicProof.Check(!ReplayOpening.RevealedBand(record, 1).Any(), "a generated manager cannot prove a starting band");
     }
 
     private static void CheckMap()

@@ -31,6 +31,8 @@ public sealed class ReplayReport
     public List<string> Notes { get; } = new();                 // 重放时照记录补的东西（隐藏信息、随机结果）：是发现，不算对不上
     public List<string> Retries { get; } = new();               // 每次重试成功的行
     // 记录点名的卡里引擎没有的（MissingCards）、有卡没有行为的（BlankCards）：这一局里碰见过的都记上，按卡牌 ID 排好。
+    /// <summary>按匿名记录和占位成员补全的备牌来源。</summary>
+    public SortedSet<string> InferredSideboards { get; } = new(StringComparer.Ordinal);
     public SortedSet<string> MissingCards { get; } = new(StringComparer.Ordinal);
     public SortedSet<string> BlankCards { get; } = new(StringComparer.Ordinal);
     // 接着比（--replay-continue）：对不上不停，一处记一行，之后照记录把引擎的可见状态校正过来，后面的每一步都从

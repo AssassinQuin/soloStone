@@ -46,8 +46,8 @@ internal static class ReplayOpening
             ?? DeckScripting.OpeningDeck(record.MulliganOf(1).Opening, filler);
         List<Card> deck2 = record.DeckOf(2)?.Cards.Select(Cards.FromId).ToList()
             ?? DeckScripting.OpeningDeck(record.MulliganOf(2).Opening, filler);
-        var sideboards1 = record.DeckOf(1)?.Sideboards ?? DefaultSideboards(deck1, Cards.FromId(hero1).Class, 1, report, format);
-        var sideboards2 = record.DeckOf(2)?.Sideboards ?? DefaultSideboards(deck2, Cards.FromId(hero2).Class, 2, report, format);
+        var sideboards1 = record.DeckOf(1)?.Sideboards ?? DefaultSideboards(record, deck1, Cards.FromId(hero1).Class, 1, report, format);
+        var sideboards2 = record.DeckOf(2)?.Sideboards ?? DefaultSideboards(record, deck2, Cards.FromId(hero2).Class, 2, report, format);
         var config = new GameConfig {
             Player1Name = "Player 1", Player2Name = "Player 2",
             Player1HeroCard = Cards.FromId(hero1), Player1HeroClass = Cards.FromId(hero1).Class,
@@ -125,8 +125,43 @@ internal static class ReplayOpening
     // DeckbuildingRules.Validate 的默认选件——记录里的真选件看不见，之后走到从选件里拿牌的步按分歧报。
     // 齐利亚斯取前两个模块（正好两个不同的模块，StartingCard 会把它们合成出场的那张）；其余按卡表顺序取
     // 头几张合规的卡，避开主牌里已有的（张数上限把选件和主牌合起来算）。
-    private static IReadOnlyDictionary<string, string[]> DefaultSideboards(List<Card> deck, CardClass heroClass, int player, ReplayReport report, FormatType format)
+    /// <summary>只在匿名日志里按打出后的连续发现恢复已揭晓的乐队成员。</summary>
+    internal static IEnumerable<Card> RevealedBand(ReplayRecord record, int player)
     {
+        if (IsEngineRecord(record) || player != record.LocalPlayer || record.DeckOf(player) != null) yield break;
+        bool drawn = false;
+        for (int i = 0; i < record.Steps.Count; i++)
+        {
+            var step = record.Steps[i];
+            if (drawn && step.Actor == player && step.Kind == "option"
+                && step.Source is { Zone: "HAND", Card: DeckbuildingRules.BandManager })
+            {
+                for (int j = i + 1; j < record.Steps.Count; j++)
+                {
+                    var choice = record.Steps[j];
+                    if (choice.Actor != player || choice.Turn != step.Turn || choice.Kind != "choice"
+                        || choice.Choice != "GENERAL" || choice.DrawsOf(player).Any()
+                        || ReplayCapture.CardOf(choice.PickedCard) is not Card selected) break;
+                    yield return selected;
+                }
+                yield break;
+            }
+            drawn |= step.DrawsOf(player).Any(d => d.Card == DeckbuildingRules.BandManager);
+        }
+    }
+
+    private static IReadOnlyDictionary<string, string[]> DefaultSideboards(ReplayRecord record, List<Card> deck, CardClass heroClass, int player, ReplayReport report, FormatType format)
+    {
+        var revealed = RevealedBand(record, player).Where(c => DeckbuildingRules.Eligible(DeckbuildingRules.BandManager, c, format)
+            && CardClassRules.IsAllowedInDeck(c, heroClass) && !deck.Any(m => m.Identity == c.Identity))
+            .DistinctBy(c => c.Identity).Take(DeckbuildingRules.SlotCount(DeckbuildingRules.BandManager)).ToArray();
+        if (revealed.Length != 0 && !deck.Any(c => c.Id == DeckbuildingRules.BandManager))
+        {
+            // 起手区保留原样，只替换明确属于未知牌库的槽位。
+            int slot = deck.FindLastIndex(c => c.Id == DeckScripting.FillerCard().Id);
+            if (slot >= record.MulliganOf(player).Opening.Count)
+                deck[slot] = Cards.FromId(DeckbuildingRules.BandManager);
+        }
         var boards = new Dictionary<string, string[]>();
         HashSet<string> main = deck.Select(card => card.Id).ToHashSet();
         foreach (string source in main.Where(DeckbuildingRules.HasSideboard))
@@ -138,9 +173,11 @@ internal static class ReplayOpening
             {
                 int slots = DeckbuildingRules.SlotCount(source);
                 var found = new List<string>(slots);
-                foreach (Card card in Cards.All)
+                var candidates = source == DeckbuildingRules.BandManager ? revealed.Concat(Cards.All) : Cards.All;
+                foreach (Card card in candidates)
                 {
                     if (found.Count == slots) break;
+                    if (found.Contains(card.Id)) continue;
                     if (main.Contains(card.Id) || !DeckbuildingRules.Eligible(source, card, format)) continue;
                     if (source == DeckbuildingRules.BandManager && heroClass != CardClass.INVALID
                         && !CardClassRules.IsAllowedInDeck(card, heroClass)) continue;
@@ -150,8 +187,9 @@ internal static class ReplayOpening
                 picks = found.ToArray();
             }
             boards[source] = picks;
+            report.InferredSideboards.Add(source);
             report.Notes.Add($"p{player}'s {source} carries a default sideboard [{string.Join(", ", picks)}]"
-                + " (the record has no deck list; the real selection is unknown)");
+                + " (unknown slots filled after any revealed selections)");
         }
         return boards;
     }

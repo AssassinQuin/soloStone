@@ -729,6 +729,7 @@ static void WriteReplayReport(string path, List<(string File, ReplayReport Repor
         retries = entry.Report?.Retries, missingCards = entry.Report?.MissingCards, blankCards = entry.Report?.BlankCards,
         recordedSteps = entry.Report?.RecordedSteps, firstPassActions = entry.Report?.FirstPassActions,
         retriedSteps = entry.Report?.RetriedSteps, resyncedSteps = entry.Report?.ResyncedSteps,
+        inferredSideboards = entry.Report?.InferredSideboards,
         inferredRewindSteps = entry.Report?.InferredRewindSteps,
         skippedSteps = entry.Report?.SkippedSteps, deferredSteps = entry.Report?.DeferredSteps, boundTargetSteps = entry.Report?.BoundTargetSteps,
         openingFailure = entry.Report?.OpeningFailure,
