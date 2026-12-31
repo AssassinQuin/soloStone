@@ -11,6 +11,7 @@ using SabberStoneCore.Model.Zones;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using SabberStoneCore.Tasks.PlayerTasks;
+using SabberStoneCore.Tasks.SimpleTasks;
 using static LeagueSim.ReplayCommon;
 
 namespace LeagueSim;
@@ -73,7 +74,8 @@ internal static class ReplayResync
             player[GameTag.TEMP_RESOURCES] = 0;
             // 水晶可以超过 10（owner 的裁决）：贴记录的法力时把上限也抬到不低于它，不然回合
             // 开始长水晶又把总水晶压回引擎的 10，下一步照旧对不上（AdoptHiddenMana 同一条路）。
-            if (want.Mana > player[GameTag.MAXRESOURCES]) player[GameTag.MAXRESOURCES] = want.Mana;
+            if (want.Mana > player[GameTag.MAXRESOURCES])
+                player[GameTag.MAXRESOURCES] = ReplayMana.RestoredCap(record, expected, p, want.Mana, report);
             player[GameTag.RESOURCES] = want.Mana;
             RestoreSpentMana(player, want);
         }
@@ -186,6 +188,22 @@ internal static class ReplayResync
             {
                 if (entity is not Minion minion) continue;
                 bool Matches(MinionState slot) => slot.Card == entity.Card.Id && slot.Kind == "MINION";
+                // 随机召唤改了别的格子时，保住同槽的技能次数。重名时要求每个同名位置都未变。
+                int slot = have.IndexOf(entity);
+                if ((minion.HasUsedTitanAbility || OldGodRules.HasAbilities(minion))
+                    && record?.Steps != null && !IsEngineRecord(record) && afterStep >= 0 && afterStep < record.Steps.Count
+                    && record.Steps[afterStep].State?.Player(playerNumber)?.Board is { } last
+                    && slot < last.Count && slot < want.Count && Matches(last[slot]) && Matches(want[slot])
+                    && last[slot].Attack == minion.AttackDamage && last[slot].Health == minion.Health
+                    && want[slot].Attack == minion.AttackDamage && want[slot].Health == minion.Health
+                    && !want[slot].Silenced && !last[slot].Silenced
+                    && Enumerable.Range(0, System.Math.Max(last.Count, System.Math.Max(have.Count, want.Count))).All(j =>
+                        (j < last.Count && Matches(last[j])) == (j < have.Count && have[j].Card.Id == entity.Card.Id)
+                        && (j < last.Count && Matches(last[j])) == (j < want.Count && Matches(want[j]))))
+                {
+                    pairs.Add((entity.Id, slot));
+                    continue;
+                }
                 if (want.Count(Matches) != 1) continue;
                 bool rush = SurvivingRush(minion, record, afterStep, playerNumber);
                 if (!minion.HasUsedTitanAbility && !rush)
@@ -235,6 +253,27 @@ internal static class ReplayResync
             bool keepAttackState = alike && record != null && !IsEngineRecord(record) && playerNumber != record.LocalPlayer
                 && entity is Minion current && current.IsSilenced == want[i].Silenced
                 && (current.HasCharge || current.IsExhausted == want[i].Exhausted);
+            // 附属物刚随巨型入场，选择快照可能没记录召唤失调。保留引擎已有的攻击限制。
+            if (alike && !want[i].Exhausted && entity is Minion { IsExhausted: true, HasCharge: false, IsRush: false } part
+                && player.Game.CurrentPlayer == player && part.NumAttacksThisTurn == 0
+                && record?.Steps != null && !IsEngineRecord(record) && afterStep >= 0 && afterStep < record.Steps.Count
+                && record.Steps[afterStep].Kind == "choice" && record.Steps[afterStep].Turn == player.Game.Turn
+                && have.Any(m => m.Card.ColossalAppendageIds?.Contains(part.Card.Id) == true)
+                && !RecordShowsAttack(record, afterStep, playerNumber, i + 1, part.Card.Id))
+                keepAttackState = true;
+            // 同一批随从集体掉血后，仅凭当前生命重建会把受过增益的随从当成未受伤。
+            if (!alike && !retained.Contains(entity.Id) && entity is Minion fresh
+                && record?.Steps != null && !IsEngineRecord(record) && afterStep >= 0 && afterStep < record.Steps.Count
+                && record.Steps[afterStep].State?.Player(playerNumber)?.Board is { Count: >= 2 } prior
+                && i < prior.Count && prior.Count <= want.Count && prior[i].Health > fresh.BaseHealth
+                && prior.Select((m, j) => m.Card == want[j].Card && m.Kind == "MINION" && m.Attack == want[j].Attack
+                    && !m.Silenced && !want[j].Silenced && m.Health == want[j].Health + 1).All(match => match))
+                fresh.BaseHealth = prior[i].Health;
+            if (!alike && !retained.Contains(entity.Id) && entity is Minion copy && IsRevelerCopy(record, afterStep, playerNumber, i, want[i]))
+            {
+                copy.BaseHealth = 2;
+                copy.Damage = 0;
+            }
             Fit(entity, want[i], keepAttackState);
             // 漏记的动作可能重开地标。仅在下一步明确使用同一格且状态已就绪时同步冷却。
             if (entity is BoardObject location && !want[i].Exhausted && location.Durability > 0
@@ -368,6 +407,25 @@ internal static class ReplayResync
         return true;
     }
 
+    // 亡语召唤的 2/2 复制没有受伤。仅沿同一格、同一身材回溯到明确的送死攻击。
+    private static bool IsRevelerCopy(ReplayRecord record, int afterStep, int owner, int slot, MinionState body)
+    {
+        if (record?.Steps == null || IsEngineRecord(record) || afterStep >= record.Steps.Count
+            || body is not { Attack: 2, Health: 2, Silenced: false } || body.Card == "REV_015") return false;
+        for (int j = afterStep; j >= 0; j--)
+        {
+            var step = record.Steps[j];
+            var board = step.State?.Player(owner)?.Board;
+            if (board == null || board.Count <= slot) return false;
+            var old = board[slot];
+            if (old.Card == "REV_015")
+                return step.Actor == owner && step.Block == "ATTACK" && step.Source?.Pos == slot + 1
+                    && step.Source.Card == old.Card && !old.Silenced && step.Target?.Kind == "MINION";
+            if (old.Card != body.Card || old.Attack != 2 || old.Health != 2 || old.Silenced) return false;
+        }
+        return false;
+    }
+
     // 一个随从的攻血照记录贴：攻击力读出来带着光环（先照记录写一次，读出来多出的就是光环那一路，再从
     // 写进去的数里减掉）；血是底血减伤（降就加伤，升就抬底血）。AdoptPlayedStandIn 也用这一条。
     internal static void FitBody(Minion minion, int attack, int health)
@@ -413,7 +471,8 @@ internal static class ReplayResync
 
     // 武器照记录摆：记录里没有就卸掉，有就对上卡、攻击力、耐久。换武器走英雄自己的装备和卸下（Hero.AddWeapon /
     // RemoveWeapon）。日志记录的剩余写成 DAMAGE（Durability 读出来是 DURABILITY - DAMAGE），底数不再动。
-    private static void ResyncWeapon(Controller player, WeaponState want, bool logRecord, ReplayReport report)
+    /// <summary>补装缺失武器时激活光环和触发，已装备同一把武器时只校正属性。</summary>
+    internal static void ResyncWeapon(Controller player, WeaponState want, bool logRecord, ReplayReport report)
     {
         var hero = player.Hero;
         Weapon weapon = hero.Weapon;
@@ -431,7 +490,9 @@ internal static class ReplayResync
                 report?.MissingCards.Add(want.Card);
                 return;
             }
-            if (Entity.FromCard(player, card) is Weapon forged) hero.AddWeapon(forged);
+            // Hero.AddWeapon 只负责装备，攻击后效果由 WeaponTask 在装备前注册。
+            if (card.Type != CardType.WEAPON) return;
+            new WeaponTask(card.Id).Process(player.Game, player, hero, null, new TaskStack());
             if ((weapon = hero.Weapon) == null) return;
         }
         weapon.AttackDamage = want.Attack;
