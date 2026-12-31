@@ -4,18 +4,14 @@ For people and coding agents alike. Be direct and brief.
 
 ## What this is
 
-A Hearthstone rules engine (modified SabberStone, AGPL) with the Wild league data and tools built on it. The goal
-(owner, 2026-12-17) is a **general Wild deck model, completed by adversarial training**: search self-play trains it
-(the network plays itself and the pool through a Monte-Carlo tree search over sampled opponent worlds; the policy head
-learns root visits, the value head learns real outcomes), and the tree search stays on at delivery as an optional
-amplifier — the recorded shape is model + search. 野猪术 (Boarlock) is the first deck: its line policy stays as teacher
-and yardstick, and round 0 trains on the Boarlock mirror before the pool opens.
+This is a Hearthstone rules engine (modified SabberStone, AGPL). The goal is a general Wild deck model trained
+by search self-play. Use [current commands](docs/training-loop/RUN.md) for experiments and the
+[training refactor plan](docs/training-loop/REFACTOR.md) for pending work. Scripted policies are optional
+diagnostics. Never treat historical recipes, private queue state or a fixture model as a production starting point.
 
 Card Standard/Wild membership derives from the set via a rotation config (`facts/league/sets.json`, read through `Card.PoolMode`); the retired pool flags and the cleanup ledger are tracker 2.3 history. Every Wild league behaviour is a single-card file carrying `[LeagueCard]`, auto-registered by `LeagueCardAttribute.Apply`, and mechanical card-file changes go through the Roslyn tool `tools/league/cardgen/LegacyConvert` (`--base-rows`, `--prune-consts`, `--rename-single`, `--dry-run`; the Python text-surgery attempt and the whole-class-move variant are PITFALLS entries). Container workflow notes: `--fast` outputs never return to the host tree — tree-mutating conversions run through the resident; the container lock wait prints progress every 30 s.
 
-The optimization/slimming/invariants round's done steps and its open GPU/adaptive-search tasks are as written in `docs/superpowers/plans/2026-12-19-optimization-*.md` and tracker 2.1.
-
-The current round (owner, 2026-12-17) is value-network V2 on the way to that loop: done steps, the step-10 self-play design that waits on the owner, and the measured numbers live in tracker 2.1 and the design specs `docs/superpowers/specs/2026-12-17-value-network-*.md`. Samples are format `solostone-samples/4` (`.ls4`), written by a simulator run without `--fast`; the advisor entry (`--advise-record`) works end to end. Alongside the training line runs the replay restoration campaign (owner, 2026-12-19, **first priority**): 100% real-match replay reproduction in batches on `main` — without it the engine's correctness and the trained models mean nothing; round 10 (2026-12-20) left 317 diff places over 47 records and the next batch works the F-class residuals defined from it. `sim/league` is a small simulator that plays deck lists against each other under a greedy, a random, the Boarlock line (`line-boarlock`, a scripted teacher), a neural policy or the search policy, and `tools/league/replay_from_log.py` turns the owner's local `Power.log` files into anonymous replay records (the replayer replays them step-exact and converts them to sample files).
+Training status lives in tracker 2.1. Older plans describe earlier experiments. Samples are format `solostone-samples/4` (`.ls4`), written by a simulator run without `--fast`; the advisor entry (`--advise-record`) works end to end. Alongside the training line runs the replay restoration campaign (owner, 2026-12-19, **first priority**): 100% real-match replay reproduction in batches on `main` — without it the engine's correctness and the trained models mean nothing; round 10 (2026-12-20) left 317 diff places over 47 records and the next batch works the F-class residuals defined from it. `sim/league` is a small simulator that plays deck lists against each other under a greedy, a random, the Boarlock line (`line-boarlock`, a scripted teacher), a neural policy or the search policy, and `tools/league/replay_from_log.py` turns the owner's local `Power.log` files into anonymous replay records (the replayer replays them step-exact and converts them to sample files).
 
 This fork split from upstream SoloStone on 2026-12-09 and keeps its engine only. The game plugin, the installer and the
 upstream test suites are gone. Upstream's AI is not used: training and advising are designed here. The rules the owner
@@ -65,11 +61,10 @@ you finish; 2.3 is history and is read only where a question points into it.
 - `--fast/--head/--with` of `rc.sh` only take effect on the lane call (the resident `exec` runs on the mount); a lane call is a one-shot call and
     carries the 25-minute duration cap — long runs go straight to `resident.sh exec/detach`; the direct usages of `container.sh`/`resident.sh`
     are unchanged (the lane call's log is `private/logs/container/<UTC戳>-lane.log`, the container label `solostone-lane=1`).
-- Trainer: `python -I -B tools/train_league.py fit|evaluate|parity|winloss …` (`tools/league/train`) reads sample files only and
-    never touches the engine. It needs torch, onnx and onnxruntime, which are in a virtual environment under `private/`
-    (never committed) and not in the system Python; its tests are part of the league tools' tests and skip what the Python
-    they run in lacks. Sample files are written by a simulator run without `--fast`, so that they land under `private/`
-    (they are format `solostone-samples/4`, `.ls4`; the round-0 collection lives under `private/train-run/round0/`).
+- Trainer entry is `tools/train_league.py`. Use `freeze` before `fit`, then `evaluate`, `export` as needed and `parity`.
+  These commands use the existing training environment. `arena` runs the simulator and `review` reads saved results.
+  Write samples and weights below a fresh `private/` run directory in mounted mode.
+
 - No SDK on the host: build and run in the container. The root `Dockerfile` builds `solostone-dev`; the run lines are in
   the tracker's 常用命令 table. `bash tools/league/container.sh '<command>'` runs a command in `solostone-dev` with the
   whole repository mounted read-write, so builds, proofs and generated files land on this tree; `--fast` syncs the tree into the container's Linux volume first (3 s) and runs there, which builds, proofs, the simulator and the gauge use (a rebuild with one card's proof is one call of about 20 s); `--head` runs the committed HEAD instead, `--with <file>` adding files of the tree; it takes a lock, one at a

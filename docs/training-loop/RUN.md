@@ -1,6 +1,8 @@
 # 训练与换座评估
 
-[冻结快照](README.md)用于复盘历史实验。新实验直接走 `tools/train_league.py`。以下命令在仓库根目录运行，样本、权重和结果放在被 Git 忽略的 `private/`。在训练机的 resident 内用已有训练环境执行，先确认模型词表与本轮引擎一致。
+[重构交接与 CPU 实测](REFACTOR.md)列出已知问题和待开发接口。[历史结果](README.md)仅供复盘。新实验直接走 `tools/train_league.py`。以下命令在仓库根目录运行，样本、权重和结果放在被 Git 忽略的 `private/`。在训练机的 resident 内用已有训练环境执行，先确认模型词表与本轮引擎一致。
+
+**当前限制**：生产采样不要同时传 `--samples-dir` 和 `--log-dir`，逐局日志会导致搜索根值丢失。复盘使用相同种子单独跑。保留标准输出与容器任务日志。冻结前核对回退、作废和拒答计数。现有质量标记不能识别所有拒答。平局会中止当前 arena，保留失败目录。训练不要求脚本老师。示例中的镜像只用于排错。
 
 ## 先测已有的两个模型
 
@@ -37,7 +39,7 @@ sim() { dotnet "${SOLOSTONE_BUILD_CACHE:-/cache/build-src}/artifacts/bin/LeagueS
 sim --deck db69f7397791 --opponent db69f7397791 --seed 9100001 --games 100 \
     --policy mcts --model "$champion" --strict-pool --mcts-simulations 64 --mcts-wave 8 \
     --samples-dir private/train-run/clean
-sim --games 2 --seed 9200001 --policy mcts --model "$champion" --mcts-simulations 64 \
+sim --games 2 --seed 9200001 --policy mcts --model "$champion" --strict-pool --mcts-simulations 64 --mcts-wave 8 \
     --combo-budget 32 --log-dir private/combo-check
 ```
 
@@ -93,7 +95,7 @@ champion=private/champion-aligned.onnx
 | 旧步骤 | 处理 |
 |---|---|
 | 严格准入后再给未完局降权 | 已无对应样本，省略该参数 |
-| 每项实验复制一套发车、收表、判定脚本 | 统一用 arena，历史脚本只用于复盘 |
+| 每项实验复制一套发车、收表、判定脚本 | 统一用 arena，旧实验只保留结果 |
 | 单老师镜像、裸模型对带搜索对手 | 作为专项诊断，退出晋级判定 |
 | agreement 选择搜索模型、持平即晋级 | 分别由 visits 和独立换座对战取代 |
 | 根噪声、温度、混合价值、空费降权 | 留给单变量实验，不自动进入基础配方 |

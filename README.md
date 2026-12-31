@@ -3,16 +3,17 @@
 A Hearthstone rules engine, kept from [SoloStone](https://github.com/KeyStarr/SoloStone) (a heavily modified
 [SabberStone](https://github.com/HearthSim/Sabberstone)), plus the Wild league data and tools built on it.
 
-**The goal (owner, 2026-12-17) is a general Wild deck model, completed by adversarial training.** The adversarial
-training is search self-play: the network plays itself and the pool through a Monte-Carlo tree search that samples
-opponent worlds, learns the policy head from the search's root visits and the value head from real outcomes, and every
-round must beat the last on paired games. The search is the training engine, not an intermediate to throw away. At delivery it stays
-on as an optional amplifier (the recorded shape is *model + search*). 野猪术 (Boarlock) is the first
-deck: its scripted line (`line-boarlock`) stays as the training teacher and the correctness yardstick, and round 0
-trains on the Boarlock mirror before the 37-archetype Wild pool opens up. The PPO plan (V-trace, snapshot pools,
-exploiters) is postponed until the loop stalls. The decisions are recorded in the tracker's section 9.
+The goal is a general Wild deck model trained through search self-play. MCTS samples hidden worlds from public
+evidence. The policy learns from search distributions and the value head learns game outcomes. Evaluate candidates
+in paired matches with the same search budget. Scripted lines are optional diagnostics. No teacher or mirror-only
+opening stage is required. Search remains optional at inference.
+
+See the [current commands](docs/training-loop/RUN.md) and the [GPU refactor handoff](docs/training-loop/REFACTOR.md).
+The handoff separates measured CPU results from acceptance tests still to run.
 
 ## Milestones
+
+These entries record historical experiments. Use the training guide above for current commands and acceptance checks.
 
 Progress at a glance. Every number behind a row lives in the tracker, `docs/WILD_LEAGUE_TRACKER.md` (state table in
 2.1, history in 2.3); a row moves only when its evidence landed in the tracker.
@@ -47,7 +48,7 @@ Progress at a glance. Every number behind a row lives in the tracker, `docs/WILD
 - `dotnet run -c Release --project tests/league/LeagueProof.csproj`
 - `pip install -r tools/league/requirements.txt`, then `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`
 - The [training guide](docs/training-loop/RUN.md) covers deck-aware sampling, combo traces, the optional `--heads plan` objective and turn coverage.
-- The trainer and paired arena share `tools/train_league.py`. The trainer (`freeze|fit|evaluate|parity|winloss`) needs torch, onnx and onnxruntime;
+- The trainer and paired arena share `tools/train_league.py`. The trainer (`freeze|fit|evaluate|export|parity|winloss`) needs torch, onnx and onnxruntime;
   they live in a virtual environment, not the system Python.
 - Nothing needs to be installed on the host: the root `Dockerfile` builds an image with that SDK and Python
   (`bash tools/league/container.sh '<command>'` runs one command in it).

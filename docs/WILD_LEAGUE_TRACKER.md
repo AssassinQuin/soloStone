@@ -92,11 +92,11 @@
 
 重演有 198 个差异步号，另有 27 条终局差异。合法动作差异集中在 3 局，明细与校正边界见 2.3。
 
-训练新实验见[运行说明](training-loop/RUN.md)，过往判定见[冻结快照](training-loop/README.md)。
+训练见[现行命令](training-loop/RUN.md)和[重构交接](training-loop/REFACTOR.md)。[历史结果](training-loop/README.md)只供复盘。
 
 | 项 | 现状 |
 |---|---|
-| 训练与对抗评估 | 开局牌表与公开采样分离，搜索记录跨回合覆盖率，组合候选可复盘。freeze、fit、evaluate 共用清单，plan 增加终局窗口，arena 同预算换座。小样本已跑通，正式胜率待训练机验证。见[运行说明](training-loop/RUN.md)。 |
+| 训练与对抗评估 | CPU 小样本已走完采样、四头训练、导出、回采、续训与换座复核，未晋级。日志丢根值、公开牌池失败、未见卡拒答与平局中断待修。GPU 未验。[任务、基线和验收](training-loop/REFACTOR.md) |
 | 相邻伤害（audit-adjacent） | 侏儒飞行员诺莉亚（TOY_100）使用 CombatRules.Cleave。战斗伤害前锁定相邻实体，原目标死亡或亡语补位不改变落点，覆盖左端、中间、右端。 |
 | 双目标（audit-dual） | 混乱吞噬（TTN_932）出牌前检查友方祭品，选择界面复用同一条件。保留先选敌方再选友方的两步记录，验证四组目标与录制重演。 |
 | 快照类型（audit-snapshot） | `SnapshotTypeNames.Published` 固定原 509 个编号，只能追加。绑定缺失或重复时显式失败。旧卡牌定义编码逐字节核对，对局快照仍校验字段指纹和构建版本。 |
