@@ -117,18 +117,7 @@ CPU 多局独立 Runner → 各局小波次 Search → 编码、精确去重
 
 ## 8. 基线复现与修后对照
 
-只用已有环境。在仓库根执行，先检查工作区与在跑任务。需 GPU 时在**新建** resident 前设置下列变量，已有 CPU 容器不会自动变成 GPU 容器。不要中断别人的作业。训练环境位置以机器实际配置为准。没有 CUDA 时只跑 CPU 正确性，GPU 结果留空。每个容器命令走仓库日志入口。
-
-```bash
-git status -sb
-git rev-parse HEAD
-bash tools/league/resident.sh status
-# 确认当前没有其他任务占用后，在 GPU 机启动
-SOLOSTONE_GPU=1 SOLOSTONE_ORT_DEVICE=cuda bash tools/league/resident.sh start
-bash tools/league/resident.sh exec 'dotnet --version && nvidia-smi && /cache/venv-train-linux/bin/python -I -B -c "import torch; print(torch.__version__,torch.cuda.is_available()); assert torch.cuda.is_available()"'
-bash tools/league/resident.sh exec 'dotnet run -c Release --no-build --project tests/league/LeagueProof.csproj -- --league-search-only --league-search-invariants-only --league-search-planning-only --league-evaluator-only --league-samples-only --league-observation-only --league-neural-policy-only --league-selfplay-only --league-mcts-canary-only --search-pick-temp-only --search-root-noise-only'
-bash tools/league/resident.sh exec '/cache/venv-train-linux/bin/python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"'
-```
+日常使用 [RUN](RUN.md) 和 `./solo check`。以下仅供复现旧环境。需要 GPU 时先确认训练解释器能访问 CUDA，检查模拟器日志中的 provider。保留当前工作区与提交号，不中断其他任务。
 
 下两段为 **旧版故障复现**。将两段 Bash 依次保存到同一个新的 `private/repro.sh`，在宿主执行 `bash tools/league/resident.sh exec 'bash private/repro.sh'`。若只排查 A1，可在打印 finite roots 后停止。样本仅用于对照，不得进入生产数据。GPU 机还要查模拟器日志的 CUDA provider 启用信息。CPU 与 GPU 浮点不同，优先在同一设备做日志 A/B。若测试模型词表已变，先核对版本，禁止跳过词表检查。
 
@@ -197,7 +186,7 @@ arena_check 8 9735001
 arena_check 8 9734001
 ```
 
-收尾运行全量 `bash tools/league/proof-run.sh --all`、工具测试、严格 JSON 解析、公开信息不泄漏测试和第二轮回采。仅停止本任务启动的 resident。保留 private 下记录，不提交模型、日志或私人路径。
+收尾运行`./solo check`、严格 JSON 解析、公开信息不泄漏测试和第二轮回采。仅停止本任务启动的 resident。保留 private 下记录，不提交模型、日志或私人路径。
 
 ## 9. 交付要求
 

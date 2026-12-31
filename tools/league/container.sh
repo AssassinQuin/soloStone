@@ -9,9 +9,7 @@
 #     bash tools/league/container.sh --fast 'dotnet run -c Release --no-build --project tests/league/LeagueProof.csproj -- --card-AV_205-only'
 #   bash tools/league/container.sh --head [--with <文件>]... '<命令>'   一次性容器，内容换成已提交的 HEAD，再叠加上面点名的文件
 #     bash tools/league/container.sh --head 'dotnet run -c Release --no-build --project tests/league/LeagueProof.csproj'
-#   bash tools/league/container.sh --lane [--fast|--head] '<命令>'   资源车道：不占主锁，与常驻并行跑（一般由 tools/league/rc.sh
-#     调度；自己手调可以，两条车道调用不能并行——车道锁会拦）。构建缓存与树同步目录用车道自己的 /cache/build-*-lane-<id>。
-#
+#   --lane 由 ./solo 在常驻容器占用主锁时选择，独立缓存和锁。
 # 长跑（采样、训练轮次）用常驻容器：tools/league/resident.sh 起一个不退出的容器、占着同一把锁（持有人记成 container:<名字>），
 # 下面的等锁认这种持有人——看容器在不在，不看进程。
 #
@@ -100,26 +98,14 @@ source "$(dirname "$0")/container_common.sh"
 ensure_logstream
 
 if [[ $LANE == 1 ]]; then
-  # 资源车道锁：不占主锁（常驻持锁时长跑照样并行）。rc.sh 已经拿着时（SOLOSTONE_LANE_PID 指着它）替它
-  # 跑、不碰锁；否则自己拿，拿不到（mkdir 失败且 pid 不是 rc.sh 的）就是另一条车道在跑，退 3。
-  if mkdir "$LANE_LOCK" 2>/dev/null; then
-    echo $$ > "$LANE_LOCK/pid"
-    LANE_MINE=1
-  elif [[ -n ${SOLOSTONE_LANE_PID:-} && $(cat "$LANE_LOCK/pid" 2>/dev/null || true) == "$SOLOSTONE_LANE_PID" ]]; then
-    LANE_MINE=0
-  else
-    echo "lane: another lane call is running (holder: $(cat "$LANE_LOCK/pid" 2>/dev/null || echo unknown)); go through tools/league/rc.sh" >&2
-    exit 3
-  fi
-  TMP=$(mktemp -d)
-  # 锁的收尾（摘 pid、rmdir 重试）在 lock_release；本进程的临时目录自己清。替 rc.sh 拿的锁不归这里放。
-  release() { rm -rf "$TMP"; if [[ ${LANE_MINE:-0} == 1 ]]; then lock_release "$LANE_LOCK"; fi; }
+  active_lock=$LANE_LOCK
+  lock_acquire lane "$active_lock" yes 3 "$(conf_val SOLOSTONE_LANE_WAIT 60)"
 else
-  lock_acquire container "$LOCK" yes
-  TMP=$(mktemp -d)
-  # 锁的收尾（摘 pid、rmdir 重试）在 lock_release；本进程的临时目录自己清。
-  release() { rm -rf "$TMP"; lock_release "$LOCK"; }
+  active_lock=$LOCK
+  lock_acquire container "$active_lock" yes
 fi
+TMP=$(mktemp -d)
+release() { rm -rf "$TMP"; lock_release "$active_lock"; }
 trap release EXIT
 # 本地的 dev.sh（不入库）用另一个锁；它在的话也按先来后到（车道不等它——车道就是为了不等）。
 OTHER="$ROOT/.superpowers/sdd/2026-12-09-t2-boarlock-playable/.devsh.lock"

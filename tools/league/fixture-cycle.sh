@@ -11,7 +11,7 @@ PY=private/venv-train/Scripts/python.exe     # 训练 venv（有 onnx；Windows 
 
 cd "$ROOT"
 echo "== dump-vocab ($PREFIX)"
-COPYFILE_DISABLE=1 bash tools/league/container.sh 'cd /src && dotnet run -c Release --no-build --project sim/league/LeagueSim.csproj -- --dump-vocab '"$PREFIX"' 2>&1 | tail -1' || exit 1
+./solo sim --dump-vocab "$PREFIX" | tail -1
 
 echo "== fixtures (tiny-evaluator, tiny-policy)"
 "$PY" tools/league/train/fixture.py tests/league-tools/data/tiny-evaluator.onnx \
@@ -20,4 +20,4 @@ echo "== fixtures (tiny-evaluator, tiny-policy)"
   --card-vocab "$PREFIX-cards.txt" --arch-vocab "$PREFIX-archs.txt" | tail -1
 
 echo "== the five vocab-sensitive proofs"
-bash tools/league/proof-run.sh --fast game-log league-advise league-evaluator league-neural-policy league-search
+./solo test game-log league-advise league-evaluator league-neural-policy league-search

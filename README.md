@@ -43,20 +43,24 @@ Progress at a glance. Every number behind a row lives in the tracker, `docs/WILD
 
 ## Build and test
 
-- .NET SDK 10.0.402 exactly (`global.json` pins it); Python 3.11.
-- `bash tools/league/container.sh --fast true` verifies the Release build and DLL dependencies.
-- `bash tools/league/proof-run.sh --all` runs the working snapshot. Use `bash tools/league/proof-run.sh league-samples` for one group.
-- `pip install -r tools/league/requirements.txt`, then `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`
-- The [training guide](docs/training-loop/RUN.md) covers deck-aware sampling, combo traces, the optional `--heads plan` objective and turn coverage.
-- The trainer and paired arena share `tools/train_league.py`. The trainer (`freeze|fit|evaluate|export|parity|winloss`) needs torch, onnx and onnxruntime;
-  they live in a virtual environment, not the system Python.
-- Nothing needs to be installed on the host: the root `Dockerfile` builds an image with that SDK and Python
-  (`bash tools/league/container.sh '<command>'` runs one command in it).
+Run `./solo` from the repository root to see the available tasks. Use Git Bash on Windows.
+The container image uses .NET 10.0.402. Training uses an existing Python 3.11 training environment.
+
+| Task | Command |
+|---|---|
+| Test a change | `./solo test league-samples` |
+| Run all engine proofs | `./solo test` |
+| Check before committing, including the SDK canary and Python tests | `./solo check` |
+| List decks | `./solo sim --list` |
+| Train and evaluate a candidate | `./solo train --samples private/samples --out private/run-01` |
+
+Testing uses the working snapshot by default. Use `./solo test --head` for the last commit.
+The [training guide](docs/training-loop/RUN.md) covers sampling, training, model export and paired evaluation.
 
 ## Run the simulator
 
-`bash tools/league/container.sh 'dotnet run -c Release --no-build --project sim/league/LeagueSim.csproj'` plays 20 Boarlock mirror games with the greedy policy and
-prints the results. Options go after `--`, for example `-- --games 30 --policy greedy --opponent-policy random --check`;
+`./solo sim` plays 20 Boarlock mirror games with the greedy policy and
+prints the results. For example, run `./solo sim --games 30 --policy greedy --opponent-policy random --check`;
 `--check` verifies the game's invariants after every action. The full list is at the top of `sim/league/Program.cs`.
 
 ## Replay records from a match log

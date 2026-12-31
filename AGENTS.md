@@ -22,17 +22,12 @@ you finish; 2.3 is history and is read only where a question points into it.
 ## Build and test
 
 - .NET SDK **10.0.402** exactly (`global.json` pins it). Python 3.11 with `pip install -r tools/league/requirements.txt`.
-- Verify the Release build with `bash tools/league/container.sh --fast true`. The gate checks project inputs, DLLs and dependency copies.
-- Run `bash tools/league/proof-run.sh --all` for the working snapshot or `bash tools/league/proof-run.sh league-samples` for a group.
-  A valid run requires exit zero and a nonempty proof summary. Re-enter the wrapper after changing sources.
-- League tools: `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"`.
+- Use `./solo test [group ...]` for engine proofs and `./solo check` before committing. The latter runs all proofs, the real SDK build canary and Python tests.
+  Require exit zero and a nonempty proof summary. Use `./solo build` for build-only verification and `./solo test --head` only for the last commit.
 - The numbers a commit records (proofs, definitions, tool tests, the gauge's three): `python -I -B tools/league/numbers.py --gauge` prints them; none is copied by hand, and the output of its two container steps (proofs, gauge) lands in `private/logs/gauge/numbers-<stamp>/` (the unified log root, 2026-12-20).
-- Simulator: `bash tools/league/container.sh 'dotnet run -c Release --no-build --project sim/league/LeagueSim.csproj'` plays 20 Boarlock mirror games; the options are
-    listed at the top of `sim/league/Program.cs`, the interface (policies, search diagnostics, `--mcts-wave`, `--deck @`,
-    `--profile-search`, roll-forward labels and their intervals) in the tracker's section 6.
-    On the GPU: `SOLOSTONE_GPU=1 SOLOSTONE_ORT_DEVICE=cuda bash tools/league/container.sh …` and the run prints
-    `ort: CUDA execution provider enabled`. Proofs do not need the GPU; `--fast` cannot see `private/`, so a model kept there
-    is run in tree mode.
+- `./solo sim --list` lists decks. See tracker §6 for simulator options. Verify the CUDA provider in GPU logs.
+- `./solo train --samples DIR ... --out NEW_DIR` freezes, fits, evaluates and checks ONNX parity.
+  Use `./solo arena` for paired evaluation. Store artifacts under private/. See docs/training-loop/RUN.md.
 - Benchmark (the gauge for the speed and memory steps, `docs/superpowers/specs/2026-12-19-optimization-slimming-invariants-design.md`): `SOLOSTONE_GPU=1 bash tools/league/resident.sh start` first (the container needs the GPU at creation), then `bash tools/league/resident.sh exec 'bash tools/league/bench.sh'` — a fixed 20-game set, a 1/3/5/6-process concurrency sweep and a memory-map breakdown; logs under `private/bench/<stamp>/`, about 12 minutes.
 - Resident container (long runs — sampling, training rounds): `bash tools/league/resident.sh start|exec|detach|status|stop`
     starts a non-exiting `solostone-dev` holding the same lock as `container.sh` (which then waits); the repository is at
@@ -53,17 +48,8 @@ you finish; 2.3 is history and is read only where a question points into it.
     cleanly: no container is left behind (a timed-out `container.sh` call removes its labelled container, `replay-round.sh`
     stops the resident it started). Rule (owner, 2026-12-18): everything run inside docker leaves a log file — never let a
     container command's output go nowhere. Stop the resident when done — it blocks every other container call.
-- `bash tools/league/rc.sh '<command>'` uses or starts the resident and can use a separate resource lane.
-  Explicit `--fast` or `--head [--with file]` always uses a one-shot container. When the resident holds the main lock
-  and no lane is available, the command fails. Use `--tree` on proof-run.sh to request the mount explicitly.
-  Long jobs use `resident.sh exec/detach`. Keep the source tree stable through a run.
-- Trainer entry is `tools/train_league.py`. Use `freeze` before `fit`, then `evaluate`, `export` as needed and `parity`.
-  These commands use the existing training environment. `arena` runs the simulator and `review` reads saved results.
-  Write samples and weights below a fresh `private/` run directory in mounted mode.
-
-- Run builds inside the container. The mount exposes `private/` and writes to the host.
-  `--fast` extracts tracked and nonignored untracked files in an empty container directory. `--head` uses the committed snapshot.
-  Run the SDK canary with `bash tools/league/container.sh --fast 'python3 -I -B -m unittest discover -s tests/league-tools -p test_build_inputs.py'`.
+- The launcher uses fresh snapshots for tests and mounts for simulation. An existing resident can serve mounted work.
+  Snapshot jobs fail if the resident holds the main lock and no parallel lane is available. Keep sources stable during a run.
 - 归一的构建输出（负责人 2026-12-21「编译问题太多，模式太多，简化、归一」的落地）：容器里的构建把 bin/obj 统一落到
   共享卷的 `SOLOSTONE_BUILD_CACHE=/cache/build-*`（根 `Directory.Build.props` 的 ArtifactsPath），宿主挂载的仓库树只留
   源码；树模式用 `/cache/build-src`，`--fast` 每个工作树一份 `/cache/build-tree-<id>`，互不污染。`build_gate.sh`（每次

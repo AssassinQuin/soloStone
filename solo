@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# 宿主只负责选择执行环境。业务参数原样交给模拟器和训练器。
+set -euo pipefail
+cd "$(dirname "$0")"
+usage() {
+  cat <<'HELP'
+./solo <任务> [参数]
+
+  test [组名...]       回归测试，默认全部。加 --head 只验证已提交版本
+  check                提交前检查，含引擎、构建缓存金丝雀和 Python 测试
+  sim [参数...]        模拟对局，./solo sim --list 查看牌表
+  train --samples 目录... --out 新目录 [参数...]
+                       严格冻结 → 训练 → 留出评估 → ONNX 对齐
+  arena [参数...]      换座对战，./solo arena --help 查看参数
+
+  matrix 新目录 键,键   多牌表对战，可加 --shards N 并行
+  build                校验 Release 构建
+  trainer <阶段> ...   单独运行 freeze、fit、evaluate、parity、export、review 等
+HELP
+}
+fail() { echo "solo: $*" >&2; exit 2; }
+task=${1:-help}
+case $task in
+  help|-h|--help) usage; exit 0 ;;
+  test|check|sim|matrix|train|arena|trainer|build) shift ;;
+  *) usage >&2; fail "未知任务 $task" ;;
+esac
+source tools/league/container_common.sh
+
+# 快照只给验证任务。模型和样本需要挂载，长任务不受短任务的默认时限影响。
+snapshot() {
+  local mode=$1 command=$2
+  local flags=("$mode")
+  if resident_running; then
+    [[ -z ${SOLOSTONE_NO_LANE:-} ]] && host_room || fail "快照资源不足，未改用挂载工作区"
+    flags+=(--lane)
+  fi
+  SOLOSTONE_GPU=0 SOLOSTONE_ORT_DEVICE=cpu bash tools/league/container.sh "${flags[@]}" "$command"
+}
+mounted() {
+  local command=$1 args
+  shift
+  if (( $# )); then printf -v args ' %q' "$@"; command+=$args; fi
+  if resident_running; then
+    bash tools/league/resident.sh exec "$command"
+  else
+    CONTAINER_TIMEOUT=${CONTAINER_TIMEOUT:-0} bash tools/league/container.sh "$command"
+  fi
+}
+
+# 纯 Python 阶段优先使用现成的宿主训练环境，避免为训练重复编译引擎。
+python_job() {
+  local py
+  for py in "${SOLOSTONE_TRAIN_PYTHON:-}" private/train-venv/bin/python private/venv-train/Scripts/python.exe; do
+    if [[ -x $py ]]; then
+      echo "solo: python=$py" >&2
+      "$py" -I -B "$@"
+      return
+    fi
+    [[ -z $py || $py != "${SOLOSTONE_TRAIN_PYTHON:-}" ]] || fail "训练解释器不可执行 $py"
+  done
+  mounted 'test -x /cache/venv-train-linux/bin/python || { echo "solo: 请用 SOLOSTONE_TRAIN_PYTHON 指向已有训练环境" >&2; exit 2; }
+  /cache/venv-train-linux/bin/python -I -B' "$@"
+}
+
+proofs() {
+  local mode=--fast name cmd='dotnet "$SOLOSTONE_BUILD_CACHE/artifacts/bin/LeagueProof/release/LeagueProof.dll"'
+  if [[ ${1:-} == --head ]]; then mode=--head; shift; fi
+  for name in "$@"; do
+    [[ $name =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]] || fail "无效测试名 $name"
+    cmd+=" --$name-only"
+  done
+  if [[ $task == check ]]; then
+    cmd+=$'\npython3 -I -B -m unittest discover -s tests/league-tools -p test_build_inputs.py'
+  fi
+  # 管道两侧都必须成功，单条断言的 PASS 不算整组完成。
+  snapshot "$mode" "$cmd" | awk '
+    /^PASS [1-9][0-9]* league proofs( |$)/ { passed=1; print; next }
+    /^FAIL/ { failed=1; remaining=4 }
+    /^Ran [0-9]+ tests? in |^OK$|^ERROR:|^Traceback/ { print; next }
+    /build-gate:|^build: |error CS|error MSB|Exception|Error:/ { remaining=1 }
+    remaining>0 { print; remaining--; fflush() }
+    END { if (!passed || failed) { print "solo: 缺少有效的测试通过汇总" > "/dev/stderr"; exit 1 } }' || {
+      local status=("${PIPESTATUS[@]}")
+      if (( status[0] )); then return "${status[0]}"; fi
+      return "${status[1]}"
+    }
+}
+
+# Bash 先解析完整分派，再启动耗时任务。退出时不继续读取可能已更新的文件尾。
+{
+case $task in
+  build) (( $# == 0 )) || fail "build 无参数"; snapshot --fast true ;;
+  test) proofs "$@" ;;
+  check)
+    (( $# == 0 )) || fail "check 无参数"
+    proofs
+    # 工具测试含故意失败的命令样例，终端只显示 unittest 的结论和真实失败栈。
+    python_job -m unittest discover -s tests/league-tools -p 'test_*.py' 2>&1 | awk '
+      /^Ran [1-9][0-9]* tests? in / { ran=1; print; next }
+      /^solo:|^OK($| )|^FAILED / { print; next }
+      /^FAIL: |^ERROR: |^Traceback / { diagnostic=1 }
+      diagnostic { print }
+      { recent[NR%10]=$0 }
+      END { if (!ran) { for (i=NR-9;i<=NR;i++) if (i>0) print recent[i%10]; exit 1 } }' ;;
+  sim) mounted 'dotnet "$SOLOSTONE_BUILD_CACHE/artifacts/bin/LeagueSim/release/LeagueSim.dll"' "$@" ;;
+  matrix) mounted 'bash tools/league/matrix.sh' "$@" ;;
+  arena) mounted 'python3 -I -B tools/train_league.py arena' "$@" ;;
+  train) python_job tools/train_league.py round "$@" ;;
+  trainer)
+    [[ ${1:-} != arena ]] || fail "换座对战请用 ./solo arena"
+    python_job tools/train_league.py "$@" ;;
+esac
+exit 0
+}

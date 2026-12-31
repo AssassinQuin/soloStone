@@ -422,21 +422,34 @@ def bench(args) -> int:
 
 # ---- 命令行 ---------------------------------------------------------------------------------
 
-def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="train the league's policy and value network from simulator samples")
-    commands = parser.add_subparsers(dest="command", required=True)
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    arena.register(commands)
-    source = commands.add_parser("freeze", help="validate and lock sample sources, seats and split")
-    source.add_argument("--samples", nargs="+", required=True, type=Path)
-    source.add_argument("--out", type=Path, required=True)
-    source.add_argument("--seats", nargs="+", type=int, choices=(1, 2), default=[])
-    source.add_argument("--holdout-frac", type=float, default=HOLDOUT_FRACTION)
-    source.add_argument("--strict-admission", action=argparse.BooleanOptionalAction, default=True)
-    source.set_defaults(work=freeze)
-    run = commands.add_parser("fit", help="fit a verified corpus, write .pt, .onnx and .json")
-    run.add_argument("--corpus", type=Path, required=True)
-    run.add_argument("--out", required=True, help="output path prefix")
+def train_round(args, parser) -> int:
+    """一轮只用一份严格清单，保留失败阶段的文件，禁止覆盖旧实验。"""
+    directory = args.out
+    directory.mkdir(parents=True, exist_ok=False)
+    corpus = directory / "corpus.json"
+    prefix = directory / "model"
+    print(f"[1/4] freeze {corpus}", flush=True)
+    report = datasets.freeze(corpus, args.samples, args.seats, args.holdout_frac, True)
+    print(json.dumps(report, indent=2))
+    print(f"[2/4] fit {prefix}", flush=True)
+    options = argparse.Namespace(**vars(args))
+    options.out, options.corpus = str(prefix), corpus
+    result = fit(options)
+    if result:
+        return result
+    print("[3/4] evaluate", flush=True)
+    evaluation = parser.parse_args(["evaluate", "--corpus", str(corpus), "--models", str(prefix.with_suffix(".pt")),
+                                    "--out", str(directory / "evaluation.json"), "--device", args.device])
+    result = evaluate(evaluation)
+    if result:
+        return result
+    print("[4/4] parity", flush=True)
+    check = parser.parse_args(["parity", "--model", str(prefix), "--samples", str(args.samples[0])])
+    check.seats = args.seats
+    return parity(check)
+
+
+def fit_options(run, device):
     run.add_argument("--heads", type=heads_arg, default=HEAD_SETS["v2"], help="value (V), v1 (value, policy, keep), v2 (seven), plan (value, policy, belief, horizon), or head names joined by '+'")
     run.add_argument("--weights", type=weights, default={}, help="head weights, e.g. route=0,belief=0.5; a head with weight 0 is not trained or exported")
     run.add_argument("--unimplemented-weight", type=float, default=1.0,
@@ -484,6 +497,31 @@ def main(argv=None) -> int:
                           "只作用于分布头的交叉熵路")
     run.add_argument("--select", choices=tuple(selection.METRICS),
                      help="defaults to visits for search policy training, pooled Brier otherwise")
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="train the league's policy and value network from simulator samples")
+    commands = parser.add_subparsers(dest="command", required=True)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    arena.register(commands)
+    source = commands.add_parser("freeze", help="validate and lock sample sources, seats and split")
+    source.add_argument("--samples", nargs="+", required=True, type=Path)
+    source.add_argument("--out", type=Path, required=True)
+    source.add_argument("--seats", nargs="+", type=int, choices=(1, 2), default=[])
+    source.add_argument("--holdout-frac", type=float, default=HOLDOUT_FRACTION)
+    source.add_argument("--strict-admission", action=argparse.BooleanOptionalAction, default=True)
+    source.set_defaults(work=freeze)
+    run = commands.add_parser("fit", help="fit a verified corpus, write .pt, .onnx and .json")
+    run.add_argument("--corpus", type=Path, required=True)
+    run.add_argument("--out", required=True, help="output path prefix")
+    fit_options(run, device)
+    cycle = commands.add_parser("round", help="strict freeze, fit, held-out evaluation and ONNX parity")
+    cycle.add_argument("--samples", nargs="+", required=True, type=Path)
+    cycle.add_argument("--seats", nargs="+", type=int, choices=(1, 2), default=[])
+    cycle.add_argument("--holdout-frac", type=float, default=HOLDOUT_FRACTION)
+    cycle.add_argument("--out", type=Path, required=True, help="new run directory")
+    fit_options(cycle, device)
+    cycle.set_defaults(work=train_round, heads=heads_arg("plan"))
     run.set_defaults(work=fit)
     look = commands.add_parser("evaluate", help="the evaluation table on the held-out seeds, several models side by side")
     look.add_argument("--models", nargs="+", required=True, help="checkpoints (.pt), e.g. V.pt v1.pt v2.pt")
@@ -530,12 +568,14 @@ def main(argv=None) -> int:
     mark.add_argument("--runs", type=int, default=200, help="timed runs per measurement, after 10 warmups")
     mark.set_defaults(work=bench)
     args = parser.parse_args(argv)
-    if getattr(args, "work", None) is fit:
+    if args.work in (fit, train_round):
         if args.device == "cpu":
             print("fit is using CPU", file=sys.stderr)
         # 统一日志（tools/league/logsetup.py 是唯一定义处）：fit 这类长跑自己落一份 train 域的任务日志，
         # stdout/stderr（tqdm 的进度条在内）同时镜像进去；stdout 照旧流向调用方，重定向不重定向都有一份。
         from .. import logsetup
-        path = logsetup.attach("train", "fit", "train_league.py fit")
+        path = logsetup.attach("train", args.command, "train_league.py " + args.command)
         print(f"job log: {path}", flush=True)
+    if args.work is train_round:
+        return train_round(args, parser)
     return args.work(args)

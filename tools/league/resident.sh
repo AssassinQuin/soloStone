@@ -2,7 +2,7 @@
 
 # 在 solostone-dev 常驻容器里跑命令（仓库根目录下）。先 start 一次，之后的命令用 docker exec 进去跑：不用每条命令起一次容器，
 # 也没有 container.sh 每次调用的时长上限。给长跑用：采样、训练轮次（价值网络修订稿「已定」第 10 条）。
-# 一般短命令的入口是 tools/league/rc.sh（常驻优先 + 资源车道）；这个脚本管常驻本身。
+# 一般短命令的入口是 ./solo（按任务选择容器）；这个脚本管常驻本身。
 #   bash tools/league/resident.sh start             起容器，占住单车道锁（持有人记成 container:<名字>）
 #   bash tools/league/resident.sh exec '<命令>'      在容器里跑，输出流式打印并自动落一份日志（private/logs/container/<UTC戳>-exec.log，退出码保留）
 #   bash tools/league/resident.sh detach '<命令>'    在容器里放到后台跑，立刻返回；命令的输出自动落进 private/logs/container/<UTC戳>-detach.log
@@ -24,7 +24,7 @@ usage() {
 }
 
 # 镜像/锁/仓库变量、Windows 路径改写与等锁放锁在 container_common.sh，与 container.sh 共用同一份（同一把锁）；
-# 常驻容器名（NAME）与在不在（resident_running）也在那里，rc.sh 用的是同一份。
+# 常驻容器名（NAME）与在不在（resident_running）也在那里，solo 用的是同一份。
 source "$(dirname "$0")/container_common.sh"
 NAME=$RESIDENT_NAME
 

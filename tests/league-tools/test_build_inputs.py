@@ -93,41 +93,51 @@ class BuildInputs(unittest.TestCase):
             source.write_text('public class Core { public static int Value => 3; }')
             gate(3, 2)
 
-    @unittest.skipIf(os.name == "nt", "requires POSIX bash")
-    def test_proof_wrapper_requires_real_summary_and_propagates_exit(self):
-        tools = Path(__file__).resolve().parents[2] / "tools/league"
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            scripts = root / "tools/league"
-            scripts.mkdir(parents=True)
-            (scripts / "container_common.sh").write_text("")
-            (scripts / "rc.sh").write_text(
-                '[[ $1 == --fast && $2 == *LeagueProof.dll* ]] || exit 9\necho "$SUMMARY"\nexit "$RC"\n')
-            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-            def run(summary, rc=0):
-                return subprocess.run(["bash", str(tools / "proof-run.sh"), "--all"], cwd=root,
-                                      env=dict(os.environ, SUMMARY=summary, RC=str(rc)),
-                                      stdout=subprocess.PIPE).returncode
 
-            self.assertEqual(run("PASS 1 league proofs"), 0)
-            self.assertEqual(run("PASS 1 league proofs", 17), 17)
-            self.assertNotEqual(run("PASS a single assertion"), 0)
-            self.assertNotEqual(run("PASS 0 league proofs"), 0)
-            self.assertNotEqual(run("FAIL one\nPASS 1 league proofs"), 0)
+@unittest.skipIf(os.name == "nt", "requires POSIX bash")
+class Workflow(unittest.TestCase):
+    def setUp(self):
+        workspace = tempfile.TemporaryDirectory()
+        self.addCleanup(workspace.cleanup)
+        self.root = Path(workspace.name)
+        (self.root / "solo").write_bytes((Path(__file__).resolve().parents[2] / "solo").read_bytes())
+        scripts = self.root / "tools/league"
+        scripts.mkdir(parents=True)
+        (scripts / "container_common.sh").write_text(
+            'resident_running() { [[ ${RUNNING:-0} == 1 ]]; }\nhost_room() { return 0; }\n')
+        (scripts / "container.sh").write_text(
+            'echo "$@" > route\necho "${SUMMARY:-PASS 1 league proofs}"\nexit "${RC:-0}"\n')
+        (scripts / "resident.sh").write_text('echo "resident $@" > route')
 
-    @unittest.skipIf(os.name == "nt", "requires POSIX bash")
+    def solo(self, *args, **env):
+        return subprocess.run(["bash", "solo", *args], cwd=self.root,
+                              env=dict(os.environ, **env), capture_output=True, text=True)
+
+    def test_proofs_require_summary_and_propagate_status(self):
+        self.assertEqual(self.solo("test").returncode, 0)
+        self.assertIn("--fast dotnet", (self.root / "route").read_text())
+        self.assertEqual(self.solo("test", RC="17").returncode, 17)
+        for output in ("PASS a single assertion", "PASS 0 league proofs", "FAIL one\nPASS 1 league proofs"):
+            self.assertNotEqual(self.solo("test", SUMMARY=output).returncode, 0)
+
     def test_explicit_snapshot_is_never_replaced_by_resident(self):
-        tools = Path(__file__).resolve().parents[2] / "tools/league"
-        with tempfile.TemporaryDirectory() as directory:
-            scripts = Path(directory)
-            (scripts / "rc.sh").write_bytes((tools / "rc.sh").read_bytes())
-            (scripts / "container_common.sh").write_text(
-                'conf_val() { echo 0; }\nresident_running() { [[ $RUNNING == 1 ]]; }\nRESIDENT_NAME=test\n')
-            (scripts / "container.sh").write_text('echo "$@"')
-            (scripts / "resident.sh").write_text('echo wrong-tree')
-            for running in ("0", "1"):
-                result = subprocess.run(["bash", str(scripts / "rc.sh"), "--head", "--with", "A.cs", "run"],
-                                        env=dict(os.environ, RUNNING=running, SOLOSTONE_NO_LANE="1"),
-                                        capture_output=True, text=True)
-                self.assertEqual(result.returncode, int(running), result.stderr)
-                self.assertEqual(result.stdout.strip(), "" if running == "1" else "--head --with A.cs run")
+        self.assertNotEqual(self.solo("test", "--head", RUNNING="1", SOLOSTONE_NO_LANE="1").returncode, 0)
+        self.assertFalse((self.root / "route").exists())
+        self.assertEqual(self.solo("test", "--head", "league-samples", RUNNING="1", SOLOSTONE_NO_LANE="").returncode, 0)
+        route = (self.root / "route").read_text()
+        self.assertIn("--head --lane dotnet", route)
+        self.assertIn("--league-samples-only", route)
+
+    def test_sim_uses_mount_and_preserves_arguments(self):
+        argument = "private/test 1; echo unexpected"
+        for running in ("0", "1"):
+            self.assertEqual(self.solo("sim", "--model", argument, RUNNING=running).returncode, 0)
+            route = (self.root / "route").read_text()
+            self.assertEqual(route.startswith("resident exec "), running == "1")
+            self.assertNotIn("--fast", route)
+            self.assertIn(r"private/test\ 1\;\ echo\ unexpected", route)
+
+    def test_invalid_input_never_starts_docker(self):
+        for args in (("test", "bad;name"), ("check", "--head"), ("unknown",)):
+            self.assertEqual(self.solo(*args).returncode, 2)
+        self.assertFalse((self.root / "route").exists())

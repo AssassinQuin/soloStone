@@ -1,6 +1,18 @@
 # 训练与换座评估
 
-[重构交接与 CPU 实测](REFACTOR.md)列出已知问题和待开发接口。[历史结果](README.md)仅供复盘。新实验直接走 `tools/train_league.py`。以下命令在仓库根目录运行，样本、权重和结果放在被 Git 忽略的 `private/`。在训练机的 resident 内用已有训练环境执行，先确认模型词表与本轮引擎一致。
+[重构交接与 CPU 实测](REFACTOR.md)列出已知问题和待开发接口。[历史结果](README.md)仅供复盘。在仓库根目录执行 `./solo` 查看帮助。模拟、换座和矩阵对战自动使用挂载容器，产物放在 `private/`。不需要手动启动 resident 或拼接 DLL 路径。
+
+## 训练一轮
+
+已有搜索样本时执行下面的命令。输出目录必须是新目录。
+
+```bash
+./solo train --samples private/train-run/clean --out private/run-01
+```
+
+默认使用 plan 四头、严格准入和训练器原有的选模规则。可加 `--epochs 2` 做短跑。一次调用依次生成 corpus.json、model.pt、model.onnx、model.json 和 evaluation.json，再对随机输入和首个来源的真实样本做 PyTorch 与 ONNX 对齐。以最终退出码为准。失败时文件保留供排查，不能仅凭模型文件存在就接受结果。
+
+训练环境按 `SOLOSTONE_TRAIN_PYTHON`、宿主的 `private/train-venv/bin/python` 或 `private/venv-train/Scripts/python.exe`、容器的 `/cache/venv-train-linux/bin/python` 依次选择。显式路径失效会直接报错。指定 `--device cuda` 可要求训练使用 GPU。模拟器使用独立的 ONNX 运行环境，检查其启动日志确认设备。
 
 **采样要求** 同一版本的模拟器和训练器配套使用。可以同时传 `--samples-dir` 和 `--log-dir`。严格准入检查 .ls4 的搜索审计位，旧搜索记录若报 `search_unaudited`，用新模拟器重采，不能手填标记。任一座搜索拒答、回退、作废、故障或动作溢出都会隔离该局双方记录。多选搜索决定缺有效根值也会使记录被拒。冻结后核对准入量、先手和候选位置分布，不能用过滤前的局数估算训练量。
 
@@ -13,18 +25,15 @@
 ```bash
 candidate=private/train-run/candidate.onnx
 champion=private/train-run/champion.onnx
-arena() {
-    python3 -I -B tools/train_league.py arena --candidate "$candidate" --champion "$champion" "$@"
-}
-arena --games 2 --seed 8100001 --sims 0 --out private/screen-neural
-arena --games 2 --seed 8100001 --sims 64 --wave 8 --out private/screen-search
+./solo arena --candidate "$candidate" --champion "$champion" --games 2 --seed 8100001 --sims 0 --out private/screen-neural
+./solo arena --candidate "$candidate" --champion "$champion" --games 2 --seed 8100001 --sims 64 --wave 8 --out private/screen-search
 ```
 
 两次各 60 局，检查 `result.json` 的 health 和 decks。先看是否存在回退和单副牌退化，再决定是否扩大样本。默认五副牌是已知对照组，不能证明未见卡组泛化。正式复测换独立种子和事先留出的牌表，用 `--decks` 传入引擎 `--list` 第二列的键，至少五个，覆盖不同原型。下例为默认池的完整复测。
 
 ```bash
-arena --games 20 --seed 8200001 --sims 64 --wave 8 --out private/confirm-search
-python3 -I -B tools/train_league.py review --run private/confirm-search
+./solo arena --candidate "$candidate" --champion "$champion" --games 20 --seed 8200001 --sims 64 --wave 8 --out private/confirm-search
+./solo trainer review --run private/confirm-search
 ```
 
 - 五副牌含镜像共 15 种对阵。每种 20 个独立种子，每个种子两局，交换模型，牌表位置和先手不变。种子之间先后手轮换。每个预算独立成表。
@@ -37,11 +46,11 @@ python3 -I -B tools/train_league.py review --run private/confirm-search
 下面用已对齐词表的模型跑一组镜像。每个实验使用独立的样本目录和种子范围。跨卡组时替换两副牌表，分别安排快攻、中速、控制和组合技对局。保留没参加训练的版本作泛化测试。只用镜像无法检验对手识别。
 
 ```bash
-sim() { dotnet "${SOLOSTONE_BUILD_CACHE:-/cache/build-src}/artifacts/bin/LeagueSim/release/LeagueSim.dll" "$@"; }
-sim --deck db69f7397791 --opponent db69f7397791 --seed 9100001 --games 100 \
+champion=private/train-run/champion.onnx
+./solo sim --deck db69f7397791 --opponent db69f7397791 --seed 9100001 --games 100 \
     --policy mcts --model "$champion" --strict-pool --mcts-simulations 64 --mcts-wave 8 \
     --samples-dir private/train-run/clean
-sim --games 2 --seed 9200001 --policy mcts --model "$champion" --strict-pool --mcts-simulations 64 --mcts-wave 8 \
+./solo sim --games 2 --seed 9200001 --policy mcts --model "$champion" --strict-pool --mcts-simulations 64 --mcts-wave 8 \
     --combo-budget 32 --log-dir private/combo-check
 ```
 
@@ -50,17 +59,16 @@ sim --games 2 --seed 9200001 --policy mcts --model "$champion" --strict-pool --m
 - 搜索汇总的 `turn+1/2/4` 是至少跨过相应全局回合数的完成模拟次数。竞技场 `depth.turn1/turn2/turn4` 是对应比例，`depth.steps` 为平均动作数。改变模拟预算或波次时一起看，额外回合会影响谁在行动。
 - `refused_share` 是因未见卡而用 0.5 回传的次数占全部完成模拟的比例，双方合计。部分拒答仍需逐座查看原始日志，全部拒答或动作溢出会阻止晋级。裸模型遇到未见卡会回退，优先补全对局和牌表覆盖。
 
-## 再训练候选
+## 单独执行训练阶段
 
 只放入核过搜索版本和生成来源的新样本。保留采样时的提交号、模型摘要、搜索参数与种子范围。内容锁能检测换文件，无法从旧样本反推出搜索版本或证明初始化模型从未见过留出局。首次建议冷启动。传 `--init` 时，锁定训练会拒绝切分规则不一致的检查点。
 
 ```bash
-trainer() { /cache/venv-train-linux/bin/python -I -B tools/train_league.py "$@"; }
 data=private/train-run/clean
 lock=private/clean-v1.json
-trainer freeze --samples "$data" --out "$lock"
-trainer fit --corpus "$lock" --heads plan --select visits --value-lambda 1 --out private/candidate
-trainer evaluate --corpus "$lock" --models private/candidate.pt --out private/candidate.table.json
+./solo trainer freeze --samples "$data" --out "$lock"
+./solo trainer fit --corpus "$lock" --heads plan --select visits --value-lambda 1 --out private/candidate
+./solo trainer evaluate --corpus "$lock" --models private/candidate.pt --out private/candidate.table.json
 ```
 
 `freeze` 预检数据并报告两侧可用的搜索决定数。多个来源一次写成 `--samples dirA dirB`。清单使用相对路径，跨机复制时保留清单和样本的相对位置。训练核对文件名、目录分组、文件内容、座位、切分与准入方式。默认严格准入拒收质量未知、未完、崩溃、实际打出空白卡、搜索回退或重演未对齐的局。检查 admission 拒收比例，避免整批旧数据意外退出训练。
@@ -75,12 +83,12 @@ trainer evaluate --corpus "$lock" --models private/candidate.pt --out private/ca
 
 ## 对齐词表
 
-在同一容器里导出当前词表，双方都从各自的可信检查点重导，使用新前缀。训练直接导出的 ONNX 使用样本词表。
+通过模拟器导出当前词表，双方都从各自的可信检查点重导，使用新前缀。训练直接导出的 ONNX 使用样本词表。
 
 ```bash
-dotnet "${SOLOSTONE_BUILD_CACHE:-/cache/build-src}/artifacts/bin/LeagueSim/release/LeagueSim.dll" --dump-vocab private/arena-vocab
+./solo sim --dump-vocab private/arena-vocab
 for name in candidate champion; do
-    trainer export --model "private/$name.pt" --card-vocab private/arena-vocab-cards.txt --arch-vocab private/arena-vocab-archs.txt --out "private/$name-aligned" || exit 1
+    ./solo trainer export --model "private/$name.pt" --card-vocab private/arena-vocab-cards.txt --arch-vocab private/arena-vocab-archs.txt --out "private/$name-aligned" || exit 1
 done
 candidate=private/candidate-aligned.onnx
 champion=private/champion-aligned.onnx

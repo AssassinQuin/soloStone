@@ -34,19 +34,19 @@
 
 | 做什么 | 命令 |
 |---|---|
-| 校验 Release 构建 | `bash tools/league/container.sh --fast true`，检查源码、资源、项目引用和输出 DLL |
-| 联赛工具的单测 | `python -I -B -m unittest discover -s tests/league-tools -p "test_*.py"` |
+| 只校验 Release 构建 | `./solo build` |
+| 提交前检查 | `./solo check` 覆盖引擎、真实 SDK 构建金丝雀和 Python 单测 |
 | 覆盖量具 | `bash tools/league/cardcov-ask.sh --all-rows`，再用 `tools/league/coverage/analyze.py` 分析输出 |
-| 构建缓存金丝雀 | `bash tools/league/container.sh --fast 'python3 -I -B -m unittest discover -s tests/league-tools -p test_build_inputs.py'`，用容器内真实 SDK 验证同时间戳改动和过期 DLL |
+| 训练与评估 | `./solo train --samples private/samples --out private/run-01`，详见[训练手册](training-loop/RUN.md) |
 | 生成联赛卡牌定义 | `python tools/gen_league_facts.py` |
-| 全量验证当前工作区 | `bash tools/league/proof-run.sh --all`，命令返回零且有非空 PASS 汇总才能通过 |
-| 快照 | `--fast` 和 `--head` 分别解包工作区与已提交快照到一次性容器空目录。需要叠加文件用 `bash tools/league/container.sh --head --with <文件> <命令>`。指定快照不可用时停止 |
+| 全量验证当前工作区 | `./solo test`，命令返回零且有非空 PASS 汇总才能通过 |
+| 已提交快照 | `./solo test --head`，只验已提交代码 |
 | 写进本文件的数字（proof 数、定义数、工具单测数、卡表指纹、量具的三样） | `python -I -B tools/league/numbers.py --gauge` |
-| 跑联赛模拟器 | `bash tools/league/container.sh 'dotnet run -c Release --no-build --project sim/league/LeagueSim.csproj'`。不带参数：贪心策略打 20 局野猪术内战。参数写在 `--` 后面，例如 `-- --games 30 --seed 1 --policy greedy --opponent-policy random --check --verbose`；`--list` 列出对手池里的牌表，`--describe` 列出一副牌表里的每一张牌。全部参数和默认值见 `sim/league/Program.cs` 开头和 `sim/league/CommandLine.cs`。先手逐局交替；全部打完退出码 0，有一局没打完是 1。接口见第 6 节 |
+| 跑模拟器 | `./solo sim --list` 查牌表，`./solo sim --games 2 --seed 1` 跑对局。选项见第 6 节 |
 | 训练的虚拟环境（CPU torch，`private/` 下不入库；绑定容器镜像的 `/usr/bin/python3`，镜像重建后要重建；2026-12-17 在这台 Mac 上建） | 建一次：`bash tools/league/container.sh 'python3 -m venv private/train-venv && private/train-venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu && private/train-venv/bin/pip install onnx onnxruntime -r tools/league/requirements.txt'`。用：`bash tools/league/container.sh 'private/train-venv/bin/python -I -B tools/train_league.py <fit|evaluate|parity> …'`。读写 `private/` 的调用都不加 `--fast`（挂载盘模式文件才落回树里） |
 | 从对局日志生成重放记录（只在负责人本机跑；日志和记录都不入库） | `python -I -B tools/league/replay_from_log.py --out <目录> [--dump [--states]] [--game N ...] <Power.log> ...`。每局一个 JSON 文件（`game-<会话名>-<第几局>.json`），格式 `solostone-replay/1` 写在文件开头。读日志的规矩见第 7 节 |
 | 把本机的对局存成记录库（不入库；给训练校验挑局用，只在负责人本机跑） | `python -I -B tools/league/replay_store.py update private/replay-store --logs <客户端的 Logs 目录>`：没转过的会话（或日志变长了的）逐局转成记录，重写 `index.json`；跳过的局按原因记在 `sessions.json`。`add <库> <记录或目录>` 收进别处生成的记录。然后问引擎、重放、并进索引：`python -I -B tools/league/replay_store.py cards <库> > 卡牌清单`，`dotnet run -c Release --project sim/league/LeagueSim.csproj -- --cards <卡牌清单>` 回答每张卡有没有行为（在引擎自己的进程里问）；`-- --replay-dir private/replay-store/records --replay-report <文件>` 重放并写检查结果；`replay_store.py index <库> --replay-report <文件> --support <回答>` 并进索引。布局和条目见工具开头的说明 |
-| 单组验证 | `bash tools/league/proof-run.sh league-samples` 默认工作区快照。指定 `--tree` 用挂载树，`--head` 只验提交 |
+| 单组验证 | `./solo test league-samples`，多个组名用空格分隔 |
 | 池子覆盖率问答 | `bash tools/league/cardcov-ask.sh`（`--no-behaviour` 无行为卡清单 / `--unplayable` 开不了的牌表 / `--all-rows` 给 tsv 路径）：cardcov 跑容器，tsv 落 private/logs/gauge/ |
 | 词表+夹具+五证一条龙 | `bash tools/league/fixture-cycle.sh [前缀]`：dump-vocab → 两只 fixture ONNX 重造（训练 venv）→ 五条词表敏感 proof；注册表一动就跑它 |
 | 全库重演一轮+对账 | `bash tools/league/replay-round.sh [轮名]`：确保常驻容器、detach 重演、等完成用 wait_job.sh（完成标记 / 容器没了就退）、完成后自动跑 tools/league/roundcmp.py 与上一轮逐局对比；脚本自己起的常驻容器任务结束即停 |
@@ -96,7 +96,7 @@
 
 | 项 | 现状 |
 |---|---|
-| 构建与回归 | 容器入口强制校验 Release DLL 及依赖副本。快照按次解包，常驻构建按缓存加锁。测试命令见上表 |
+| 构建与回归 | `./solo` 根据任务选环境。测试使用干净快照，模拟器直接读已校验的 DLL，训练默认严格准入。详见常用命令 |
 | 训练与对抗评估 | 日志保留搜索根值，硬币身份公开。严格准入隔离拒答局，同批相同网络输入复用。CPU 混合价值训练和跨端对齐通过。未见卡覆盖、有效访问、牌表留出、平局计分与 GPU 待验，未晋级。[任务和实测](training-loop/REFACTOR.md) |
 | 相邻伤害（audit-adjacent） | 侏儒飞行员诺莉亚（TOY_100）使用 CombatRules.Cleave。战斗伤害前锁定相邻实体，原目标死亡或亡语补位不改变落点，覆盖左端、中间、右端。 |
 | 双目标（audit-dual） | 混乱吞噬（TTN_932）出牌前检查友方祭品，选择界面复用同一条件。保留先选敌方再选友方的两步记录，验证四组目标与录制重演。 |
@@ -1077,7 +1077,7 @@ proof 是 `LeagueDemonhunterProof.cs`（`league-demonhunter`）：每张卡按�
 - **样本文件**（`sim/league/Samples.cs`，格式 `solostone-samples/1`，2026-12-14）：`RecordingPolicy` 包着任何一个策略，每个决定写一段（一局里第几个决定、谁的、第几回合、种类（换牌 / 普通）、答案、阶段、策略当时报的胜率、各段几行和全部的行），一局写完写输赢、回合数和 8 个每局统计。答案：普通决定是合法清单里的下标，换牌是手牌各行的「留」压成的位。答案的来源有两种：策略自己会判（线策略，阶段是它分的：2 线以外的出牌、3 弃牌、4 送墓、5 起手、6 循环），或者点了 `--labeler`，请老师在旁边判。读它的是 `tools/league/train/samples.py`。proof：`league-samples`。
 - **训练器**（`tools/league/train`，入口 `tools/train_league.py`，2026-12-14）：`fit` 学三个头（策略头学答案、价值头学这一局的输赢、换牌头学留哪几张），`--samples` 里每第 n 局留出、只量不学，每一轮末在留出的局上量吻合率和 Brier，存 `.pt`、`.onnx` 和一份 `.json`；`evaluate` 逐个决定比网络挑的和老师标的是不是同一个动作；`parity` 拿模拟器 `--dump-model` 写的输入和输出，和 torch、onnxruntime 算的对拍；`winloss` 把一轮里野猪术的每一局归成「靠剑赢、靠恩佐斯站场赢、恩佐斯没出来就赢、没弃就死、弃了没上场、在场没出剑、出了剑还输」，按对手的原型分开数。网络是两层的小 Transformer（约 84 万个参数，多数在卡牌的嵌入上）。它要 torch、onnx、onnxruntime，在 `private/` 下的一个虚拟环境里（torch 带 CUDA），系统 Python 没有。测试是 `tests/league-tools/test_train.py`。
 - **自对弈的底线**：`tests/league/LeagueSelfPlayProof.cs`（`league-selfplay`）。proof 工程引用模拟器（`tests/league/LeagueProof.csproj`），所以 league proof 和模拟器用的是同一份代码。
-- **并行**：矩阵模式按份并行（`--shard i/n`，第 i 份共 n 份）。`bash tools/league/matrix.sh <输出目录> <名字> <份数> -- <模拟器的参数>` 在一次容器调用里构建、起几份、把每局一行的 tsv 收成一份，再调 `python -I -B tools/league/winrates.py` 出胜率表（原型对原型打到标准输出；`--lists` 每副对每副，`--matrix` 整张矩阵）。2026-12-13 实测 6 个进程 403 秒 39,060 局（`--check` 开，约六成的局留了日志）；1、2、4、9、12 份的吞吐没有量。每局由随机种子决定（对局的种子，加两个策略各自的种子），同一个种子重放得到同一局。删减之前查明的“关掉 `History` 就能多线程同时跑很多局”这一轮没有复核。
+- **矩阵并行** 用 `./solo matrix private/matches e79e47d1e5e0,3541723a397a --shards 2 --games 2`。仅在各分片都成功后生成 games.tsv、lists.md 和 winrates.tsv。
 - **快照和克隆**：`game.SaveSnapshot()`、`Game.LoadSnapshot(...)` 和 `game.CloneForSimulation(种子)` 引擎里都有，模拟器现在不用；`game.TryAnswer(...)` 模拟器在用（见上面“执行”）。`league-fracking-viscidus` 验过挂着的选择存快照再读回还能作答，`league-pool` 验过克隆带着联赛池。
 - **牌表准入**：`Game` 构造时什么卡都能装进去，狂野格式不检查扩展包；`Cards.IsFormatLegal`（`Model/Cards.cs`）另外要求可收集、有行为。别的牌表还有没有缺行为的卡，`--describe` 会逐张标出来；第 3 节量过缺口，补卡之后没有重新量过。
 - **重放**：有了（2026-12-10）。`dotnet run -c Release --project sim/league/LeagueSim.csproj -- --replay <文件> ... [--replay-dir 目录] [--verbose]` 把记录在引擎里重演，每步之前比可见状态；记录格式以 `tools/league/replay_from_log.py` 开头的 RECORD FORMAT 为准，摆牌库底的约定见第 2 节“液压压裂的结算”，试跑的现状也见第 2 节“日志校验”。引擎自己写的记录（`--record-dir`）重演要求全部步骤对上；对不上的报告第一处差异，不算异常。2026-12-13 加了两个开关：`--replay-report <文件>` 把这次重演的结果写成 JSON（一局一条，读不了的、抛了的也各有一条），`--cards <清单>` 在引擎自己的进程里回答清单里每张卡有没有、有没有行为（每行：卡牌 ID、implemented / no-behaviour / missing、职业、费用、类型）。两样都并进本机记录库的索引（第 0 节常用命令）。

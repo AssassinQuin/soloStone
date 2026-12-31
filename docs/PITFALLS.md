@@ -1148,7 +1148,7 @@ these kinds.
   (about 61 minutes) hit it twice before the cause was found. *Rule:* a call expected to run past 25 minutes gets
   `CONTAINER_TIMEOUT=<seconds>` on the call, and its output streams to a file without a `tail` pipe so partial
   output survives.
-- **旧 DLL 可让回归误报通过。** 时间戳无法证明源码和产物一致。用 `proof-run.sh` 校验源码、引用链、产物摘要与运行目录的依赖副本。重编后再次检查源内容，通过才写凭据。换过源码就重新进脚本。
+- **旧 DLL 可让回归误报通过。** 时间戳无法证明源码和产物一致。用 `./solo test` 校验源码、引用链、产物摘要与运行目录的依赖副本。重编后再次检查源内容，通过才写凭据。换过源码就重新进脚本。
 - **bin/obj 不再住在仓库树里（2026-12-21，归一构建）。** 当天树模式十个 onnx proof 全挂的三层根因：① 树里的 bin/ 是
   几个月攒下的陈旧产物（win-x64 原生库残留，增量构建不清不补）；② ONNX 的 gpu.linux 包不带 runtime.json，无 RID 的
   还原不导入它的拷贝 targets，deps.json 里永远没有 Linux 原生条目；③ 这台 Mac 的容器是 arm64，官方包只带 linux-x64，
@@ -1440,10 +1440,9 @@ result). The store is local only.
   *Rule:* gauge 只在容器空闲时跑，或改走 `resident.sh exec` 通道；发任务前想一下容器占用。
   *Check:* 后台任务 >5 分钟无新输出且含 gauge/container 调用 = 先查锁。
 
-- **词表链的 fixture-cycle.sh 直调 container.sh，resident 在跑时静默死等锁**（2026-12-31）：后台任务
-  卡住零输出，单发一条 `container.sh` 探路才知道在排锁。resident 持锁期间，`--dump-vocab`/fixture 重建/
-  proofs 这类词表链步骤要分步走 `rc.sh`（自动落 lane 或 resident exec），不要跑整条 fixture-cycle.sh。
-  *Rule:* resident 在跑（`resident.sh status`）→ 走 rc.sh；只有容器空闲才跑 fixture-cycle.sh。## Workflow scripts on this host
+- **词表链曾直接争用常驻锁。** 现在通过 `./solo sim` 导出词表，再用 `./solo test` 验证。快照资源不足时保留失败信息。
+
+## Workflow scripts on this host
 
 - **宿主 Git Bash 里起 Windows python，print 会向管道输出 CRLF**：`mapfile -t ARR < <(python -c/生成器)` 在
   宿主跑时（Windows python），print 的 `\r\n` 过管道后 mapfile 剥 `\n` 留 `\r`——每行末尾（最后一个字段）

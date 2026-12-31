@@ -16,13 +16,13 @@ ID=$(printf '%s' "$ROOT" | sha1sum | cut -c1-8)
 # 两边同一把锁：resident.sh 起容器后持有人写成 container:<名字>，container.sh 的等锁认这种持有人。
 LOCK="$GIT_DIR/solostone-container.lock"
 
-# 资源车道（tools/league/rc.sh，负责人 2026-12-21）：常驻占着主锁时长跑，短命令的一次性调用在主机
+# 资源车道（./solo）：常驻占着主锁时长跑，短命令的一次性调用在主机
 # 余量充裕时从这把锁并行进去（container.sh --lane），不等主锁；车道一次只放一条。构建缓存与树同步
 # 目录都用车道自己的（/cache/build-*-lane-<id>），不与常驻的 /cache/build-src
 # 和主路 --fast 的 build-tree-<id> 互踩。
 LANE_LOCK="$GIT_DIR/solostone-container-lane.lock"
 
-# 常驻容器名与在不在：resident.sh 与 rc.sh 只写一遍（名字按仓库路径算，工作树互不干扰）。
+# 常驻容器名与在不在：resident.sh 与 solo 只写一遍（名字按仓库路径算，工作树互不干扰）。
 RESIDENT_NAME=solostone-resident-$ID
 resident_running() { [[ -n $(docker ps -q -f "name=^${RESIDENT_NAME}$") ]]; }
 
@@ -37,7 +37,7 @@ fi
 # 三处 docker run（container.sh 的 tree 与 fast/head、resident.sh 的 start）共用的 GPU/ORT 注入，
 # numbers.py 用 0 强制 CPU。Shell 把字符串 0 也认作非空，需单独排除。
 # GPU 优先自动化（负责人 2026-12-23）：SOLOSTONE_GPU 没显式设置时自动判定——宿主有 nvidia-smi
-# 且 docker 注册了 nvidia 运行时才置 GPU（proof 路径要精确数字，proof-run/fixture-cycle 不经这里，恒 CPU）。
+# 且 docker 注册了 nvidia 运行时才置 GPU（proof 路径要精确数字，solo test 显式指定 CPU）。
 if [ -z "${SOLOSTONE_GPU:-}" ] && command -v nvidia-smi >/dev/null 2>&1 \
    && docker info 2>/dev/null | grep -qi nvidia; then
   SOLOSTONE_GPU=1
@@ -65,7 +65,7 @@ ensure_logstream() {
 # 等锁：锁目录里记着持锁进程的号，那个进程没了锁就作废。progress=yes 时每 30 秒报一次还在等、等了多久、谁持锁
 # （负责人 2026-12-20：「容器进程都没跑东西了呀」——静默等锁看着像卡死）；resident.sh 保持原样不带这一行。
 lock_acquire() {
-  # 第 4/5 个参数（放弃时的退出码、等锁上限秒数）给资源车道用：等不到就退 3 让 rc.sh 改走常驻，
+  # 第 4/5 个参数（放弃时的退出码、等锁上限秒数）给资源车道用：等不到就退 3 让调用方报告资源忙，
   # 不像主锁那样等满 25 分钟。缺省 124/1500，主路的两处调用一字不变。
   local prefix=$1 lock=$2 progress=$3 waited=0 holder giveup=${4:-124} cap=${5:-1500}
   until mkdir "$lock" 2>/dev/null; do
@@ -118,7 +118,7 @@ conf_val() {
   printf '%s\n' "${!key:-${v:-$def}}"
 }
 
-# 主机余量判定（rc.sh 放行资源车道用；负责人 2026-12-21「主机资源充裕」）：CPU 与内存两条都过才算
+# 主机余量判定（solo 判断能否并行验证）：CPU 与内存两条都过才算
 # 充裕，任何一条测不出来按不充裕处理（宁可不并行——16 GB 机器三个并发构建曾把 Docker 挤死）。
 # CPU：Windows 用 PowerShell 的 LoadPercentage（计数器名随系统语言变，typeperf/wmic 都不跨语言，新
 #   Win11 的 wmic 已移除）；Linux/macOS 把 loadavg 除以核数折算成百分比。内存：/proc/meminfo 的

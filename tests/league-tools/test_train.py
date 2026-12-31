@@ -2948,6 +2948,22 @@ class SearchSelect(LeagueCase):
         write_samples(path, VOCAB, "visits", rows, ARCH)
         return [path]
 
+    def test_round_uses_strict_corpus_and_refuses_overwrite(self):
+        self.files([([3, 1], -2)] * 40)
+        out = self.tmp_path / "round"
+        args = ["round", "--samples", str(self.tmp_path), "--out", str(out), "--holdout-frac", "0.5",
+                "--size", "S", "--epochs", "1", *CommandLine.FLAGS]
+        with quiet():
+            self.assertEqual(T.main(args), 0)
+            with self.assertRaises(FileExistsError):
+                T.main(args)
+        fit = T.read_checkpoint(out / "model.pt")["fit"]
+        self.assertEqual(fit["select"], "visits")
+        self.assertEqual(fit["admission"]["mode"], "strict")
+        self.assertEqual(fit["corpus_sha256"], json.loads((out / "corpus.json").read_text())["sha256"])
+        self.assertTrue((out / "evaluation.json").is_file())
+        self.assertTrue((out / "model.onnx").is_file())
+
     def test_fit_search_and_corpus_lock(self):
         self.files([([3, 1], -2)] * 40)
         out = self.tmp_path / "model"
