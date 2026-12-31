@@ -1678,6 +1678,14 @@ For whoever writes the next dynamic workflow here.
 
 ## Training, samples and the evaluator
 
+- **拒答叶按 0.5 回传曾把先验票写进样本答案与 λ 价值目标；/5 起 `Completed` 只含回传模拟。** 2026-12-31 A3 集成实测：作废与拒答不占完成配额（`Done` 按完成数、4× 尝试上限兜底），1 步截断线在 5 根子的场景是「每根子截断一次后余下按拒答子树计」（5 截断 + 11 拒答），不是全截断——写 proof 按合同（不回传、零完成、根 NaN）钉，不按次数钉。
+
+- **样本格式升版要连扩展名、glob、测试 writer 与全部读点一起改，漏一处是 magic 不匹配（响），漏 glob 是找不到文件（也响）——两声都要听。** /4→/5 升版（magic `LSAMPLE5`、`.ls5`、决定头 52→84 字节质量块）A3 实操。
+
+- **container.sh 的 `--lane` 是无值旗标。** `--lane 1` 会把裸 `1` 留进命令行，容器里报 `1: command not found`（2027-01-01 Python 套件发车实测）；写 `--lane '<命令>'`。
+
+- **聚合统计别拿 0 当「还没见过」的哨兵。** A3 资源行的最贵/最便宜用 `minCost == 0` 当初值，手里 0 费牌先把真 0 记下、后面的牌又覆写成别的值（proof 的 Wisp 0 费 + 无面 4 费 → min 报 4）；哨兵用 -1，落盘前再钳回 0。
+
 - 策略包装器须转发根值，开关日志用同种子逐决定比较。后手硬币身份公开，不能算成额外未知起始牌，也不能锁定手牌位置。搜索没有整局回退仍可能部分拒答，冻结须查双方共享的审计位。
 
 - **Search budget does not tell you the turn horizon.** In six Boarlock mirrors with the tiny evaluator, seeds 909123–909128, three simulations and wave size one, 183 of 1,332 completed simulations crossed one turn boundary and none crossed two. With 32 simulations and the same seeds, 1,754 of 15,584 crossed two and only three crossed four. Different decisions produced different trajectories. Inspect `search depth` and compare coverage at a fixed wave size. The training windows come from game outcomes and measure a different quantity.
