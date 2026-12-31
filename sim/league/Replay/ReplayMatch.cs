@@ -357,7 +357,8 @@ internal static class ReplayMatch
     // 往后挪。之后的战场只多它一张时，去掉它正好是之前的战场，去掉的那一位就是；多出来好几张时（战吼召唤的排在
     // 它后面），它在从左往右第一个和原来不一样的位置上，扣掉它和后面召唤出来的，剩下的和原来一样。
     // 两种都认不出来就不管（引擎按默认位置摆），对不上就报。
-    private static int? PlayedZonePosition(ReplayRecord record, int s)
+    /// <summary>优先采用记录落位，同名插入有歧义时优先保留旧随从的攻击状态。</summary>
+    internal static int? PlayedZonePosition(ReplayRecord record, int s)
     {
         var step = record.Steps[s];
         if (step.Source == null || step.Source.Card == null) return null;
@@ -370,18 +371,27 @@ internal static class ReplayMatch
         bool IsThePlayed(MinionState minion) =>
             ReplayCapture.SameCard(minion.Card, step.Source.Card) && minion.Kind == step.Source.Kind;
         if (after.Count == before.Count + 1)
+        {
+            int? first = null;
+            var nextState = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+            bool sameTurn = nextState?.Turn == step.Turn && !IsEngineRecord(record);
             for (int i = 0; i < after.Count; i++)
             {
                 if (!IsThePlayed(after[i])) continue;
-                bool same = true;
+                bool same = true, unchanged = true;
                 for (int j = 0; j < after.Count && same; j++)
                 {
                     if (j == i) continue;
                     int rest = j < i ? j : j - 1;
                     same = Same(after[j], before[rest]);
+                    if (IsThePlayed(after[j]) && after[j].Exhausted != before[rest].Exhausted) unchanged = false;
                 }
-                if (same) return i;
+                if (!same) continue;
+                first ??= i;
+                if (!sameTurn || unchanged) return i;
             }
+            if (first.HasValue) return first;
+        }
         int extra = after.Count - before.Count - 1;
         for (int i = 0; i <= before.Count; i++)
         {

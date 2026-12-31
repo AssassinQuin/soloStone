@@ -31,12 +31,31 @@ internal static class AuditRetryProof
         CheckCostEvidence();
         CheckBoardRepair();
         CheckMagneticPosition();
+        CheckDuplicatePlacement();
         var game = MechanicProof.NewGame();
         LeagueCardsProof.Summon(game.Player1, "SC_412");
         game.DeathProcessingAndAuraUpdate();
         var fitted = ReplaySubstitute.FitZilliax(game.Player1, new MinionState { Attack = 4, Health = 5 });
         MechanicProof.Check(fitted?.ATK == 3 && fitted.Health == 5 && fitted.Power?.Aura != null,
             "the existing attack aura is not part of the assembled modules");
+    }
+
+    private static void CheckDuplicatePlacement()
+    {
+        MinionState Body(bool spent) => new() { Card = Raptor, Kind = "MINION", Exhausted = spent };
+        StateInfo Board(params MinionState[] slots) => new() { Turn = 5, P1 = new() { Board = slots.ToList() } };
+        var play = new StepInfo { Actor = 1, Turn = 5, Kind = "block", Block = "PLAY", State = Board(Body(false)),
+            Source = new() { Zone = "HAND", Kind = "MINION", Card = Raptor } };
+        var record = new ReplayRecord { Steps = new() { play }, Final = Board(Body(false), Body(true)) };
+        int? Slot() => ReplayMatch.PlayedZonePosition(record, 0);
+        MechanicProof.Check(Slot() == 1, "keep the ready original on the left");
+        play.Position = 1;
+        MechanicProof.Check(Slot() == 0, "explicit positions override exhaustion");
+        play.Position = null;
+        record.Final.Turn++;
+        MechanicProof.Check(Slot() == 0, "attack readiness cannot identify a survivor across turns");
+        record.Final = Board(Body(true), Body(false));
+        MechanicProof.Check(Slot() == 0, "keep the ready original on the right");
     }
 
     private static void CheckMagneticPosition()
