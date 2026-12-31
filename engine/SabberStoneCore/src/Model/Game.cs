@@ -869,8 +869,7 @@ namespace SabberStoneCore.Model
 		{
 			if (OfflinePools == null)
 			{
-				OfflinePools = _gameConfig.ReplayPools ?? (FormatType == FormatType.FT_CLASSIC ? OfflinePoolManifest.Classic
-					: _gameConfig.WildLeague ? OfflinePoolManifest.League : OfflinePoolManifest.Installed);
+				OfflinePools = _gameConfig.ReplayPools ?? (_gameConfig.WildLeague ? OfflinePoolManifest.League : OfflinePoolManifest.Installed);
 				// Filling consumes RNG; pin first, preserving player 1/player 2/start draw order.
 				if (_gameConfig.FillDecks)
 				{

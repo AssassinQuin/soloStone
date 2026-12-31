@@ -204,13 +204,6 @@ namespace SabberStoneCore.Loader
 			if (count < 4)
 				return true;
 
-			if (c.Game.FormatType == FormatType.FT_CLASSIC)
-            {
-                foreach (var id in card.Entourage)
-                    if (!System.Linq.Enumerable.Any(c.BoardZone, minion => minion.Card.IsSameCardAs(Cards.FromId(id)))) return true;
-                return false;
-            }
-
             int* ent = stackalloc int[4];
 			ent[0] = 537;
 			ent[1] = 850;

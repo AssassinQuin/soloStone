@@ -95,8 +95,8 @@ namespace SabberStoneCore.Actions
 					c.BaseMana = total;
 					// 拆掉的空水晶里含着花掉的部分：UsedMana 跟着降，但底是 0。不设底的话，活体法力（UNG_111）
 					// 在 6 水晶、本回合已花 5 时拆 6 颗，UsedMana 记成 −1，剩法力凭空多出 1（0 水晶还能出 1 费的牌；
-					// 2026-12-14 奇迹德对局，追踪表问题清单）。临时法力（幸运币、激活）不在这笔账里，照 wiki 的
-					// Living Mana 页（2026-12-14 下载原页读过）：效果只动永久水晶，临时法力剩下多少还是多少。
+					// 奇迹德对局追到过）。临时法力（幸运币、激活）不在这笔账里，照 wiki 的
+					// Living Mana 页：效果只动永久水晶，临时法力剩下多少还是多少。
 					if (!fill)
 						c.UsedMana = Math.Max(0, c.UsedMana + amount);
 				}
@@ -111,7 +111,7 @@ namespace SabberStoneCore.Actions
 		/// grow to at the start of a turn and the gains stop at (<see cref="ChangeManaCrystal"/>). It is the player's, so
 		/// it stays when the hero is replaced.
 		/// <para>
-		/// Sources (read on the pages on 2026-12-13):
+		/// Sources (read on the wiki pages):
 		/// </para>
 		/// <list type="bullet">
 		/// <item>The Hearthstone Wiki's Mana page: "A player's default maximum mana crystals are 10. This can be increased by
@@ -154,7 +154,7 @@ namespace SabberStoneCore.Actions
 				if (!AddHandPhase.Invoke(c, minion))
 					return false;
 
-				// 抽世界的持久标记（设计 2026-12-18 R1 规则 ①）：从公开的场上回手的牌，两边都知道是哪张。
+				// 抽世界的持久标记：从公开的场上回手的牌，两边都知道是哪张。
 				if (fromZone == Zone.PLAY) HiddenZoneRules.SetKnownToOpponent(minion);
 
 				return true;
@@ -452,7 +452,7 @@ namespace SabberStoneCore.Actions
 		/// <param name="entityId">The entity ID to be stored in the enchantment. (e.g. carnivorous Cube)</param>
 		public static void AddEnchantmentBlock(in Game g, in Card definition, in IPlayable creator, IEntity target, int num1 = -1, int num2 = -1, int entityId = 0, Card capturedCard = null)
 		{
-			var enchantmentCard = Loader.MatchDefinitions.Resolve(g, definition);
+			Card enchantmentCard = definition;
 			Power power = enchantmentCard.Power;
             using var statGain = StatGainRules.Begin(target, creator, enchantmentCard);
             // A fair-view simulation cannot see a hidden card, so its buff is unknowable (e.g. draw-then-buff).
@@ -516,7 +516,6 @@ namespace SabberStoneCore.Actions
         internal static IPlayable ChangeEntity(Controller c, IPlayable p, Card newCard, bool removeEnchantments,
             Minion dormantCopy = null, bool resetHeldState = false, bool intercept = true)
 			{
-                newCard = Loader.MatchDefinitions.Resolve(c.Game, newCard);
                 if (intercept) TransformRules.Intercept(p as Minion, newCard, out newCard);
                 if (newCard == null) return p;
                 // Aya also replaces Coins made in place; resolve before publishing CHANGE_ENTITY.

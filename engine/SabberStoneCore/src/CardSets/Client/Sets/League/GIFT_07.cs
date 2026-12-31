@@ -1,9 +1,9 @@
-﻿using System.Linq;
+// 加尔鲁什的礼物（GIFT_07）的单卡定义：[LeagueCard] 登记面，Configure 挂 Power。
+using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
-using SabberStoneCore.Loader;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
@@ -30,7 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>斩杀、盾牌格挡、绝命乱斗。</summary>
         private static readonly string[] Offers = { "CS2_108", "EX1_606", "EX1_407" };
 
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4beb522af72d）。
+        // tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4beb522af72d）。
         [LeagueCard("GIFT_07", 103660, Version = "4beb522af72d")]
         internal static void Configure(Card card)
         {
@@ -46,7 +46,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 if (target.Zone == controller.HandZone) TemporaryRules.Make(target);
                 return;
             }
-            var offers = Offers.Select(id => MatchDefinitions.Resolve(game, Cards.FromId(id))).ToArray();
+            var offers = Offers.Select(Cards.FromId).ToArray();
             new EffectContext(game, controller.Id, source.Id).Discover(offers, ChoiceAction.HAND, new CustomTask(Resolve));
         }
     }

@@ -71,8 +71,7 @@ internal static class CatalogsProof
         CountIds("entity-reference-cards", 13, 13); // PayloadRules 的实体引用卡（id→DBF builder 类型）
         CountIds("reference-tag-cards", 7, 7);      // PayloadRules 的引用标签卡
         CountIds("masked-entity-builder-cards", 16, 16); // PayloadRules 的遮蔽实体构建卡
-        CountIds("classic-hero-powers", 9, 18);     // 经典模式英雄技能对（原 HeroPowers/Upgrades 平行数组，键=vanilla 英雄卡）
-        CountIds("classic-base-ids", 5, 5, keyIsCardId: false); // 经典模式变体→宿主卡别名（原 BaseId switch 五对；键是谜题/衍生 token）
+        CountIds("classic-hero-powers", 9, 18);     // 经典英雄技能对照（键=现任经典技能 id，值=[经典版, 升级版]；Justicar Trueheart 读升级格，弃暗投明按键选技能）
 
         // 类→卡 id 的串值映射（值是卡牌 id，键是职业名，不是卡）：每个值都要在卡表里。
         void CountIdMap(string name, int expectedKeys)

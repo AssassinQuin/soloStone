@@ -154,11 +154,9 @@ internal static class LeagueFactsProof
             bool registered = EffectModules.ByDbfId.ContainsKey(definition.DbfId);
             Proof.Check(card.Implemented == registered, "a league card is implemented exactly when a behaviour is registered: " + definition.CardId);
         }
-        // 注册表里必须只有“上游来源的卡 + 联赛卡”。上游来源按文件和目录数，不写死总数：
-        // 套件会提供经典卡目录的缓存，注册表因此比单独跑时多几张。
+        // 注册表里必须只有“上游来源的卡 + 联赛卡”。上游来源按文件数，不写死总数。
         var upstream = new HashSet<string>(CardFacts.Embedded.Cards.Select(e => e.Id), StringComparer.Ordinal);
         foreach (var row in CardFacts.Embedded.Overlay.Cards) upstream.Add(row.CardId);
-        foreach (var classic in ClassicMatchCatalog.Load()) upstream.Add(classic.Id);
         upstream.Remove("HERO_01c");     // 纯装饰用的英雄，Cards 加载完就把它去掉了
         upstream.UnionWith(LeagueIds);
         // 运行时构造定义（联赛卡文件对 facts 无行的附魔/token 走 Cards.DeclareRuntimeDefinition 登记面）：

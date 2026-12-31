@@ -29,7 +29,7 @@ namespace SabberStoneCore.Tasks
 {
 	internal static class SpecificTask
 	{
-		// classic-hero-powers.json：键 = 现任经典技能 id，值 = [经典版技能, 升级版技能]（ClassicMatchCatalog 同源）。
+		// classic-hero-powers.json：键 = 现任经典技能 id，值 = [经典版技能, 升级版技能]；引擎只读键和升级格。
 		private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> ClassicHeroPowers =
 			Loader.Catalogs.StringListMap("classic-hero-powers");
 		// doppelgangster-trio.json：键 = 三连体成员 id，值 = [左边的兄弟, 右边的兄弟]。
@@ -70,7 +70,7 @@ namespace SabberStoneCore.Tasks
 					ReadOnlySpan<Minion> minions = p.Controller.BoardZone.GetSpan();
 					Span<int> notContained = stackalloc int[4];
 					int k = 0;
-					var entourage = p.Game.FormatType == FormatType.FT_CLASSIC ? p.Card.Entourage : LegacyGenerationV1.Entourage(p.Card);
+					var entourage = LegacyGenerationV1.Entourage(p.Card);
 					for (int i = 0; i < entourage.Length; i++)
 					{
 						string id = entourage[i];
@@ -78,7 +78,7 @@ namespace SabberStoneCore.Tasks
 						for (int j = 0; j < minions.Length; j++)
 						{
 							Minion m = minions[j];
-							if (id == m.Card.Id || p.Game.FormatType == FormatType.FT_CLASSIC && m.Card.Id == "VAN_" + id)
+							if (id == m.Card.Id)
 							{
 								flag = true;
 								break;

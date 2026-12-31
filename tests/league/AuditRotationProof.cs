@@ -1,7 +1,5 @@
 using System.Linq;
-using System.Reflection;
 using SabberStoneCore.Enums;
-using SabberStoneCore.Loader;
 using SabberStoneCore.Model;
 
 // 用同一张卡对照构筑判定和冻结的随机池成员，防止轮换改掉历史候选。
@@ -17,10 +15,7 @@ internal static class AuditRotationProof
             "BE_004 and ULD_003 must represent opposite sides of the configured rotation");
         Proof.Check(Cards.IsFormatLegal(current, FormatType.FT_WILD) && Cards.IsFormatLegal(rotated, FormatType.FT_WILD),
             "Wild admits both the current and the rotated card");
-        Proof.Check(Cards.IsFormatLegal(original, FormatType.FT_WILD) &&
-            !Cards.IsFormatLegal(original, FormatType.FT_CLASSIC) &&
-            !Cards.IsFormatLegal(current, FormatType.FT_CLASSIC) && !Cards.IsFormatLegal(rotated, FormatType.FT_CLASSIC),
-            "Classic rejects ordinary printings, including the original Fireball");
+        Proof.Check(Cards.IsFormatLegal(original, FormatType.FT_WILD), "Wild admits the original Fireball printing");
 
         Proof.Check(LeagueSim.CommandLine.Parse(new[] { "--format", "standard" }).Format == FormatType.FT_STANDARD
             && LeagueSim.CommandLine.Parse(new[] { "--format", "wild" }).Format == FormatType.FT_WILD,
@@ -60,6 +55,7 @@ internal static class AuditRotationProof
             $"Standard must admit BE_004 and reject ULD_003, got BE_004={currentLegal}, ULD_003={rotatedLegal}");
     }
 
+    // 经典版重印（VANILLA 版本）在任何赛制都不可入牌组：赛制只剩标准和狂野，经典版卡不转入其中任何一个。
     private static void CheckClassicPrinting(Card original)
     {
         var printing = new Card("VAN_CS2_029", 0, new[] {
@@ -68,22 +64,8 @@ internal static class AuditRotationProof
             new Tag(GameTag.COLLECTIBLE, 1)
         }, new Dictionary<PlayReq, int>(), Array.Empty<string>(), Array.Empty<Tag>());
         printing.UseBehaviourFrom(original);
-
-        // 目录通常为空。只在此断言期间补一条目录成员，让公开入口读取真实的成员查询。
-        var field = typeof(ClassicMatchCatalog).GetField("Ids", BindingFlags.Static | BindingFlags.NonPublic);
-        var membership = field?.GetValue(null) as Lazy<HashSet<string>>;
-        Proof.Check(membership != null, "Classic membership lookup is available");
-        var ids = membership.Value;
-        bool added = ids.Add(printing.Id);
-        try
-        {
-            Proof.Check(Cards.IsFormatLegal(printing, FormatType.FT_CLASSIC), "Classic admits the Classic Fireball printing");
-            Proof.Check(!Cards.IsFormatLegal(printing, FormatType.FT_STANDARD), "Standard excludes the Classic Fireball printing");
-            Proof.Check(!Cards.IsFormatLegal(printing, FormatType.FT_WILD), "Wild excludes the Classic Fireball printing");
-        }
-        finally
-        {
-            if (added) ids.Remove(printing.Id);
-        }
+        Proof.Check(printing.Implemented, "the Classic Fireball printing borrows the Fireball behaviour");
+        Proof.Check(!Cards.IsFormatLegal(printing, FormatType.FT_STANDARD), "Standard excludes the Classic Fireball printing");
+        Proof.Check(!Cards.IsFormatLegal(printing, FormatType.FT_WILD), "Wild excludes the Classic Fireball printing");
     }
 }

@@ -1,8 +1,8 @@
-﻿using SabberStoneCore.Enchants;
+// 古尔丹的礼物（GIFT_11）的单卡定义：[LeagueCard] 登记面，Configure 挂 Power。
+using SabberStoneCore.Enchants;
 using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
-using SabberStoneCore.Loader;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
@@ -26,7 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>死亡缠绕、灵魂虹吸、扭曲虚空。</summary>
         private static readonly string[] Offers = { "EX1_302", "EX1_309", "EX1_312" };
 
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 491ef8a0a4da）。
+        // tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 491ef8a0a4da）。
         [LeagueCard("GIFT_11", 103664, Version = "491ef8a0a4da")]
         internal static void Configure(Card card)
         {
@@ -42,7 +42,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 if (target.Zone == controller.HandZone) TemporaryRules.Make(target);
                 return;
             }
-            var offers = Offers.Select(id => MatchDefinitions.Resolve(game, Cards.FromId(id))).ToArray();
+            var offers = Offers.Select(Cards.FromId).ToArray();
             new EffectContext(game, controller.Id, source.Id).Discover(offers, ChoiceAction.HAND, new CustomTask(Resolve));
         }
     }

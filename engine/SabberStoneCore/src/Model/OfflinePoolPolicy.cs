@@ -15,7 +15,7 @@ namespace SabberStoneCore.Model
     /// <summary>Pinned admission catalog only. Loading does not initialize Cards or consume RNG.</summary>
     public sealed class OfflinePoolPolicy
     {
-        // 标准集代号单源化（2026-12-21 P1）：读 facts/league/sets.json（Loader/StandardSets），不再在这里手抄一份——
+        // 标准集代号单源化：读 facts/league/sets.json（Loader/StandardSets），不再在这里手抄一份——
         // 轮换日改了配置忘了这里，池就静默分叉。比对只认成员集合，不认顺序：顺序是钉死目录的写法，不是规则。
         private static readonly HashSet<string> StandardSets = Loader.StandardSets.StandardSetCodes;
         private static readonly Lazy<OfflinePoolPolicy> Installed = new Lazy<OfflinePoolPolicy>(() => {
@@ -171,7 +171,7 @@ namespace SabberStoneCore.Model
             public IReadOnlyList<string> Races { get; }
             public IReadOnlyList<string> DependencyIds { get; }
             public IReadOnlyDictionary<int, int> Tags { get; }
-            // 从引擎卡表里的一张卡建成员。上面那个构造把范围和扩展包写死成经典模式，这里由调用方给。
+            // 从引擎卡表里的一张卡建成员：范围（Standard/Past）由调用方给，其余按卡表现值。
             internal Member(Card card, string scope)
             {
                 CardId = card.Id; DbfId = card.AssetId; Scope = scope; Set = card.Set.ToString();
@@ -194,16 +194,6 @@ namespace SabberStoneCore.Model
                 DependencyIds = Array.Empty<string>();
             }
             private static readonly string[] Schools = { "NONE", "ARCANE", "FIRE", "FROST", "NATURE", "HOLY", "SHADOW", "FEL" };
-            internal Member(Card card)
-            {
-                CardId = card.Id; DbfId = card.AssetId; Scope = "Classic"; Set = "VANILLA";
-                Type = card.Type.ToString(); Cost = card.Cost; Attack = card.ATK; Health = card.Health;
-                Rarity = card.Rarity.ToString(); SpellSchool = "NONE";
-                Classes = Array.AsReadOnly(new[] { card.Class.ToString() });
-                Races = Array.AsReadOnly(card.Races.Select(r => r.ToString()).ToArray());
-                Tags = new ReadOnlyDictionary<int, int>(card.Tags.ToDictionary(pair => (int)pair.Key, pair => pair.Value));
-                DependencyIds = Array.Empty<string>();
-            }
             internal Member(XElement row)
             {
                 DbfId = Number(row, "dbfId", 1); CardId = Required(row, "cardId");

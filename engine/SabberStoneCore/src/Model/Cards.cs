@@ -268,13 +268,12 @@ namespace SabberStoneCore.Model
 		/// <summary>The match's random-effect pool (policy: GameConfig.PoolFormat). See RandomPools.MatchRandomPool.</summary>
 		public static RandomPools.MatchRandomPool RandomPool(Game game, PoolDestination destination = PoolDestination.Other, Model.Entities.IEntity source = null) => RandomPools.MatchRandomPool.For(game, destination, source);
 
-		/// <summary>按现役标准轮换、狂野或经典目录检查单张已实现的可收集卡能否入牌组。</summary>
+		/// <summary>按现役标准轮换或狂野检查单张已实现的可收集卡能否入牌组；经典版重印（VANILLA 版本）在任何赛制都不可入牌组。</summary>
 		/// <remarks>旧随机池由 <see cref="FormatTypeCards"/> 单独提供。</remarks>
 		public static bool IsFormatLegal(Card card, FormatType formatType) =>
 			card != null && card.Collectible && card.Implemented && !card.Id.StartsWith("HERO", StringComparison.Ordinal) &&
-			(ClassicMatchCatalog.Contains(card.Id)
-				? formatType == FormatType.FT_CLASSIC && card.Set == CardSet.VANILLA
-				: formatType == FormatType.FT_WILD || formatType == FormatType.FT_STANDARD && card.PoolMode == CardPoolMode.Standard);
+			card.Set != CardSet.VANILLA &&
+			(formatType == FormatType.FT_WILD || formatType == FormatType.FT_STANDARD && card.PoolMode == CardPoolMode.Standard);
 
 		/// <summary>
 		/// Returns the default hero class card.

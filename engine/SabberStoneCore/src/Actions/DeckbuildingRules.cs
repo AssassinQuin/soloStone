@@ -83,7 +83,7 @@ namespace SabberStoneCore.Actions
         {
             if (card == null || !card.Collectible) return false;
             // 备牌和主牌在同一轮换窗口内，不能从注册入口推断赛制。
-            if (format == FormatType.FT_CLASSIC || !Cards.IsFormatLegal(card, format)) return false;
+            if (!Cards.IsFormatLegal(card, format)) return false;
             // The band follows the deck-building rules, so any collectible card but a hero and the cards that change
             // deck building themselves, which the game keeps out of it.
             if (source == BandManager) return card.Type != CardType.HERO
@@ -114,22 +114,6 @@ namespace SabberStoneCore.Actions
             FormatType format, bool complete = true, CardClass heroClass = CardClass.INVALID)
         {
             var ids = main.ToArray();
-            if (format == FormatType.FT_CLASSIC)
-            {
-                if (ids.Length > 30 || (complete && ids.Length != 30))
-                    throw new InvalidOperationException("Classic decks require 30 main-deck cards.");
-                if (sideboards != null && sideboards.Count != 0)
-                    throw new InvalidOperationException("Classic decks cannot have sideboards.");
-                foreach (var copies in ids.GroupBy(id => id, StringComparer.Ordinal))
-                {
-                    if (copies.Key == null || !copies.Key.StartsWith("VAN_", StringComparison.Ordinal))
-                        throw new InvalidOperationException("Invalid Classic card: " + copies.Key);
-                    var card = Cards.FromId(copies.Key);
-                    if (!Cards.IsFormatLegal(card, format) || copies.Count() > card.MaxAllowedInDeck)
-                        throw new InvalidOperationException("Invalid Classic deck entry: " + copies.Key);
-                }
-                return;
-            }
             // "Azalina Soulsever and Prince Renathal cannot be put in same deck together" (Hearthstone Wiki).
             if ((ids.Contains(Renathal) || ids.Contains(RenathalCore)) && ids.Contains(Azalina))
                 throw new InvalidOperationException(
@@ -186,10 +170,6 @@ namespace SabberStoneCore.Actions
         internal static void Bind(Controller owner, IReadOnlyDictionary<string, string[]> sideboards, FormatType format)
         {
             Validate(owner.DeckCards.Select(c => c.Id), sideboards, format, heroClass: owner.BaseClass);
-            if (format == FormatType.FT_CLASSIC &&
-                (!Cards.HeroClasses.Contains(owner.BaseClass) ||
-                 owner.DeckCards.Any(card => !CardClassRules.IsAllowedInDeck(card, owner.BaseClass))))
-                throw new InvalidOperationException("Invalid class for Classic deck.");
             if (sideboards == null) return;
             foreach (var row in sideboards.OrderBy(row => row.Key, StringComparer.Ordinal))
                 // Zilliax's modules are summed into the deck card; there is nothing left to look up during the game.

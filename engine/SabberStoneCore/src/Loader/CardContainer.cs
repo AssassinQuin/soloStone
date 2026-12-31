@@ -75,7 +75,6 @@ namespace SabberStoneCore.Loader
 			CardSets.Client.Reprints.Apply(Cards);
             CardSets.Client.RebalancedCore2026.Apply(Cards);
             LegacyPoweredUpRules.Apply(Cards);
-            ClassicMatchCatalog.Bind(Cards);
             // 联赛卡的行为此刻才登记：联赛自己的新卡在 LeagueFacts.AddTo 装进注册表之后（自带定义的卡
             // 上面几步已经配好）。卡表是唯一数据源，行为一律配在注册表那张上。
             CardSets.Client.EffectModules.ApplyLeague(Cards);

@@ -26,7 +26,7 @@ internal static class LeaguePoolProof
     // 残骸死骑卡一家里两张是 CORE 重印、也要点名：CORE_RLK_063（FrostwyrmsFury）和 CORE_RLK_706
     // （AlexandrosMograine 的同一个 Configure 同时登记本体 RLK_706 和它的 CORE 重印，两张都带着声明）——
     // 漏点一张，它就是可收集+已实现+声明了排除：引擎侧不进池，镜像名单把它算进期望，这条就红
-    // （2026-12-21 的 2394 vs 2395、missing CORE_RLK_706 就是这一张）。
+    // （2394 vs 2395、missing CORE_RLK_706 就是这一张）。
     private static readonly string[] GenerationExcluded =
     {
         "JAIL_509", "JAIL_384", "JAIL_397", "JAIL_430", "JAIL_504", "JAIL_800", "JAIL_831", "JAIL_860",
@@ -57,11 +57,11 @@ internal static class LeaguePoolProof
         var pinned = installed.Standard.Concat(installed.Past).ToArray();
         var identities = pinned.Select(m => CardIdentity.OfDbf(m.DbfId)).ToHashSet();
         var ids = pinned.Select(m => m.CardId).ToHashSet(StringComparer.Ordinal);
-        // 补进来的卡之间同样按身份去重（2026-12-11，batch-18-deathknight）：同一张卡的两个版本留资产编号小的。
+        // 补进来的卡之间同样按身份去重：同一张卡的两个版本留资产编号小的。
         var chosen = new List<string>();
-        // 游戏不许生成的卡不进池（2026-12-12）：齐利亚斯豪华版3000型在生成禁用名单里、泰坦整类不许被随机生成
+        // 游戏不许生成的卡不进池：齐利亚斯豪华版3000型在生成禁用名单里、泰坦整类不许被随机生成
         // （Hearthstone Wiki 的 Zilliax Deluxe 3000 和 Titan 两页；这里自己点名，不调引擎的谓词）。
-        // 2026-12-21（tracker G 节 ④）：加上官方按卡生成排除的 28 张（客户端 tag 2936/4445 + wiki Generate 页点名）。
+        // 再加上官方按卡生成排除的 28 张（tracker G 节 ④：客户端 tag 2936/4445 + wiki Generate 页点名）。
         foreach (Card c in Cards.All.Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO
                 && !GenerationExcluded.Contains(c.Id)
                 && c.Id != "TOY_330" && c.Id != "TTN_960" && c.Id != "TTN_903" && c.Id != "TTN_429"
@@ -100,7 +100,7 @@ internal static class LeaguePoolProof
         Check(!NeverInThePool.Any(memberIds.Contains), KeptOut);
         Check(ReferenceEquals(OfflinePoolManifest.League, league), "the league manifest is built once");
 
-        // 卡表是唯一数据源，每张卡只有一份定义（2026-12-21 双版本退役）：清单里的每个成员就是已安装清单
+        // 卡表是唯一数据源，每张卡只有一份定义：清单里的每个成员就是已安装清单
         // 钉住的那张卡，数值随注册表（基文件刷新把卡表值写进了行里）。
         var leagueMembers = league.Standard.Concat(league.Past).ToDictionary(m => m.CardId, StringComparer.Ordinal);
         foreach (var pinned in installed.Standard.Concat(installed.Past))
@@ -205,7 +205,6 @@ internal static class LeaguePoolProof
         Rejects<SerializationException>(() => Game.LoadSnapshot(bytes, new GameConfig { FormatType = FormatType.FT_WILD, History = true, Logging = false, PoolFormat = GenerationFormat.Wild }),
             "a config that only asks for the Wild format is rejected for a league snapshot");
         Rejects<ArgumentException>(() => NewGame(league: true, format: FormatType.FT_STANDARD), "a league game cannot be FT_STANDARD");
-        Rejects<ArgumentException>(() => NewGame(league: true, format: FormatType.FT_CLASSIC), "a league game cannot be FT_CLASSIC");
     }
 
     private static void Rejects<T>(Action action, string message) where T : Exception

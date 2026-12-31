@@ -48,18 +48,17 @@ internal static class LeagueSetsProof
             Proof.Check(StandardSets.PoolMode(Cards.FromId(id)) == CardPoolMode.Wild,
                 "a rotated set card is Wild: " + id);
 
-        // 池判定统一（外审 P1）：标准格式合法性逐卡等于 PoolMode 的派生；classic 目录是历史池，
-        // 只认 classic 赛制。不一致案例点名在尾。
+        // 池判定统一（外审 P1）：标准格式合法性逐卡等于 PoolMode 的派生；经典版重印（VANILLA 版本）不进任何赛制。
+        // 不一致案例点名在尾。
         foreach (var card in Cards.All)
         {
             if (!card.Collectible || !card.Implemented || card.Id.StartsWith("HERO", StringComparison.Ordinal))
                 continue;
-            if (ClassicMatchCatalog.Contains(card.Id))
+            if (card.Set == CardSet.VANILLA)
             {
-                Proof.Check(Cards.IsFormatLegal(card, FormatType.FT_CLASSIC)
-                        && !Cards.IsFormatLegal(card, FormatType.FT_STANDARD)
+                Proof.Check(!Cards.IsFormatLegal(card, FormatType.FT_STANDARD)
                         && !Cards.IsFormatLegal(card, FormatType.FT_WILD),
-                    "a classic catalog card is classic-only: " + card.Id);
+                    "a Classic reprint is legal in no format: " + card.Id);
                 continue;
             }
             bool standard = StandardSets.PoolMode(card) == CardPoolMode.Standard;

@@ -7,8 +7,8 @@ namespace SabberStoneCore.Actions
     /// <summary>古神与显式声明的随从在双方回合都可醒着入场，实际发动条件由各技能检查。</summary>
     public static class ActivatableRules
     {
-        // 实体的 Card 是登记实例的同 ID 克隆（Entity.FromCard 过 MatchDefinitions.Resolve，经典格式的经典版卡、
-        // 经典模式的作用域卡都换实例），按引用收不住：声明表按卡牌 ID 存（Declare 在装载时给的是登记实例）。
+        // 实体手上的 Card 不保证是登记实例本身（补了学派的克隆、运行时构造的定义都同 ID 不同引用），按引用收不住：
+        // 声明表按卡牌 ID 存（Declare 在装载时给的是登记实例）。
         private static readonly HashSet<string> Declared = new HashSet<string>();
 
         /// <summary>登记入场时不附加召唤失调的随从。</summary>

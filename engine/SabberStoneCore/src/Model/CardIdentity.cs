@@ -82,8 +82,8 @@ namespace SabberStoneCore.Identity
 				if (target != 0 && target != c.AssetId) links[c.AssetId] = target;
 			}
 			// Last link: collectible cards of one English name and one card type are one card, even when the facts carry no 858 or 1413
-			// for the pair. Heroes are skipped (a hero skin shares its name with other skins). VAN_ cards are excluded because
-			// PinnedClassicCatalog omits localized CARDNAME from its fingerprint, so edited/localized names must not merge distinct cards.
+			// for the pair. Heroes are skipped (a hero skin shares its name with other skins). VAN_ reprints are excluded: their
+			// localized names are not dependable, so edited/localized names must not merge distinct cards.
 			foreach (var group in byDbf.Values.Where(c => c.Collectible && c.Type != CardType.HERO && !c.Id.StartsWith("VAN_", StringComparison.Ordinal)).GroupBy(c => (c.Name, c.Type)))
 			{
 				var groupRoots = group.Select(c => Resolve(links, c.AssetId)).Distinct().OrderBy(r => r).ToArray();
