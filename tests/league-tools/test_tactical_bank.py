@@ -1,4 +1,4 @@
-"""K5 战术题库(tools/league/tactical_bank.py): 严格 JSON、正反例配对、开发集与盲测集隔离、报告器口径、候选池采集。
+"""K5 战术题库(tools/league/tactical_bank.py): 严格 JSON、正反例配对、开发集与盲测集隔离、报告器口径、候选池采集、牌表家族标注。
 
 夹具全是手造的: 题库、结果文件和一个小记录库(索引加三局记录, 格式 solostone-replay/1 的字段说明在
 replay_from_log.py 开头)。真实记录库(data/replay-records)只做一次冒烟读取, 只核计数, 不打印内容; 库不在就跳过。"""
@@ -431,6 +431,145 @@ class RealStoreSmoke(unittest.TestCase):
         # 胜负只是来源元数据: 候选行里不许出现。
         self.assertTrue(all("local_won" not in c and "winner" not in c for c in doc["candidates"]))
 
+    def test_annotate_family_on_real_records(self):
+        decks = tb.load_meta_decks(ROOT / tb.META_FILE)
+        # 环境统计里有的版本没有 deck_id(只有牌表), 家族照样能认, 版本留空。
+        self.assertTrue(decks and all(deck["cards"] for deck in decks))
+        self.assertTrue(any(deck["deck_id"] is None for deck in decks))
+        statuses = {}
+        for file in sorted((REAL_STORE / "records").glob("*.json")):
+            record = tb.load_json(file)
+            for seat in (1, 2):
+                played = tb.played_cards(record, seat)
+                deck, missing = tb.match_deck(played, decks)
+                status = "no-plays" if not played else "unknown" if deck is None else "strays" if missing else "matched"
+                statuses[status] = statuses.get(status, 0) + 1
+        # 本地库 87 局 174 座: 对上的和容一张的占大多数, 对不上的(自组牌表、偷对手的牌)少数; 只核比例, 不钉死数字。
+        self.assertGreaterEqual(statuses.get("matched", 0), 2 * statuses.get("unknown", 0))
+
+
+class FamilyTests(TmpCase):
+    """牌表家族标注: 一座亮出的牌(手牌打出的 + 换牌留下的)全在一副环境统计牌表里就是那副的原型名和 deck_id。"""
+
+    X, Y, Z, W = "TST_001", "TST_002", "TST_003", "TST_004"   # 可收集卡牌 ID 的形状: 最后一段全是数字
+    Q, B1, B2 = "TST_101", "TST_201", "TST_202"
+    NOPE, STRAY = "TST_901", "TST_902"
+
+    def make_meta(self):
+        x, y, z, w, q, b1, b2 = FamilyTests.X, FamilyTests.Y, FamilyTests.Z, FamilyTests.W, FamilyTests.Q, FamilyTests.B1, FamilyTests.B2
+        meta = {"schema": "x", "archetypes": [
+            {"slug": "boarlock", "name": "Boarlock", "versions": [
+                {"deck_id": "v1", "name": "Boarlock", "games": 10, "cards": [{"id": x, "count": 2}, {"id": y, "count": 1}, {"id": z, "count": 1}],
+                 "sideboard": {"ETC_080": [{"id": b1, "count": 1}, {"id": b2, "count": 1}]}},
+                {"deck_id": "v2", "name": "Boarlock XL", "games": 50, "cards": [{"id": x, "count": 2}, {"id": y, "count": 1}, {"id": w, "count": 1}]}]},
+            {"slug": "shadow-priest", "name": "Shadow Priest", "versions": [
+                {"deck_id": "v3", "name": "Shadow Priest", "games": 30, "cards": [{"id": x, "count": 2}, {"id": q, "count": 1}]}]},
+        ]}
+        return write_json(self.tmp / "meta.json", meta)
+
+    @staticmethod
+    def play(actor, card, zone="HAND", pick=None):
+        return {"actor": actor, "kind": "option" if pick is None else "choice", "block": "PLAY",
+                "source": {"player": actor, "zone": zone, "kind": "SPELL", "pos": 1, "card": card} if card else None,
+                "target": None, "position": 1 if card else None, "pick": pick, "turn": 2}
+
+    def make_records(self, hand1, hand2, keep=None, extra=()):
+        root = self.tmp / "records"
+        root.mkdir(exist_ok=True)
+        keep = (FamilyTests.X, None) if keep is None else keep
+        steps = [FamilyTests.play(1, card) for card in hand1] + [FamilyTests.play(2, card) for card in hand2] + list(extra)
+        record = {"format": tb.RECORD_FORMAT, "source": {"session": "s", "game": 1, "start": "t"}, "first_player": 1, "local_player": 1,
+                  "players": {"1": {"hero": "HERO_07a", "power": "x", "local": True}, "2": {"hero": "HERO_09", "power": "x", "local": False}},
+                  "mulligan": {"1": {"opening": [FamilyTests.X, FamilyTests.Y], "keep": list(keep), "draws": []},
+                               "2": {"opening": [FamilyTests.X], "keep": [], "draws": []}},
+                  "steps": steps, "final": {}, "result": {"winner": 1}}
+        return root, write_json(root / "g-a.json", record)
+
+    def test_plays_and_keeps_match_a_deck_version(self):
+        meta = self.make_meta()
+        x, y, z, q = self.X, self.Y, self.Z, self.Q
+        # p1: 留 X, 打出 X Y Z, 发现选了 TST_301(牌池里的, 不算), 还从场上触发了一步; p2: 打出 X Q。
+        extra = (self.play(1, None, zone="PLAY"), {"actor": 1, "kind": "choice", "block": "PLAY", "source": None, "target": None, "position": None,
+                                                   "pick": ["TST_301"], "turn": 3})
+        root, _ = self.make_records([x, y, z], [x, q], extra=extra)
+        replay = tb.load_json(root / "g-a.json")
+        self.assertEqual(tb.played_cards(replay, 1), [x, y, z])
+        self.assertEqual(tb.played_cards(replay, 2), [x, q])
+        decks = tb.load_meta_decks(meta)
+        self.assertEqual(sorted(deck["deck_id"] for deck in decks), ["v1", "v2", "v3"])
+        self.assertIn(self.B1, decks[0]["cards"])
+        bank = {"format": tb.BANK_FORMAT, "records": [
+            record("A1", file="g-a.json", family=(None, None), deck_version={"1": None, "2": None}),
+            record("A2", polarity="negative", pair="A1", file="g-a.json", family=("Kept", None), deck_version={"1": "mine", "2": None})]}
+        rows = tb.annotate_families(bank, records_dir=root, meta=meta)
+        self.assertEqual([(r["seat"], r["status"], r["family"], r["deck_id"], r["played"]) for r in rows[:2]],
+                         [(1, "matched", "Boarlock", "v1", 3), (2, "matched", "Shadow Priest", "v3", 2)])
+        self.assertEqual(bank["records"][0]["deck_family"], {"1": "Boarlock", "2": "Shadow Priest"})
+        self.assertEqual(bank["records"][0]["deck_version"], {"1": "v1", "2": "v3"})
+        # 填过的家族和版本不动, 空的才补。
+        self.assertEqual(bank["records"][1]["deck_family"], {"1": "Kept", "2": "Shadow Priest"})
+        self.assertEqual(bank["records"][1]["deck_version"], {"1": "mine", "2": "v3"})
+        self.assertEqual(tb.validate_bank(bank, require_all=False), [])
+
+    def test_ties_go_to_the_most_played_version_and_strays_are_tolerated_to_a_tenth(self):
+        meta = self.make_meta()
+        x, y, z = self.X, self.Y, self.Z
+        root, _ = self.make_records([x, y], [x, y])   # 两副 Boarlock 都装得下: 局数多的 v2 胜
+        bank = {"format": tb.BANK_FORMAT, "records": [record("A1", file="g-a.json", family=(None, None), deck_version={"1": None, "2": None})]}
+        rows = tb.annotate_families(bank, records_dir=root, meta=meta)
+        self.assertEqual([(r["seat"], r["family"], r["deck_id"]) for r in rows], [(1, "Boarlock", "v2"), (2, "Boarlock", "v2")])
+        ten = [f"TST_8{i:02d}" for i in range(9)] + [x]
+        write_json(root / "g-a.json", tb.load_json(root / "g-a.json") | {"steps": [self.play(1, card) for card in ten]})
+        decks = tb.load_meta_decks(meta)
+        self.assertEqual(tb.match_deck(ten, decks), (None, [c for c in ten if c != x]))
+        self.assertEqual(tb.match_deck([x, y, self.B1], decks)[0]["deck_id"], "v1")     # 乐队经理的备牌算在牌表里
+        self.assertEqual(tb.match_deck([], decks), (None, []))
+        # 四张起容一张不在牌表里的(偷来的、效果生成的); 不足四张一张不容。
+        self.assertEqual(tb.match_deck([x, y, z, self.STRAY], decks)[0]["deck_id"], "v1")
+        self.assertEqual(tb.match_deck([x, y, self.STRAY], decks), (None, [self.STRAY]))
+
+    def test_tokens_coins_and_reprints(self):
+        # 衍生物、附魔、各系列硬币、硬币不是牌库里的牌; 重印版折回原版(牌表写原版)。
+        root, _ = self.make_records(["CORE_CFM_790", "JAIL_504t3", "MUDAN_COIN1", "GAME_005", "CS2_101t", "TOY_330t11"], [], keep=("CORE_CFM_790", "EX1_tk28"))
+        replay = tb.load_json(root / "g-a.json")
+        self.assertEqual(tb.played_cards(replay, 1), ["CFM_790"])
+        self.assertEqual((tb._base("VAN_CS2_029"), tb._base("CS2_029"), tb._base("CORE_")), ("CS2_029", "CS2_029", "CORE_"))
+
+    def test_unknown_and_missing_record_leave_the_family_alone(self):
+        meta = self.make_meta()
+        root, _ = self.make_records([self.X, self.NOPE], [])
+        bank = {"format": tb.BANK_FORMAT, "records": [
+            record("A1", file="g-a.json", family=(None, None), deck_version={"1": None, "2": None}),
+            record("A3", file="g-zz.json", family=(None, None), deck_version={"1": None, "2": None}),
+            record("S1", family=(None, None), deck_version={"1": None, "2": None},
+                  position={"kind": "synthetic", "file": None, "step": None, "seat": 1, "builder": "state", "params": {}})]}
+        rows = tb.annotate_families(bank, records_dir=root, meta=meta)
+        self.assertEqual([(r["id"], r["seat"], r["status"], r["missing"]) for r in rows],
+                         [("A1", 1, "unknown", [self.NOPE]), ("A1", 2, "no-plays", []), ("A3", 1, "record-missing", []), ("A3", 2, "record-missing", [])])
+        self.assertEqual(bank["records"][0]["deck_family"], {"1": None, "2": None})
+        self.assertEqual(bank["records"][2]["deck_family"], {"1": None, "2": None})
+        self.assertIn(f"A1 p1: unknown family=None deck=None plays=2 missing {self.NOPE}", tb.format_family_report(rows))
+
+    def test_candidates_file_filled_per_candidate(self):
+        meta = self.make_meta()
+        x, y, z, q = self.X, self.Y, self.Z, self.Q
+        root, _ = self.make_records([x, q], [x, y, z])
+        candidate = {"file": "g-a.json", "session": "s", "game": 1, "step": 0, "turn": 2, "seat": 1, "phase": "action", "kind": "option", "block": "PLAY",
+                     "action": {"source": x, "source_zone": "HAND", "source_pos": 1, "target": None, "target_pos": None, "position": 1, "pick": None, "choice": None, "keep": None},
+                     "deck_version": {"1": None, "2": None}, "deck_family": {"1": None, "2": None}, "seed": 1, "aligned": True}
+        game = {"file": "g-a.json", "session": "s", "game": 1, "local_player": 1, "winner": 1, "local_won": True,
+               "classes": {"1": "MAGE", "2": "PRIEST"}, "steps": 5, "status": "aligned", "first_mismatch_step": None, "candidates": {"1": 1, "2": 1}}
+        doc = {"format": tb.CANDIDATES_FORMAT, "store_format": "solostone-replay-store/1", "partial": False, "games": [game],
+               "candidates": [candidate, copy.deepcopy(candidate)], "summary": {}}
+        rows = tb.annotate_families(doc, records_dir=root, meta=meta)
+        self.assertEqual([r["status"] for r in rows], ["matched"] * 4)
+        self.assertTrue(all(c["deck_family"] == {"1": "Shadow Priest", "2": "Boarlock"} and c["deck_version"] == {"1": "v3", "2": "v1"} for c in doc["candidates"]))
+        self.assertEqual(tb._validate_candidates(doc), [])
+
+    def test_wrong_document_format_rejected(self):
+        with self.assertRaisesRegex(tb.BankError, "expected a bank"):
+            tb.annotate_families({"format": "other/1"}, meta=self.make_meta())
+
 
 class CommandLineTests(TmpCase):
     def test_validate_and_report_exit_codes(self):
@@ -466,6 +605,34 @@ class CommandLineTests(TmpCase):
         doc = tb.load_json(out_path)
         self.assertEqual(doc["format"], tb.CANDIDATES_FORMAT)
         self.assertFalse(doc["partial"])
+
+    def test_annotate_family_command_fills_in_place_or_to_out(self):
+        f = FamilyTests
+        meta = f.make_meta(self)
+        root, _ = f.make_records(self, [f.X, f.Y, f.Z], [f.X, f.Q])
+        bank = {"format": tb.BANK_FORMAT, "records": [
+            record("A1", file="g-a.json", family=(None, None), deck_version={"1": None, "2": None}),
+            record("A2", polarity="negative", pair="A1", file="g-a.json", family=(None, None), deck_version={"1": None, "2": None})]}
+        path = write_json(self.tmp / "bank.json", bank)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(tb.main(["annotate-family", str(path), "--records", str(root), "--meta", str(meta)]), 0)
+        self.assertIn("4 seat(s); family unfilled in 0", out.getvalue())
+        filled = tb.load_json(path)
+        self.assertEqual(filled["records"][0]["deck_family"], {"1": "Boarlock", "2": "Shadow Priest"})
+        self.assertEqual(tb.validate_bank(filled, require_all=False), [])
+        # 对不上牌表的座位留着不填: --require-all 返回 1, 结果走 --out, 原文件不动。
+        write_json(root / "g-b.json", tb.load_json(root / "g-a.json") | {"steps": [f.play(1, f.NOPE)]})
+        bank["records"].append(record("A3", file="g-b.json", family=(None, None), deck_version={"1": None, "2": None}))
+        path = write_json(self.tmp / "bank2.json", bank)
+        out_path = self.tmp / "out.json"
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(tb.main(["annotate-family", str(path), "--records", str(root), "--meta", str(meta), "--out", str(out_path), "--require-all"]), 1)
+        self.assertIn(f"A3 p1: unknown family=None deck=None plays=2 missing {f.NOPE}", out.getvalue())   # 换牌留下的 X 也算亮出的牌
+        self.assertIn("6 seat(s); family unfilled in 2", out.getvalue())
+        self.assertEqual(tb.load_json(out_path)["records"][2]["deck_family"], {"1": None, "2": None})
+        self.assertEqual(tb.load_json(path)["records"][0]["deck_family"], {"1": None, "2": None})
 
 
 if __name__ == "__main__":

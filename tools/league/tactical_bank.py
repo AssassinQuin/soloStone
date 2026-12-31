@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""K5 战术题库：记录格式、校验与隔离、候选池采集、报告器。给下一位实现者的交接单在 docs/training-loop/K5-BANK.md。
+"""K5 战术题库：记录格式、校验与隔离、候选池采集、牌表家族标注、报告器。给下一位实现者的交接单在 docs/training-loop/K5-BANK.md。
 
 整局输赢掺着后面的抽牌，回答不了「当时能不能斩杀」。题库把一个战术局面钉在重放记录的某一步上，目标由引擎判定，
 只做评估，不给自博弈当标准动作。局面地址沿用模拟器已有的约定：记录文件 + 步号 + 行动方，换牌是步号 -1
@@ -7,6 +7,7 @@
 
     python -I -B tools/league/tactical_bank.py validate <题库.json> [--allow-missing-archetypes]
     python -I -B tools/league/tactical_bank.py collect <记录库目录> --out <候选清单.json> [--partial]
+    python -I -B tools/league/tactical_bank.py annotate-family <题库或候选清单.json> [--records <记录目录>] [--meta <环境统计>] [--out <输出.json>] [--require-all]
     python -I -B tools/league/tactical_bank.py report <题库.json> <结果.json> [--out <报告.json>]
 
 三种文件都按严格 JSON 读写：NaN/Infinity、重复键、未知键一律拒收。
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -647,10 +649,158 @@ def format_report(rep):
     return "\n".join(lines)
 
 
+# ---- 牌表家族标注：真实对局的 deck_family / deck_version ----------------------------------------------
+
+META_FILE = "data/league/wild-meta-2026-12.json"
+RECORDS_DIR = "data/replay-records/records"
+STRAY_TOLERANCE = 0.1      # 效果塞进手牌再打出的牌、从对手牌库偷来的牌不在牌表里；这部分占亮出的牌的一成以内仍认那副牌表
+REPRINT_PREFIXES = ("CORE_", "VAN_")   # 核心系列/经典系列的重印牌：牌表写原版、记录打出重印版，认同一张
+COIN = "GAME_005"
+
+
+def _collectible(card):
+    """牌库里的牌：可收集的卡牌 ID 最后一段全是数字（CS2_029），硬币不算；衍生物、附魔、英雄皮肤、各系列的硬币最后一段带字母
+    （CS2_101t、JAIL_504t3、MUDAN_COIN1、HERO_09a）。"""
+    tail = card.rsplit("_", 1)[-1]
+    return card != COIN and tail.isdigit()
+
+
+def _base(card):
+    """重印牌折回原版 ID（CORE_CFM_790 -> CFM_790）。"""
+    for prefix in REPRINT_PREFIXES:
+        if card.startswith(prefix) and len(card) > len(prefix):
+            return card[len(prefix):]
+    return card
+
+
+def load_meta_decks(path):
+    """环境统计文件里的每一副牌表（原型 → 版本 → 牌表三层）：原型名、deck_id、局数、卡牌 ID 集合（含乐队经理一类的备牌，重印折回原版）。
+    引擎的 DeckList 认的也是 deck_id 和原型名，题库写的家族和版本与它同一套名字。"""
+    doc = load_json(path)
+    decks = []
+    for archetype in doc.get("archetypes", []):
+        for version in archetype.get("versions", []):
+            if not isinstance(version.get("cards"), list):
+                continue
+            cards = {_base(row["id"]) for row in version["cards"] if isinstance(row, dict) and isinstance(row.get("id"), str)}
+            for band in (version.get("sideboard") or {}).values():
+                cards |= {_base(pick["id"]) for pick in band if isinstance(pick, dict) and isinstance(pick.get("id"), str)}
+            decks.append({"family": archetype["name"], "deck_id": version.get("deck_id"), "games": version.get("games") or 0, "cards": cards})
+    if not decks:
+        raise BankError([f"{Path(path).name}: no deck lists under archetypes"])
+    return decks
+
+
+def played_cards(record, seat):
+    """一座在这局里亮出来、确定来自牌库的牌，按首见排序：换牌留下的和从手牌打出的（含战吼一类的结算步）。发现的 pick 是牌池里的，
+    抽到的牌可能是效果塞回牌库的，都不算；衍生物、附魔和硬币不算；重印折回原版。"""
+    seen = []
+
+    def add(card):
+        if isinstance(card, str) and _collectible(card):
+            card = _base(card)
+            if card not in seen:
+                seen.append(card)
+
+    mulligan = record.get("mulligan") or {}
+    keep = mulligan.get(str(seat)) or mulligan.get(seat) or {}
+    for card in keep.get("keep") or []:
+        add(card)
+    for step in record.get("steps") or []:
+        if step.get("actor") != seat:
+            continue
+        source = step.get("source")
+        if isinstance(source, dict) and source.get("zone") == "HAND":
+            add(source.get("card"))
+    return seen
+
+
+def match_deck(played, decks, tolerance=STRAY_TOLERANCE):
+    """亮出的牌都在一副牌表里就是那副；几副都装得下时取局数多的版本（deck_id 定序）。不在任何牌表里的牌容到 tolerance 比例
+    （至少一张，但亮出不足四张时一张不容：样本太少，一张错的就能把原型带偏），再多就是不认识。
+    返回 (牌表或 None, 不在牌表里的牌)；牌表为 None 时后者是相对最接近那副的。"""
+    if not played:
+        return None, []
+    best = None
+    for deck in decks:
+        missing = [card for card in played if card not in deck["cards"]]
+        order = (len(played) - len(missing), deck["games"], deck["deck_id"] or "")
+        if best is None or order > best[0]:
+            best = (order, deck, missing)
+    _, deck, missing = best
+    budget = 0 if len(played) < 4 else max(1, math.floor(tolerance * len(played)))
+    return (deck, missing) if len(missing) <= budget else (None, missing)
+
+
+def _record_path(file, records_dir):
+    """position.file 的找法和引擎 --bank 同一条：按原样、记录目录、data/replay-records。"""
+    for candidate in (Path(file), Path(records_dir) / file, Path("data/replay-records") / file):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def annotate_families(doc, records_dir=RECORDS_DIR, decks=None, meta=META_FILE):
+    """给题库记录（按 position.file）或候选（按 file）填 deck_family 和 deck_version：一座一局只看记录文件本身，
+    候选同一局的多条各自填（结果一样）。已经填了的家族不动，版本为空的才填 deck_id。返回每座一行的报告：
+    id、file、seat、played（亮出的牌数）、family、deck_id、missing（不在牌表里的牌）、status
+    （matched / strays / unknown / no-plays / record-missing / bad-format）。"""
+    if decks is None:
+        decks = load_meta_decks(meta)
+    if doc.get("format") == BANK_FORMAT:
+        rows = [(record["id"], record["position"]) for record in doc["records"]]
+        items = doc["records"]
+    elif doc.get("format") == CANDIDATES_FORMAT:
+        rows = [(None, candidate) for candidate in doc["candidates"]]
+        items = doc["candidates"]
+    else:
+        raise BankError([f"expected a bank ({BANK_FORMAT}) or a candidates file ({CANDIDATES_FORMAT}), got {doc.get('format')!r}"])
+    report, cache = [], {}
+    for (rid, where), item in zip(rows, items):
+        file = where.get("file")
+        if file is None:
+            continue
+        if file not in cache:
+            path = _record_path(file, records_dir)
+            cache[file] = (path, load_json(path)) if path else (None, None)
+        path, record = cache[file]
+        for seat in (1, 2):
+            family, version = item["deck_family"], item["deck_version"]
+            row = {"id": rid, "file": file, "seat": seat, "played": 0, "family": family[str(seat)], "deck_id": version[str(seat)], "missing": [], "status": None}
+            if record is None:
+                row["status"] = "record-missing"
+            elif record.get("format") != RECORD_FORMAT:
+                row["status"] = "bad-format"
+            else:
+                played = played_cards(record, seat)
+                row["played"] = len(played)
+                deck, missing = match_deck(played, decks)
+                row["missing"] = missing
+                row["status"] = "no-plays" if not played else "unknown" if deck is None else "strays" if missing else "matched"
+                if deck is not None:
+                    # 题库的家族是必填字串，候选里可以还空着；家族已填的不动，版本只补空的（环境统计里有的版本没有 deck_id）。
+                    if family[str(seat)] in (None, ""):
+                        family[str(seat)] = deck["family"]
+                    if version[str(seat)] in (None, "") and deck["deck_id"]:
+                        version[str(seat)] = deck["deck_id"]
+                    row["family"], row["deck_id"] = family[str(seat)], version[str(seat)]
+            report.append(row)
+    return report
+
+
+def format_family_report(rows):
+    lines = []
+    for row in rows:
+        name = row["id"] if row["id"] is not None else row["file"]
+        extra = f" missing {','.join(row['missing'])}" if row["missing"] else ""
+        lines.append(f"{name} p{row['seat']}: {row['status']} family={row['family']!r} deck={row['deck_id']!r} plays={row['played']}{extra}")
+    return "\n".join(lines)
+
+
 # ---- 命令行 ---------------------------------------------------------------------------------------
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="K5 战术题库：校验、候选采集、报告")
+    parser = argparse.ArgumentParser(description="K5 战术题库：校验、候选采集、牌表家族标注、报告")
     commands = parser.add_subparsers(dest="command", required=True)
     validate = commands.add_parser("validate", help="校验题库：格式、正反例配对、开发集与盲测集隔离")
     validate.add_argument("bank")
@@ -659,6 +809,12 @@ def main(argv=None):
     collect.add_argument("store")
     collect.add_argument("--out", required=True)
     collect.add_argument("--partial", action="store_true", help="连部分对齐的局也收，只收到第一处对不上之前")
+    family = commands.add_parser("annotate-family", help="按记录里打出的牌对环境统计的牌表，填每座的 deck_family / deck_version")
+    family.add_argument("doc", help="题库或候选清单；没给 --out 就写回原文件")
+    family.add_argument("--records", default=RECORDS_DIR, help="记录文件所在目录（position.file 的找处之一）")
+    family.add_argument("--meta", default=META_FILE, help="环境统计文件（原型 → 版本 → 牌表）")
+    family.add_argument("--out")
+    family.add_argument("--require-all", action="store_true", help="有一座对不上牌表就返回 1")
     report_cmd = commands.add_parser("report", help="题库配评测结果出报告")
     report_cmd.add_argument("bank")
     report_cmd.add_argument("results")
@@ -674,6 +830,14 @@ def main(argv=None):
             unfilled = sum(1 for record in bank["records"] if record["legal"] is None)
             print(f"{len(bank['records'])} records valid; legal list unfilled in {unfilled}")
             return 0
+        if args.command == "annotate-family":
+            doc = load_json(args.doc)
+            rows = annotate_families(doc, records_dir=args.records, meta=args.meta)
+            print(format_family_report(rows))
+            unfilled = sum(1 for row in rows if row["family"] in (None, ""))
+            print(f"{len(rows)} seat(s); family unfilled in {unfilled}")
+            dump_json(doc, args.out or args.doc)
+            return 1 if args.require_all and unfilled else 0
         if args.command == "collect":
             doc = collect_candidates(args.store, partial=args.partial)
             dump_json(doc, args.out)

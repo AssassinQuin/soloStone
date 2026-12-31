@@ -1,0 +1,91 @@
+using System.Diagnostics;
+using SabberStoneCore.Model;
+using SabberStoneCore.Tasks.PlayerTasks;
+
+using SabberStoneCore.Model.Entities;
+
+namespace LeagueSim;
+
+/// <summary>两种方式共用的旗子：模型文件、搜索的模拟数、要不要按墙钟停、世界采样走哪条。</summary>
+public sealed class BankOptions
+{
+    public string Model;
+    /// <summary>等时搜索的模拟数（缺省 64，和模拟器一致）：按数停是确定性的，同一题同一种子同一结果。</summary>
+    public int SearchSimulations = 64;
+    /// <summary>开了就按墙钟停：把题的 time_budget_ms 当预算驱动 Search，模拟数只作上限。结果随机器快慢变，不进可复跑的口径。</summary>
+    public bool SearchByTime;
+    public int SearchMaxSimulations = 100000;
+    /// <summary>搜索抽世界只用公开牌池（模拟器的缺省）；关掉就在重演重建的暗牌上直接搜。</summary>
+    public bool StrictPool = true;
+    public int WaveSize = 32;
+}
+
+/// <summary>一次决定：选中的动作、是不是回了退、耗时。</summary>
+public sealed class BankChoice
+{
+    public PlayerTask Task;
+    public bool Fallback;
+    public double ElapsedMs;
+    public string FallbackReason;
+}
+
+/// <summary>两种方式的决定：裸模型是 NeuralPolicy 原样（一次推理取最高分），等时搜索是 MctsPolicy 原样；换牌题两种方式都走换牌头（搜索不搜换牌）。</summary>
+public static class BankMethods
+{
+    /// <summary>方式名。</summary>
+    public static readonly string[] All = { "model", "search" };
+
+    // 合法清单要在做决定的那一局上列（任务持有那一局的实体）；换牌只要行动方自己的留牌选项。
+    private static List<PlayerTask> LegalOn(BankPosition position, Game game) =>
+        position.Mulligan ? BankLegal.Mulligan(BankState.Player(game, position.Actor)) : Runner.Legal(game);
+
+    /// <summary>裸模型：四种拒答（未见卡、只有价值头、换牌合不成、没有可答的动作）照 NeuralPolicy 的口径记回退。</summary>
+    public static BankChoice Model(NeuralPolicy policy, BankPosition position, Game game)
+    {
+        var watch = Stopwatch.StartNew();
+        Controller actor = BankState.Player(game, position.Actor);
+        var legal = LegalOn(position, game);
+        PlayerTask task = policy.Choose(game, actor, legal);
+        return new BankChoice
+        {
+            Task = task, Fallback = policy.LastWasFallback, ElapsedMs = watch.Elapsed.TotalMilliseconds,
+            FallbackReason = policy.LastWasFallback ? "the model refused (unseen cards, no policy head, or nothing scored)" : null,
+        };
+    }
+
+    /// <summary>等时搜索：按数停走 MctsPolicy（回退口径也是它的）；--search-by-time 直接驱动 Search，墙钟到预算就停。</summary>
+    public static BankChoice Search(IEvaluator evaluator, BankPosition position, Game game, int seed, BankOptions options)
+    {
+        Controller actor = BankState.Player(game, position.Actor);
+        var legal = LegalOn(position, game);
+        if (position.Mulligan || !options.SearchByTime)
+        {
+            var mcts = new MctsPolicy(evaluator, seed, position.Mulligan ? 1 : options.SearchSimulations) { StrictPool = options.StrictPool, WaveSize = options.WaveSize };
+            PlayerTask task = mcts.Choose(game, actor, legal);
+            return new BankChoice { Task = task, Fallback = mcts.LastFallback != null, ElapsedMs = mcts.LastMs, FallbackReason = mcts.LastFallback };
+        }
+        var watch = Stopwatch.StartNew();
+        int budget = position.Item.TimeBudgetMs;
+        var search = new Search(game, actor, legal, evaluator, seed, options.SearchMaxSimulations, null, options.StrictPool)
+        {
+            WaveSize = options.WaveSize, PickTempMoveIndex = 0,
+        };
+        while (!search.Done && watch.Elapsed.TotalMilliseconds < budget) search.RunBatch(options.WaveSize);
+        int chosen = search.ChosenIndex;
+        if (search.Completed == 0 || chosen < 0 || chosen >= legal.Count)
+            return new BankChoice
+            {
+                Task = legal[0], Fallback = true, ElapsedMs = watch.Elapsed.TotalMilliseconds,
+                FallbackReason = search.Completed == 0 ? $"all simulations voided ({search.VoidBreakdown})" : "the search produced nothing",
+            };
+        return new BankChoice { Task = legal[chosen], ElapsedMs = watch.Elapsed.TotalMilliseconds };
+    }
+
+    /// <summary>按键选动作（proof 和 --fill-legal 的路线核实用）：键不在合法清单里返回 null。</summary>
+    public static BankChoice ByKey(BankPosition position, Game game, string key)
+    {
+        var legal = LegalOn(position, game);
+        var task = legal.FirstOrDefault(option => Runner.Key(option, game) == key);
+        return task == null ? null : new BankChoice { Task = task, ElapsedMs = 0 };
+    }
+}

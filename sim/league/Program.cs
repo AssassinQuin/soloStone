@@ -55,6 +55,8 @@ using SabberStoneCore.Model;
 //     卡牌 ID、制表符、implemented / no-behaviour / missing、职业、费用、类型。
 // 军师模式（--advise-record）先岔出去：它的旗子 CommandLine 不认识（Advise 自己解析，需要的表自己装载）。
 if (Advise.Requested(args)) return Advise.Run(args);
+// 战术题库（--bank）同一条岔口：运行器自己解析旗子（Bank.Run）。
+if (Bank.Requested(args)) return Bank.Run(args);
 var options = CommandLine.Parse(args);
 if (options.ProfileSearch)
 {
