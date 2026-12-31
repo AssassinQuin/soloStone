@@ -1,5 +1,6 @@
 using System.Text.Json;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Loader;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 
@@ -15,7 +16,9 @@ namespace LeagueSim;
 /// </summary>
 public static class Archetypes
 {
-    public const int MaxCandidates = 12;
+    /// <summary>一个职业的原型多于这个数时装载即报错，不截断。与观测的候选行数同源
+    /// （<see cref="Observation.MaxCandidates"/>）：观测只有这么多行，超出的原型在编码时会被静默截掉，闸挪到装载挡住。</summary>
+    public const int MaxCandidates = Observation.MaxCandidates;
 
     public sealed class Entry
     {
@@ -30,9 +33,13 @@ public static class Archetypes
         /// 槽 1（单卡最多几张）由装载时版本牌表里见到的最多张数补上（见 <see cref="Load"/>），没有版本牌表的原型是 1。</summary>
         public short[] Profile { get; }
 
+        /// <summary>对手时钟曲线（<see cref="TurnClock"/>，装载时按原型名从对手时钟目录 join）：SOLOSTONE_OPP_CLOCK
+        /// 开时写进候选行 6–11 格，关时格子恒零、观测与没有这特征时逐位一致。</summary>
+        public TurnClock Clock { get; }
+
         private readonly HashSet<string> _cardIdSet;
 
-        public Entry(string name, string cardClass, int share, IReadOnlyList<string> cardIds)
+        public Entry(string name, string cardClass, int share, IReadOnlyList<string> cardIds, TurnClock clock = default)
         {
             Name = name;
             Class = cardClass;
@@ -40,10 +47,37 @@ public static class Archetypes
             CardIds = cardIds;
             Profile = Archetypes.Profile(cardIds);
             _cardIdSet = new HashSet<string>(cardIds, StringComparer.Ordinal);
+            Clock = clock;
         }
 
         /// <summary>一张卡在不在这套主牌表里。</summary>
         public bool Contains(string cardId) => _cardIdSet.Contains(cardId);
+    }
+
+    /// <summary>对手时钟曲线（对手时钟目录 opponent-turn-clock 的一行，按原型名 join）：一条原型出场对局的终结回合分布。
+    /// 回合三数在装载时 Clip 0–99，两个占比编成万分比（候选行 9、10 格与 belief 第 5 格同口径）——观测写格是直拷。
+    /// 目录没有这条原型（普查没跟上是常态）是 default：HasCurve=false，候选行六格全零，has_curve 位就是「无先验」的标记。</summary>
+    public readonly struct TurnClock
+    {
+        /// <summary>目录里有这条原型：候选行第 11 格的 has_curve 位。</summary>
+        public bool HasCurve { get; }
+        /// <summary>终结回合的 p25、p50、p75（回合数，Clip 0–99；候选行 6–8 格）。</summary>
+        public int P25 { get; }
+        public int P50 { get; }
+        public int P75 { get; }
+        /// <summary>19 回合内结束、30 回合还没结束的占比，万分比 0–10000（候选行 9、10 格）。</summary>
+        public int Le19Share { get; }
+        public int Ge30Share { get; }
+
+        public TurnClock(bool hasCurve, int p25, int p50, int p75, int le19Share, int ge30Share)
+        {
+            HasCurve = hasCurve;
+            P25 = p25;
+            P50 = p50;
+            P75 = p75;
+            Le19Share = le19Share;
+            Ge30Share = ge30Share;
+        }
     }
 
     /// <summary>一副版本牌表的多重集（牌表里的 30/40 张按卡牌 ID 数出来），给我的卡组行做原型匹配。</summary>
@@ -124,15 +158,29 @@ public static class Archetypes
     }
 
     /// <summary>
-    /// 从环境统计文件装载原型表。一个职业的原型多于 MaxCandidates 时抛出，不装载；版本牌表解不开也抛出，
+    /// 从环境统计文件装载原型表。一个职业的原型多于 <see cref="MaxCandidates"/> 时抛出，不装载；版本牌表解不开也抛出，
     /// 同样不装载。装成功的同时把文件里带 code 的版本牌表算成多重集（<see cref="OwnDeck"/> 的原型匹配用），
-    /// 并把每套主牌表画像的「单卡最多几张」补成版本牌表里见到的最多张数。
+    /// 把每套主牌表画像的「单卡最多几张」补成版本牌表里见到的最多张数，并把对手时钟目录按原型名 join 进
+    /// <see cref="Entry.Clock"/>（目录整个缺了按全零曲线处理，不报错）。
     /// </summary>
     public static void Load(string metaPath)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(metaPath));
         var entries = new List<Entry>();
         var byClass = new Dictionary<string, List<Entry>>(StringComparer.Ordinal);
+        // 对手时钟曲线按原型名 join（catalog opponent-turn-clock，CatalogsProof 闸转录）：目录整个缺了按缺省处理
+        // （全零曲线），不报错；单条原型缺行是常态（普查没跟上），HasCurve=false 就是给网络区分「无先验」的位（设计第 1 节）。
+        var clockByName = new Dictionary<string, TurnClock>(StringComparer.Ordinal);
+        if (Catalogs.TryGet("opponent-turn-clock", out var clockCatalog)
+            && clockCatalog.TryGetProperty("archetypes", out var clockRows))
+            foreach (var row in clockRows.EnumerateObject())
+                clockByName[row.Name] = new TurnClock(true,
+                    Math.Clamp(row.Value.GetProperty("p25").GetInt32(), 0, 99),
+                    Math.Clamp(row.Value.GetProperty("p50").GetInt32(), 0, 99),
+                    Math.Clamp(row.Value.GetProperty("p75").GetInt32(), 0, 99),
+                    ShareInTenThousandths(row.Value, "le19_share"),
+                    ShareInTenThousandths(row.Value, "ge30_share"));
+
         // 每副带 code 的版本牌表的局数（versions 里的 games，负数当 0），按文件里的次序收下来——
         // 和下面 DeckList.AllFromMetaFile 的次序一一对上（都是原型按文件的次序、版本在原型里的次序）。
         var gamesByDeck = new List<int>();
@@ -146,7 +194,7 @@ public static class Archetypes
             if (archetype.TryGetProperty("card_ids", out var ids) && ids.ValueKind == JsonValueKind.Array)
                 foreach (var id in ids.EnumerateArray())
                     if (id.ValueKind == JsonValueKind.String) cardIds.Add(id.GetString() ?? "");
-            var entry = new Entry(name, cardClass, share, cardIds);
+            var entry = new Entry(name, cardClass, share, cardIds, clockByName.GetValueOrDefault(name));
             entries.Add(entry);
             string key = Normalize(cardClass);
             if (!byClass.TryGetValue(key, out var list)) byClass[key] = list = new List<Entry>();
@@ -184,6 +232,17 @@ public static class Archetypes
         _byClass = byClass.ToDictionary(pair => pair.Key, pair => pair.Value as IReadOnlyList<Entry>);
         _versions = versions;
     }
+
+    /// <summary>对手时钟特征开关（SOLOSTONE_OPP_CLOCK=1 开，缺省关）：开时候选行 6–11 格带
+    /// <see cref="TurnClock"/> 曲线，关时这六格恒零、观测字节与没有这特征时逐位一致。进程级可写：
+    /// proof 翻它钉两条口径（关=逐位不变、开=格值对目录）。配对约束（设计第 4 节）：旗标开只与带曲线
+    /// 训练的新模型配对，冻结旧模型与历史复现一律旗标关。</summary>
+    public static bool OppClock { get; set; } =
+        string.Equals(Environment.GetEnvironmentVariable("SOLOSTONE_OPP_CLOCK"), "1", StringComparison.Ordinal);
+
+    /// <summary>对手时钟目录的占比格（0–1 的双精度）编成万分比整数（0–10000），观测的占比格同口径。</summary>
+    private static int ShareInTenThousandths(JsonElement row, string cell) =>
+        Math.Clamp((int)Math.Round(row.GetProperty(cell).GetDouble() * 10000), 0, 10000);
 
     /// <summary>
     /// 一个玩家看得见的全部卡牌 ID，按计数行的段（区域）给：牌库、自己的墓地、对方的墓地、自己弃掉的牌
@@ -315,14 +374,14 @@ public static class Archetypes
     }
 
     /// <summary>表外牌的似然（ε）：真卡组和主牌表差几张，发现、随机、借来的牌也会进对方的墓地，见到一张并集里有、
-    /// 这套表里没有的牌不至于把这套枪毙，只打折。负责人 2026-12-17 的贝叶斯方案给的量级（小 ε）。</summary>
+    /// 这套表里没有的牌不至于把这套枪毙，只打折（贝叶斯方案定的量级，小 ε）。</summary>
     public const double OffListLikelihood = 0.01;
 
     /// <summary>先验的平滑底：占比是万分比的整数，0 占比的原型（概率 0）在 log 里直接死掉；给它这么一点概率。</summary>
     public const double PriorFloor = 0.0005;
 
     /// <summary>
-    /// 候选原型的后验分布（贝叶斯在线更新，归一化；负责人 2026-12-17 的方案）：先验是占比（平滑过），
+    /// 候选原型的后验分布（贝叶斯在线更新，归一化）：先验是占比（平滑过），
     /// 每张公开的牌打一次分——在表里按平滑包含概率（近似：主牌表按去重的卡牌 ID 记，没有张数，一张牌就是 1/N），
     /// 在并集但不在表里按 <see cref="OffListLikelihood"/>；并集外的牌（衍生牌、别的职业的牌）不打分。
     /// 全部在对数域里算（连乘下溢），softmax 归一化。还没公开的牌不罚——没出不是没有。

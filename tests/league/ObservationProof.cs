@@ -12,7 +12,7 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 钉住：对手的暗牌（手牌、牌库、奥秘是哪一张）到不了输入里，连次序也到不了（格式 3 的两行资源、我的卡组行、
 // 卡组画像都在这一个检查里；动作张量也在比对里——来源/目标的卡和 Relation/Side 不带暗牌）；每一个合法动作
 // 引用的实体（来源、目标、选择的候选）都只落在做决定的人看得见的地方，真实的对局里每个决定都清点一遍；
-// 每一行对得上局面；候选卡组行放到 12 行（不足补空，一个职业多于 12 个装载即报错）；
+// 每一行对得上局面；候选卡组行放到 8 行（不足补空，一个职业多于 8 个装载即报错）；
 // 两行资源带护甲、疲劳、过载和尸体（对方的两格也编：wiki 的 Corpse 页核实过计数是公开的）；我的卡组行带原型序号、
 // 牌数和单卡最多几张；卡组画像的 49 个数逐格钉死；计数行带卡牌内容（亡语牌 鬼灵爬行者 FP1_002 逐格对上卡表）、
 // 上限 128 只是诊断；动作单独成张量（换牌是 0，上限 512 只是截断）。另外在真实的对局里每个决定都编一遍。
@@ -49,7 +49,7 @@ internal static class ObservationProof
         catch (Exception) { return true; }
     }
 
-    // 固定块里各段的行号：全局 0、两行资源 1–2、六行英雄 3–8、我的卡组 9、候选卡组 10–21（spec 第 1 节的行次序）。
+    // 固定块里各段的行号：全局 0、两行资源 1–2、六行英雄 3–8、我的卡组 9、候选卡组 10–17（spec 第 1 节的行次序）。
     private static int CandidateRow(int index) => Observation.FixedRows - Observation.MaxCandidates + index;
     private static int OwnDeckRow => Observation.FixedRows - Observation.MaxCandidates - 1;
 
@@ -63,7 +63,8 @@ internal static class ObservationProof
         CountsReflectThePublicCards();
         VersionDecksShowTheirExtras();
         MulliganCarriesCandidates();
-        TheMetaRefusesMoreThanTwelve();
+        TheMetaRefusesMoreThanEight();
+        OppClockFeature();
         OwnDeckRowNamesMyDeck();
         ProfileMatchesTheHandCount();
         CountRowsCarryCardContent();
@@ -77,11 +78,13 @@ internal static class ObservationProof
         Console.WriteLine($"PASS league observation: the opponent's hand, deck and secrets change nothing in the input, in content"
             + $" or in order, and neither does the order of my own deck; the action tensor is part of the comparison and no legal"
             + $" action names an entity the decider cannot see; every row matches the state; the two resource rows carry"
-            + $" armor, fatigue, overload and corpses on both sides; the candidate deck rows hold up to twelve of the opponent's class"
+            + $" armor, fatigue, overload and corpses on both sides; the candidate deck rows hold up to eight of the opponent's class"
             + $" archetypes and count the public cards; my own deck row names its archetype, size and max copies; the deck profile's"
             + $" 49 numbers are pinned cell by cell; count rows carry the card's content and cap at 128 as a diagnostic; actions are"
             + $" their own tensor matching the old action rows; an Old God's ability choice and its target choice name the option and"
             + $" the card that asked; a Fracking Look-at's candidates are action rows, one per card and two rows for two copies;"
+            + $" the opponent clock feature stays byte-for-byte off by default and, with SOLOSTONE_OPP_CLOCK=1, fills candidate"
+            + $" rows' slots 6-11 with the catalog's curve values checked against a fresh catalog join;"
             + $" {decisions} decisions of {games} league games encoded ({unfinished} of those games did not finish)");
     }
 
@@ -515,25 +518,127 @@ internal static class ObservationProof
         Check(observation.Num1(activation, 0) == 0, "the mulligan's activation row is zero");
     }
 
-    // 一个职业的原型多于 12 个：装载即报错，不截断；12 个正好装下。装载失败不留半张表，装过之后把真表装回来。
-    private static void TheMetaRefusesMoreThanTwelve()
+    // 一个职业的原型多于观测的候选行数（8）：装载即报错，不截断——观测只有 8 行候选，装载闸与它同源
+    // （Archetypes.MaxCandidates = Observation.MaxCandidates，原来装载闸 12 比行数宽，多出的原型会在编码时被静默截掉）；
+    // 8 个正好装下。装载失败不留半张表，装过之后把真表装回来。
+    private static void TheMetaRefusesMoreThanEight()
     {
         string path = Path.Combine(Path.GetTempPath(), "solostone-archetypes-overfull.json");
-        File.WriteAllText(path, "{\"archetypes\":[" + string.Join(",", Enumerable.Range(1, 13).Select(i =>
+        File.WriteAllText(path, "{\"archetypes\":[" + string.Join(",", Enumerable.Range(1, 9).Select(i =>
             $"{{\"name\":\"Extra {i}\",\"card_class\":\"Warlock\",\"share_class\":0.1,\"card_ids\":[],\"versions\":[]}}")) + "]}");
         int before = Archetypes.Table.Count;
         try
         {
-            Check(Throws(() => Archetypes.Load(path)), "loading a class with more than twelve archetypes fails at load");
+            Check(Throws(() => Archetypes.Load(path)), "loading a class with more than the eight candidate rows fails at load");
             Check(Archetypes.Table.Count == before, "a failed load leaves the previous table in place");
-            File.WriteAllText(path, "{\"archetypes\":[" + string.Join(",", Enumerable.Range(1, 12).Select(i =>
+            File.WriteAllText(path, "{\"archetypes\":[" + string.Join(",", Enumerable.Range(1, 8).Select(i =>
                 $"{{\"name\":\"Fits {i}\",\"card_class\":\"Warlock\",\"share_class\":0.1,\"card_ids\":[],\"versions\":[]}}")) + "]}");
-            Check(!Throws(() => Archetypes.Load(path)), "a class with exactly twelve archetypes loads");
-            Check(Archetypes.Table.Count == 12, "the twelve-archetype table took over");
+            Check(!Throws(() => Archetypes.Load(path)), "a class with exactly eight archetypes loads");
+            Check(Archetypes.Table.Count == 8, "the eight-archetype table took over");
         }
         finally { File.Delete(path); }
         Archetypes.Load(DeckList.FindFile(MetaFile));
         Check(Archetypes.Table.Count == before, "the real meta table is back in place");
+    }
+
+    // 对手时钟特征（SOLOSTONE_OPP_CLOCK，缺省关，Archetypes.TurnClock 进候选行 6–11 格）：关=观测逐位不变
+    // （六格全零、旗标还原后再建一份与第一份关态逐位一致）；开=只有这六格变（逐字节差异全部落在候选行的 6–11 格，
+    // 卡/第二卡/deck 字节一行不动），每行的值按目录 join 现算比对（回合三数 Clip 0–99、占比万分比、has_curve 位；
+    // 目录没的原型六格全零；补空行也全零）；换牌期照常写格。对手职业选 Priest 是数据面的：meta 的 5 个牧师原型
+    // 里 4 个在时钟目录、1 个（克苏恩法术OTK牧）不在——有曲线行和无曲线行在同一段候选里都练到。旗标是进程级的，
+    // 走完还原，其他段照旧在关态下跑。
+    private static void OppClockFeature()
+    {
+        var game = new Game(new GameConfig {
+            RandomSeed = 1, StartPlayer = 1, Shuffle = false, SkipMulligan = true, Logging = false,
+            FormatType = FormatType.FT_WILD, WildLeague = false,
+            Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.PRIEST,
+            Player1Deck = Enumerable.Repeat(Cards.FromId(Wisp), 30).ToList(),
+            Player2Deck = Enumerable.Repeat(Cards.FromId(Wisp), 30).ToList() });
+        game.StartGame();
+        Controller me = game.Player1, them = game.Player2;
+        var legal = Runner.Legal(game);
+        IReadOnlyList<Archetypes.Entry> candidates = Archetypes.ForClass(them.Hero.Card.Class);
+        Check(candidates.Count == 5, "the meta file has five Priest archetypes");
+        Check(candidates.Count(entry => entry.Clock.HasCurve) == 4,
+            "four of them carry a clock row in the catalog (the fifth marks has_curve=0 as its no-prior state)");
+
+        // 旗标开时的每行断言：目录里有曲线的行六格对现算的期望值（proof 自己 join 一遍，不手抄目录），
+        // 目录没有的行和补空行六格全零。
+        void ExpectClockRows(Observation observation, string what)
+        {
+            SabberStoneCore.Loader.Catalogs.TryGet("opponent-turn-clock", out var clock);
+            var clockRows = clock.GetProperty("archetypes");
+            for (int i = 0; i < Observation.MaxCandidates; i++)
+            {
+                int row = CandidateRow(i);
+                if (i >= candidates.Count)
+                {
+                    Check(Enumerable.Range(0, Observation.Width).All(slot => observation.Num1(row, slot) == 0),
+                        what + ": padding row " + i + " stays all zero");
+                    continue;
+                }
+                string name = candidates[i].Name;
+                if (!candidates[i].Clock.HasCurve)
+                {
+                    Check(Enumerable.Range(6, 6).All(slot => observation.Num1(row, slot) == 0),
+                        $"{what}: {name} has no clock row, its six slots stay zero (has_curve=0 is the no-prior mark)");
+                    continue;
+                }
+                var curveRow = clockRows.GetProperty(name);
+                int Cell(string cell) => Math.Clamp(curveRow.GetProperty(cell).GetInt32(), 0, 99);
+                int Share(string cell) => Math.Clamp((int)Math.Round(curveRow.GetProperty(cell).GetDouble() * 10000), 0, 10000);
+                Check(observation.Num1(row, 11) == 1, what + ": " + name + " carries has_curve=1 in slot 11");
+                Check(observation.Num1(row, 6) == Cell("p25") && observation.Num1(row, 7) == Cell("p50")
+                        && observation.Num1(row, 8) == Cell("p75"),
+                    $"{what}: {name}'s p25/p50/p75 ({Cell("p25")}/{Cell("p50")}/{Cell("p75")}) sit in slots 6-8");
+                Check(observation.Num1(row, 9) == Share("le19_share") && observation.Num1(row, 10) == Share("ge30_share"),
+                    $"{what}: {name}'s shares sit in slots 9-10 as ten-thousandths");
+                Check(observation.Num1(row, 0) == candidates[i].Share && observation.Num1(row, 4) > 0,
+                    what + ": the share and belief slots are untouched by the clock slots");
+            }
+        }
+
+        Observation off = Observation.Build(game, me, legal);
+        byte[] offBytes = off.Bytes();
+        for (int i = 0; i < Observation.MaxCandidates; i++)
+            Check(Enumerable.Range(6, 6).All(slot => off.Num1(CandidateRow(i), slot) == 0),
+                "the flag stays off by default: candidate row " + i + " keeps its clock slots at zero");
+
+        Archetypes.OppClock = true;
+        byte[] onBytes;
+        try
+        {
+            Observation on = Observation.Build(game, me, legal);
+            onBytes = on.Bytes();
+            ExpectClockRows(on, "the flag-on observation");
+            int first = CandidateRow(0);
+            for (int row = 0; row < off.Rows; row++)
+            {
+                int head = row * Observation.RowStride;
+                Check(onBytes[head..(head + 12)].SequenceEqual(offBytes[head..(head + 12)]),
+                    "row " + row + "'s card, second-card and deck bytes are untouched by the clock flag");
+                for (int slot = 0; slot < Observation.Width; slot++)
+                {
+                    int at = head + 12 + slot * 2;
+                    if (onBytes[at] == offBytes[at] && onBytes[at + 1] == offBytes[at + 1]) continue;
+                    Check(row >= first && row < Observation.FixedRows && slot >= 6 && slot <= 11,
+                        $"a differing cell sits in a candidate row's clock slots (row {row} slot {slot} differs)");
+                }
+            }
+            Check(!onBytes.SequenceEqual(offBytes), "the flag-on observation differs from the flag-off one (the feature is present)");
+
+            // 换牌期照常写格：那时 belief 退化为先验，曲线正是唯一可用的对手时序先验（设计第 2 节）。
+            var decks = DeckList.AllFromMetaFile(DeckList.FindFile(MetaFile));
+            DeckList boarlock = decks.First(deck => deck.Id == CommandLine.Boarlock);
+            DeckList priest = decks.First(deck => deck.Archetype == "Big Questline Priest");
+            Game mulligan = Runner.NewGame(new GameSpec(boarlock, priest, Seed: 1, FirstPlayer: 1));
+            Check(mulligan.Player1.Choice?.ChoiceType == ChoiceType.MULLIGAN, "the mulligan is pending");
+            ExpectClockRows(Observation.Build(mulligan, mulligan.Player1, Runner.Legal(mulligan)), "the mulligan's observation");
+        }
+        finally { Archetypes.OppClock = false; }
+        Check(Observation.Build(game, me, legal).Bytes().SequenceEqual(offBytes),
+            "with the flag restored the observation is byte-identical to the first flag-off build");
     }
 
     // 我的卡组行（种类 16，在候选行之前的那一行）：Deck 是自己的原型序号（版本牌表的多重集匹配，换牌时整副牌

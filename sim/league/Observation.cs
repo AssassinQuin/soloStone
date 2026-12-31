@@ -33,7 +33,8 @@ public static class CardIndex
 /// 只放这个玩家看得见的：自己的手牌（内容和位置）、自己牌库里还剩哪些牌（不看顺序）、双方的墓地、自己弃掉的牌、
 /// 双方打过的牌、自己的奥秘是哪几张、双方的场面、英雄、技能、武器、两边的资源（护甲、疲劳、过载、尸体、法力）、
 /// 我的卡组行（原型序号、牌数、单卡最多几张）、对方的奥秘张数、回合和先后手、
-/// 对方职业的候选卡组（身份、占比，和对方公开的牌对上每套的几张）、我自己这回合答过的场上选择数、我的牌表画像。
+/// 对方职业的候选卡组（身份、占比，和对方公开的牌对上每套的几张；开 SOLOSTONE_OPP_CLOCK 时另有对手时钟曲线，
+/// 候选行的 6–11 格，缺省关时恒零）、我自己这回合答过的场上选择数、我的牌表画像。
 /// 对手的手牌、对手牌库的内容和次序、对手的奥秘是哪一张都不读（候选卡组行只读对方打过的牌和墓地，它们是公开的）。
 /// 训练那边的测试靠这一点：把这些暗牌任意打乱，输出必须一字不差。
 /// <para>行的次序（各段的行数记在属性里，种类由此推出，不另存；合法动作不再占行，单独成张量）：</para>
@@ -252,7 +253,8 @@ public sealed class Observation
 
         // 候选卡组行：对方职业在统计文件里的全部原型，次序同文件（多的原型装载时已报错，这里不会超过八行）。
         // 匹配/排除/未见三个数只来自对方公开的牌（打过的牌和墓地），且只数候选牌表并集里有的卡——衍生牌、偷来的牌不数；
-        // 第五格是贝叶斯后验（Archetypes.Belief：先验是占比，公开的牌打分，softmax 归一化，万分比）。
+        // 第五格是贝叶斯后验（Archetypes.Belief：先验是占比，公开的牌打分，softmax 归一化，万分比）；
+        // 6–11 格是对手时钟曲线（SOLOSTONE_OPP_CLOCK 开，缺省关，见 Archetypes.TurnClock）。
         // 换牌时什么都不公开，三个数都是 0，后验就是归一化的先验——模型据此学按职业的先验。
         IReadOnlyList<Archetypes.Entry> candidates = Archetypes.ForClass(them.Hero.Card.Class);
         List<string> publicIds = null;
@@ -283,6 +285,20 @@ public sealed class Observation
                     n[3] = Clip(entry.CardIds.Count(id => !publicIds.Contains(id)));
                 }
                 n[4] = Clip((int)Math.Round(belief[i] * 10000));
+                // 对手时钟曲线（SOLOSTONE_OPP_CLOCK 开；缺省关时这六格恒零，观测与没有这特征时逐位一致）：
+                // 6–8 格 p25/p50/p75（回合数，装载时已 Clip 0–99）、9、10 格 19 回合内 / 30 回合未结束的占比
+                // （万分比，与第 5 格 belief 同口径）、11 格 has_curve。目录没这条原型的行六格全零（n 已被 Add 清零，
+                // 不写即全零，has_curve=0 就是「无先验」的位）。换牌期照常写——那时 belief 退化为先验，曲线正是
+                // 唯一可用的对手时序先验。
+                if (Archetypes.OppClock && entry.Clock.HasCurve)
+                {
+                    n[6] = (short)entry.Clock.P25;
+                    n[7] = (short)entry.Clock.P50;
+                    n[8] = (short)entry.Clock.P75;
+                    n[9] = (short)entry.Clock.Le19Share;
+                    n[10] = (short)entry.Clock.Ge30Share;
+                    n[11] = 1;
+                }
             }
             Add(None, None, entry != null ? Archetypes.IndexOf(entry.Name) : None);
         }
