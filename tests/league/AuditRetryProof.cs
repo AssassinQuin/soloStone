@@ -25,7 +25,7 @@ internal static class AuditRetryProof
         CheckRejectedAnswer();
         CheckCrossTypeDeckReplacement();
         CheckMap();
-
+        CheckRewindEvidence();
     }
 
     private static void CheckCrossTypeDeckReplacement()
@@ -54,6 +54,33 @@ internal static class AuditRetryProof
                 && restored.Player1.DeckZone.Single(c => c.Id == actual.Id).Card.Id == spell[0],
                 "cross-type replacement survives snapshot residence validation");
         }
+    }
+
+    private static void CheckRewindEvidence()
+    {
+        StepInfo Step(params string[] cards) => new() { Actor = 1, Turn = 12, Kind = "option",
+            State = new StateInfo { P1 = new PlayerState { Hand = cards.ToList() } } };
+        var use = Step(Ogre);
+        use.Source = new() { Kind = "HERO_POWER", Card = "END_000p" };
+        var choice = Step(Ogre, Raptor);
+        choice.Kind = "choice";
+        choice.Choice = "GENERAL";
+        choice.Pick = new() { "SCH_259t" };
+        var after = Step(Ogre, Ogre);
+        var record = new ReplayRecord { LocalPlayer = 1, Steps = new() { use, choice, after } };
+        bool Inferred() => ReplayMatch.BronzeReplacedCard(record, 1);
+        MechanicProof.Check(Inferred(), "the generated minion alone changed");
+        after.State.P1.Hand[1] = Raptor;
+        MechanicProof.Check(!Inferred(), "an unchanged hand is ambiguous");
+        after.State.P1.Hand[1] = Ogre;
+        after.State.P1.Hand[0] = Raptor;
+        MechanicProof.Check(!Inferred(), "a changed prefix is not a reroll");
+        after.State.P1.Hand[0] = Ogre;
+        choice.Pick[0] = "TIME_000ta";
+        MechanicProof.Check(!Inferred(), "an explicit keep is never overridden");
+        choice.Pick[0] = "SCH_259t";
+        record.Source = new SourceInfo { Session = "solostone" };
+        MechanicProof.Check(!Inferred(), "engine answers must be exact");
     }
 
     private static void CheckMap()

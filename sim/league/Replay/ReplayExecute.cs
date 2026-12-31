@@ -112,6 +112,8 @@ internal static class ReplayExecute
             if (adoptEntity.HasValue)
                 PrepareBoundEntity(game, Player(game, step.Actor), adoptEntity.Value, adoptWant);
             var before = BoardIds(game);
+            bool inferredRewind = task is ChooseTask && task.Controller.Choice?.ChoiceAction == ChoiceAction.REWIND
+                && BronzeReplacedCard(record, s);
             if (!Runner.Act(game, task))
                 return $"cannot replay step {number} (turn {step.Turn}): the engine rejected the action"
                     + $" ({ReplayCapture.DescribeTask(task, game)}); legal were: {DescribeLegal(game, legal)}";
@@ -301,6 +303,7 @@ internal static class ReplayExecute
                     }
                 }
             }
+            if (inferredRewind) report?.InferredRewindSteps.Add(number);
             if (boundTarget) (report?.BoundTargetSteps ?? acceptedTargets)?.Add(number + 1);
             return null;
         }

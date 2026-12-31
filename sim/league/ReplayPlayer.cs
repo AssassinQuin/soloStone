@@ -47,6 +47,8 @@ public sealed class ReplayReport
     public SortedSet<int> SkippedSteps { get; } = new();
     /// <summary>已随前一步技能提交并通过合法目标校验的记录目标步骤。</summary>
     public SortedSet<int> BoundTargetSteps { get; } = new();
+    /// <summary>依赖相邻手牌快照确认的回溯动作，不可用作训练答案。</summary>
+    public SortedSet<int> InferredRewindSteps { get; } = new();
     /// <summary>因选择尚在结算或目标已合并而未独立比较状态的步号。</summary>
     public SortedSet<int> DeferredSteps { get; } = new();
     /// <summary>正常执行且没有重试或校正的动作数，仍可能使用隐藏区的记录信息。</summary>

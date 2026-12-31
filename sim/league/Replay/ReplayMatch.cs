@@ -87,6 +87,28 @@ internal static class ReplayMatch
     // 另一批实例了，答案要和摆观察用的那份合法清单是同一批（采样按引用在里面找位次）。
     // 点名的牌不在选项里而引擎有这张卡：照占位的那份答（adoptEntity 把答掉的那张实体号带给 ExecuteStep，
     // 答完换成点名的牌）；引擎没有这张卡才照旧报——那是真对不上。
+    internal static bool BronzeReplacedCard(ReplayRecord record, int s)
+    {
+        if (IsEngineRecord(record) || s < 1 || s + 1 >= record.Steps.Count) return false;
+        var power = record.Steps[s - 1];
+        var step = record.Steps[s];
+        var after = record.Steps[s + 1];
+        int actor = step.Actor;
+        if (actor != record.LocalPlayer || step.Kind != "choice" || step.Choice != "GENERAL"
+            || power.Source is not { Kind: "HERO_POWER", Card: "END_000p" } || power.Kind != "option"
+            || power.Actor != actor || after.Actor != actor || power.Turn != step.Turn || after.Turn != step.Turn
+            || step.PickedCard is "TIME_000ta" or "TIME_000tb" || step.DrawsOf(actor).Any()) return false;
+        var before = power.State?.Player(actor)?.Hand;
+        var shown = step.State?.Player(actor)?.Hand;
+        var final = after.State?.Player(actor)?.Hand;
+        return before != null && shown != null && final != null && shown.Count == before.Count + 1
+            && final.Count == shown.Count && !before.Any(string.IsNullOrEmpty)
+            && before.SequenceEqual(shown.Take(before.Count)) && before.SequenceEqual(final.Take(before.Count))
+            && ReplayCapture.CardOf(shown[^1])?.Type == CardType.MINION
+            && ReplayCapture.CardOf(final[^1])?.Type == CardType.MINION
+            && !ReplayCapture.SameCard(shown[^1], final[^1]);
+    }
+
     private static string FindPick(Game game, IReadOnlyList<PlayerTask> legal, ReplayRecord record, int s,
         out PlayerTask found, out int? adoptEntity, out string adoptWant, int altAnswer)
     {
@@ -100,6 +122,14 @@ internal static class ReplayMatch
         if (offers.Count == 0)
             return $"no choice is pending for p{step.Actor} in the engine";
         string want = step.PickedCard;
+        string CardOf(ChooseTask offer) => offer.Choices.Count != 0 && game.IdEntityDic.ContainsKey(offer.Choices[0])
+            ? game.IdEntityDic[offer.Choices[0]].Card.Id : "?";
+        if (offers[0].Controller.Choice?.ChoiceAction == ChoiceAction.REWIND)
+        {
+            string button = BronzeReplacedCard(record, s) ? "TIME_000tb" : want;
+            found = offers.FirstOrDefault(o => CardOf(o) == button);
+            return found != null ? null : $"pick {want ?? "unknown"} is not among the engine's offers [{string.Join(", ", offers.Select(CardOf))}] (rewind)";
+        }
         if (want == null)
         {
             // 记录有选择步骤但没揭晓答案时，允许撤销重走验证另一项。
@@ -107,8 +137,6 @@ internal static class ReplayMatch
             found = offers[index];
             return null;
         }
-        string CardOf(ChooseTask offer) => offer.Choices.Count != 0 && game.IdEntityDic.ContainsKey(offer.Choices[0])
-            ? game.IdEntityDic[offer.Choices[0]].Card.Id : "?";
         found = offers.FirstOrDefault(offer => ReplayCapture.SameCard(CardOf(offer), want));
         if (found != null && MapSecondPick(record, s) is string second
             && !offers.Any(o => ReplayCapture.SameCard(CardOf(o), second)))
@@ -117,9 +145,6 @@ internal static class ReplayMatch
         if (step.Choice == "TARGET" && offers.Any(o => o.Choices.Count != 0
             && game.IdEntityDic.TryGetValue(o.Choices[0], out var entity) && entity.Zone?.Type == Zone.PLAY))
             return $"target {want} is not among the board entities [{string.Join(", ", offers.Select(CardOf))}]";
-        // 回溯按钮是控制指令，不能把未知答案替换为第一项后更换卡牌。
-        if (offers[0].Controller.Choice?.ChoiceAction == ChoiceAction.REWIND)
-            return $"pick {want} is not among the engine's offers [{string.Join(", ", offers.Select(CardOf))}] (rewind)";
         // 从牌库里挑走的（DeckPick）：不换——效果读的是牌库内容，占位牌库喂不出过滤的候选，后面的选择
         // 就开不出来。照旧报出去，重试的路上补种进牌库重做（TryRetry 的 plant）。
         var deckPick = DeckPick(record, s);
