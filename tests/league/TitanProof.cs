@@ -589,21 +589,25 @@ internal static class TitanProof
         Check(Offered(player2, titan2, Stars, wisp2), "an ordinary minion is a target of Shape the Stars");
         
 
-        // 扫出历史：对手只有一个随从时不给用（页面上没有写只有一张怎么办——简报的读法），两个才有。
+        // game-2026_12_22_19_05_07-03 第 42 步只剩 REV_238，选完一个目标就进入传说发现。
         var game3 = NewGame();
         var player3 = game3.Player1;
         var opponent3 = game3.Player2;
         var titan3 = PlayTitan(player3, AmanThulId);
+        Check(!Offered(player3, titan3, Strike), "Strike requires an enemy minion");
         var single = Summon(opponent3, Wisp);
-        Check(!Offered(player3, titan3, Strike), "with one enemy minion Strike from History is not offered");
+        Check(Offered(player3, titan3, Strike, single), "Strike can remove the only enemy minion");
+        single.CantBeTargetedBySpells = true;
+        Check(Offered(player3, titan3, Strike, single), "a titan ability can target an elusive enemy");
         var second = Summon(opponent3, Wisp);
         Check(Offered(player3, titan3, Strike), "with two enemy minions it is offered");
         second.Destroy();
         game3.DeathProcessingAndAuraUpdate();
-        Check(!Offered(player3, titan3, Strike), "back to one enemy minion, it is not offered again");
+        UseTarget(player3, titan3, Strike, single);
+        Check(opponent3.BoardZone.Count == 0 && MechanicProof.PendingOptions(game3, player3) == 3,
+            "a single enemy is removed and legendary discover follows immediately");
 
-        // 扫出历史整条路：目标拿掉第一个（移出对局，不走亡语）；第二个是续接的选择——技能是间接触发的效果，
-        // 引擎在线内就地选（场上只剩一张时就是它，不挂给玩家），只有后面的发现挂着等人答。
+        // game-2026_12_21_21_06_05-11 第 49 步有两个敌方随从，随后依次为 TARGET、TARGET、GENERAL。
         var game4 = NewGame();
         var player4 = game4.Player1;
         var opponent4 = game4.Player2;
@@ -615,13 +619,29 @@ internal static class TitanProof
         Check(hoarder.Zone.Type == Zone.SETASIDE && hoarder[GameTag.ZONE] == (int)Zone.REMOVEDFROMGAME,
             $"the targeted minion is removed from the game, not destroyed: {hoarder.Zone.Type}");
         Check(opponent4.DeckZone.Count == opponentDeck, "the Loot Hoarder's deathrattle drew nothing");
+        Check(MechanicProof.PendingOptions(game4, player4) == 1 && victim.Zone.Type == Zone.PLAY,
+            "the final enemy is an explicit second target before discover");
+        MechanicProof.Answer(game4, player4, candidate => candidate.Id == victim.Id);
         Check(victim.Zone.Type == Zone.SETASIDE && victim[GameTag.ZONE] == (int)Zone.REMOVEDFROMGAME,
-            "the second minion was picked inline (only one left) and removed from the game too");
+            "the chosen second enemy was also removed");
         Check(titan4.Zone.Type == Zone.PLAY, "Aman'Thul himself stays");
         Check(MechanicProof.PendingOptions(game4, player4) == 3,
             $"the after-effect discover is the only pending choice: {MechanicProof.PendingOptions(game4, player4)} offers");
         var legendary = MechanicProof.Answer(game4, player4);
         Check(legendary.Card.Rarity == Rarity.LEGENDARY, "and it offered legendaries");
+
+        var twins = NewGame();
+        var caster = PlayTitan(twins.Player1, AmanThulId);
+        var first = Summon(twins.Player2, Wisp);
+        var keep = Summon(twins.Player2, Wisp);
+        var remove = Summon(twins.Player2, Wisp);
+        UseTarget(twins.Player1, caster, Strike, first);
+        Check(MechanicProof.PendingOptions(twins, twins.Player1) == 2, "identical targets keep distinct identities");
+        var copy = twins.CloneExact();
+        MechanicProof.Answer(copy, copy.Player1, candidate => candidate.Id == remove.Id);
+        Check(copy.Player2.BoardZone.Single().Id == keep.Id && twins.Player2.BoardZone.Count == 2,
+            "the copied choice removes only the selected twin in its own game");
+        Check(MechanicProof.PendingOptions(copy, copy.Player1) == 3, "discover follows the copied choice");
 
         // 英雄视界：一个随机的 6 费随从，带嘲讽和生命偷取；池子大小在这里打印。
         var game5 = NewGame();

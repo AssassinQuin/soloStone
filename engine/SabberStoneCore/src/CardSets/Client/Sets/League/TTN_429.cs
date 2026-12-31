@@ -4,7 +4,6 @@ using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
-using SabberStoneCore.Identity;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
@@ -22,11 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// Criteria 构造（CardType.MINION + RARITY=LEGENDARY，不限职业）——现成的 DiscoverType.LEGENDARY_MINIONS
     /// 的选项动作是「召唤」（那是寻宝宝藏王冠的效果），阿曼苏尔发现的进手牌，选项动作要 HAND；池子里有行为的
     /// 传说随从有几张算几张，池子的大小在 proof 里打印。
-    /// 「扫出历史」给第二个目标开一个续接的选择（照造物协议 TTN_430 的 DecisionSpellTask + DiscoverThenContinueTask，
-    /// 续接的选项照乐队经理 ETC_080 的样子从场上取）；「英雄视界」召唤后直接在实体上写嘲讽和生命偷取的标签
-    /// （照 Griftah、Nebula 的写法——附魔不建实体的那类状态就写在实体标签上）。
-    /// 「扫出历史」只有一个敌方随从时给不给用，页面上没有写；引擎照简报的读法：少于两个就不给用（目标的可用性谓词），
-    /// 第 9 节记了。
+    /// 扫出历史按场上实体选择，第二个目标先于技能后的传说发现结算。
     /// </summary>
     internal static class AmanThul
     {
@@ -69,31 +64,25 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             }) };
         }
 
-        // 扫出历史（TTN_429t2，dbf 97106）：「选择两个敌方随从。将它们移出对局。」第一个照目标，第二个照续接的选择
-        // （造物协议的 DecisionSpellTask + DiscoverThenContinueTask）；移出对局走引擎自己的 Generic.RemoveMinionFromGame
-        // （吞食者穆坦努斯、送入虚空的那条路：不走死亡、不触发亡语）。对手少于两个随从时不给用（页面上没写只有
-        // 一个时怎么办——简报的读法，第 9 节记了）；选完第一个之后场上凑不齐第二个就没有选择可开，续接什么都不做。
-        // 选项是牌不是实体（选择机制的形状），同名随从只列一次，移走场上第一个同名——同名的随从除了这一局攒下的
-        // 伤害和状态以外没有分别，这是我的读法。
+        // 扫出历史。第一个目标随技能提交，剩余敌方随从逐个按实体列出，同名随从也可分别选择。
         [LeagueCard("TTN_429t2", 97106, Version = "071ae283ddd9")]
         internal static void ConfigureStrike(Card card)
         {
             card.Implemented = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 [PlayReq.REQ_TARGET_TO_PLAY] = 0, [PlayReq.REQ_MINION_TARGET] = 0, [PlayReq.REQ_ENEMY_TARGET] = 0 });
-            card.TargetingAvailabilityPredicate = (c, _) => c.Opponent.BoardZone.Interactable.Count() >= 2;
-            card.Power = new Power { PowerTask = new DecisionSpellTask("league/ttn-429t2-strike-from-history/v1",
-                new CustomTask((g, c, s, t, k) => {
-                    if (t is Minion first && first.Zone == first.Controller.BoardZone) Generic.RemoveMinionFromGame(first);
-                }),
-                new DiscoverThenContinueTask((g, c, s, k) =>
-                    c.Opponent.BoardZone.Interactable.Select(m => m.Card).Distinct(CardIdentity.Comparer).ToArray()),
-                new CustomTask((g, c, s, t, k) => {
-                    var chosen = k.Playables?.LastOrDefault();
-                    if (chosen == null) return;
-                    var minion = c.Opponent.BoardZone.FirstOrDefault(m => m.Card.Id == chosen.Card.Id);
-                    if (minion != null) Generic.RemoveMinionFromGame(minion);
-                })) };
+            card.TargetingAvailabilityPredicate = (c, _) => c.Opponent.BoardZone.Interactable.Any();
+            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
+                if (t is not Minion first || first.Zone != c.Opponent.BoardZone) return;
+                Generic.RemoveMinionFromGame(first);
+                var remaining = c.Opponent.BoardZone.Interactable.Select(m => m.Id).ToList();
+                if (remaining.Count == 0) return;
+                Generic.CreateChoice(c, s, ChoiceType.GENERAL, ChoiceAction.STACK, remaining);
+                c.Choice.AfterChooseTask = new CustomTask((game, owner, source, target, stack) => {
+                    if (target is Minion second && second.Zone == owner.Opponent.BoardZone)
+                        Generic.RemoveMinionFromGame(second);
+                });
+            }) };
         }
 
         // 英雄视界（TTN_429t3，dbf 97107）：「召唤一个随机的 6 费随从，并使其获得嘲讽和生命偷取。」

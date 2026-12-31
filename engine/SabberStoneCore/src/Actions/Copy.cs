@@ -1,4 +1,5 @@
-﻿using System;
+﻿// 复制实体并按目标区域恢复附魔和入场状态。
+using System;
 using System.Linq;
 using System.Text.Json;
 using SabberStoneCore.Enums;
@@ -147,6 +148,14 @@ namespace SabberStoneCore.Actions
 
 				if (copiedEntity is Character c)
 					((Character)source).CopyInternalAttributes(in c);
+
+                // 场上副本继承实体获得的冲锋和突袭。外部光环由新位置重新计算，攻击次数属于原随从。
+                if (sourceZone == Zone.PLAY && targetZone == Zone.PLAY && source is Minion original && copiedEntity is Minion replica)
+                {
+                    replica[GameTag.CHARGE] = original.GetNativeGameTag(GameTag.CHARGE);
+                    replica[GameTag.RUSH] = original.GetNativeGameTag(GameTag.RUSH);
+                    replica.NumAttacksThisTurn = 0;
+                }
 
                 // 这类附魔不随复制走，攻击力已落定在武器上，副本直接取来源的现值。
                 if (source is Weapon && source.AppliedEnchantments?.Exists(e => CopyShapes.CarryWeaponAttack(e.Card)) == true)

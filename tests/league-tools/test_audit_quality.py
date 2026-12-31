@@ -23,6 +23,12 @@ class AuditQuality(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
 
+    def test_fit_defaults_to_strict_with_explicit_opt_out(self):
+        with patch.object(C, "fit", return_value=0) as fit, patch("league.logsetup.attach"):
+            for switches, strict in (([], True), (["--strict-admission"], True), (["--no-strict-admission"], False)):
+                C.main(["fit", "--samples", str(self.root), "--out", str(self.root / "model"), *switches])
+                self.assertIs(fit.call_args.args[0].strict_admission, strict)
+
     def samples(self):
         # 每个原因在训练侧和留出侧各有一局。另加一局同时打出白板且重演未对齐。
         # 正常局里白板也在手牌和合法清单上，但答案选择另一张牌。

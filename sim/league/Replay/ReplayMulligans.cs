@@ -43,10 +43,10 @@ internal static class ReplayMulligans
     // 随机位置。真实对局里洗回到哪儿日志不记；顶上摆好要抽的牌以后，洗回的牌要是落在还没抽的牌上面，
     // 抽出来的就不是记录里的那张。所以整段换牌连着重来：先按写记录那一局的随机流（k = 0，引擎自己写的
     // 记录这样才分毫不差），不对再取走 k 个随机数重来，取第一条“换完之后的状态和记录第一步之前一样”的流。
-    internal static string ReplayMulligan(Game game, ReplayRecord record, ReplayReport report, out Game adopted, Action<ReplayDecision> onDecision = null)
+    internal static string ReplayMulligan(Game game, ReplayRecord record, ReplayReport report, out Game adopted, Action<ReplayDecision> onDecision = null, bool allowHiddenConflict = false)
     {
         adopted = game;
-        string planError = PlanMulligans(game, record, report, out var plans);
+        string planError = PlanMulligans(game, record, report, out var plans, allowHiddenConflict);
         if (planError != null) return planError;
         StateInfo after = record.StartState;
         string firstError = null;
@@ -61,7 +61,9 @@ internal static class ReplayMulligans
                 // （AdoptStart），这里不比；引擎自己写的记录都比。
                 var diffs = CompareState(clone, after, record.LocalPlayer, report, logRecord: !IsEngineRecord(record),
                     skipHiddenStart: !IsEngineRecord(record));
-                if (diffs.Count != 0)
+                // 隐藏换牌已标为失败。首步有独立的法力快照，留给主循环报告并校正，不能因此丢掉整局。
+                if (diffs.Count != 0 && !(allowHiddenConflict && report.OpeningFailure != null
+                    && record.Steps.Count > 0 && diffs.All(d => d.StartsWith($"p{record.FirstPlayer}.mana_left ", StringComparison.Ordinal))))
                     error = "after the mulligan the engine's state differs from the record's first state: " + string.Join("; ", diffs);
             }
             if (error == null)
@@ -82,7 +84,7 @@ internal static class ReplayMulligans
         return firstError;
     }
 
-    private static string PlanMulligans(Game game, ReplayRecord record, ReplayReport report, out List<MulliganPlan> plans)
+    private static string PlanMulligans(Game game, ReplayRecord record, ReplayReport report, out List<MulliganPlan> plans, bool allowHiddenConflict)
     {
         plans = new List<MulliganPlan>();
         foreach (int player in new[] { 2, 1 })       // 引擎里后手先答（Runner.Legal 的次序），照这个次序答
@@ -117,7 +119,20 @@ internal static class ReplayMulligans
             int slots = returned + (player == record.FirstPlayer ? 1 : 0);   // 先手第一回合开局还抽 1 张
             var listed = (info.Draws ?? new List<DrawEntry>()).Where(draw => draw.Player == player).Select(draw => draw.Card).ToList();
             if (listed.Count > slots)
-                return $"mulligan of p{player} does not add up: {listed.Count} draws listed but only {slots} cards were drawn";
+            {
+                string error = $"mulligan of p{player} does not add up: {listed.Count} draws listed but only {slots} cards were drawn";
+                if (!allowHiddenConflict || IsEngineRecord(record) || player == record.LocalPlayer
+                    || hand == null || hand.Count != opening.Count + 1 || hand.Any(id => id != null)
+                    || player != record.FirstPlayer || record.DeckOf(player) != null) return error;
+                // 先手对方的手牌全部隐藏，不能假定多列的是哪一次抽牌。保留失败，按未知槽继续诊断。
+                report.OpeningFailure = error;
+                report.Stage = "mulligan";
+                report.FirstMismatchStep = 0;
+                report.Details.Add(error);
+                report.Notes.Add(error + "; continued with unknown replacements");
+                plan.Top.AddRange(Enumerable.Repeat<string>(null, slots));
+                continue;
+            }
             plan.Top.AddRange(listed);
             if (listed.Count == slots) continue;
             plan.Inferred = true;

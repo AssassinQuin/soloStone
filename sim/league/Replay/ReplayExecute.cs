@@ -25,7 +25,7 @@ internal static class ReplayExecute
     // 执行一步（状态已经比过、快照已经拍过）：摆牌库、补手牌、找到合法的决定、执行、答这一步里带着的选择。
     // 返回 null 表示走通了；report 为 null 时不记发现。
     internal static string ExecuteStep(Game game, ReplayRecord record, int s, ReplayReport report, Action<ReplayDecision> onDecision,
-        int altAnswer = 0)
+        int altAnswer = 0, SortedSet<int> acceptedTargets = null)
     {
         var step = record.Steps[s];
         int number = s + 1;
@@ -56,6 +56,19 @@ internal static class ReplayExecute
             var legal = Runner.Legal(game);
             string error = FindTask(game, legal, record, s, out var task, out var adoptEntity, out var adoptWant, altAnswer);
             if (error != null) return error;
+            bool inferredMagnetic = false;
+            if (task is PlayCardTask playTask && playTask.Source.Card.Modular)
+            {
+                int? slot = step.Position is > 0 ? step.Position.Value - 1 : MagneticPosition(record, s);
+                if (slot.HasValue)
+                {
+                    var placed = legal.OfType<PlayCardTask>().FirstOrDefault(t => t.Source == playTask.Source
+                        && t.ZonePosition == slot.Value && t.ActionTarget == playTask.ActionTarget && t.ChooseOne == playTask.ChooseOne);
+                    if (placed == null) return $"cannot replay step {number}: illegal magnetic position {slot.Value + 1}";
+                    task = placed;
+                    inferredMagnetic = !step.Position.HasValue;
+                }
+            }
             // 泰坦激活的分支没有记录（旧格式记录不带 branch、对手的块步也带不上）：老口径按首个可用的技能猜，
             // 猜错耗一串。改成从记录的后续状态反推：每个候选技能在克隆上走一遍，能走到记录下一段状态的算它
             // （证据 game-2026_12_11_08_46_21-07 第 50 步、12_08_18_56_32-13 第 53 步：引擎的技能和记录差一截）。
@@ -65,7 +78,8 @@ internal static class ReplayExecute
                 && src?.Zone == "PLAY" && src.Kind == "MINION")
             {
                 var candidates = legal.OfType<TitanTask>()
-                    .Where(t => t.Controller == Player(game, step.Actor) && t.Source == guessed.Source).ToList();
+                    .Where(t => t.Controller == Player(game, step.Actor) && t.Source == guessed.Source
+                        && (step.Target == null || t.ActionTarget == guessed.ActionTarget)).ToList();
                 bool pickIsAbility = step.PickedCard != null
                     && candidates.Any(t => ReplayCapture.SameCard(t.Ability.Id, step.PickedCard));
                 if (candidates.Count > 1 && !pickIsAbility)
@@ -78,7 +92,36 @@ internal static class ReplayExecute
                             + $" {guessed.Source?.Card?.Id} uses {verified.Ability.Id} — the record does not name the"
                             + " ability, it was verified against the record's next state");
                     }
+                    else if (ShowsHeroesSummon(record, s)
+                        && candidates.FirstOrDefault(t => t.Ability.Id == "TTN_429t3" && t.ActionTarget == null) is TitanTask summon)
+                    {
+                        // 只确定技能。召唤结果仍由正常重演和随机重试验证，不能把复制技能当成随机召唤消耗掉。
+                        task = summon;
+                        report?.RetriedSteps.Add(number);
+                        report?.Retries.Add($"step {number}: inferred {summon.Ability.Id} from a new six-cost Taunt minion");
+                    }
                 }
+            }
+            // 日志将技能和第一个目标拆开，TitanTask 要求一次提交。仅绑定紧邻、同回合、同玩家的真实目标。
+            bool boundTarget = false;
+            if (!IsEngineRecord(record) && task is TitanTask titan && step.Branch != null)
+            {
+                var named = legal.OfType<TitanTask>().Where(t => t.Source == titan.Source
+                    && ReplayCapture.SameCard(t.Ability.Id, step.Branch)).ToArray();
+                if (named.Length == 0)
+                    return $"cannot replay step {number}: unavailable titan ability {step.Branch}";
+                if (step.Target == null && named.Any(t => t.ActionTarget != null)
+                    && s + 1 < record.Steps.Count && record.Steps[s + 1] is { Kind: "choice", Choice: "TARGET" } next
+                    && next.Actor == step.Actor && next.Turn == step.Turn && next.PickedCard != null)
+                {
+                    task = named.FirstOrDefault(t => t.ActionTarget != null
+                        && ReplayCapture.SameCard(t.ActionTarget.Card.Id, next.PickedCard));
+                    if (task == null)
+                        return $"cannot replay step {number}: {next.PickedCard} is not a legal target for {step.Branch}";
+                    boundTarget = true;
+                }
+                else if (!named.Contains(titan))
+                    return $"cannot replay step {number}: invalid target for titan ability {step.Branch}";
             }
             // 采样钩子：这一步的决定已经对上（局面已校齐、动作已找到），观察和答案都从这一刻取。
             // 决定带局面快照、Act 成功之后才发：引擎拒绝的动作不留样——先发后执行会让第一次被拒的
@@ -91,6 +134,8 @@ internal static class ReplayExecute
             if (adoptEntity.HasValue)
                 PrepareBoundEntity(game, Player(game, step.Actor), adoptEntity.Value, adoptWant);
             var before = BoardIds(game);
+            bool inferredRewind = task is ChooseTask && task.Controller.Choice?.ChoiceAction == ChoiceAction.REWIND
+                && BronzeReplacedCard(record, s);
             if (!Runner.Act(game, task))
                 return $"cannot replay step {number} (turn {step.Turn}): the engine rejected the action"
                     + $" ({ReplayCapture.DescribeTask(task, game)}); legal were: {DescribeLegal(game, legal)}";
@@ -121,6 +166,9 @@ internal static class ReplayExecute
             // 分支选择如果没成步（选中的分支本身不开发现，古神的军团那类），记录里就没有 choice 步，
             // 本地玩家也照常答——这一路只在换答重试的克隆上走（alt 0 的主流程照旧不动本地玩家的选择）。
             if (!IsEngineRecord(record) && step.Kind != "choice"
+                && !(task is TitanTask && step.Actor == record.LocalPlayer && step.Branch != null
+                    && s + 1 < record.Steps.Count && record.Steps[s + 1].Kind == "choice"
+                    && record.Steps[s + 1].Actor == step.Actor && record.Steps[s + 1].Turn == step.Turn)
                 && (step.Actor != record.LocalPlayer || ownHand || altAnswer > 0 || step.Branch != null))
             {
                 for (int round = 0; round < 4 && HasPendingChoice(game); round++)
@@ -277,6 +325,9 @@ internal static class ReplayExecute
                     }
                 }
             }
+            if (inferredMagnetic) report?.InferredMagneticSteps.Add(number);
+            if (inferredRewind) report?.InferredRewindSteps.Add(number);
+            if (boundTarget) (report?.BoundTargetSteps ?? acceptedTargets)?.Add(number + 1);
             return null;
         }
         catch (Exception caught) when (caught is InvalidOperationException or ArgumentException or NullReferenceException
@@ -352,6 +403,31 @@ internal static class ReplayExecute
     // 两份状态的字节级相等（记录对记录、快照对快照）：模型就是记录文件用的那一份，序列化是稳定的。
     private static string JsonStateOf(StateInfo state) => state == null ? null : JsonSerializer.Serialize(state, ReplayJson.Options);
 
+    /// <summary>无目标的匿名泰坦技能仅在原战场未变、末尾新增另一张六费嘲讽随从时推断随机召唤。</summary>
+    internal static bool ShowsHeroesSummon(ReplayRecord record, int s)
+    {
+        var step = record.Steps[s];
+        if (IsEngineRecord(record) || step.Target != null || step.Branch != null || step.Source?.Card != "TTN_429") return false;
+        var next = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+        var before = step.State?.Player(step.Actor)?.Board;
+        var after = next?.Player(step.Actor)?.Board;
+        if (next?.Turn != step.Turn || before == null || after == null || after.Count != before.Count + 1) return false;
+        var added = after[^1];
+        if (added is not { Kind: "MINION", Taunt: true, Card: not null } || ReplayCapture.CardOf(added.Card)?.Cost != 6)
+            return false;
+        foreach (int p in new[] { 1, 2 })
+        {
+            var old = step.State.Player(p)?.Board;
+            var current = next.Player(p)?.Board;
+            if (old == null || current == null || old.Any(m => m.Card == added.Card)
+                || old.Count != current.Count - (p == step.Actor ? 1 : 0)) return false;
+            for (int i = 0; i < old.Count; i++)
+                if (old[i].Card != current[i].Card || old[i].Attack != current[i].Attack || old[i].Health != current[i].Health)
+                    return false;
+        }
+        return true;
+    }
+
     // 泰坦的技能没有记录（旧格式记录不带 branch，技能激活后的第一目标也常没揭晓）：每个候选在克隆上从
     // 这一步之前走一遍，能走到记录下一段状态的算它。候选激活之后挂着的续接选择（选一个随从复制、
     // 点名一个敌方随从移走那类）不再盲答第一项：记录点名的发现结果优先，其余照记录下一状态的棋盘差
@@ -374,7 +450,8 @@ internal static class ReplayExecute
                 // 候选任务绑着原局的实体：克隆上按技能牌的卡牌 ID 对回同一份。
                 var cloneTasks = Runner.Legal(clone).OfType<TitanTask>()
                     .Where(t => t.Controller == Player(clone, actor) && t.Source != null && t.Source.Id == sourceId).ToList();
-                var pick = cloneTasks.FirstOrDefault(t => ReplayCapture.SameCard(t.Ability.Id, candidate.Ability.Id));
+                var pick = cloneTasks.FirstOrDefault(t => ReplayCapture.SameCard(t.Ability.Id, candidate.Ability.Id)
+                    && t.ActionTarget?.Id == candidate.ActionTarget?.Id);
                 if (pick == null || !Runner.Act(clone, pick)) continue;
                 AnswerFollowUps(clone, actor, record.Steps[s].PickedCard, removed, sources);
                 if (CompareState(clone, next, record.LocalPlayer, null, true).Count == 0) return candidate;
@@ -466,6 +543,20 @@ internal static class ReplayExecute
 
     // —— 牌库摆位：先底段后顶部 ——
 
+    /// <summary>感知宝珠在上一步结束回合时读取牌顶，只有选择与抽牌同时点名才可回填。</summary>
+    internal static string SphereTop(ReplayRecord record, int s, int player)
+    {
+        var step = record.Steps[s];
+        if (IsEngineRecord(record) || record.DeckOf(player) != null || step.Kind != "end_turn"
+            || step.Actor == player || s + 1 >= record.Steps.Count) return null;
+        var next = record.Steps[s + 1];
+        if (next.Kind != "choice" || next.Actor != player || next.Turn != step.Turn + 1
+            || next.State?.Player(player)?.Weapon?.Card != "SCH_259"
+            || next.PickedCard is null or "SCH_259t") return null;
+        return next.DrawsOf(player).Any(d => d.Tag == DrawEntry.Deck && d.Card == next.PickedCard)
+            ? next.PickedCard : null;
+    }
+
     private static string ScriptDecks(ReplayRecord record, int s, Game game, ReplayReport report)
     {
         var step = record.Steps[s];
@@ -522,6 +613,12 @@ internal static class ReplayExecute
                     && after.Player(player)?.Board?.Any(m => ReplayCapture.SameCard(m.Card, entry.Card)) == true)
                     continue;   // 牌库→战场的召唤：不摆，确定的执行自己会送
                 tops.Add(entry.Card);
+            }
+            if (tops.Count == 0 && Player(game, player).Hero.Weapon?.Card.Id == "SCH_259"
+                && SphereTop(record, s, player) is string top)
+            {
+                tops.Add(top);
+                notes.Add($"p{player} keeps {top} with Sphere of Sapience on the following draw");
             }
             if (tops.Count == 0) continue;
             string error = DeckScripting.ScriptTop(game, Player(game, player), tops, reserved, demands[player], notes);

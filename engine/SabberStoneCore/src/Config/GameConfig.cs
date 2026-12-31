@@ -172,7 +172,7 @@ namespace SabberStoneCore.Config
 		/// <value><c>true</c> if POWER history building is required; otherwise, <c>false</c>.</value>
 		public bool History { get; set; } = true;
 
-		/// <summary>Opt-in current Corpse rules, frozen when the game is constructed.</summary>
+		/// <summary>强制双方启用残骸。默认由开局职业和当前英雄分别决定。</summary>
 		[field: NonSerialized] // Versioned snapshot header keeps legacy field layout unchanged.
 		public bool EnableCorpses { get; set; } = false;
 
@@ -219,6 +219,14 @@ namespace SabberStoneCore.Config
 		// Replay hosts supply verified historical membership; ordinary games use the installed catalog.
 		[field: NonSerialized]
 		internal OfflinePoolManifest ReplayPools { get; set; }
+
+        /// <summary>联赛标准局在开局时固定当前轮换目录，快照按目录版本和摘要恢复。</summary>
+        public void UseStandardRotation()
+        {
+            if (FormatType != FormatType.FT_STANDARD || EffectivePoolFormat != GenerationFormat.Standard || WildLeague)
+                throw new System.InvalidOperationException("Standard rotation requires a Standard game and pool.");
+            ReplayPools = OfflinePoolManifest.Rotation;
+        }
 
 		/// <summary>
 		/// Instead of shuffling deck and drawing the top card,

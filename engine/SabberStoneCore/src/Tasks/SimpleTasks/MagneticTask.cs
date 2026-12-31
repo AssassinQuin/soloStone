@@ -11,77 +11,25 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU Affero General Public License for more details.
 #endregion
-using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
-using SabberStoneCore.Triggers;
 
 namespace SabberStoneCore.Tasks.SimpleTasks
 {
-	public class MagneticTask : SimpleTask
-	{
-		public override TaskState Process(in Game game, in Controller controller, in IEntity source,
-			in IPlayable target,
-			in TaskStack stack = null)
-		{
-			var s = (Minion) source;
-
-			if (s == null || !s.Card.Modular)
-			{
-				game.Log(LogLevel.ERROR, BlockType.POWER, "Magnetic", $"{source}'s not a Magnetic Minion");
-				return TaskState.STOP;
-			}
-
-			Minion t;
-			int pos = s.ZonePosition;
-			if (pos < s.Controller.BoardZone.SlotCount - 1)
-				t = s.Controller.BoardZone.HasLocations ? s.Controller.BoardZone.GetSlot(pos + 1) as Minion : s.Controller.BoardZone[pos + 1];
-			else
-				return TaskState.STOP;
-
-			if (t == null || !t.IsRace(Race.MECHANICAL))
-				return TaskState.STOP;
-
-			if (game.History)
-				s[GameTag.TAG_SCRIPT_DATA_NUM_1] = t.Id;
-
-			// 合并附魔是本卡的 "<id>e"；卡表里有的命名成 "<id>e1"（羁押装置 TTN_700e1），找不到 e 就取 e1。
-			Card enchantCard = Cards.All.FirstOrDefault(c => c.Id == s.Card.Id + "e")
-				?? Cards.All.FirstOrDefault(c => c.Id == s.Card.Id + "e1");
-			if (enchantCard == null)
-			{
-				game.Log(LogLevel.ERROR, BlockType.POWER, "Magnetic", $"no merge enchantment for {source}");
-				return TaskState.STOP;
-			}
-
-			Generic.AddEnchantmentBlock(game, enchantCard, s, t, s.AttackDamage,
-				s.BaseHealth, 0);
-
-			// Aggregate triggers
-			if (s.Power.Trigger != null)
-			{
-				if (t.ActivatedTrigger != null)
-				{
-					var aggregatedTrigger = new MultiTrigger(t.ActivatedTrigger, s.Power.Trigger);
-					t.ActivatedTrigger.Remove();
-					t.ActivatedTrigger = null;
-					aggregatedTrigger.Activate(t);
-				}
-				else
-				{
-					s.Power.Trigger.Activate(t);
-				}
-			}
-
-			// Tag 871 ??
-			// Tag 1037 ??
-
-			// Moves source to Setaside
-			s.Controller.SetasideZone.Add(s.Zone.Remove(s));
-
-			return TaskState.COMPLETE;
-		}
-	}
+    /// <summary>非手牌路径入场后检查右邻，手牌合并由出牌入口直接结算。</summary>
+    public class MagneticTask : SimpleTask
+    {
+        public override TaskState Process(in Game game, in Controller controller, in IEntity source,
+            in IPlayable target, in TaskStack stack = null)
+        {
+            if (source is not Minion body || body.Zone != controller.BoardZone) return TaskState.STOP;
+            var host = MagneticRules.Host(body, body.ZonePosition + 1);
+            if (host == null) return TaskState.STOP;
+            MagneticRules.Merge(body, host);
+            controller.SetasideZone.Add(body.Zone.Remove(body));
+            return TaskState.COMPLETE;
+        }
+    }
 }

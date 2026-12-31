@@ -5,7 +5,7 @@ using SabberStoneCore.Model.Entities;
 
 namespace SabberStoneCore.Actions
 {
-    /// <summary>Opt-in cumulative player counters; no separate balance or ledger.</summary>
+    /// <summary>按玩家累计获得和支出的残骸，供死亡结算、支付和出牌判断共用。</summary>
     public static class CorpseRules
     {
         // Pinned RLK_008t/RLK_061t restriction; the client supplies no trustworthy enum name.
@@ -15,10 +15,14 @@ namespace SabberStoneCore.Actions
         public static int Available(Controller controller) =>
             Math.Max(0, checked(controller[GameTag.CORPSES] - controller[GameTag.CORPSES_SPENT_THIS_GAME]));
 
-        // 残骸账开账判定：全局开关，或当前英雄的卡自己声明（SC_004 凯瑞甘一类自带残骸的英雄——
-        // 2026-12-20 的实机记录 game-2026_12_10_09_03_57-07：非死骑英雄的残骸消耗照走）。
+        // 开局职业在换英雄后不变。跨职业英雄授予的权限只随当前英雄存在，不能替对手开账。
         private static bool CorpsesOn(Controller controller) =>
-            controller.Game.EnableCorpses || controller.Hero?.Card?.GrantsCorpses == true;
+            controller.Game.EnableCorpses || controller.BaseClass == CardClass.DEATHKNIGHT
+            || controller.Hero?.Card?.GrantsCorpses == true;
+
+        /// <summary>按当前玩家的残骸权限和余额判断能否支付，检查本身不扣款。</summary>
+        public static bool CanSpend(Controller controller, int amount) =>
+            amount >= 0 && (amount == 0 || CorpsesOn(controller) && Available(controller) >= amount);
 
         public static void Gain(Controller controller, int amount)
         {
@@ -34,7 +38,7 @@ namespace SabberStoneCore.Actions
         {
             if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
             if (amount == 0) return true;
-            if (!CorpsesOn(controller) || Available(controller) < amount) return false;
+            if (!CanSpend(controller, amount)) return false;
             controller[GameTag.CORPSES_SPENT_THIS_GAME] = checked(controller[GameTag.CORPSES_SPENT_THIS_GAME] + amount);
             controller.Game.Facts.CorpsesSpent(controller,amount,source);
             QuestRules.CorpsesSpent(controller, amount);

@@ -12,6 +12,7 @@ namespace LeagueSim;
 /// 两个游戏都不能在开局洗牌）。</summary>
 public sealed record GameSpec(DeckList Deck1, DeckList Deck2, int Seed, int FirstPlayer = 1)
 {
+    public FormatType? Format { get; init; }
     public bool Shuffled { get; init; } = true;
 }
 
@@ -52,16 +53,22 @@ public static class Runner
         // （有过 proof 把种子当成了先手）。
         if (spec.FirstPlayer != 1 && spec.FirstPlayer != 2)
             throw new ArgumentException("the first player is 1 or 2, not " + spec.FirstPlayer, nameof(spec));
-        var game = new Game(new GameConfig {
+        var format = spec.Format ?? FormatType.FT_WILD;
+        if (spec.Format.HasValue)
+            foreach (var deck in new[] { spec.Deck1, spec.Deck2 })
+                SabberStoneCore.Actions.DeckbuildingRules.ValidateConstructed(deck.Cards, deck.Sideboards, format, deck.Hero.Class);
+        var config = new GameConfig {
             Player1Name = "Player 1", Player2Name = "Player 2",
             Player1HeroCard = spec.Deck1.Hero, Player1HeroClass = spec.Deck1.Hero.Class, Player1Deck = spec.Deck1.Cards.ToList(),
             Player2HeroCard = spec.Deck2.Hero, Player2HeroClass = spec.Deck2.Hero.Class, Player2Deck = spec.Deck2.Cards.ToList(),
             // 构筑类卡的备牌：不交，带这种牌的牌表开局就被引擎拒掉（Missing sideboard selections）。
             Player1Sideboards = spec.Deck1.Sideboards, Player2Sideboards = spec.Deck2.Sideboards,
-            FormatType = FormatType.FT_WILD, WildLeague = true,
+            FormatType = format, WildLeague = format == FormatType.FT_WILD,
             StartPlayer = spec.FirstPlayer, Shuffle = spec.Shuffled, RandomSeed = spec.Seed,
             SkipMulligan = false, History = false, Logging = false
-        });
+        };
+        if (format == FormatType.FT_STANDARD) config.UseStandardRotation();
+        var game = new Game(config);
         game.StartGame();
         LeagueInvariants.Seats(game);
         return game;
@@ -167,7 +174,18 @@ public static class Runner
     }
 
     /// <summary>一个动作的身份，给策略数「同一种动作这一回合做过几次」用（<see cref="NeuralPolicy.RepeatLimit"/>）。动作做之前查。</summary>
-    public static string Key(PlayerTask task, Game game) => Describe(0, task, game);
+    public static string Key(PlayerTask task, Game game)
+    {
+        // 相同槽位反复生成的同名牌会更换实体号。按座位与区域位置识别，既区分并存副本也能发现循环。
+        static string Slot(IPlayable entity) => entity == null ? "-" :
+            $"{entity.Controller.PlayerId}/{entity.Zone?.Type}/{entity.ZonePosition}";
+        // 可重复施放的牌结算后会在手牌尾部重建。只有同时持有同名副本时，手牌槽才区分动作。
+        string source = task is PlayCardTask play && !task.Controller.HandZone.Any(other =>
+            other.Id != play.Source.Id && other.Card.Id == play.Source.Card.Id)
+            ? "single" : Slot(task.Source);
+        int position = task is PlayCardTask placed ? placed.ZonePosition : -1;
+        return $"{Describe(task.Controller.PlayerId, task, game)}|{source}|{Slot(task.ActionTarget)}|{position}|{task.ChooseOne}|{(task as TitanTask)?.Ability.Id}";
+    }
 
     /// <summary>
     /// 这个动作打出了一张白板（引擎有这张卡、没写行为）就给出卡牌 ID，否则 null。

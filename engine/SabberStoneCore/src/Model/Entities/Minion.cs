@@ -386,7 +386,8 @@ namespace SabberStoneCore.Model.Entities
 			get
 			{
 				// check if we got a slot on board for minions
-				if (Controller.BoardZone.IsFull && (!Actions.EitherSideRules.Supports(Card) || Controller.Opponent.BoardZone.IsFull))
+				if (Controller.BoardZone.IsFull && (!Actions.EitherSideRules.Supports(Card) || Controller.Opponent.BoardZone.IsFull)
+                    && !Actions.MagneticRules.HasHost(this))
 				{
 					Game.Log(LogLevel.VERBOSE, BlockType.PLAY, "Playable",
 						!Game.Logging? "":$"{this} isn't playable, because not enough place on board.");
@@ -482,6 +483,9 @@ namespace SabberStoneCore.Model.Entities
 				this[GameTag.SPELLPOWER] = value;
 			}
 		}
+
+		/// <summary>当前泰坦实体是否已经使用过至少一个技能。</summary>
+		public bool HasUsedTitanAbility => Actions.TitanRules.IsTitan(Card) && this[Actions.TitanRules.Used] != 0;
 
 		public bool HasCharge
 		{

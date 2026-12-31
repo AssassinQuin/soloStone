@@ -18,6 +18,9 @@ internal static class ReplaySamplesProof
     [GroupProof("league-replay-samples")]
     internal static void Run()
     {
+        int Seed(string session, int game) => ReplaySamples.GroupSeed(new SourceInfo { Session = session, Game = game });
+        Check(Seed("a", 1) == Seed("a", 1) && Seed("a", 1) != Seed("b", 1)
+            && Seed("a", 1) != Seed("a", 2) && Seed("solostone", 7) == 7, "holdout grouping must include the log session");
         // 原型表装载一次（重复装载也没关系，装载是整体替换）。
         Archetypes.Load(DeckList.FindFile("data/league/wild-meta-2026-12.json"));
         var decks = DeckList.AllFromMetaFile(DeckList.FindFile("data/league/wild-meta-2026-12.json"));

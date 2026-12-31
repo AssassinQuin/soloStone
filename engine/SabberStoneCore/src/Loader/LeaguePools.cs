@@ -16,6 +16,22 @@ namespace SabberStoneCore.Loader
     /// </summary>
     internal static class LeaguePools
     {
+        /// <summary>标准随机池按构筑轮换筛选，并按卡牌身份去重。过去系列的显式发现另查 Past。</summary>
+        internal static OfflinePoolManifest BuildStandard(OfflinePoolManifest installed)
+        {
+            var pinned = installed.Standard.ToDictionary(m => m.CardId, StringComparer.Ordinal);
+            var identities = new HashSet<int>();
+            var standard = Cards.All.Where(c => Cards.IsFormatLegal(c, FormatType.FT_STANDARD)
+                    && c.Type != CardType.HERO && !c.Tags.ContainsKey(GameTag.QUEST)
+                    && !Actions.DeckbuildingRules.NeverGenerated(c.Id))
+                .OrderByDescending(c => pinned.ContainsKey(c.Id)).ThenBy(c => c.AssetId)
+                .Where(c => identities.Add(c.Identity))
+                .Select(c => pinned.TryGetValue(c.Id, out var member) ? member : new OfflinePoolPolicy.Member(c, "Standard"))
+                .OrderBy(m => m.DbfId).ToArray();
+            var past = installed.Past.Where(m => !identities.Contains(CardIdentity.OfDbf(m.DbfId))).ToArray();
+            return new OfflinePoolManifest(installed, Array.AsReadOnly(standard), Array.AsReadOnly(past), wild: false);
+        }
+
         /// <summary>已安装清单之外、进联赛池的卡，按资产编号升序。</summary>
         internal static IEnumerable<Card> Extras(OfflinePoolManifest installed)
         {

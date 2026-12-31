@@ -30,6 +30,7 @@ internal static class AuditHooksProof
                 $"the ordinary draw must occur exactly once for random starts only: {starter}/{mask}");
         }
         string core = File.ReadAllText(DeckList.FindFile("engine/SabberStoneCore/src/Model/Game.cs"));
+        MechanicProof.Check(!core.Contains("CardSets.Client.Sets."), "game lifecycle must not call individual card classes");
         MechanicProof.Check(!core.Contains("AyaLotusKingpin"), "the game must not depend on a particular starter card");
     }
 }

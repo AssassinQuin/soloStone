@@ -82,9 +82,8 @@ namespace SabberStoneCore.Actions
         public static bool Eligible(string source, Card card, FormatType format)
         {
             if (card == null || !card.Collectible) return false;
-            // 标准赛制问的是「有没有标准模块登记的行为」（CardSets.Client.StandardSets 登记面），不是池归属：
-            // BandManager 分支不查 Implemented，按池判会把没实现的卡放进侧基。池归属走 Loader.StandardSets（Card.PoolMode）。
-            if (format != FormatType.FT_WILD && (format != FormatType.FT_STANDARD || !StandardSets.CollectibleIds.Contains(card.Id))) return false;
+            // 备牌和主牌在同一轮换窗口内，不能从注册入口推断赛制。
+            if (format == FormatType.FT_CLASSIC || !Cards.IsFormatLegal(card, format)) return false;
             // The band follows the deck-building rules, so any collectible card but a hero and the cards that change
             // deck building themselves, which the game keeps out of it.
             if (source == BandManager) return card.Type != CardType.HERO
@@ -96,7 +95,21 @@ namespace SabberStoneCore.Actions
                 && card.Class != CardClass.HUNTER && card.Class != CardClass.NEUTRAL && card.Class != CardClass.INVALID
                 && card.MultiClassGroup == 0 && (mask == 0 || (mask & (mask - 1)) == 0);
         }
-        /// <param name="heroClass">The deck's class: the band follows the deck-building rules of the deck it is in.</param>
+        /// <summary>正式牌表在创建实体之前校验。重演占位牌和机制测试不通过此入口。</summary>
+        public static void ValidateConstructed(IReadOnlyList<Card> cards, IReadOnlyDictionary<string, string[]> sideboards,
+            FormatType format, CardClass heroClass)
+        {
+            foreach (Card card in cards)
+                if (!Cards.IsFormatLegal(card, format) || !CardClassRules.IsAllowedInDeck(card, heroClass))
+                    throw new InvalidOperationException($"Invalid {format} card for {heroClass}: {card?.Id ?? "unknown"}");
+            int size = cards.Any(IsRenathal) ? 40 : 30;
+            if (cards.Count != size) throw new InvalidOperationException($"Expected {size} main-deck cards, got {cards.Count}.");
+            foreach (var group in cards.GroupBy(card => card.Identity))
+                if (group.Count() > group.Min(card => card.MaxAllowedInDeck))
+                    throw new InvalidOperationException($"Too many copies of {group.First().Id} across printings.");
+            Validate(cards.Select(card => card.Id), sideboards, format, heroClass: heroClass);
+        }
+
         public static void Validate(IEnumerable<string> main, IReadOnlyDictionary<string, string[]> sideboards,
             FormatType format, bool complete = true, CardClass heroClass = CardClass.INVALID)
         {

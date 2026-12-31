@@ -381,7 +381,7 @@ namespace SabberStoneCore.Actions
                 case CostPaymentKind.Health: return HealingRules.ReplacesHealthLoss(payer) || payer.Hero.Health > quote.Amount;
                 case OpponentHealth: return quote.Amount <= 10;
                 case CostPaymentKind.Armor: return payer.Hero.Armor >= quote.Amount;
-                case CostPaymentKind.Corpses: return payer.Game.EnableCorpses && CorpseRules.Available(payer) >= quote.Amount;
+                case CostPaymentKind.Corpses: return CorpseRules.CanSpend(payer, quote.Amount);
                 default: return false;
             }
         }

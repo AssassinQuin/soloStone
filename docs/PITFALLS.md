@@ -343,8 +343,8 @@ these kinds.
 - **手牌里的随从读攻血用标签**（`p[GameTag.ATK]`）：`IPlayable` 上没有 `AttackDamage`/`Health`，那是 `ICharacter`
   的；手牌加成落在标签上，进场时带进去。Check: `card-AV_130`。
 
-- **磁力的合并附魔是 `<id>e`，卡表里有的命名成 `<id>e1`**（羁押装置 `TTN_700e1`）：`MagneticTask` 的解析加了
-  e → e1 的回落。离线池的清单只收可收集的卡，磁力合并的附魔卡要有联赛行（带行为）才能挂上。
+- **磁力落位按出牌前的物理格判定。** 满场只能选有效宿主，不临时放入第八个随从。手牌合并算打出，不另触发召唤。MagneticRules 优先读单卡声明的额外效果，普通合并附魔按 `<id>e`、`<id>e1` 查找。义肢假手另声明亡灵宿主。
+- 磁力部件合并时要计入战场提供的加减攻血。反过来，从已入场的奇利亚斯拟合模块时要扣除原有的无条件光环，否则会把光环加成误算进基础属性。
   Check: `card-TTN_700`。
 
 - **`ComplexTask.Create(ConditionTask, …)` 是无条件串联**：条件任务在里面只是顺序执行的一步，门不起作用；条件门要用
@@ -732,6 +732,8 @@ these kinds.
 
 ## Simulation
 
+- 贪心策略还要检查跨回合循环。复苏镜像种子 8 在双方空场、牌库见底时轮流打出极恶之咒（LOE_111），每次都把牌洗回对手牌库，单回合次数闸看不见。用 `SOLOSTONE_TRACE_SMOKE=renew/8` 查看该场动作、牌库和疲劳。
+
 - **先手只写一次。** `Game.FirstPlayer` 的 setter 只置位，不会清除另一方的标记。先指定一号再改成二号时，getter 仍会读到一号。先在局部变量完成抽签和后手声明裁决，再写最终结果。回归见 `audit-hooks`。
 
 - **诊断局按「每局 ≈10 分钟（串行）」报预算**：mcts-64 对手+长局（XL 家族修前 T50+ 才死）下，gate 诊断
@@ -1083,6 +1085,9 @@ these kinds.
   (data side) — the same mapping trap as the tag-number entry above. Check: `catalogs` proof loads every catalog up front.
 
 ## Building and proving on this machine
+
+- `SOLOSTONE_GPU=0` 必须省略 Docker 的显卡参数。Shell 仍把字符串 0 当成非空。量具同时检查子进程退出码和 proof 汇总，任一失败都不能发布。
+- 卡牌生成器要读基础文件的 `cards` 外层，并按运行时实际装载的英文卡面生成断言。不同版本会用关键词替换旧卡面的描述，法术和英雄技能的指定限制仍需分别验证。
 
 - The host has SDK 8 only. Builds and proofs run in the container; the commands are in the tracker's 常用命令 table.
 - **Agent WIP file on the shared tree + incremental build = silent stale measurement** (2026-12-26): the
@@ -1888,6 +1893,28 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
   commands they build run inside the container; a host python path with spaces needs quoting at call sites.
 
 ## Replay records and the store
+
+- 同一泰坦技能可能有多个合法目标。在克隆局按技能号取第一项会重复试算同一个目标。用技能号和目标实体号一起匹配。带发现的技能还要区分技能号和发现结果，不能把随机召唤错记为已用复制技能。
+
+- 隐藏方的 EXHAUSTED 无法区分召唤失调和已攻击。校正同一随从时不要用它覆盖引擎已知的攻击次数，否则后续获得冲锋也无法攻击。旧突袭随从重建入场会重新受到攻击英雄的限制，保留实体前要核对跨回合连续性、唯一性和相对顺序。回归见 audit-retry。
+
+- 回放校正余额时，RemainingMana 已扣掉 OverloadLocked。把总水晶与余额的差全写入 RESOURCES_USED 会重复扣过载，影响后续动作。三处校正共用 ReplayResync.RestoreSpentMana，锁定量与余额冲突时保留差异。
+
+- 同名药水可能对应不同配方。匿名记录只支持在原手牌格验证兼容解，不能据此还原真实成分。克隆试配要同时核对目标和结算状态，推断局不进严格训练。回归见 audit-retry。
+
+- 同名随从相邻时，只比卡号可能把刚入场的副本放到已能攻击的随从位置。优先用记录的 position，同回合、缺位置时才用已有随从的攻击状态区分。不可跨回合推断。
+
+- 残骸支付资格跟玩家走。只读 Game.EnableCorpses 会漏掉开局死亡骑士和换英雄后取得权限的玩家。卡牌分支和费用校验用 CorpseRules.CanSpend，实际结算用 TrySpend。回归覆盖 blood-dk-line、card-SC_004 和 card-MIS_101。
+
+- `Generic.ChangeEntityBlock` 跨类型时返回同编号的新对象。牌库顶和底的重演移位必须使用返回值。拿旧引用移牌会破坏区域计数，可能到回溯恢复时才报 `Invalid history residence links`。用 `audit-retry` 验证双向移位、过期引用和快照往返。
+- 异教地图（TLC_515）当回合打出首选时，补选来自原来剩下的候选。只在首次抽牌和后续抽牌都有同玩家、同回合的牌库记录时同时补种。连续打出两张地图时，内层发现先于外层补选。两次发现中间可能夹着不抽牌的选择。
+- 余额变化混有跳费与返费，不能直接当作实付费用。回放按可见折扣改价时只加一次 SUB，先写 Cost 再加 SUB 会扣两遍。
+- 匿名记录只有卡号和位置。按卡号保留全部旧随从会把旧触发带到重建后的场面。重建战场时只保留能唯一对齐且已经使用过技能的泰坦，同名多张时不推断技能归属。
+- 泰坦技能的定义使用法术模板，列目标时要传随从来源。用法术检查会漏掉扰魔随从，继而让余下的目标与发现失去待选项。
+- 青铜龙的祝福（END_000p）的匿名选择可能写着普通卡或附魔。仅在英雄技能新加的随从被另一张随从替换且手牌其余位置完全一致时推断回溯。明确的保留或回溯按钮优先。推断回溯和补全备牌都要标记，严格训练排除这些样本。
+
+- 真实记录中泰坦的技能与第一个目标可能分成两步。目标随技能提交成功后把步号写入 `boundTargetSteps`，重试克隆只在采纳时登记，避免把这个目标再次答给下一个选择。阿曼苏尔（TTN_429）对单个敌人也能使用扫出历史，多目标时第二个按实体选择。
+- 感知宝珠（SCH_259）在结束回合的动作里先读牌顶。下一步明确保留且抽到同一张时才回填。选择新的命运（SCH_259t）时不能用替换后的抽牌反推原牌顶。
 
 - **重演清单缺随从时，先查手牌动作。** 两局亮石旋岩虫（DEEP_024）分别满场和仅剩 2 费，下一步都少了 2 费，手牌原位变为 DEEP_024t。引擎已提供 `HandActionTask`，`ReplayCapture.LegalSignature` 漏列了它。对照动作前后手牌、费用和场位，再判断是否要改出牌规则。回归见 `audit-legal`。
 

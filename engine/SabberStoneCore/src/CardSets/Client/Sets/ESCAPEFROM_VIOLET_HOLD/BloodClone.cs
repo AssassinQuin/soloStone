@@ -30,6 +30,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         }
 
         private static bool CanSummonCopy(IPlayable source) =>
-            source.Game.EnableCorpses && CorpseRules.Available(source.Controller) >= 5;
+            CorpseRules.CanSpend(source.Controller, 5);
     }
 }

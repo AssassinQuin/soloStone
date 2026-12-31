@@ -22,8 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 for (int i = 0; i < count; i++) ctx.Summon("RLK_061t");
             }) };
         }
-        private static bool CanRaise(IPlayable source) => source.Game.EnableCorpses
-            && CorpseRules.Available(source.Controller) > 0 && source.Controller.BoardZone.FreeSpace >= 2;
+        private static bool CanRaise(IPlayable source) => CorpseRules.CanSpend(source.Controller, 1) && source.Controller.BoardZone.FreeSpace >= 2;
         internal static void ConfigureToken(Card card)
         {
             card.Implemented = true;

@@ -17,6 +17,13 @@ namespace LeagueSim;
 
 internal static class ReplayResync
 {
+    /// <summary>按可见余额恢复已花费法力，保留当前锁定的过载水晶。</summary>
+    internal static void RestoreSpentMana(Controller player, PlayerState want)
+    {
+        // RemainingMana 会另扣过载。记录与锁定量冲突时保留差异，不改锁定量。
+        player[GameTag.RESOURCES_USED] = Math.Max(0, want.Mana - want.ManaLeft - player.OverloadLocked);
+    }
+
     // 接着比时照记录校正引擎的可见状态，让下一步从记录里的状态出发：之后还对不上，就是那一步自己的事，不是上一处的后遗症。
     // 校正的是英雄（血、护甲、攻击力、冰冻、免疫）、法力、牌库张数、英雄技能用没用过、手牌（张数；本地方逐张点名，
     // 连费用）、战场（哪些随从、攻、血、旗标）和武器。推不出来的只有奥秘是哪几张（记录只有张数）：引擎里多了的拿走，
@@ -68,7 +75,7 @@ internal static class ReplayResync
             // 开始长水晶又把总水晶压回引擎的 10，下一步照旧对不上（AdoptHiddenMana 同一条路）。
             if (want.Mana > player[GameTag.MAXRESOURCES]) player[GameTag.MAXRESOURCES] = want.Mana;
             player[GameTag.RESOURCES] = want.Mana;
-            player[GameTag.RESOURCES_USED] = Math.Max(0, want.Mana - want.ManaLeft);
+            RestoreSpentMana(player, want);
         }
     }
 
@@ -161,11 +168,8 @@ internal static class ReplayResync
                 player.HandZone[i].Cost = cost;
     }
 
-    // 战场照记录摆：位置上一一对得上（卡、是不是地标）时只改攻、血和旗标；对不上就把引擎里的都撤到一旁，按记录的次序
-    // 逐个放进去。进场走战场区自己的 Add：光环照常生效，召唤和进场触发不跑。摆进去的随从没有原来的附魔和触发，
-    // 往下靠的是这里写上的数字。补插进来的随从照记录醒来（RecordShowsAttack）：记录里它这一回合还发起过攻击的，
-    // EXHAUSTED 那一行不可信——不叫醒的话引擎把它当这回合召唤的，攻击那一步就做不了。
-    private static void ResyncBoard(Controller player, int playerNumber, List<MinionState> want, ReplayReport report,
+    /// <summary>校正可见战场，保留可辨认的泰坦技能进度和跨回合突袭随从的入场状态。</summary>
+    internal static void ResyncBoard(Controller player, int playerNumber, List<MinionState> want, ReplayReport report,
         ReplayRecord record, int afterStep)
     {
         want ??= new List<MinionState>();
@@ -173,15 +177,30 @@ internal static class ReplayResync
         bool alike = have.Count == want.Count;
         for (int i = 0; alike && i < want.Count; i++)
             alike = ReplayCapture.SameCard(have[i].Card.Id, want[i].Card) && (have[i] is BoardObject) == (want[i].Kind == "LOCATION");
+        var retained = new HashSet<int>();
         if (!alike)
         {
+            // 记录没有实体号。重名或次序冲突时不能把旧实体的私有状态交给另一张牌。
+            var pairs = new List<(int Id, int Slot)>();
             foreach (var entity in have)
             {
+                if (entity is not Minion minion) continue;
+                if (!minion.HasUsedTitanAbility && !SurvivingRush(minion, record, afterStep, playerNumber)) continue;
+                bool Matches(MinionState slot) => slot.Card == entity.Card.Id && slot.Kind == "MINION";
+                if (have.Count(other => other.Card.Id == entity.Card.Id) != 1 || want.Count(Matches) != 1) continue;
+                pairs.Add((entity.Id, want.FindIndex(Matches)));
+            }
+            if (pairs.SequenceEqual(pairs.OrderBy(pair => pair.Slot)))
+                retained.UnionWith(pairs.Select(pair => pair.Id));
+            foreach (var entity in have)
+            {
+                if (retained.Contains(entity.Id)) continue;
                 ((IZone)player.BoardZone).Remove(entity);
                 player.SetasideZone.Add(entity);
             }
             for (int i = 0; i < want.Count; i++)
             {
+                if (retained.Count != 0 && pairs.Any(pair => pair.Slot == i)) continue;
                 Card card = ReplayCapture.CardOf(want[i].Card);
                 if (card == null)
                 {
@@ -194,10 +213,18 @@ internal static class ReplayResync
             }
             have = player.BoardZone.Slots.ToList();
         }
-        for (int i = 0; i < want.Count; i++) Fit(have[i], want[i]);
+        for (int i = 0; i < want.Count; i++)
+        {
+            // 隐藏方 EXHAUSTED 不参与状态比较，也不能据此给未换位的随从虚记一次攻击。
+            var entity = have[i];
+            bool keepAttackState = alike && record != null && !IsEngineRecord(record) && playerNumber != record.LocalPlayer
+                && entity is Minion current && current.IsSilenced == want[i].Silenced
+                && (current.HasCharge || current.IsExhausted == want[i].Exhausted);
+            Fit(entity, want[i], keepAttackState);
+        }
         if (!alike)
             for (int i = 0; i < want.Count; i++)
-                if (have[i] is Minion planted && planted.IsExhausted && want[i]?.Card != null
+                if (!retained.Contains(have[i].Id) && have[i] is Minion planted && planted.IsExhausted && want[i]?.Card != null
                     && RecordShowsAttack(record, afterStep, playerNumber, i + 1, want[i].Card))
                 {
                     planted.IsExhausted = false;
@@ -205,6 +232,25 @@ internal static class ReplayResync
                         $"p{playerNumber}'s board[{i + 1}] ({want[i].Card}) was planted by the resync and the record shows it"
                         + " attacking this turn, so it was planted awake (the record's exhausted row is not trustworthy there)");
                 }
+    }
+
+    // 重建战场会把旧突袭随从当成刚入场。只保留上一回合末至今始终唯一、未失去攻击资格的实体。
+    private static bool SurvivingRush(Minion minion, ReplayRecord record, int afterStep, int player)
+    {
+        if (record?.Steps == null || afterStep < 0 || afterStep + 1 >= record.Steps.Count
+            || !minion.IsRush || minion.AttackableByRush || minion.HasCharge || minion.IsSilenced
+            || minion.Untouchable || minion.Controller != minion.Game.CurrentPlayer) return false;
+        int turn = minion.Game.Turn;
+        if (record.Steps[afterStep + 1].Turn != turn) return false;
+        for (int i = afterStep + 1; i >= 0; i--)
+        {
+            var step = record.Steps[i];
+            var board = step.State?.Player(player)?.Board;
+            if (board == null || board.Count(m => m.Card == minion.Card.Id) != 1
+                || !board.Any(m => m.Card == minion.Card.Id && m.Kind == "MINION" && !m.Silenced)) return false;
+            if (step.Turn != turn) return step.Turn == turn - 1;
+        }
+        return false;
     }
 
     // 补插进来的随从醒不醒的硬凭据（F2）：记录在 afterStep 之后、还是同一个回合的步里，p{player} 棋盘第 pos 格
@@ -309,7 +355,7 @@ internal static class ReplayResync
     }
 
     // 一个场上实体照记录改：攻、血（降就加伤，升就抬底血）、旗标、这回合还能不能动。
-    internal static void Fit(IPlayable entity, MinionState want)
+    internal static void Fit(IPlayable entity, MinionState want, bool keepAttackState = false)
     {
         if (entity is BoardObject location)
         {
@@ -328,6 +374,7 @@ internal static class ReplayResync
             minion[GameTag.REBORN] = want.Reborn ? 1 : 0;
             minion.ToBeDestroyed = false;
         }
+        if (keepAttackState) return;
         if (entity is Character figure)
             figure.NumAttacksThisTurn = want.Exhausted ? CombatRules.AttackLimit(figure) : 0;
         entity.IsExhausted = want.Exhausted;

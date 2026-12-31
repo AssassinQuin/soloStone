@@ -10,7 +10,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         [LeagueCard("TTN_719t1", 97631, Version = "665c8ca4be24")]
         internal static void Configure(Card card)
         {
-            card.Implemented = true;
+            // 火花机器人合并时把自身攻血和指定的额外效果交给右侧机械。
+            Actions.MagneticRules.DeclareBonus(card, Enums.GameTag.TAUNT);
         }
     }
 }

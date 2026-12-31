@@ -29,6 +29,18 @@ public static class ReplaySamples
         public List<string> Notes = new();
     }
 
+    /// <summary>日志的局号在每个会话内重排，同局两座位使用相同的稳定分组。引擎记录保留原种子。</summary>
+    internal static int GroupSeed(SourceInfo source)
+    {
+        if (source == null || string.IsNullOrEmpty(source.Session) || source.Session == "solostone")
+            return source?.Game ?? 0;
+        // 固定字节序，避免 string.GetHashCode 的进程随机盐改变训练留出集。
+        uint hash = 2166136261;
+        foreach (byte value in System.Text.Encoding.UTF8.GetBytes(source.Session))
+            hash = unchecked((hash ^ value) * 16777619);
+        return unchecked((int)((hash ^ (uint)source.Game) * 16777619));
+    }
+
     private sealed class Pending(short[] profile1, short[] profile2)
     {
         // 普通步被撤销后，重试器只发布采纳分支的决定。按记录步号替换已编码的样本，重演结束再顺序写入。
@@ -112,7 +124,10 @@ public static class ReplaySamples
         bool finished = winner != 0;
         SampleQuality quality = SampleQuality.Known;
         if (pending.Values.Any(sample => sample.BlankPlay)) quality |= SampleQuality.BlankPlayed;
-        if (!report.FullyMatched || report.LegalFindings.Count != 0 || report.MissingCards.Count != 0 || notTaken > 0)
+        if (!report.FullyMatched || report.LegalFindings.Count != 0 || report.MissingCards.Count != 0 || result.Skipped > 0
+            || report.SkippedSteps.Count != 0 || report.BlankCards.Count != 0 || report.InferredRewindSteps.Count != 0
+            || report.InferredSideboards.Count != 0 || report.InferredMagneticSteps.Count != 0 || report.InferredPotionSteps.Count != 0
+            || (!ReplayCommon.IsEngineRecord(record) && report.Retries.Count != 0))
             quality |= SampleQuality.ReplayUnaligned;
         int turns = record.Final?.Turn ?? (record.Steps is { Count: > 0 } ? record.Steps[^1].State?.Turn ?? 0 : 0);
         var files = new string[2];
@@ -120,7 +135,7 @@ public static class ReplaySamples
         {
             writers[seat].End(finished, winner, turns, steps[seat], new int[SampleWriter.Stats],
                 seat == 0 ? arch1 : arch2, seat == 0 ? arch2 : arch1,
-                seed: record.Source?.Game ?? 0, first: record.FirstPlayer, quality: quality);
+                seed: GroupSeed(record.Source), first: record.FirstPlayer, quality: quality);
             // 重演转换不做往后模拟：文件尾照写一份全 0 的（读得出，读数不可信）。
             writers[seat].Finish(new SampleRunSummary());
             files[seat] = Path.Combine(outDir, $"{baseName}-seat{seat + 1}.ls4");

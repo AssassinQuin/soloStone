@@ -13,7 +13,7 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // round-6 Gumbel 根目标（缺省开，SOLOSTONE_GUMBEL=0 回退）：根在 Gumbel-top-k 候选集内 sequential halving，
 // 终选 argmax σ(logit+g+c_visit·completedQ)，VisitCounts 是改进策略的量化计数（每动作 ≥ 1、和 ≥ 合法数），
 // RawVisitCounts 保留「和 = 根访问数」的原始合同；
-// 根价值和候选价值都在 0..1；评估器恒抛 → 每次模拟作废、整个决定退回合法清单第一项并记 "game clone failed"；
+// 根价值和候选价值都在 0..1；评估器恒抛 → 每次模拟作废、整个决定退回合法清单第一项并记 "leaf evaluation failed"；
 // 叶子报「没见过的卡」→ 值按 0.5 回传并计数；换牌走评估器的换牌头（fixture 全留）；
 // 一回合里同一种动作挑满 NeuralPolicy.RepeatLimit 次后不再给它挑（护栏和 NeuralPolicy 同一条规则）。
 // 评估器用 tests/league-tools/data/tiny-evaluator.onnx（tools/league/train/fixture.py 生成的、没有网络的小模型，
@@ -78,7 +78,7 @@ internal static class SearchProof
             + " candidate raw visits add up to the root's visits, the quantized improved-policy counts keep mass on every action,"
             + " and the kind-code priors steered the pick to the highest kind code;"
             + " root and candidate values stay in 0..1;"
-            + " an evaluator that always throws voids every simulation and the policy falls back to the first legal action with \"game clone failed\";"
+            + " an evaluator that always throws voids every simulation and the policy falls back to the first legal action with \"leaf evaluation failed\";"
             + " leaves that report unseen cards are backed up as 0.5 and counted;"
             + " a value-only model (V) searches anyway on uniform priors with the value head as the truncation value;"
             + " the mulligan keeps the whole hand through the evaluator's keep head;"
@@ -188,12 +188,15 @@ internal static class SearchProof
 
         var policy = new MctsPolicy(new ThrowingEvaluator(), 3, 4);
         PlayerTask task = policy.Choose(game, actor, legal);
-        Check(ReferenceEquals(task, legal[0]) && policy.Fallbacks == 1 && policy.LastFallback == "game clone failed" && policy.LastChosen == -1,
+        Check(ReferenceEquals(task, legal[0]) && policy.Fallbacks == 1 && policy.LastFallback == "leaf evaluation failed" && policy.LastChosen == -1,
             $"a decision whose simulations all voided falls back to the first legal action ({policy.LastFallback})");
         Check(policy.Decisions == 1 && policy.LastRootVisits == 0 && float.IsNaN(policy.LastValue)
             && policy.LastVisitCounts.All(visits => visits == 0) && policy.LastMeanValues.All(value => float.IsNaN(value)),
             "a voided decision leaves every candidate at zero visits, no root visits and no value");
 
+        var sampled = new MctsPolicy(new ThrowingEvaluator(), 3, 4) { StrictPool = true };
+        sampled.Choose(game, actor, legal);
+        Check(sampled.LastFallback == "root evaluation failed", "sampled search evaluates the root before cloning");
         var refused = new Search(game, actor, legal, new UnseenEvaluator(), 3, 4) { WaveSize = 1 };
         while (!refused.Done) refused.Step();
         Check(refused.Completed == 4 && refused.Voided == 0, "an unseen-reporting evaluator still completes every simulation");

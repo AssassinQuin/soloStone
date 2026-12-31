@@ -470,7 +470,8 @@ namespace SabberStoneCore.Model
 			_nextDecisionId = game._nextDecisionId;
 			_optionsDecisionId = game._optionsDecisionId;
             SpellCompletion = detached ? null : game.SpellCompletion?.Clone();
-            RewindDisabled = derivedSeed.HasValue || game.RewindDisabled;
+            // 派生种子只换随机流。只有脱离结算的只读副本允许丢弃待答的回溯。
+            RewindDisabled = detached || game.RewindDisabled;
             Rewind = RewindDisabled ? null : game.Rewind?.Clone();
             ClearWeapons = game.ClearWeapons == null ? null : new List<int>(game.ClearWeapons);
 
@@ -522,7 +523,7 @@ namespace SabberStoneCore.Model
 
 			RestoreCloneSubscriptions(game);
             Resolution = detached ? new ResolutionScheduler() : game.Resolution.CloneBoundary();
-            if (derivedSeed.HasValue && game.Rewind?.Stage == RewindStage.Offered)
+            if (RewindDisabled && game.Rewind?.Stage == RewindStage.Offered)
                 ControllerById(game.Rewind.ControllerId).Choice = null;
 
 			TaskQueue = new TaskQueue(this);
@@ -918,7 +919,7 @@ namespace SabberStoneCore.Model
             Actions.PayloadRules.CaptureTracking(this);
             // PowerHistory is null when History is off; opening is set only when it is on.
             int preparedFull = opening != null ? PowerHistory.Full.Count : 0, preparedLast = opening != null ? PowerHistory.Last.Count : 0;
-            CardSets.Client.Sets.AzalinaSoulsever.PrepareDecks(this);
+            CardSets.Client.EffectModules.Lifecycle.PrepareDecks(this);
             DeckbuildingRules.Prepare(this);
             DeckbuildingRules.ApplyStartingHealth(this);
             // Deckbuilding cards (Azalina's copies, Beatrix's sideboard copies) are starting deck cards: the client must create
@@ -1196,7 +1197,7 @@ namespace SabberStoneCore.Model
 			CurrentPlayer.NumElementalsPlayedLastTurn = CurrentPlayer.NumElementalsPlayedThisTurn;
 			CurrentPlayer.NumElementalsPlayedThisTurn = 0;
 
-            CardSets.Client.Sets.MugZee.Refresh(CurrentPlayer);
+            CardSets.Client.EffectModules.Lifecycle.RefreshPower(CurrentPlayer);
 			MainRessources();
 
 			if (History)
@@ -1465,7 +1466,7 @@ namespace SabberStoneCore.Model
 			// that turn.
 			CurrentPlayer.BoardZone.ForEach(m =>
 			{
-				if (m.IsFrozen && m.NumAttacksThisTurn == 0 && (!m.IsExhausted && !CardSets.Client.Sets.Isiset.FreezeGate(m) || OldGodRules.HasAbilities(m) && !m.Untouchable))
+				if (m.IsFrozen && m.NumAttacksThisTurn == 0 && (!m.IsExhausted && !CardSets.Client.EffectModules.Lifecycle.HoldFreeze(m) || OldGodRules.HasAbilities(m) && !m.Untouchable))
 					m.IsFrozen = false;
 			});
 
@@ -1749,7 +1750,7 @@ namespace SabberStoneCore.Model
 				auras[i].Update();
 
             Actions.Generic.RefreshRetainedSpells(this);
-            CardSets.Client.Sets.Isiset.Refresh(this);
+            CardSets.Client.EffectModules.Lifecycle.RefreshFreeze(this);
             Actions.DormantRules.CheckConditions(this);
             Actions.CombatRules.RefreshIgnoreTaunt(this);
             RefreshHistoryDisplays();
@@ -1758,14 +1759,7 @@ namespace SabberStoneCore.Model
         // Resolve hand-state transformations before publishing derived displays; no RNG.
         internal void RefreshHistoryDisplays()
         {
-            CardSets.Client.Sets.MugZee.Refresh(Player1);
-            CardSets.Client.Sets.MugZee.Refresh(Player2);
-            CardSets.Client.Sets.GennCursedKing.Refresh(Player1);
-            CardSets.Client.Sets.GennCursedKing.Refresh(Player2);
-            Actions.BasicHeroPowerRules.RefreshPortals(Player1);
-            Actions.BasicHeroPowerRules.RefreshPortals(Player2);
-            CardSets.Client.Sets.DeathwingWorldbreaker.Refresh(Player1);
-            CardSets.Client.Sets.DeathwingWorldbreaker.Refresh(Player2);
+            CardSets.Client.EffectModules.Lifecycle.RefreshBeforeDisplays(this);
 			foreach (var card in Player1.HandZone)
 				{ Actions.CostRules.RefreshManaNumbers(card); card.Card.UpdateHistoryDisplays(card); }
 			foreach (var card in Player2.HandZone)

@@ -24,6 +24,30 @@ internal static class LeagueReplayProof
         Check(DeckScripting.FillerCard().Id == FillerId, "the replay filler card is " + FillerId);
 
         var records = WriteAndReplay(dir, deck);
+        var root = MechanicProof.NewGame();
+        MechanicProof.SetHand(root.Player1, "TIME_038");
+        MechanicProof.Mana(root.Player1, 10);
+        var branch = root.CloneForSimulation(42);
+        Check(!branch.RewindDisabled, "a new random stream must not disable rewind");
+        MechanicProof.Play(branch.Player1, MechanicProof.InHand(branch.Player1, "TIME_038"));
+        Check(branch.Rewind != null && branch.Player1.Choice?.ChoiceAction == ChoiceAction.REWIND,
+            "the simulation should offer rewind");
+        var answer = branch.CloneForSimulation(43);
+        Check(answer.Rewind != null && answer.Player1.Choice?.ChoiceAction == ChoiceAction.REWIND
+            && answer.Process(ChooseTask.Pick(answer.Player1, answer.Rewind.KeepEntityId))
+            && answer.Rewind == null && branch.Rewind != null && root.Player1.HandZone.Count == 1,
+            "a seeded branch answers independently of its parent");
+        var duplicate = ReplayJson.Read(ReplayJson.Write(records[0]));
+        var option = duplicate.Steps.First(s => s.Actor == duplicate.LocalPlayer
+            && s.Kind is "option" or "end_turn" && s.Legal?.Length > 0);
+        option.Legal = option.Legal.Append(option.Legal[0]).ToArray();
+        Check(ReplayPlayer.Replay(duplicate, false).LegalFindings.Count > 0, "duplicate legal source went unnoticed");
+        var hidden = File.ReadAllText(DeckList.FindFile("data/replay-records/records/game-2026_12_21_21_06_05-19.json"));
+        var stopped = ReplayPlayer.Replay(ReplayJson.Read(hidden), false);
+        var continued = ReplayPlayer.Replay(ReplayJson.Read(hidden), false, true);
+        Check(!stopped.FullyMatched && stopped.Stage == "mulligan" && stopped.StepsCompared == 0
+            && !continued.FullyMatched && continued.OpeningFailure != null && continued.Continued
+            && continued.StepsCompared == continued.RecordedSteps, "hidden mulligan conflict was lost or stopped diagnostics");
         Corrupt(records);
         ContinueStaysClean(records);
         BottomOffersStayPut();
@@ -317,6 +341,9 @@ internal static class LeagueReplayProof
         Check(report.StepsCompared == broken.Steps.Count
                 && report.StepsClean == report.StepsCompared - report.Mismatches.Count - report.RedoneSteps,
             $"{what}: {report.StepsClean} of {broken.Steps.Count} steps clean, {report.Mismatches.Count} line(s), {report.RedoneSteps} redone: {lines}");
+        Check(report.RecordedSteps == broken.Steps.Count && report.ResyncedSteps.Count == 1
+                && report.FirstPassActions + report.ResyncedSteps.Union(report.RetriedSteps).Union(report.SkippedSteps).Count() == broken.Steps.Count,
+            $"{what}: each action must have a first-pass or recovery outcome");
         Check(report.Mismatches.All(line => !line.StartsWith("winner")), $"{what}: the winner no longer matches: {report.WinnerLine}");
         return report;
     }

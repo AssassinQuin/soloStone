@@ -35,6 +35,12 @@ internal static class ReplayRetry
         var snapshot = snapshots.FirstOrDefault(snap => snap.StepIndex == baseStep);
         if (snapshot == null) return null;
         if (plant.HasValue && plant.Value.Cards.Any(card => ReplayCapture.CardOf(card) == null)) return null;
+        // 校正后仍有不可重建的状态时，补牌只允许保留已经报告的相同差异，不能引入新差异。
+        List<string> residual = null;
+        if (!IsEngineRecord(record) && plant.HasValue && failedStep == baseStep + 1
+            && report.ResyncedSteps.Contains(baseStep + 1) && record.Steps[failedStep].Kind == "choice"
+            && DeckPick(record, failedStep).HasValue)
+            residual = CompareState(snapshot.Game.CloneExact(), record.Steps[baseStep].State, record.LocalPlayer, null, true);
         for (int k = 1; k <= 128; k++)
         {
             Game clone;
@@ -67,13 +73,16 @@ internal static class ReplayRetry
             for (int i = baseStep; ok && i <= failedStep; i++)
             {
                 taken.Add(new Snapshot { StepIndex = i, Game = clone.CloneExact() });
-                ok = ReplayOneOnClone(clone, record, i, walked);
+                ok = ReplayOneOnClone(ref clone, record, i, walked, acceptedTargets: i == failedStep ? report.BoundTargetSteps : null,
+                    residual: i == baseStep ? residual : null);
             }
             if (!ok) continue;
             snapshots.RemoveAll(snap => snap.StepIndex >= baseStep);   // 换了流，后面的快照都是旧局的了
             snapshots.AddRange(taken);
             report.StepsCompared = report.StepsMatched = failedStep + 1;
             report.Retries.Add($"step {failedStep + 1}: matched on retry ({how})");
+            if (residual?.Count > 0)
+                report.Notes.Add($"step {failedStep + 1}: deck choice replayed from corrected step {baseStep + 1}, its earlier mismatch remains");
             if (walked != null) foreach (var decision in walked) onDecision(decision);
             return clone;
         }
@@ -96,7 +105,7 @@ internal static class ReplayRetry
         {
             Game clone = snapshot.Game.CloneExact();
             var walked = onDecision == null ? null : new List<ReplayDecision>();
-            if (!ReplayOneOnClone(clone, record, failedStep - 1, walked, alt)) continue;
+            if (!ReplayOneOnClone(ref clone, record, failedStep - 1, walked, alt)) continue;
             // 选择要是那一步末尾还挂着（开在回合滚动里），照 alt 答掉再比。
             bool answered = true;
             for (int i = 0; i < 4 && HasPendingChoice(clone); i++)
@@ -124,7 +133,7 @@ internal static class ReplayRetry
             taken.Add(new Snapshot { StepIndex = failedStep, Game = clone.CloneExact() });
             // 后继若也是独立选择，先照它自己的默认答案走，不连带改答。
             int nextAnswer = record.Steps[failedStep].Kind == "choice" ? 0 : alt;
-            if (!ReplayOneOnClone(clone, record, failedStep, walked, nextAnswer)) continue;
+            if (!ReplayOneOnClone(ref clone, record, failedStep, walked, nextAnswer, report.BoundTargetSteps)) continue;
             snapshots.RemoveAll(snap => snap.StepIndex >= failedStep - 1);
             snapshots.AddRange(taken);
             report.StepsCompared = report.StepsMatched = failedStep + 1;
@@ -310,7 +319,7 @@ internal static class ReplayRetry
             }
             SettleCounts(clone, record, s, null);   // 召唤吃掉的牌库张数照记录凑上（TOY_518 的 deck −2）
             var after = new Snapshot { StepIndex = s, Game = clone.CloneExact() };
-            if (!ReplayOneAllowingMana(clone, record, s, walked, mana)) { declined ??= "after the forced swap the re-executed step still diverged"; continue; }
+            if (!ReplayOneAllowingMana(ref clone, record, s, walked, mana, report.BoundTargetSteps)) { declined ??= "after the forced swap the re-executed step still diverged"; continue; }
             snapshots.RemoveAll(snap => snap.StepIndex >= s - 1);
             snapshots.Add(new Snapshot { StepIndex = s - 1, Game = snapshot.Game.CloneExact() });
             snapshots.Add(after);
@@ -334,6 +343,58 @@ internal static class ReplayRetry
         return null;
     }
 
+    /// <summary>在克隆上验证匿名药水配方，只接受原手牌格、目标和下一可见状态都一致的打法。</summary>
+    internal static Game FitPotion(Game game, ReplayRecord record, int s, ReplayReport report)
+    {
+        var step = record.Steps[s];
+        if (step.Source is not { Zone: "HAND", Card: "JAIL_504t3p", Pos: > 0 } src
+            || src.Player != step.Actor || src.Kind != "SPELL" || step.Kind is not ("option" or "block")
+            || step.Block != "PLAY" || step.Actor != record.LocalPlayer || IsEngineRecord(record)) return null;
+        var next = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+        var hand = Player(game, step.Actor).HandZone;
+        int slot = src.Pos - 1;
+        if (next?.Turn != step.Turn || next.P1?.Hero == null || next.P2?.Hero == null
+            || slot >= hand.Count || hand[slot].Card.Id != src.Card
+            || step.State?.Player(step.Actor)?.Hand?.ElementAtOrDefault(slot) != src.Card) return null;
+
+        // 同一模板的各瓶成分独立。先验证原配方，避免把能正常重演的动作改成推断。
+        bool Matches(Game trial)
+        {
+            var held = Player(trial, step.Actor).HandZone[slot];
+            var legal = Runner.Legal(trial);
+            if (ReplayMatch.FindTask(trial, legal, record, s, out var task, out _, out _, 0) != null
+                || task is not PlayCardTask play || play.Source != held
+                || (play.ActionTarget == null) != (step.Target == null)) return false;
+            return ExecuteStep(trial, record, s, null, null) == null
+                && !HasPendingChoice(trial) && CompareState(trial, next, record.LocalPlayer, null, true).Count == 0;
+        }
+        if (Matches(game.CloneExact())) return null;
+        var parts = Cards.FromId(src.Card).Entourage.Select(Cards.FromId).ToArray();
+        var recipes = (from first in parts from second in parts
+                       where first != null && second != null && first != second
+                       let potion = GeneratedDefinitionRules.Potion(first, second)
+                       where potion.MustHaveTargetToPlay == (step.Target != null)
+                       select (first, second, potion)).ToList();
+        // 配方可能含随机复活。优先尝试实际随机流，所有配方共享重试上限。
+        int attempts = 0;
+        for (int burn = 0; burn < 8; burn++)
+            foreach (var (first, second, potion) in recipes)
+            {
+                if (++attempts > 128) return null;
+                var candidate = game.CloneExact();
+                var owner = Player(candidate, step.Actor);
+                Generic.ChangeEntityBlock(owner, owner.HandZone[slot], potion, false);
+                BurnRandom(candidate, burn);
+                if (!Matches(candidate.CloneExact())) continue;
+                report.InferredPotionSteps.Add(s + 1);
+                report.RetriedSteps.Add(s + 1);
+                report.Retries.Add($"step {s + 1}: inferred potion at hand position {src.Pos}, "
+                    + $"compatible ingredients {first.Id} + {second.Id}, {burn} random draws burned");
+                return candidate;
+            }
+        return null;
+    }
+
     // 取走 k 个随机数。Game.Random 是引擎内部属性，这里用一处受控的反射拿到；引擎更新时这里会显式抛错，不会悄悄算错。
     internal static void BurnRandom(Game game, int draws)
     {
@@ -347,18 +408,23 @@ internal static class ReplayRetry
 
     // 在克隆上把一步完整走一遍（比状态、摆牌库、执行）。克隆上不写报告，行不行只看结果。
     // sample 非空时这一步的决定收进它（TryRetry 的试走：采纳与否定了才知道，先收后发）。
-    private static bool ReplayOneOnClone(Game clone, ReplayRecord record, int s, List<ReplayDecision> sample = null, int altAnswer = 0)
+    private static bool ReplayOneOnClone(ref Game clone, ReplayRecord record, int s, List<ReplayDecision> sample = null, int altAnswer = 0,
+        SortedSet<int> acceptedTargets = null, List<string> residual = null)
     {
-        clone = CompareBefore(clone, record, s, null, out var diffs) ?? clone;
+        // 正常执行延后比较挂起的选择，重试也必须使用相同的快照边界。
+        var diffs = new List<string>();
+        if (IsEngineRecord(record) || record.Steps[s].Kind != "choice" || !HasPendingChoice(clone))
+            clone = CompareBefore(clone, record, s, null, out diffs) ?? clone;
         // 决定自带动作前快照，后续试走会继续修改当前局面。
         Action<ReplayDecision> collect = sample == null ? null : sample.Add;
-        return diffs.Count == 0 && ExecuteStep(clone, record, s, null, collect, altAnswer) == null;
+        return (diffs.Count == 0 || residual != null && diffs.SequenceEqual(residual))
+            && ExecuteStep(clone, record, s, null, collect, altAnswer, acceptedTargets) == null;
     }
 
     // 同上，但状态差允许法力行留下（收进 mana）：强制召唤之后对手的付价对不上时，召唤格的采纳照样生效
     // （TryForcedSummon；法力是重演看不见的付价那一族，张数行本来就在容忍名单里）。只放宽日志记录：引擎
     // 自己写的记录里法力是真差异，不许收（同 TryForcedSummon 的门槛）。
-    private static bool ReplayOneAllowingMana(Game clone, ReplayRecord record, int s, List<ReplayDecision> sample, List<string> mana)
+    private static bool ReplayOneAllowingMana(ref Game clone, ReplayRecord record, int s, List<ReplayDecision> sample, List<string> mana, SortedSet<int> acceptedTargets)
     {
         clone = CompareBefore(clone, record, s, null, out var diffs) ?? clone;
         Action<ReplayDecision> collect = sample == null ? null : sample.Add;
@@ -366,7 +432,7 @@ internal static class ReplayRetry
         foreach (string diff in diffs)
             if (!Reconcilable(diff) && !(IsManaRow(diff) && log)) return false;
         mana.AddRange(diffs.Where(diff => IsManaRow(diff) && log));
-        return ExecuteStep(clone, record, s, null, collect) == null;
+        return ExecuteStep(clone, record, s, null, collect, acceptedTargets: acceptedTargets) == null;
     }
 
     // 这一步的选择点名的牌是从牌库里挑走的：选项取自牌库内容，而记录里没有牌表；pick 证明那张卡本来就在
@@ -378,12 +444,63 @@ internal static class ReplayRetry
         var step = record.Steps[s];
         string pick = step.PickedCard;
         if (pick == null) return null;
+        // 暗影视界复制的是牌库法术，不产生抽牌事件。只用日志中同一玩家紧邻的答案补未知牌库。
+        if (!IsEngineRecord(record) && step.Kind == "choice" && s > 0 && record.DeckOf(step.Actor) == null
+            && record.Steps[s - 1] is { Source.Card: "UNG_029" } previous
+            && previous.Actor == step.Actor && previous.Turn == step.Turn
+            && ReplayCapture.CardOf(pick)?.Type == CardType.SPELL)
+            return (step.Actor, pick);
         foreach (var draw in step.DrawsOf(step.Actor))
         {
+            // 发现时仍是原卡，抽到手后可立即因刚打出的高费牌而腐蚀。按声明回填原卡，交由引擎变形。
+            if (!IsEngineRecord(record) && record.DeckOf(step.Actor) == null && step.Kind == "choice"
+                && draw.Tag == DrawEntry.Deck && draw.Card != null && s > 0
+                && record.Steps[s - 1] is { Kind: "option", Source.Zone: "HAND" } played
+                && played.Actor == step.Actor && played.Turn == step.Turn
+                && ReplayCapture.CardOf(pick)?.HandProgress is { Mode: HandProgressMode.HigherCostPlayed } progress
+                && progress.TargetId == draw.Card)
+                return (step.Actor, pick);
             if (draw.Card == null || !ReplayCapture.SameCard(draw.Card, pick)) continue;
             if (draw.Tag == DrawEntry.Deck || step.Kind != "choice" && draw.Tag == null) return (step.Actor, pick);
         }
         return null;
+    }
+
+    /// <summary>异教地图立即打出首选时，后续从剩余选项抽出的牌也必须在第一次发现里。</summary>
+    internal static string MapSecondPick(ReplayRecord record, int s)
+    {
+        if (IsEngineRecord(record) || s < 1 || s + 2 >= record.Steps.Count) return null;
+        var first = record.Steps[s];
+        var map = record.Steps[s - 1];
+        bool SameTurn(StepInfo step) => step.Actor == first.Actor && step.Turn == first.Turn;
+        bool General(StepInfo step) => SameTurn(step) && step.Kind == "choice"
+            && step.Choice == "GENERAL" && step.PickedCard != null;
+        bool DeckAnswer(StepInfo step) => General(step)
+            && step.DrawsOf(first.Actor).Any(d => d.Tag == DrawEntry.Deck && d.Card == step.PickedCard);
+        if (map.Source?.Card != "TLC_515" || map.Kind != "option" || !SameTurn(map)
+            || first.Actor != record.LocalPlayer || record.DeckOf(first.Actor) != null || !DeckAnswer(first)) return null;
+
+        int i = s + 1;
+        // 连用两张地图时，内层先发现，外层再补选。两次抽牌都可能插入一次不从牌库取牌的选择。
+        bool nested = first.PickedCard == "TLC_515";
+        void SkipExtraChoice()
+        {
+            if (i < record.Steps.Count && General(record.Steps[i])
+                && !record.Steps[i].DrawsOf(first.Actor).Any()) i++;
+        }
+        if (nested) SkipExtraChoice();
+        if (i >= record.Steps.Count) return null;
+        var play = record.Steps[i++];
+        if (!SameTurn(play) || play.Kind != "option" || play.Source?.Zone != "HAND"
+            || play.Source.Card != first.PickedCard) return null;
+        if (nested)
+        {
+            if (i >= record.Steps.Count || !DeckAnswer(record.Steps[i++])) return null;
+            SkipExtraChoice();
+        }
+        if (i >= record.Steps.Count || !DeckAnswer(record.Steps[i])) return null;
+        string second = record.Steps[i].PickedCard;
+        return ReplayCapture.SameCard(first.PickedCard, second) ? null : second;
     }
 
     // 上一步之后有牌自己从牌库里出来了（打出海盗以后 CFM_637 自己从牌库跳出来这类）：它不进手牌，不算抽牌，

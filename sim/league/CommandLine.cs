@@ -1,3 +1,5 @@
+using SabberStoneCore.Enums;
+
 namespace LeagueSim;
 
 /// <summary>命令行参数。不带参数也能跑：野猪术内战 20 局，贪心策略。
@@ -6,6 +8,8 @@ public sealed class CommandLine
 {
     public const string Boarlock = "db69f7397791";
 
+    /// <summary>显式选择赛制时校验正式构筑，未指定时沿用狂野实验牌表。</summary>
+    public FormatType? Format { get; private set; }
     public int Games { get; private set; } = 20;
     public int Seed { get; private set; } = 1;
     /// <summary>--parallel N：N 个 worker 并行打这轮的局（默认 1 = 串行，行为不变）。只管普通对局；--matrix 自己有 --shard。</summary>
@@ -53,7 +57,7 @@ public sealed class CommandLine
     /// <summary>mcts 一波攒多少个叶子交一次评估（--mcts-wave）；0 = 默认 32。1 = 逐叶（第 3 步的行为，量批次用）。</summary>
     public int MctsWave { get; private set; }
     /// <summary>仅用公开版本牌表构造搜索牌池，候选不足时该次采样作废。</summary>
-    public bool StrictPool { get; private set; }
+    public bool StrictPool { get; private set; } = true;
     /// <summary>--profile-search：打开 Search 的三处 CPU 热路径剖面累计（Task 1），汇总行多打一行 profile 读数。</summary>
     public bool ProfileSearch { get; private set; }
 
@@ -93,6 +97,12 @@ public sealed class CommandLine
                 case "--check": options.Check = true; break;
                 case "--verbose": options.Verbose = true; break;
                 case "--log-dir": options.LogDir = Next(); break;
+                case "--format":
+                    options.Format = Next() switch {
+                        "standard" => FormatType.FT_STANDARD, "wild" => FormatType.FT_WILD,
+                        _ => throw new ArgumentException("--format expects standard or wild")
+                    };
+                    break;
                 case "--list": options.List = true; break;
                 case "--describe": options.Describe = true; break;
                 case "--replay": options.Replays.Add(Next()); break;
@@ -119,6 +129,7 @@ public sealed class CommandLine
                 case "--model2": options.Model2 = Next(); break;
                 case "--temperature": options.Temperature = double.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--mcts-simulations": options.MctsSimulations = int.Parse(Next()); break;
+                case "--allow-private-pool": options.StrictPool = false; break;
                 case "--strict-pool": options.StrictPool = true; break;
                 case "--mcts-wave": options.MctsWave = int.Parse(Next()); break;
                 case "--profile-search": options.ProfileSearch = true; break;

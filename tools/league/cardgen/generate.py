@@ -42,6 +42,8 @@ PROOF_DIR = Path("tests/league/Cards")
 NAMESPACE = "SabberStoneCore.CardSets.Client.Sets.League"
 
 KEYWORD_TAGS = {
+    "poisonous": "POISONOUS", "reborn": "REBORN",
+    "spellproof": "CANT_BE_TARGETED_BY_SPELLS", "powerproof": "CANT_BE_TARGETED_BY_HERO_POWERS",
     "taunt": "TAUNT", "divine_shield": "DIVINE_SHIELD", "charge": "CHARGE",
     "rush": "RUSH", "stealth": "STEALTH", "lifesteal": "LIFESTEAL", "windfury": "WINDFURY",
 }
@@ -233,6 +235,8 @@ def load_facts(root: Path) -> dict:
     wild = _json(root / "facts/league/wild.json", {})
     base = _json(root / "facts/violet-hold-2026-09.json", [])
     wild_rows = {r.get("id"): r for r in (wild.get("overlay", {}).get("cards") or []) if isinstance(r, dict)}
+    if isinstance(base, dict):
+        base = base.get("cards", [])
     base_rows = {str(r.get("id")): r for r in base if isinstance(r, dict) and r.get("id")}
     en = {r.get("id"): r for r in _json(root / "facts/league/source/cards.en.json", []) if isinstance(r, dict)}
     zh = {r.get("id"): r for r in _json(root / "facts/league/source/cards.zh.json", []) if isinstance(r, dict)}
@@ -352,10 +356,16 @@ def render_engine_card(row: dict, facts: dict) -> tuple:
             return None, "dbfId=0 and not derivable from facts"
 
     params, notes = fill_params(row, ((facts.get("en", {}).get(cid) or {}).get("text") or ""))
-    fail = check_params(template, params)
-    if fail:
-        return None, fail
-    body, extra, fail2 = render_body(template, params)
+    if template == "minion-keywords" and params.get("keywords") == "none":
+        source = facts.get("en", {}).get(cid) or {}
+        if source.get("text") or source.get("mechanics") or source.get("type") != "MINION":
+            return None, "a vanilla minion must have no card text or mechanics"
+        body, extra, fail2 = "", [], None
+    else:
+        fail = check_params(template, params)
+        if fail:
+            return None, fail
+        body, extra, fail2 = render_body(template, params)
     if fail2:
         return None, fail2
 
@@ -389,6 +399,10 @@ def render_engine_card(row: dict, facts: dict) -> tuple:
         + "".join(extra)
         + "\n    }\n}\n"
     )
+    if template == "minion-keywords":
+        title = (facts.get("zh", {}).get(cid) or {}).get("name") or name
+        head = (f"// {title}（{cid}）由 LeagueCard 登记，随从属性取自卡表。\n"
+                + head[:head.index("    ///")] + head[head.index("    internal static class"):])
     return head, notes
 
 
@@ -405,6 +419,18 @@ def render_proof(row: dict, facts: dict) -> str:
     registered = [cid] + [params[key] for key in ("token", "enchant") if params.get(key)]
     reg_line = ", ".join(f'"{x}"' for x in registered)
     numbers = render_numbers(cid, name, ctype_of(facts, cid), tags, facts)
+    if template == "minion-keywords" and "TODO" not in numbers:
+        checks = " && ".join(["body.Card.Id == Id", "body.AttackDamage == body.Card[GameTag.ATK]",
+                             "body.Health == body.Card[GameTag.HEALTH]"] + [f"body[GameTag.{tag}] == 1" for tag in tags])
+        return (f"// {cid} 的定义与实际进场属性。\nusing SabberStoneCore.Enums;\nusing SabberStoneCore.Model;\n\n"
+                f"internal static class {class_name(row, facts)}Proof\n{{\n"
+                f'    private const string Id = "{cid}";\n\n    [GroupProof("card-{cid}")]\n'
+                "    internal static void Run()\n    {\n        MechanicProof.Registered(Id);\n        Numbers();\n"
+                "        var game = MechanicProof.NewGame();\n        var p = game.Player1;\n"
+                "        MechanicProof.SetHand(p, Id);\n        MechanicProof.Mana(p, 10);\n"
+                "        MechanicProof.Play(p, MechanicProof.InHand(p, Id));\n        var body = p.BoardZone[0];\n"
+                f'        Check({checks}, "minion in play");\n    }}\n{numbers}\n'
+                "    private static void Check(bool ok, string message) => MechanicProof.Check(ok, message);\n}\n")
     return (
         "using SabberStoneCore.Enums;\n"
         "using SabberStoneCore.Model;\n"
@@ -468,8 +494,9 @@ def render_numbers(cid: str, name: str, ctype: str, tags: list, facts: dict) -> 
     joined = " && ".join(parts)
     stat = f"{cost} mana {atk}/{health}" if ctype == "MINION" and atk is not None else f"{cost} mana"
     tail = ", {card[GameTag.ATK]}/{card[GameTag.HEALTH]}" if ctype == "MINION" and atk is not None else ""
-    message = f"${name} is a {stat} {card_class.lower()} {rarity.lower()} {{card.Cost}}-cost card{tail}"
-    text = clean_text(zh_row.get("text") or en_row.get("text") or "")[:60]
+    message = '$"' + cs_string(name) + f' is a {stat} {card_class.lower()} {rarity.lower()} {{card.Cost}}-cost card{tail}"'
+    # 运行时展示嵌入定义行的英文，基础卡可能仍使用关键词改名前的完整描述。
+    text = clean_text(wild_row.get("text") or en_row.get("text") or "")[:60]
     text_check = ""
     if text:
         text_check = (

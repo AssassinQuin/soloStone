@@ -29,9 +29,21 @@ internal static class ReplayMatch
             : entry[0] is "HERO" or "HERO_POWER" ? entry[0]
             : $"{entry[0]} {(entry.Length > 1 && entry[1] != null ? ReplayCapture.EngineId(entry[1]) : "-")}";
         var want = step.Legal.Select(Normalize).OrderBy(id => id, StringComparer.Ordinal).ToList();
-        var have = ReplayCapture.LegalSignature(Runner.Legal(game)).Select(Normalize).OrderBy(id => id, StringComparer.Ordinal).ToList();
-        var engineOnly = have.Except(want).ToList();
-        var recordOnly = want.Except(have).ToList();
+        // 日志按来源列选项，目标和站位是子选项。引擎录制则每个完整任务占一行。
+        var tasks = Runner.Legal(game);
+        var have = ReplayCapture.LegalSignature(IsEngineRecord(record) ? tasks
+            : tasks.DistinctBy(t => (t.PlayerTaskType, t.Source?.Id)).ToList()).Select(Normalize).OrderBy(id => id, StringComparer.Ordinal).ToList();
+        // 同名卡有多份时仍需逐份抵消。
+        var engineOnly = new List<string>();
+        var recordOnly = new List<string>();
+        int i = 0, j = 0;
+        while (i < have.Count || j < want.Count)
+        {
+            int order = i == have.Count ? 1 : j == want.Count ? -1 : string.CompareOrdinal(have[i], want[j]);
+            if (order < 0) engineOnly.Add(have[i++]);
+            else if (order > 0) recordOnly.Add(want[j++]);
+            else { i++; j++; }
+        }
         if (engineOnly.Count == 0 && recordOnly.Count == 0) return;
         report.LegalFindings.Add($"step {s + 1}: legal actions differ: engine has [{string.Join(", ", engineOnly)}]"
             + $" not in the record; record has [{string.Join(", ", recordOnly)}] the engine does not offer");
@@ -75,6 +87,28 @@ internal static class ReplayMatch
     // 另一批实例了，答案要和摆观察用的那份合法清单是同一批（采样按引用在里面找位次）。
     // 点名的牌不在选项里而引擎有这张卡：照占位的那份答（adoptEntity 把答掉的那张实体号带给 ExecuteStep，
     // 答完换成点名的牌）；引擎没有这张卡才照旧报——那是真对不上。
+    internal static bool BronzeReplacedCard(ReplayRecord record, int s)
+    {
+        if (IsEngineRecord(record) || s < 1 || s + 1 >= record.Steps.Count) return false;
+        var power = record.Steps[s - 1];
+        var step = record.Steps[s];
+        var after = record.Steps[s + 1];
+        int actor = step.Actor;
+        if (actor != record.LocalPlayer || step.Kind != "choice" || step.Choice != "GENERAL"
+            || power.Source is not { Kind: "HERO_POWER", Card: "END_000p" } || power.Kind != "option"
+            || power.Actor != actor || after.Actor != actor || power.Turn != step.Turn || after.Turn != step.Turn
+            || step.PickedCard is "TIME_000ta" or "TIME_000tb" || step.DrawsOf(actor).Any()) return false;
+        var before = power.State?.Player(actor)?.Hand;
+        var shown = step.State?.Player(actor)?.Hand;
+        var final = after.State?.Player(actor)?.Hand;
+        return before != null && shown != null && final != null && shown.Count == before.Count + 1
+            && final.Count == shown.Count && !before.Any(string.IsNullOrEmpty)
+            && before.SequenceEqual(shown.Take(before.Count)) && before.SequenceEqual(final.Take(before.Count))
+            && ReplayCapture.CardOf(shown[^1])?.Type == CardType.MINION
+            && ReplayCapture.CardOf(final[^1])?.Type == CardType.MINION
+            && !ReplayCapture.SameCard(shown[^1], final[^1]);
+    }
+
     private static string FindPick(Game game, IReadOnlyList<PlayerTask> legal, ReplayRecord record, int s,
         out PlayerTask found, out int? adoptEntity, out string adoptWant, int altAnswer)
     {
@@ -88,6 +122,14 @@ internal static class ReplayMatch
         if (offers.Count == 0)
             return $"no choice is pending for p{step.Actor} in the engine";
         string want = step.PickedCard;
+        string CardOf(ChooseTask offer) => offer.Choices.Count != 0 && game.IdEntityDic.ContainsKey(offer.Choices[0])
+            ? game.IdEntityDic[offer.Choices[0]].Card.Id : "?";
+        if (offers[0].Controller.Choice?.ChoiceAction == ChoiceAction.REWIND)
+        {
+            string button = BronzeReplacedCard(record, s) ? "TIME_000tb" : want;
+            found = offers.FirstOrDefault(o => CardOf(o) == button);
+            return found != null ? null : $"pick {want ?? "unknown"} is not among the engine's offers [{string.Join(", ", offers.Select(CardOf))}] (rewind)";
+        }
         if (want == null)
         {
             // 记录有选择步骤但没揭晓答案时，允许撤销重走验证另一项。
@@ -95,10 +137,14 @@ internal static class ReplayMatch
             found = offers[index];
             return null;
         }
-        string CardOf(ChooseTask offer) => offer.Choices.Count != 0 && game.IdEntityDic.ContainsKey(offer.Choices[0])
-            ? game.IdEntityDic[offer.Choices[0]].Card.Id : "?";
         found = offers.FirstOrDefault(offer => ReplayCapture.SameCard(CardOf(offer), want));
+        if (found != null && MapSecondPick(record, s) is string second
+            && !offers.Any(o => ReplayCapture.SameCard(CardOf(o), second)))
+            return $"the subsequent deck pick {second} is missing from the map offers [{string.Join(", ", offers.Select(CardOf))}]";
         if (found != null) return null;
+        if (step.Choice == "TARGET" && offers.Any(o => o.Choices.Count != 0
+            && game.IdEntityDic.TryGetValue(o.Choices[0], out var entity) && entity.Zone?.Type == Zone.PLAY))
+            return $"target {want} is not among the board entities [{string.Join(", ", offers.Select(CardOf))}]";
         // 从牌库里挑走的（DeckPick）：不换——效果读的是牌库内容，占位牌库喂不出过滤的候选，后面的选择
         // 就开不出来。照旧报出去，重试的路上补种进牌库重做（TryRetry 的 plant）。
         var deckPick = DeckPick(record, s);
@@ -282,12 +328,37 @@ internal static class ReplayMatch
         return "[" + string.Join("; ", items.Take(20)) + (items.Count > 20 ? "; ..." : "") + "]";
     }
 
+    /// <summary>匿名记录没有落位时，只从原顺序不变且唯一合格宿主攻血同时上升的战场推断磁力位置。</summary>
+    internal static int? MagneticPosition(ReplayRecord record, int s)
+    {
+        var step = record.Steps[s];
+        if (step.Position.HasValue || step.Source?.Zone != "HAND" || step.Source.Card == null
+            || ReplayCapture.CardOf(step.Source.Card)?.Modular != true || IsEngineRecord(record)) return null;
+        var before = step.State?.Player(step.Actor)?.Board;
+        var state = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+        var after = state?.Player(step.Actor)?.Board;
+        if (before == null || after == null || before.Count != after.Count || state.Turn != step.Turn) return null;
+        int? found = null;
+        for (int i = 0; i < before.Count; i++)
+        {
+            var old = before[i];
+            var current = after[i];
+            if (old.Card != current.Card || old.Kind != current.Kind) return null;
+            if (old.Attack == current.Attack && old.Health == current.Health) continue;
+            if (found.HasValue || old.Kind != "MINION" || old.Card == null || current.Attack <= old.Attack
+                || current.Health <= old.Health || !MagneticRules.Accepts(ReplayCapture.CardOf(step.Source.Card), ReplayCapture.CardOf(old.Card))) return null;
+            found = i;
+        }
+        return found;
+    }
+
     // 摆的位置：记录的 position 是客户端的 selectedPosition，战场从左数第几个（1 起），引擎的 ZonePosition 从 0 数。
     // 对手打出随从、地标时日志没有这一项：看这一步之后的战场。它插在原来的随从之间，原来的随从次序不变、只是
     // 往后挪。之后的战场只多它一张时，去掉它正好是之前的战场，去掉的那一位就是；多出来好几张时（战吼召唤的排在
     // 它后面），它在从左往右第一个和原来不一样的位置上，扣掉它和后面召唤出来的，剩下的和原来一样。
     // 两种都认不出来就不管（引擎按默认位置摆），对不上就报。
-    private static int? PlayedZonePosition(ReplayRecord record, int s)
+    /// <summary>优先采用记录落位，同名插入有歧义时优先保留旧随从的攻击状态和攻血。</summary>
+    internal static int? PlayedZonePosition(ReplayRecord record, int s)
     {
         var step = record.Steps[s];
         if (step.Source == null || step.Source.Card == null) return null;
@@ -300,18 +371,33 @@ internal static class ReplayMatch
         bool IsThePlayed(MinionState minion) =>
             ReplayCapture.SameCard(minion.Card, step.Source.Card) && minion.Kind == step.Source.Kind;
         if (after.Count == before.Count + 1)
+        {
+            int? first = null, sameReadiness = null;
+            var nextState = s + 1 < record.Steps.Count ? record.Steps[s + 1].State : record.Final;
+            bool sameTurn = nextState?.Turn == step.Turn && !IsEngineRecord(record);
             for (int i = 0; i < after.Count; i++)
             {
                 if (!IsThePlayed(after[i])) continue;
-                bool same = true;
+                bool same = true, unchanged = true, sameBody = true;
                 for (int j = 0; j < after.Count && same; j++)
                 {
                     if (j == i) continue;
                     int rest = j < i ? j : j - 1;
                     same = Same(after[j], before[rest]);
+                    if (!IsThePlayed(after[j])) continue;
+                    if (after[j].Exhausted != before[rest].Exhausted) unchanged = false;
+                    if (after[j].Attack != before[rest].Attack || after[j].Health != before[rest].Health) sameBody = false;
                 }
-                if (same) return i;
+                if (!same) continue;
+                first ??= i;
+                if (!sameTurn) return i;
+                if (!unchanged) continue;
+                // 两只突袭随从都可出手时，用未变化的攻血识别旧随从，保留其攻击英雄的资格。
+                sameReadiness ??= i;
+                if (sameBody) return i;
             }
+            if (first.HasValue) return sameReadiness ?? first;
+        }
         int extra = after.Count - before.Count - 1;
         for (int i = 0; i <= before.Count; i++)
         {

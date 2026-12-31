@@ -51,7 +51,7 @@ internal sealed class GameWalk
     {
         int step = 0, turnStart = 0, turn = _game.Turn;   // step 记每次被接受的执行（换牌也算，录制器另存 mulligan 不计进记录步）
         int recorded = 0;                                 // 计进记录/结果的动作数（Counted 的）：录制方的 GameResult.Actions 报它
-        string stalled = null, lastAction = null, doing = null;
+        string stalled = null, lastAction = null, lastKey = null, doing = null;
         int attempted = 0;                                // 崩溃消息报的「第几个动作」：选动作前就记下，策略里崩了也不误报上一步
         int repeats = 0;
         var blanks = new SortedSet<string>(StringComparer.Ordinal);
@@ -65,6 +65,8 @@ internal sealed class GameWalk
                 if (_game.Turn != turn) { turn = _game.Turn; turnStart = step; }
                 if (step - turnStart >= Runner.MaxActionsPerTurn) { stalled = $"turn {turn} reached its action limit of {Runner.MaxActionsPerTurn}; the last one was {lastAction ?? "none"}"; break; }
 
+                attempted = step + 1;
+                doing = null;
                 var legal = Runner.Legal(_game);
                 if (legal.Count == 0) { stalled = $"no legal action at step {step}, turn {_game.Turn}"; break; }
                 Controller actor = legal[0].Controller;
@@ -73,7 +75,7 @@ internal sealed class GameWalk
                 // 玩家是几号看 PlayerId：Controller.Id 是实体的号（Game.cs 构造时定成 2 和 3），不是座次号。
                 string done = Runner.Describe(actor.PlayerId, task, _game);     // 做完之后实体的位置就不可靠了，动作要在做之前记
                 doing = done;
-                attempted = step + 1;
+                string key = Runner.Key(task, _game);
 
                 StepOutcome outcome = _execute(_game, task, legal, step, done);
                 if (outcome.Stalled != null) { stalled = outcome.Stalled; break; }
@@ -85,9 +87,10 @@ internal sealed class GameWalk
                 if (blank != null) { blanks.Add(blank); blankPlays++; }
                 // 同一个玩家连着做三十次一模一样的动作就是在空转：不等单回合的上限，现在就报，并说出是哪一个动作
                 // （冒烟局里有整回合卡满上限才报的，还得二分牌表才知道是哪个动作）。空转判定对换牌一样成立。
-                repeats = done == lastAction ? repeats + 1 : 1;
+                repeats = key == lastKey ? repeats + 1 : 1;
+                lastKey = key;
                 lastAction = done;
-                if (repeats >= Runner.MaxRepeats) { stalled = $"turn {_game.Turn}: the same action {repeats} times in a row: {done}" + AttackState(_game, done); }
+                if (_game.State != State.COMPLETE && repeats >= Runner.MaxRepeats) { stalled = $"turn {_game.Turn}: the same action {repeats} times in a row: {done}" + AttackState(_game, done); }
                 if (_check)
                 {
                     var problems = Invariants.Check(_game);

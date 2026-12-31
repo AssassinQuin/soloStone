@@ -538,6 +538,8 @@ namespace SabberStoneCore.Model.Zones
 			for (pos = _count - 1; pos >= 0; --pos)
 				if (ReferenceEquals(entities[pos], entity)) break;
 
+			// 换类型的旧对象可能仍指向这个区。未找到引用时不能先递减计数。
+			if (pos < 0) throw new ZoneException("Cannot remove a stale entity reference.");
 			if (pos < --_count)
 				Array.Copy(entities, pos + 1, entities, pos, _count - pos);
 			// 尾槽压实（删最后一张时 pos == _count，清的就是它；左移后清的是多出来的末尾引用）。

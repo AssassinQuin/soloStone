@@ -96,7 +96,11 @@ internal static class LeagueFactsProof
         // DMF_532、领舞 ETC_328、夜影花茶 VAC_404+t1/t2、迪菲亚炸鱼手 DED_007、吸盘钩手 DED_511、
         // 义肢假手 DEEP_015+它的附魔 DEEP_015e、血帆征兵员 VAC_430、恐惧的逃亡者 VAC_447、袋底藏沙 WW_403、
         // 远古图腾 TTN_710、货物保镖 SW_030、可疑的海盗 REV_006、粉笔美术家 TOY_388，所以是 1008。
-        Proof.Check(LeagueFacts.Cards.Overlay.Cards.Length == 1008, "1008 league cards in the file");
+        // 原来的 1008 行之外，三张随机生成时实际出现的牌必须各有一行。
+        var rows = LeagueFacts.Cards.Overlay.Cards;
+        string[] generated = { "DMF_194", "GDB_470", "BAR_871" };
+        Proof.Check(rows.Length == 1008 + generated.Length && generated.All(id => rows.Count(row => row.CardId == id) == 1),
+            "original league rows plus the three generated cards");
         // 416：牧师第 1 批（batch-09）给真爱永恒（ETC_335）补了它的附魔 ETC_335e（tokens.txt），415 加 1。
         // 413 张联赛新卡，加 6 个衍生牌：CS3_002t、SW_075t 和第 14 批圣骑士的 WW_051t、VAC_916t2、VAC_916t3、WW_337t。
         // 415 是前一批（T2）之后的张数；04 中立（第 1 批）的 15 张衍生（BG31_BOBt..t4、VAC_702t..t4、

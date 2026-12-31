@@ -133,6 +133,23 @@ class TestRenderTemplates(unittest.TestCase):
         self.assertIn("{ PlayReq.REQ_MINION_TARGET, 0 }", text)
         self.assertIn("new DamageTask(5, EntityType.TARGET)", text)
 
+    def test_tag_only_minions_use_base_object_and_real_play(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "facts").mkdir()
+            (root / "facts/violet-hold-2026-09.json").write_text('{"cards":[{"id":"REV_000","dbf":123}]}')
+            self.assertEqual(generate.load_facts(root)["base"]["REV_000"]["dbf"], 123)
+        facts = self.facts_for()
+        text, error = self.render("minion-keywords", "keywords=none", facts)
+        self.assertIsNone(text)
+        self.assertIn("vanilla", error)
+        facts["en"]["REV_000"].pop("text")
+        text, _ = self.render("minion-keywords", "keywords=none", facts)
+        self.assertIn("card.Implemented = true", text)
+        proof = generate.render_proof(spec_row(template="minion-keywords", params="keywords=none"), facts)
+        self.assertIn("MechanicProof.Play(", proof)
+        self.assertNotIn("TODO", proof)
+
     def test_minion_keywords_shape(self):
         text, _ = self.render("minion-keywords", "keywords=taunt,divine_shield")
         self.assertIn("card.Implemented = true;", text)

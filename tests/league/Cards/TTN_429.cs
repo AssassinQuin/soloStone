@@ -37,13 +37,13 @@ internal static class TTN_429Proof
                 && spell.Power.Enchant == null && spell.Power.DeathrattleTask == null,
                 ability + " carries its task and nothing else");
         }
-        // 扫出历史照卡面要两个敌方随从：要目标、要敌方随从，且少于两个敌方随从时不给用。
+        // 扫出历史照卡面要两个敌方随从：要目标、要敌方随从，没有敌方随从时不给用。
         var strike = Cards.FromId("TTN_429t2");
         Check(strike.PlayRequirements.ContainsKey(PlayReq.REQ_TARGET_TO_PLAY)
             && strike.PlayRequirements.ContainsKey(PlayReq.REQ_MINION_TARGET)
             && strike.PlayRequirements.ContainsKey(PlayReq.REQ_ENEMY_TARGET)
             && strike.TargetingAvailabilityPredicate != null,
-            "Strike from History requires an enemy minion target and is offered only with two enemy minions up");
+            "Strike from History requires an enemy minion target and is offered only with an enemy minion up");
 
         // 众神之父的威能（TTN_429e）：上游幕后写生人（TitanographerOsk）的文件里注册的 +2/+2 附魔，
         // 这里不登记第二遍（登记两遍同号会把整张卡表停掉）。

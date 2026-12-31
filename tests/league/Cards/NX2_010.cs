@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -72,6 +73,14 @@ internal static class NX2_010Proof
         Check(attack != null && game.Process(attack), "the Charged Beetle can attack the hero on the entry turn");
         game.DeathProcessingAndAuraUpdate();
         Check(opponent.Hero.Health == healthBefore - 10, $"the attack dealt 10 damage: {opponent.Hero.Health - healthBefore}");
+        var copy = (Minion)Generic.Copy(player, beetle, beetle, Zone.PLAY);
+        game.DeathProcessingAndAuraUpdate();
+        Check(copy.HasCharge && copy.NumAttacksThisTurn == 0 && beetle.NumAttacksThisTurn == 1,
+            "the copy keeps granted Charge but has its own attack count");
+        var second = player.Options().FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.MINION_ATTACK
+            && t.Source == copy && t.Target == opponent.Hero);
+        Check(second != null && game.Process(second) && opponent.Hero.Health == healthBefore - 20,
+            "the copied Beetle can attack the hero on entry");
     }
 
     private static void Smoke()

@@ -814,7 +814,7 @@ def main(argv=None) -> int:
                      help="more sample directories; every game in them takes the same seed rule and mostly trains")
     run.add_argument("--out", required=True, help="path prefix: <out>.pt, <out>.onnx and <out>.json are written")
     run.add_argument("--seats", nargs="*", help="only these seats' decisions (1, 2); default both")
-    run.add_argument("--strict-admission", action="store_true",
+    run.add_argument("--strict-admission", action=argparse.BooleanOptionalAction, default=True,
                      help="exclude games with a crash, no result, an actual blank play, a replay mismatch or unknown quality")
     run.add_argument("--heads", type=heads_arg, default=HEAD_SETS["v2"], help="value (V), v1 (value, policy, keep), v2 (all seven), or head names joined by '+'")
     run.add_argument("--weights", type=weights, default={}, help="head weights, e.g. route=0,belief=0.5; a head with weight 0 is not trained or exported")

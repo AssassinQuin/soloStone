@@ -6,7 +6,7 @@ using LeagueSim;
 using SabberStoneCore.Model;
 
 // 命令行：用一副或两副牌表自动打若干局，打印统计。只是本地工具，不起任何服务。
-//   dotnet run -c Release --project sim/league/LeagueSim.csproj -- [--games N] [--seed S] [--deck ID] [--opponent ID]
+//   dotnet run -c Release --project sim/league/LeagueSim.csproj -- [--games N] [--format standard|wild] [--seed S] [--deck ID] [--opponent ID]
 //       [--policy greedy|random] [--opponent-policy ...] [--check] [--verbose] [--log-dir DIR] [--list] [--describe]
 //       [--record-dir DIR] [--replay FILE ...] [--replay-dir DIR] [--replay-report FILE] [--replay-continue] [--cards FILE]
 //       [--first 1|2] [--matrix ID,ID,... --vs ID --shard I/N --out FILE --trace-dir DIR --trace-games N]
@@ -175,7 +175,7 @@ static GameResult PlayOne(CommandLine options, SeatPolicies seats, string meta, 
         deck2 = DeckList.Resolve(meta, options.Opponent, seed, 2);
     }
     // 先手轮流来，内战才公平。
-    var spec = new GameSpec(deck1, deck2, seed, game % 2 == 1 ? options.First : LeagueInvariants.Other(options.First));
+    var spec = new GameSpec(deck1, deck2, seed, game % 2 == 1 ? options.First : LeagueInvariants.Other(options.First)) { Format = options.Format };
     if (options.RecordDir != null) spec = spec with { Shuffled = false };
     // 对局日志：建策略之前把这一局的日志指给座位（Seat 把每个决定包进去），打完落盘（记录模式的记录就是机器日志，不重复写）。
     GameLog log = options.RecordDir == null && options.LogDir != null
@@ -433,7 +433,7 @@ static int DumpModel(CommandLine options, string meta)
     for (int game = 1; game <= options.Games; game++)
     {
         int seed = options.Seed + game - 1;
-        Runner.Play(new GameSpec(deck1, deck2, seed, game % 2 == 1 ? options.First : LeagueInvariants.Other(options.First)), neural,
+        Runner.Play(new GameSpec(deck1, deck2, seed, game % 2 == 1 ? options.First : LeagueInvariants.Other(options.First)) { Format = options.Format }, neural,
             Policies.Create(options.OpponentPolicy ?? options.Policy, seed * 7919 + 2, options.Settings), check: options.Check);
     }
     File.WriteAllLines(options.DumpModel, lines);
@@ -505,7 +505,7 @@ static int Matrix(CommandLine options, string meta)
             int first = game % 2 == 1 ? 1 : 2;
             // 对局日志（含 mcts 座位的决定块）沿用 trace 的门：每对的前 --trace-games 局和没打完的写文件，
             // 其余的局照打、不落盘。要哪一局的日志，照头里的复跑命令单重打那一局就行。
-            var spec = new GameSpec(a, b, seed, first);
+            var spec = new GameSpec(a, b, seed, first) { Format = options.Format };
             GameLog log = options.TraceDir == null ? null
                 : GameLog.Open(options.TraceDir, $"{a.Key}-{b.Key}-{seed}-{first}.log", spec, seats.Description, options.Check,
                     Rerun(options, a, b, seed, first));
@@ -600,7 +600,7 @@ static string Rerun(CommandLine options, DeckList deck1, DeckList deck2, int see
 {
     bool Mine(DeckList deck) => options.AsDeck != null && (deck.Id == options.AsDeck || deck.Key == options.AsDeck);
     var bits = new List<string> {
-        "--deck " + deck1.Id, "--opponent " + deck2.Id, "--seed " + seed, "--games 1", "--first " + first,
+        (options.Format.HasValue ? "--format " + (options.Format == SabberStoneCore.Enums.FormatType.FT_STANDARD ? "standard " : "wild ") : "") + "--deck " + deck1.Id, "--opponent " + deck2.Id, "--seed " + seed, "--games 1", "--first " + first,
         "--policy " + (Mine(deck1) ? options.AsPolicy : options.Policy),
         "--opponent-policy " + (Mine(deck2) ? options.AsPolicy : options.OpponentPolicy ?? options.Policy),
     };
@@ -727,6 +727,14 @@ static void WriteReplayReport(string path, List<(string File, ReplayReport Repor
         firstMismatchTurn = entry.Report?.FirstMismatchTurn, winnerLine = entry.Report?.WinnerLine,
         details = entry.Report?.Details, notes = entry.Report?.Notes, legalFindings = entry.Report?.LegalFindings,
         retries = entry.Report?.Retries, missingCards = entry.Report?.MissingCards, blankCards = entry.Report?.BlankCards,
+        recordedSteps = entry.Report?.RecordedSteps, firstPassActions = entry.Report?.FirstPassActions,
+        retriedSteps = entry.Report?.RetriedSteps, resyncedSteps = entry.Report?.ResyncedSteps,
+        inferredSideboards = entry.Report?.InferredSideboards,
+        inferredRewindSteps = entry.Report?.InferredRewindSteps,
+        inferredMagneticSteps = entry.Report?.InferredMagneticSteps,
+        inferredPotionSteps = entry.Report?.InferredPotionSteps,
+        skippedSteps = entry.Report?.SkippedSteps, deferredSteps = entry.Report?.DeferredSteps, boundTargetSteps = entry.Report?.BoundTargetSteps,
+        openingFailure = entry.Report?.OpeningFailure,
         mismatches = entry.Report?.Mismatches, stepsClean = entry.Report?.StepsClean, continued = entry.Report?.Continued,
     });
     Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);

@@ -17,8 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     ///「Increment health, Spend Corpses」）：
     /// <list type="bullet">
     /// <item>「残骸」= Corpses（死亡骑士的尸体货币）：引擎现成（Actions/CorpseRules——牌手身上的
-    /// CORPSES 计数，随从死亡记账，TrySpend 消耗）。残骸没开（Game.EnableCorpses=false）时花不掉，
-    /// 斧头不加耐久（冒烟局走这条路径，和 LeagueDeathknightProof 的口径一样）。</item>
+    /// CORPSES 计数，随从死亡记账，TrySpend 消耗）。玩家无残骸权限或余额不足时不加耐久。</item>
     /// <item>「每当你的英雄攻击时」：武器身上的 ATTACK 触发、来源限定英雄（TriggerSource.HERO，
     /// 邪弦琴 ETC_084 的挂法），攻击提交时结算——在攻击结算消耗耐久之前：1 点耐久、恰好 3 份残骸时，
     /// 先加耐久再扣攻击的那一次，斧头不碎。</item>

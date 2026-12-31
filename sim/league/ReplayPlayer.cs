@@ -20,6 +20,7 @@ namespace LeagueSim;
 /// <summary>一局记录的回放结果：比了哪些步、第一处对不上的地方（含全部差异）、合法动作清单的出入、重放时的发现。</summary>
 public sealed class ReplayReport
 {
+    public string OpeningFailure { get; internal set; }
     public string Stage { get; internal set; } = "step";        // setup / mulligan / step / final
     public int StepsCompared { get; internal set; }
     public int StepsMatched { get; internal set; }
@@ -30,12 +31,34 @@ public sealed class ReplayReport
     public List<string> Notes { get; } = new();                 // 重放时照记录补的东西（隐藏信息、随机结果）：是发现，不算对不上
     public List<string> Retries { get; } = new();               // 每次重试成功的行
     // 记录点名的卡里引擎没有的（MissingCards）、有卡没有行为的（BlankCards）：这一局里碰见过的都记上，按卡牌 ID 排好。
+    /// <summary>按匿名记录和占位成员补全的备牌来源。</summary>
+    public SortedSet<string> InferredSideboards { get; } = new(StringComparer.Ordinal);
     public SortedSet<string> MissingCards { get; } = new(StringComparer.Ordinal);
     public SortedSet<string> BlankCards { get; } = new(StringComparer.Ordinal);
     // 接着比（--replay-continue）：对不上不停，一处记一行，之后照记录把引擎的可见状态校正过来，后面的每一步都从
     // 记录里的状态出发（之后还对不上就是那一步自己的事）。Mismatches 是每一处（第几步、之前那一步做的什么、差在哪），
     // StepsClean 是之前的状态对上、这一步也做了的步数，Continued 是记录的步骤走完了。
     public List<string> Mismatches { get; } = new();
+    /// <summary>原记录的步数，开局失败时也保留。</summary>
+    public int RecordedSteps { get; internal set; }
+    /// <summary>发生状态校正的记录步号，从 1 开始，同一步只列一次。</summary>
+    public SortedSet<int> ResyncedSteps { get; } = new();
+    /// <summary>首次执行失败后通过重试的步号，不含换牌。</summary>
+    public SortedSet<int> RetriedSteps { get; } = new();
+    /// <summary>未完成动作的步号，含回合追不上和缺失结算块。</summary>
+    public SortedSet<int> SkippedSteps { get; } = new();
+    /// <summary>已随前一步技能提交并通过合法目标校验的记录目标步骤。</summary>
+    public SortedSet<int> BoundTargetSteps { get; } = new();
+    /// <summary>依赖相邻手牌快照确认的回溯动作，不可用作训练答案。</summary>
+    public SortedSet<int> InferredRewindSteps { get; } = new();
+    /// <summary>由战场变化推断的磁力落位，不用作严格训练答案。</summary>
+    public SortedSet<int> InferredMagneticSteps { get; } = new();
+    /// <summary>由匿名记录后续状态验证的兼容药水配方，不代表原始成分已知。</summary>
+    public SortedSet<int> InferredPotionSteps { get; } = new();
+    /// <summary>因选择尚在结算或目标已合并而未独立比较状态的步号。</summary>
+    public SortedSet<int> DeferredSteps { get; } = new();
+    /// <summary>正常执行且没有重试或校正的动作数，仍可能使用隐藏区的记录信息。</summary>
+    public int FirstPassActions { get; internal set; }
     public int StepsClean { get; internal set; }
     // RedoneSteps 是「这一步之前的状态对不上、回到上一步之前换一条随机数流重做才对上」的步数：这些步不算干净
     // （TryRetry）。账是：走过的每一步要么干净、要么在 Mismatches 里有一行、要么重做过。
@@ -43,7 +66,7 @@ public sealed class ReplayReport
     public bool Continued { get; internal set; }
     internal readonly HashSet<string> Noted = new();            // 记过一次的发现（同一条每一步都会再碰见）
     internal readonly HashSet<string> Ignored = new();          // 接着比时照记录补不上的那一项（如奥秘张数）：记过一处之后不再比
-    public bool FullyMatched => FirstMismatchStep < 0;
+    public bool FullyMatched => FirstMismatchStep < 0 && OpeningFailure == null;
     public string WinnerLine { get; internal set; }
 
     public override string ToString() => FullyMatched
@@ -78,20 +101,22 @@ public static class ReplayPlayer
         // 装载边界的一次性翻译：画/装饰变体 ID 折回引擎的权威 ID（ReplayCapture.Cosmetic），之后牌表、手牌、
         // 打出、状态的比较全部只见权威 ID，下游不再各自折。
         TranslateCosmetics(record);
-        var report = new ReplayReport();
+        var report = new ReplayReport { RecordedSteps = record.Steps?.Count ?? 0 };
         string setupError = Setup(record, report, out Game game);
         if (setupError != null)
         {
             report.Stage = "setup";
             report.FirstMismatchStep = 0;
+            report.OpeningFailure = setupError;
             report.Details.Add(setupError);
             return report;
         }
-        string mulliganError = ReplayMulligan(game, record, report, out game, onDecision);
+        string mulliganError = ReplayMulligan(game, record, report, out game, onDecision, continueOnMismatch);
         if (mulliganError != null)
         {
             report.Stage = "mulligan";
             report.FirstMismatchStep = 0;
+            report.OpeningFailure = mulliganError;
             report.Details.Add(mulliganError);
             return report;
         }
