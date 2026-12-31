@@ -13,7 +13,7 @@ staging) ever sees it:
 
 | File | Holds | Read by |
 |---|---|---|
-| `wild.json` | 938 cards the shipped file does not have | `engine/SabberStoneCore/src/Loader/LeagueFacts.cs` |
+| `wild.json` | 1,011 cards the shipped file does not have | `engine/SabberStoneCore/src/Loader/LeagueFacts.cs` |
 | `source/cards.zh.json`, `source/cards.en.json` | the slimmed card tables both files were generated from (Chinese: values; English: names and text) | the Python tools only |
 
 Schema version 1, the row format of the shipped file's overlay rows, `meta` = `league-wild`. `overlay.sourceBuild`
