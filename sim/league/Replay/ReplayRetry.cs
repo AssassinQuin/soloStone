@@ -75,7 +75,7 @@ internal static class ReplayRetry
             {
                 taken.Add(new Snapshot { StepIndex = i, Game = clone.CloneExact() });
                 ok = ReplayOneOnClone(ref clone, record, i, walked, acceptedTargets: i == failedStep ? report.BoundTargetSteps : null,
-                    residual: i == baseStep ? residual : null, unchanged: unchanged);
+                    residual: i == baseStep ? residual : null, unchanged: unchanged, branchReport: i == failedStep ? report : null);
             }
             if (!ok) continue;
             snapshots.RemoveAll(snap => snap.StepIndex >= baseStep);   // 换了流，后面的快照都是旧局的了
@@ -134,7 +134,8 @@ internal static class ReplayRetry
             taken.Add(new Snapshot { StepIndex = failedStep, Game = clone.CloneExact() });
             // 后继若也是独立选择，先照它自己的默认答案走，不连带改答。
             int nextAnswer = record.Steps[failedStep].Kind == "choice" ? 0 : alt;
-            if (!ReplayOneOnClone(ref clone, record, failedStep, walked, nextAnswer, report.BoundTargetSteps)) continue;
+            if (!ReplayOneOnClone(ref clone, record, failedStep, walked, nextAnswer, report.BoundTargetSteps,
+                finalReport: report, branchReport: report)) continue;
             snapshots.RemoveAll(snap => snap.StepIndex >= failedStep - 1);
             snapshots.AddRange(taken);
             report.StepsCompared = report.StepsMatched = failedStep + 1;
@@ -460,6 +461,38 @@ internal static class ReplayRetry
         return null;
     }
 
+    /// <summary>末步没有后继比较点，匿名局只重试随机流，完整终态与胜者都吻合才采纳。</summary>
+    internal static Game RetryFinal(ReplayRecord record, ReplayReport report, List<Snapshot> snapshots, int winner)
+    {
+        int n = record.Steps.Count;
+        if (n == 0 || record.Final == null || IsEngineRecord(record) || record.Decks != null
+            || report.SkippedSteps.Contains(n) || report.ResyncedSteps.Contains(n)
+            || report.RetriedSteps.Contains(n) || report.DeferredSteps.Contains(n)
+            || report.BoundTargetSteps.Contains(n) || record.Steps[^1].State == null) return null;
+        var snapshot = snapshots.LastOrDefault(t => t.StepIndex == n - 1);
+        if (snapshot == null || CompareState(snapshot.Game, record.Steps[^1].State,
+            record.LocalPlayer, null, true).Count != 0) return null;
+
+        // 从动作前快照重算，不再提交已经记录过的决定。不补牌、不改目标、不校正终局字段。
+        for (int burn = 1; burn <= 64; burn++)
+        {
+            var trial = snapshot.Game.CloneExact();
+            BurnRandom(trial, burn);
+            if (ExecuteStep(trial, record, n - 1, null, null) != null || HasPendingChoice(trial)) continue;
+            int result = trial.Player1.PlayState == PlayState.WON ? 1 : trial.Player2.PlayState == PlayState.WON ? 2 : 0;
+            if (result != winner || result != 0 && result != record.Result?.Winner
+                || CompareState(trial, record.Final, record.LocalPlayer, null, true).Count != 0) continue;
+            report.RetriedSteps.Add(n);
+            report.Retries.Add($"step {n}: verified final state after burning {burn} random draws");
+            report.RedoneSteps++;
+            report.StepsClean--;
+            if (!report.InferredRewindSteps.Contains(n) && !report.InferredMagneticSteps.Contains(n)
+                && !report.InferredPotionSteps.Contains(n)) report.FirstPassActions--;
+            return trial;
+        }
+        return null;
+    }
+
     // 取走 k 个随机数。Game.Random 是引擎内部属性，这里用一处受控的反射拿到；引擎更新时这里会显式抛错，不会悄悄算错。
     internal static void BurnRandom(Game game, int draws)
     {
@@ -500,7 +533,8 @@ internal static class ReplayRetry
     // 在克隆上把一步完整走一遍（比状态、摆牌库、执行）。克隆上不写报告，行不行只看结果。
     // sample 非空时这一步的决定收进它（TryRetry 的试走：采纳与否定了才知道，先收后发）。
     private static bool ReplayOneOnClone(ref Game clone, ReplayRecord record, int s, List<ReplayDecision> sample = null, int altAnswer = 0,
-        SortedSet<int> acceptedTargets = null, List<string> residual = null, HashSet<string> unchanged = null)
+        SortedSet<int> acceptedTargets = null, List<string> residual = null, HashSet<string> unchanged = null,
+        ReplayReport finalReport = null, ReplayReport branchReport = null)
     {
         // 正常执行延后比较挂起的选择，重试也必须使用相同的快照边界。
         var diffs = new List<string>();
@@ -509,8 +543,23 @@ internal static class ReplayRetry
         if (unchanged != null) diffs.RemoveAll(unchanged.Contains);
         // 决定自带动作前快照，后续试走会继续修改当前局面。
         Action<ReplayDecision> collect = sample == null ? null : sample.Add;
-        return (diffs.Count == 0 || residual != null && diffs.SequenceEqual(residual))
-            && ExecuteStep(clone, record, s, null, collect, altAnswer, acceptedTargets) == null;
+        if (diffs.Count != 0 && (residual == null || !diffs.SequenceEqual(residual))) return false;
+        // 换答成功时已经执行了下一步，主循环不会再进该步。只在最后一段核对成功后登记回复。
+        if (finalReport != null && ReplayHealing.TrySingletonHeal(clone, record, s, finalReport, collect) is { } healed)
+        {
+            clone = healed;
+            return true;
+        }
+        // 失败的随机流不写报告。最后一步成功后调用方直接接收克隆，补记这一步反推的技能。
+        string branch = null;
+        if (ExecuteStep(clone, record, s, null, collect, altAnswer, acceptedTargets,
+            inferredBranch: branchReport == null ? null : id => branch = id) != null) return false;
+        if (branch != null)
+        {
+            branchReport.RetriedSteps.Add(s + 1);
+            branchReport.Retries.Add($"step {s + 1}: inferred {branch} from the activation target and board transition");
+        }
+        return true;
     }
 
     // 同上，但状态差允许法力行留下（收进 mana）：强制召唤之后对手的付价对不上时，召唤格的采纳照样生效

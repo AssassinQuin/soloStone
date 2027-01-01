@@ -192,11 +192,11 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				case SummonSide.SPELL:
 					return -1;
 				case SummonSide.DEFAULT:
-					// A deathrattle summon without an explicit side takes the dying minion's old slot (retail:
-					// 2026-12-20 replay 14_22_03_28-02 / 16_19_43_12-26 / 18_20_40_04-04: UNG_830's deathrattle
-					// summoned BE_017 where UNG_830 died, not at the right end). A living source still summons at
-					// the right end; a dead source without a recorded slot keeps -1.
-					if (source is Minion dead && dead.Zone != dead.Controller.BoardZone && dead.LastBoardPosition >= 0)
+					// 离开牌库也会暂时没有区域。没有死亡位置标签时 LastBoardPosition 读作 0，
+					// 不能把它当成死在最左格。只有记录过位置的离场随从才能复用原格。
+					if (source is Minion dead && dead.Zone != dead.Controller.BoardZone
+						&& dead.NativeTags.ContainsKey(GameTag.TAG_LAST_KNOWN_POSITION_ON_BOARD)
+						&& dead.LastBoardPosition >= 0)
 						return Math.Min(dead.LastBoardPosition, dead.Controller.BoardZone.SlotCount);
 					return -1;
 				case SummonSide.LEFT:

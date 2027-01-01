@@ -51,7 +51,7 @@ namespace SabberStoneCore.Model
                 // 高级规则书 § Where do Minions summoned by Deathrattles spawn? 第 2 条）；这里地标先离场也要重排随从的格子。
                 minion.LastBoardPosition = minion.ZonePosition;
                 minion.Zone.Remove(minion);
-                if (minion.HasDeathrattle) minion.ActivateTask(PowerActivation.DEATHRATTLE);
+                QueuePrintedDeathrattle(minion);
                 minion.Controller.GraveyardZone.Add(minion);
                 minion.Controller.NumFriendlyMinionsThatDiedThisTurn++;
                 CurrentPlayer.NumMinionsPlayerKilledThisTurn++;

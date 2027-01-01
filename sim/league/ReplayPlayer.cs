@@ -69,6 +69,27 @@ public sealed class ReplayReport
     internal readonly HashSet<string> Noted = new();            // 记过一次的发现（同一条每一步都会再碰见）
     internal readonly HashSet<string> Ignored = new();          // 接着比时照记录补不上的那一项（如奥秘张数）：记过一处之后不再比
     public bool FullyMatched => FirstMismatchStep < 0 && OpeningFailure == null;
+    internal bool HasRecordedDecks { get; init; }
+    internal bool UsedRetry => Retries.Count > 0 || RetriedSteps.Count > 0 || RedoneSteps > 0;
+
+    /// <summary>按最强干预区分匹配结果，匿名局即使首遍通过也依赖隐藏区补全。</summary>
+    public string MatchKind
+    {
+        get
+        {
+            if (OpeningFailure != null) return "opening-failure";
+            if (!FullyMatched) return "mismatch";
+            if (RecordedSteps == 0) return "empty";
+            if (SkippedSteps.Count > 0) return "skipped";
+            if (Exempted.Count > 0) return "exempted";
+            if (ResyncedSteps.Count > 0) return "resynced";
+            if (UsedRetry) return "retried";
+            if (!HasRecordedDecks || StepsCompared != RecordedSteps || FirstPassActions != RecordedSteps
+                || DeferredSteps.Count > 0 || Notes.Count > 0 || InferredSideboards.Count > 0
+                || LegalFindings.Count > 0 || MissingCards.Count > 0 || BlankCards.Count > 0) return "assisted";
+            return "native";
+        }
+    }
     public string WinnerLine { get; internal set; }
 
     public override string ToString() => FullyMatched
@@ -103,7 +124,12 @@ public static class ReplayPlayer
         // 装载边界的一次性翻译：画/装饰变体 ID 折回引擎的权威 ID（ReplayCapture.Cosmetic），之后牌表、手牌、
         // 打出、状态的比较全部只见权威 ID，下游不再各自折。
         TranslateCosmetics(record);
-        var report = new ReplayReport { RecordedSteps = record.Steps?.Count ?? 0 };
+        var report = new ReplayReport
+        {
+            RecordedSteps = record.Steps?.Count ?? 0,
+            HasRecordedDecks = ReplayCommon.IsEngineRecord(record)
+                && record.DeckOf(1)?.Cards is { Count: > 0 } && record.DeckOf(2)?.Cards is { Count: > 0 },
+        };
         string setupError = Setup(record, report, out Game game);
         if (setupError != null)
         {

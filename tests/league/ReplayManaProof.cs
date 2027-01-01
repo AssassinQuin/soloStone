@@ -1,5 +1,6 @@
-// 校正法力上限须保留首个差异，且不得由单方跳费或未知抽牌推断。
+// 仅有单方跳费或未知抽牌时保留法力差异，开局补全须有双方自然增长证据。
 using LeagueSim;
+using SabberStoneCore.Enums;
 using System.Linq;
 using SabberStoneCore.Tasks.PlayerTasks;
 using static MechanicProof;
@@ -24,6 +25,23 @@ internal static class ReplayManaProof
         step.Draws[0] = new DrawEntry(2, "EDR_000");
         record.Source = new SourceInfo { Session = "solostone" };
         Check(Cap() == 11, "engine records never borrow a cap from the log");
+        var game = LeagueCardsProof.NewGame(true, "SW_075");
+        int initial = game.Player1.RemainingMana;
+        step.Kind = "end_turn";
+        step.Turn = 21;
+        step.Actor = 2;
+        step.State = new() { P1 = new() { Mana = 10 }, P2 = new() { Mana = 11 } };
+        record.Steps.Add(new() { Actor = 1, Turn = 22, State = state });
+        ReplayMana.RestoreOpening(game, record, report);
+        Check(game.Player1[GameTag.MAXRESOURCES] == 10, "self-recorded games retain the engine cap");
+        record.Source = null;
+        step.Kind = "block";
+        ReplayMana.RestoreOpening(game, record, report);
+        Check(game.Player1[GameTag.MAXRESOURCES] == 10, "mid-turn ramp does not identify natural growth");
+        step.Kind = "end_turn";
+        ReplayMana.RestoreOpening(game, record, report);
+        Check(game.Player1[GameTag.MAXRESOURCES] == 15 && game.Player2[GameTag.MAXRESOURCES] == 15
+            && game.Player1.RemainingMana == initial, "a verified opening changes only the shared cap");
         RestoredSword();
     }
 

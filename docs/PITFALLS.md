@@ -1927,6 +1927,12 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
 
 ## Replay records and the store
 
+- 同一批从牌库出现两张同名牌时，每个槽位要预留不同实体。海盗帕奇斯离开牌库时没有死亡位置标签，默认值 0 不能当成最左格。落位错误会导致整次随机试算被拒，船载火炮击杀的艾尔文野猪也会从死亡历史中消失。见 `audit-retry`、`replay-combo`。
+
+- 战场暂时没变，可能是随从刚获得亡语。假面狂欢者被授予亡语后攻击下水道小鬼，战斗和亡语合起来才够击杀。少算这次死亡，后面恩佐斯的大军也少一个复活候选。匿名记录缺分支时，在克隆上连算授予、攻击和死亡，核对两次完整状态。见 `replay-combo`。
+- 手牌替身原位换牌会保留绝对攻血。娃娃机给 6/7 替身加到 9/10 后，揭晓成 5/7 随从应为 8/10。须核对抽牌、加成来源和光环，不能从下一次打出时的身材反填。换定义前仅读取攻血要用 `PeekStats`，普通 getter 会缓存旧卡面，即便最后没有应用修正也会污染换牌。见 `replay-body`。
+- 沉默后再授予亡语会重新置位 HasDeathrattle。主动触发、普通死亡及含地标的死亡队列都要分开判断卡面与附魔亡语。附魔以宿主随从为来源，翻倍逻辑见 `death-granted`。
+
 - **Byte-compare committed data on Windows through git, not the working tree (2027-01-01).** With `core.autocrlf` the checked-out
   copy of `data/replay-records/` reads CRLF while the committed blobs (and the local replay store) are LF — a raw file hash said
   63 of 87 records differed, `git add` showed zero staged diff, and the truth is the repo was always clean. Compare against

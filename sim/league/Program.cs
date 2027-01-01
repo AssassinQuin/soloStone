@@ -650,7 +650,7 @@ static int Replay(CommandLine options)
         try
         {
             report = ReplayPlayer.Replay(record, options.Verbose, options.ReplayContinue);
-            ReplayExemptions.Apply(report, Path.GetFileName(file));
+            ReplayExemptions.Apply(report, Path.GetFileName(file), record);
         }
         catch (Exception error)
         {
@@ -688,11 +688,24 @@ static int Replay(CommandLine options)
 // 重演的结果写成 JSON：一局一条，读不了的、重演时抛了的也各有一条（error 一栏）。步数从 0 数（-1 是没有对不上的）。
 static void WriteReplayReport(string path, List<(string File, ReplayReport Report, string Error)> results)
 {
+    // byKind 每局只计一次。重试、校正、跳步与豁免可以同时发生，另列涉及局数。
+    var reports = results.Select(entry => entry.Report).OfType<ReplayReport>().ToArray();
+    var summary = new
+    {
+        games = results.Count, fullyMatched = reports.Count(r => r.FullyMatched),
+        byKind = results.GroupBy(entry => entry.Report?.MatchKind ?? "error").ToDictionary(g => g.Key, g => g.Count()),
+        withRetries = reports.Count(r => r.UsedRetry),
+        withResyncs = reports.Count(r => r.ResyncedSteps.Count > 0),
+        withSkips = reports.Count(r => r.SkippedSteps.Count > 0),
+        withExemptions = reports.Count(r => r.Exempted.Count > 0),
+        zeroSteps = reports.Count(r => r.RecordedSteps == 0),
+    };
     var records = results.Select(entry => new
     {
         file = entry.File, error = entry.Error,
         stage = entry.Report?.Stage, stepsCompared = entry.Report?.StepsCompared, stepsMatched = entry.Report?.StepsMatched,
-        fullyMatched = entry.Report?.FullyMatched, firstMismatchStep = entry.Report?.FirstMismatchStep,
+        fullyMatched = entry.Report?.FullyMatched, matchKind = entry.Report?.MatchKind ?? "error",
+        firstMismatchStep = entry.Report?.FirstMismatchStep,
         firstMismatchTurn = entry.Report?.FirstMismatchTurn, winnerLine = entry.Report?.WinnerLine,
         details = entry.Report?.Details, notes = entry.Report?.Notes, legalFindings = entry.Report?.LegalFindings,
         retries = entry.Report?.Retries, missingCards = entry.Report?.MissingCards, blankCards = entry.Report?.BlankCards,
@@ -710,7 +723,7 @@ static void WriteReplayReport(string path, List<(string File, ReplayReport Repor
     Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
     File.WriteAllText(path, JsonSerializer.Serialize(new
     {
-        format = "solostone-replay-report/1", generated = DateTime.Now.ToString("s"), records,
+        format = "solostone-replay-report/1", generated = DateTime.Now.ToString("s"), summary, records,
     }));
 }
 

@@ -123,7 +123,9 @@ internal static class ReplayDriver
             string error;
             try
             {
-                var recovered = ReplayHealing.TrySingletonHeal(game, record, s, report);
+                var recovered = ReplayHealing.TryEmptyPendant(game, record, s, report, onDecision)
+                    ?? ReplayHealing.TryDoubleDredge(game, record, s, report, onDecision)
+                    ?? ReplayHealing.TrySingletonHeal(game, record, s, report, onDecision);
                 if (recovered != null)
                 {
                     game = recovered;
@@ -204,6 +206,9 @@ internal static class ReplayDriver
         foreach (int player in new[] { 1, 2 })
             AlignHandCosts(game, player, record.Final?.Player(player)?.Costs, report);
         var finalDiffs = CompareState(game, record.Final, local, report, !IsEngineRecord(record));
+        int engineWinner = game.Player1.PlayState == PlayState.WON ? 1 : game.Player2.PlayState == PlayState.WON ? 2 : 0;
+        if (finalDiffs.Count != 0 && RetryFinal(record, report, snapshots, engineWinner) is { } retried)
+            finalDiffs = CompareState(retried, record.Final, local, null, true);
         if (finalDiffs.Count != 0 && !continueOnMismatch)
         {
             report.Stage = "final";
@@ -213,7 +218,6 @@ internal static class ReplayDriver
             return;
         }
         int recordWinner = record.Result?.Winner ?? 0;
-        int engineWinner = game.Player1.PlayState == PlayState.WON ? 1 : game.Player2.PlayState == PlayState.WON ? 2 : 0;
         report.WinnerLine = $", winner {engineWinner} = record {recordWinner}";
         if (continueOnMismatch)
         {

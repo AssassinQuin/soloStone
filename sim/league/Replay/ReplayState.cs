@@ -445,7 +445,7 @@ internal static class ReplayState
         if (step.Kind == "choice" || game.Resolution.HasSuspendedEffect
             || game.CurrentPlayer.Choice != null || game.CurrentOpponent.Choice != null) return;
         AlignHandNames(game, record.LocalPlayer, step.State?.Player(record.LocalPlayer)?.Hand, report,
-            $"step {s + 1}");
+            $"step {s + 1}", s > 0 && !IsEngineRecord(record) && record.Decks == null ? record.Steps[s - 1] : null);
         AlignHandCosts(game, record.LocalPlayer, step.State?.Player(record.LocalPlayer)?.Costs, report);
     }
 
@@ -459,7 +459,33 @@ internal static class ReplayState
         AlignHandNames(game, record.LocalPlayer, record.Final?.Player(record.LocalPlayer)?.Hand, report, "final");
     }
 
-    private static void AlignHandNames(Game game, int player, List<string> expected, ReplayReport report, string origin)
+    // 只搬运能由附魔定义单独解释的加法。固定身材、多个叠加来源和外部光环不能按同一增量重放。
+    private static (int Attack, int Health)? DrawBonus(Minion held, StepInfo previous, int player, string id)
+    {
+        // 常规属性 getter 会把旧卡面写入缓存，连被拒绝的试探也会影响后续换牌。
+        held.PeekStats(out int currentAttack, out int currentHealth, out _);
+        // 之前的合法动作查询也可能已缓存替身卡面。无增减益时按新定义取值。
+        if (currentAttack - (held.AuraEffects?.ATK ?? 0) == held.Card.ATK
+            && currentHealth - (held.AuraEffects?.Health ?? 0) == held.Card.Health
+            && held.AppliedEnchantments?.Count is null or 0) return (0, 0);
+        var grant = held.AppliedEnchantments?.FirstOrDefault(e => e.Card.Id == "DMF_069e")?.Card;
+        if (grant == null)
+        {
+            if (previous?.DrawsOf(player).Where(d => d.Tag == null).Select(d => d.Card).SequenceEqual(new[] { id }) != true
+                || previous.State?.Player(player)?.Board?.Any(m => m.Card == "DMF_069" && !m.Silenced) != true) return null;
+            grant = Cards.FromId("DMF_069e");
+        }
+        var effects = grant.Power?.Enchant?.Effects;
+        if (effects == null || effects.Any(e => e.Operator != EffectOperator.ADD
+            || e.Tag is not (GameTag.ATK or GameTag.HEALTH))) return null;
+        int attack = effects.Where(e => e.Tag == GameTag.ATK).Sum(e => e.Value);
+        int health = effects.Where(e => e.Tag == GameTag.HEALTH).Sum(e => e.Value);
+        return currentAttack - (held.AuraEffects?.ATK ?? 0) == held.Card.ATK + attack
+            && currentHealth - (held.AuraEffects?.Health ?? 0) == held.Card.Health + health
+            ? (attack, health) : null;
+    }
+
+    private static void AlignHandNames(Game game, int player, List<string> expected, ReplayReport report, string origin, StepInfo previous = null)
     {
         if (expected == null) return;
         var owner = Player(game, player);
@@ -474,7 +500,21 @@ internal static class ReplayState
             // 原位换定义（ChangeEntityBlock，不动实体号）：实体号不变，它进手之后的居住史、身上的附魔和费用
             // 修正都跟着过去——黑暗执事 BE_012 的就绪门槛（在手时施放过暗影法术）读的就是实体号在手里的
             // 居住窗口，另起一张的话窗口是空的、门槛恒 0（game-2026_12_11_22_11_40-02 第 37-38 步那一族）。
-            Generic.ChangeEntityBlock(owner, victim, card, false);
+            // 娃娃机在抽牌时已把 +3/+3 写进替身。原位换定义保留的是绝对值，需以真牌重算。
+            // 快照可能只保留数值，须有上一步的单次抽牌和亡语来源作证，不能拿下次出牌的身材倒填。
+            var bonus = victim is Minion held && card.Type == CardType.MINION && DeckScripting.IsFillerId(hadId)
+                ? DrawBonus(held, previous, player, id) : null;
+            var changed = Generic.ChangeEntityBlock(owner, victim, card, false);
+            if (bonus is { } gain && changed is Minion actual && actual.Card.Id == card.Id)
+            {
+                actual.PeekStats(out int attack, out int health, out _);
+                if (attack - (actual.AuraEffects?.ATK ?? 0) != card.ATK + gain.Attack)
+                    actual.AttackDamage = card.ATK + gain.Attack;
+                if (health - (actual.AuraEffects?.Health ?? 0) != card.Health + gain.Health)
+                    actual.BaseHealth = card.Health + gain.Health;
+                if (gain != (0, 0))
+                    report?.Notes.Add($"{origin}: p{player} retained the +{gain.Attack}/+{gain.Health} draw bonus on {id}");
+            }
             report?.Notes.Add($"{origin}: p{player}'s hand aligned to the record at position {i + 1}:"
                 + $" the engine held {hadId}, the record knows {id}");
         }

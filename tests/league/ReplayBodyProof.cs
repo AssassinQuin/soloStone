@@ -33,6 +33,28 @@ internal static class ReplayBodyProof
             }
         }
 
+        var handGame = NewGame();
+        var holder = handGame.Player1;
+        SetHand(holder, DeckScripting.FillerCard().Id);
+        var held = holder.HandZone[0];
+        Generic.AddEnchantmentBlock(handGame, Cards.FromId("DMF_069e"), holder.Hero, held);
+        var final = ReplayCapture.CaptureState(handGame);
+        final.P1.Hand[0] = "BE_017";
+        ReplayState.AlignFinalHand(handGame, new ReplayRecord { LocalPlayer = 1, Final = final }, new ReplayReport());
+        Check(holder.HandZone[0].Id == held.Id && holder.HandZone[0] is SabberStoneCore.Model.Entities.Minion revealed
+            && revealed.Card.Id == "BE_017" && revealed.AttackDamage == 8 && revealed.BaseHealth == 10,
+            "a revealed hand minion retains the +3/+3 grant relative to its own printed stats");
+
+        SetHand(holder, DeckScripting.FillerCard().Id);
+        var beforeReveal = ReplayCapture.CaptureState(handGame);
+        var reveal = ReplayCapture.CaptureState(handGame);
+        reveal.P1.Hand[0] = "BE_017";
+        ReplayState.AlignLocalHand(handGame, new ReplayRecord { LocalPlayer = 1,
+            Steps = new() { new() { State = beforeReveal }, new() { State = reveal } } }, 1, new ReplayReport());
+        Check(holder.HandZone[0] is SabberStoneCore.Model.Entities.Minion plain
+            && plain.AttackDamage == 5 && plain.BaseHealth == 7,
+            "checking for a buff does not cache the old filler stats on an ordinary reveal");
+
         var pair = NewGame();
         var left = LeagueCardsProof.Summon(pair.Player2, "BE_017");
         var right = LeagueCardsProof.Summon(pair.Player2, "BE_017");

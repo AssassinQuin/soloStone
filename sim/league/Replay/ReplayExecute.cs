@@ -22,6 +22,68 @@ namespace LeagueSim;
 
 internal static class ReplayExecute
 {
+    /// <summary>只有能从发现后的手牌末格连续追踪到打出，且新随从的圣盾和风怒唯一标识赠礼时才恢复。</summary>
+    internal static bool HasShieldGiftEvidence(ReplayRecord record, int s)
+    {
+        var start = record.Steps[s];
+        int actor = start.Actor;
+        if (start.Source is not { Zone: "HAND", Card: "EDR_856" } || IsEngineRecord(record)
+            || record.Decks != null || actor == record.LocalPlayer || start.Block != "PLAY"
+            || start.PickedCard != "TID_714" || s + 1 >= record.Steps.Count
+            || !start.DrawsOf(actor).Select(d => d.Card).SequenceEqual(new[] { start.PickedCard })) return false;
+        var held = record.Steps[s + 1].State?.Player(actor);
+        if (held?.Hand == null || held.Hand.Count == 0 || start.State?.Player(actor)?.Deck != held.Deck + 1) return false;
+        int pos = held.Hand.Count;
+        for (int i = s + 1; i + 1 < record.Steps.Count; i++)
+        {
+            var step = record.Steps[i];
+            var before = step.State?.Player(actor);
+            var after = record.Steps[i + 1].State?.Player(actor);
+            if (before?.Hand == null || after?.Hand == null || before.Hand.Count < pos
+                || before.Hand[pos - 1] is { } named && named != start.PickedCard) return false;
+            int played = 0;
+            if (step.Actor == actor && step.Source?.Zone == "HAND")
+            {
+                if (step.Block != "PLAY" || step.Source.Pos <= 0) return false;
+                if (step.Source.Pos == pos)
+                    return step.Source.Card == start.PickedCard && step.Source.Kind == "MINION"
+                        && before.Board != null && after.Board?.Count == before.Board.Count + 1
+                        && before.Board.All(m => m.Card != start.PickedCard)
+                        && after.Board.Count(m => m.Card == start.PickedCard) == 1
+                        && after.Board.Any(m => m.Card == start.PickedCard && m.Attack == 3 && m.Health == 5
+                            && m.Shield && m.Windfury);
+                if (step.Source.Pos < pos) pos--;
+                played = 1;
+            }
+            int drawn = step.DrawsOf(actor).Count();
+            if (after.Hand.Count != before.Hand.Count - played + drawn || after.Deck != before.Deck - drawn) return false;
+        }
+        return false;
+    }
+
+    private static void RetryShieldGift(Game game, ReplayRecord record, int s, ReplayReport report)
+    {
+        var step = record.Steps[s];
+        var next = record.Steps[s + 1].State;
+        for (int burn = 0; burn < 64; burn++)
+        {
+            var trial = game.CloneExact();
+            BurnRandom(trial, burn);
+            if (ExecuteStep(trial, record, s, null, null) != null || HasPendingChoice(trial)) continue;
+            var picked = Player(trial, step.Actor).HandZone.LastOrDefault();
+            if (picked?.Card.Id != step.PickedCard || !DarkGifts.GiftsOf(picked).Any(e =>
+                    e.Card.Id == "EDR_100t13e" && e.Creator?.Card.Id == "EDR_100t13"
+                    && trial.IdEntityDic.TryGetValue(DarkGifts.RecipeSource(trial, e.Creator[GameTag.CREATOR]), out var source)
+                    && source.Card.Id == "EDR_856" && source.Controller == picked.Controller)) continue;
+            if (CompareState(trial, next, record.LocalPlayer, null, true).Count != 0) continue;
+            if (burn == 0) return;
+            BurnRandom(game, burn);
+            report.RetriedSteps.Add(s + 1);
+            report.Retries.Add($"step {s + 1}: matched shield and windfury gift on {picked.Card.Id}, {burn} random draws burned");
+            return;
+        }
+    }
+
     // 洞见之子在发现续接时先读所选牌的符文，再将它加入手牌。答完才换牌会给错关键词。
     private static bool PrepareRuneOffer(Game game, ReplayRecord record, int s, int id, string want, ReplayReport report)
     {
@@ -103,13 +165,14 @@ internal static class ReplayExecute
     // 执行一步（状态已经比过、快照已经拍过）：摆牌库、补手牌、找到合法的决定、执行、答这一步里带着的选择。
     // 返回 null 表示走通了；report 为 null 时不记发现。
     internal static string ExecuteStep(Game game, ReplayRecord record, int s, ReplayReport report, Action<ReplayDecision> onDecision,
-        int altAnswer = 0, SortedSet<int> acceptedTargets = null)
+        int altAnswer = 0, SortedSet<int> acceptedTargets = null, Func<bool> projectDeck = null, Action<string> inferredBranch = null)
     {
         var step = record.Steps[s];
         int number = s + 1;
         try
         {
             if (report != null && HasNightmareEvidence(record, s)) RetryNightmare(game, record, s, report);
+            if (report != null && HasShieldGiftEvidence(record, s)) RetryShieldGift(game, record, s, report);
             string scriptError = ScriptDecks(record, s, game, report);
             if (scriptError != null) return $"cannot script step {number} (turn {step.Turn}): {scriptError}";
             // 记录点名的牌引擎没有、或者有这张卡没有行为：先记一笔，这一步之后对不上时就看得出是哪儿的事。
@@ -217,6 +280,8 @@ internal static class ReplayExecute
             var before = BoardIds(game);
             bool inferredRewind = task is ChooseTask && task.Controller.Choice?.ChoiceAction == ChoiceAction.REWIND
                 && BronzeReplacedCard(record, s);
+            // 重放的匿名牌库推断只供效果结算。采样快照与合法动作必须取自推断前的真实决策点。
+            if (projectDeck != null && !projectDeck()) return $"step {number}: anonymous deck projection failed";
             if (!Runner.Act(game, task))
                 return $"cannot replay step {number} (turn {step.Turn}): the engine rejected the action"
                     + $" ({ReplayCapture.DescribeTask(task, game)}); legal were: {DescribeLegal(game, legal)}";
@@ -243,8 +308,10 @@ internal static class ReplayExecute
             // 开选择来问）：不论是谁打的，打出之后挂着的那个选择照这个目标答。本地玩家别的选择各有自己的一步，答完这一轮就停。
             // 引擎自己写的记录不走这条路：它的每个选择都单成一步，记录本身就是完整的。
             bool ownHand = TargetsOwnHand(step);
-            string legacyBranch = task is ActivateOldGodTask && step.Actor == record.LocalPlayer
-                ? LegacyNzothBranch(record, s, game) : null;
+            string legacyBranch = task is ActivateOldGodTask
+                ? step.Actor == record.LocalPlayer ? LegacyNzothBranch(record, s, game)
+                    : BranchBeforeAttack(game, record, s)
+                : null;
             // altAnswer > 0 时本地玩家的挂起分支选择也照换答答（TryForcedSummon 的换答合流）：真实对局的
             // 分支选择如果没成步（选中的分支本身不开发现，古神的军团那类），记录里就没有 choice 步，
             // 本地玩家也照常答——这一路只在换答重试的克隆上走（alt 0 的主流程照旧不动本地玩家的选择）。
@@ -287,6 +354,7 @@ internal static class ReplayExecute
                     {
                         if (!offers.Any(o => CardOfOffer(o) == legacyBranch)) break;
                         want = legacyBranch;
+                        inferredBranch?.Invoke(legacyBranch);
                         report?.RetriedSteps.Add(number);
                         report?.Retries.Add($"step {number}: inferred {legacyBranch} from the activation target and board transition");
                     }
@@ -532,6 +600,48 @@ internal static class ReplayExecute
                     return false;
         }
         return true;
+    }
+
+    // 授予亡语时战场可以完全不动。旧记录若紧接着用受赠者攻击，连同攻击及死亡队列一起验证。
+    internal static string BranchBeforeAttack(Game game, ReplayRecord record, int s)
+    {
+        var step = record.Steps[s];
+        if (IsEngineRecord(record) || step.Source is not { Card: "BE_017", Zone: "PLAY" }
+            || step.Branch != null || step.PickedCard != null || s + 1 >= record.Steps.Count
+            || step.Target is not { Zone: "PLAY", Kind: "MINION", Pos: > 0 } target
+            || target.Player != step.Actor) return null;
+        var attack = record.Steps[s + 1];
+        var after = s + 2 < record.Steps.Count ? record.Steps[s + 2].State : record.Final;
+        if (attack.Block != "ATTACK" || attack.Actor != step.Actor || attack.Turn != step.Turn
+            || attack.Source?.Zone != "PLAY" || attack.Source.Pos != target.Pos || attack.Source.Card != target.Card
+            || attack.State == null || after == null) return null;
+        var board = Player(game, step.Actor).BoardZone;
+        if (target.Pos > board.SlotCount || board.GetSlot(target.Pos - 1) is not Minion recipient
+            || recipient.Card.Id != target.Card || board.Count(m => m.Card.Id == target.Card) != 1) return null;
+
+        string verified = null;
+        foreach (var branch in new[] { "BE_017t6", "BE_017t4" })
+        {
+            try
+            {
+                var trial = game.CloneExact();
+                var option = Runner.Legal(trial).OfType<ChooseTask>().FirstOrDefault(t => t.Choices.Count == 1 && trial.IdEntityDic[t.Choices[0]].Card.Id == branch);
+                if (option == null || !Runner.Act(trial, option)) continue;
+                var pick = Runner.Legal(trial).OfType<ChooseTask>().FirstOrDefault(t =>
+                    t.Choices.Count == 1 && t.Choices[0] == recipient.Id);
+                if (pick == null || !Runner.Act(trial, pick) || HasPendingChoice(trial)
+                    || CompareState(trial, attack.State, record.LocalPlayer, null, true).Count != 0
+                    || ExecuteStep(trial, record, s + 1, null, null) != null || HasPendingChoice(trial)
+                    || CompareState(trial, after, record.LocalPlayer, null, true).Count != 0) continue;
+                if (verified != null) return null;
+                verified = branch;
+            }
+            catch (Exception e) when (e is InvalidOperationException or NotSupportedException or ArgumentException)
+            {
+                return null;
+            }
+        }
+        return verified;
     }
 
     /// <summary>从旧记录的连续动作、目标与战场变化推断缺失的恩佐斯分支。</summary>

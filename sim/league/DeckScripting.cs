@@ -283,6 +283,8 @@ public static class DeckScripting
     {
         var player = playerNumber == 1 ? game.Player1 : game.Player2;
         var deck = player.DeckZone;
+        // 同一批离开牌库的同名牌各占一个实体，已排好的牌也不能再被置换兜底选中。
+        var reserved = new HashSet<int>();
         foreach (string id in ids)
         {
             Card card = ReplayCapture.CardOf(id);
@@ -290,27 +292,30 @@ public static class DeckScripting
             // 牌库里已经有一张没被占用的同名副本就复用它（挪到牌库底），不补种第二张：Plant() 有同样的卫生检查，
             // 这里漏了——回牌库再挑走的牌每补种一次吃一张占位卡，还把牌库搞出记录里没有的多余同名牌
             // （有一次对局 seed 104：TTN_463 两次「从牌库中间挑走」，占位卡耗尽，真正藏在底下的 END_016 没得摆）。
-            var existing = deck.FirstOrDefault(entry => ReplayCapture.SameCard(entry.Card.Id, id));
+            var existing = FindUnreserved(deck, id, reserved);
             if (existing != null)
             {
                 deck.Remove(existing);
                 Generic.InsertIntoDeck(player, existing, 0);
+                reserved.Add(existing.Id);
                 continue;
             }
-            IPlayable filler = TakeFiller(deck, new HashSet<int>());
+            IPlayable filler = TakeFiller(deck, reserved);
             if (filler != null)
             {
                 deck.Remove(filler);
                 var created = Entity.FromCard(player, card);
                 Generic.InsertIntoDeck(player, created, 0);
+                reserved.Add(created.Id);
                 continue;
             }
-            IPlayable victim = EvictFor(deck, id, new HashSet<int>(), demands);
+            IPlayable victim = EvictFor(deck, id, reserved, demands);
             if (victim == null) return false;
             string replaced = victim.Card.Id;
             victim = Generic.ChangeEntityBlock(player, victim, card, true);
             deck.Remove(victim);
             Generic.InsertIntoDeck(player, victim, 0);
+            reserved.Add(victim.Id);
             notes?.Add($"{id} is planted over {replaced} (p{playerNumber}'s deck has no filler card left; the known"
                 + " deck list is a lower bound, so a re-reveal of a card that already left is served by re-labelling the"
                 + " least-needed deck member)");

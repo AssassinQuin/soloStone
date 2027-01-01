@@ -1603,6 +1603,13 @@ namespace SabberStoneCore.Model
         // Only populated inside the existing non-snapshotable death/Reborn transaction.
         internal readonly Dictionary<int, DarkGifts.Rebirth> DarkGiftRebirths = new Dictionary<int, DarkGifts.Rebirth>();
 
+		private static void QueuePrintedDeathrattle(Minion minion)
+		{
+			// 沉默后新挂的附魔会重新置上亡语标记。附魔在进墓地时单独入队，不能连带触发已沉默的卡面亡语。
+			if (minion.HasDeathrattle && !minion.IsSilenced)
+				minion.ActivateTask(PowerActivation.DEATHRATTLE);
+		}
+
 		/// <summary>
 		/// Move destroyed entities from <see cref="Zone.PLAY"/> <see cref="Zone{T}"/> into 
 		/// <see cref="Zone.GRAVEYARD"/>
@@ -1661,8 +1668,7 @@ namespace SabberStoneCore.Model
 					minion.LastBoardPosition = minion.ZonePosition;
 					minion.Zone.Remove(minion);
 
-					if (minion.HasDeathrattle)
-						minion.ActivateTask(PowerActivation.DEATHRATTLE);
+					QueuePrintedDeathrattle(minion);
 
 					minion.Controller.GraveyardZone.Add(minion);
 					minion.Controller.NumFriendlyMinionsThatDiedThisTurn++;

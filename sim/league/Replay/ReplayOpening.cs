@@ -63,6 +63,7 @@ internal static class ReplayOpening
         if (format == FormatType.FT_STANDARD) config.UseStandardRotation();
         game = new Game(config);
         game.StartGame();
+        ReplayMana.RestoreOpening(game, record, report);
         if (record.DeckOf(1)?.Cards is { } cards1) Archetypes.BindOriginalDeck(game.Player1, cards1);
         if (record.DeckOf(2)?.Cards is { } cards2) Archetypes.BindOriginalDeck(game.Player2, cards2);
         // 日志记录没有牌表：牌库是用同一张填充卡补到 30 张的，开局牌表（DeckCards）里于是满是重复，任何

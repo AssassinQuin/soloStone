@@ -2,19 +2,19 @@
   {
     "file": "game-2026_12_11_08_46_21-07.json",
     "step": 37,
-    "contains": "p2.board[1].atk engine 5 vs record 3",
+    "line": "step 37 (turn 10) after step 36 (turn 10) p2 block/PLAY TTN_903 -> -: p2.board[1].atk engine 5 vs record 3; p2.board[1].health engine 7 vs record 4",
     "reason": "记录侧标签串扰：第一张艾欧娜尔在客户端 5/7 变 3/4，卡面与引擎均无此机制，原始日志已滚掉"
   },
   {
     "file": "game-2026_12_08_18_56_32-15.json",
     "step": 37,
-    "contains": "the record does not name the card p2 acts with",
+    "line": "step 37 (turn 11): cannot replay: cannot replay step 37 (turn 11): the record does not name the card p2 acts with (it was never revealed in the log)",
     "reason": "记录侧对照盲区：来源卡在日志里从未揭晓，记录无法重演"
   },
   {
     "file": "game-2026_12_16_08_36_09-16.json",
     "step": 29,
-    "contains": "the record does not name the card p1 acts with",
+    "line": "step 29 (turn 8): cannot replay: cannot replay step 29 (turn 8): the record does not name the card p1 acts with (it was never revealed in the log)",
     "reason": "记录侧对照盲区：来源卡在日志里从未揭晓，记录无法重演"
   }
 ]

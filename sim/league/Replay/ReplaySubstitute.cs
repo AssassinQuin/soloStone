@@ -341,7 +341,12 @@ internal static class ReplaySubstitute
         int boundId = offer[DiscoverRealRules.BoundEntity];
         if (boundId == 0 || !game.IdEntityDic.TryGetValue(boundId, out var bound) || bound?.Zone != actor.DeckZone) return;
         if (!ReplayCapture.SameCard(bound.Card.Id, card.Id))
-            Generic.ChangeEntityBlock(actor, bound, card, true);
+        {
+            // 深海来客等效果先改费用再探底。无历史模式的纯减费不保留附魔实体，
+            // 揭示匿名格时让费用管理器按新卡的印刷费用重算，不能把已存在的减费清掉。
+            bool modified = DeckScripting.IsFillerId(bound.Card.Id) && bound.Cost != bound.Card.Cost;
+            Generic.ChangeEntityBlock(actor, bound, card, !modified);
+        }
     }
 
     // 泰坦技能牌照卡面认（TTN_429t、TTN_429t2、YOG_516t 那类）：0 费法术、ID 是「去掉尾巴 t/t 数字之后还在

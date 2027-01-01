@@ -28,6 +28,14 @@ internal static class AuditRetryProof
         CheckRewindEvidence();
         CheckBand();
         CheckCrossTypeDeckReplacement();
+        var batch = ProofScaffold.NewGame(CardClass.MAGE);
+        var deck = batch.Player1.DeckZone;
+        int size = deck.Count;
+        string[] additions = { "CFM_637", "CFM_637" };
+        for (int pass = 0; pass < 2; pass++)
+            MechanicProof.Check(DeckScripting.PlantBottom(batch, 1, additions) && deck.Count == size
+                && deck[0].Id != deck[1].Id && deck[0].Card.Id == additions[0] && deck[1].Card.Id == additions[1]
+                && deck.Count(c => c.Card.Id == additions[0]) == 2, "each copy gets a distinct deck slot without duplication across retries");
         CheckCorruptedPick();
         CheckCostEvidence();
         CheckBoardRepair();

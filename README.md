@@ -69,7 +69,12 @@ prints the results. For example, run `./solo sim --games 30 --policy greedy --op
 replaying it in the engine and comparing the state after each step. The record format `solostone-replay/1` is documented
 at the top of that file. Raw logs contain player names and stay on the owner's machine. Anonymized records live in
 `data/replay-records/`. The replayer reports retries, state differences and legal action differences separately.
-A match after retry can include inferred choices. See [the tracker](docs/WILD_LEAGUE_TRACKER.md) for current coverage.
+Run `./solo sim --replay-dir data/replay-records/records --replay-continue --replay-report private/logs/replay/current.json`
+to compare all records. The command returns a nonzero status if differences remain.
+`fullyMatched` includes accepted exemptions and retries. Use `summary.byKind` for mutually exclusive outcomes,
+and the separate counts for retries, resyncs, skips and exemptions, which can overlap. Only a complete engine recording
+with both decks and no interventions can qualify as `native`. An exemption must match the file, step and entire difference line.
+See [the tracker](docs/WILD_LEAGUE_TRACKER.md) for current coverage.
 Converted samples carry the `owner-replay` tag. `evaluate` reports the owner-agreement rate.
 
 ## Licence
