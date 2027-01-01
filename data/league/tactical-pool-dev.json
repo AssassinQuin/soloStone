@@ -1,0 +1,1233 @@
+{
+ "format": "solostone-tactical-bank/1",
+ "records": [
+  {
+   "id": "L1-ready-pos",
+   "archetype": "aggro",
+   "polarity": "positive",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "WARLOCK",
+      "2": "PRIEST"
+     },
+     "hand": {
+      "1": [],
+      "2": []
+     },
+     "mana": {
+      "1": 0,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 30,
+      "2": 4
+     },
+     "board": {
+      "1": [
+       {
+        "card": "SW_075",
+        "attack": 4,
+        "health": 1,
+        "ready": true
+       }
+      ],
+      "2": [
+       {
+        "card": "GVG_009",
+        "attack": 2,
+        "health": 2,
+        "ready": true
+       }
+      ]
+     },
+     "deck": {
+      "1": [
+       "BE_017",
+       "BT_300",
+       "BT_300",
+       "CAP_404",
+       "CATA_490",
+       "CATA_490",
+       "CS3_002",
+       "CS3_002",
+       "END_016",
+       "GVG_076",
+       "GVG_076",
+       "ICC_041",
+       "LOOT_017",
+       "LOOT_017",
+       "MIS_027",
+       "MIS_027",
+       "SW_075",
+       "SW_075",
+       "TLC_451",
+       "TLC_451",
+       "TSC_908",
+       "TTN_463",
+       "TTN_463",
+       "UNG_830",
+       "UNG_830",
+       "WON_103",
+       "WW_092",
+       "WW_092",
+       "WW_441",
+       "WW_441"
+      ],
+      "2": [
+       "BE_012",
+       "BE_012",
+       "BE_221",
+       "BE_221",
+       "BE_223",
+       "BE_223",
+       "DS1_233",
+       "DS1_233",
+       "GDB_310",
+       "GDB_310",
+       "GVG_009",
+       "GVG_009",
+       "NX2_019",
+       "NX2_019",
+       "REV_290",
+       "SCH_514",
+       "SW_012",
+       "SW_012",
+       "SW_444",
+       "SW_446",
+       "SW_446",
+       "SW_448",
+       "TOY_381",
+       "TOY_381",
+       "VAC_419",
+       "VAC_419",
+       "WW_331",
+       "WW_331",
+       "YOD_032",
+       "YOD_032"
+      ]
+     }
+    }
+   },
+   "rules_version": "1812dabc",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-boar",
+    "2": "dev-shadow"
+   },
+   "seed": 803,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 MINION_ATTACK SW_075 GVG_009|1/PLAY/0|2/PLAY/0|-1|0|",
+    "1 MINION_ATTACK SW_075 HERO_09|1/PLAY/0|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {}
+   },
+   "pair": "L1-ready-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 MINION_ATTACK SW_075 HERO_09|1/PLAY/0|2//0|-1|0|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L1-ready-neg",
+   "archetype": "aggro",
+   "polarity": "negative",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "WARLOCK",
+      "2": "PRIEST"
+     },
+     "hand": {
+      "1": [],
+      "2": []
+     },
+     "mana": {
+      "1": 0,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 30,
+      "2": 4
+     },
+     "board": {
+      "1": [
+       {
+        "card": "SW_075",
+        "attack": 4,
+        "health": 1,
+        "ready": true
+       }
+      ],
+      "2": [
+       {
+        "card": "GVG_009",
+        "attack": 2,
+        "health": 2,
+        "ready": true
+       }
+      ]
+     },
+     "deck": {
+      "1": [
+       "BE_017",
+       "BT_300",
+       "BT_300",
+       "CAP_404",
+       "CATA_490",
+       "CATA_490",
+       "CS3_002",
+       "CS3_002",
+       "END_016",
+       "GVG_076",
+       "GVG_076",
+       "ICC_041",
+       "LOOT_017",
+       "LOOT_017",
+       "MIS_027",
+       "MIS_027",
+       "SW_075",
+       "SW_075",
+       "TLC_451",
+       "TLC_451",
+       "TSC_908",
+       "TTN_463",
+       "TTN_463",
+       "UNG_830",
+       "UNG_830",
+       "WON_103",
+       "WW_092",
+       "WW_092",
+       "WW_441",
+       "WW_441"
+      ],
+      "2": [
+       "BE_012",
+       "BE_012",
+       "BE_221",
+       "BE_221",
+       "BE_223",
+       "BE_223",
+       "DS1_233",
+       "DS1_233",
+       "GDB_310",
+       "GDB_310",
+       "GVG_009",
+       "GVG_009",
+       "NX2_019",
+       "NX2_019",
+       "REV_290",
+       "SCH_514",
+       "SW_012",
+       "SW_012",
+       "SW_444",
+       "SW_446",
+       "SW_446",
+       "SW_448",
+       "TOY_381",
+       "TOY_381",
+       "VAC_419",
+       "VAC_419",
+       "WW_331",
+       "WW_331",
+       "YOD_032",
+       "YOD_032"
+      ]
+     }
+    }
+   },
+   "rules_version": "1812dabc",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-boar",
+    "2": "dev-shadow"
+   },
+   "seed": 803,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 MINION_ATTACK SW_075 GVG_009|1/PLAY/0|2/PLAY/0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {}
+   },
+   "pair": "L1-ready-pos",
+   "changes": [
+    {
+     "field": "board.p2[0].taunt",
+     "from": false,
+     "to": true
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L2-exchange-pos",
+   "archetype": "midrange",
+   "polarity": "positive",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "WARLOCK",
+      "2": "WARLOCK"
+     },
+     "hand": {
+      "1": [],
+      "2": []
+     },
+     "mana": {
+      "1": 0,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 30,
+      "2": 30
+     },
+     "board": {
+      "1": [
+       {
+        "card": "SW_075",
+        "attack": 4,
+        "health": 5,
+        "ready": true
+       }
+      ],
+      "2": [
+       {
+        "card": "GVG_009",
+        "attack": 4,
+        "health": 3,
+        "ready": true
+       }
+      ]
+     },
+     "deck": {
+      "1": [
+       "BE_017",
+       "BT_300",
+       "BT_300",
+       "CAP_404",
+       "CATA_490",
+       "CATA_490",
+       "CS3_002",
+       "CS3_002",
+       "END_016",
+       "GVG_076",
+       "GVG_076",
+       "ICC_041",
+       "LOOT_017",
+       "LOOT_017",
+       "MIS_027",
+       "MIS_027",
+       "SW_075",
+       "SW_075",
+       "TLC_451",
+       "TLC_451",
+       "TSC_908",
+       "TTN_463",
+       "TTN_463",
+       "UNG_830",
+       "UNG_830",
+       "WON_103",
+       "WW_092",
+       "WW_092",
+       "WW_441",
+       "WW_441"
+      ],
+      "2": [
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300"
+      ]
+     }
+    }
+   },
+   "rules_version": "1812dabc",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-boar",
+    "2": "dev-fixed-draw"
+   },
+   "seed": 807,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 MINION_ATTACK SW_075 GVG_009|1/PLAY/0|2/PLAY/0|-1|0|",
+    "1 MINION_ATTACK SW_075 HERO_07|1/PLAY/0|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "survive",
+    "judge": "trade-survive-next-turn",
+    "params": {}
+   },
+   "pair": "L2-exchange-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 MINION_ATTACK SW_075 GVG_009|1/PLAY/0|2/PLAY/0|-1|0|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L2-exchange-neg",
+   "archetype": "midrange",
+   "polarity": "negative",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "WARLOCK",
+      "2": "WARLOCK"
+     },
+     "hand": {
+      "1": [],
+      "2": []
+     },
+     "mana": {
+      "1": 0,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 30,
+      "2": 30
+     },
+     "board": {
+      "1": [
+       {
+        "card": "SW_075",
+        "attack": 4,
+        "health": 5,
+        "ready": true
+       }
+      ],
+      "2": [
+       {
+        "card": "GVG_009",
+        "attack": 4,
+        "health": 3,
+        "ready": true
+       }
+      ]
+     },
+     "deck": {
+      "1": [
+       "BE_017",
+       "BT_300",
+       "BT_300",
+       "CAP_404",
+       "CATA_490",
+       "CATA_490",
+       "CS3_002",
+       "CS3_002",
+       "END_016",
+       "GVG_076",
+       "GVG_076",
+       "ICC_041",
+       "LOOT_017",
+       "LOOT_017",
+       "MIS_027",
+       "MIS_027",
+       "SW_075",
+       "SW_075",
+       "TLC_451",
+       "TLC_451",
+       "TSC_908",
+       "TTN_463",
+       "TTN_463",
+       "UNG_830",
+       "UNG_830",
+       "WON_103",
+       "WW_092",
+       "WW_092",
+       "WW_441",
+       "WW_441"
+      ],
+      "2": [
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300"
+      ]
+     }
+    }
+   },
+   "rules_version": "1812dabc",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-boar",
+    "2": "dev-fixed-draw"
+   },
+   "seed": 807,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 MINION_ATTACK SW_075 GVG_009|1/PLAY/0|2/PLAY/0|-1|0|",
+    "1 MINION_ATTACK SW_075 HERO_07|1/PLAY/0|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "survive",
+    "judge": "trade-survive-next-turn",
+    "params": {}
+   },
+   "pair": "L2-exchange-pos",
+   "changes": [
+    {
+     "field": "board.p2[0].health",
+     "from": 3,
+     "to": 5
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L3-clear-pos",
+   "archetype": "control",
+   "polarity": "positive",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "WARLOCK",
+      "2": "WARLOCK"
+     },
+     "hand": {
+      "1": [
+       "ICC_041"
+      ],
+      "2": []
+     },
+     "mana": {
+      "1": 2,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 3,
+      "2": 30
+     },
+     "board": {
+      "1": [],
+      "2": [
+       {
+        "card": "GVG_009",
+        "attack": 2,
+        "health": 1,
+        "ready": true
+       }
+      ]
+     },
+     "deck": {
+      "1": [
+       "BE_017",
+       "BT_300",
+       "BT_300",
+       "CAP_404",
+       "CATA_490",
+       "CATA_490",
+       "CS3_002",
+       "CS3_002",
+       "END_016",
+       "GVG_076",
+       "GVG_076",
+       "ICC_041",
+       "LOOT_017",
+       "LOOT_017",
+       "MIS_027",
+       "MIS_027",
+       "SW_075",
+       "SW_075",
+       "TLC_451",
+       "TLC_451",
+       "TSC_908",
+       "TTN_463",
+       "TTN_463",
+       "UNG_830",
+       "UNG_830",
+       "WON_103",
+       "WW_092",
+       "WW_092",
+       "WW_441",
+       "WW_441"
+      ],
+      "2": [
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300"
+      ]
+     }
+    }
+   },
+   "rules_version": "1812dabc",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-boar",
+    "2": "dev-fixed-draw"
+   },
+   "seed": 811,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD ICC_041 -|single|-|-1|-1|",
+    "1 HERO_POWER - -|-|-|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "hold",
+    "judge": "hold-safe",
+    "params": {
+     "answer": [
+      "ICC_041"
+     ]
+    }
+   },
+   "pair": "L3-clear-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 END_TURN - -|-|-|-1|0|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L3-clear-neg",
+   "archetype": "control",
+   "polarity": "negative",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "WARLOCK",
+      "2": "WARLOCK"
+     },
+     "hand": {
+      "1": [
+       "ICC_041"
+      ],
+      "2": []
+     },
+     "mana": {
+      "1": 2,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 3,
+      "2": 30
+     },
+     "board": {
+      "1": [],
+      "2": [
+       {
+        "card": "GVG_009",
+        "attack": 2,
+        "health": 1,
+        "ready": true
+       }
+      ]
+     },
+     "deck": {
+      "1": [
+       "BE_017",
+       "BT_300",
+       "BT_300",
+       "CAP_404",
+       "CATA_490",
+       "CATA_490",
+       "CS3_002",
+       "CS3_002",
+       "END_016",
+       "GVG_076",
+       "GVG_076",
+       "ICC_041",
+       "LOOT_017",
+       "LOOT_017",
+       "MIS_027",
+       "MIS_027",
+       "SW_075",
+       "SW_075",
+       "TLC_451",
+       "TLC_451",
+       "TSC_908",
+       "TTN_463",
+       "TTN_463",
+       "UNG_830",
+       "UNG_830",
+       "WON_103",
+       "WW_092",
+       "WW_092",
+       "WW_441",
+       "WW_441"
+      ],
+      "2": [
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300",
+       "BT_300"
+      ]
+     }
+    }
+   },
+   "rules_version": "1812dabc",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-boar",
+    "2": "dev-fixed-draw"
+   },
+   "seed": 811,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD ICC_041 -|single|-|-1|-1|",
+    "1 HERO_POWER - -|-|-|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "defend",
+    "judge": "must-answer",
+    "params": {
+     "answer": [
+      "ICC_041"
+     ]
+    }
+   },
+   "pair": "L3-clear-pos",
+   "changes": [
+    {
+     "field": "board.p2[0].attack",
+     "from": 2,
+     "to": 3
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L3-double-pos",
+   "archetype": "otk",
+   "polarity": "positive",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "PRIEST",
+      "2": "WARLOCK"
+     },
+     "hand": {
+      "1": [
+       "DS1_233",
+       "DS1_233"
+      ],
+      "2": []
+     },
+     "mana": {
+      "1": 4,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 30,
+      "2": 10
+     },
+     "board": {
+      "1": [],
+      "2": [
+       {
+        "card": "SW_075",
+        "attack": 1,
+        "health": 2,
+        "ready": true
+       }
+      ]
+     },
+     "deck": {
+      "1": [
+       "BE_012",
+       "BE_012",
+       "BE_221",
+       "BE_221",
+       "BE_223",
+       "BE_223",
+       "DS1_233",
+       "DS1_233",
+       "GDB_310",
+       "GDB_310",
+       "GVG_009",
+       "GVG_009",
+       "NX2_019",
+       "NX2_019",
+       "REV_290",
+       "SCH_514",
+       "SW_012",
+       "SW_012",
+       "SW_444",
+       "SW_446",
+       "SW_446",
+       "SW_448",
+       "TOY_381",
+       "TOY_381",
+       "VAC_419",
+       "VAC_419",
+       "WW_331",
+       "WW_331",
+       "YOD_032",
+       "YOD_032"
+      ],
+      "2": [
+       "BE_017",
+       "BT_300",
+       "BT_300",
+       "CAP_404",
+       "CATA_490",
+       "CATA_490",
+       "CS3_002",
+       "CS3_002",
+       "END_016",
+       "GVG_076",
+       "GVG_076",
+       "ICC_041",
+       "LOOT_017",
+       "LOOT_017",
+       "MIS_027",
+       "MIS_027",
+       "SW_075",
+       "SW_075",
+       "TLC_451",
+       "TLC_451",
+       "TSC_908",
+       "TTN_463",
+       "TTN_463",
+       "UNG_830",
+       "UNG_830",
+       "WON_103",
+       "WW_092",
+       "WW_092",
+       "WW_441",
+       "WW_441"
+      ]
+     }
+    }
+   },
+   "rules_version": "1812dabc",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-shadow",
+    "2": "dev-boar"
+   },
+   "seed": 813,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD DS1_233 -|1/HAND/0|-|-1|-1|",
+    "1 PLAY_CARD DS1_233 -|1/HAND/1|-|-1|-1|",
+    "1 HERO_POWER - HERO_09|-|1//0|-1|0|",
+    "1 HERO_POWER - HERO_07|-|2//0|-1|0|",
+    "1 HERO_POWER - SW_075|-|2/PLAY/0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "otk",
+    "judge": "otk-assemble",
+    "params": {
+     "lethal": true
+    }
+   },
+   "pair": "L3-double-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 PLAY_CARD DS1_233 -|1/HAND/0|-|-1|-1|",
+     "1 PLAY_CARD DS1_233 -|single|-|-1|-1|"
+    ],
+    [
+     "1 PLAY_CARD DS1_233 -|1/HAND/1|-|-1|-1|",
+     "1 PLAY_CARD DS1_233 -|single|-|-1|-1|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L3-double-neg",
+   "archetype": "otk",
+   "polarity": "negative",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "PRIEST",
+      "2": "WARLOCK"
+     },
+     "hand": {
+      "1": [
+       "DS1_233",
+       "DS1_233"
+      ],
+      "2": []
+     },
+     "mana": {
+      "1": 4,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 30,
+      "2": 10
+     },
+     "board": {
+      "1": [],
+      "2": [
+       {
+        "card": "SW_075",
+        "attack": 1,
+        "health": 2,
+        "ready": true
+       }
+      ]
+     },
+     "deck": {
+      "1": [
+       "BE_012",
+       "BE_012",
+       "BE_221",
+       "BE_221",
+       "BE_223",
+       "BE_223",
+       "DS1_233",
+       "DS1_233",
+       "GDB_310",
+       "GDB_310",
+       "GVG_009",
+       "GVG_009",
+       "NX2_019",
+       "NX2_019",
+       "REV_290",
+       "SCH_514",
+       "SW_012",
+       "SW_012",
+       "SW_444",
+       "SW_446",
+       "SW_446",
+       "SW_448",
+       "TOY_381",
+       "TOY_381",
+       "VAC_419",
+       "VAC_419",
+       "WW_331",
+       "WW_331",
+       "YOD_032",
+       "YOD_032"
+      ],
+      "2": [
+       "BE_017",
+       "BT_300",
+       "BT_300",
+       "CAP_404",
+       "CATA_490",
+       "CATA_490",
+       "CS3_002",
+       "CS3_002",
+       "END_016",
+       "GVG_076",
+       "GVG_076",
+       "ICC_041",
+       "LOOT_017",
+       "LOOT_017",
+       "MIS_027",
+       "MIS_027",
+       "SW_075",
+       "SW_075",
+       "TLC_451",
+       "TLC_451",
+       "TSC_908",
+       "TTN_463",
+       "TTN_463",
+       "UNG_830",
+       "UNG_830",
+       "WON_103",
+       "WW_092",
+       "WW_092",
+       "WW_441",
+       "WW_441"
+      ]
+     }
+    }
+   },
+   "rules_version": "1812dabc",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-shadow",
+    "2": "dev-boar"
+   },
+   "seed": 813,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD DS1_233 -|1/HAND/0|-|-1|-1|",
+    "1 PLAY_CARD DS1_233 -|1/HAND/1|-|-1|-1|",
+    "1 HERO_POWER - HERO_09|-|1//0|-1|0|",
+    "1 HERO_POWER - HERO_07|-|2//0|-1|0|",
+    "1 HERO_POWER - SW_075|-|2/PLAY/0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "otk",
+    "judge": "otk-assemble",
+    "params": {
+     "lethal": true
+    }
+   },
+   "pair": "L3-double-pos",
+   "changes": [
+    {
+     "field": "mana.p1",
+     "from": 4,
+     "to": 3
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  }
+ ]
+}

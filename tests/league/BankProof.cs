@@ -31,6 +31,7 @@ internal static class BankProof
         try
         {
             Format(dir);
+            DevelopmentBank();
             var pairs = FourPairs(dir);
             ReplayAddress(dir, out int step, out string recordedKey);
             EndToEnd(dir, pairs, step, recordedKey);
@@ -47,6 +48,24 @@ internal static class BankProof
             + " otk-assemble follows the chosen first step to a completable route and flags the start without mana; mulligan keeps by criteria;"
             + " a change whose from does not match is refused; an engine-record address replays to the decision and names wrong seats and steps;"
             + " --bank writes runs with exactly the documented keys, fills legal, and reruns to the same file");
+    }
+
+    // 规则和动作键会随引擎变化，开发题库的答案要用当前构建逐条执行。
+    private static void DevelopmentBank()
+    {
+        var items = BankJson.LoadBank(DeckList.FindFile("data/league/tactical-dev.json"), out _)
+            .ToDictionary(item => item.Id);
+        foreach (var item in items.Values)
+        {
+            var position = BankPositions.ResolveSynthetic(item);
+            Check(position.Unreachable == null, $"{item.Id}: {position.Unreachable}");
+            Check(item.Legal != null && position.Keys.SequenceEqual(item.Legal.Select(key => key.GetValue<string>())),
+                $"{item.Id}: legal actions changed");
+            var routes = item.IsNegative ? items[item.Pair].Solutions : item.Solutions;
+            var (ok, failures) = BankJudges.VerifyRoutes(position, routes);
+            Check(routes.Count > 0 && ok == (item.IsNegative ? 0 : routes.Count),
+                $"{item.Id}: {ok}/{routes.Count} routes hold {string.Join("; ", failures)}");
+        }
     }
 
     // —— 题库 JSON 的严格读取 ——
@@ -175,6 +194,8 @@ internal static class BankProof
         Expect(positions, byId, "O2", yeti, null, true, null, null, "starting with 7 mana is a false alarm");
         Expect(positions, byId, "U1", keepFireball, true, null, null, 0, "keeping only the Fireball matches the criteria");
         Expect(positions, byId, "U1", keepAll, false, null, null, -1, "keeping everything does not");
+        Check(BankJudges.VerifyRoutes(positions["U1"], new[] { new[] { keepAll } }).Ok == 0,
+            "a legal keep that misses the goal is not a valid solution");
 
         // from 对不上、下标越界、字段不认识：改动被拒；带这种改动的反例做不了，原因点名。
         Game scratch = BankPositions.Copy(positions["A1"].Game);
@@ -248,6 +269,17 @@ internal static class BankProof
     {
         string root = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(DeckList.FindFile(MetaFile))));
         string model = Path.Combine(root, "tests", "league-tools", "data", "tiny-evaluator.onnx");
+        // 用可控的截止条件验证只运行一波，避免依赖机器速度。
+        using (var evaluator = new OnnxEvaluator(model))
+        {
+            var position = pairs.Positions["A1"];
+            var game = BankPositions.Copy(position.Game);
+            var search = new Search(game, BankState.Player(game, position.Actor), Runner.Legal(game),
+                evaluator, 7, 64, null, true) { WaveSize = 2 };
+            int checks = 0;
+            BankMethods.RunTimed(search, () => ++checks == 1);
+            Check(checks == 2 && search.Attempts == 2 && !search.Done, "the deadline stops search after one wave");
+        }
         Check(File.Exists(model), "the tiny evaluator fixture is in the tree (" + model + ")");
         var all = JsonNode.Parse(File.ReadAllText(pairs.Path)).AsObject();
         all["records"].AsArray().Add(Record("R1", "aggro", "positive", Position("engine-record", Path.Combine(dir, "engine-record.json"), step, 1, null, new JsonObject()),

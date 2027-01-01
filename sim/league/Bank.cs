@@ -117,7 +117,8 @@ public static class Bank
                 if (judged == null) { Console.WriteLine($"bank: {record.Id} {method}: {why}"); continue; }
                 runs.Add(RunRow(record, method, judged.Value.Key, choice, judged.Value.Verdict));
                 Console.WriteLine($"bank: {record.Id} {method}: {(choice.Fallback ? $"fallback ({choice.FallbackReason})" : $"chose {judged.Value.Key}")}"
-                    + $" in {choice.ElapsedMs:0.0} ms -> {Describe(judged.Value.Verdict, routes.Count)}");
+                    + $" in {choice.ElapsedMs:0.0} ms -> {Describe(judged.Value.Verdict, routes.Count)}"
+                    + (method == "search" ? $" refused_leaves={choice.RefusedLeaves}" : ""));
             }
         }
         string full = Path.GetFullPath(outPath);
