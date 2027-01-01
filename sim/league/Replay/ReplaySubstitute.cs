@@ -125,6 +125,10 @@ internal static class ReplaySubstitute
             // 第一次深海来客减的是真实牌库底的牌，重演后来补种进牌库的那张没吃到减费）。记录说这回合打得出，
             // 就照记录的实付价（两条状态的法力差）把价压到能出，读不出退回剩的法力（和下面新换进来的那条
             // 同一条规矩）。
+            // 这条路也接住牌库摆位种出来的手牌（ScriptTop/Plant 换上的）：登记进替身账，打出去之后
+            // AdoptPlayedStandIn 照记录贴身材——牌库里的加成（战吼随从 +1/+1 那族）重演看不见，引擎
+            // 手里那张是白板（12_25_18_57_05-03 第 33 步：萨维斯 4/4 对记录 6/6）。
+            SwappedStandIns.GetOrCreateValue(game).Add((s, present.Id));
             MakeAffordable(actor, present, want, report, s + 1, RecordedPlayCost(record, s));
             return null;
         }
@@ -342,9 +346,11 @@ internal static class ReplaySubstitute
         if (boundId == 0 || !game.IdEntityDic.TryGetValue(boundId, out var bound) || bound?.Zone != actor.DeckZone) return;
         if (!ReplayCapture.SameCard(bound.Card.Id, card.Id))
         {
-            // 深海来客等效果先改费用再探底。无历史模式的纯减费不保留附魔实体，
-            // 揭示匿名格时让费用管理器按新卡的印刷费用重算，不能把已存在的减费清掉。
-            bool modified = DeckScripting.IsFillerId(bound.Card.Id) && bound.Cost != bound.Card.Cost;
+            // 深海来客（TSC_940）这类效果先改费用再探底，减费直接落在牌库那张实体上（无历史模式的纯减费
+            // 不保留附魔实体）：替身和摆进底段的真牌都可能带着它。费用与卡面不一致就保留附魔换体，费用
+            // 管理器照新卡的印刷费用重算（EntityChanged 把已有的减费运算搬到新价上），不能把已存在的减费
+            // 清掉——12_15_19_00_38-22 第 71 步：底段真牌换体成 GDB_142 时减费被摘，护甲恰好多 3。
+            bool modified = bound.Cost != bound.Card.Cost;
             Generic.ChangeEntityBlock(actor, bound, card, !modified);
         }
     }
@@ -420,10 +426,11 @@ internal static class ReplaySubstitute
         }
     }
 
-    // 记录点名换上的替身打出去之后，身材以记录的下一段状态为准：真实对局里这张牌「在手牌里就变过」
-    // （弗洛普 BOT_434 的 3/4 那类），重演补不回那份在手加成（证据 game-2026_12_11_08_46_21-07 第 36 步：
-    // 替身泰坦打出，记录里 3/4、引擎按定义 5/7）。只认窄形状：打出的那张卡在记录下一段战场上的行恰好比
-    // 之前一段多一张（多出来的那张就是它），引擎的战场张数也一致；对不出唯一一行就不动，照旧报。
+    // 记录点名换上的替身（对手手牌里现换的，或牌库摆位种出来再抽起的）打出去之后，身材以记录的下一段
+    // 状态为准：真实对局里这张牌「在手牌或牌库里就变过」（弗洛普 BOT_434 的 3/4、特布勒斯给牌库随从
+    // +1/+1 那类），重演补不回那份加成（证据 game-2026_12_11_08_46_21-07 第 36 步：替身泰坦打出，记录里
+    // 3/4、引擎按定义 5/7）。只认窄形状：打出的那张卡在记录下一段战场上的行恰好比之前一段多一张（多出来
+    // 的那张就是它），引擎的战场张数也一致；对不出唯一一行就不动，照旧报。
     // 只贴攻血，exhausted 照旧（刚打出的随从该是失调，记录那行常是客户端没写标签的缺省）。
     internal static void AdoptPlayedStandIn(Game game, ReplayRecord record, int s, ReplayReport report)
     {
@@ -461,7 +468,7 @@ internal static class ReplaySubstitute
             FitBody(minion, played.Attack, played.Health);
             NoteOnce(report, $"stand-in body {src.Card}@{s}", $"step {s + 1}: the stand-in {src.Card} p{step.Actor} played is"
                 + $" fitted to the record's body ({played.Attack}/{played.Health}); the change happened to the card while"
-                + " it was in the record's hand and the replay cannot see it");
+                + " it was in the record's hand or deck and the replay cannot see it");
         }
     }
 

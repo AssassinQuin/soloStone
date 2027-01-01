@@ -205,7 +205,10 @@ internal static class ReplayDriver
         AlignFinalHand(game, record, report);
         foreach (int player in new[] { 1, 2 })
             AlignHandCosts(game, player, record.Final?.Player(player)?.Costs, report);
-        var finalDiffs = CompareState(game, record.Final, local, report, !IsEngineRecord(record));
+        // 终局的英雄血量把记录首步血量一起传进去：40 血局的死亡结算口径在 CompareHero 里归一。这一路
+        // 差异清零之后，下面的 RetryFinal 对这类局就没有触发条件（它只在 finalDiffs 非空时跑），不用另加守卫。
+        var finalDiffs = CompareState(game, record.Final, local, report, !IsEngineRecord(record),
+            startState: record.StartState);
         int engineWinner = game.Player1.PlayState == PlayState.WON ? 1 : game.Player2.PlayState == PlayState.WON ? 2 : 0;
         if (finalDiffs.Count != 0 && RetryFinal(record, report, snapshots, engineWinner) is { } retried)
             finalDiffs = CompareState(retried, record.Final, local, null, true);

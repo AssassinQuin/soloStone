@@ -18,6 +18,15 @@ namespace LeagueSim;
 
 internal static class ReplayResync
 {
+    // 死亡事实的写入入口：引擎的 Facts 记录器（HistoryRecorder.Died）是 internal，LeagueSim 对引擎没有
+    // InternalsVisibleTo，用反射取（ReplayRetry 取 Game.Random 已是同一写法）。两个入口任一拿不到
+    // （引擎改名）就是 null，登记路径自动关掉，移出退回搁置区。
+    private static readonly System.Reflection.PropertyInfo EngineFacts = typeof(Game).GetProperty("Facts",
+        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+    private static readonly System.Reflection.MethodInfo EngineDied = EngineFacts?.PropertyType.GetMethod("Died",
+        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null,
+        new[] { typeof(Minion), typeof(int) }, null);
+
     /// <summary>按可见余额恢复已花费法力，保留当前锁定的过载水晶。</summary>
     internal static void RestoreSpentMana(Controller player, PlayerState want)
     {
@@ -251,6 +260,28 @@ internal static class ReplayResync
             foreach (var entity in have)
             {
                 if (retained.Contains(entity.Id)) continue;
+                // 记录没有的随从在记录里就是死的（引擎多出来，多半是引擎漏结算的那次死亡留下的——
+                // 恩佐斯的大军 BE_017t5 按 HistoryFacts.Query.Deaths() 复活本方亡语随从，少一条事实就
+                // 少复活一只）。移出前补一条死亡事实，走引擎 Facts.Died 的同一条路；亡语和死亡触发本身
+                // 不补——那些效果已随记录的状态摆进场面，重演再放一遍就是双份。登记进墓地的才是记录的
+                // 去处；登记不了的（换体出来的实体没有棋盘入场标注）退回搁置区移出，照旧。
+                if (entity is Minion dead && EngineDied != null)
+                {
+                    try
+                    {
+                        EngineDied.Invoke(EngineFacts.GetValue(player.Game), new object[] { dead, dead.Cost });
+                        ((IZone)player.BoardZone).Remove(entity);
+                        player.GraveyardZone.Add(dead);
+                        NoteOnce(report, $"recorded death p{playerNumber}@{afterStep + 1}",
+                            $"p{playerNumber}'s extra minion(s) the record does not have were registered dead"
+                            + " (a minion the record's board loses is dead in it) and moved to the graveyard");
+                        continue;
+                    }
+                    // 登记不了的两类：反射调用炸了（棋盘入场标注缺失那类，包在 TargetInvocationException 里）、
+                    // 落墓地的区移动被引擎拒了。都退回搁置区移出，照旧。
+                    catch (TargetInvocationException) { }
+                    catch (InvalidOperationException) { }
+                }
                 ((IZone)player.BoardZone).Remove(entity);
                 player.SetasideZone.Add(entity);
             }

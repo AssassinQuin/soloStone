@@ -179,7 +179,7 @@ internal static class ReplayState
         return true;
     }
 
-    // 隐对手的法力轨迹采纳（owner 2026-12-20 的裁决：水晶可以超过 10；来源卡未揭晓的对手段落照记录贴状态）。
+    // 隐对手的法力轨迹采纳（水晶可以超过 10；来源卡未揭晓的对手段落照记录贴状态）。
     // 证据 game-2026_12_19_15_50_05-20：对手的法力从第 ~97 步起 11→12→13→14→15——每个对手回合开始 +1，
     // 越过引擎 10 的上限；提上限的是哪张卡，对手的牌库没揭晓，记录里看不出来。引擎的长水晶（ChangeManaCrystal、
     // 回合开始的 MainRessources）都在 MAXRESOURCES 上封顶，这些数引擎表示不出来，之后这一方的 mana/mana_left
@@ -253,8 +253,9 @@ internal static class ReplayState
     // report 为 null 时不记发现（在克隆上试重做）。logRecord 是日志生成的记录：两处放松，手牌里引擎没有的卡
     // （CompareHand）和武器耐久的基数（CompareWeapon）。skipHiddenStart：开局那一刻的牌库张数、血量、护甲不比，
     // 它们取决于整副牌表，记录里没有，随后照记录定下来（AdoptStart）。
+    // startState 是记录的第一份状态，只由终局比较传入：起始血量超过 30 的英雄死亡时记录终局少 10，见 CompareHero。
     internal static List<string> CompareState(Game game, StateInfo expected, int localPlayer, ReplayReport report = null,
-        bool logRecord = false, bool skipHiddenStart = false)
+        bool logRecord = false, bool skipHiddenStart = false, StateInfo startState = null)
     {
         var diffs = new List<string>();
         if (expected == null) return diffs;
@@ -269,10 +270,10 @@ internal static class ReplayState
             if (e == null) continue;
             if (a.Mana != e.Mana) diffs.Add($"{x}.mana engine {a.Mana} vs record {e.Mana}");
             if (a.ManaLeft != e.ManaLeft) diffs.Add($"{x}.mana_left engine {a.ManaLeft} vs record {e.ManaLeft}");
-            CompareHero(x, a.Hero, e.Hero, diffs, skipHiddenStart);
+            CompareHero(x, a.Hero, e.Hero, diffs, skipHiddenStart, startState?.Player(p)?.Hero?.Health);
             // 日志记录里隐藏玩家的 EXHAUSTED 不可靠：客户端只在标签变化时写它，没写过的格子记录里是
-            // False 缺省（2026-12-19 诊断的 game-2026_12_08_18_56_32-13 第 41 步：当回合召唤的随从记录里
-            // 是醒着的）。隐藏玩家不比疲劳；本地的照比（本地日志带）。引擎记录两边都照比。
+            // False 缺省（game-2026_12_08_18_56_32-13 第 41 步：当回合召唤的随从记录里是醒着的）。
+            // 隐藏玩家不比疲劳；本地的照比（本地日志带）。引擎记录两边都照比。
             CompareBoard(x, a, e, diffs, logRecord && p != localPlayer);
             CompareHand(x, a, e, p == localPlayer, diffs, report, logRecord);
             if (!skipHiddenStart && a.Deck != e.Deck) diffs.Add($"{x}.deck engine {a.Deck} vs record {e.Deck}");
@@ -292,12 +293,23 @@ internal static class ReplayState
         return diffs;
     }
 
-    // 血量是减过 DAMAGE 的（受伤只改 DAMAGE），直接和引擎现在的血量比。
-    private static void CompareHero(string x, HeroState a, HeroState e, List<string> diffs, bool skipHiddenStart)
+    // 血量是减过 DAMAGE 的（受伤只改 DAMAGE），直接和引擎现在的血量比。终局有一条记录侧口径：起始血量
+    // 超过 30 的英雄（威奈尔 REV_018 的 40 血）被伤害打死时，客户端死亡结算剥掉「血量设为 40」的附魔，
+    // HEALTH 回 30，转换器 health = HEALTH − DAMAGE 比死亡瞬间少（首步血量 − 30）。引擎没有这个剥附魔，
+    // 重演把起始血量照记录钉成 40（AdoptStart），值是真实的。只在终局比较（ReplayDriver 的 final 调用传
+    // 记录首步血量）、两边都 ≤ 0 时按「受到的伤害」归一：记录值 +（首步血量 − 30）＝首步血量 − DAMAGE，
+    // 与引擎同口径（证据 game-2026_12_21_21_06_05-12：16+5甲吃 24 点分摊，引擎 0、记录 −10）。步内比较、
+    // 30 血局和活英雄不归一，差异照旧大声报。
+    private static void CompareHero(string x, HeroState a, HeroState e, List<string> diffs, bool skipHiddenStart,
+        int? recordStartHealth = null)
     {
         // 英雄牌 ID 不比（皮肤）：记录 HERO_07a、引擎 HERO_07 说的是同一个英雄。
         if (e == null) return;
-        if (!skipHiddenStart && a.Health != e.Health) diffs.Add($"{x}.hero.health engine {a.Health} vs record {e.Health}");
+        int recordHealth = e.Health;
+        if (recordStartHealth is > 30 && a.Health <= 0 && recordHealth <= 0)
+            recordHealth += recordStartHealth.Value - 30;
+        if (!skipHiddenStart && a.Health != recordHealth)
+            diffs.Add($"{x}.hero.health engine {a.Health} vs record {e.Health}");
         if (!skipHiddenStart && a.Armor != e.Armor) diffs.Add($"{x}.hero.armor engine {a.Armor} vs record {e.Armor}");
         if (a.Attack != e.Attack) diffs.Add($"{x}.hero.atk engine {a.Attack} vs record {e.Attack}");
         if (a.Frozen != e.Frozen) diffs.Add($"{x}.hero.frozen engine {a.Frozen} vs record {e.Frozen}");
@@ -390,7 +402,7 @@ internal static class ReplayState
             for (int i = 0; i < recordHand.Count; i++)
                 if (Missing(i)) StandIn(i);
             // 日志记录里对手手牌的费用是残缺且会过期的（位置未知、动态费用如 BE_721 的连击减费不会随日志更新；
-            // 2026-12-20 的 12_08_18_56_32-14：记录写着 8，引擎按 5 张连击牌算成 0，费用对齐把自适应光环摘掉、
+            // 12_08_18_56_32-14：记录写着 8，引擎按 5 张连击牌算成 0，费用对齐把自适应光环摘掉、
             // 钉回 8，反而打不出）。日志记录不比对手手牌费用；引擎自己写的记录照旧比。
             if (e.Costs != null && !logRecord)
             {
@@ -436,7 +448,7 @@ internal static class ReplayState
     }
 
     // 本地玩家的手牌日志里是完整的：引擎手里和记录差一张换一张。随机生成的牌引擎和真局会不同（生成的都
-    // 换成记录里那张）；记录器自己的抽牌条目也可能认错实体（2026-12-14 的 game-2026_12_14_19_14_53-03：
+    // 换成记录里那张）；记录器自己的抽牌条目也可能认错实体（game-2026_12_14_19_14_53-03：
     // 抽牌条目写背刺、手牌状态里第 8 张是殒命暗影）。挂着选择或有待选效果的时候不动（它们押着手里的实体）。
     // 换进来的牌照 EnsureHandCard 的写法，费用的问题照旧由那一步自己报。
     internal static void AlignLocalHand(Game game, ReplayRecord record, int s, ReplayReport report)
@@ -450,7 +462,7 @@ internal static class ReplayState
     }
 
     // 终局对齐用的是 final 的手牌（AlignLocalHand 那个包装走的是「最后一步之前的状态」——最后一步自己
-    // 打出/弃掉的那张会被它塞回手牌去，2026-12-19 的 game-2026_12_12_10_50_39-07：第 28 步打出第二张
+    // 打出/弃掉的那张会被它塞回手牌去，game-2026_12_12_10_50_39-07：第 28 步打出第二张
     // 解读手相、final 对齐又按第 28 步之前的状态把它塞回来，final 就永远差一张）。
     internal static void AlignFinalHand(Game game, ReplayRecord record, ReplayReport report)
     {
@@ -556,7 +568,7 @@ internal static class ReplayState
     internal static bool IsManaRow(string diff) =>
         Regex.IsMatch(diff, @"^p\d\.(mana|mana_left) engine \d+ vs record \d+$");
 
-    // 数目跟记录走（owner 2026-12-18 的裁决 #1：不设开关——引擎自己写的记录和混着真差异的步子照旧大声报）。
+    // 数目跟记录走（不设开关——引擎自己写的记录和混着真差异的步子照旧大声报）。
     // 只比张数和没揭晓的槽位：差异全是这一类时，手牌照记录重摆（ResyncHand：本地方逐张点名补种，没点名的
     // 拿走/补占位卡），牌库凑数（Resize，只动填充卡），费用照记录；都记一笔发现，一张牌只记一次。
     // 混进任何别的差异（战场、英雄、法力、武器、已揭晓的手牌身份）就不补，照常走下面的重试梯子——
@@ -569,7 +581,7 @@ internal static class ReplayState
         var diffs = CompareState(game, state, record.LocalPlayer, null, true);
         if (diffs.Count == 0) return;
         // 法力行不挡数目这一路的贴平：出牌的法力差是含蓄价格（CompareBefore 里的 AdoptHiddenPrice 随后
-        // 接手），手牌/牌库张数差是牌库内容（这里的贴平接手）——两边的救法不该互相挡死（2026-12-19 的
+        // 接手），手牌/牌库张数差是牌库内容（这里的贴平接手）——两边的救法不该互相挡死（
         // game-2026_12_08_18_56_32-13 第 42 步、12_18_20_40_04-04 第 26 步就是这两类一起来）。
         if (!diffs.All(diff => Reconcilable(diff) || IsManaRow(diff))) return;
         var previous = record.Steps[s - 1];

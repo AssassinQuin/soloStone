@@ -1,5 +1,6 @@
-// 随从身上的卡面亡语与附魔亡语共用宿主，分别从主动触发和死亡队列入队。
+// 随从身上的卡面亡语与附魔亡语共用宿主，分别从主动触发和死亡队列入队；地标被授予亡语后死亡，召唤落进地标原格并逐格右移。
 using System.Linq;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.SimpleTasks;
@@ -20,6 +21,8 @@ internal static class GrantedDeathrattleProof
         CheckBothPaths(silenced: true);
         CheckBothPaths(silenced: true, mixed: true);
         CheckSilenceAfterGrant();
+        CheckLocationGrantSummonPlacement();
+        CheckLocationGrantWithMixedBatch();
     }
 
     private static void Grant(Minion host)
@@ -84,6 +87,47 @@ internal static class GrantedDeathrattleProof
         Proof.Check(egg.Zone == player.GraveyardZone && player.HandZone.Count == 0
             && player.BoardZone.All(m => m.Card.Id != Nerubian),
             "silence after grant removes both deathrattles even with the multiplier");
+    }
+
+    // 地标（潮汐之池）被授予鬼灵爬行者的亡语后死亡：两只幽灵狼落进地标原格，第二只随 AdvanceRetiredLocationSlot
+    // 右移一格——钉「退役地标的 DEATHRATTLE 落位进原格、不落场尾」的现状（诊断报告 replay-landmark-substitute §1.4）。
+    private static void CheckLocationGrantSummonPlacement()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.Summon(player, MechanicProof.Boar);                          // 槽 0
+        var location = (BoardObject)Entity.FromCard(player, Cards.FromId("VAC_522")); // 潮汐之池，落位不读卡面
+        player.BoardZone.Add(location);                                               // 槽 1
+        LeagueCardsProof.Summon(player, MechanicProof.Boar);                          // 槽 2
+        var donor = LeagueCardsProof.Summon(player, "FP1_002");                       // 鬼灵爬行者：亡语两只 1/1 幽灵狼
+        PayloadRules.GainDeathrattles(location, donor, "EDR_491e");
+        Proof.Check(location.HasDeathrattle, "the location carries the granted deathrattle");
+        location.ToBeDestroyed = true;
+        game.DeathProcessingAndAuraUpdate();
+        Proof.Check(location.Zone == player.GraveyardZone, "location retired");
+        var ids = player.BoardZone.Slots.Select(m => m.Card.Id).ToArray();
+        Proof.Check(ids.SequenceEqual(new[] { MechanicProof.Boar, "FP1_002t", "FP1_002t", MechanicProof.Boar, "FP1_002" }),
+            $"both spectral spiders land in the location's retired slot, pair advancing right: {string.Join(", ", ids)}");
+    }
+
+    // 混批变体：地标与它右侧的野猪同批离场，两只狼仍落进地标原格（整批开算前快照 LastBoardPosition 的口径，不改）。
+    private static void CheckLocationGrantWithMixedBatch()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        LeagueCardsProof.Summon(player, MechanicProof.Boar);                          // 槽 0
+        var location = (BoardObject)Entity.FromCard(player, Cards.FromId("VAC_522"));
+        player.BoardZone.Add(location);                                               // 槽 1
+        var boar = LeagueCardsProof.Summon(player, MechanicProof.Boar);               // 槽 2
+        var donor = LeagueCardsProof.Summon(player, "FP1_002");
+        PayloadRules.GainDeathrattles(location, donor, "EDR_491e");
+        location.ToBeDestroyed = true;
+        boar.ToBeDestroyed = true;
+        game.DeathProcessingAndAuraUpdate();
+        Proof.Check(location.Zone == player.GraveyardZone && boar.Zone == player.GraveyardZone, "both batch members retired");
+        var ids = player.BoardZone.Slots.Select(m => m.Card.Id).ToArray();
+        Proof.Check(ids.SequenceEqual(new[] { MechanicProof.Boar, "FP1_002t", "FP1_002t", "FP1_002" }),
+            $"mixed batch: the wolves still land in the location's retired slot: {string.Join(", ", ids)}");
     }
 
     // 两次全场伤害刚好击杀被强化的野猪，下一轮死亡创建应只处理一次宿主。

@@ -113,5 +113,54 @@ internal static class ReplayBodyProof
         Check(player.BoardZone[1] == first && player.BoardZone[2] == second
             && OldGodRules.UsedAbilities(first) != 0 && OldGodRules.UsedAbilities(second) == 0,
             "insertion keeps each ability ledger with its own body");
+
+        // 探底差异①（深海来客 TSC_940）：-3 减费直接挂在牌库那张实体上，替身和摆进底段的真牌都可能带着
+        // 它；记录点名换体成新卡时减费要照新卡的印刷费搬过去（12_15_19_00_38-22 第 71 步：护甲恰好多 3）。
+        var dredge = NewGame();
+        var digger = dredge.Player2;
+        Mana(digger, 10);
+        Check(DeckScripting.PlantBottom(dredge, 2, new[] { "UNG_830" }), "a real card sits at the deck bottom");
+        var bound = digger.DeckZone[0];
+        Generic.AddEnchantmentBlock(dredge, Cards.FromId("TSC_940e2"), digger.Hero, bound);
+        Check(bound.Cost == bound.Card.Cost - 3, "From the Depths discounted the deck card");
+        var offer = SabberStoneCore.Model.Entities.Entity.FromCard(digger, Cards.FromId("CS2_200"));
+        offer[DiscoverRealRules.BoundEntity] = bound.Id;
+        ReplaySubstitute.PrepareBoundEntity(dredge, digger, offer.Id, "GDB_142");
+        Check(digger.DeckZone[0].Card.Id == "GDB_142"
+            && digger.DeckZone[0].Cost == Cards.FromId("GDB_142").Cost - 3,
+            "the bound deck card keeps its replay-invisible discount through the reveal swap");
+        var clean = digger.DeckZone[1];
+        var plainOffer = SabberStoneCore.Model.Entities.Entity.FromCard(digger, Cards.FromId("CS2_200"));
+        plainOffer[DiscoverRealRules.BoundEntity] = clean.Id;
+        ReplaySubstitute.PrepareBoundEntity(dredge, digger, plainOffer.Id, "GDB_142");
+        Check(digger.DeckZone[1].Card.Id == "GDB_142" && digger.DeckZone[1].Cost == Cards.FromId("GDB_142").Cost,
+            "an undiscounted deck card still swaps cleanly at the new card's printed cost");
+
+        // 探底差异②（萨维斯 EDR_856）：牌库里的加成重演看不见，摆位种出来的手牌打出时是白板——present
+        // 路登记进替身账，AdoptPlayedStandIn 照记录贴身材（12_25_18_57_05-03 第 33 步：4/4 对记录 6/6）。
+        var planted = NewGame();
+        EndTurn(planted.Player1);
+        var taker = planted.Player2;
+        SetHand(taker, "CS2_200");
+        Mana(taker, 10);
+        var playRecord = new ReplayRecord { LocalPlayer = 1, Steps = new()
+        {
+            new StepInfo { Actor = 2, Turn = planted.Turn, Kind = "option", Block = "PLAY",
+                Source = new() { Player = 2, Zone = "HAND", Kind = "MINION", Pos = 1, Card = "CS2_200" },
+                State = ReplayCapture.CaptureState(planted) },
+            new StepInfo { Actor = 2, Turn = planted.Turn + 1, Kind = "option",
+                State = ReplayCapture.CaptureState(planted) }
+        } };
+        playRecord.Steps[1].State.P2.Board = new()
+        {
+            new MinionState { Card = "CS2_200", Kind = "MINION", Attack = 6, Health = 6 }
+        };
+        ReplaySubstitute.EnsureHandCard(planted, playRecord, 0, new ReplayReport());
+        Play(taker, InHand(taker, "CS2_200"));
+        Check(taker.BoardZone[0].AttackDamage == 6 && taker.BoardZone[0].Health == 7,
+            "the deck-planted card enters as a vanilla body");
+        ReplaySubstitute.AdoptPlayedStandIn(planted, playRecord, 0, new ReplayReport());
+        Check(taker.BoardZone[0].AttackDamage == 6 && taker.BoardZone[0].Health == 6,
+            "the deck-planted stand-in is fitted to the record's played body");
     }
 }

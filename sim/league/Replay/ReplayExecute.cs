@@ -447,38 +447,62 @@ internal static class ReplayExecute
                             // 局面（技能牌不是任何区里的实体），记录自己的 choice 步会来答，留着不动。
                             if (round == 0 && !ownHand && step.Branch != null)
                             {
+                                // 同卡古神复制体在记录里不可分辨，认回时掩码可能配错格：分支在这只身上已用、
+                                // 在同卡兄弟身上未用时交换掩码，重枚举选项再答（12_30 第 174 步那类）。
+                                var pending = Player(game, step.Actor).Choice;
+                                if (pending != null && game.IdEntityDic.TryGetValue(pending.SourceId, out var srcE)
+                                    && srcE is Minion body && OldGodRules.SwapUsedMask(body, want))
+                                {
+                                    offers = Runner.Legal(game).OfType<ChooseTask>()
+                                        .Where(t => t.Controller.Choice?.ChoiceType is ChoiceType.GENERAL or ChoiceType.TARGET)
+                                        .Where(t => NumberOf(game, t.Controller) == step.Actor).ToList();
+                                    chosen = offers.FirstOrDefault(offer => ReplayCapture.SameCard(CardOfOffer(offer), want));
+                                    if (chosen != null)
+                                    {
+                                        NoteOnce(report, $"used-mask swap {s}", $"step {number}: the record's branch {want}"
+                                            + $" was not available on the paired copy; the used-ability masks of the two"
+                                            + $" same-card copies were swapped and the branch answered");
+                                    }
+                                }
+                            }
+                            if (chosen == null && round == 0 && !ownHand && step.Branch != null)
+                            {
                                 NoteOnce(report, $"branch {want}", $"step {number}: the record's branch {want} is not among"
                                     + $" the engine's offers [{string.Join(", ", offers.Select(CardOfOffer))}]; the pending"
                                     + " choice is left for the record's own choice step to answer");
                                 break;
                             }
-                            // 这一步的抽牌记录说是从牌库里挑走的（DeckPick）：不换——这一步的效果读的是牌库
-                            // 内容（从牌库里发现、从牌库里施放那类），占位牌库喂不出过滤的候选，后面的选择
-                            // 就开不出来（三连从牌库里发现的那局坐实）。照旧
-                            // 报出去，重试的路上把点名的牌补种进牌库重做（TryRetry 的 plant）。
-                            var deckPick = DeckPick(record, s);
-                            // 混合策略（整库重演的账）：挂起的选择在，就现场采用（-03/-10/-04 的链
-                            // 比梯子植牌多拿 60 步）；挂起的不在（-11 的三连卡组发现，下一发选择开不出来），
-                            // 才报出去走梯子的植牌重做。
-                            if (deckPick.HasValue && !HasPendingChoice(game) && ReplayCapture.SameCard(deckPick.Value.Card, want))
-                                return $"cannot replay step {number} (turn {step.Turn}): pick {want} is not among the engine's"
-                                    + $" offers [{string.Join(", ", offers.Select(CardOfOffer))}] (the record draws it out of"
-                                    + " the deck; it is planted into the deck and this step is redone)";
-                            // 引擎没有这张卡：真对不上，照旧报（真差异不许占位）。
-                            if (ReplayCapture.CardOf(want) == null)
-                                return $"cannot replay step {number} (turn {step.Turn}): pick {want} is not among the engine's"
-                                    + $" offers [{string.Join(", ", offers.Select(CardOfOffer))}] and the engine does not have this card";
-                            // 手牌目标那一格记录自己点名了别的牌：记录自相矛盾，照旧报。
-                            if (ownHand && step.State?.Player(step.Actor)?.Hand is List<string> namedHand
-                                && step.Target.Pos - 1 >= 0 && step.Target.Pos - 1 < namedHand.Count
-                                && namedHand[step.Target.Pos - 1] != null
-                                && !ReplayCapture.SameCard(namedHand[step.Target.Pos - 1], want))
-                                return $"cannot replay step {number} (turn {step.Turn}): pick {want} is not among the engine's"
-                                    + $" offers [{string.Join(", ", offers.Select(CardOfOffer))}] (the record's hand names that slot"
-                                    + $" {namedHand[step.Target.Pos - 1]})";
-                            chosen = PickOfferAt(game, offers, ownHand ? step.Target?.Pos : null) ?? offers[0];
-                            offerEntity = chosen.Choices.Count != 0 ? chosen.Choices[0] : 0;
-                            swapped = true;
+                            // 掩码交换已让分支可答（chosen 非空）时不走占位路：直接拿着答。
+                            if (chosen == null)
+                            {
+                                // 这一步的抽牌记录说是从牌库里挑走的（DeckPick）：不换——这一步的效果读的是牌库
+                                // 内容（从牌库里发现、从牌库里施放那类），占位牌库喂不出过滤的候选，后面的选择
+                                // 就开不出来（三连从牌库里发现的那局坐实）。照旧
+                                // 报出去，重试的路上把点名的牌补种进牌库重做（TryRetry 的 plant）。
+                                var deckPick = DeckPick(record, s);
+                                // 混合策略（整库重演的账）：挂起的选择在，就现场采用（-03/-10/-04 的链
+                                // 比梯子植牌多拿 60 步）；挂起的不在（-11 的三连卡组发现，下一发选择开不出来），
+                                // 才报出去走梯子的植牌重做。
+                                if (deckPick.HasValue && !HasPendingChoice(game) && ReplayCapture.SameCard(deckPick.Value.Card, want))
+                                    return $"cannot replay step {number} (turn {step.Turn}): pick {want} is not among the engine's"
+                                        + $" offers [{string.Join(", ", offers.Select(CardOfOffer))}] (the record draws it out of"
+                                        + " the deck; it is planted into the deck and this step is redone)";
+                                // 引擎没有这张卡：真对不上，照旧报（真差异不许占位）。
+                                if (ReplayCapture.CardOf(want) == null)
+                                    return $"cannot replay step {number} (turn {step.Turn}): pick {want} is not among the engine's"
+                                        + $" offers [{string.Join(", ", offers.Select(CardOfOffer))}] and the engine does not have this card";
+                                // 手牌目标那一格记录自己点名了别的牌：记录自相矛盾，照旧报。
+                                if (ownHand && step.State?.Player(step.Actor)?.Hand is List<string> namedHand
+                                    && step.Target.Pos - 1 >= 0 && step.Target.Pos - 1 < namedHand.Count
+                                    && namedHand[step.Target.Pos - 1] != null
+                                    && !ReplayCapture.SameCard(namedHand[step.Target.Pos - 1], want))
+                                    return $"cannot replay step {number} (turn {step.Turn}): pick {want} is not among the engine's"
+                                        + $" offers [{string.Join(", ", offers.Select(CardOfOffer))}] (the record's hand names that slot"
+                                        + $" {namedHand[step.Target.Pos - 1]})";
+                                chosen = PickOfferAt(game, offers, ownHand ? step.Target?.Pos : null) ?? offers[0];
+                                offerEntity = chosen.Choices.Count != 0 ? chosen.Choices[0] : 0;
+                                swapped = true;
+                            }
                         }
                     }
                     if (swapped && PrepareRuneOffer(game, record, s, offerEntity, want, report))
@@ -672,7 +696,41 @@ internal static class ReplayExecute
         if (pos < 0 || pos >= owner.BoardZone.SlotCount
             || owner.BoardZone.GetSlot(pos) is not Minion target || target.Card.Id != step.Target.Card) return null;
         bool mastery = owner.Choice?.Choices.Any(id => game.IdEntityDic[id].Card.Id == "BE_017t4") == true;
-        return !mastery || !target.HasDeathrattle ? "BE_017t6" : null;
+        if (!mastery || !target.HasDeathrattle) return "BE_017t6";
+        // 过渡不可见、领域和操纵都可用：看下一步——同一只恩佐斯对同一目标再激活、且那一步动了对方
+        // 场面，则这一步是领域（BE_017t6）、操纵留给下一步（12_11_08_46_21-06 第 43/44 步：先领域、
+        // 后操纵的双份触发杀死虚触侍从；顺序反了目标身上就少一次触发）。
+        return DomainBeforeMastery(record, s) ? "BE_017t6" : null;
+    }
+
+    // 目标型分支的领域/操纵都可用且本步过渡不可见时，才向前看一步定顺序（见 LegacyNzothBranch 尾注）。
+    // 本步的对方场面必须没动过（领域只是授予亡语，不动场面）；下一步必须是同一来源、同一目标的激活，
+    // 且它的过渡改动了对方场面——那正是「授予的亡语跟着目标自己的亡语一起触发」的操纵。
+    private static bool DomainBeforeMastery(ReplayRecord record, int s)
+    {
+        var step = record.Steps[s];
+        var next = record.Steps[s + 1];
+        var afterNext = s + 2 < record.Steps.Count ? record.Steps[s + 2].State : record.Final;
+        if (next.Turn != step.Turn || next.Branch != null || next.PickedCard != null || afterNext == null) return false;
+        if (next.Source is not { Zone: "PLAY", Kind: "MINION", Card: "BE_017" } sameSource
+            || sameSource.Player != step.Actor || sameSource.Pos != step.Source.Pos) return false;
+        if (next.Target is not { Zone: "PLAY", Kind: "MINION" } sameTarget
+            || sameTarget.Player != step.Target.Player || sameTarget.Pos != step.Target.Pos
+            || !ReplayCapture.SameCard(sameTarget.Card, step.Target.Card)) return false;
+        int enemy = LeagueInvariants.Other(step.Actor);
+        return SameBoard(step.State?.Player(enemy)?.Board, next.State?.Player(enemy)?.Board)
+            && !SameBoard(next.State?.Player(enemy)?.Board, afterNext.Player(enemy)?.Board);
+    }
+
+    // 两份棋盘行逐项一致（卡、攻、血、嘲讽、圣盾、沉默）。
+    private static bool SameBoard(List<MinionState> one, List<MinionState> other)
+    {
+        if (one == null || other == null || one.Count != other.Count) return false;
+        for (int i = 0; i < one.Count; i++)
+            if (one[i].Card != other[i].Card || one[i].Attack != other[i].Attack || one[i].Health != other[i].Health
+                || one[i].Taunt != other[i].Taunt || one[i].Shield != other[i].Shield || one[i].Silenced != other[i].Silenced)
+                return false;
+        return true;
     }
 
     // 泰坦的技能没有记录（旧格式记录不带 branch，技能激活后的第一目标也常没揭晓）：每个候选在克隆上从

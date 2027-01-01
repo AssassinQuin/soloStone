@@ -1,12 +1,14 @@
+// 显眼的诱饵（ULD_706，引擎文件 Sets/League/ULD_706.cs，[LeagueCard] 自动注册）：6 费 5/5 中立史诗随从，
+// 「亡语：每个玩家从手牌中召唤法力值消耗最低的随从。」断言：双方各召唤自己手里实付费最低的一只（含减费到 0 的）、
+// 手里没有随从的那家不召唤、并列最低时每家一只、冒烟。检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
 using System;
 using System.Linq;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 
-// 显眼的诱饵（ULD_706，引擎文件 Sets/League/ULD_706.cs，登记在 LeagueCards.cs）：6 费 5/5 的中立史诗随从，
-// 「亡语：每个玩家从手牌中召唤法力值消耗最低的随从。」断言：卡表数值、双方各召唤自己手里最便宜的一只、
-// 手里没有随从的那家不召唤、并列最低时每家一只、冒烟。
 internal static class ULD_706Proof
 {
     private const string Id = "ULD_706";
@@ -17,6 +19,7 @@ internal static class ULD_706Proof
         Check(Cards.FromId(Id).Implemented && Cards.FromId(Id).Power?.DeathrattleTask != null, "Blatant Decoy has a behaviour: a Deathrattle");
         Numbers();
         BothPlayersSummonTheirLowest();
+        DiscountedMinionWinsOverPrintedCost();
         EmptyHandPlayerSkipped();
         Smoke();
     }
@@ -48,6 +51,24 @@ internal static class ULD_706Proof
             && !opponent.HandZone.OfType<Minion>().Any(m => m.Card.Id == MechanicProof.Wisp)
             && opponent.HandZone.OfType<Minion>().Any(m => m.Card.Id == MechanicProof.Taunt),
             "each hand lost only its lowest minion; the rest stay");
+    }
+
+    // 手里有被减费到 0 的随从时，亡语按实付费选它：食人魔被减到 0 费，比卡面 1 费的野猪更便宜，
+    // 被召唤的是食人魔（实机 game-2026_12_20_10_32_41-60 第 137 步：被减到 0 的恩佐斯被选中，卡面 2 费的假面狂欢者留在手里）。
+    private static void DiscountedMinionWinsOverPrintedCost()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        MechanicProof.SetHand(player, MechanicProof.Ogre, MechanicProof.Boar);
+        game.DeathProcessingAndAuraUpdate();
+        var ogre = (Minion)MechanicProof.InHand(player, MechanicProof.Ogre);
+        CostRules.AddModifier(ogre, EffectOperator.SUB, ogre.Card.Cost);
+        Check(ogre.Cost == 0, $"the Ogre is cost-reduced to 0: {ogre.Cost}");
+        LeagueCardsProof.Summon(player, Id);
+        MechanicProof.Damage(game, player.BoardZone[0], 5);
+        Check(player.BoardZone.Count(m => m.Card.Id == MechanicProof.Ogre) == 1,
+            $"the discounted (0-Cost) Ogre is summoned over the cheaper-printed Boar: {Board(player)}");
+        Check(player.HandZone.OfType<Minion>().Any(m => m.Card.Id == MechanicProof.Boar), "the 1-Cost Boar stays in hand");
     }
 
     private static void EmptyHandPlayerSkipped()

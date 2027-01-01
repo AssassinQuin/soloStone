@@ -139,7 +139,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				// A minion summoned out of another zone leaves that zone first. The engine's Add never detaches a card from its
 				// old zone (docs/PITFALLS.md), so a deck card summoned through the stack stayed listed in the deck as well: it was
 				// drawn again as the same entity, with the damage it had taken on the board, and a draw that picks a deck card found
-				// it outside the deck (2026-12-13, Madam Goya's copy of a Golden Kobold; All You Can Eat).
+				// it outside the deck (Madam Goya's copy of a Golden Kobold; All You Can Eat).
 				if (summonEntity?.Zone != null && summonEntity.Zone != controller.BoardZone)
 					Generic.RemoveFromZone(controller, summonEntity);
 
@@ -212,11 +212,17 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 						summonPosition = ((Minion) source).LastBoardPosition;
 					break;
 				case SummonSide.DEATHRATTLE:
+					// 亡语主还活着时（操纵类「触发亡语不杀死」的路径）衍生物落它右侧一格：实机 20 处可观测召唤全部
+					// 落亡语主 N+1（如 BE_017 操纵 TTN_700，TIME_872 落其右侧）；LastBoardPosition 只在死亡结算落值，
+					// 活体读作 0 会把衍生物错误地放到最左格。死者照旧复用离场格快照。
 					if (source is Minion m)
-						summonPosition = m.LastBoardPosition;
+						summonPosition = m.Zone == m.Controller.BoardZone ? m.ZonePosition + 1 : m.LastBoardPosition;
 					else if
 						(source is Enchantment e)
-						summonPosition = ((Minion)e.Target).LastBoardPosition;
+					{
+						var host = (Minion)e.Target;
+						summonPosition = host.Zone == host.Controller.BoardZone ? host.ZonePosition + 1 : host.LastBoardPosition;
+					}
 					else goto default;
 					break;
 				case SummonSide.NUMBER:

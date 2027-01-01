@@ -21,6 +21,10 @@ One section per task type; find yours here:
 
 ## Writing a card's behaviour
 
+- **场内随从重排用了 `BoardZone.MoveTo`。** MoveTo 是插入语义（`InsertPhysical`/`Array.Copy` 右移后写入），对已在场上的实体会把它重复插进区域，枚举出现幻影条目（-league-replay 的「Slots 与枚举不一致」是它的表亲）。把在场实体挪到另一个格要走 `BoardZone.Swap`（纯物理格换位）——重演器重排与恩佐斯操纵分支的 beside 搬移都按这条路。*Check:* 对满场随从做一次重排后枚举 `Slots`，数一遍没有重复实体。
+
+- **活体源读 `LastBoardPosition`。** 该标签只在死亡结算落值，活随从读出来恒为 0。亡语召唤落位在 `SummonTask.GetPosition` 的 DEATHRATTLE 案里要按「源还活着 → `ZonePosition + 1`，源已死 → `LastBoardPosition`」分叉，否则活体亡语（石拳食人魔被恩佐斯复活后授予的亡语那类）的召唤全落到 1 号格。
+
 - 抽到施放的法术进入暂离区后，单独执行召唤任务会漏掉入墓和补抽。巨龙的蜡烛（DRG_036t）走正常施法，再检查对局是否仍在进行并补抽。回归同时检查战场、墓地和手牌。
 
 - **两步瞄准先核对回答者。** 混乱吞噬（TTN_932）的任务链初次执行时仍带着敌方目标，`LeagueChoices.Deliver` 能将它送到回答回调。回调必须按法术控制者核验祭品，先断言等待回答时双方都活着，再验证最终去向。只查双方都进墓地会漏掉提前结算。见 `audit-dual`。

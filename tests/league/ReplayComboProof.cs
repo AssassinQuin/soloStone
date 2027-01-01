@@ -2,6 +2,7 @@
 using System.IO;
 using System.Linq;
 using LeagueSim;
+using SabberStoneCore.Actions;
 using static MechanicProof;
 
 internal static class ReplayComboProof
@@ -10,6 +11,7 @@ internal static class ReplayComboProof
     internal static void Run()
     {
         CheckFinalRandom();
+        CheckDomainMasteryOrder();
         var pirates = NewGame();
         var owner = pirates.Player1;
         var cannon = LeagueCardsProof.Summon(owner, "GVG_075");
@@ -53,5 +55,34 @@ internal static class ReplayComboProof
         history.Final.P1.Hero.Armor++;
         Check(ReplayRetry.RetryFinal(history, new ReplayReport(), snapshots, 0) == null,
             "a random stream cannot excuse a different armor value");
+    }
+
+    // 同目标的连续激活、首次过渡不可见且领域/操纵都可用时（推断原本落空，本地玩家的挂起选择留到
+    // 后面答，顺序颠倒）：下一步同一来源同一目标且动了对方场面，则本步是领域。
+    private static void CheckDomainMasteryOrder()
+    {
+        var seq = NewGame();
+        var owner = seq.Player1;
+        var nzoth = LeagueCardsProof.Summon(owner, "BE_017");
+        LeagueCardsProof.Summon(owner, "UNG_830");
+        LeagueCardsProof.Summon(seq.Player2, "CS2_200");
+        Mana(owner, 10);
+        Check(OldGodRules.Activate(owner, nzoth), "activate the Old God with both targeted branches available");
+        var target = new EntityRef { Player = 1, Zone = "PLAY", Kind = "MINION", Pos = 2, Card = "UNG_830" };
+        var source = new EntityRef { Player = 1, Zone = "PLAY", Kind = "MINION", Pos = 1, Card = "BE_017" };
+        var record = new ReplayRecord { LocalPlayer = 1, Steps = new()
+        {
+            new StepInfo { Actor = 1, Turn = seq.Turn, Kind = "option", Block = "PLAY", Source = source, Target = target,
+                State = ReplayCapture.CaptureState(seq) },
+            new StepInfo { Actor = 1, Turn = seq.Turn, Kind = "option", Block = "PLAY", Source = source, Target = target,
+                State = ReplayCapture.CaptureState(seq) }
+        } };
+        record.Final = ReplayCapture.CaptureState(seq);
+        record.Final.P2.Board.Clear();
+        Check(ReplayExecute.LegacyNzothBranch(record, 0, seq) == "BE_017t6",
+            "an invisible targeted activation whose next same-target activation moves the enemy board infers the domain");
+        record.Final.P2.Board = record.Steps[1].State.P2.Board;
+        Check(ReplayExecute.LegacyNzothBranch(record, 0, seq) == null,
+            "the look-ahead stays off when the following transition does not touch the enemy board");
     }
 }

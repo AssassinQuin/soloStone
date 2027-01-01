@@ -60,6 +60,7 @@ internal static class LeagueReplayProof
         DeckSummonIsForced();
         TitanEvidenceFollowsTheRecord();
         HeroPowerPatchKeepsUsed();
+        RenathalFinalHealth();
         clock.Stop();
         Console.WriteLine($"PASS league replay: engine games written as records replay action by action with every"
             + $" step's visible state matching and the winner matching; corrupted records are reported at the right"
@@ -71,7 +72,9 @@ internal static class LeagueReplayProof
             + $" and adopts the pick; a hand card the record knows is planted over a stand-in; hand/deck counts follow the"
             + $" record while real differences stay loud; a deck summon the stand-in deck cannot feed is forced to the"
             + $" record's candidate; a titan ability's removal and copy-source evidence is read off the record's own"
-            + $" state pairs; a hero-power patch preserves the used flag ({clock.Elapsed.TotalSeconds:F1} s)");
+            + $" state pairs; a hero-power patch preserves the used flag; a Renathal 40-health final that"
+            + $" the converter under-reports by ten replays clean with no random retry while a skew that"
+            + $" does not normalize stays loud ({clock.Elapsed.TotalSeconds:F1} s)");
     }
 
     // 压裂没选中的候选里有一张「抽到即召唤」的牌（严厉判决的小鬼 CAP_400t2t）：它在这一步被销毁，不进手牌。
@@ -807,6 +810,89 @@ internal static class LeagueReplayProof
         Check(!swappedReport.Details.Concat(swappedReport.Mismatches).Any(line => line.Contains("power.used")),
             $"the hero power swap reported power.used: {string.Join("; ", swappedReport.Details.Concat(swappedReport.Mismatches).Take(4))}");
         Console.WriteLine("  a hero power patch (skin id or real swap) preserves the used flag");
+    }
+
+    // —— 威奈尔 40 血局的终局口径：起始血量超过 30 的英雄被伤害打死时，记录终局比真实血量少（首步血量 − 30）——
+    //
+    // 记录侧根因：客户端死亡结算剥掉「血量设为 40」的附魔，终局 HEALTH 回 30，转换器 health = HEALTH − DAMAGE
+    // 比死亡瞬间少 10；引擎没有这个剥附魔，重演把起始血量照记录钉成 40（AdoptStart），值是真实的。终局比较
+    // 按「受到的伤害」归一（ReplayState.CompareHero），只对已死英雄且记录首步血量超过 30 的终局生效。
+    private static void RenathalFinalHealth()
+    {
+        const string Fireball = "CS2_029";
+
+        // 单元口径：同一局引擎状态，记录终局写转换器的 −13（HEALTH 30 − DAMAGE 43），传不传首步血量只差那
+        // 一行；报的行里记录值照原文打，跟记录文件对得上。
+        var unit = MechanicProof.NewGame();
+        unit.Player2.Hero.BaseHealth += 10;   // AdoptStart 的同一条路：起始 40
+        MechanicProof.Damage(unit, unit.Player2.Hero, 43);   // 40 − 43 = −3，被打死
+        var engine = ReplayCapture.CaptureState(unit);
+        Check(engine.P2.Hero.Health == -3, $"the hero reads -3 after 43 damage: {engine.P2.Hero.Health}");
+        var start = CloneState(engine);
+        start.P2.Hero.Health = 40;
+        var skewed = CloneState(engine);
+        skewed.P2.Hero.Health = -13;
+        var without = ReplayState.CompareState(unit, skewed, 1);
+        Check(without.Contains("p2.hero.health engine -3 vs record -13"),
+            $"without the first state the skew is a diff: {string.Join("; ", without)}");
+        var normalized = ReplayState.CompareState(unit, skewed, 1, null, false, false, start);
+        Check(normalized.Count == 0, $"the skew normalizes away: {string.Join("; ", normalized)}");
+        // 30 血局照旧大声报（首步血量 30 不归一）；归一救不了真差异：少 11 的谎归一成 −4，仍不等于 −3。
+        var start30 = CloneState(start);
+        start30.P2.Hero.Health = 30;
+        var kept30 = ReplayState.CompareState(unit, skewed, 1, null, false, false, start30);
+        Check(kept30.Contains("p2.hero.health engine -3 vs record -13"),
+            $"a 30-health final keeps the diff: {string.Join("; ", kept30)}");
+        var wrong = CloneState(skewed);
+        wrong.P2.Hero.Health = -14;
+        var loud = ReplayState.CompareState(unit, wrong, 1, null, false, false, start);
+        Check(loud.Contains("p2.hero.health engine -3 vs record -14"),
+            $"a skew that does not normalize stays loud: {string.Join("; ", loud)}");
+        // 活英雄的差异照旧（引擎没死就不归一；这一份两边首步都是 30，不掺 40 血局的口径）。
+        var alive = CloneState(engine);
+        alive.P1.Hero.Health = 22;
+        var keptAlive = ReplayState.CompareState(unit, alive, 1, null, false, false, start30);
+        Check(keptAlive.Count == 1 && keptAlive[0] == "p1.hero.health engine 30 vs record 22",
+            $"an alive hero keeps the diff: {string.Join("; ", keptAlive)}");
+
+        // 端到端：起始 40 血的一局被七发火球（42 点）打死，记录终局照转换器的口径少 10（−12）——整条日志
+        // 样式的重演照旧全对上，而且终局随机重试不触发（归一后差异清零，RetryFinal 没有触发条件）；少 11
+        // 的谎归一成 −3、不等于引擎的 −2，照旧在 final 上报出来。
+        var duel = MirrorGame(Enumerable.Repeat(Fireball, 12).ToList(), new List<string>(), 21);
+        duel.Player2.Hero.BaseHealth += 10;   // 威奈尔：起始 40，记录的第一份状态也是 40
+        var opening1 = OpeningOf(duel, 1);
+        var opening2 = OpeningOf(duel, 2);
+        var steps = new List<StepInfo>();
+        int casts = 0;
+        while (casts < 7 && steps.Count < 60)
+        {
+            var task = Runner.Legal(duel).FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD
+                && t.Source?.Card.Id == Fireball && t.ActionTarget == duel.Player2.Hero);
+            steps.Add(RecordedGame.RecordStep(duel, task ?? Runner.Legal(duel).OfType<EndTurnTask>().First()));
+            if (task != null) casts++;
+        }
+        Check(casts == 7, $"seven fireballs were cast: {casts}");
+        // RecordStep 存的是动作前的状态：再记一步回合结束，末步状态才落在第七发火球之后（血量 −2）。
+        steps.Add(RecordedGame.RecordStep(duel, Runner.Legal(duel).OfType<EndTurnTask>().First()));
+        var final = ReplayCapture.CaptureState(duel);
+        Check(final.P2.Hero.Health == -2, $"p2 ends at -2: {final.P2.Hero.Health}");
+        final.P2.Hero.Health = -12;   // 转换器的口径：HEALTH 30 − DAMAGE 42
+        var record = LogStyle(Assemble("proof-renathal-final", 1, 1, opening1, opening2, steps, final), 1);
+        Check(record.Steps[^1].State.P2.Hero.Health == -2 && record.Final.P2.Hero.Health == -12,
+            $"the record holds the skewed final: step {record.Steps[^1].State.P2.Hero.Health}, final {record.Final.P2.Hero.Health}");
+        ReplayReport report = SafeReplay(record, out string thrown);
+        Check(thrown == null, $"the replayer threw on the skewed final: {thrown}");
+        Check(report.FullyMatched, $"a Renathal final skew does not replay: {report}: {string.Join("; ", report.Details.Take(4))}");
+        Check(report.Retries.Count == 0 && !report.RetriedSteps.Contains(record.Steps.Count),
+            $"the skewed final fell into a random retry: {string.Join("; ", report.Retries.Take(4))}");
+        var lying = LogStyle(Assemble("proof-renathal-final-lie", 1, 1, opening1, opening2, steps, final), 1);
+        lying.Final.P2.Hero.Health = -13;
+        ReplayReport loudly = SafeReplay(lying, out string loudThrown);
+        Check(loudThrown == null && !loudly.FullyMatched
+                && loudly.Details.Any(line => line.Contains("p2.hero.health engine -2 vs record -13")),
+            $"a final skew that does not normalize was not reported: {loudly}: {loudly.Details.FirstOrDefault()}");
+        Console.WriteLine("  a Renathal 40-health final skewed by the death settlement replays clean and"
+            + " without a random retry; a wrong skew stays loud");
     }
 
     private static ReplayRecord Clone(ReplayRecord record) =>

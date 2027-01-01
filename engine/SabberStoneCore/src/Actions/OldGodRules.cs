@@ -54,6 +54,21 @@ namespace SabberStoneCore.Actions
                 && (i == 2 || m.HasDeathrattle));
         }).ToArray();
         public static int UsedAbilities(Minion source) => source[Used];
+        // 重演认回的掩码校正：同卡复制体在记录里不可分辨，认回时掩码可能配错格。记录点名的分支在
+        // 这只身上已用、在同卡兄弟身上未用时交换两只的掩码，让记录的分支可答。交换的是整个掩码，
+        // 两只的已用总数不变；找不到能让分支可用的兄弟就原样返回 false。
+        public static bool SwapUsedMask(Minion source, string abilityId)
+        {
+            int index = Array.IndexOf(Catalog(source.Card.Id), abilityId);
+            if (index < 0 || !HasAbilities(source) || (source[Used] & (1 << index)) == 0) return false;
+            foreach (var sibling in source.Controller.BoardZone.Where(m =>
+                m != source && m.Card.Id == source.Card.Id && HasAbilities(m) && (m[Used] & (1 << index)) == 0))
+            {
+                int swap = source[Used]; source[Used] = sibling[Used]; sibling[Used] = swap;
+                return true;
+            }
+            return false;
+        }
         public static bool HasAbilities(Minion source) => !source.IsSilenced && Catalog(source.Card.Id).Length != 0;
         public static bool BlocksAttack(Minion source) => HasAbilities(source) && source[Used] != 15;
         public static bool CanActivate(Controller owner, Minion source) => owner != null && source != null

@@ -25,11 +25,12 @@
 | # | 问题 | 状态 | 方案 |
 |---|---|---|---|
 | C1 | 临时法力「回合末清」的前提被重演证据否证：真实客户端的 TEMP_RESOURCES 不在回合结束清、在己方下回合资源阶段清，与引擎现行一致（87 记录 1 例滞留、0 例回合末清）；「回合末清」变体重演 +1 diff，已回退。配套真 bug 已修：SpendAllManaTask 双记账（临时份记进 USED 不清 TEMP，负法力实测） | 已结（`temp-mana-expiry` 钉真实边界行为） | 无引擎要改。残留：对手回合滞留值进观察向量（Observation n[8] 读对方现值）——动编码涉训练分布，按「替换基准要人工授权」待负责人裁决 |
-| C2 | 沉默后再授予亡语错误触发卡面亡语，普通与地标同批死亡均已修。附魔以宿主随从为来源，瑞文戴尔男爵翻倍生效 | 已修（`death-granted`） | 地标 `SummonSide.LEFT` 落位仍待独立验证 |
-| C3 | 匿名记录缺失牌库与选择，替身可能改变发现、抽牌和亡语历史 | 部分修复 | 以 tracker §2.1 全量复核为准，沿出牌顺序和场上组合定位首处偏差 |
+| C2 | 沉默后再授予亡语错误触发卡面亡语，普通与地标同批死亡均已修。附魔以宿主随从为来源，瑞文戴尔男爵翻倍生效 | 已修（`death-granted`） | 地标授予亡语的召唤落位已验：`CheckLocationGrantSummonPlacement`（地标死亡后狼落地标原格）与混批变体过闸 |
+| C3 | 匿名记录缺失牌库与选择，替身可能改变发现、抽牌和亡语历史 | 部分修复 | 新修两处：真牌绑定换体保留减费附魔（`PrepareBoundEntity` 按实付费≠卡面费判）、手牌替身打出照记录贴攻血（`SwappedStandIns`）；余项以 tracker §2.1 全量复核为准，沿出牌顺序和场上组合定位首处偏差 |
 | C4 | Gumbel halving 根上跳过候选的落空路径当叶子完成回传，cap=1 角点语义模糊 | 挂账（MCTS 第二批） | 与推理批处理一起做，单独改会碰随机流 |
 | C5 | TIME_713 wanted 盲区待修 | 挂账 | 工具坑清单在 PITFALLS；修复＋proof 一起 |
 | C6 | `cost_report` 读 zcode 本地库（db.sqlite），本机会话读 0，占比报账缺数据源 | 环境侧，仓内修不了 | 负责人给库的访问路径；不修逻辑 |
+| C7 | 恩佐斯操纵分支的亡语 beside 搬移（NzothDreamsEnd.cs 本轮改动）让 random 自博弈局卡死：单动作处理不返回、单核 100%，league-selfplay 的 greedy 段秒过、random 段挂起。二分实测：stash 该文件 31 秒全绿，stash SummonTask（同批另一改动）照样挂——元凶限定在这个文件的搬移段。sim CLI seed 1 正常（26 回合 1 秒），挂的 seed 未定位。机制未核：搬移的 while 是纯交换必终止，怀疑是搬移后的场面在别处触发循环 | 待查（Mac 复核） | `./solo sim --deck db69f7397791 --policy random --opponent-policy random --games 30 --seed 1` 复现，逐 seed 二分；最小局面拿到后按机制修 |
 
 ## 已修留痕（本轮，git 有账）
 
