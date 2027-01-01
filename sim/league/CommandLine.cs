@@ -28,6 +28,7 @@ public sealed class CommandLine
     public string ReplayDir { get; private set; }
     public string Cards { get; private set; }
     public string ReplayReport { get; private set; }
+    public string ReplayExemptions { get; private set; }
     public bool ReplayContinue { get; private set; }
     public string RecordDir { get; private set; }
     public int First { get; private set; } = 1;
@@ -107,6 +108,7 @@ public sealed class CommandLine
                 case "--replay-dir": options.ReplayDir = Next(); break;
                 case "--cards": options.Cards = Next(); break;
                 case "--replay-report": options.ReplayReport = Next(); break;
+                case "--replay-exemptions": options.ReplayExemptions = Next(); break;
                 case "--replay-continue": options.ReplayContinue = true; break;
                 case "--record-dir": options.RecordDir = Next(); break;
                 case "--first": options.First = int.Parse(Next()); break;

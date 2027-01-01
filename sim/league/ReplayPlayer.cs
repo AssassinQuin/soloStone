@@ -39,6 +39,8 @@ public sealed class ReplayReport
     // 记录里的状态出发（之后还对不上就是那一步自己的事）。Mismatches 是每一处（第几步、之前那一步做的什么、差在哪），
     // StepsClean 是之前的状态对上、这一步也做了的步数，Continued 是记录的步骤走完了。
     public List<string> Mismatches { get; } = new();
+    /// <summary>命中 data/replay-exemptions.json 的差异行（记录侧对照盲区，行尾带豁免原因）；不算差异，也不挡全对齐。</summary>
+    public List<string> Exempted { get; } = new();
     /// <summary>原记录的步数，开局失败时也保留。</summary>
     public int RecordedSteps { get; internal set; }
     /// <summary>发生状态校正的记录步号，从 1 开始，同一步只列一次。</summary>

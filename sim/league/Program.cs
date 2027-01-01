@@ -621,6 +621,7 @@ static int SamplesFromReplay(CommandLine options)
 
 static int Replay(CommandLine options)
 {
+    ReplayExemptions.Load(options.ReplayExemptions);
     var files = new List<string>(options.Replays);
     if (options.ReplayDir != null)
         files.AddRange(Directory.EnumerateFiles(options.ReplayDir, "*.json").OrderBy(path => path, StringComparer.Ordinal));
@@ -649,6 +650,7 @@ static int Replay(CommandLine options)
         try
         {
             report = ReplayPlayer.Replay(record, options.Verbose, options.ReplayContinue);
+            ReplayExemptions.Apply(report, Path.GetFileName(file));
         }
         catch (Exception error)
         {
@@ -661,6 +663,7 @@ static int Replay(CommandLine options)
         }
         results.Add((Path.GetFileName(file), report, null));
         foreach (string note in report.Notes) Console.WriteLine("  note: " + note);
+        foreach (string exempted in report.Exempted) Console.WriteLine("  = exempted: " + exempted);
         foreach (string finding in report.LegalFindings) Console.WriteLine(finding);
         foreach (string retry in report.Retries) Console.WriteLine(retry);
         if (report.FullyMatched)
@@ -701,7 +704,8 @@ static void WriteReplayReport(string path, List<(string File, ReplayReport Repor
         inferredPotionSteps = entry.Report?.InferredPotionSteps,
         skippedSteps = entry.Report?.SkippedSteps, deferredSteps = entry.Report?.DeferredSteps, boundTargetSteps = entry.Report?.BoundTargetSteps,
         openingFailure = entry.Report?.OpeningFailure,
-        mismatches = entry.Report?.Mismatches, stepsClean = entry.Report?.StepsClean, continued = entry.Report?.Continued,
+        mismatches = entry.Report?.Mismatches, exempted = entry.Report?.Exempted,
+        stepsClean = entry.Report?.StepsClean, continued = entry.Report?.Continued,
     });
     Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
     File.WriteAllText(path, JsonSerializer.Serialize(new

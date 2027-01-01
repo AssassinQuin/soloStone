@@ -47,7 +47,9 @@ def main(argv):
     tot_new = sum(places(r) for r in new.values())
     mo = {n for n, r in old.items() if r.get('fullyMatched')}
     mn = {n for n, r in new.items() if r.get('fullyMatched')}
-    print(f'total places: {tot_old} -> {tot_new}')
+    ex_new = sum(len(r.get('exempted') or []) for r in new.values())
+    ex_old = sum(len(r.get('exempted') or []) for r in old.values())
+    print(f'total places: {tot_old} -> {tot_new}  (exempted: {ex_old} -> {ex_new})')
     print(f'fully matched: {len(mo)} -> {len(mn)}  (new: {sorted(mn - mo)}, lost: {sorted(mo - mn)})')
 
     regressed, improved = [], []
