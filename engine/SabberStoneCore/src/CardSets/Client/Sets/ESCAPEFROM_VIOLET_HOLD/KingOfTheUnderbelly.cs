@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class KingOfTheUnderbelly
     {
-        [StandardCard("JAIL_831", 125998)]
+        [LeagueCard("JAIL_831", 125998, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

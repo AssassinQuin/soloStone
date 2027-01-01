@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class LivingMonument
     {
-        [LeagueCard("ULD_193", 54272)]
+        [LeagueCard("ULD_193", 54272, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         // 37.0 export: base/Core Wisp plus the Undead Wisp tokens; stats and name lookalikes do not qualify.
         internal static bool Wisp(ICharacter target) => target.Card.Id is
             "CS2_231" or "CORE_CS2_231" or "OG_195c" or "GIL_553t" or "GILA_BOSS_55t" or "EDR_851t";
-        [StandardCard("EDR_804",114012)]
+        [LeagueCard("EDR_804",114012, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

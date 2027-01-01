@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class FarseerWo
     {
-        [StandardCard("TIME_013",119686)]
+        [LeagueCard("TIME_013",119686, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;

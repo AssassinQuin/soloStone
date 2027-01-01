@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Chronikar
     {
-        [StandardCard("END_006",121063)]
+        [LeagueCard("END_006",121063, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Effects.Attack_N(3).ApplyTo(c.Hero,true);
             }) };
         }
-        [StandardCard("END_006e",123974)]
+        [LeagueCard("END_006e",123974, StandardModule = true)]
         internal static void Timer(Card card)
         {
  card.Implemented = true;

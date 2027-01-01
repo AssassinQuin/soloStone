@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Hydralodon
     {
-        [StandardCard("TSC_950", 72935)]
+        [LeagueCard("TSC_950", 72935, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -27,8 +27,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }) };
         }
 
-        [StandardCard("TSC_950t", 72937)]
-        [StandardCard("TSC_950t2", 85857)]
+        [LeagueCard("TSC_950t", 72937, StandardModule = true)]
+        [LeagueCard("TSC_950t2", 85857, StandardModule = true)]
         internal static void Token(Card card)
         {
  card.Implemented = true;

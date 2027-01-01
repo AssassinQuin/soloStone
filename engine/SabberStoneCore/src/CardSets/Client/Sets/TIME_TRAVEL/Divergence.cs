@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Divergence
     {
-        [StandardCard("TIME_030", 120489)]
+        [LeagueCard("TIME_030", 120489, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -41,10 +41,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 PayloadRules.Clear(s);
             }) };
         }
-        [StandardCard("TIME_030e1", 123012)]
+        [LeagueCard("TIME_030e1", 123012, StandardModule = true)]
         // 外部费用附魔声明：脚本值在最终费用阶段扣减，不进 CostManager；CostRules 按这个声明识别与移除。
         internal static void CostHalf(Card card) { card.Implemented = true; card.ExpiresOnHandExit = true; card.ExternalCostEnchant = true; card.Power = new Power(); }
-        [StandardCard("TIME_030e2", 123013)]
+        [LeagueCard("TIME_030e2", 123013, StandardModule = true)]
         internal static void StatsHalf(Card card) { card.Implemented = true; card.Power = new Power {
             Enchant = new Enchant(Effects.SetAttackHealth(0)) { UseScriptTag = true } }; }
     }

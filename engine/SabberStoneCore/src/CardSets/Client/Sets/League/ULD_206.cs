@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class RestlessMummy
     {
-        [LeagueCard("ULD_206", 53407)]
+        [LeagueCard("ULD_206", 53407, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

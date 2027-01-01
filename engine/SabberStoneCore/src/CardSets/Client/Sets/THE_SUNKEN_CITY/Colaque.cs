@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Colaque
     {
-        [StandardCard("TSC_026", 71712)]
+        [LeagueCard("TSC_026", 71712, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -26,7 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 p.Controller.BoardZone.AnyInteractable(m => m.Card.Id == "TSC_026t" && !m.IsDead)), GameTag.IMMUNE) };
         }
 
-        [StandardCard("TSC_026t", 71828)]
+        [LeagueCard("TSC_026t", 71828, StandardModule = true)]
         internal static void Token(Card card)
         {
  card.Implemented = true;

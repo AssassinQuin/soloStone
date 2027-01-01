@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class TheEternalHold
     {
-        [StandardCard("TIME_446",120999)]
+        [LeagueCard("TIME_446",120999, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             var actor=Enchantment.GetInstance(c,(IPlayable)s,c,Cards.FromId("TIME_446e"));
             CostRules.AddNextCardRule(c,cardType:CardType.MINION,setCost:1,enchantmentId:actor.Id);
         }
-        [StandardCard("TIME_446e",121048)]
+        [LeagueCard("TIME_446e",121048, StandardModule = true)]
  internal static void ConfigureRule(Card card) { card.Implemented=true; card.Power=new Power(); }
     }
 }

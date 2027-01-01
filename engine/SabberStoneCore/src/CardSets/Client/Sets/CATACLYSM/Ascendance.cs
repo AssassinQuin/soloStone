@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static OfflinePoolFilter Filter() => OfflinePoolFilter.Random(type: CardType.MINION);
         internal static PoolRequirement[] DeclarePools() => new[] { new PoolRequirement("evolve-minion", Filter(), new[] { "SHAMAN" },
             PoolCostBinding.StackNumber, 2, allowThinExactCost: true, destination: PoolDestination.Transform) };
-        [StandardCard("CATA_567", DbfId)]
+        [LeagueCard("CATA_567", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -47,7 +47,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             }) };
         }
-        [StandardCard("CATA_567e", 122965)]
+        [LeagueCard("CATA_567e", 122965, StandardModule = true)]
         internal static void ConfigureReturn(Card card)
         {
             card.Implemented = true;

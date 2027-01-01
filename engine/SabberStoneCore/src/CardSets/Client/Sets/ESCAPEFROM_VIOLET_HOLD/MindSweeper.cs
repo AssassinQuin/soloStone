@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class MindSweeper
     {
-        [StandardCard("JAIL_432",126122)]
+        [LeagueCard("JAIL_432",126122, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

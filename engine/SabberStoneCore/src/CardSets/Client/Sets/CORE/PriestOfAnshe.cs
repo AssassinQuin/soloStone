@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class PriestOfAnshe
     {
-        [StandardCard("CORE_BAR_313",129172)]
+        [LeagueCard("CORE_BAR_313",129172, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;card.ConsumesHistory=true;
@@ -27,7 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }) };
         }
         private static bool Condition(IPlayable source)=>HealingRules.RestoredHealthThisTurn(source.Controller);
-        [StandardCard("BAR_313e",62882)]
+        [LeagueCard("BAR_313e",62882, StandardModule = true)]
         internal static void Buff(Card card)
         { card.Implemented=true;card.Power=new Power { Enchant=new Enchant(Effects.AttackHealth_N(3)) }; }
     }

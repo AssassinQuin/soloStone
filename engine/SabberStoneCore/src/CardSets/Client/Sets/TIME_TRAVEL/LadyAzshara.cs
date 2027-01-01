@@ -19,10 +19,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static OfflinePoolFilter Filter()=>OfflinePoolFilter.Random(type:CardType.SPELL);
         [OfflinePool("TIME_211",119928)]
         internal static PoolRequirement[] Pools()=>new[]{new PoolRequirement("well-spells",Filter(),new[]{"DRUID"})};
-        [StandardCard("TIME_211",119928)]
+        [LeagueCard("TIME_211",119928, StandardModule = true)]
  internal static void Configure(Card card) { card.Implemented=true; card.ExcludedFromGeneration = true; card.Power=new Power(); } // 生成排除：客户端 tag 2936（Fabled 特殊卡不生成）。
-        [StandardCard("TIME_211a",120204)]
-        [StandardCard("TIME_211b",120205)]
+        [LeagueCard("TIME_211a",120204, StandardModule = true)]
+        [LeagueCard("TIME_211b",120205, StandardModule = true)]
         internal static void Option(Card card)
         {
  card.Implemented=true;
@@ -40,8 +40,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             }) };
         }
-        [StandardCard("TIME_211t1",119929)]
-        [StandardCard("TIME_211t1t",120200)]
+        [LeagueCard("TIME_211t1",119929, StandardModule = true)]
+        [LeagueCard("TIME_211t1t",120200, StandardModule = true)]
         internal static void Well(Card card)
         {
  card.Implemented=true;
@@ -60,8 +60,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 s[GameTag.LOCATION_ACTION_COOLDOWN]=1;
             }) } };
         }
-        [StandardCard("TIME_211t2",119930)]
-        [StandardCard("TIME_211t2t",120202)]
+        [LeagueCard("TIME_211t2",119930, StandardModule = true)]
+        [LeagueCard("TIME_211t2t",120202, StandardModule = true)]
         internal static void City(Card card)
         {
  card.Implemented=true;
@@ -76,9 +76,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     s[GameTag.LOCATION_ACTION_COOLDOWN]=1;
                 }) } };
         }
-        [StandardCard("TIME_211t1te",120201)]
+        [LeagueCard("TIME_211t1te",120201, StandardModule = true)]
         internal static void Eternalized(Card card) { card.Implemented=true; card.Power=new Power(); }
-        [StandardCard("TIME_211t2te",120203)]
+        [LeagueCard("TIME_211t2te",120203, StandardModule = true)]
         internal static void Strength(Card card) { card.Implemented=true; card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(0),Effects.Health_N(0)) {UseScriptTag=true} }; }
     }
 }

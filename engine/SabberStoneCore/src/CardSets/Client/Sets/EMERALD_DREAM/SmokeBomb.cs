@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             OfflinePoolFilter.Discover(type: CardType.MINION, keyword: GameTag.BATTLECRY),
             OfflinePoolFilter.Discover(type: CardType.MINION, keyword: GameTag.STEALTH));
         internal static PoolRequirement[] DeclarePools() => new[] { new PoolRequirement("keyword-union", Filter(), new[] { "ROGUE" }) };
-        [StandardCard("FIR_920", DbfId)]
+        [LeagueCard("FIR_920", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Stormbrewer
     {
         internal const int DbfId = 117885;
-        [StandardCard("TLC_107", DbfId)]
+        [LeagueCard("TLC_107", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

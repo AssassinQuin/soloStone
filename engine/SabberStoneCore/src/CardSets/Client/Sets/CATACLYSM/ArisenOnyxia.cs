@@ -13,15 +13,15 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ArisenOnyxia
     {
-        [StandardCard("CATA_155", 124138)]
+        [LeagueCard("CATA_155", 124138, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             ColossalRules.Declare(card, "CATA_155t", "CATA_155t1");
             card.Power = new Power();
         }
-        [StandardCard("CATA_155t", 124139)]
-        [StandardCard("CATA_155t1", 125416)]
+        [LeagueCard("CATA_155t", 124139, StandardModule = true)]
+        [LeagueCard("CATA_155t1", 125416, StandardModule = true)]
         internal static void ConfigureWing(Card card)
         {
             card.Implemented = true;
@@ -38,13 +38,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     Generic.AddHandPhase(c, generated);
                 }) } };
         }
-        [StandardCard("CATA_155e", 124143)]
+        [LeagueCard("CATA_155e", 124143, StandardModule = true)]
         internal static void ConfigureScales(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Health_N(0)) { UseScriptTag = true } };
         }
-        [StandardCard("CATA_155e2", 129203)]
+        [LeagueCard("CATA_155e2", 129203, StandardModule = true)]
         internal static void ConfigureBlood(Card card)
         {
             card.Implemented = true;

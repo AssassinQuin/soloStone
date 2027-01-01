@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class NoxiousBribe
     {
         internal static OfflinePoolFilter Filter() => OfflinePoolFilter.Discover(keyword: GameTag.CHOOSE_ONE);
-        [StandardCard("JAIL_861", 126054)]
+        [LeagueCard("JAIL_861", 126054, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -26,7 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     Generic.DrawCard(c.Opponent, definition);
                 })) };
         }
-        [StandardCard("JAIL_861e", 132587)]
+        [LeagueCard("JAIL_861e", 132587, StandardModule = true)]
         internal static void ConfigureMark(Card card)
         {
             card.Implemented = true;

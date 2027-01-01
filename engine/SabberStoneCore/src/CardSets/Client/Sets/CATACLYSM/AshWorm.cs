@@ -6,14 +6,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class AshWorm
     {
-        [StandardCard("MEND_040", 123472)]
+        [LeagueCard("MEND_040", 123472, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Dormant = new DormantDefinition(null, "MEND_040e2", awakenCondition: SelfCondition.IsBoardFull);
             card.Power = new Power();
         }
-        [StandardCard("MEND_040e2", 123663)]
+        [LeagueCard("MEND_040e2", 123663, StandardModule = true)]
         internal static void ConfigureCondition(Card card)
         {
             card.Implemented = true;

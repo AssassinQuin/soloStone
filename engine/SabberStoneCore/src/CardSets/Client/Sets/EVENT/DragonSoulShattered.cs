@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         public static bool IsInternalTag(GameTag tag) => tag == ChainRoot || tag == ChainOrder;
         internal static bool Essence(Card card) => card != null && card.Id.Length == 16 && card.Id.StartsWith("CATA_EVENT_110t")
             && card.Id[15] >= '2' && card.Id[15] <= '7';
-        [StandardCard("CATA_EVENT_110", 123345)]
+        [LeagueCard("CATA_EVENT_110", 123345, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -96,15 +96,15 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 return TaskState.COMPLETE;
             }) };
         }
-        [StandardCard("CATA_EVENT_110t2", 123339)] internal static void Red(Card c) {
+        [LeagueCard("CATA_EVENT_110t2", 123339, StandardModule = true)] internal static void Red(Card c) {
             c.SetPlayRequirements(new System.Collections.Generic.Dictionary<PlayReq,int> {
                 [PlayReq.REQ_TARGET_TO_PLAY] = 0, [PlayReq.REQ_ENEMY_TARGET] = 0 }); ConfigureEssence(c);
         }
-        [StandardCard("CATA_EVENT_110t3", 123340)] internal static void Blue(Card c) => ConfigureEssence(c);
-        [StandardCard("CATA_EVENT_110t4", 123341)] internal static void Bronze(Card c) => ConfigureEssence(c);
-        [StandardCard("CATA_EVENT_110t5", 123342)] internal static void Black(Card c) => ConfigureEssence(c);
-        [StandardCard("CATA_EVENT_110t6", 123343)] internal static void Green(Card c) => ConfigureEssence(c);
-        [StandardCard("CATA_EVENT_110t7", 123349)] internal static void Storm(Card c) => ConfigureEssence(c);
-        [StandardCard("CATA_EVENT_110t6t", 132017)] internal static void Dragon(Card c) { c.Implemented = true; Cards.DeclareLegacyPoolExclusion(c); }
+        [LeagueCard("CATA_EVENT_110t3", 123340, StandardModule = true)] internal static void Blue(Card c) => ConfigureEssence(c);
+        [LeagueCard("CATA_EVENT_110t4", 123341, StandardModule = true)] internal static void Bronze(Card c) => ConfigureEssence(c);
+        [LeagueCard("CATA_EVENT_110t5", 123342, StandardModule = true)] internal static void Black(Card c) => ConfigureEssence(c);
+        [LeagueCard("CATA_EVENT_110t6", 123343, StandardModule = true)] internal static void Green(Card c) => ConfigureEssence(c);
+        [LeagueCard("CATA_EVENT_110t7", 123349, StandardModule = true)] internal static void Storm(Card c) => ConfigureEssence(c);
+        [LeagueCard("CATA_EVENT_110t6t", 132017, StandardModule = true)] internal static void Dragon(Card c) { c.Implemented = true; Cards.DeclareLegacyPoolExclusion(c); }
     }
 }

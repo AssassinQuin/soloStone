@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     {
         internal static readonly string[] Adaptations = { "UNG_999t2", "UNG_999t3", "UNG_999t4", "UNG_999t5", "UNG_999t6",
             "UNG_999t7", "UNG_999t8", "UNG_999t10", "UNG_999t13", "UNG_999t14" };
-        [StandardCard("TLC_229t14", 120778)]
+        [LeagueCard("TLC_229t14", 120778, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -27,14 +27,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
             });
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/TLC_229t14/v1", choose, remember, choose, remember) };
         }
-        [StandardCard("TLC_229t14e", 120779)]
+        [LeagueCard("TLC_229t14e", 120779, StandardModule = true)]
         internal static void Memory(Card card)
         {
             card.Implemented = true;
             card.Power = new Power();
             QuestRules.RegisterPlayedMinionEffect(120779, Apply);
         }
-        [StandardCard("UNG_999t4", 41059)]
+        [LeagueCard("UNG_999t4", 41059, StandardModule = true, UsesLegacy = true)]
         internal static void RockyCarapace(Card card)
         {
             AncientStegodon.ConfigureOption(card);

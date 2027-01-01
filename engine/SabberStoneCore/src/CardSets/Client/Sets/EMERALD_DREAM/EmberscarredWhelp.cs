@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static OfflinePoolFilter Pool => OfflinePoolFilter.Discover(minCost:5,maxCost:5);
         [OfflinePool("FIR_927",115656)]
         internal static PoolRequirement[] Pools() => new[]{new PoolRequirement("five-cost",Pool,new[]{"SHAMAN"})};
-        [StandardCard("FIR_927",115656)]
+        [LeagueCard("FIR_927",115656, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;

@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class Hippogryph
     {
-        [LeagueCard("DRG_065", 55415)]
+        [LeagueCard("DRG_065", 55415, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

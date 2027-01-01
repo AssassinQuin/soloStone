@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class Candletaker
     {
-        [LeagueCard("ULD_205", 53402)]
+        [LeagueCard("ULD_205", 53402, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

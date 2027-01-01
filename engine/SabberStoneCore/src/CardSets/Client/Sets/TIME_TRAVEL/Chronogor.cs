@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Chronogor
     {
-        [StandardCard("TIME_032", 120491)]
+        [LeagueCard("TIME_032", 120491, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

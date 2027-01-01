@@ -16,15 +16,15 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class StoryOfSulfuras
     {
-        [StandardCard("TLC_632", 117874)]
+        [LeagueCard("TLC_632", 117874, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => BasicHeroPowerRules.SwapForTwoUses(c, s)) };
         }
-        [StandardCard("TLC_632t2", 119640)]
+        [LeagueCard("TLC_632t2", 119640, StandardModule = true)]
         internal static void ConfigureLastPower(Card card) => ConfigurePower(card);
-        [StandardCard("TLC_632t", 119639)]
+        [LeagueCard("TLC_632t", 119639, StandardModule = true)]
         internal static void ConfigurePower(Card card)
         {
  card.Implemented = true;

@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class CoreLivingRoots
     {
-        [StandardCard("CORE_AT_037", 76289)]
+        [LeagueCard("CORE_AT_037", 76289, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -22,11 +22,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.ChooseOneOptions = new[] { "AT_037a", "AT_037b" };
             card.PrivateChooseOneOffer = true;
         }
-        [StandardCard("AT_037a", 2789)]
+        [LeagueCard("AT_037a", 2789, StandardModule = true, UsesLegacy = true)]
         internal static void Configure0(Card card) => card.Implemented = true;
-        [StandardCard("AT_037b", 2791)]
+        [LeagueCard("AT_037b", 2791, StandardModule = true, UsesLegacy = true)]
         internal static void Configure1(Card card) => card.Implemented = true;
-        [StandardCard("AT_037t", 2790)]
+        [LeagueCard("AT_037t", 2790, StandardModule = true, UsesLegacy = true)]
         internal static void Configure2(Card card) => card.Implemented = true;
     }
 }

@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class TalyaEarthstrider
     {
-        [StandardCard("MEND_304", 123492)]
+        [LeagueCard("MEND_304", 123492, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

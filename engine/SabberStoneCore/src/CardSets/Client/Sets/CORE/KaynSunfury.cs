@@ -6,7 +6,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class KaynSunfury
     {
         internal const int DbfId = 102184;
-        [StandardCard("CORE_BT_187", DbfId)]
+        [LeagueCard("CORE_BT_187", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

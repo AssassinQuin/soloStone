@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class DissolvingOoze
     {
         internal const int DbfId = 118252;
-        [StandardCard("TLC_252", DbfId)]
+        [LeagueCard("TLC_252", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -30,7 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }) };
         }
 
-        [StandardCard("TLC_829t", 117614)]
+        [LeagueCard("TLC_829t", 117614, StandardModule = true)]
         internal static void ConfigureBones(Card card)
         {
             card.Implemented = true;
@@ -43,7 +43,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }) };
         }
 
-        [StandardCard("TLC_829te", 117621)]
+        [LeagueCard("TLC_829te", 117621, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Ghuun
     {
-        [StandardCard("BE_287",130341)]
+        [LeagueCard("BE_287",130341, StandardModule = true, Version = "b5acb7d5f08c")]
         internal static void Configure(Card card)
         {
  card.Implemented=true;card.ConsumesHistory=true;
@@ -40,10 +40,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
         }
         private static int Budget(IPlayable source)=>6+source.Game.HistoryFacts.Query.CompletedPlays()
             .Where(f=>f.ControllerId==source.Controller.Id && f.DefinitionKnown).Sum(f=>f.Definition.Materialize()[GameTag.COST_BLOOD]);
-        [StandardCard("BE_287e",130637)]
+        [LeagueCard("BE_287e",130637, StandardModule = true)]
         internal static void Boon(Card card)
         { card.Implemented=true;card.Power=new Power { Enchant=new Enchant(Effects.Health_N(1)) }; }
-        [StandardCard("BE_287e2",131129)]
+        [LeagueCard("BE_287e2",131129, StandardModule = true)]
         internal static void Curse(Card card)
         { card.Implemented=true;card.Power=new Power { Enchant=new Enchant(Effects.Health_N(-1)) }; }
     }

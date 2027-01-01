@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class OathbindersAura
     {
-        [StandardCard("BE_146", 130673)]
+        [LeagueCard("BE_146", 130673, StandardModule = true)]
         internal static void Configure(Card card) => AuraSpellRules.Declare(card, holyCast:
             new CustomTask((g, c, s, t, stack) => {
                 if (c.BoardZone.IsFull) return;

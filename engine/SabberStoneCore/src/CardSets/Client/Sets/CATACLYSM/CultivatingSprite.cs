@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class CultivatingSprite
     {
         internal const int BulbDbfId = 123854;
-        [StandardCard("MEND_100", 123849)]
+        [LeagueCard("MEND_100", 123849, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -26,7 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static PoolRequirement[] DeclarePools() => new[] { new PoolRequirement("bulb-exact-spells", Filter(), new[] { "NEUTRAL" },
             PoolCostBinding.StackNumber, 1, allowThinExactCost: true, destination: PoolDestination.Other) };
         private static int Tier(IPlayable bulb) => PayloadRules.Entries(bulb, BulbDbfId).SingleOrDefault()?[PayloadRules.Value] ?? 1;
-        [StandardCard("MEND_100t", BulbDbfId)]
+        [LeagueCard("MEND_100t", BulbDbfId, StandardModule = true)]
         internal static void ConfigureBulb(Card card)
         {
             card.Implemented = true;

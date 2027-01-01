@@ -43,7 +43,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const string HeartPowerId = "ULD_291p";
         internal const string EnchantId = "ULD_291pe";
 
-        [LeagueCard("ULD_291", 54369)]
+        [LeagueCard("ULD_291", 54369, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -77,7 +77,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 维尔纳尔之心（ULD_291p）：2 费英雄技能，用它给自己挂 ULD_291pe（本回合战吼触发两次）。
-        [LeagueCard("ULD_291p", 54370)]
+        [LeagueCard("ULD_291p", 54370, UsesLegacy = true)]
         internal static void ConfigureHeartPower(Card card)
         {
             card.Implemented = true;
@@ -85,7 +85,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 附魔 ULD_291pe：玩家光环 EXTRA_BATTLECRIES_BASE = 1；一回合附魔（自带行 338），回合结束收走。
-        [LeagueCard("ULD_291pe", 54374)]
+        [LeagueCard("ULD_291pe", 54374, UsesLegacy = true)]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

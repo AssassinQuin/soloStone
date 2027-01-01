@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Frostmourne
     {
-        [StandardCard("CORE_RLK_086", 111316)]
+        [LeagueCard("CORE_RLK_086", 111316, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

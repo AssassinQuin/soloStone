@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Fetcher
     {
         internal const int DbfId = 128892;
-        [StandardCard("BE_044", DbfId)]
+        [LeagueCard("BE_044", DbfId, StandardModule = true)]
         internal static void Configure(Card card) => AssembleRules.Configure(card);
 
         [OfflinePool("BE_044", DbfId)]

@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class CursedCatacombs
     {
         internal const int DbfId = 117892;
-        [StandardCard("TLC_451", DbfId)]
+        [LeagueCard("TLC_451", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

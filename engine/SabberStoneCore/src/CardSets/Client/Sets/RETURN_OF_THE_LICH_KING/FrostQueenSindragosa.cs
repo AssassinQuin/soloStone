@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class FrostQueenSindragosa
     {
-        [StandardCard("NX2_037", 87329)]
+        [LeagueCard("NX2_037", 87329, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -27,8 +27,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 SingleTask = new CustomTask((g,c,s,t,k) => { if (t is Minion m && m.Zone == c.Opponent.BoardZone && !m.Untouchable) m.Destroy(); }) } };
         }
 
-        [StandardCard("NX2_037t", 87330)]
-        [StandardCard("NX2_037t2", 94607)]
+        [LeagueCard("NX2_037t", 87330, StandardModule = true)]
+        [LeagueCard("NX2_037t2", 94607, StandardModule = true)]
         internal static void Token(Card card)
         {
  card.Implemented = true;

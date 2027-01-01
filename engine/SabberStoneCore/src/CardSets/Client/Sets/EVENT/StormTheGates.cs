@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class StormTheGates
     {
-        [StandardCard("TLC_EVENT_400", 120648)]
+        [LeagueCard("TLC_EVENT_400", 120648, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true; card.ConsumesHistory = true;

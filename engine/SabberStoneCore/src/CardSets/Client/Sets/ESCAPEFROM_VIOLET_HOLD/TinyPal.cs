@@ -20,17 +20,17 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static PoolRequirement[] EarthPool() => new[] { new PoolRequirement("earth-minion", Earth(), new[] { "SHAMAN" }, allowThinExactCost: true, destination: PoolDestination.Summon) };
         internal static PoolRequirement[] AirPool() => new[] { new PoolRequirement("air-battlecry", Air(), new[] { "SHAMAN" }) };
 
-        [StandardCard("JAIL_458", 127711)]
+        [LeagueCard("JAIL_458", 127711, StandardModule = true)]
         internal static void Configure(Card card)
         {
             ConfigureForm(card);
             card.Power.PowerTask = new DecisionBattlecryTask("client/JAIL_458/v1",
                 new DiscoverThenContinueTask(Forms[0], Forms.Skip(1).ToArray()), Reload());
         }
-        [StandardCard("JAIL_458t1", 127713)] internal static void Frost(Card card) => ConfigureForm(card);
-        [StandardCard("JAIL_458t2", 127715)] internal static void Fire(Card card) => ConfigureForm(card);
-        [StandardCard("JAIL_458t3", 127716)] internal static void Earth(Card card) => ConfigureForm(card);
-        [StandardCard("JAIL_458t4", 127717)] internal static void Air(Card card) => ConfigureForm(card);
+        [LeagueCard("JAIL_458t1", 127713, StandardModule = true)] internal static void Frost(Card card) => ConfigureForm(card);
+        [LeagueCard("JAIL_458t2", 127715, StandardModule = true)] internal static void Fire(Card card) => ConfigureForm(card);
+        [LeagueCard("JAIL_458t3", 127716, StandardModule = true)] internal static void Earth(Card card) => ConfigureForm(card);
+        [LeagueCard("JAIL_458t4", 127717, StandardModule = true)] internal static void Air(Card card) => ConfigureForm(card);
 
         private static void ConfigureForm(Card card)
         {

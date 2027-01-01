@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class PerennialSerpent
     {
         internal const int DbfId = 120181;
-        [StandardCard("TIME_022", DbfId)]
+        [LeagueCard("TIME_022", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

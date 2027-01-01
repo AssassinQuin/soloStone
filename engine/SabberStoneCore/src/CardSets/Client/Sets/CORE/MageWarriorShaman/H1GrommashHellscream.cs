@@ -6,7 +6,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class H1GrommashHellscream
     {
-        [StandardCard("CORE_EX1_414", 69643)]
+        [LeagueCard("CORE_EX1_414", 69643, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

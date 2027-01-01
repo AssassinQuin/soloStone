@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class Murmy
     {
-        [LeagueCard("ULD_723", 54730)]
+        [LeagueCard("ULD_723", 54730, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

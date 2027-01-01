@@ -6,7 +6,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class H1BloodhoofBrave
     {
-        [StandardCard("CORE_OG_218", 76303)]
+        [LeagueCard("CORE_OG_218", 76303, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

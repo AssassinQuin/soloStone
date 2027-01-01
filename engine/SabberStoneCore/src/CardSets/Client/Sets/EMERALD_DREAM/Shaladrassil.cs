@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static readonly HashSet<string> Ysera = new HashSet<string>(StringComparer.Ordinal) {
             "EX1_572", "VAN_EX1_572", "CORE_VAN_EX1_572", "CS3_033", "LEG_CS3_033", "DRG_320", "EDR_000", "Story_07_Ysera"
         };
-        [StandardCard("EDR_846",115090)]
+        [LeagueCard("EDR_846",115090, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -40,19 +40,19 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     new EntityData { [GameTag.DISPLAYED_CREATOR]=s.Id }));
             }) };
         }
-        [StandardCard("DREAM_01",340)]
-        [StandardCard("DREAM_03",489)]
-        [StandardCard("EDR_846t5",115094)]
+        [LeagueCard("DREAM_01",340, StandardModule = true, UsesLegacy = true)]
+        [LeagueCard("DREAM_03",489, StandardModule = true, UsesLegacy = true)]
+        [LeagueCard("EDR_846t5",115094, StandardModule = true)]
         internal static void Body(Card card) { card.Implemented=true;card.Power=new Power(); }
-        [StandardCard("EDR_846t3",115092)]
+        [LeagueCard("EDR_846t3",115092, StandardModule = true)]
         internal static void Sister(Card card)
         {
             card.Implemented=true;
             card.Power=new Power { Aura=new Aura(AuraType.HERO,"EDR_846t3e") };
         }
-        [StandardCard("EDR_846t3e",118553)]
+        [LeagueCard("EDR_846t3e",118553, StandardModule = true)]
         internal static void SisterAura(Card card){card.Implemented=true;card.Power=new Power {Enchant=new Enchant(Effects.CantBeTargetedBySpellsAndHeroPowers)};}
-        [StandardCard("DREAM_02",301)]
+        [LeagueCard("DREAM_02",301, StandardModule = true, UsesLegacy = true)]
         internal static void Awakens(Card card)
         {
             card.Implemented=true;
@@ -62,7 +62,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 new EffectContext(g,c.Id,s.Id,stack:stack).DamageBatch(ids,5,spellDamage:true);
             }) };
         }
-        [StandardCard("EDR_846t4",115093)]
+        [LeagueCard("EDR_846t4",115093, StandardModule = true)]
         internal static void CorruptedAwakening(Card card)
         {
             card.Implemented=true;
@@ -73,21 +73,21 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     .Append(c.Opponent.Hero).Where(m=>!m.IsDead).Select(m=>m.Id).ToArray(),5,spellDamage:true);
             }) };
         }
-        [StandardCard("DREAM_04",808)]
+        [LeagueCard("DREAM_04",808, StandardModule = true, UsesLegacy = true)]
         internal static void Dream(Card card)
         {
             card.Implemented=true;
             card.SetPlayRequirements(new Dictionary<PlayReq,int>{{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}});
             card.Power=new Power {PowerTask=new ReturnHandTask(EntityType.TARGET)};
         }
-        [StandardCard("DREAM_05",217)]
+        [LeagueCard("DREAM_05",217, StandardModule = true, UsesLegacy = true)]
         internal static void Nightmare(Card card)
         {
             card.Implemented=true;
             card.SetPlayRequirements(new Dictionary<PlayReq,int>{{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}});
             card.Power=new Power {PowerTask=new AddEnchantmentTask("DREAM_05e",EntityType.TARGET)};
         }
-        [StandardCard("EDR_846t2",115095)]
+        [LeagueCard("EDR_846t2",115095, StandardModule = true)]
         internal static void CorruptedDream(Card card)
         {
             card.Implemented=true;
@@ -101,7 +101,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     owner.GraveyardZone.Add(minion);
             })};
         }
-        [StandardCard("EDR_846t1",115096)]
+        [LeagueCard("EDR_846t1",115096, StandardModule = true)]
         internal static void CorruptedNightmare(Card card)
         {
             card.Implemented=true;
@@ -109,9 +109,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power=new Power {PowerTask=ComplexTask.Create(new AddEnchantmentTask("EDR_846t1e",EntityType.TARGET),
                 new AddEnchantmentTask("EDR_846te2",EntityType.TARGET))};
         }
-        [StandardCard("EDR_846t1e",115097)]
+        [LeagueCard("EDR_846t1e",115097, StandardModule = true)]
         internal static void NightmareStats(Card card){card.Implemented=true;card.Power=new Power {Enchant=new Enchant(Effects.AttackHealth_N(5))};}
-        [StandardCard("EDR_846te2",115098)]
+        [LeagueCard("EDR_846te2",115098, StandardModule = true)]
         internal static void NightmareImmune(Card card){card.Implemented=true;card.Power=new Power {Enchant=new Enchant(Effects.Immune){IsOneTurnEffect=true}};}
     }
 }

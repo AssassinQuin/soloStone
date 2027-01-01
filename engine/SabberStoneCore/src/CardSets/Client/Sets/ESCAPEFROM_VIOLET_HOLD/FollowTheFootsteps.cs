@@ -29,14 +29,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
             })
         };
 
-        [StandardCard("CAP_002", DbfId)]
+        [LeagueCard("CAP_002", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = new DecisionSpellTask("client/CAP_002/v1", Steps()) };
         }
 
-        [StandardCard("CAP_002e", 127043)]
+        [LeagueCard("CAP_002e", 127043, StandardModule = true)]
         internal static void ConfigureGrant(Card card) => FollowRules.ConfigureGrant(card,
             StateTaskList.Suspendable("client/CAP_002e/v1", Steps()));
     }

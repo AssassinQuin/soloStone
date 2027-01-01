@@ -7,13 +7,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class TimeTwistedSeer
     {
-        [StandardCard("END_022", 121174)]
+        [LeagueCard("END_022", 121174, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { Aura = new EnrageEffect(AuraType.SELF, "END_022e") };
         }
-        [StandardCard("END_022e", 121175)]
+        [LeagueCard("END_022e", 121175, StandardModule = true)]
         internal static void ConfigureSpellDamage(Card card)
         {
  card.Implemented = true;

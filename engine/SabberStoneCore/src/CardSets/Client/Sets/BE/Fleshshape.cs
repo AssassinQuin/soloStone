@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Fleshshape
     {
         internal const int DbfId = 130565;
-        [StandardCard("BE_571", DbfId)]
+        [LeagueCard("BE_571", DbfId, StandardModule = true)]
         internal static void Configure(Card card) => AssembleRules.Configure(card);
 
         [OfflinePool("BE_571", DbfId)]
@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             new PoolRequirement("assemble-catalog", AssembleRules.Pool, new[] { "DEATHKNIGHT" }, destination: PoolDestination.Other)
         };
 
-        [StandardCard("BE_571e", 130566)]
+        [LeagueCard("BE_571e", 130566, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
  card.Implemented = true;

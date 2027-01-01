@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class EscapeTheUnderfel
     {
-        [StandardCard("TLC_446", 117827)]
+        [LeagueCard("TLC_446", 117827, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -16,14 +16,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power();
         }
 
-        [StandardCard("TLC_446t", 118227)]
+        [LeagueCard("TLC_446t", 118227, StandardModule = true)]
         internal static void Reward(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = new SummonTask("TLC_446t1", SummonSide.DEFAULT) };
         }
 
-        [StandardCard("TLC_446t1", 120968)]
+        [LeagueCard("TLC_446t1", 120968, StandardModule = true)]
         internal static void Rift(Card card)
         {
             card.Implemented = true;

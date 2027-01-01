@@ -8,11 +8,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Soletos
     {
-        [StandardCard("TLC_817t3", 118551)]
+        [LeagueCard("TLC_817t3", 118551, StandardModule = true)]
         internal static void Life(Card card) => Configure(card, true, false);
-        [StandardCard("TLC_817t4", 118552)]
+        [LeagueCard("TLC_817t4", 118552, StandardModule = true)]
         internal static void Death(Card card) => Configure(card, false, true);
-        [StandardCard("TLC_817t5", 119879)]
+        [LeagueCard("TLC_817t5", 119879, StandardModule = true)]
         internal static void Cycle(Card card) => Configure(card, true, true);
         private static void Configure(Card card, bool life, bool death)
         {

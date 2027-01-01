@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class BlackwaterBehemoth
     {
-        [StandardCard("TSC_216", 72488)]
+        [LeagueCard("TSC_216", 72488, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power();
         }
 
-        [StandardCard("TSC_216t", 72489)]
+        [LeagueCard("TSC_216t", 72489, StandardModule = true)]
         internal static void Token(Card card)
         {
  card.Implemented = true;

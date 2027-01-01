@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class RoyalInformant
     {
-        [StandardCard("TIME_036", 120534)]
+        [LeagueCard("TIME_036", 120534, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -39,9 +39,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     PayloadRules.Clear(s);
                 })) };
         }
-        [StandardCard("TIME_036t", 122962)]
+        [LeagueCard("TIME_036t", 122962, StandardModule = true)]
         internal static void TaxOption(Card card) { card.Implemented = true; card.Power = new Power(); }
-        [StandardCard("TIME_036e", 122964)]
+        [LeagueCard("TIME_036e", 122964, StandardModule = true)]
         internal static void Tax(Card card) { card.Implemented = true; card.Power = new Power { Enchant = new Enchant(Effects.AddCost(2)) }; }
     }
 }

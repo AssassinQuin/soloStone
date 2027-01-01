@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     {
         private const GameTag First = (GameTag)32410;
         internal static OfflinePoolFilter Pool() => OfflinePoolFilter.Random(type: CardType.SPELL, scope: PoolScope.Past);
-        [StandardCard("TIME_861", 119741)]
+        [LeagueCard("TIME_861", 119741, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true; card.ConsumesHistory = true;
@@ -39,7 +39,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             }
         }
-        [StandardCard("TIME_861e1", 122364)]
+        [LeagueCard("TIME_861e1", 122364, StandardModule = true)]
  internal static void ConfigureTracker(Card card) { card.Implemented = true; card.Power = new Power(); }
     }
 }

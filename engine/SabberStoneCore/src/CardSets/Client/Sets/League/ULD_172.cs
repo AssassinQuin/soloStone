@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static readonly OfflinePoolFilter MurlocPool =
             OfflinePoolFilter.Random(type: CardType.MINION, race: Race.MURLOC);
 
-        [LeagueCard("ULD_172", 53985)]
+        [LeagueCard("ULD_172", 53985, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

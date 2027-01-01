@@ -64,6 +64,8 @@ def registration_sites(sets: Path) -> dict[str, list[str]]:
         rf'(?:\bcards\.Add\(\s*|cards\[\s*|{ATTRIBUTE_PREFIX}(?:League|Standard)Card\(\s*|'
         r'(?:register|Register)\([^,\n]+,\s*)"([\w]+)"'
     )
+    inherited = re.compile(r"\bUsesLegacy\s*=\s*true\b")
+    standard = re.compile(r"\bStandardModule\s*=\s*true\b")
     for path in sorted(sets.rglob("*.cs")):
         text = path.read_text(encoding="utf-8-sig")
         if "/*" in text:
@@ -73,5 +75,10 @@ def registration_sites(sets: Path) -> dict[str, list[str]]:
             for match in pattern.finditer(line):
                 if match[0].startswith("cards[") and not re.match(r"\s*\]\s*=(?!=)", line[match.end():]):
                     continue
-                sites.setdefault(match[1], []).append(f"{path.relative_to(sets)}:{number}")
+                label = ""
+                if match[0].startswith("["):
+                    args = line[match.end():].partition(")")[0]
+                    phase = "standard" if standard.search(args) or "StandardCard(" in match[0] else "league"
+                    label = f" [{phase}{'+CardDef' if inherited.search(args) else ''}]"
+                sites.setdefault(match[1], []).append(f"{path.relative_to(sets)}:{number}{label}")
     return sites

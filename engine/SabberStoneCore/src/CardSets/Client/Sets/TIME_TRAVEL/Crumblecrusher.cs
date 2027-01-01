@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Crumblecrusher
     {
         internal const int DbfId = 121197;
-        [StandardCard("END_034", DbfId)]
+        [LeagueCard("END_034", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

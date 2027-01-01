@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class AzalinaSoulsever
     {
-        [StandardCard("JAIL_430",126055)]
+        [LeagueCard("JAIL_430",126055, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

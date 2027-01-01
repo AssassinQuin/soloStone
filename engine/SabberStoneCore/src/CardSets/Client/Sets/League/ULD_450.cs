@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class Vilefiend
     {
-        [LeagueCard("ULD_450", 54433)]
+        [LeagueCard("ULD_450", 54433, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

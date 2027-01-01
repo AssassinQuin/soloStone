@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class HighborneMentor
     {
-        [StandardCard("TIME_704",120761)]
+        [LeagueCard("TIME_704",120761, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     pupil[GameTag.TAG_SCRIPT_DATA_NUM_1]=taught.Id;
                 })) };
         }
-        [StandardCard("TIME_704t",122590)]
+        [LeagueCard("TIME_704t",122590, StandardModule = true)]
         internal static void ConfigurePupil(Card card)
         {
  card.Implemented=true;

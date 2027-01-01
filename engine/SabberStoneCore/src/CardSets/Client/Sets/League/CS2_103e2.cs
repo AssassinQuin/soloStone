@@ -6,7 +6,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class ChargeEnchantment
     {
-        [LeagueCard("CS2_103e2", 1713)]
+        [LeagueCard("CS2_103e2", 1713, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

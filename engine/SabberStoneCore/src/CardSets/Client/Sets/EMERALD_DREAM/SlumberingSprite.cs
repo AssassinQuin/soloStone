@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class SlumberingSprite
     {
-        [StandardCard("EDR_469", 114344)]
+        [LeagueCard("EDR_469", 114344, StandardModule = true, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

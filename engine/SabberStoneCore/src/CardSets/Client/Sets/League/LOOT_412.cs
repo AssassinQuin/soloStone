@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     // 先从手牌摘出，见任务内注释），再挂 LOOT_412e 的 1/1 附魔，和旧的定值附魔同一张。
     internal static class KoboldIllusionist
     {
-        [LeagueCard("LOOT_412", 45936, Version = "6dd0b8bf6230")]
+        [LeagueCard("LOOT_412", 45936, Version = "6dd0b8bf6230", UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class HandOfInfinity
     {
-        [StandardCard("END_012", 121151)]
+        [LeagueCard("END_012", 121151, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             };
         }
 
-        [StandardCard("END_012e", 121152)]
+        [LeagueCard("END_012e", 121152, StandardModule = true)]
         internal static void ConfigureSetter(Card card)
  { card.Implemented = true; card.Power = new Power(); }
     }

@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     {
         internal static readonly Race[] Types = { Race.BEAST, Race.DEMON, Race.DRAGON, Race.ELEMENTAL, Race.MECHANICAL,
             Race.MURLOC, Race.PIRATE, Race.TOTEM, Race.UNDEAD, Race.NAGA, Race.QUILBOAR, Race.DRAENEI };
-        [StandardCard("TLC_229", 117538)]
+        [LeagueCard("TLC_229", 117538, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

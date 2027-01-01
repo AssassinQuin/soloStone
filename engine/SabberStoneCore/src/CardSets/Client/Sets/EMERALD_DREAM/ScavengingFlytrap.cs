@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ScavengingFlytrap
     {
-        [StandardCard("EDR_484", 115037)]
+        [LeagueCard("EDR_484", 115037, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 })
             } };
         }
-        [StandardCard("EDR_484e", 115038)]
+        [LeagueCard("EDR_484e", 115038, StandardModule = true)]
         internal static void Buff(Card card)
         {
  card.Implemented = true;

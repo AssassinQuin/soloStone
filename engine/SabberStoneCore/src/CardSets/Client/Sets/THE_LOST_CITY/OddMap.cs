@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static OfflinePoolFilter Filter() => new OfflinePoolFilter(classMode: PoolClassMode.ControllerAndNeutral,
             type: CardType.MINION, race: Race.BEAST, attackParity: 1, discoverFallback: true);
         internal static PoolRequirement[] DeclarePools() => new[] { new PoolRequirement("odd-attack-beast", Filter(), new[] { "HUNTER" }) };
-        [StandardCard("TLC_824", DbfId)]
+        [LeagueCard("TLC_824", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -40,7 +40,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     foreach (var other in others) PayloadRules.StoreCard(effect, 2, other, (PayloadPolicy)0);
                 })) };
         }
-        [StandardCard("TLC_824e", 117597)]
+        [LeagueCard("TLC_824e", 117597, StandardModule = true)]
         internal static void ConfigureMarker(Card card)
         {
             card.Implemented = true;

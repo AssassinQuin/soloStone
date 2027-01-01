@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class CommissaryCrook
     {
-        [StandardCard("CATA_EVENT_400", 130005)]
+        [LeagueCard("CATA_EVENT_400", 130005, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

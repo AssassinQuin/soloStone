@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ChainbreakerHogger
     {
-        [StandardCard("JAIL_384", 126002)]
+        [LeagueCard("JAIL_384", 126002, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;

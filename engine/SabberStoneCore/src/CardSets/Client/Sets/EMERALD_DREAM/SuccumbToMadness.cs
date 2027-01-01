@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class SuccumbToMadness
     {
         internal const int DbfId = 114217;
-        [StandardCard("EDR_455", DbfId)]
+        [LeagueCard("EDR_455", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

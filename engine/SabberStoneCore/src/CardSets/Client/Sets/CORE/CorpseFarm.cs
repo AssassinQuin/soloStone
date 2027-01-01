@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static OfflinePoolFilter Filter() => OfflinePoolFilter.Random(type: CardType.MINION);
         internal static PoolRequirement[] DeclarePools() => new[] { new PoolRequirement("corpses-exact-cost", Filter(), new[] { "DEATHKNIGHT" },
             PoolCostBinding.StackNumber, 8, allowThinExactCost: true, destination: PoolDestination.Summon) };
-        [StandardCard("CORE_WW_374", DbfId)]
+        [LeagueCard("CORE_WW_374", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

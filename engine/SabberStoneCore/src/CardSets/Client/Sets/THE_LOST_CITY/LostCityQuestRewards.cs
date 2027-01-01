@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class LostCityQuestRewards
     {
  private static void Supported(Card card) { card.Implemented = true; }
-        [StandardCard("UNG_028t", 41167)]
+        [LeagueCard("UNG_028t", 41167, StandardModule = true, UsesLegacy = true)]
         internal static void TimeWarp(Card card)
         {
             Supported(card);
@@ -27,23 +27,23 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 if (stack.Flag) c[(GameTag)33066] = 1;
             }), new FlagTask(true, new ExtraTurnEffectTask())) };
         }
-        [StandardCard("UNG_067t1", 41221)]
+        [LeagueCard("UNG_067t1", 41221, StandardModule = true, UsesLegacy = true)]
         internal static void CrystalCore(Card card)
         {
             Supported(card); card.Text = "For the rest of the game, your minions are 5/5.";
         }
-        [StandardCard("UNG_067t1e", 42991)]
+        [LeagueCard("UNG_067t1e", 42991, StandardModule = true, UsesLegacy = true)]
         internal static void CrystalPlayer(Card card)
         {
             Supported(card); card.Text = "Your minions are 5/5.";
         }
-        [StandardCard("UNG_067t1e2", 46043)]
+        [LeagueCard("UNG_067t1e2", 46043, StandardModule = true, UsesLegacy = true)]
         internal static void CrystalStats(Card card)
         {
             Supported(card); card.Text = "5/5."; card.Tags[(GameTag)314] = 1;
             card.Power = new Power { Enchant = new Enchant(Effects.SetAttackHealth(5)) };
         }
-        [StandardCard("UNG_920t1", 41367)]
+        [LeagueCard("UNG_920t1", 41367, StandardModule = true, UsesLegacy = true)]
         internal static void Carnassa(Card card)
         {
             Supported(card); card.Text = "<b>Rush</b>\n<b>Battlecry:</b> Shuffle 20 Raptors into your deck.";
@@ -58,11 +58,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             }) };
         }
-        [StandardCard("UNG_934t1", 41426)]
+        [LeagueCard("UNG_934t1", 41426, StandardModule = true, UsesLegacy = true)]
         internal static void Sulfuras(Card card) { Supported(card); card.SetPrintedStats(4, 2); }
-        [StandardCard("UNG_829t1", 41942)]
+        [LeagueCard("UNG_829t1", 41942, StandardModule = true, UsesLegacy = true)]
         internal static void NetherPortal(Card card) { Supported(card); card.Tags[GameTag.SPELL_SCHOOL] = 6; }
-        [StandardCard("UNG_829t2", 42224)]
+        [LeagueCard("UNG_829t2", 42224, StandardModule = true, UsesLegacy = true)]
         internal static void Portal(Card card)
         {
             Supported(card);
@@ -71,9 +71,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 SingleTask = StateTaskList.Chain(new SummonTask("UNG_829t3", SummonSide.LEFT), new SummonTask("UNG_829t3", SummonSide.RIGHT))
             } };
         }
-        [StandardCard("UNG_829t3", 42753)]
+        [LeagueCard("UNG_829t3", 42753, StandardModule = true, UsesLegacy = true)]
         internal static void Imp(Card card) { Supported(card); card.Text = string.Empty; card.Tags[(GameTag)1965] = 1; }
-        [StandardCard("UNG_954t1", 41946)]
+        [LeagueCard("UNG_954t1", 41946, StandardModule = true, UsesLegacy = true)]
         internal static void Galvadon(Card card)
         {
             Supported(card); card.SetPrintedStats(8, 8);
@@ -87,7 +87,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 choose, apply, choose, apply, choose, apply, choose, apply, choose, apply) };
         }
         internal static OfflinePoolFilter Murlocs() => OfflinePoolFilter.Random(type: CardType.MINION, race: Race.MURLOC);
-        [StandardCard("UNG_942t", 41498)]
+        [LeagueCard("UNG_942t", 41498, StandardModule = true, UsesLegacy = true)]
         internal static void Megafin(Card card)
         {
             Supported(card);

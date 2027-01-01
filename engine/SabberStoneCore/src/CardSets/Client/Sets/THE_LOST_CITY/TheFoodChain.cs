@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class TheFoodChain
     {
-        [StandardCard("TLC_830", 117672)]
+        [LeagueCard("TLC_830", 117672, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

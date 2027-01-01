@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class WastelandAssassin
     {
-        [LeagueCard("ULD_274", 54000)]
+        [LeagueCard("ULD_274", 54000, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

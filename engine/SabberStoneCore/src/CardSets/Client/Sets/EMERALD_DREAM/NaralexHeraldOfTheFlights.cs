@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class NaralexHeraldOfTheFlights
     {
-        [StandardCard("EDR_844", 114849)]
+        [LeagueCard("EDR_844", 114849, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true; card.ConsumesHistory = true;

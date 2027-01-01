@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class HopefulDryad
     {
-        [StandardCard("EDR_001", 113328)]
+        [LeagueCard("EDR_001", 113328, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

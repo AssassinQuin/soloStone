@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class ArchmageKalec
     {
         internal const int DbfId = 122632;
-        [StandardCard("CATA_458", DbfId)]
+        [LeagueCard("CATA_458", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     Generic.AddEnchantmentBlock(g, Cards.FromId("CATA_458e"), (IPlayable)s, spell);
             }) };
         }
-        [StandardCard("CATA_458e", 125701)]
+        [LeagueCard("CATA_458e", 125701, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

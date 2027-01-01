@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Coilbearer
     {
         internal const int DbfId = 130441;
-        [StandardCard("BE_150", DbfId)]
+        [LeagueCard("BE_150", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

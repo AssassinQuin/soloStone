@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 54873;
         internal const int EnchantDbfId = 55938;    // DRG_302e
 
-        [LeagueCard("DRG_302", 54873)]
+        [LeagueCard("DRG_302", 54873, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

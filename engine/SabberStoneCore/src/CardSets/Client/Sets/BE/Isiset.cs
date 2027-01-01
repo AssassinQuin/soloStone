@@ -11,13 +11,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Isiset
     {
-        [StandardCard("BE_259", 129851)]
+        [LeagueCard("BE_259", 129851, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(new SummonTask("BE_254"), new SummonTask("BE_254")) };
         }
-        [StandardCard("BE_254", 129790)]
+        [LeagueCard("BE_254", 129790, StandardModule = true)]
         internal static void ConfigureConstruct(Card card)
  { card.Implemented = true; }
 

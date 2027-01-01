@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class PowerTiger
     {
         internal const int DbfId = 131418;
-        [StandardCard("BE_999", DbfId)]
+        [LeagueCard("BE_999", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

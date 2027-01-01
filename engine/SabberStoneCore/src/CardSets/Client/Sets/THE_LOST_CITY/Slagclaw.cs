@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Slagclaw
     {
-        [StandardCard("TLC_482", 120344)]
+        [LeagueCard("TLC_482", 120344, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

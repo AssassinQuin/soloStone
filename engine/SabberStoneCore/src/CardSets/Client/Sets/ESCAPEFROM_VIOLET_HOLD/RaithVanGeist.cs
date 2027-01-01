@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class RaithVanGeist
     {
-        [StandardCard("CAP_806",127068)]
+        [LeagueCard("CAP_806",127068, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;card.ConsumesHistory=true;

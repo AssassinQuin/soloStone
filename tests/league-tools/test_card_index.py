@@ -131,10 +131,10 @@ class CardIndexTests(unittest.TestCase):
                 write_json(p[key], [{"id": "BASE_B", "dbfId": 12, "cost": 2}])
             p["sets"].mkdir(parents=True)
             (p["sets"] / "TgtCardsGen.cs").write_text('cards.Add("BASE_B", new CardDef());')
-            (p["sets"] / "Other.cs").write_text('[LeagueCard("BASE_B", 12)]')
+            (p["sets"] / "Other.cs").write_text('[LeagueCard("BASE_B", 12, StandardModule = true, UsesLegacy = true)]')
             with contextlib.redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(carddb.audit(p, ["BASE_B"]), 1)
-            for term in ("cost=0->2", "multiple-sites", "TgtCardsGen.cs:1", "Other.cs:1"):
+            for term in ("cost=0->2", "multiple-sites", "TgtCardsGen.cs:1", "Other.cs:1 [standard+CardDef]"):
                 self.assertIn(term, out.getvalue())
 
     def test_skeleton_uses_public_base_row_and_stays_unimplemented(self):

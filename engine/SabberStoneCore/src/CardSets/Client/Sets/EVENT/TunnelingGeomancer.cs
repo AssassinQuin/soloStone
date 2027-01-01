@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class TunnelingGeomancer
     {
-        [StandardCard("CATA_EVENT_401", 124074)]
+        [LeagueCard("CATA_EVENT_401", 124074, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

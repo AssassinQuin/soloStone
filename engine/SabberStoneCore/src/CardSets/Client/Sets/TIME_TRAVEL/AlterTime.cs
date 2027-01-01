@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class AlterTime
     {
-        [StandardCard("TIME_857",119633)]
+        [LeagueCard("TIME_857",119633, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;

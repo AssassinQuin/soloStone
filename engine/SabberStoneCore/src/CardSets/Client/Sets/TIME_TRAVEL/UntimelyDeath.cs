@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class UntimelyDeath
     {
-        [StandardCard("TIME_620", 121210)]
+        [LeagueCard("TIME_620", 121210, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

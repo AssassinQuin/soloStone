@@ -4,7 +4,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class TheForbiddenSequence
     {
-        [StandardCard("TLC_460", 118183)]
+        [LeagueCard("TLC_460", 118183, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

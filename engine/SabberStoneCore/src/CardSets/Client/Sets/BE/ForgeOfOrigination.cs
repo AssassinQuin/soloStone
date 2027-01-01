@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class ForgeOfOrigination
     {
         internal const int DbfId = 129947;
-        [StandardCard("BE_561", DbfId)]
+        [LeagueCard("BE_561", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -35,7 +35,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             } };
         }
 
-        [StandardCard("BE_561e", 131344)]
+        [LeagueCard("BE_561e", 131344, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

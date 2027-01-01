@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class GruesomeNightmare
     {
-        [StandardCard("CATA_161", 123547)]
+        [LeagueCard("CATA_161", 123547, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     if (chosen != null) Generic.AddEnchantmentBlock(g, Cards.FromId("CATA_161e"), (IPlayable)s, chosen, ((Minion)s).AttackDamage);
                 })) };
         }
-        [StandardCard("CATA_161e", 128017)]
+        [LeagueCard("CATA_161e", 128017, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static PoolRequirement[] DeclarePools() => new[] {
             new PoolRequirement("portal-exact-cost-dragon", Pool(), new[] { "PALADIN" }, PoolCostBinding.StackNumber, ordinaryCost: 1, destination: PoolDestination.Summon)
         };
-        [StandardCard("EDR_445p", 114023)]
+        [LeagueCard("EDR_445p", 114023, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -36,7 +36,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             }) };
         }
-        [StandardCard("EDR_445pt3", 114070)]
+        [LeagueCard("EDR_445pt3", 114070, StandardModule = true)]
         internal static void ConfigurePortal(Card card)
         {
  card.Implemented = true;

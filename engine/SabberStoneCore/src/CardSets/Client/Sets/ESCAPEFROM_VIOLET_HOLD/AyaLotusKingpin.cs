@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [OfflinePool("JAIL_504", 125989)]
         internal static PoolRequirement[] Pools() => new[] { new PoolRequirement("kabal-potion-demon", Demons, new[] { "ROGUE" }) };
 
-        [StandardCard("JAIL_504", 125989)]
+        [LeagueCard("JAIL_504", 125989, StandardModule = true)]
         internal static void Configure(Card card)
         {
             Mark(card);
@@ -36,12 +36,12 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 })) };
         }
 
-        [StandardCard("JAIL_504t", 127152)]
+        [LeagueCard("JAIL_504t", 127152, StandardModule = true)]
         internal static void Jade(Card card)
         {
             Mark(card); card.Power = new Power { PowerTask = ComplexTask.Create(new TempManaTask(1), ComplexTask.SummonJadeGolem(SummonSide.DEFAULT)) };
         }
-        [StandardCard("JAIL_504t2", 127153)]
+        [LeagueCard("JAIL_504t2", 127153, StandardModule = true)]
         internal static void Grimy(Card card)
         {
             Mark(card); card.Power = new Power { PowerTask = ComplexTask.Create(new TempManaTask(1),
@@ -50,7 +50,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     if (enemies.Length != 0) new DamageTask(2, EntityType.TARGET, true).Process(g,c,s,enemies[g.Random.Next(enemies.Length)]);
                 })) };
         }
-        [StandardCard("JAIL_504t3", 127154)]
+        [LeagueCard("JAIL_504t3", 127154, StandardModule = true)]
         internal static void Kabal(Card card)
         {
             Mark(card); card.Entourage = new[] { "JAIL_504t3p" };
@@ -59,18 +59,18 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Generic.DrawCard(c, GeneratedDefinitionRules.Potion(parts[0], parts[1]));
             })) };
         }
-        [StandardCard("JAIL_504t3p", 131327)]
+        [LeagueCard("JAIL_504t3p", 131327, StandardModule = true)]
         internal static void Potion(Card card) { Mark(card); card.Entourage = Ingredients; }
 
-        [StandardCard("CFM_621t2", 41590)]
-        [StandardCard("CFM_621t3", 41589)]
-        [StandardCard("CFM_621t4", 41588)]
-        [StandardCard("CFM_621t5", 41587)]
-        [StandardCard("CFM_621t6", 41586)]
-        [StandardCard("CFM_621t8", 41584)]
-        [StandardCard("CFM_621t9", 41583)]
-        [StandardCard("CFM_621t10", 41582)]
-        [StandardCard("CFM_621t37", 42068)]
+        [LeagueCard("CFM_621t2", 41590, StandardModule = true, UsesLegacy = true)]
+        [LeagueCard("CFM_621t3", 41589, StandardModule = true, UsesLegacy = true)]
+        [LeagueCard("CFM_621t4", 41588, StandardModule = true, UsesLegacy = true)]
+        [LeagueCard("CFM_621t5", 41587, StandardModule = true, UsesLegacy = true)]
+        [LeagueCard("CFM_621t6", 41586, StandardModule = true, UsesLegacy = true)]
+        [LeagueCard("CFM_621t8", 41584, StandardModule = true, UsesLegacy = true)]
+        [LeagueCard("CFM_621t9", 41583, StandardModule = true, UsesLegacy = true)]
+        [LeagueCard("CFM_621t10", 41582, StandardModule = true, UsesLegacy = true)]
+        [LeagueCard("CFM_621t37", 42068, StandardModule = true, UsesLegacy = true)]
         internal static void Ingredient(Card card)
         {
             Mark(card);
@@ -88,8 +88,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     }) }; break;
             }
         }
-        [StandardCard("CFM_621_m4", 42071)]
-        [StandardCard("CFM_621e", 42058)]
+        [LeagueCard("CFM_621_m4", 42071, StandardModule = true, UsesLegacy = true)]
+        [LeagueCard("CFM_621e", 42058, StandardModule = true, UsesLegacy = true)]
         internal static void Dependency(Card card) => Mark(card);
  private static void Mark(Card card) { card.Implemented = true; }
     }

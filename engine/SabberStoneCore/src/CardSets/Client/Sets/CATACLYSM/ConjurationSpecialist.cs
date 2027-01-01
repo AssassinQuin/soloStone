@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class ConjurationSpecialist
     {
         internal const int DbfId = 123848;
-        [StandardCard("CATA_979", DbfId)]
+        [LeagueCard("CATA_979", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

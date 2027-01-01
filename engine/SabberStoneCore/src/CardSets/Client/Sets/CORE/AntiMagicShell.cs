@@ -14,13 +14,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class AntiMagicShell
     {
-        [StandardCard("RLK_048", 78342)]
+        [LeagueCard("RLK_048", 78342, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask("RLK_048e", EntityType.MINIONS) };
         }
-        [StandardCard("RLK_048e", 78557)]
+        [LeagueCard("RLK_048e", 78557, StandardModule = true)]
         internal static void ConfigureShell(Card card)
         {
             card.Implemented = true;

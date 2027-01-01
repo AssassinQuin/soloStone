@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             55276, 55858, 55859, 55860, 55861, 55935, 56170, 56173, 57316, 57483, 57484, 58970,
             69501, 69502,
         };
-        [StandardCard("TLC_223", DbfId)]
+        [LeagueCard("TLC_223", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -38,7 +38,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 for (int i = 0; i < repeats && drawn != null; i++) Generic.AddEnchantmentBlock(g, Cards.FromId("TLC_223e"), (IPlayable)s, drawn);
             }) };
         }
-        [StandardCard("TLC_223e", 117607)]
+        [LeagueCard("TLC_223e", 117607, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

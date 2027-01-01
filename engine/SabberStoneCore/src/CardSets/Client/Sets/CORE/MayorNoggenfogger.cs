@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class MayorNoggenfogger
     {
-        [StandardCard("CORE_CFM_670", 130320)]
+        [LeagueCard("CORE_CFM_670", 130320, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

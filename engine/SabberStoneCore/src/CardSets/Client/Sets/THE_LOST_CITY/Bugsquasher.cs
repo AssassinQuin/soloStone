@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Bugsquasher
     {
-        [StandardCard("TLC_633", 117950)]
+        [LeagueCard("TLC_633", 117950, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

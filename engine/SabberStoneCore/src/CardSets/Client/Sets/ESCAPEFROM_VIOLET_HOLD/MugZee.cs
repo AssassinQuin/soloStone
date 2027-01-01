@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class MugZee
     {
-        [StandardCard("JAIL_800", 126416)]
+        [LeagueCard("JAIL_800", 126416, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true; card.ConsumesHistory = true;
@@ -30,7 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Refresh(c);
             });
         }
-        [StandardCard("JAIL_800e", 126417)]
+        [LeagueCard("JAIL_800e", 126417, StandardModule = true)]
         internal static void Discount(Card card)
         {
  card.Implemented = true; card.ConsumesHistory = true;
@@ -41,7 +41,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     && p.Controller.NumMinionsPlayedThisTurn == 0)
             } };
         }
-        [StandardCard("JAIL_800hp1", 127468)]
+        [LeagueCard("JAIL_800hp1", 127468, StandardModule = true)]
         internal static void Mug(Card card)
         {
  card.Implemented = true; card.ConsumesHistory = true;
@@ -50,7 +50,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             Actions.PassiveHeroPowerRules.Mark(card);
             card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, MugRemaining);
         }
-        [StandardCard("JAIL_800hp2", 127476)]
+        [LeagueCard("JAIL_800hp2", 127476, StandardModule = true)]
         internal static void Zee(Card card)
         {
  card.Implemented = true; card.ConsumesHistory = true;

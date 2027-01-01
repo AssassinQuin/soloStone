@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Amitut
     {
-        [StandardCard("BE_143", 130327)]
+        [LeagueCard("BE_143", 130327, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -29,7 +29,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             }) };
         }
-        [StandardCard("BE_143t2e", 134801)]
+        [LeagueCard("BE_143t2e", 134801, StandardModule = true)]
         internal static void ConfigureGrant(Card card)
         {
             card.Implemented = true;

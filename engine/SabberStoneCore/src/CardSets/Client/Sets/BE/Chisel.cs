@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Chisel
     {
         internal const int DbfId = 130973;
-        [StandardCard("BE_740", DbfId)]
+        [LeagueCard("BE_740", DbfId, StandardModule = true)]
         internal static void Configure(Card card) => AssembleRules.Configure(card);
 
         [OfflinePool("BE_740", DbfId)]
@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             new PoolRequirement("assemble-catalog", AssembleRules.Pool, new[] { "WARRIOR" }, destination: PoolDestination.Other)
         };
 
-        [StandardCard("BE_740e", 131154)]
+        [LeagueCard("BE_740e", 131154, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
  card.Implemented = true;

@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class DarkTerraforming
     {
-        [StandardCard("BE_EVENT_102", 132673)]
+        [LeagueCard("BE_EVENT_102", 132673, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

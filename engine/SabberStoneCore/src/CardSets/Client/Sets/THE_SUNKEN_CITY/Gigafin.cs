@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Gigafin
     {
-        [StandardCard("TSC_962", 74741)]
+        [LeagueCard("TSC_962", 74741, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -37,7 +37,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }) };
         }
 
-        [StandardCard("TSC_962t", 74742)]
+        [LeagueCard("TSC_962t", 74742, StandardModule = true)]
         internal static void Token(Card card)
         {
  card.Implemented = true;
@@ -48,8 +48,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }) };
         }
 
-        [StandardCard("TSC_962e", 74743)]
-        [StandardCard("TSC_962e2", 79114)]
+        [LeagueCard("TSC_962e", 74743, StandardModule = true)]
+        [LeagueCard("TSC_962e2", 79114, StandardModule = true)]
         internal static void Annotation(Card card)
         {
  card.Implemented = true;

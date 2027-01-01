@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class StoryOfLakkari
     {
-        [StandardCard("TLC_466", 118243)]
+        [LeagueCard("TLC_466", 118243, StandardModule = true)]
         internal static void Configure(Card card) => ObjectiveRules.Declare(card, 3,
             new CustomTask((g,c,s,t,stack) => {
                 if (!c.HandZone.IsEmpty) Generic.DiscardBlock(c, c.HandZone[g.Random.Next(c.HandZone.Count)]);

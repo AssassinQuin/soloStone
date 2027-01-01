@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class XhilagOfTheAbyss
     {
-        [StandardCard("TSC_219", 73726)]
+        [LeagueCard("TSC_219", 73726, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -29,10 +29,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }) } };
         }
 
-        [StandardCard("TSC_219t", 73727)]
-        [StandardCard("TSC_219t2", 85853)]
-        [StandardCard("TSC_219t3", 85854)]
-        [StandardCard("TSC_219t4", 85855)]
+        [LeagueCard("TSC_219t", 73727, StandardModule = true)]
+        [LeagueCard("TSC_219t2", 85853, StandardModule = true)]
+        [LeagueCard("TSC_219t3", 85854, StandardModule = true)]
+        [LeagueCard("TSC_219t4", 85855, StandardModule = true)]
         internal static void Token(Card card)
         {
  card.Implemented = true;
@@ -43,7 +43,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }) } };
         }
 
-        [StandardCard("TSC_219e", 75066)]
+        [LeagueCard("TSC_219e", 75066, StandardModule = true)]
         internal static void Growth(Card card)
         {
  card.Implemented = true;

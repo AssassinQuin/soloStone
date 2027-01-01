@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     {
         internal static OfflinePoolFilter RandomPool() => OfflinePoolFilter.Random(CardType.MINION, minCost: 5, race: Race.DRAGON);
         internal static OfflinePoolFilter DiscoverPool() => OfflinePoolFilter.Discover(CardType.MINION, minCost: 5, race: Race.DRAGON);
-        [StandardCard("TIME_436", 120544)]
+        [LeagueCard("TIME_436", 120544, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -32,9 +32,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 })
             } };
         }
-        [StandardCard("TIME_436t1", 122262)]
+        [LeagueCard("TIME_436t1", 122262, StandardModule = true)]
         internal static void Present(Card card) => Stage(card, false);
-        [StandardCard("TIME_436t2", 122263)]
+        [LeagueCard("TIME_436t2", 122263, StandardModule = true)]
         internal static void Future(Card card) => Stage(card, true);
         private static void Stage(Card card, bool future)
         {

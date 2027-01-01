@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class CoreImprisonedVilefiend
     {
-        [StandardCard("CORE_BT_156", 127593)]
+        [LeagueCard("CORE_BT_156", 127593, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

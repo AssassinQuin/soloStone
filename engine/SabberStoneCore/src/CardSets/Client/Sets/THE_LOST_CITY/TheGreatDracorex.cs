@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class TheGreatDracorex
     {
-        [StandardCard("DINO_401", 118404)]
+        [LeagueCard("DINO_401", 118404, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class H1FandralStaghelm
     {
-        [StandardCard("CORE_OG_044", 76287)]
+        [LeagueCard("CORE_OG_044", 76287, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

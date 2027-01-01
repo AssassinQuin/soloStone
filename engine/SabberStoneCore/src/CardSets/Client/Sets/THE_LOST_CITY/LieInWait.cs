@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class LieInWait
     {
-        [StandardCard("TLC_513", 117222)]
+        [LeagueCard("TLC_513", 117222, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 })
             } };
         }
-        [StandardCard("TLC_513t", 117224)]
+        [LeagueCard("TLC_513t", 117224, StandardModule = true)]
         internal static void ConfigureHero(Card card)
         {
  card.Implemented = true;
@@ -45,7 +45,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     Generic.SummonBlock(g, (Minion)Entity.FromCard(c, Cards.FromId("TLC_513t2")), -1, s);
             }) };
         }
-        [StandardCard("TLC_513hp", 119197)]
+        [LeagueCard("TLC_513hp", 119197, StandardModule = true)]
         internal static void ConfigureHeroPower(Card card)
         {
  card.Implemented = true;
@@ -58,7 +58,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             }) };
         }
-        [StandardCard("TLC_513e2", 120950)]
+        [LeagueCard("TLC_513e2", 120950, StandardModule = true)]
         internal static void ConfigurePlayerEffect(Card card)
         {
  card.Implemented = true;

@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Impfernal
     {
-        [StandardCard("JAIL_398", 125918)]
+        [LeagueCard("JAIL_398", 125918, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

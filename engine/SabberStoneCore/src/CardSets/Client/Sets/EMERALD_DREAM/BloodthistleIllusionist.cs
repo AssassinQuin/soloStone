@@ -6,13 +6,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class BloodthistleIllusionist
     {
-        [StandardCard("EDR_780", 115174)]
+        [LeagueCard("EDR_780", 115174, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => NativeTailRules.CopyIllusion((SabberStoneCore.Model.Entities.IPlayable)s)) };
         }
-        [StandardCard("EDR_780e1", 117301)]
+        [LeagueCard("EDR_780e1", 117301, StandardModule = true)]
         internal static void Ambiguous(Card card)
         {
  card.Implemented = true;

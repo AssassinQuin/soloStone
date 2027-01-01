@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class PrimalfinChallenger
     {
-        [StandardCard("TLC_251", 118251)]
+        [LeagueCard("TLC_251", 118251, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Enchantment.GetInstance(c, (IPlayable)s, c, Cards.FromId("TLC_251e"))) };
         }
 
-        [StandardCard("TLC_251e", 121022)]
+        [LeagueCard("TLC_251e", 121022, StandardModule = true)]
         internal static void ConfigureEnchantment(Card card)
         {
             card.Implemented = true;

@@ -12,20 +12,20 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class DrumCircle
     {
-        [StandardCard("ETC_373", 94201)]
+        [LeagueCard("ETC_373", 94201, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
             card.Power = new Power();
         }
-        [StandardCard("ETC_373a", 97382)]
+        [LeagueCard("ETC_373a", 97382, StandardModule = true)]
         internal static void Treants(Card card)
         {
  card.Implemented = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_NUM_MINION_SLOTS, 1 } });
             card.Power = new Power { PowerTask = new SummonTask("ETC_373t", 5) };
         }
-        [StandardCard("ETC_373b", 97383)]
+        [LeagueCard("ETC_373b", 97383, StandardModule = true)]
         internal static void Buff(Card card)
         {
  card.Implemented = true;
@@ -36,13 +36,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             }) };
         }
-        [StandardCard("ETC_373t", 91248)]
+        [LeagueCard("ETC_373t", 91248, StandardModule = true)]
         internal static void Treant(Card card)
         {
  card.Implemented = true;
             card.Power = new Power();
         }
-        [StandardCard("ETC_373be", 97385)]
+        [LeagueCard("ETC_373be", 97385, StandardModule = true)]
         internal static void Enchantment(Card card)
         {
  card.Implemented = true;

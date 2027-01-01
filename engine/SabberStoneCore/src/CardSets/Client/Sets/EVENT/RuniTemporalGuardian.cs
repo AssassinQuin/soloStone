@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class RuniTemporalGuardian
     {
-        [StandardCard("TIME_EVENT_998", 121676)]
+        [LeagueCard("TIME_EVENT_998", 121676, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -16,10 +16,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
             Actions.HandTimelineRules.DeclareEscrow("TIME_EVENT_998e1", "TIME_EVENT_998e2");
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => HandTimelineRules.SendMinions((IPlayable)s)) };
         }
-        [StandardCard("TIME_EVENT_998e1", 123414)]
+        [LeagueCard("TIME_EVENT_998e1", 123414, StandardModule = true)]
         internal static void Schedule(Card card)
  { card.Implemented = true; card.Power = new Power(); }
-        [StandardCard("TIME_EVENT_998e2", 123415)]
+        [LeagueCard("TIME_EVENT_998e2", 123415, StandardModule = true)]
         internal static void Buff(Card card)
  { card.Implemented = true; card.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(5)) }; }
     }

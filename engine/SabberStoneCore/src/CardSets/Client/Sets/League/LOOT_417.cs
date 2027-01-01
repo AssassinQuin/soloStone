@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class Cataclysm
     {
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（指纹钉 b0caf196a836）。
-        [LeagueCard("LOOT_417", 46286, Version = "b0caf196a836")]
+        [LeagueCard("LOOT_417", 46286, Version = "b0caf196a836", UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Power = new Power {

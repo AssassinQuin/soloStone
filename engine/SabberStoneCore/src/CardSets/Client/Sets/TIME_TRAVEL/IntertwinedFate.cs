@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class IntertwinedFate
     {
-        [StandardCard("TIME_432", 120477)]
+        [LeagueCard("TIME_432", 120477, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

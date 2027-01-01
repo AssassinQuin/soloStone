@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 int index=picked.Card.Id.Last()-'3';
                 Generic.AddEnchantmentBlock(g,Cards.FromId(Boons[index]),(IPlayable)s,c);
             }) };
-        [StandardCard("TIME_619",120183)]
+        [LeagueCard("TIME_619",120183, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true; card.ConsumesHistory=true;
@@ -44,7 +44,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             });
             card.Power=new Power { PowerTask=new DecisionBattlecryTask("client/TIME_619/v1",new ISimpleTask[]{start}.Concat(Choice()).ToArray()) };
         }
-        [StandardCard("TIME_619t",120187)]
+        [LeagueCard("TIME_619t",120187, StandardModule = true)]
         internal static void Bwonsamdi(Card card)
         {
  card.Implemented=true;
@@ -61,20 +61,20 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Generic.SummonBlock(g,body,EffectContext.DeathrattlePosition(c,s),s);
             }) };
         }
-        [StandardCard("TIME_619t2",120188)]
+        [LeagueCard("TIME_619t2",120188, StandardModule = true)]
         internal static void Zandalar(Card card)
         {
  card.Implemented=true;
             card.Power=new Power { PowerTask=new DecisionSpellTask("client/TIME_619t2/v1",
                 new ISimpleTask[]{new DamageTask(2,EntityType.ENEMIES,true)}.Concat(Choice()).ToArray()) };
         }
-        [StandardCard("TIME_619t3",120184)]
-        [StandardCard("TIME_619t4",120185)]
-        [StandardCard("TIME_619t5",120186)]
+        [LeagueCard("TIME_619t3",120184, StandardModule = true)]
+        [LeagueCard("TIME_619t4",120185, StandardModule = true)]
+        [LeagueCard("TIME_619t5",120186, StandardModule = true)]
  internal static void Option(Card card) { card.Implemented=true; }
-        [StandardCard("TIME_619e",120189)]
-        [StandardCard("TIME_619e2",120190)]
-        [StandardCard("TIME_619e3",120191)]
+        [LeagueCard("TIME_619e",120189, StandardModule = true)]
+        [LeagueCard("TIME_619e2",120190, StandardModule = true)]
+        [LeagueCard("TIME_619e3",120191, StandardModule = true)]
         internal static void PlayerBoon(Card card)
         {
             card.Implemented=true; int index=Array.IndexOf(Boons,card.Id);
@@ -82,9 +82,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Condition=new SelfCondition(p=>p.Card.Id=="TIME_619t")
             } };
         }
-        [StandardCard("TIME_619e4",120192)]
-        [StandardCard("TIME_619e5",120193)]
-        [StandardCard("TIME_619e6",120194)]
+        [LeagueCard("TIME_619e4",120192, StandardModule = true)]
+        [LeagueCard("TIME_619e5",120193, StandardModule = true)]
+        [LeagueCard("TIME_619e6",120194, StandardModule = true)]
         internal static void Pact(Card card)
         {
             card.Implemented=true; int index=Array.IndexOf(Pacts,card.Id);

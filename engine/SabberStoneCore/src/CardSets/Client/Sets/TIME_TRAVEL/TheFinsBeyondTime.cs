@@ -53,13 +53,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
             return false;
         }
 
-        [StandardCard("TIME_706",120774)]
+        [LeagueCard("TIME_706",120774, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>TemporaryRules.SwapStartingHand((IPlayable)s)) };
         }
-        [StandardCard("TIME_706e3",123517)]
+        [LeagueCard("TIME_706e3",123517, StandardModule = true)]
         internal static void Escrow(Card card)
  { card.Implemented=true;card.Power=new Power(); }
     }

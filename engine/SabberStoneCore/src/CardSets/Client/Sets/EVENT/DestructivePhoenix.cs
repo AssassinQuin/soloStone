@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class DestructivePhoenix
     {
-        [StandardCard("CATA_EVENT_001", 126700)]
+        [LeagueCard("CATA_EVENT_001", 126700, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     if (chosen != 0) HandTimelineRules.Ignite((IPlayable)s, g.IdEntityDic[chosen]);
                 })) };
         }
-        [StandardCard("CATA_EVENT_001e", 130827)]
+        [LeagueCard("CATA_EVENT_001e", 130827, StandardModule = true)]
         internal static void Fire(Card card)
  { card.Implemented = true; card.ExpiresOnHandExit = true; card.Power = new Power(); }
     }

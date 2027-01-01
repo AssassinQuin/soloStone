@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Ohnahra
     {
-        [StandardCard("EDR_031", 113434)]
+        [LeagueCard("EDR_031", 113434, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class GaiaTheTechtonic
     {
-        [StandardCard("TSC_029", 71841)]
+        [LeagueCard("TSC_029", 71841, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -33,8 +33,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }) } };
         }
 
-        [StandardCard("TSC_029t", 80793)]
-        [StandardCard("TSC_029t2", 85858)]
+        [LeagueCard("TSC_029t", 80793, StandardModule = true)]
+        [LeagueCard("TSC_029t2", 85858, StandardModule = true)]
         internal static void Token(Card card)
         {
  card.Implemented = true;

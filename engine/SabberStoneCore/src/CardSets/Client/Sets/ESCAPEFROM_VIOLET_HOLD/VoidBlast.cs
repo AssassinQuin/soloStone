@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class VoidBlast
     {
-        [StandardCard("JAIL_891", 127157)]
+        [LeagueCard("JAIL_891", 127157, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

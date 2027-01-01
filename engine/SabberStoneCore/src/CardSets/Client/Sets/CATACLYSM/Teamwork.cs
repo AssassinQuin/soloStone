@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Teamwork
     {
-        [StandardCard("MEND_900", 127427)]
+        [LeagueCard("MEND_900", 127427, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

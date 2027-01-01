@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class ArmoredGoon
     {
-        [LeagueCard("ULD_709", 54390)]
+        [LeagueCard("ULD_709", 54390, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

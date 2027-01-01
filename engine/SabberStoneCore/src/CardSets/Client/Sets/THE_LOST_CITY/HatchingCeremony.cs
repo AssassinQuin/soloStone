@@ -13,10 +13,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class HatchingCeremony
     {
-        [StandardCard("DINO_405", 118413)]
+        [LeagueCard("DINO_405", 118413, StandardModule = true)]
         internal static void Configure(Card card) => ObjectiveRules.Declare(card, 2,
             new AddEnchantmentTask("DINO_405e", EntityType.MINIONS), ownerEnd: true);
-        [StandardCard("DINO_405e", 118415)]
+        [LeagueCard("DINO_405e", 118415, StandardModule = true)]
         internal static void Buff(Card card) {
  card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2), Effects.Health_N(2)) };

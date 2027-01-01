@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class GluggTheGulper
     {
-        [StandardCard("TSC_639", 72553)]
+        [LeagueCard("TSC_639", 72553, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -29,17 +29,17 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }) } };
         }
 
-        [StandardCard("TSC_639t", 72554)]
-        [StandardCard("TSC_639t2", 85860)]
-        [StandardCard("TSC_639t3", 85861)]
+        [LeagueCard("TSC_639t", 72554, StandardModule = true)]
+        [LeagueCard("TSC_639t2", 85860, StandardModule = true)]
+        [LeagueCard("TSC_639t3", 85861, StandardModule = true)]
         internal static void Token(Card card)
         {
  card.Implemented = true;
             card.Power = new Power();
         }
 
-        [StandardCard("TSC_639e", 72557)]
-        [StandardCard("TSC_639e2", 93063)]
+        [LeagueCard("TSC_639e", 72557, StandardModule = true)]
+        [LeagueCard("TSC_639e2", 93063, StandardModule = true)]
         internal static void Buff(Card card)
         {
  card.Implemented = true;

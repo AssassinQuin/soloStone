@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static IPlayable[] Eligible(IPlayable source) => source.Controller.DeckZone
             .Where(p => p is Unknown || !source.Game.HistoryFacts.Query.StartedInDeck(p.Id, source.Controller.Id)).ToArray();
         private static bool HasNonoriginal(IPlayable source) => Eligible(source).Length != 0;
-        [StandardCard("EDR_256", 116674)]
+        [LeagueCard("EDR_256", 116674, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Generic.AddEnchantmentBlock(g, Cards.FromId("EDR_256e"), (IPlayable)s, (IPlayable)s);
             }) };
         }
-        [StandardCard("EDR_256e", 116981)]
+        [LeagueCard("EDR_256e", 116981, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

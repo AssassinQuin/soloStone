@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class TributeDance
     {
-        [StandardCard("DINO_414", 118554)]
+        [LeagueCard("DINO_414", 118554, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

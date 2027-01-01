@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class EndbringerUmbra
     {
-        [StandardCard("TLC_106", 117877)]
+        [LeagueCard("TLC_106", 117877, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true; card.ConsumesHistory = true;

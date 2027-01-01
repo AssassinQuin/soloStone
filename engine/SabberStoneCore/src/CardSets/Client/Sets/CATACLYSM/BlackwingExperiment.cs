@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class BlackwingExperiment
     {
-        [StandardCard("CATA_464", 122759)]
+        [LeagueCard("CATA_464", 122759, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Generic.AddHandPhase(c, spell);
             }) };
         }
-        [StandardCard("CATA_464t", 122754)]
+        [LeagueCard("CATA_464t", 122754, StandardModule = true)]
         internal static void Breath(Card card)
         {
  card.Implemented = true;

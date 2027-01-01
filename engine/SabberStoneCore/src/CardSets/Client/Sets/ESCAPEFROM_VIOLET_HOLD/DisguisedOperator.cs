@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class DisguisedOperator
     {
-        [StandardCard("CAP_004", 127055)]
+        [LeagueCard("CAP_004", 127055, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -16,8 +16,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 for (int i = 0; i < 2 && g.State != State.COMPLETE; i++) Generic.Draw(c.Opponent);
             }) };
         }
-        [StandardCard("CAP_004a", 130030)]
-        [StandardCard("CAP_004b", 130031)]
+        [LeagueCard("CAP_004a", 130030, StandardModule = true)]
+        [LeagueCard("CAP_004b", 130031, StandardModule = true)]
         internal static void Side(Card card)
  { card.Implemented = true; card.Power = new Power(); }
     }

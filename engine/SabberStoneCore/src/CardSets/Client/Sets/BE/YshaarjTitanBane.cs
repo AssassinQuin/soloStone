@@ -29,7 +29,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             return Paid(s) + (s.Zone == s.Controller.HandZone && quote.Kind == CostPaymentKind.Mana ? quote.Amount : 0) >= 30;
         }
         private static int Remaining(IPlayable s) => Math.Max(0,30-Paid(s));
-        [StandardCard("BE_784",DbfId)]
+        [LeagueCard("BE_784",DbfId, StandardModule = true)]
         internal static void Configure(Card card) {
             _ = Abilities;
  card.Implemented = true; card.ConsumesHistory = true;
@@ -57,20 +57,20 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 })),
             OldGodRules.Branch("engine/old-god/yshaarj/domain/v1",3,
                 OldGodRules.Power((g,c,s,t,stack) => Generic.AddEnchantmentBlock(g,Cards.FromId("BE_784t4e"),g.IdEntityDic[stack.Number2],c))));
-        [StandardCard("BE_784t1",131852)]
+        [LeagueCard("BE_784t1",131852, StandardModule = true)]
         internal static void Token0(Card card) => Token(card);
-        [StandardCard("BE_784t3",131853)]
+        [LeagueCard("BE_784t3",131853, StandardModule = true)]
         internal static void Token1(Card card) => Token(card);
-        [StandardCard("BE_784t2",131854)]
+        [LeagueCard("BE_784t2",131854, StandardModule = true)]
         internal static void Token2(Card card) => Token(card);
-        [StandardCard("BE_784t4",131855)]
+        [LeagueCard("BE_784t4",131855, StandardModule = true)]
         internal static void Token3(Card card) => Token(card);
  private static void Token(Card card) { card.Implemented = true; }
-        [StandardCard("BE_784t2e",131856)]
+        [LeagueCard("BE_784t2e",131856, StandardModule = true)]
         internal static void Might(Card card) {
             Token(card); card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(0),Effects.Health_N(0)) { UseScriptTag = true } };
         }
-        [StandardCard("BE_784t4e",132131)]
+        [LeagueCard("BE_784t4e",132131, StandardModule = true)]
         internal static void Domain(Card card) {
             Token(card); card.Power = new Power { Aura = new Aura(AuraType.HAND,Effects.ReduceCost(5)),
                 Trigger = new Trigger(TriggerType.PLAY_CARD) { TriggerSource = TriggerSource.FRIENDLY,

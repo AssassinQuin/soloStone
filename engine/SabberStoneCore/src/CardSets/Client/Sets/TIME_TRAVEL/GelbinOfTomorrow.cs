@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class GelbinOfTomorrow
     {
-        [StandardCard("TIME_009", 119918)]
+        [LeagueCard("TIME_009", 119918, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -22,9 +22,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     AuraSpellRules.Install(aura);
             }) };
         }
-        [StandardCard("TIME_009t1", 119919)]
+        [LeagueCard("TIME_009t1", 119919, StandardModule = true)]
         internal static void ConfigureGnomish(Card card) => AuraSpellRules.Declare(card, effect: new HealTask(4, EntityType.FRIENDS));
-        [StandardCard("TIME_009t2", 119920)]
+        [LeagueCard("TIME_009t2", 119920, StandardModule = true)]
         internal static void ConfigureMekkatorque(Card card) => AuraSpellRules.Declare(card, effect:
             new CustomTask((g, c, s, t, stack) => {
                 var candidates = c.BoardZone.Interactable.Where(m => !m.Untouchable && !m.IsDead).ToArray();
@@ -33,7 +33,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Generic.AddEnchantmentBlock(g, Cards.FromId("TIME_009t2e"), (IPlayable)s, chosen);
                 chosen.HasDivineShield = true;
             }));
-        [StandardCard("TIME_009t2e", 120815)]
+        [LeagueCard("TIME_009t2e", 120815, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

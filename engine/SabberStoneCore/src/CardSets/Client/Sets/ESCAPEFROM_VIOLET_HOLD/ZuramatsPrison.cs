@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class ZuramatsPrison
     {
         private const int Discards = 126497;
-        [StandardCard("JAIL_887", 126497)]
+        [LeagueCard("JAIL_887", 126497, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -55,7 +55,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 })
             };
         }
-        [StandardCard("JAIL_887t2", 126499)]
+        [LeagueCard("JAIL_887t2", 126499, StandardModule = true)]
         internal static void Zuramat(Card card)
         {
  card.Implemented = true;
@@ -71,7 +71,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 })
             } };
         }
-        [StandardCard("JAIL_887t3", 127277)]
+        [LeagueCard("JAIL_887t3", 127277, StandardModule = true)]
  internal static void Whisper(Card card) { card.Implemented = true; }
     }
 }

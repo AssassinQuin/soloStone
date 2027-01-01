@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class ForbiddenShrine
     {
         internal const int DbfId = 114293;
-        [StandardCard("EDR_520", DbfId)]
+        [LeagueCard("EDR_520", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

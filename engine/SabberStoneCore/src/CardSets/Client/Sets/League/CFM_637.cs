@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class PatchesThePirateCard
     {
-        [LeagueCard("CFM_637", 40465)]
+        [LeagueCard("CFM_637", 40465, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.SetPrintedCharge(true);

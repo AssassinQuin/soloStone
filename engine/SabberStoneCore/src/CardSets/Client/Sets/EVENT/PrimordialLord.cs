@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class PrimordialLord
     {
-        [StandardCard("CATA_EVENT_000", 126698)]
+        [LeagueCard("CATA_EVENT_000", 126698, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }) };
         }
         // Exported annotation, not attached: printed Battlecry promises no discount.
-        [StandardCard("CATA_EVENT_000e", 126699)]
+        [LeagueCard("CATA_EVENT_000e", 126699, StandardModule = true)]
         internal static void Annotation(Card card)
         {
  card.Implemented = true; card.Power = new Power();

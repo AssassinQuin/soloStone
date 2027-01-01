@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class FiendishServant
     {
-        [StandardCard("CORE_YOD_026", 117061)]
+        [LeagueCard("CORE_YOD_026", 117061, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

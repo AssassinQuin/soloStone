@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class InspiringMaul
     {
-        [StandardCard("CATA_472", 123106)]
+        [LeagueCard("CATA_472", 123106, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

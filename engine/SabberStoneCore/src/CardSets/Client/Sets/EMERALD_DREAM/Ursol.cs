@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Ursol
     {
         private const int CapturedSpell = 1;
-        [StandardCard("EDR_259", 114868)]
+        [LeagueCard("EDR_259", 114868, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -32,7 +32,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 AuraSpellRules.Install(aura);
             }) };
         }
-        [StandardCard("EDR_259e1", 116020)]
+        [LeagueCard("EDR_259e1", 116020, StandardModule = true)]
         internal static void ConfigureAura(Card card) => AuraSpellRules.Declare(card, effect:
             new CustomTask((g, c, s, t, stack) => {
                 var capture = PayloadRules.Entries(s, CapturedSpell).SingleOrDefault();

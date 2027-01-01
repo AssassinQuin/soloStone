@@ -10,14 +10,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Magmaw
     {
-        [StandardCard("CATA_550", 122865)]
+        [LeagueCard("CATA_550", 122865, StandardModule = true, Version = "076c28d2dbd2")]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
             ColossalRules.DeclareRefill(card, "CATA_550t", 99);
         }
 
-        [StandardCard("CATA_550t", 122866)]
+        [LeagueCard("CATA_550t", 122866, StandardModule = true)]
         internal static void ConfigureBody(Card card)
         {
  card.Implemented = true;
@@ -29,7 +29,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }) };
         }
 
-        [StandardCard("CATA_550e1", 123412)]
+        [LeagueCard("CATA_550e1", 123412, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
  card.Implemented = true;

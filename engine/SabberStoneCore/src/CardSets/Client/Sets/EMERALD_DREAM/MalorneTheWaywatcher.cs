@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static OfflinePoolFilter Filter() => new OfflinePoolFilter(type: CardType.MINION,
             cardIds: new[] { "EDR_031", "EDR_209", "EDR_421", "EDR_430", "EDR_480", "EDR_471", "EDR_527", "EDR_259", "EDR_489", "EDR_895", "EDR_819" });
         internal static PoolRequirement[] DeclarePools() => new[] { new PoolRequirement("legendary-wild-gods", Filter(), new[] { "NEUTRAL" }) };
-        [StandardCard("EDR_888", DbfId)]
+        [LeagueCard("EDR_888", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

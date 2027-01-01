@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Ultraxion
     {
-        [StandardCard("CATA_497", 122832)]
+        [LeagueCard("CATA_497", 122832, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 CostRules.GrantDeathwingDiscount((IPlayable)s, "CATA_497e", amount);
             }) };
         }
-        [StandardCard("CATA_497e", 127449)]
+        [LeagueCard("CATA_497e", 127449, StandardModule = true)]
         internal static void ConfigureEnchantment(Card card)
  { card.Implemented = true; card.Power = new Power(); }
     }

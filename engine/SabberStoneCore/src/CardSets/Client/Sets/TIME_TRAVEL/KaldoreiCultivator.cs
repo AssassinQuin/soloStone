@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     {
         internal const int DbfId=121460;
         internal static OfflinePoolFilter Pool() => OfflinePoolFilter.Discover(type:CardType.MINION,race:Race.BEAST);
-        [StandardCard("TIME_730", DbfId)]
+        [LeagueCard("TIME_730", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     }
                 })) };
         }
-        [StandardCard("TIME_730e", 122835)]
+        [LeagueCard("TIME_730e", 122835, StandardModule = true)]
         internal static void Buff(Card card)
         {
  card.Implemented=true;

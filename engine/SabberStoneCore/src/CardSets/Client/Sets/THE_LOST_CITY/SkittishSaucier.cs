@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class SkittishSaucier
     {
-        [StandardCard("DINO_137",118505)]
+        [LeagueCard("DINO_137",118505, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;card.ConsumesHistory=true;

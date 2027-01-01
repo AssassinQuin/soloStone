@@ -10,10 +10,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class SpiritsOfTheForest
     {
-        [StandardCard("EDR_233", 114369)]
+        [LeagueCard("EDR_233", 114369, StandardModule = true)]
         internal static void Configure(Card card)
  { card.Implemented = true; card.Power = new Power(); }
-        [StandardCard("EDR_233a", 114370)]
+        [LeagueCard("EDR_233a", 114370, StandardModule = true)]
         internal static void ConfigureWolves(Card card)
         {
  card.Implemented = true;
@@ -28,13 +28,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             }) };
         }
-        [StandardCard("EDR_233b", 114371)]
+        [LeagueCard("EDR_233b", 114371, StandardModule = true)]
         internal static void ConfigureFalcons(Card card)
         {
  card.Implemented = true;
             card.Power = new Power { PowerTask = new SummonTask("EDR_233t2",2) };
         }
-        [StandardCard("EDR_233t2", 114645)]
+        [LeagueCard("EDR_233t2", 114645, StandardModule = true)]
         internal static void ConfigureFalcon(Card card)
  { card.Implemented = true; }
     }

@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             new PoolRequirement("five-cost-minion", FiveCostMinion(), new[] { "SHAMAN" }, destination: PoolDestination.Summon)
         };
 
-        [StandardCard("TIME_217", DbfId)]
+        [LeagueCard("TIME_217", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

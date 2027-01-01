@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Bubblebot
     {
-        [StandardCard("TSC_059", 73428)]
+        [LeagueCard("TSC_059", 73428, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

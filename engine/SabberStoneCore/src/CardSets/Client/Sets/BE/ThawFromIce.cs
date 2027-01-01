@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class ThawFromIce
     {
         internal const int DbfId = 129801;
-        [StandardCard("BE_257", DbfId)]
+        [LeagueCard("BE_257", DbfId, StandardModule = true)]
         internal static void Configure(Card card) => AssembleRules.Configure(card);
 
         [OfflinePool("BE_257", DbfId)]
@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             new PoolRequirement("assemble-catalog", AssembleRules.Pool, new[] { "MAGE" }, destination: PoolDestination.Other)
         };
 
-        [StandardCard("BE_257e", 129976)]
+        [LeagueCard("BE_257e", 129976, StandardModule = true)]
         internal static void ConfigureThaw(Card card)
         {
  card.Implemented = true;
@@ -33,7 +33,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             } };
         }
 
-        [StandardCard("BE_257e2", 131318)]
+        [LeagueCard("BE_257e2", 131318, StandardModule = true)]
         internal static void ConfigureMelting(Card card)
         {
  card.Implemented = true;

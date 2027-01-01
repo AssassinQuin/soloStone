@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class DeathMetalKnight
     {
-        [StandardCard("CORE_ETC_523",117395)]
+        [LeagueCard("CORE_ETC_523",117395, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;card.ConsumesHistory=true;

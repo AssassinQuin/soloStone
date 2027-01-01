@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class EnterTheLostCity
     {
-        [StandardCard("TLC_602", 117716)]
+        [LeagueCard("TLC_602", 117716, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

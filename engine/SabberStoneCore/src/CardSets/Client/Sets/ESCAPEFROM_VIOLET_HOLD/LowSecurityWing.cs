@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static OfflinePoolFilter Filter() => new OfflinePoolFilter(classMode: PoolClassMode.Exact,
             exactClass: CardClass.SHAMAN, type: CardType.MINION);
 
-        [StandardCard("JAIL_987", 126938)]
+        [LeagueCard("JAIL_987", 126938, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             } };
         }
 
-        [StandardCard("JAIL_987e", 129583)]
+        [LeagueCard("JAIL_987e", 129583, StandardModule = true)]
         internal static void ConfigureLock(Card card)
         {
             card.Implemented = true;

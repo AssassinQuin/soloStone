@@ -16,14 +16,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Broxigar
     {
-        [StandardCard("TIME_020",120074)]
+        [LeagueCard("TIME_020",120074, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
             card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（Fabled 开局消失的特殊卡不生成）。
             StartOfGameRules.Declare(card,FabledRules.Vanish,neverOpening:true);
         }
-        [StandardCard("TIME_020t1",120082)]
+        [LeagueCard("TIME_020t1",120082, StandardModule = true)]
         internal static void Axe(Card card)
         {
  card.Implemented=true;
@@ -34,10 +34,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     p.Card.Id=="TIME_020t2" || p.Card.Id=="TIME_020t3" || p.Card.Id=="TIME_020t4" || p.Card.Id=="TIME_020t5"))
             } };
         }
-        [StandardCard("TIME_020t2",120083)]
-        [StandardCard("TIME_020t3",120164)]
-        [StandardCard("TIME_020t4",120166)]
-        [StandardCard("TIME_020t5",120168)]
+        [LeagueCard("TIME_020t2",120083, StandardModule = true)]
+        [LeagueCard("TIME_020t3",120164, StandardModule = true)]
+        [LeagueCard("TIME_020t4",120166, StandardModule = true)]
+        [LeagueCard("TIME_020t5",120168, StandardModule = true)]
         internal static void Portal(Card card)
         {
  card.Implemented=true;
@@ -48,10 +48,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Generic.SummonBlock(g,body,-1,s);
             }) };
         }
-        [StandardCard("TIME_020t2t",120142)]
-        [StandardCard("TIME_020t3t",120165)]
-        [StandardCard("TIME_020t4t",120167)]
-        [StandardCard("TIME_020t5t",120169)]
+        [LeagueCard("TIME_020t2t",120142, StandardModule = true)]
+        [LeagueCard("TIME_020t3t",120165, StandardModule = true)]
+        [LeagueCard("TIME_020t4t",120167, StandardModule = true)]
+        [LeagueCard("TIME_020t5t",120169, StandardModule = true)]
         internal static void Demon(Card card)
         {
  card.Implemented=true;

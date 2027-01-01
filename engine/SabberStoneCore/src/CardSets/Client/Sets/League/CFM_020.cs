@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         private const string Discount = "CFM_020e";
 
-        [LeagueCard("CFM_020", 40323)]
+        [LeagueCard("CFM_020", 40323, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             };
         }
 
-        [LeagueCard("CFM_020e", 40762)]
+        [LeagueCard("CFM_020e", 40762, UsesLegacy = true)]
         internal static void ConfigureDiscount(Card card)
         {
             card.Implemented = true;

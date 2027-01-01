@@ -10,19 +10,19 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class NeptulonLordOfTides
     {
-        [StandardCard("BE_209", 131240)]
+        [LeagueCard("BE_209", 131240, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask("BE_209e2", EntityType.CONTROLLER) };
         }
-        [StandardCard("BE_209e1", 132272)]
+        [LeagueCard("BE_209e1", 132272, StandardModule = true)]
         internal static void ConfigureStats(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.SetAttackHealth(5)) };
         }
-        [StandardCard("BE_209e2", 132273)]
+        [LeagueCard("BE_209e2", 132273, StandardModule = true)]
         internal static void ConfigurePlayerEffect(Card card)
         {
             card.Implemented = true;

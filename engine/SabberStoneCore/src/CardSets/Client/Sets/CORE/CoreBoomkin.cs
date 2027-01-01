@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class CoreBoomkin
     {
-        [StandardCard("CORE_ONY_018", 129216)]
+        [LeagueCard("CORE_ONY_018", 129216, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -22,13 +22,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.ChooseOneOptions = new[] { "ONY_018t", "ONY_018t2" };
             card.PrivateChooseOneOffer = true;
         }
-        [StandardCard("ONY_018t", 71264)]
+        [LeagueCard("ONY_018t", 71264, StandardModule = true)]
         internal static void ConfigureHeal(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = new HealTask(8, EntityType.HERO) };
         }
-        [StandardCard("ONY_018t2", 71265)]
+        [LeagueCard("ONY_018t2", 71265, StandardModule = true)]
         internal static void ConfigureDamage(Card card)
         {
             card.Implemented = true;

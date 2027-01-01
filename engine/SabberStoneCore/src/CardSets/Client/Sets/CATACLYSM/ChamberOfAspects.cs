@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ChamberOfAspects
     {
-        [StandardCard("CATA_477", 123117)]
+        [LeagueCard("CATA_477", 123117, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -30,7 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     }))
             } };
         }
-        [StandardCard("CATA_477e", 123118)]
+        [LeagueCard("CATA_477e", 123118, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class Gyrocopter
     {
-        [LeagueCard("DRG_061", 55406)]
+        [LeagueCard("DRG_061", 55406, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

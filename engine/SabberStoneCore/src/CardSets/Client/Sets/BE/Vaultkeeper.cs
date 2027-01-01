@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Vaultkeeper
     {
-        [StandardCard("BE_151", 129093)]
+        [LeagueCard("BE_151", 129093, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             });
             card.Power = new Power { PowerTask = buff, DeathrattleTask = buff };
         }
-        [StandardCard("BE_151e", 130743)]
+        [LeagueCard("BE_151e", 130743, StandardModule = true)]
         internal static void Buff(Card card)
         {
  card.Implemented = true;

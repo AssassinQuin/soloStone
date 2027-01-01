@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Mismatcher
     {
         internal const int DbfId = 129089;
-        [StandardCard("BE_045", DbfId)]
+        [LeagueCard("BE_045", DbfId, StandardModule = true)]
         internal static void Configure(Card card) => AssembleRules.Configure(card);
 
         [OfflinePool("BE_045", DbfId)]

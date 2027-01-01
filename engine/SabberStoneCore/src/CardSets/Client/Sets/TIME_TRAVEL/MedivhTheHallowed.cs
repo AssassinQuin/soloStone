@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class MedivhTheHallowed
     {
         internal const int DbfId=120060;
-        [StandardCard("TIME_890",DbfId)]
+        [LeagueCard("TIME_890",DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -29,7 +29,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     foreach(var minion in others) minion.ToBeDestroyed=true;
                 }) };
         }
-        [StandardCard("TIME_890t",120064)]
+        [LeagueCard("TIME_890t",120064, StandardModule = true)]
         internal static void ConfigureAtiesh(Card card)
         {
             card.Implemented=true;
@@ -39,7 +39,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     SingleTask=new CustomTask((g,c,s,t,stack)=>new Aura(AuraType.CONTROLLER,
                         new Effect(GameTag.SPELLPOWER_DOUBLE,EffectOperator.ADD,1)).Activate((IPlayable)s)) } };
         }
-        [StandardCard("TIME_890t2",120068)]
+        [LeagueCard("TIME_890t2",120068, StandardModule = true)]
         internal static void ConfigureKarazhan(Card card)
         {
             card.Implemented=true;

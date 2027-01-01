@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ResilientSavior
     {
-        [StandardCard("MEND_801", 123621)]
+        [LeagueCard("MEND_801", 123621, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -24,13 +24,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 })
             } };
         }
-        [StandardCard("MEND_801e", 123628)]
+        [LeagueCard("MEND_801e", 123628, StandardModule = true)]
         internal static void ConfigureLedger(Card card)
         {
             card.Implemented = true;
             card.Power = new Power();
         }
-        [StandardCard("MEND_801e2", 123630)]
+        [LeagueCard("MEND_801e2", 123630, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

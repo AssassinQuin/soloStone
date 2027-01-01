@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class HuskEternalReaper
     {
-        [StandardCard("TIME_618", 121000)]
+        [LeagueCard("TIME_618", 121000, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -27,19 +27,19 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 c.Hero[CorpseRules.PlayerDeathrattle] = life.Id;
             }) };
         }
-        [StandardCard("TIME_618e", 126656)]
+        [LeagueCard("TIME_618e", 126656, StandardModule = true)]
         internal static void ConfigureGrant(Card card)
         {
             card.Implemented = true;
             card.Power = new Power();
         }
-        [StandardCard("TIME_618t", 123094)]
+        [LeagueCard("TIME_618t", 123094, StandardModule = true)]
         internal static void ConfigureToken(Card card)
         {
             card.Implemented = true;
             card.Power = new Power();
         }
-        [StandardCard("TIME_618e2", 121002)]
+        [LeagueCard("TIME_618e2", 121002, StandardModule = true)]
         internal static void ConfigureResurrection(Card card)
         {
             card.Implemented = true;

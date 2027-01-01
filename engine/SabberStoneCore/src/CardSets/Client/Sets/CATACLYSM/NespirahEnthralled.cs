@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             Condition = new SelfCondition(p => p is Spell && p.Card[GameTag.SPELL_SCHOOL] == 7),
             SingleTask = task
         };
-        [StandardCard("CATA_527", 122772)]
+        [LeagueCard("CATA_527", 122772, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -38,7 +38,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }))
             };
         }
-        [StandardCard("CATA_527t2", 122845)]
+        [LeagueCard("CATA_527t2", 122845, StandardModule = true)]
         internal static void Unshackled(Card card)
         {
  card.Implemented = true;

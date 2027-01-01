@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ShrineOfTwilight
     {
-        [StandardCard("CATA_492", 122712)]
+        [LeagueCard("CATA_492", 122712, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

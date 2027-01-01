@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class TrastathSoulParasite
     {
         internal const int DbfId = 126222;
-        [StandardCard("JAIL_721", DbfId)]
+        [LeagueCard("JAIL_721", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             } };
         }
 
-        [StandardCard("JAIL_721e", 131257)]
+        [LeagueCard("JAIL_721e", 131257, StandardModule = true)]
         internal static void ConfigureStats(Card card)
         {
             card.Implemented = true;

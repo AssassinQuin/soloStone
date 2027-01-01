@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Watfin
     {
         internal static OfflinePoolFilter Pool() => OfflinePoolFilter.Discover(CardType.MINION);
-        [StandardCard("JAIL_EVENT_100", 129959)]
+        [LeagueCard("JAIL_EVENT_100", 129959, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -100,11 +100,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Generic.AddEnchantmentBlock(g, Cards.FromId("JAIL_EVENT_100e"),watfin,watfin);
             Generic.AddHandPhase(c, c.SetasideZone.Remove(chosen));
         }
-        [StandardCard("JAIL_EVENT_100e", 132769)] internal static void Buff(Card c) {
+        [LeagueCard("JAIL_EVENT_100e", 132769, StandardModule = true)] internal static void Buff(Card c) {
             c.Implemented = true; Cards.DeclareLegacyPoolExclusion(c);
             c.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(1)) };
         }
-        [StandardCard("JAIL_EVENT_100t", 133446)] internal static void Token(Card c) {
+        [LeagueCard("JAIL_EVENT_100t", 133446, StandardModule = true)] internal static void Token(Card c) {
             c.Implemented = true; Cards.DeclareLegacyPoolExclusion(c);
             DiscoverRealRules.DeclareMaskedOffer(c);
         }

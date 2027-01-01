@@ -26,14 +26,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 附魔的主人是当前玩家：光环只在被施法者的回合生效，移除条件也在那个回合结束才满足（IsCurrentPlayer）。
         private static readonly SelfCondition OwnersTurn = SelfCondition.IsCurrentPlayer;
 
-        [LeagueCard("GIL_203", 46621)]
+        [LeagueCard("GIL_203", 46621, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask("GIL_203e", EntityType.OP_CONTROLLER) };
         }
 
-        [LeagueCard("GIL_203e", 49205)]
+        [LeagueCard("GIL_203e", 49205, UsesLegacy = true)]
         internal static void ConfigureEnchantment(Card card)
         {
             card.Implemented = true;

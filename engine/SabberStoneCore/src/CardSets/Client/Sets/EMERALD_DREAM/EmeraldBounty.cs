@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class EmeraldBounty
     {
-        [StandardCard("EDR_234", 114281)]
+        [LeagueCard("EDR_234", 114281, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }) };
         }
 
-        [StandardCard("EDR_234e2", 116401)]
+        [LeagueCard("EDR_234e2", 116401, StandardModule = true)]
         internal static void ConfigureLock(Card card)
         {
             card.Implemented = true;

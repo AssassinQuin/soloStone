@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class SharpEyedLookout
     {
-        [StandardCard("EDR_950", 122547)]
+        [LeagueCard("EDR_950", 122547, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -29,7 +29,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         }
         private static int Preview(IPlayable source) => source.Controller.DeckZone.LastOrDefault()?.Card.AssetId ?? 0;
         private static int PreviewText(IPlayable source) => Preview(source) == 0 ? 0 : 1;
-        [StandardCard("EDR_950e", 122548)]
+        [LeagueCard("EDR_950e", 122548, StandardModule = true)]
         internal static void Discount(Card card)
         {
  card.Implemented = true; card.Power = new Power();

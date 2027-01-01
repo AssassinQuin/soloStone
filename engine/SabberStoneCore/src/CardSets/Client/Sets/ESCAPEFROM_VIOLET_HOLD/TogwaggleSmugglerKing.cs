@@ -6,7 +6,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class TogwaggleSmugglerKing
     {
-        [StandardCard("JAIL_852", 126604)]
+        [LeagueCard("JAIL_852", 126604, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

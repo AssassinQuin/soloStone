@@ -10,14 +10,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class MirrexTheCrystalline
     {
-        [StandardCard("DINO_407", 118481)]
+        [LeagueCard("DINO_407", 118481, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
             card.Power = new Power { HandEntryTask = new CustomTask((g, c, s, t, stack) =>
                 HandProgressRules.EnrollHeldForm((IPlayable)s, "DINO_407e")) };
         }
-        [StandardCard("DINO_407e", 118482)]
+        [LeagueCard("DINO_407e", 118482, StandardModule = true)]
         internal static void ConfigureRecurrence(Card card)
         {
  card.Implemented = true;
@@ -34,7 +34,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     Generic.AddEnchantmentBlock(g, Cards.FromId("DINO_407e2"), result, result);
                 }) } };
         }
-        [StandardCard("DINO_407e2", 121270)]
+        [LeagueCard("DINO_407e2", 121270, StandardModule = true)]
         internal static void ConfigureStats(Card card)
         {
  card.Implemented = true;

@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class StolenPower
     {
         internal const int DbfId = 123074;
-        [StandardCard("CATA_202", DbfId)]
+        [LeagueCard("CATA_202", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class LoGoshBloodFighter
     {
         internal const int DbfId = 119451;
-        [StandardCard("TIME_850", DbfId)]
+        [LeagueCard("TIME_850", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -24,13 +24,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power { DeathrattleTask = Deathrattle(0) };
         }
 
-        [StandardCard("TIME_850t", 119453)]
+        [LeagueCard("TIME_850t", 119453, StandardModule = true)]
         internal static void ConfigureBroll(Card card)
         { card.Implemented = true; card.Power = new Power { DeathrattleTask = Deathrattle(1) }; }
-        [StandardCard("TIME_850t1", 119454)]
+        [LeagueCard("TIME_850t1", 119454, StandardModule = true)]
         internal static void ConfigureValeera(Card card)
         { card.Implemented = true; card.Power = new Power { DeathrattleTask = Deathrattle(2) }; }
-        [StandardCard("TIME_850e", 119452)]
+        [LeagueCard("TIME_850e", 119452, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         { card.Implemented = true; card.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(5)) }; }
         private static CustomTask Deathrattle(int instruction) => new CustomTask((g, c, s, t, stack) => {

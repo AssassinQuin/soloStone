@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Sandcrafter
     {
         internal const int DbfId = 131294;
-        [StandardCard("BE_229", DbfId)]
+        [LeagueCard("BE_229", DbfId, StandardModule = true)]
         internal static void Configure(Card card) => AssembleRules.Configure(card);
 
         [OfflinePool("BE_229", DbfId)]

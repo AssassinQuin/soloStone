@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class HealingRain
     {
-        [StandardCard("CORE_LOOT_373", 127471)]
+        [LeagueCard("CORE_LOOT_373", 127471, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

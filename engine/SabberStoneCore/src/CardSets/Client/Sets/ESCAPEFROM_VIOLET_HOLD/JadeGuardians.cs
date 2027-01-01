@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static int Discount(HistoryQuery history,int controller) => history.Payments().Count(f=>
             f.ControllerId==controller && f.ActionKind==HistoryPaymentKind.Play && f.Mana==2 && f.Health==0);
         private static int Display(IPlayable source) => Discount(source.Game.HistoryFacts.Query,source.Controller.Id);
-        [StandardCard("JAIL_474", DbfId)]
+        [LeagueCard("JAIL_474", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

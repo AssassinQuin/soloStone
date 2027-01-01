@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class TranquilClearing
     {
-        [StandardCard("MEND_044", 123483)]
+        [LeagueCard("MEND_044", 123483, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -23,14 +23,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
             } };
         }
 
-        [StandardCard("MEND_044e3", 131955)]
+        [LeagueCard("MEND_044e3", 131955, StandardModule = true)]
         internal static void ConfigureSleep(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { Trigger = PlayLockRules.Expiry() };
         }
 
-        [StandardCard("MEND_044e4", 131957)]
+        [LeagueCard("MEND_044e4", 131957, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

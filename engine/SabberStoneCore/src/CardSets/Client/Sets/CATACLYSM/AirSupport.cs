@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class AirSupport
     {
         internal const int DbfId = 122952;
-        [StandardCard("CATA_564", DbfId)]
+        [LeagueCard("CATA_564", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power { PowerTask = new AddEnchantmentTask("CATA_564e", EntityType.TARGET) };
         }
 
-        [StandardCard("CATA_564e", 128591)]
+        [LeagueCard("CATA_564e", 128591, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

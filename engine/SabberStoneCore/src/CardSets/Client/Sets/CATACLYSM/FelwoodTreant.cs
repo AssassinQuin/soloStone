@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class FelwoodTreant
     {
         internal const int DbfId = 122967;
-        [StandardCard("CATA_131", DbfId)]
+        [LeagueCard("CATA_131", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

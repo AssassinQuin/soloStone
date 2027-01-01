@@ -7,13 +7,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ArchdruidOfThorns
     {
-        [StandardCard("EDR_491",115307)]
+        [LeagueCard("EDR_491",115307, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>PayloadRules.GainDeathsThisTurn((IPlayable)s,"EDR_491e")) };
         }
-        [StandardCard("EDR_491e",119206)]
+        [LeagueCard("EDR_491e",119206, StandardModule = true)]
         internal static void ConfigureGrant(Card card) { card.Implemented=true; card.Power=new Power(); }
     }
 }

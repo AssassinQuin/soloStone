@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Volcoross
     {
         internal const int DbfId = 115748;
-        [StandardCard("FIR_951", DbfId)]
+        [LeagueCard("FIR_951", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -34,15 +34,15 @@ namespace SabberStoneCore.CardSets.Client.Sets
         }
 
         private static bool CanSpend(IPlayable source) => CorpseRules.CanSpend(source.Controller, 10);
-        [StandardCard("FIR_951e", 115889)]
+        [LeagueCard("FIR_951e", 115889, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(0)) { UseScriptTag = true } };
         }
-        [StandardCard("FIR_951t2", 115891)]
-        [StandardCard("FIR_951t3", 115892)]
-        [StandardCard("FIR_951t4", 115893)]
+        [LeagueCard("FIR_951t2", 115891, StandardModule = true)]
+        [LeagueCard("FIR_951t3", 115892, StandardModule = true)]
+        [LeagueCard("FIR_951t4", 115893, StandardModule = true)]
         internal static void ConfigureOption(Card card) { card.Implemented = true; }
     }
 }

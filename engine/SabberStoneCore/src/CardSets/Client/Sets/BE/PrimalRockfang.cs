@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class PrimalRockfang
     {
-        [StandardCard("BE_731",130764)]
+        [LeagueCard("BE_731",130764, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                         PayloadRules.GainDeathrattles(minion,neighbor,"BE_731e");
             }) };
         }
-        [StandardCard("BE_731e",133443)]
+        [LeagueCard("BE_731e",133443, StandardModule = true)]
         internal static void ConfigureGrant(Card card) { card.Implemented=true; card.Power=new Power(); }
     }
 }

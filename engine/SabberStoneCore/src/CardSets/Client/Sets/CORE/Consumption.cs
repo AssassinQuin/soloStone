@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Consumption
     {
         internal const int DbfId = 127410;
-        [StandardCard("CORE_CATA_007", DbfId)]
+        [LeagueCard("CORE_CATA_007", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

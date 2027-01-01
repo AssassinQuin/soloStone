@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static OfflinePoolFilter Filter(GameTag colour) => new OfflinePoolFilter(classMode: PoolClassMode.Exact, exactClass: CardClass.DEATHKNIGHT, keyword: colour);
         internal static PoolRequirement[] DeclarePools() => Colours.Select(colour =>
             new PoolRequirement("rune-" + (int)colour, Filter(colour), new[] { "DEATHKNIGHT" })).ToArray();
-        [StandardCard("BE_298", DbfId)]
+        [LeagueCard("BE_298", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

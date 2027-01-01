@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class EvasiveChimaera
     {
-        [LeagueCard("DRG_066", 55416)]
+        [LeagueCard("DRG_066", 55416, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

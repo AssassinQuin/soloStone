@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Goldrinn
     {
         internal const int DbfId = 114254;
-        [StandardCard("EDR_480", DbfId)]
+        [LeagueCard("EDR_480", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power { Aura = new Aura(AuraType.BOARD,"EDR_480e") {
                 Condition = new SelfCondition(m => m.Card.IsRace(Race.BEAST)) } };
         }
-        [StandardCard("EDR_480e", 122477)]
+        [LeagueCard("EDR_480e", 122477, StandardModule = true)]
         internal static void ConfigureFerocity(Card card)
         {
             card.Implemented = true;

@@ -6,7 +6,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class GodfreyTheBetrayer
     {
         internal const string StartOfGamePrefab = "JAILFX_Godfrey_StartOfGame_FX:d90529ac3e839004d924ed987fa692eb";
-        [StandardCard("JAIL_509", 126125)]
+        [LeagueCard("JAIL_509", 126125, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

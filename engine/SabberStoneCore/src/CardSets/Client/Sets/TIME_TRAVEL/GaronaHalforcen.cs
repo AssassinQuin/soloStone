@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class GaronaHalforcen
     {
-        [StandardCard("TIME_875",119814)]
+        [LeagueCard("TIME_875",119814, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -30,7 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 var hero=c.Opponent.Hero; hero.Damage+=hero.Health-hero.Health/2;
             }) };
         }
-        [StandardCard("TIME_875t",119815)]
+        [LeagueCard("TIME_875t",119815, StandardModule = true)]
         internal static void Llane(Card card)
         {
  card.Implemented=true;
@@ -48,7 +48,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Generic.ShuffleFromBoardIntoDeck(c,s,llane);
             }) };
         }
-        [StandardCard("TIME_875t1",119816)]
+        [LeagueCard("TIME_875t1",119816, StandardModule = true)]
         internal static void Kingslayers(Card card)
         {
  card.Implemented=true;

@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class StardustScythe
     {
-        [StandardCard("JAIL_730", 126660)]
+        [LeagueCard("JAIL_730", 126660, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

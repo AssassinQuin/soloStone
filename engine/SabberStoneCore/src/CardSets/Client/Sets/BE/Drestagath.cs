@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static OfflinePoolFilter Filter() => new OfflinePoolFilter(type: CardType.MINION,
             cardIds: new[] { "BE_013", "BE_017", "BE_784", "BE_009" });
         internal static PoolRequirement[] DeclarePools() => new[] { new PoolRequirement("four-old-gods", Filter(), new[] { "ROGUE" }) };
-        [StandardCard("BE_703", DbfId)]
+        [LeagueCard("BE_703", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     {
         internal static OfflinePoolFilter Filter(int attack) => new OfflinePoolFilter(
             classMode: PoolClassMode.Any, type: CardType.MINION, race: Race.BEAST, exactAttack: attack);
-        [StandardCard("TLC_830t", 117673)]
+        [LeagueCard("TLC_830t", 117673, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

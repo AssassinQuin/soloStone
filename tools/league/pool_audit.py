@@ -36,6 +36,7 @@ CARDS_ADD = re.compile(r'cards\.Add\("([^"]+)"')
 LITERAL = re.compile(r'\s*"([^"]+)"')
 QUOTED = re.compile(r'"([^"]+)"')
 FINGERPRINT = re.compile(r"\bVersion\s*=")
+STANDARD_MODULE = re.compile(r"\bStandardModule\s*=\s*true\b", re.IGNORECASE)
 DUMP_COMMAND = ("SOLOSTONE_DUMP_IMPLEMENTED=" + DUMP + " dotnet run -c Release --project tests/league/LeagueProof.csproj"
                 " -- --implemented-dump-only")
 
@@ -93,27 +94,24 @@ def _rank(counts: Counter, top: int) -> list:
     return sorted(counts.most_common(), key=lambda item: (-item[1], item[0]))[:top]
 
 
-def _registered(text: str, name: str, fingerprinted: set) -> set:
-    """一段源码里 [Name(...)] 登记的卡 id；带 Version 的一并记进 fingerprinted。"""
-    ids = set()
-    for args in attribute_args(text, name):
-        match = LITERAL.match(args)
-        if match:
-            ids.add(match.group(1))
-            if FINGERPRINT.search(args):
-                fingerprinted.add(match.group(1))
-    return ids
-
-
 def registration(src: Path) -> dict:
-    """三处登记：上游 *CardsGen.cs 的 CardDef、[StandardCard]、[LeagueCard]；外加 League 目录的文件形状。"""
+    """按登记阶段统计特性。cardsgen 仅统计字面量写入，间接复用以 league-versions 为准。"""
     cards_add, league, standard = set(), set(), set()
     league_fingerprinted, standard_fingerprinted, per_file = set(), set(), {}
     for path in sorted(src.rglob("*.cs")):
         text = path.read_text(encoding="utf-8-sig")
         cards_add.update(CARDS_ADD.findall(text))
-        standard |= _registered(text, "StandardCard", standard_fingerprinted)
-        file_league = _registered(text, "LeagueCard", league_fingerprinted)
+        file_league = set()
+        for name in ("StandardCard", "LeagueCard"):
+            for args in attribute_args(text, name):
+                match = LITERAL.match(args)
+                if not match:
+                    continue
+                early = name == "StandardCard" or STANDARD_MODULE.search(args)
+                ids, fps = (standard, standard_fingerprinted) if early else (file_league, league_fingerprinted)
+                ids.add(match[1])
+                if FINGERPRINT.search(args):
+                    fps.add(match[1])
         league |= file_league
         if path.parent == src / LEAGUE_DIR:
             per_file[path.name] = file_league

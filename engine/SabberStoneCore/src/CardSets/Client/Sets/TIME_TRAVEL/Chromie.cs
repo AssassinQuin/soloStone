@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             var played = Plays(source).ToHashSet();
             return source.Controller.DeckZone.Count(c => played.Contains(c.Card.Identity));
         }
-        [StandardCard("TIME_103",DbfId)]
+        [LeagueCard("TIME_103",DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

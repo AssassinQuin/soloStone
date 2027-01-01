@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class MerithraOfTheDream
     {
         internal const int DbfId = 122978;
-        [StandardCard("CATA_140", DbfId)]
+        [LeagueCard("CATA_140", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true; card.ConsumesHistory = true;

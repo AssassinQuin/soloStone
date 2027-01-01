@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private const GameTag Progress=(GameTag)33903;
         internal static OfflinePoolFilter Pool => OfflinePoolFilter.Random(type:CardType.SPELL);
         private static int Display(IPlayable source) => Math.Min(10,1+source.Controller[Progress]);
-        [StandardCard("YOG_514",101021)]
+        [LeagueCard("YOG_514",101021, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;

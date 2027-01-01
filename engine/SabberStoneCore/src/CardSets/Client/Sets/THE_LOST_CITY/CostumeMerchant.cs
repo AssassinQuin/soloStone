@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static OfflinePoolFilter Filter() => new OfflinePoolFilter(classMode: PoolClassMode.OtherClass,
             cardIds: new[] { "DINO_402", "DINO_403", "DINO_428", "DINO_429", "DINO_432" });
         internal static PoolRequirement[] DeclarePools() => new[] { new PoolRequirement("other-class-mask", Filter(), new[] { "ROGUE" }) };
-        [StandardCard("DINO_427", DbfId)]
+        [LeagueCard("DINO_427", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

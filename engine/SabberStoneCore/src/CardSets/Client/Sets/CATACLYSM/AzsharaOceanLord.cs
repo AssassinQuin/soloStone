@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class AzsharaOceanLord
     {
         internal const int DbfId = 124116;
-        [StandardCard("CATA_151", DbfId)]
+        [LeagueCard("CATA_151", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -20,14 +20,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power { Aura = new Aura(AuraType.HERO,"CATA_151e") };
         }
 
-        [StandardCard("CATA_151e", 124135)]
+        [LeagueCard("CATA_151e", 124135, StandardModule = true)]
         internal static void ConfigureWindfury(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(new Effect(GameTag.WINDFURY,EffectOperator.ADD,1)) };
         }
-        [StandardCard("CATA_151t", 124108)]
-        [StandardCard("CATA_151t1", 125413)]
+        [LeagueCard("CATA_151t", 124108, StandardModule = true)]
+        [LeagueCard("CATA_151t1", 125413, StandardModule = true)]
         internal static void ConfigureTentacle(Card card)
         {
             card.Implemented = true;
@@ -37,7 +37,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     new AddEnchantmentTask("CATA_151te",EntityType.HERO,useScriptTag:true).Process(g,c,s,t,amount);
                 }) } };
         }
-        [StandardCard("CATA_151te", 123603)]
+        [LeagueCard("CATA_151te", 123603, StandardModule = true)]
         internal static void ConfigureAttack(Card card)
         {
             card.Implemented = true;

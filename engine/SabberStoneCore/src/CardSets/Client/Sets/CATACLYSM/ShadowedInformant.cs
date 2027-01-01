@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static PoolRequirement[] Pools() => Classes.Select(cls => new PoolRequirement(
             "selected-class-" + cls, Filter(cls), new[] { "NEUTRAL" })).ToArray();
 
-        [StandardCard("CATA_614", DbfId)]
+        [LeagueCard("CATA_614", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class InfestTheScullery
     {
         internal const int DbfId = 127815;
-        [StandardCard("JAIL_200", DbfId)]
+        [LeagueCard("JAIL_200", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true; card.ConsumesHistory = true;

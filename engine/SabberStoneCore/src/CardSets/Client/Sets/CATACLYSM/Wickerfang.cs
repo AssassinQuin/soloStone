@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Wickerfang
     {
-        [StandardCard("CATA_139", 122976)]
+        [LeagueCard("CATA_139", 122976, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -24,10 +24,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
             });
         }
         private static bool IsLeg(string id) => id == "CATA_139t" || id == "CATA_139t2" || id == "CATA_139t3" || id == "CATA_139t4";
-        [StandardCard("CATA_139t", 122977)]
-        [StandardCard("CATA_139t2", 128060)]
-        [StandardCard("CATA_139t3", 128061)]
-        [StandardCard("CATA_139t4", 128062)]
+        [LeagueCard("CATA_139t", 122977, StandardModule = true)]
+        [LeagueCard("CATA_139t2", 128060, StandardModule = true)]
+        [LeagueCard("CATA_139t3", 128061, StandardModule = true)]
+        [LeagueCard("CATA_139t4", 128062, StandardModule = true)]
         internal static void ConfigureLeg(Card card)
         {
             card.Implemented = true;
@@ -35,13 +35,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 SingleTask = new AddEnchantmentTask("CATA_139te", EntityType.SOURCE)
             } };
         }
-        [StandardCard("CATA_139te", 123334)]
+        [LeagueCard("CATA_139te", 123334, StandardModule = true)]
         internal static void ConfigureLegGrowth(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(1)) };
         }
-        [StandardCard("CATA_139e", 123336)]
+        [LeagueCard("CATA_139e", 123336, StandardModule = true)]
         internal static void ConfigureSymbiosis(Card card)
         {
             card.Implemented = true;

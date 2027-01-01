@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     {
         internal const GameTag Upgrades = (GameTag)31293;
         internal static bool UpgradedCondition(IPlayable source) => source.Controller.Hero.HeroPower.Card.Id == "JAIL_EVENT_101hp";
-        [StandardCard("JAIL_EVENT_101", 130086)]
+        [LeagueCard("JAIL_EVENT_101", 130086, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             }) };
         }
-        [StandardCard("JAIL_EVENT_101hp", 132887)]
+        [LeagueCard("JAIL_EVENT_101hp", 132887, StandardModule = true)]
         internal static void Power(Card card)
         {
  card.Implemented = true;

@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             PoolCostBinding.StackNumber, 1, allowThinExactCost: true, destination: PoolDestination.Summon) };
         private static int Tier(IPlayable soul) => Math.Min(10, 1 + soul.Game.HistoryFacts.Query.Casts().Count(c =>
             c.ControllerId == soul.Controller.Id && c.DefinitionKnown && c.DbfId == DbfId && c.Outcome == HistoryCastOutcome.Completed));
-        [StandardCard("JAIL_732", DbfId)]
+        [LeagueCard("JAIL_732", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

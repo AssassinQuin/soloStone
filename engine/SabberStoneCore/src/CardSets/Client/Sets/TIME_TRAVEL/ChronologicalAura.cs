@@ -6,9 +6,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ChronologicalAura
     {
-        [StandardCard("TIME_700", 120644)]
+        [LeagueCard("TIME_700", 120644, StandardModule = true)]
         internal static void Configure(Card card) => AuraSpellRules.Declare(card, effect: new SummonTask("TIME_700t"));
-        [StandardCard("TIME_700t", 122736)]
+        [LeagueCard("TIME_700t", 122736, StandardModule = true)]
         internal static void ConfigureDrake(Card card) => card.Implemented = true;
     }
 }

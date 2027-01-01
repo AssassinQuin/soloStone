@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class PharaohsBlessing
     {
-        [LeagueCard("ULD_143", 53827)]
+        [LeagueCard("ULD_143", 53827, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 new ApplyEffectTask(EntityType.TARGET, new Effect(GameTag.DIVINE_SHIELD, EffectOperator.SET, 1))) };
         }
 
-        [LeagueCard("ULD_143e", 53828)]
+        [LeagueCard("ULD_143e", 53828, UsesLegacy = true)]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

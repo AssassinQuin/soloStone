@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Ravitz
     {
         internal const int DbfId = 130651;
-        [StandardCard("BE_230", DbfId)]
+        [LeagueCard("BE_230", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

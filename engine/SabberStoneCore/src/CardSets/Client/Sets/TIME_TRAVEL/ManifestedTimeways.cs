@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class ManifestedTimeways
     {
         private static bool HasAura(IPlayable source) => AuraSpellRules.HasActive(source.Controller);
-        [StandardCard("TIME_019", 120011)]
+        [LeagueCard("TIME_019", 120011, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

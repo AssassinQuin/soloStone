@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class FlameShock
     {
-        [StandardCard("BE_302", 130974)]
+        [LeagueCard("BE_302", 130974, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class FlamesOfInfinity
     {
-        [StandardCard("END_024", 121187)]
+        [LeagueCard("END_024", 121187, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

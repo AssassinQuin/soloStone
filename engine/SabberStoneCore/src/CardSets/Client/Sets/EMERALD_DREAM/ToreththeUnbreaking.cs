@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ToreththeUnbreaking
     {
-        [StandardCard("EDR_258", 114544)]
+        [LeagueCard("EDR_258", 114544, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

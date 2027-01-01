@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Anomalize
     {
         internal const int DbfId = 119691;
-        [StandardCard("TIME_859", DbfId)]
+        [LeagueCard("TIME_859", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -62,7 +62,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 (values[index], values[i]) = (values[i], values[index]);
             }
         }
-        [StandardCard("TIME_859e", 119692)]
+        [LeagueCard("TIME_859e", 119692, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static OfflinePoolFilter Filter() => OfflinePoolFilter.Discover(type:CardType.MINION,minCost:5,keyword:GameTag.DEATHRATTLE);
         [OfflinePool("BE_017",DbfId)]
         internal static PoolRequirement[] Pools() => new[] { new PoolRequirement("5-plus-deathrattle",Filter(),new[] { "NEUTRAL" }, destination: PoolDestination.Summon) };
-        [StandardCard("BE_017",DbfId)]
+        [LeagueCard("BE_017",DbfId, StandardModule = true, Version = "3b097f7e2e9f")]
         internal static void Configure(Card card) {
             _ = Abilities;
  card.Implemented = true; card.ConsumesHistory = true;
@@ -87,16 +87,16 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 },targeted:true)));
         private static SelectEntityThenContinueTask OtherTarget(bool deathrattle = false) => new SelectEntityThenContinueTask(
             new SelectorSpec(deathrattle ? SelectorSource.DeathrattleBoard : SelectorSource.Board,SelectorSide.Friendly,cardType:CardType.MINION,excludePlayTarget:true));
-        [StandardCard("BE_017t3",128398)]
+        [LeagueCard("BE_017t3",128398, StandardModule = true)]
         internal static void Token0(Card card) => Token(card);
-        [StandardCard("BE_017t5",129205)]
+        [LeagueCard("BE_017t5",129205, StandardModule = true)]
         internal static void Token1(Card card) => Token(card);
-        [StandardCard("BE_017t6",129210)]
+        [LeagueCard("BE_017t6",129210, StandardModule = true)]
         internal static void Token2(Card card) => Token(card);
-        [StandardCard("BE_017t4",129215)]
+        [LeagueCard("BE_017t4",129215, StandardModule = true)]
         internal static void Token3(Card card) => Token(card);
  private static void Token(Card card) { card.Implemented = true; }
-        [StandardCard("BE_017t6e",135608)]
+        [LeagueCard("BE_017t6e",135608, StandardModule = true)]
         internal static void Domain(Card card) {
             Token(card);
             card.Power = new Power { Enchant = new Enchant(GameTag.DEATHRATTLE,EffectOperator.SET,1),

@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class NeonInnovation
     {
-        [StandardCard("TIME_016",119964)]
+        [LeagueCard("TIME_016",119964, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     }
                 })) };
         }
-        [StandardCard("TIME_016e",123406)]
+        [LeagueCard("TIME_016e",123406, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
  card.Implemented=true;

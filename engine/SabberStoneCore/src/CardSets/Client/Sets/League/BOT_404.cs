@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     // DrawFromDeck 空过，四段互不影响。
     internal static class JuicyPsychmelon
     {
-        [LeagueCard("BOT_404", 48524)]
+        [LeagueCard("BOT_404", 48524, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

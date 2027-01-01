@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ArcaneIntellect
     {
-        [StandardCard("CORE_CS2_023", 69500)]
+        [LeagueCard("CORE_CS2_023", 69500, StandardModule = true, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             // Retain the existing DrawTask and frozen legacy pool membership; correct current-printing metadata.

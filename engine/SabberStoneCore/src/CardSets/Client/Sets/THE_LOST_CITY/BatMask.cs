@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class BatMask
     {
         internal const int DbfId = 118406;
-        [StandardCard("DINO_402", DbfId)]
+        [LeagueCard("DINO_402", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             }) };
         }
-        [StandardCard("DINO_402e",118407)]
+        [LeagueCard("DINO_402e",118407, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

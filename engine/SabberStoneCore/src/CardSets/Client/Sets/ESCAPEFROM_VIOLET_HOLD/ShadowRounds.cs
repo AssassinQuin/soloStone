@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class ShadowRounds
     {
         internal const int DbfId = 126478;
-        [StandardCard("JAIL_515", DbfId)]
+        [LeagueCard("JAIL_515", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Eternus
     {
-        [StandardCard("TIME_435", 120543)]
+        [LeagueCard("TIME_435", 120543, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

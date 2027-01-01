@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class FogsailFreebooter
     {
-        [StandardCard("CS3_022", 66854)]
+        [LeagueCard("CS3_022", 66854, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class CoreStonehillDefender
     {
-        [StandardCard("Core_UNG_072", 112923)]
+        [LeagueCard("Core_UNG_072", 112923, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

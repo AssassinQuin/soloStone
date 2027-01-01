@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static OfflinePoolFilter Filter() => OfflinePoolFilter.Random(type: CardType.MINION, race: Race.BEAST, rarity: Rarity.LEGENDARY);
         [OfflinePool("DINO_430", DbfId)]
         internal static PoolRequirement[] Pools() => new[] { new PoolRequirement("legendary-beast", Filter(), new[] { "NEUTRAL" }, destination: PoolDestination.Summon) };
-        [StandardCard("DINO_430", DbfId)]
+        [LeagueCard("DINO_430", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -41,7 +41,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 })
             };
         }
-        [StandardCard("DINO_430e",123511)]
+        [LeagueCard("DINO_430e",123511, StandardModule = true)]
         internal static void Buff(Card card)
         {
  card.Implemented = true;

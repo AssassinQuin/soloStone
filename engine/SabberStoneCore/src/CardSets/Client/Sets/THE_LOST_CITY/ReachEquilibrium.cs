@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ReachEquilibrium
     {
-        [StandardCard("TLC_817", 117544)]
+        [LeagueCard("TLC_817", 117544, StandardModule = true, Version = "bf400fd9ca35")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -21,9 +21,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power();
         }
 
-        [StandardCard("TLC_817t", 117545)]
+        [LeagueCard("TLC_817t", 117545, StandardModule = true)]
         internal static void Holy(Card card) => Component(card, 5, "TLC_817t3");
-        [StandardCard("TLC_817t2", 119726)]
+        [LeagueCard("TLC_817t2", 119726, StandardModule = true)]
         internal static void Shadow(Card card) => Component(card, 6, "TLC_817t4");
         private static void Component(Card card, int school, string reward)
         {

@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class StewardoftheVale
     {
         internal const int DbfId = 129837;
-        [StandardCard("BE_851", DbfId)]
+        [LeagueCard("BE_851", DbfId, StandardModule = true)]
         internal static void Configure(Card card) => AssembleRules.Configure(card);
 
         [OfflinePool("BE_851", DbfId)]

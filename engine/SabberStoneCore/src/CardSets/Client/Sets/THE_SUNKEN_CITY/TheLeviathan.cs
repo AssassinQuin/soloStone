@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class TheLeviathan
     {
-        [StandardCard("TSC_030", 71984)]
+        [LeagueCard("TSC_030", 71984, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -27,7 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 SingleTask = AfterAttackRules.Register(71984, DredgeRules.Choose(), DredgeRules.PutOnTop()) } };
         }
 
-        [StandardCard("TSC_030t2", 71982)]
+        [LeagueCard("TSC_030t2", 71982, StandardModule = true)]
         internal static void Token(Card card)
         {
  card.Implemented = true;

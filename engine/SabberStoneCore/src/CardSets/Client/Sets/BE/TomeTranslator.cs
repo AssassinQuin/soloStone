@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static PoolRequirement[] Pools() => new[]{new PoolRequirement("two-cost-deathrattle",Pool,new[]{"NEUTRAL"}, destination: PoolDestination.Summon)};
         [OfflinePool("BE_327t",129236)]
         internal static PoolRequirement[] FormPools() => Pools();
-        [StandardCard("BE_327",129235)]
+        [LeagueCard("BE_327",129235, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -50,7 +50,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             source[Selected]=0;source[GameTag.TAG_SCRIPT_DATA_NUM_1]=0;
             return Generic.ChangeEntityBlock(source.Controller,source,Cards.FromAssetId(selected),false);
         }
-        [StandardCard("BE_327t",129236)]
+        [LeagueCard("BE_327t",129236, StandardModule = true)]
         internal static void Summons(Card card)
         {
  card.Implemented=true;
@@ -63,21 +63,21 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             }) };
         }
-        [StandardCard("BE_327t1",131120)]
+        [LeagueCard("BE_327t1",131120, StandardModule = true)]
         internal static void Discount(Card card)
         {
  card.Implemented=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>
                 Generic.AddEnchantmentBlock(g,Cards.FromId("BE_327te"),(IPlayable)s,c)) };
         }
-        [StandardCard("BE_327te",134937)]
+        [LeagueCard("BE_327te",134937, StandardModule = true)]
         internal static void DiscountActor(Card card)
         {
  card.Implemented=true;
             card.Power=new Power { Aura=new Aura(AuraType.HAND,Effects.ReduceCost(4)) {
                 Condition=SelfCondition.IsSpell, RemoveTrigger=(TriggerType.CAST_SPELL,null) } };
         }
-        [StandardCard("BE_327t2",129237)]
+        [LeagueCard("BE_327t2",129237, StandardModule = true)]
         internal static void Missiles(Card card)
         {
  card.Implemented=true;
@@ -91,7 +91,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             }) };
         }
-        [StandardCard("BE_327t3",131121)]
+        [LeagueCard("BE_327t3",131121, StandardModule = true)]
         internal static void Stats(Card card)
         {
  card.Implemented=true;
@@ -102,7 +102,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Generic.AddEnchantmentBlock(g,Cards.FromId("BE_327te2"),(IPlayable)s,s,chosen.AttackDamage,chosen.Health);
             }) };
         }
-        [StandardCard("BE_327te2",134938)]
+        [LeagueCard("BE_327te2",134938, StandardModule = true)]
         internal static void StatsActor(Card card)
         {
  card.Implemented=true;

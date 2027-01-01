@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ArrivalOfTheTitans
     {
-        [StandardCard("BE_EVENT_101", 132671)]
+        [LeagueCard("BE_EVENT_101", 132671, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }) };
         }
 
-        [StandardCard("BE_EVENT_101e", 132672)]
+        [LeagueCard("BE_EVENT_101e", 132672, StandardModule = true)]
         internal static void ConfigureWatch(Card card)
         {
             card.Implemented = true;

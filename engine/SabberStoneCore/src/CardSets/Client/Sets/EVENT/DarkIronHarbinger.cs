@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class DarkIronHarbinger
     {
-        [StandardCard("TIME_EVENT_300", 129894)]
+        [LeagueCard("TIME_EVENT_300", 129894, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

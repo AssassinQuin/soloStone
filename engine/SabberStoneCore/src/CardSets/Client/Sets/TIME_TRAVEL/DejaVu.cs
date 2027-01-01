@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class DejaVu
     {
-        [StandardCard("TIME_039", 120647)]
+        [LeagueCard("TIME_039", 120647, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class DarkestDepths
     {
         internal const int DbfId = 129804;
-        [StandardCard("BE_087", DbfId)]
+        [LeagueCard("BE_087", DbfId, StandardModule = true)]
         internal static void Configure(Card card) => AssembleRules.Configure(card);
 
         [OfflinePool("BE_087", DbfId)]
@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             new PoolRequirement("assemble-catalog", AssembleRules.Pool, new[] { "WARLOCK" }, destination: PoolDestination.Other)
         };
 
-        [StandardCard("BE_087t", 130665)]
+        [LeagueCard("BE_087t", 130665, StandardModule = true)]
         internal static void ConfigureGuard(Card card)
         {
  card.Implemented = true;

@@ -7,14 +7,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class CoreRavenIdol
     {
-        [StandardCard("Core_LOE_115", 113109)]
+        [LeagueCard("Core_LOE_115", 113109, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.ChooseOneOptions = new[] { "LOE_115a", "LOE_115b" };
             card.PrivateChooseOneOffer = true;
         }
-        [StandardCard("LOE_115a", 38112)]
+        [LeagueCard("LOE_115a", 38112, StandardModule = true, UsesLegacy = true)]
         internal static void ConfigureMinion(Card card)
         {
             card.Implemented = true;
@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 else legacy.PowerTask.Process(g, c, s, t, stack);
             }) };
         }
-        [StandardCard("LOE_115b", 38113)]
+        [LeagueCard("LOE_115b", 38113, StandardModule = true, UsesLegacy = true)]
         internal static void ConfigureSpell(Card card)
         {
             card.Implemented = true;

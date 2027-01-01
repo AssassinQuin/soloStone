@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class GoldpetalDrake
     {
-        [StandardCard("EDR_451", 114081)]
+        [LeagueCard("EDR_451", 114081, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

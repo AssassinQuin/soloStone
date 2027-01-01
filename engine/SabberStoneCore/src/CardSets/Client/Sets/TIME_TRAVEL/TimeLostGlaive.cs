@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class TimeLostGlaive
     {
-        [StandardCard("TIME_444",120993)]
+        [LeagueCard("TIME_444",120993, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;

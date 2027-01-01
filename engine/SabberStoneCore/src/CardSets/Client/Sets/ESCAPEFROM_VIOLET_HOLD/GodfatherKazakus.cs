@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static OfflinePoolFilter Minions() => OfflinePoolFilter.Random(type:CardType.MINION,minCost:3,maxCost:3);
         [OfflinePool("CAP_405", 127067)]
         internal static PoolRequirement[] Pools() => new[] { new PoolRequirement("trial-three-cost-minions",Minions(),new[] { "WARLOCK" }, destination: PoolDestination.Summon) };
-        [StandardCard("CAP_405",127067)]
+        [LeagueCard("CAP_405",127067, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -57,24 +57,24 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 g.DeathProcessingAndAuraUpdate();
             }
         });
-        [StandardCard("CAP_405tb1",132829)]
+        [LeagueCard("CAP_405tb1",132829, StandardModule = true)]
  internal static void Rushed(Card card) { card.Implemented=true;card.Power=new Power { PowerTask=Payload }; }
-        [StandardCard("CAP_405tb2",132830)]
+        [LeagueCard("CAP_405tb2",132830, StandardModule = true)]
         internal static void Grueling(Card card) => ObjectiveRules.Declare(card,1,Payload);
-        [StandardCard("CAP_405tb3",132831)]
+        [LeagueCard("CAP_405tb3",132831, StandardModule = true)]
         internal static void Unending(Card card) => ObjectiveRules.Declare(card,4,Payload);
-        [StandardCard("CAP_405tb1b",132873)]
-        [StandardCard("CAP_405tb2b",132874)]
-        [StandardCard("CAP_405tb3b",132875)]
+        [LeagueCard("CAP_405tb1b",132873, StandardModule = true)]
+        [LeagueCard("CAP_405tb2b",132874, StandardModule = true)]
+        [LeagueCard("CAP_405tb3b",132875, StandardModule = true)]
  internal static void Length(Card card) { card.Implemented=true; }
-        [StandardCard("CAP_405t1",132837)]
+        [LeagueCard("CAP_405t1",132837, StandardModule = true)]
         internal static void Destruction(Card card) => ConfigurePart(card,new CustomTask(ForceAll));
-        [StandardCard("CAP_405t2",132849)]
+        [LeagueCard("CAP_405t2",132849, StandardModule = true)]
         internal static void Conspiracy(Card card) => ConfigurePart(card,new CustomTask((g,c,s,t,stack) => {
             var candidates=c.Opponent.BoardZone.Interactable.Where(m=>!m.Untouchable && !m.IsDead).ToArray();
             if(candidates.Length>0) new ControlTask(EntityType.TARGET).Process(g,c,s,candidates[g.Random.Next(candidates.Length)]);
         }));
-        [StandardCard("CAP_405t3",132843)]
+        [LeagueCard("CAP_405t3",132843, StandardModule = true)]
         internal static void Smuggling(Card card) => ConfigurePart(card,new CustomTask((g,c,s,t,stack) => {
             for(int i=0;i<2 && !c.Opponent.HandZone.IsEmpty;i++) {
                 var stolen=c.Opponent.HandZone[g.Random.Next(c.Opponent.HandZone.Count)];
@@ -86,33 +86,33 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Generic.AddHandPhase(c,stolen);
             }
         }));
-        [StandardCard("CAP_405t4",132838)]
+        [LeagueCard("CAP_405t4",132838, StandardModule = true)]
         internal static void Contraband(Card card) => ConfigurePart(card,new CustomTask((g,c,s,t,stack) => {
             for(int i=0;i<3 && g.State!=State.COMPLETE;i++) Generic.Draw(c);
         }));
-        [StandardCard("CAP_405t5",132844)]
+        [LeagueCard("CAP_405t5",132844, StandardModule = true)]
         internal static void Shiv(Card card) => ConfigurePart(card,new CustomTask((g,c,s,t,stack) => {
             foreach(var m in c.BoardZone.GetAll().Cast<IPlayable>().Concat(c.HandZone).OfType<Minion>().ToArray())
                 Generic.AddEnchantmentBlock(g,Cards.FromId("CAP_405t5e"),(IPlayable)s,m);
         }));
-        [StandardCard("CAP_405t6",132850)]
+        [LeagueCard("CAP_405t6",132850, StandardModule = true)]
         internal static void Contract(Card card) => ConfigurePart(card,new CustomTask((g,c,s,t,stack) => {
             for(int i=0;i<3;i++) {
                 var picked=OfflineCardPools.Pick(g,Minions(),c.HeroClass,127067, PoolDestination.Summon);
                 if(picked!=null) new SummonTask(picked.Id).Process(g,c,s,t,stack);
             }
         }));
-        [StandardCard("CAP_405t7",132851)]
+        [LeagueCard("CAP_405t7",132851, StandardModule = true)]
         internal static void Perjury(Card card) => ConfigurePart(card,new CustomTask((g,c,s,t,stack) => {
             foreach(var m in c.HandZone.OfType<Minion>().ToArray()) Generic.AddEnchantmentBlock(g,Cards.FromId("CAP_405t7e"),(IPlayable)s,m);
         }));
-        [StandardCard("CAP_405t8",132856)]
+        [LeagueCard("CAP_405t8",132856, StandardModule = true)]
         internal static void Swill(Card card) => ConfigurePart(card,new HealTask(12,EntityType.HERO));
-        [StandardCard("CAP_405t9",132848)]
+        [LeagueCard("CAP_405t9",132848, StandardModule = true)]
         internal static void Tonic(Card card) => ConfigurePart(card,new SummonTask("CORE_LOOT_368"));
-        [StandardCard("CAP_405t5e",132846)]
+        [LeagueCard("CAP_405t5e",132846, StandardModule = true)]
  internal static void Buff(Card card) { card.Implemented=true;card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(3),Effects.Health_N(3)) }; }
-        [StandardCard("CAP_405t7e",132855)]
+        [LeagueCard("CAP_405t7e",132855, StandardModule = true)]
  internal static void Discount(Card card) { card.Implemented=true;card.Power=new Power { Enchant=new Enchant(Effects.ReduceCost(2)) }; }
  private static void ConfigurePart(Card card,ISimpleTask task) { card.Implemented=true;card.Power=new Power { PowerTask=task }; }
         private static void ForceAll(Game g,Controller c,IEntity s,IPlayable t,TaskStack stack)

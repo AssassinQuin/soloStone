@@ -35,7 +35,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 new[] { "NEUTRAL" }, destination: PoolDestination.Hand)
         };
 
-        [LeagueCard("DRG_086", 55454)]
+        [LeagueCard("DRG_086", 55454, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

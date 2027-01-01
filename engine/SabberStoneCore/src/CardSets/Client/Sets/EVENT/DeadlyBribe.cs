@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class DeadlyBribe
     {
-        [StandardCard("CATA_EVENT_402", 126097)]
+        [LeagueCard("CATA_EVENT_402", 126097, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

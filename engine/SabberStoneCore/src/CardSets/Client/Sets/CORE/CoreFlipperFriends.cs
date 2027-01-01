@@ -14,30 +14,30 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class CoreFlipperFriends
     {
-        [StandardCard("CORE_TSC_650", 117037)]
+        [LeagueCard("CORE_TSC_650", 117037, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.ChooseOneOptions = new[] { "TSC_650a", "TSC_650d" };
             card.PrivateChooseOneOffer = true;
         }
-        [StandardCard("TSC_650a", 74953)]
+        [LeagueCard("TSC_650a", 74953, StandardModule = true)]
         internal static void ConfigureOrca(Card card)
         {
             card.Implemented = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_NUM_MINION_SLOTS, 1 } });
             card.Power = new Power { PowerTask = new SummonTask("TSC_650t") };
         }
-        [StandardCard("TSC_650d", 74960)]
+        [LeagueCard("TSC_650d", 74960, StandardModule = true)]
         internal static void ConfigureOtters(Card card)
         {
             card.Implemented = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_NUM_MINION_SLOTS, 1 } });
             card.Power = new Power { PowerTask = new SummonTask("TSC_650t4", 6) };
         }
-        [StandardCard("TSC_650t", 73463)]
+        [LeagueCard("TSC_650t", 73463, StandardModule = true)]
         internal static void Configure0(Card card) => card.Implemented = true;
-        [StandardCard("TSC_650t4", 73553)]
+        [LeagueCard("TSC_650t4", 73553, StandardModule = true)]
         internal static void Configure1(Card card) => card.Implemented = true;
     }
 }

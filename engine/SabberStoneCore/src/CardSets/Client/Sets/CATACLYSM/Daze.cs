@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Daze
     {
-        [StandardCard("CATA_215", 123315)]
+        [LeagueCard("CATA_215", 123315, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }) };
         }
 
-        [StandardCard("CATA_215e", 123378)]
+        [LeagueCard("CATA_215e", 123378, StandardModule = true)]
         internal static void ConfigureLock(Card card)
         {
             card.Implemented = true;

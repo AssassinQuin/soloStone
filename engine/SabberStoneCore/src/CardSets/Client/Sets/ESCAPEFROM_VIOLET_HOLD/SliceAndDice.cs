@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class SliceAndDice
     {
-        [StandardCard("JAIL_500", 125983)]
+        [LeagueCard("JAIL_500", 125983, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

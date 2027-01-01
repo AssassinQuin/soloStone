@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class ChaosSupplicant
     {
         internal const int DbfId = 123606;
-        [StandardCard("CATA_786", DbfId)]
+        [LeagueCard("CATA_786", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

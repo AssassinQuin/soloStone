@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class MysticMisdirection
     {
-        [StandardCard("JAIL_315", 126113)]
+        [LeagueCard("JAIL_315", 126113, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

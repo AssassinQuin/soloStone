@@ -12,14 +12,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class CraterGator
     {
-        [StandardCard("TLC_250", 118247)]
+        [LeagueCard("TLC_250", 118247, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) =>
                 Generic.AddEnchantmentBlock(g,Cards.FromId("TLC_250e"),(IPlayable)s,c)) };
         }
-        [StandardCard("TLC_250e", 118248)]
+        [LeagueCard("TLC_250e", 118248, StandardModule = true)]
         internal static void ConfigureEnchantment(Card card)
         {
  card.Implemented = true;

@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Flashback
     {
-        [StandardCard("TIME_711",120793)]
+        [LeagueCard("TIME_711",120793, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }) };
             card.Power.ComboTask=card.Power.PowerTask;
         }
-        [StandardCard("TIME_711e",122828)]
+        [LeagueCard("TIME_711e",122828, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
  card.Implemented=true;

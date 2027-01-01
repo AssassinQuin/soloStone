@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class NecroticMortician
     {
-        [StandardCard("CORE_RLK_116",111328)]
+        [LeagueCard("CORE_RLK_116",111328, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;card.ConsumesHistory=true;

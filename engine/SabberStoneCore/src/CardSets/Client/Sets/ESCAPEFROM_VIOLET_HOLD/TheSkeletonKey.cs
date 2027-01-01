@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class TheSkeletonKey
     {
         internal static OfflinePoolFilter Pool() => OfflinePoolFilter.Discover(type: CardType.SPELL);
-        [StandardCard("JAIL_319", 126116)]
+        [LeagueCard("JAIL_319", 126116, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -33,7 +33,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             var cards = OfflineCardPools.SampleDistinct(g, Pool(), c.HeroClass, source.Card.AssetId, sourceClassMask: OfflineCardPools.PrintedClassMask(source.Card));
             return cards.Length == 0 ? cards : cards.Append(Cards.FromId("JAIL_319t")).ToArray();
         }
-        [StandardCard("JAIL_319t", 131199)]
+        [LeagueCard("JAIL_319t", 131199, StandardModule = true)]
  internal static void ConfigureRefresh(Card card) { card.Implemented = true; }
     }
 }

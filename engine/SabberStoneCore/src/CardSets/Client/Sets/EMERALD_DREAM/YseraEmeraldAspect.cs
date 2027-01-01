@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class YseraEmeraldAspect
     {
-        [StandardCard("EDR_000", 113321)]
+        [LeagueCard("EDR_000", 113321, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;

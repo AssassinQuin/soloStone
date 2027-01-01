@@ -4,7 +4,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Warptooth
     {
-        [StandardCard("JAIL_421", 125803)]
+        [LeagueCard("JAIL_421", 125803, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

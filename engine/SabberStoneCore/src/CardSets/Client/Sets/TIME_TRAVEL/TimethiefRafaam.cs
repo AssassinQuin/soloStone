@@ -26,7 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static bool HoldingOther(IPlayable p)=>p.Controller.HandZone.Any(other=>other.Id!=p.Id && Family(other.Card));
         private static int PlayedFamily(IPlayable p)=>p.Game.HistoryFacts.Query.Plays().Count(f=>f.ControllerId==p.Controller.Id && f.DefinitionKnown && Family(f.Definition.ReadDefinition()));
         private static bool HasPlayedFamily(IPlayable p)=>PlayedFamily(p)>0;
-        [StandardCard("TIME_005",119432)]
+        [LeagueCard("TIME_005",119432, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true; card.ConsumesHistory=true;
@@ -35,14 +35,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
             PoweredUp.Register(card,Ready);
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,k)=> { if(Remaining((IPlayable)s)==0) c.Opponent.Hero.Destroy(); }) };
         }
-        [StandardCard("TIME_005t1",119433)]
+        [LeagueCard("TIME_005t1",119433, StandardModule = true)]
         internal static void Tiny(Card card)
         {
  card.Implemented=true;
             var draw=new CustomTask((g,c,s,t,k)=>new EffectContext(g,c.Id,s.Id).DrawWhere(p=>Family(p.Card)));
             card.Power=new Power { PowerTask=draw,DeathrattleTask=draw };
         }
-        [StandardCard("TIME_005t2",119434)]
+        [LeagueCard("TIME_005t2",119434, StandardModule = true)]
         internal static void Green(Card card)
         {
  card.Implemented=true;
@@ -51,9 +51,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     Generic.AddEnchantmentBlock(g,Cards.FromId("TIME_005t2e"),(IPlayable)s,rafaam);
             }) };
         }
-        [StandardCard("TIME_005t2e",119440)]
+        [LeagueCard("TIME_005t2e",119440, StandardModule = true)]
         internal static void Buff(Card card) { card.Implemented=true; card.Power=new Power { Enchant=new Enchant(Effects.AttackHealth_N(2)) }; }
-        [StandardCard("TIME_005t3",119441)]
+        [LeagueCard("TIME_005t3",119441, StandardModule = true)]
         internal static void Explorer(Card card)
         {
  card.Implemented=true;
@@ -64,7 +64,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     new EffectContext(g,c.Id,s.Id).DrawWhere(p=>p.Card.IsSameCardAs(chosen.Card));
                 })) };
         }
-        [StandardCard("TIME_005t4",119443)]
+        [LeagueCard("TIME_005t4",119443, StandardModule = true)]
         internal static void Warchief(Card card)
         {
  card.Implemented=true;
@@ -74,7 +74,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     c.Hero.Armor+=HoldingOther((IPlayable)s)?10:5;
             }) };
         }
-        [StandardCard("TIME_005t5",119444)]
+        [LeagueCard("TIME_005t5",119444, StandardModule = true)]
         internal static void Mindflayer(Card card)
         {
  card.Implemented=true;
@@ -83,7 +83,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 if(HoldingOther((IPlayable)s)) new SummonCopyTask(EntityType.SOURCE).Process(g,c,s,t,k);
             }) };
         }
-        [StandardCard("TIME_005t6",119445)]
+        [LeagueCard("TIME_005t6",119445, StandardModule = true)]
         internal static void Calamitous(Card card)
         {
  card.Implemented=true;
@@ -95,20 +95,20 @@ namespace SabberStoneCore.CardSets.Client.Sets
                         victim.TakeDamage((IPlayable)s,6);
             }) };
         }
-        [StandardCard("TIME_005t7",119446)]
+        [LeagueCard("TIME_005t7",119446, StandardModule = true)]
         internal static void Giant(Card card)
         {
  card.Implemented=true; card.ConsumesHistory=true;
             PoweredUp.Register(card,HasPlayedFamily);
             card.Power=new Power { Aura=new AdaptiveCostEffect(PlayedFamily) };
         }
-        [StandardCard("TIME_005t8",119447)]
+        [LeagueCard("TIME_005t8",119447, StandardModule = true)]
         internal static void Murloc(Card card)
         {
  card.Implemented=true;
             card.Power=new Power { PowerTask=new AddEnchantmentTask("TIME_005t8e",EntityType.CONTROLLER) };
         }
-        [StandardCard("TIME_005t8e",119448)]
+        [LeagueCard("TIME_005t8e",119448, StandardModule = true)]
         internal static void Discount(Card card)
         {
             card.Implemented=true;
@@ -118,7 +118,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     Condition=new SelfCondition(p=>Family(p.Card)),SingleTask=RemoveEnchantmentTask.Task }
             };
         }
-        [StandardCard("TIME_005t9",119450)]
+        [LeagueCard("TIME_005t9",119450, StandardModule = true)]
         internal static void Archmage(Card card)
         {
  card.Implemented=true;
@@ -127,7 +127,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 foreach(var victim in c.BoardZone.Interactable.Concat(c.Opponent.BoardZone.Interactable).Where(p=>!Family(p.Card)&&!p.Untouchable).ToArray()) ctx.Transform(victim.Id,"TIME_005t9t");
             }) };
         }
-        [StandardCard("TIME_005t9t",119562)]
+        [LeagueCard("TIME_005t9t",119562, StandardModule = true)]
  internal static void Sheep(Card card) { card.Implemented=true; }
     }
 }

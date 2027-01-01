@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class BlastpowderEngineer
     {
         internal const int DbfId = 127016;
-        [StandardCard("CAP_104", DbfId)]
+        [LeagueCard("CAP_104", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

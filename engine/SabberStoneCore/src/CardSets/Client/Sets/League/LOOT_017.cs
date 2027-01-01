@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static class DarkPact
     {
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（指纹钉 45b2d702f02d）。
-        [LeagueCard("LOOT_017", 43128, Version = "45b2d702f02d")]
+        [LeagueCard("LOOT_017", 43128, Version = "45b2d702f02d", UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Power = new Power {

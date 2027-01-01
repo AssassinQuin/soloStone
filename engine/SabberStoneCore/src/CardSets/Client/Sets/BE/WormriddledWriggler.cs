@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class WormriddledWriggler
     {
         internal const int DbfId = 130346;
-        [StandardCard("BE_566", DbfId)]
+        [LeagueCard("BE_566", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

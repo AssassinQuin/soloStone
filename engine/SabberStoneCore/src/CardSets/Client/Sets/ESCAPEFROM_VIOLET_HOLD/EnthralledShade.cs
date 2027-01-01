@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class EnthralledShade
     {
-        [StandardCard("JAIL_434",126127)]
+        [LeagueCard("JAIL_434",126127, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

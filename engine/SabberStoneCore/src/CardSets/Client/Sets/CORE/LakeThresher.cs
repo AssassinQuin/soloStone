@@ -6,7 +6,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class LakeThresher
     {
         internal const int DbfId = 129176;
-        [StandardCard("CORE_SCH_605", DbfId)]
+        [LeagueCard("CORE_SCH_605", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

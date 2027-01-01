@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class HamuulRunetotem
     {
-        [StandardCard("EDR_845", 114858)]
+        [LeagueCard("EDR_845", 114858, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -26,7 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 effect.Power.Trigger.Activate(effect);
             }, c=>c.DeckZone.Where(e=>e.Card.Type==CardType.SPELL).All(e=>e.Card[GameTag.SPELL_SCHOOL]==4));
         }
-        [StandardCard("EDR_845e1", 117403)]
+        [LeagueCard("EDR_845e1", 117403, StandardModule = true)]
         internal static void Favor(Card card)
         {
  card.Implemented=true;

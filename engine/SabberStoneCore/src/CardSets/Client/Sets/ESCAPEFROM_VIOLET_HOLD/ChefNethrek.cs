@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ChefNethrek
     {
-        [StandardCard("JAIL_860",126045)]
+        [LeagueCard("JAIL_860",126045, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 actor.Power.Trigger.Activate(actor);
             },owner=>owner.DeckZone.All(c=>c.Card.Cost<=3));
         }
-        [StandardCard("JAIL_860e",126046)]
+        [LeagueCard("JAIL_860e",126046, StandardModule = true)]
         internal static void Timer(Card card)
         {
  card.Implemented=true;

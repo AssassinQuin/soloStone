@@ -13,14 +13,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class SinfulSteed
     {
-        [StandardCard("CAP_800", 127060)]
+        [LeagueCard("CAP_800", 127060, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.RestoresRebornState = true; // 回卷恢复重生声明（Minion.RestoresRebornState 读）。
             card.Power = new Power();
         }
-        [StandardCard("CAP_800e", 134669)]
+        [LeagueCard("CAP_800e", 134669, StandardModule = true)]
         internal static void ConfigureGrant(Card card)
         {
             card.Implemented = true;

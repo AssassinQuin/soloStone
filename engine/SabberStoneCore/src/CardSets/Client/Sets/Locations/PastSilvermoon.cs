@@ -11,11 +11,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class PastSilvermoon
     {
         internal const int DbfId = 119166;
-        [StandardCard("TIME_810", DbfId)]
+        [LeagueCard("TIME_810", DbfId, StandardModule = true)]
         internal static void Configure(Card card) => ConfigureStage(card, 0, "TIME_810t1");
-        [StandardCard("TIME_810t1", 119168)]
+        [LeagueCard("TIME_810t1", 119168, StandardModule = true)]
         internal static void ConfigurePresent(Card card) => ConfigureStage(card, 1, "TIME_810t2");
-        [StandardCard("TIME_810t2", 119169)]
+        [LeagueCard("TIME_810t2", 119169, StandardModule = true)]
         internal static void ConfigureFuture(Card card) => ConfigureStage(card, 2, null);
         private static void ConfigureStage(Card card, int stage, string next)
         {

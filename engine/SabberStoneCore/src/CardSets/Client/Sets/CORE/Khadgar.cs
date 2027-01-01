@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Khadgar
     {
-        [StandardCard("CORE_DAL_575", 126975)]
+        [LeagueCard("CORE_DAL_575", 126975, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

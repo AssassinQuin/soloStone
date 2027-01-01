@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class ShadowSculpt
     {
         internal const int DbfId = 131061;
-        [StandardCard("BE_114", DbfId)]
+        [LeagueCard("BE_114", DbfId, StandardModule = true)]
         internal static void Configure(Card card) => AssembleRules.Configure(card);
 
         [OfflinePool("BE_114", DbfId)]

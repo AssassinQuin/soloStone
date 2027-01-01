@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ReanimatedPterrordax
     {
-        [StandardCard("TLC_436", 117434)]
+        [LeagueCard("TLC_436", 117434, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

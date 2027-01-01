@@ -6,7 +6,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class WhelpOfTheInfinite
     {
         internal const int DbfId = 120856;
-        [StandardCard("TIME_045", DbfId)]
+        [LeagueCard("TIME_045", DbfId, StandardModule = true, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

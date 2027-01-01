@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     {
         internal static readonly string[] Rewards = { "UNG_116t", "UNG_028t", "UNG_067t1", "UNG_920t1", "UNG_934t1",
             "UNG_940t8", "UNG_942t", "UNG_829t1", "UNG_954t1" };
-        [StandardCard("TLC_602t", 117717)]
+        [LeagueCard("TLC_602t", 117717, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

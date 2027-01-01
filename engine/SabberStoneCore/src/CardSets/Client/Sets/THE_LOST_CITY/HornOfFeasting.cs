@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class HornOfFeasting
     {
         internal const int DbfId = 118503;
-        [StandardCard("DINO_136", DbfId)]
+        [LeagueCard("DINO_136", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -26,9 +26,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }) };
         }
 
-        [StandardCard("DINO_136t", 118502)]
+        [LeagueCard("DINO_136t", 118502, StandardModule = true)]
         internal static void ConfigureRaptor(Card card) { card.Implemented = true; }
-        [StandardCard("DINO_136e", 126207)]
+        [LeagueCard("DINO_136e", 126207, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

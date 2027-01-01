@@ -17,14 +17,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class CrystalspineCub
     {
-        [StandardCard("CATA_130",122966)]
+        [LeagueCard("CATA_130",122966, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
             card.Power=new Power { Trigger=new Trigger(TriggerType.LAST_MANA_SPENT) {
                 TriggerSource=TriggerSource.FRIENDLY, SingleTask=new AddEnchantmentTask("CATA_130e",EntityType.SOURCE) } };
         }
-        [StandardCard("CATA_130e",122980)]
+        [LeagueCard("CATA_130e",122980, StandardModule = true)]
         internal static void Buff(Card card)
         { card.Implemented=true;card.Power=new Power { Enchant=new Enchant(Effects.AttackHealth_N(1)) }; }
     }

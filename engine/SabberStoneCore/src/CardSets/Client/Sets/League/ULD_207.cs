@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class AncestralGuardian
     {
-        [LeagueCard("ULD_207", 53408)]
+        [LeagueCard("ULD_207", 53408, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Ozumat
     {
-        [StandardCard("TID_711", 75580)]
+        [LeagueCard("TID_711", 75580, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -31,12 +31,12 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }) };
         }
 
-        [StandardCard("TID_711t", 75581)]
-        [StandardCard("TID_711t2", 85862)]
-        [StandardCard("TID_711t3", 85863)]
-        [StandardCard("TID_711t4", 85864)]
-        [StandardCard("TID_711t5", 85865)]
-        [StandardCard("TID_711t6", 85866)]
+        [LeagueCard("TID_711t", 75581, StandardModule = true)]
+        [LeagueCard("TID_711t2", 85862, StandardModule = true)]
+        [LeagueCard("TID_711t3", 85863, StandardModule = true)]
+        [LeagueCard("TID_711t4", 85864, StandardModule = true)]
+        [LeagueCard("TID_711t5", 85865, StandardModule = true)]
+        [LeagueCard("TID_711t6", 85866, StandardModule = true)]
         internal static void Token(Card card)
         {
  card.Implemented = true;

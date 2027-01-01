@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class CrystalCluster
     {
-        [StandardCard("DEEP_028", 102432)]
+        [LeagueCard("DEEP_028", 102432, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 if (gained < 3) new SummonTask("DEEP_028t", 3 - gained).Process(g,c,s,t,stack);
             }) };
         }
-        [StandardCard("DEEP_028t", 102433)]
+        [LeagueCard("DEEP_028t", 102433, StandardModule = true)]
         internal static void Elemental(Card card)
         {
  card.Implemented = true;

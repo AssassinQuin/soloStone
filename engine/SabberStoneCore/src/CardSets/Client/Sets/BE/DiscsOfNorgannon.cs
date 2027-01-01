@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class DiscsOfNorgannon
     {
-        [StandardCard("BE_250", 129112)]
+        [LeagueCard("BE_250", 129112, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     Enchantment.GetInstance(c, (IPlayable)s, c, Cards.FromId("BE_250e"));
             }) };
         }
-        [StandardCard("BE_250e", 129741)]
+        [LeagueCard("BE_250e", 129741, StandardModule = true)]
         internal static void ConfigureEffect(Card card)
         {
  card.Implemented = true;
@@ -34,9 +34,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
                         Generic.Draw(c, stack.Playables[0].Card.Id == "BE_250t2" ? c.DeckZone[0] : c.DeckZone.TopCard);
                 })) };
         }
-        [StandardCard("BE_250t2", 131173)]
+        [LeagueCard("BE_250t2", 131173, StandardModule = true)]
         internal static void ConfigureBottomOption(Card card) => ConfigureOption(card);
-        [StandardCard("BE_250t", 131172)]
+        [LeagueCard("BE_250t", 131172, StandardModule = true)]
         internal static void ConfigureOption(Card card)
         {
  card.Implemented = true;

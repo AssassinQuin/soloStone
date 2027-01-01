@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Tinker
     {
         internal const int DbfId = 129821;
-        [StandardCard("BE_553", DbfId)]
+        [LeagueCard("BE_553", DbfId, StandardModule = true)]
         internal static void Configure(Card card) => AssembleRules.Configure(card);
 
         [OfflinePool("BE_553", DbfId)]

@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 114076;
         private static bool ImbuedTwice(IPlayable source) => ImbueRules.Count(source.Controller) >= 2;
 
-        [StandardCard("EDR_860", DbfId)]
+        [LeagueCard("EDR_860", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

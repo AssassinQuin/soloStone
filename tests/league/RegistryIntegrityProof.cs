@@ -24,7 +24,7 @@ internal static class RegistryIntegrityProof
         SyntheticDuplicatesAreDetected();
         Console.WriteLine($"PASS registry integrity: {Cards.Count} cards with unique ids and dbfIds, "
             + $"{EffectModules.ByDbfId.Count} behaviour modules, "
-            + $"{EffectModules.LeagueVersions.Count} [LeagueCard] entries");
+            + $"{EffectModules.LeagueVersions.Count} late league registrations");
     }
 
     private static void CardTableLoads()
@@ -94,8 +94,8 @@ internal static class RegistryIntegrityProof
             .Where(group => group.Count() > 1).Select(group => group.Key).Take(8).ToList();
         Proof.Check(reusedId.Count == 0, "one card id has at most one behaviour module: " + string.Join(", ", reusedId));
 
-        // [LeagueCard] 文件：ID 和 dbfId 都不重复；每一条恰好被 EffectModules 的 dbfId 模块接住。
-        // （登记在套件模块里的卡——StandardSets.Record 钉住的那批，如 BE_721——不挂 [LeagueCard]，不在这里。）
+        // 晚期联赛登记：ID 和 dbfId 都不重复；每一条恰好被 EffectModules 的 dbfId 模块接住。
+        // （登记在套件模块里的卡——StandardSets.Record 钉住的那批，如 BE_721——不在晚期清单里。）
         var missingCard = new List<string>();
         var fileRows = new List<(string Id, int Dbf)>();
         foreach (var entry in versions)

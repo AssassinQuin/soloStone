@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Shotbot
     {
-        [StandardCard("YOD_010", 56077)]
+        [LeagueCard("YOD_010", 56077, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class BlazingBattlemage
     {
-        [LeagueCard("DRG_239", 55161)]
+        [LeagueCard("DRG_239", 55161, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

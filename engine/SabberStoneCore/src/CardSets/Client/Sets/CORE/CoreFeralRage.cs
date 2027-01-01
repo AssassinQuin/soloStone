@@ -14,18 +14,18 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class CoreFeralRage
     {
-        [StandardCard("CORE_OG_047", 69688)]
+        [LeagueCard("CORE_OG_047", 69688, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.ChooseOneOptions = new[] { "OG_047a", "OG_047b" };
             card.PrivateChooseOneOffer = true;
         }
-        [StandardCard("OG_047a", 38332)]
+        [LeagueCard("OG_047a", 38332, StandardModule = true, UsesLegacy = true)]
         internal static void Configure0(Card card) => card.Implemented = true;
-        [StandardCard("OG_047b", 38333)]
+        [LeagueCard("OG_047b", 38333, StandardModule = true, UsesLegacy = true)]
         internal static void Configure1(Card card) => card.Implemented = true;
-        [StandardCard("OG_047e", 38331)]
+        [LeagueCard("OG_047e", 38331, StandardModule = true, UsesLegacy = true)]
         internal static void Configure2(Card card) => card.Implemented = true;
     }
 }

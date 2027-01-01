@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class MiracleGrowth
     {
-        [StandardCard("TSC_656", 73471)]
+        [LeagueCard("TSC_656", 73471, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Generic.SummonBlock(g, plant, -1, s);
             }) };
         }
-        [StandardCard("TSC_656t", 78670)]
+        [LeagueCard("TSC_656t", 78670, StandardModule = true)]
         internal static void Plant(Card card)
         {
  card.Implemented = true;

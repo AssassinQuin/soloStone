@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ViciousVoidscale
     {
-        [StandardCard("JAIL_733", 126663)]
+        [LeagueCard("JAIL_733", 126663, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

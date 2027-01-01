@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class CoreAstromancer
     {
         internal const int DbfId = 129846;
-        [StandardCard("CORE_BOT_256", DbfId)]
+        [LeagueCard("CORE_BOT_256", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

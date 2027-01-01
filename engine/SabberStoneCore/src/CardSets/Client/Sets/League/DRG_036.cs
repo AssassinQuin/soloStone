@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class Waxadred
     {
-        [LeagueCard("DRG_036", 55104)]
+        [LeagueCard("DRG_036", 55104, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

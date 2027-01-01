@@ -71,7 +71,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Components(scope, dragon), new[] { "DEATHKNIGHT" },
                 dragon ? PoolCostBinding.None : PoolCostBinding.StackNumberMaxCost, ordinaryCost: dragon ? (int?)null : 5, destination: PoolDestination.Other))).ToArray();
 
-        [StandardCard("CATA_470", 122778)]
+        [LeagueCard("CATA_470", 122778, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -104,7 +104,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             if (stack.Number1 != 0) CostRules.AddModifier((Playable)result, EffectOperator.SUB, 3);
             Generic.AddHandPhase(c, result);
         }
-        [StandardCard("CATA_470t1", 127644)]
+        [LeagueCard("CATA_470t1", 127644, StandardModule = true)]
  internal static void Creation(Card card) { card.Implemented = true; card.UseGeneratedTargeting(); }
     }
 }

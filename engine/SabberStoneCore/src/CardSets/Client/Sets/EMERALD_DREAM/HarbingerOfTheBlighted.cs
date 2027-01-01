@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class HarbingerOfTheBlighted
     {
-        [StandardCard("EDR_781",115176)]
+        [LeagueCard("EDR_781",115176, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;card.ConsumesHistory=true;

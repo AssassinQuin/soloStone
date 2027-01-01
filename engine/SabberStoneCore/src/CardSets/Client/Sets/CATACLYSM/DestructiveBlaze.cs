@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class DestructiveBlaze
     {
         internal const int DbfId = 123166;
-        [StandardCard("CATA_586", DbfId)]
+        [LeagueCard("CATA_586", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

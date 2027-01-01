@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class TheLivingPlague
     {
-        [StandardCard("JAIL_443", 126259)]
+        [LeagueCard("JAIL_443", 126259, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true; card.Power=new Power();
@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 source.Game.PowerHistory.Add(new PowerHistoryShuffleDeck { PlayerId=hero.Controller.PlayerId });
             return true;
         }
-        [StandardCard("JAIL_443t", 129675)]
+        [LeagueCard("JAIL_443t", 129675, StandardModule = true)]
         internal static void Blight(Card card)
         {
  card.Implemented=true;

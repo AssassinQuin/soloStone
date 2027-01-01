@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class BralmaSearstone
     {
         internal const int DbfId = 117617;
-        [StandardCard("TLC_228", DbfId)]
+        [LeagueCard("TLC_228", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

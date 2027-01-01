@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Ebyssian
     {
         internal const int DbfId = 122871;
-        [StandardCard("CATA_553", DbfId)]
+        [LeagueCard("CATA_553", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             ConfigureDragon(card);
@@ -27,13 +27,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 })
             };
         }
-        [StandardCard("CATA_553t", 122872)]
+        [LeagueCard("CATA_553t", 122872, StandardModule = true)]
         internal static void ConfigureDragon(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask("CATA_553e", EntityType.CONTROLLER) };
         }
-        [StandardCard("CATA_553e", 122873)]
+        [LeagueCard("CATA_553e", 122873, StandardModule = true)]
         internal static void ConfigurePlayerEffect(Card card)
         {
             card.Implemented = true;
@@ -41,7 +41,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Condition = new SelfCondition(p => p.Card.IsRace(Race.DRAGON))
             } };
         }
-        [StandardCard("CATA_553e2", 127638)]
+        [LeagueCard("CATA_553e2", 127638, StandardModule = true)]
         internal static void ConfigureRush(Card card)
         {
             card.Implemented = true;

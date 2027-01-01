@@ -16,14 +16,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class BloodDoctorThalena
     {
-        [StandardCard("JAIL_446", 126365)]
+        [LeagueCard("JAIL_446", 126365, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
                 BasicHeroPowerRules.InstallSecondary(c, s, "JAIL_446hp")) };
         }
-        [StandardCard("JAIL_446hp", 126366)]
+        [LeagueCard("JAIL_446hp", 126366, StandardModule = true)]
         internal static void ConfigurePower(Card card)
         {
  card.Implemented = true;
@@ -32,7 +32,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             });
             card.Power = new Power { PowerTask = new AddEnchantmentTask("JAIL_446hpe6", EntityType.TARGET) };
         }
-        [StandardCard("JAIL_446hpe6", 131005)]
+        [LeagueCard("JAIL_446hpe6", 131005, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
  card.Implemented = true;

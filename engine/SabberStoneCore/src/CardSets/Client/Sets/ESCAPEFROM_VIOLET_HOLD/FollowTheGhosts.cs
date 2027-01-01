@@ -15,18 +15,18 @@ namespace SabberStoneCore.CardSets.Client.Sets
             FollowRules.Handoff((IPlayable)s, "CAP_802e1");
         });
 
-        [StandardCard("CAP_802", 127062)]
+        [LeagueCard("CAP_802", 127062, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = Payload() };
         }
 
-        [StandardCard("CAP_802e1", 132351)]
+        [LeagueCard("CAP_802e1", 132351, StandardModule = true)]
         internal static void ConfigureGrant(Card card) => FollowRules.ConfigureGrant(card,
             StateTaskList.Chain(FollowRules.Consume, Payload()));
 
-        [StandardCard("CAP_802t", 127063)]
+        [LeagueCard("CAP_802t", 127063, StandardModule = true)]
         internal static void ConfigureGhost(Card card)
         {
             card.Implemented = true;

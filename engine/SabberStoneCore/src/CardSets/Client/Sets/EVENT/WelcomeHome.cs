@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class WelcomeHome
     {
         internal static OfflinePoolFilter Pool() => OfflinePoolFilter.Random(CardType.MINION, 3, 3);
-        [StandardCard("TIME_EVENT_997", 123416)]
+        [LeagueCard("TIME_EVENT_997", 123416, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -30,7 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     if (s[GameTag.PREMIUM] != 0) target.AppliedEnchantments.Last(e => e.Card.Id == "TIME_EVENT_997e")[GameTag.PREMIUM] = s[GameTag.PREMIUM];
                 }) };
         }
-        [StandardCard("TIME_EVENT_997e", 123417)]
+        [LeagueCard("TIME_EVENT_997e", 123417, StandardModule = true)]
         internal static void Enchantment(Card card)
         {
  card.Implemented = true;

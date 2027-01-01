@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class SpiritBond
     {
-        [StandardCard("EDR_262", 115055)]
+        [LeagueCard("EDR_262", 115055, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

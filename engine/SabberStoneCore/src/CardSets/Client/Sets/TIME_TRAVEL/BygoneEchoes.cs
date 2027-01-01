@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class BygoneEchoes
     {
         internal const int DbfId = 121060;
-        [StandardCard("END_005", DbfId)]
+        [LeagueCard("END_005", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

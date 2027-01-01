@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class NellieTheGreatThresher
     {
-        [StandardCard("TSC_660", 74894)]
+        [LeagueCard("TSC_660", 74894, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -36,7 +36,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/TSC_660/crew-v1", steps.ToArray()) };
         }
 
-        [StandardCard("TSC_660t", 74895)]
+        [LeagueCard("TSC_660t", 74895, StandardModule = true)]
         internal static void Token(Card card)
         {
  card.Implemented = true;
@@ -49,14 +49,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }) };
         }
 
-        [StandardCard("TSC_660e", 76901)]
+        [LeagueCard("TSC_660e", 76901, StandardModule = true)]
         internal static void Fee(Card card)
         {
  card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(new Effect(GameTag.COST, EffectOperator.SET, 1)) };
         }
 
-        [StandardCard("TSC_660e2", 79606)]
+        [LeagueCard("TSC_660e2", 79606, StandardModule = true)]
         internal static void Annotation(Card card)
         {
  card.Implemented = true;

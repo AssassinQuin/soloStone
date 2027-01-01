@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class DiscipleOfDemise
     {
-        [StandardCard("TIME_EVENT_301", 126697)]
+        [LeagueCard("TIME_EVENT_301", 126697, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

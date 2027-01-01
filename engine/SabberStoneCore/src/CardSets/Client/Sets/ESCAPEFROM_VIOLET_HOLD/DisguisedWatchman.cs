@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class DisguisedWatchman
     {
-        [StandardCard("JAIL_455", 127260)]
+        [LeagueCard("JAIL_455", 127260, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -25,8 +25,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             }) };
         }
-        [StandardCard("JAIL_455a", 130024)]
-        [StandardCard("JAIL_455b", 130025)]
+        [LeagueCard("JAIL_455a", 130024, StandardModule = true)]
+        [LeagueCard("JAIL_455b", 130025, StandardModule = true)]
         internal static void Side(Card card)
  { card.Implemented = true; card.Power = new Power(); }
     }

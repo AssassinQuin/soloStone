@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class WaxadredsCandle
     {
-        [LeagueCard("DRG_036t", 55111)]
+        [LeagueCard("DRG_036t", 55111, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

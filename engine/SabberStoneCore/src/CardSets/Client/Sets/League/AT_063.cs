@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     // 卡面只说敌方：来源过滤改成 OP_MINIONS（Trigger.cs 按触发主人的对手判），消灭仍走事件目标。
     internal static class Acidmaw
     {
-        [LeagueCard("AT_063", 2633, Version = "4a27b4c119ae")]
+        [LeagueCard("AT_063", 2633, Version = "4a27b4c119ae", UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

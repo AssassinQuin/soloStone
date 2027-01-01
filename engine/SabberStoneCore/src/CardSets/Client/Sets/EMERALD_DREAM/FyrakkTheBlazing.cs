@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class FyrakkTheBlazing
     {
         internal const int DbfId=115756;
-        [StandardCard("FIR_959",DbfId)]
+        [LeagueCard("FIR_959",DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;

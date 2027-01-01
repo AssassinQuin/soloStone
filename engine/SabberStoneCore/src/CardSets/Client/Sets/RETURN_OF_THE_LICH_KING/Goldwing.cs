@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Goldwing
     {
         private static bool HoldingMech(IPlayable source) => source.Controller.HandZone.Any(c => c.Id != source.Id && c.Card.IsRace(Race.MECHANICAL));
-        [StandardCard("NX2_022", 86660)]
+        [LeagueCard("NX2_022", 86660, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class KingMaluk
     {
-        [StandardCard("TIME_042", 120795)]
+        [LeagueCard("TIME_042", 120795, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     new EntityData { [GameTag.DISPLAYED_CREATOR] = s.Id }));
             }) };
         }
-        [StandardCard("TIME_042t", 120794)]
+        [LeagueCard("TIME_042t", 120794, StandardModule = true)]
         internal static void ConfigureBanana(Card card)
         {
             card.Implemented = true;
@@ -36,7 +36,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     new EntityData { [GameTag.DISPLAYED_CREATOR] = s.Id }));
             }) };
         }
-        [StandardCard("TIME_042te", 120796)]
+        [LeagueCard("TIME_042te", 120796, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

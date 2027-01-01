@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class AlarmOMatic
     {
-        [StandardCard("JAIL_502", 125986)]
+        [LeagueCard("JAIL_502", 125986, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

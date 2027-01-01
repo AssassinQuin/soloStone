@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ReinforcementAura
     {
-        [StandardCard("JAIL_327", 126617)]
+        [LeagueCard("JAIL_327", 126617, StandardModule = true)]
         internal static void Configure(Card card) => AuraSpellRules.Declare(card, effect:
             new CustomTask((g, c, s, t, stack) => {
                 if (c.BoardZone.IsFull) return;

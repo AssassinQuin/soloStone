@@ -12,13 +12,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Shapeshifter
     {
-        [StandardCard("TIME_876", 119841)]
+        [LeagueCard("TIME_876", 119841, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
             card.Power = new Power { Trigger = TurnStart(TriggerActivation.HAND) };
         }
-        [StandardCard("TIME_876e", 119842)]
+        [LeagueCard("TIME_876e", 119842, StandardModule = true)]
         internal static void ConfigureRecurrence(Card card)
         {
  card.Implemented = true;

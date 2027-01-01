@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Sawbones
     {
         internal const int DbfId = 126260;
-        [StandardCard("JAIL_444", DbfId)]
+        [LeagueCard("JAIL_444", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

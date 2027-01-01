@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class MuradinHighKing
     {
         private const int HammerKey=119647;
-        [StandardCard("TIME_209",119643)]
+        [LeagueCard("TIME_209",119643, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -37,13 +37,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Generic.Copy(c,s,captured,Zone.HAND,preserveCapturedState:true);
             }) };
         }
-        [StandardCard("TIME_209e",119644)]
+        [LeagueCard("TIME_209e",119644, StandardModule = true)]
         internal static void Holding(Card card)
         {
             card.Implemented=true;
             card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(0),Effects.Health_N(0),new Effect(GameTag.WINDFURY,EffectOperator.SET,1)) { UseScriptTag=true } };
         }
-        [StandardCard("TIME_209t",119647)]
+        [LeagueCard("TIME_209t",119647, StandardModule = true)]
         internal static void Hammer(Card card)
         {
  card.Implemented=true;
@@ -55,14 +55,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Generic.ShuffleIntoDeck(c,s,next);
             }) };
         }
-        [StandardCard("TIME_209t2",119653)]
+        [LeagueCard("TIME_209t2",119653, StandardModule = true)]
         internal static void Avatar(Card card)
         {
  card.Implemented=true;
             card.SetPlayRequirements(new Dictionary<PlayReq,int> {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_FRIENDLY_TARGET,0}});
             card.Power=new Power { PowerTask=new AddEnchantmentTask("TIME_209t2e",EntityType.TARGET) };
         }
-        [StandardCard("TIME_209t2e",121003)]
+        [LeagueCard("TIME_209t2e",121003, StandardModule = true)]
         internal static void AvatarBuff(Card card)
         {
             card.Implemented=true;

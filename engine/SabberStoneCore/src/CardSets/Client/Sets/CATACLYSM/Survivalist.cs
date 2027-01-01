@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Survivalist
     {
-        [StandardCard("CATA_613", 123384)]
+        [LeagueCard("CATA_613", 123384, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

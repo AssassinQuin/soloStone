@@ -6,7 +6,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class NozdormuTheEternal
     {
-        [StandardCard("CS3_035", 66870)]
+        [LeagueCard("CS3_035", 66870, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

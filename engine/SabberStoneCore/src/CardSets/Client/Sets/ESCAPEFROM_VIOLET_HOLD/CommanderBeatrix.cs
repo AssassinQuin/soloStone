@@ -3,7 +3,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class CommanderBeatrix
     {
-        [StandardCard("JAIL_397", 126621)]
+        [LeagueCard("JAIL_397", 126621, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

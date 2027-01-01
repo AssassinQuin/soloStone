@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class OpuTheUnseen
     {
-        [StandardCard("TLC_522", 119532)]
+        [LeagueCard("TLC_522", 119532, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

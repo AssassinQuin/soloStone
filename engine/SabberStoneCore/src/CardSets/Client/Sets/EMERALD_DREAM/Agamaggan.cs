@@ -8,15 +8,15 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Agamaggan
     {
-        [StandardCard("EDR_489", 115203)]
+        [LeagueCard("EDR_489", 115203, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
                 CostRules.GrantOpponentHealth((IPlayable)s)) };
         }
-        [StandardCard("EDR_489e1", 116678)]
-        [StandardCard("EDR_489e2", 120560)]
+        [LeagueCard("EDR_489e1", 116678, StandardModule = true)]
+        [LeagueCard("EDR_489e2", 120560, StandardModule = true)]
         internal static void ConfigureGrant(Card card)
         {
             card.Implemented = true;

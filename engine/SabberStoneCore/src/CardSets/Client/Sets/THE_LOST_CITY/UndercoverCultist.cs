@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class UndercoverCultist
     {
         internal const int DbfId = 119781;
-        [StandardCard("TLC_101", DbfId)]
+        [LeagueCard("TLC_101", DbfId, StandardModule = true, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             } };
         }
 
-        [StandardCard("TLC_101e", 119782)]
+        [LeagueCard("TLC_101e", 119782, StandardModule = true, UsesLegacy = true)]
         internal static void ConfigureEnrage(Card card)
         {
             card.Implemented = true;

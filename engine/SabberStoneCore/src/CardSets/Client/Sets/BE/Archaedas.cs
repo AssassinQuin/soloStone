@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     {
         internal static OfflinePoolFilter SpellPool() => OfflinePoolFilter.Discover(type: CardType.SPELL);
 
-        [StandardCard("BE_055", 129245)]
+        [LeagueCard("BE_055", 129245, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -36,7 +36,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 })) };
         }
 
-        [StandardCard("BE_055t", 132338)]
+        [LeagueCard("BE_055t", 132338, StandardModule = true)]
         internal static void ConfigureWeapon(Card card)
         {
  card.Implemented = true;

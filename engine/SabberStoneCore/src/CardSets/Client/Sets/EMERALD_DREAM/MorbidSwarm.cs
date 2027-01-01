@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class MorbidSwarm
     {
-        [StandardCard("EDR_813", 114967)]
+        [LeagueCard("EDR_813", 114967, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -24,14 +24,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
         private static bool HasDamageBranch(Controller owner) => CorpseRules.CanSpend(owner, 2)
             && Cards.FromId("EDR_813b").GetValidPlayTargets(owner).Count > 0;
         private static bool CanFundDamage(IPlayable source) => HasDamageBranch(source.Controller);
-        [StandardCard("EDR_813a", 115797)]
+        [LeagueCard("EDR_813a", 115797, StandardModule = true)]
         internal static void ConfigureAnts(Card card)
         {
             card.Implemented = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_NUM_MINION_SLOTS, 1 } });
             card.Power = new Power { PowerTask = new SummonTask("EDR_813at", 2) };
         }
-        [StandardCard("EDR_813b", 117525)]
+        [LeagueCard("EDR_813b", 117525, StandardModule = true)]
         internal static void ConfigureDamage(Card card)
         {
             card.Implemented = true;
@@ -41,7 +41,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 if (t != null && CorpseRules.TrySpend(c, 2)) new DamageTask(4, EntityType.TARGET, true).Process(g, c, s, t, stack);
             }) };
         }
-        [StandardCard("EDR_813at", 117526)]
+        [LeagueCard("EDR_813at", 117526, StandardModule = true)]
         internal static void ConfigureToken(Card card)
         {
             card.Implemented = true;

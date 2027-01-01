@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class WingsOfEternity
     {
-        [StandardCard("END_027",121190)]
+        [LeagueCard("END_027",121190, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;

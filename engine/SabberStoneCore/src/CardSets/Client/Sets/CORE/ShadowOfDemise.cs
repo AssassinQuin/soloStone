@@ -11,8 +11,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class ShadowOfDemise
     {
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 63b3a31b0656）。
-        [SabberStoneCore.CardSets.Client.Sets.League.LeagueCard("RLK_567", 86092, Version = "63b3a31b0656")]
-        [StandardCard("CORE_RLK_567", 126088)]
+        [LeagueCard("RLK_567", 86092, Version = "63b3a31b0656")]
+        [LeagueCard("CORE_RLK_567", 126088, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 HandProgressRules.EnrollHeldForm((IPlayable)s, "RLK_567e2")) };
         }
 
-        [StandardCard("RLK_567e2", 86233)]
+        [LeagueCard("RLK_567e2", 86233, StandardModule = true)]
         internal static void ConfigureRecurrence(Card card)
         {
  card.Implemented = true;

@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class MindrotSubjugator
     {
         internal const int DbfId = 129808;
-        [StandardCard("BE_093", DbfId)]
+        [LeagueCard("BE_093", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class FacelessReplicator
     {
-        [StandardCard("CATA_185", 123779)]
+        [LeagueCard("CATA_185", 123779, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

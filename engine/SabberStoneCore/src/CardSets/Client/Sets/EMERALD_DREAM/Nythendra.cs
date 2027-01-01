@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Nythendra
     {
-        [StandardCard("EDR_818",114307)]
+        [LeagueCard("EDR_818",114307, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     Generic.SummonBlock(g,(Minion)Entity.FromCard(c,Cards.FromId("EDR_818t")),position++,s);
             }) };
         }
-        [StandardCard("EDR_818t",114313)]
+        [LeagueCard("EDR_818t",114313, StandardModule = true)]
         internal static void ConfigureBeetle(Card card)
         {
             card.Implemented = true;

@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Falric
     {
-        [StandardCard("CORE_EDR_003", 118765)]
+        [LeagueCard("CORE_EDR_003", 118765, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

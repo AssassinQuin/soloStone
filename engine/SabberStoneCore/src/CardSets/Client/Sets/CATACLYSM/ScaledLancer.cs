@@ -7,13 +7,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ScaledLancer
     {
-        [StandardCard("CATA_898", 123655)]
+        [LeagueCard("CATA_898", 123655, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { Aura = new Aura(AuraType.OP_BOARD, "CATA_898e") };
         }
-        [StandardCard("CATA_898e", 123656)]
+        [LeagueCard("CATA_898e", 123656, StandardModule = true)]
         internal static void ConfigureAura(Card card)
         {
             card.Implemented = true;

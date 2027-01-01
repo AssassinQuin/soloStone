@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     {
         internal const int DbfId = 130822;
         internal static OfflinePoolFilter Pool() => OfflinePoolFilter.Random(type:CardType.SPELL);
-        [StandardCard("CORE_ETC_111", DbfId)]
+        [LeagueCard("CORE_ETC_111", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;

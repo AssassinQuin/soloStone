@@ -6,7 +6,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class DisguisedDoctor
     {
-        [StandardCard("JAIL_442", 126255)]
+        [LeagueCard("JAIL_442", 126255, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -16,8 +16,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     c.DeckZone.AddGenerated(Cards.FromId("JAIL_443t"), s, shuffle: true);
             }) };
         }
-        [StandardCard("JAIL_442a", 126336)]
-        [StandardCard("JAIL_442b", 126337)]
+        [LeagueCard("JAIL_442a", 126336, StandardModule = true)]
+        [LeagueCard("JAIL_442b", 126337, StandardModule = true)]
         internal static void Side(Card card)
  { card.Implemented = true; card.Power = new Power(); }
     }

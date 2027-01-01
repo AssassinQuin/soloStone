@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class CracklingCloudstrider
     {
         internal const int DbfId = 122950;
-        [StandardCard("CATA_563", DbfId)]
+        [LeagueCard("CATA_563", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -30,7 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                         c.SetasideZone.Add(c.HandZone.Remove(t));
                     }), ctx.LastChosenEntityId))) };
         }
-        [StandardCard("CATA_563e2", 122998)]
+        [LeagueCard("CATA_563e2", 122998, StandardModule = true)]
         internal static void ConfigureCapture(Card card)
         {
             card.Implemented = true;

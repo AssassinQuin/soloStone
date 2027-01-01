@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class BriarspawnDrake
     {
-        [StandardCard("EDR_453", 114213)]
+        [LeagueCard("EDR_453", 114213, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class SurvivalOfTheFittest
     {
-        [StandardCard("SCH_609", 59450)]
+        [LeagueCard("SCH_609", 59450, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     Generic.AddEnchantmentBlock(g, Cards.FromId("SCH_609e"), (IPlayable)s, minion);
             }) };
         }
-        [StandardCard("SCH_609e", 59443)]
+        [LeagueCard("SCH_609e", 59443, StandardModule = true)]
         internal static void Enchantment(Card card)
         {
  card.Implemented = true;

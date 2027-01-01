@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static PoolRequirement[] DeclarePools() => new[] { new PoolRequirement("podling-destination", Filter(),
             new[] { "SHAMAN" }, PoolCostBinding.StackNumber, 2, allowThinExactCost: true, destination: PoolDestination.Transform) };
 
-        [StandardCard("EDR_529", DbfId)]
+        [LeagueCard("EDR_529", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

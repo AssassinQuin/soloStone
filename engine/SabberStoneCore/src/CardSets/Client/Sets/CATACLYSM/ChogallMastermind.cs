@@ -12,13 +12,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ChogallMastermind
     {
-        [StandardCard("CATA_726", 125432)]
+        [LeagueCard("CATA_726", 125432, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
             ColossalRules.Declare(card, "CATA_726t", "CATA_726t1");
         }
-        [StandardCard("CATA_726t", 125433)]
+        [LeagueCard("CATA_726t", 125433, StandardModule = true)]
         internal static void ConfigureArm(Card card)
         {
  card.Implemented = true;
@@ -26,9 +26,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 SingleTask = new CustomTask((g,c,s,t,stack) => HeraldRules.ConsumeNeighbor((Minion)s))
             } };
         }
-        [StandardCard("CATA_726t1", 125435)]
+        [LeagueCard("CATA_726t1", 125435, StandardModule = true)]
         internal static void ConfigureOtherArm(Card card) => ConfigureArm(card);
-        [StandardCard("CATA_726te", 127988)]
+        [LeagueCard("CATA_726te", 127988, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
  card.Implemented = true;

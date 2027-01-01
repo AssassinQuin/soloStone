@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class UldirQuarantine
     {
         internal const int DbfId = 131126;
-        [StandardCard("BE_780", DbfId)]
+        [LeagueCard("BE_780", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

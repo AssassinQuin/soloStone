@@ -11,14 +11,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class MurozondUnbounded
     {
-        [StandardCard("TIME_024", 120266)]
+        [LeagueCard("TIME_024", 120266, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask("TIME_024e2", EntityType.SOURCE) };
         }
 
-        [StandardCard("TIME_024e2", 121170)]
+        [LeagueCard("TIME_024e2", 121170, StandardModule = true)]
         internal static void ConfigurePending(Card card)
         {
             card.Implemented = true;
@@ -34,7 +34,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             } };
         }
 
-        [StandardCard("TIME_024e", 120267)]
+        [LeagueCard("TIME_024e", 120267, StandardModule = true)]
         internal static void ConfigureSetter(Card card)
         {
             card.Implemented = true;

@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class EyesInTheSky
     {
         internal const int DbfId = 117703;
-        [StandardCard("TLC_521", DbfId)]
+        [LeagueCard("TLC_521", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

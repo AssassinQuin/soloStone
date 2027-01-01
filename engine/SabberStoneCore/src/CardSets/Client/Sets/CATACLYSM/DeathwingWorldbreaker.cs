@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 hero.Card.UpdateHistoryDisplays(hero);
         }
 
-        [StandardCard("CATA_190h",DbfId)]
+        [LeagueCard("CATA_190h",DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -75,23 +75,23 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }
             card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/CATA_190h/v1",steps.ToArray()) };
         }
-        [StandardCard("CATA_190p",125466)]
+        [LeagueCard("CATA_190p",125466, StandardModule = true)]
         internal static void HeroPower(Card card)
         {
  card.Implemented = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask("CATA_190pe",EntityType.HERO) };
         }
-        [StandardCard("CATA_190pe",125464)]
+        [LeagueCard("CATA_190pe",125464, StandardModule = true)]
         internal static void Attack(Card card)
         {
  card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(5)) { IsOneTurnEffect = true } };
         }
-        [StandardCard("CATA_190t10",127702)]
-        [StandardCard("CATA_190t11",127699)]
-        [StandardCard("CATA_190t12",127700)]
-        [StandardCard("CATA_190t13",127701)]
-        [StandardCard("CATA_190t14",127703)]
+        [LeagueCard("CATA_190t10",127702, StandardModule = true)]
+        [LeagueCard("CATA_190t11",127699, StandardModule = true)]
+        [LeagueCard("CATA_190t12",127700, StandardModule = true)]
+        [LeagueCard("CATA_190t13",127701, StandardModule = true)]
+        [LeagueCard("CATA_190t14",127703, StandardModule = true)]
  internal static void Token(Card card) { card.Implemented = true; card.Power = new Power(); }
     }
 }

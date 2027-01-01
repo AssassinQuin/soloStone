@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static OfflinePoolFilter Filter() => new OfflinePoolFilter(type: CardType.SPELL,
             cardIds: new[] { "TTN_851", "TIME_700", "END_011", "CATA_480", "JAIL_327", "BE_146" });
         internal static PoolRequirement[] DeclarePools() => new[] { new PoolRequirement("paladin-auras", Filter(), new[] { "PALADIN" }) };
-        [StandardCard("CATA_621", DbfId)]
+        [LeagueCard("CATA_621", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

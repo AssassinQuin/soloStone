@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class AzureQueenSindragosa
     {
-        [StandardCard("TIME_852",119524)]
+        [LeagueCard("TIME_852",119524, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -26,9 +26,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     && p.Controller.BoardZone.CountInteractable(m=>m.Card.IsRace(Race.DRAGON) && !m.ToBeDestroyed)>1)
             } };
         }
-        [StandardCard("TIME_852t1",119527)]
+        [LeagueCard("TIME_852t1",119527, StandardModule = true)]
  internal static void Malygos(Card card) { card.Implemented=true; card.Power=new Power(); }
-        [StandardCard("TIME_852t3",119525)]
+        [LeagueCard("TIME_852t3",119525, StandardModule = true)]
         internal static void Oathstone(Card card)
         {
  card.Implemented=true; card.ConsumesHistory=true;

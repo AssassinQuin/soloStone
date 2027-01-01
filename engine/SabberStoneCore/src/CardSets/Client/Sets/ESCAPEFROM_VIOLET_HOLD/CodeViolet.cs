@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class CodeViolet
     {
         internal const int DbfId = 126841;
-        [StandardCard("JAIL_735", DbfId)]
+        [LeagueCard("JAIL_735", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

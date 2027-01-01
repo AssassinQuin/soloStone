@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class BalefulBlazer
     {
-        [StandardCard("CATA_EVENT_002", 126847)]
+        [LeagueCard("CATA_EVENT_002", 126847, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

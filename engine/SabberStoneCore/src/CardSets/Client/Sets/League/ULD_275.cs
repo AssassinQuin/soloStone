@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class BoneWraith
     {
-        [LeagueCard("ULD_275", 54002)]
+        [LeagueCard("ULD_275", 54002, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

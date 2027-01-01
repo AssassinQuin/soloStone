@@ -13,13 +13,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class AlexstraszaGuardianOfLife
     {
-        [StandardCard("CATA_307", 123146)]
+        [LeagueCard("CATA_307", 123146, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => LifecycleRules.ArmFullHealth((IPlayable)s)) };
         }
-        [StandardCard("CATA_307e", 123147)]
+        [LeagueCard("CATA_307e", 123147, StandardModule = true)]
         internal static void ConfigureGrant(Card card)
         {
             card.Implemented = true;

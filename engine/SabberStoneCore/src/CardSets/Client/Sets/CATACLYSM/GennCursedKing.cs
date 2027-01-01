@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class GennCursedKing
     {
-        [StandardCard("CATA_615", 123396)]
+        [LeagueCard("CATA_615", 123396, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -48,7 +48,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                         }
             }
         }
-        [StandardCard("CATA_615t", 123397)]
+        [LeagueCard("CATA_615t", 123397, StandardModule = true)]
         internal static void ConfigureWorgen(Card card)
         {
  card.Implemented = true;
@@ -72,19 +72,19 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Generic.AddEnchantmentBlock(g, Cards.FromId("CATA_615e"), (IPlayable)s, c.Hero.HeroPower);
             }) };
         }
-        [StandardCard("CATA_615e", 130475)]
+        [LeagueCard("CATA_615e", 130475, StandardModule = true)]
         internal static void ConfigureCost(Card card)
         {
  card.Implemented = true;
             card.Power = new Power { Enchant = new Enchant(Effects.SetCost(1)) };
         }
-        [StandardCard("HERO_10bp2", 60483)]
+        [LeagueCard("HERO_10bp2", 60483, StandardModule = true)]
         internal static void ConfigureDemonHunter(Card card)
         {
  card.Implemented = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(new AddEnchantmentTask("HERO_10bpe", EntityType.HERO), new AddEnchantmentTask("HERO_10bpe", EntityType.HERO)) };
         }
-        [StandardCard("HERO_11bp2", 79943)]
+        [LeagueCard("HERO_11bp2", 79943, StandardModule = true)]
         internal static void ConfigureDeathKnight(Card card)
         {
  card.Implemented = true;

@@ -6,7 +6,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class DalaranChampion
     {
-        [StandardCard("JAIL_330", 126620)]
+        [LeagueCard("JAIL_330", 126620, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 Generic.AddEnchantmentBlock(champion.Game, Cards.FromId("JAIL_330e"), champion, champion, 1, 1);
             });
         }
-        [StandardCard("JAIL_330e", 133047)]
+        [LeagueCard("JAIL_330e", 133047, StandardModule = true)]
         internal static void ConfigureBonus(Card card)
         {
             card.Implemented = true;

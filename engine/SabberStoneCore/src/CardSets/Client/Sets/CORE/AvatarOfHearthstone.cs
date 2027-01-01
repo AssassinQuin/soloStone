@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class AvatarOfHearthstone
     {
-        [StandardCard("CORE_WON_145", 127595)]
+        [LeagueCard("CORE_WON_145", 127595, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

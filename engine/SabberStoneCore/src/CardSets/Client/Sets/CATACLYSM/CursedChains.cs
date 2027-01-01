@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class CursedChains
     {
-        [StandardCard("CATA_496",122720)]
+        [LeagueCard("CATA_496",122720, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 {PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0},{PlayReq.REQ_ENEMY_TARGET,0} });
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>TemporaryRules.Borrow(t as Minion,(IPlayable)s)) };
         }
-        [StandardCard("CATA_496e",130559)]
+        [LeagueCard("CATA_496e",130559, StandardModule = true)]
         internal static void Lease(Card card)
         {
  card.Implemented=true;

@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class RehgarEarthfury
     {
-        [StandardCard("CORE_CATA_004", 127407)]
+        [LeagueCard("CORE_CATA_004", 127407, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

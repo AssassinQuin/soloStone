@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal const int DbfId = 126243;
         internal static OfflinePoolFilter Filter() => new OfflinePoolFilter(classMode: PoolClassMode.Exact, exactClass: CardClass.DRUID);
         internal static PoolRequirement[] DeclarePools() => new[] { new PoolRequirement("druid-card", Filter(), new[] { "DRUID" }) };
-        [StandardCard("JAIL_875", DbfId)]
+        [LeagueCard("JAIL_875", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -34,7 +34,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     }))
             } };
         }
-        [StandardCard("JAIL_875e", 126244)]
+        [LeagueCard("JAIL_875e", 126244, StandardModule = true)]
         internal static void ConfigureDiscount(Card card)
         {
  card.Implemented = true;

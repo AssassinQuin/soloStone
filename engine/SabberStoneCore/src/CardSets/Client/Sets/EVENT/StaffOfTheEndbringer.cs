@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class StaffOfTheEndbringer
     {
-        [StandardCard("TLC_EVENT_402", 120658)]
+        [LeagueCard("TLC_EVENT_402", 120658, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

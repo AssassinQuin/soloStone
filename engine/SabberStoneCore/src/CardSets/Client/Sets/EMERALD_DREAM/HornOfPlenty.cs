@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class HornOfPlenty
     {
         internal const int DbfId = 115080;
-        [StandardCard("EDR_270", DbfId)]
+        [LeagueCard("EDR_270", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     Generic.AddHandPhase(c,c.SetasideZone.Remove(chosen));
                 })) };
         }
-        [StandardCard("EDR_270e", 115081)]
+        [LeagueCard("EDR_270e", 115081, StandardModule = true)]
         internal static void ConfigureDiscount(Card card)
         {
  card.Implemented = true;

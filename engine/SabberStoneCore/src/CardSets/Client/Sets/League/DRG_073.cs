@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class EvasiveFeywing
     {
-        [LeagueCard("DRG_073", 55423)]
+        [LeagueCard("DRG_073", 55423, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

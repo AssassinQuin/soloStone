@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class KeymasterAlabaster
     {
-        [StandardCard("CORE_SCH_717", 128337)]
+        [LeagueCard("CORE_SCH_717", 128337, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

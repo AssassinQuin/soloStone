@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Shadowcrafter
     {
         internal const int DbfId = 129944;
-        [StandardCard("BE_702", DbfId)]
+        [LeagueCard("BE_702", DbfId, StandardModule = true)]
         internal static void Configure(Card card) => AssembleRules.Configure(card);
 
         [OfflinePool("BE_702", DbfId)]

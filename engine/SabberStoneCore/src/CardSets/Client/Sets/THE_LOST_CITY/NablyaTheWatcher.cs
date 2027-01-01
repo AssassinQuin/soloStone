@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class NablyaTheWatcher
     {
         internal const int DbfId = 117919;
-        [StandardCard("TLC_624", DbfId)]
+        [LeagueCard("TLC_624", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

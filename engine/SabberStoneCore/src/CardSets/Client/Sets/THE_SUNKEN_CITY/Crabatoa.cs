@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Crabatoa
     {
-        [StandardCard("TSC_937", 72536)]
+        [LeagueCard("TSC_937", 72536, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -27,22 +27,22 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 new Aura(AuraType.WEAPON, "TSC_937e") { Restless = true, Condition = new SelfCondition(w => w.Card.Id == "TSC_937t2") }) };
         }
 
-        [StandardCard("TSC_937t", 72537)]
-        [StandardCard("TSC_937t3", 85859)]
+        [LeagueCard("TSC_937t", 72537, StandardModule = true)]
+        [LeagueCard("TSC_937t3", 85859, StandardModule = true)]
         internal static void Token(Card card)
         {
  card.Implemented = true;
             card.Power = new Power { DeathrattleTask = new WeaponTask("TSC_937t2") };
         }
 
-        [StandardCard("TSC_937t2", 72580)]
+        [LeagueCard("TSC_937t2", 72580, StandardModule = true)]
         internal static void Weapon(Card card)
         {
  card.Implemented = true;
             card.Power = new Power();
         }
 
-        [StandardCard("TSC_937e", 72538)]
+        [LeagueCard("TSC_937e", 72538, StandardModule = true)]
         internal static void Buff(Card card)
         {
  card.Implemented = true;

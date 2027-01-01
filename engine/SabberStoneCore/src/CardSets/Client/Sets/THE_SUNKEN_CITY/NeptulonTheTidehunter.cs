@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class NeptulonTheTidehunter
     {
-        [StandardCard("TID_712", 75583)]
+        [LeagueCard("TID_712", 75583, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -25,8 +25,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power();
         }
 
-        [StandardCard("TID_712t", 75584)]
-        [StandardCard("TID_712t2", 80016)]
+        [LeagueCard("TID_712t", 75584, StandardModule = true)]
+        [LeagueCard("TID_712t2", 80016, StandardModule = true)]
         internal static void Token(Card card)
         {
  card.Implemented = true;

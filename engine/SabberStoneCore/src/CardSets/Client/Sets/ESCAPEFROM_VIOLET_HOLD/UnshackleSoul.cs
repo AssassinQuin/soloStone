@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class UnshackleSoul
     {
-        [StandardCard("JAIL_433",126124)]
+        [LeagueCard("JAIL_433",126124, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

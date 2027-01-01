@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class PreciseShot
     {
-        [StandardCard("TIME_600",119696)]
+        [LeagueCard("TIME_600",119696, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;card.ConsumesHistory=true;

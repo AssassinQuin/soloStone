@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static OfflinePoolFilter Filter() => OfflinePoolFilter.Random(type: CardType.MINION, minCost: 7, maxCost: 7);
         [OfflinePool("TIME_055", DbfId)]
         internal static PoolRequirement[] Pools() => new[] { new PoolRequirement("7-cost-minion", Filter(), new[] { "NEUTRAL" }, destination: PoolDestination.Transform) };
-        [StandardCard("TIME_055", DbfId)]
+        [LeagueCard("TIME_055", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

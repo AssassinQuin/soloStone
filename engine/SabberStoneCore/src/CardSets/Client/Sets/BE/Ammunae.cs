@@ -13,13 +13,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Ammunae
     {
-        [StandardCard("BE_852",129842)]
+        [LeagueCard("BE_852",129842, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask("BE_852e", EntityType.CONTROLLER) };
         }
-        [StandardCard("BE_852e",133123)]
+        [LeagueCard("BE_852e",133123, StandardModule = true)]
         internal static void ConfigureEffect(Card card)
         {
             card.Implemented = true;

@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class StellarBalance
     {
         internal const int DbfId = 116980;
-        [StandardCard("EDR_874", DbfId)]
+        [LeagueCard("EDR_874", DbfId, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             }) };
         }
-        [StandardCard("EDR_874e", 119165)]
+        [LeagueCard("EDR_874e", 119165, StandardModule = true)]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

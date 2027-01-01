@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     // 目标改成 EntityType.ENEMIES（对方的随从和英雄），回合结束触发照旧（Drakkari 双发照常生效）。
     internal static class Dreadscale
     {
-        [LeagueCard("AT_063t", 2634, Version = "a880194f0510")]
+        [LeagueCard("AT_063t", 2634, Version = "a880194f0510", UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

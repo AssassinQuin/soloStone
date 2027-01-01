@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class LotusAssassin
     {
-        [LeagueCard("CFM_634", 40441)]
+        [LeagueCard("CFM_634", 40441, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Stealth = true;

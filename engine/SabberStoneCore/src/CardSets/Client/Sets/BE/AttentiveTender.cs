@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class AttentiveTender
     {
         internal const int DbfId = 129359;
-        [StandardCard("BE_262", DbfId)]
+        [LeagueCard("BE_262", DbfId, StandardModule = true)]
         internal static void Configure(Card card) => AssembleRules.Configure(card);
 
         [OfflinePool("BE_262", DbfId)]

@@ -5,7 +5,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class ColossusoftheMoon
     {
-        [LeagueCard("ULD_721", 54495)]
+        [LeagueCard("ULD_721", 54495, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

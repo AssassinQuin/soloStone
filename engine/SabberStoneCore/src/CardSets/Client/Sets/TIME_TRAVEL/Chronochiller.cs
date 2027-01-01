@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Chronochiller
     {
-        [StandardCard("TIME_617", 121017)]
+        [LeagueCard("TIME_617", 121017, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

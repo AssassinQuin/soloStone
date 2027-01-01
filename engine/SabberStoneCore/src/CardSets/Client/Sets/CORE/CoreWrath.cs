@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class CoreWrath
     {
-        [StandardCard("CORE_EX1_154", 76288)]
+        [LeagueCard("CORE_EX1_154", 76288, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -22,9 +22,9 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.ChooseOneOptions = new[] { "EX1_154a", "EX1_154b" };
             card.PrivateChooseOneOffer = true;
         }
-        [StandardCard("EX1_154a", 253)]
+        [LeagueCard("EX1_154a", 253, StandardModule = true, UsesLegacy = true)]
         internal static void Configure0(Card card) => card.Implemented = true;
-        [StandardCard("EX1_154b", 137)]
+        [LeagueCard("EX1_154b", 137, StandardModule = true, UsesLegacy = true)]
         internal static void Configure1(Card card) => card.Implemented = true;
     }
 }

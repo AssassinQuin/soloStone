@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class ChronoLordDeios
     {
-        [StandardCard("TIME_064", 120985)]
+        [LeagueCard("TIME_064", 120985, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class IllusoryGreenwing
     {
-        [StandardCard("EDR_260", 114884)]
+        [LeagueCard("EDR_260", 114884, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented=true;
@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 for(int i=0;i<2;i++) c.DeckZone.AddGenerated(Cards.FromId("EDR_260t"),s,shuffle:true);
             }) };
         }
-        [StandardCard("EDR_260t", 115184)]
+        [LeagueCard("EDR_260t", 115184, StandardModule = true)]
         internal static void Illusion(Card card)
         {
  card.Implemented=true;

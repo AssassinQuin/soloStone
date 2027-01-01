@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static OfflinePoolFilter Pool() => OfflinePoolFilter.Random(type: CardType.MINION, minCost: 2, maxCost: 2);
         [OfflinePool("EDR_264", 116675)]
         internal static PoolRequirement[] DeclarePools() => new[] { new PoolRequirement("aegis-two-cost-minion", Pool(), new[] { "PALADIN" }, destination: PoolDestination.Summon) };
-        [StandardCard("EDR_264", 116675)]
+        [LeagueCard("EDR_264", 116675, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

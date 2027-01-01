@@ -105,7 +105,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // CS2_101t：白银之手新兵，白板（定义来自自带文件）。
-        [LeagueCard("CS2_101t", 1652)]
+        [LeagueCard("CS2_101t", 1652, UsesLegacy = true)]
         internal static void ConfigureRecruit(Card card) => card.Implemented = true;
     }
 
@@ -682,7 +682,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // ICC_900t：2/2 亡灵食尸鬼，白板（定义来自卡表）。
-        [LeagueCard("ICC_900t", 45305)]
+        [LeagueCard("ICC_900t", 45305, UsesLegacy = true)]
         internal static void ConfigureGhoul(Card card) => card.Implemented = true;
     }
 

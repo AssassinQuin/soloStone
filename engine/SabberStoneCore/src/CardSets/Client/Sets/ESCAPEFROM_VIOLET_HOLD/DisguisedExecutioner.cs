@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class DisguisedExecutioner
     {
-        [StandardCard("JAIL_461", 128052)]
+        [LeagueCard("JAIL_461", 128052, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -21,8 +21,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 adjacent[g.Random.Next(adjacent.Length)].ToBeDestroyed = true;
             }) };
         }
-        [StandardCard("JAIL_461a", 130026)]
-        [StandardCard("JAIL_461b", 130027)]
+        [LeagueCard("JAIL_461a", 130026, StandardModule = true)]
+        [LeagueCard("JAIL_461b", 130027, StandardModule = true)]
         internal static void Side(Card card)
  { card.Implemented = true; card.Power = new Power(); }
     }

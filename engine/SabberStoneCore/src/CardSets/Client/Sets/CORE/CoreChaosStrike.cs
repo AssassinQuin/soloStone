@@ -14,14 +14,14 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class CoreChaosStrike
     {
-        [StandardCard("CORE_BT_035", 69558)]
+        [LeagueCard("CORE_BT_035", 69558, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = ComplexTask.Create(
                 new AddEnchantmentTask("BT_035e", EntityType.HERO), new DrawTask()) };
         }
-        [StandardCard("BT_035e", 57889)]
+        [LeagueCard("BT_035e", 57889, StandardModule = true)]
         internal static void ConfigureAttack(Card card)
         {
             card.Implemented = true;

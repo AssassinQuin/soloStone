@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Convalescence
     {
-        [StandardCard("MEND_802", 123622)]
+        [LeagueCard("MEND_802", 123622, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

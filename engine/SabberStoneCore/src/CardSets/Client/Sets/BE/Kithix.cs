@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         [OfflinePool("BE_090", 129824)]
         internal static PoolRequirement[] Pools() => new[] { new PoolRequirement("sinister-legendary-minions", Filter(), new[] { "WARLOCK" }, destination: PoolDestination.Summon) };
         private static bool Ready(IPlayable card) => ObjectiveRules.CompletedRituals(card.Controller) > 0;
-        [StandardCard("BE_090", 129824)]
+        [LeagueCard("BE_090", 129824, StandardModule = true)]
         internal static void Configure(Card card)
         {
  card.Implemented = true;
@@ -28,11 +28,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 new DiscoverThenContinueTask("BE_090t1", "BE_090t2", "BE_090t3"),
                 new CustomTask((g,c,s,t,stack) => ObjectiveRules.Install((Spell)stack.Playables.Last()))) };
         }
-        [StandardCard("BE_090t1", 130669)]
+        [LeagueCard("BE_090t1", 130669, StandardModule = true)]
         internal static void Famine(Card card) => ObjectiveRules.Declare(card, 2, new CustomTask((g,c,s,t,stack) => {
             for (int i=0;i<5 && g.State != State.COMPLETE;i++) { Generic.DrawFrom(c,c.Opponent);g.DeathProcessingAndAuraUpdate(); }
         }));
-        [StandardCard("BE_090t2", 130670)]
+        [LeagueCard("BE_090t2", 130670, StandardModule = true)]
         internal static void Subjugation(Card card) => ObjectiveRules.Declare(card, 2, new CustomTask((g,c,s,t,stack) => {
             var pool = OfflineCardPools.Candidates(g,c.HeroClass,Filter(),129824, PoolDestination.Summon);
             if (pool.Count == 0) return;
@@ -46,15 +46,15 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 if (copy?.Zone == c.HandZone) Generic.AddEnchantmentBlock(g,Cards.FromId("BE_090e2"),(IPlayable)s,copy);
             }
         }));
-        [StandardCard("BE_090t3", 130671)]
+        [LeagueCard("BE_090t3", 130671, StandardModule = true)]
         internal static void Conquest(Card card) => ObjectiveRules.Declare(card, 2, new CustomTask((g,c,s,t,stack) => {
             foreach (var minion in c.BoardZone.GetAll().Cast<IPlayable>().Concat(c.HandZone).Concat(c.DeckZone).OfType<Minion>().ToArray())
                 Generic.AddEnchantmentBlock(g,Cards.FromId("BE_090e1"),(IPlayable)s,minion);
         }));
-        [StandardCard("BE_090e1", 130683)]
+        [LeagueCard("BE_090e1", 130683, StandardModule = true)]
  internal static void Buff(Card card) { card.Implemented=true;
             card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(6),Effects.Health_N(6)) }; }
-        [StandardCard("BE_090e2", 130759)]
+        [LeagueCard("BE_090e2", 130759, StandardModule = true)]
  internal static void Discount(Card card) { card.Implemented=true;
             card.Power=new Power { Enchant=new Enchant(Effects.SetCost(1)) }; }
     }

@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class Ursoc
     {
-        [StandardCard("EDR_819", 116018)]
+        [LeagueCard("EDR_819", 116018, StandardModule = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
