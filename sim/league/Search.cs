@@ -278,6 +278,8 @@ public sealed class Search
 
     /// <summary>根评估报了「没见过的卡」（决定级读数，换牌与叶子的拒答各走各的）。</summary>
     public bool RootUnseen => _rootUnseen;
+    // 区分真正抵达新叶的拒答和整棵树已被剪掉后仍按尝试上限计数的槽。
+    internal int AlreadyRefusedAtRoot { get; private set; }
 
     /// <summary>根观察里 id 非空但词表外的行数（状态行加动作行；0 = 词表全覆盖）。</summary>
     public int RootUnindexed => _rootUnindexed;
@@ -454,13 +456,15 @@ public sealed class Search
             }
             int best = -1, bestVisits = 0;
             float bestPrior = -1f;
+            double bestSum = 0;
             foreach (Node child in _root.Children)
             {
                 if (child.ActionIndex < 0 || child.ActionIndex >= _legal.Count) continue;
                 if (child.Refused && child.Visits == 0) continue;   // 没有真值的拒答边不进终选（拒答前完成的访问照算）
-                if (child.Visits > bestVisits || (child.Visits == bestVisits && child.Prior > bestPrior))
+                if (PreferRoot(child.Visits, child.ValueSum, child.Prior, bestVisits, bestSum, bestPrior, TieByValue))
                 {
                     bestVisits = child.Visits;
+                    bestSum = child.ValueSum;
                     bestPrior = child.Prior;
                     best = child.ActionIndex;
                 }
@@ -469,6 +473,13 @@ public sealed class Search
             return PickTempActive() ? PickTempDraw() : best;
         }
     }
+
+    internal bool TieByValue { get; init; }
+
+    // 仅题库对照组启用。访问数相等时直接比较累计根方价值，等价于比较均值，无需除法。
+    internal static bool PreferRoot(int visits, double sum, float prior, int bestVisits, double bestSum, float bestPrior, bool byValue) =>
+        visits > bestVisits || (visits == bestVisits && visits > 0 &&
+            (byValue && sum != bestSum ? sum > bestSum : prior > bestPrior));
 
     /// <summary>根的子节点的只读视图（建子次序；根还没展开时为空）。</summary>
     public IReadOnlyList<RootChildView> RootChildren
@@ -872,6 +883,7 @@ public sealed class Search
         {
             if (slot.Node.Refused)
             {
+                if (ReferenceEquals(slot.Node, _root)) AlreadyRefusedAtRoot++;
                 slot.EndKind = 5;   // 拒答子树（上一次尝试把这个节点剪掉了）：这个槽按拒答计，不回传
                 return;
             }

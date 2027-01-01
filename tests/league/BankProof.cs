@@ -31,7 +31,13 @@ internal static class BankProof
         try
         {
             Format(dir);
-            DevelopmentBank();
+            DevelopmentBank("data/league/tactical-dev.json");
+            DevelopmentBank("data/league/tactical-actions-dev.json");
+            Check(Search.PreferRoot(2, 1, .9f, 2, 1.5, .1f, false), "prior wins a normal visit tie");
+            Check(!Search.PreferRoot(2, 1, .9f, 2, 1.5, .1f, true), "value wins the experimental tie");
+            Check(Search.PreferRoot(2, 1, .9f, 2, 1, .1f, true), "equal means fall back to prior");
+            Check(!Search.PreferRoot(2, 2, .9f, 3, 1, .1f, true), "value never overrides a visit lead");
+            Check(!Search.PreferRoot(0, 0, .9f, 0, 0, .1f, true), "unvisited edges cannot win");
             var pairs = FourPairs(dir);
             ReplayAddress(dir, out int step, out string recordedKey);
             EndToEnd(dir, pairs, step, recordedKey);
@@ -51,9 +57,9 @@ internal static class BankProof
     }
 
     // 规则和动作键会随引擎变化，开发题库的答案要用当前构建逐条执行。
-    private static void DevelopmentBank()
+    private static void DevelopmentBank(string path)
     {
-        var items = BankJson.LoadBank(DeckList.FindFile("data/league/tactical-dev.json"), out _)
+        var items = BankJson.LoadBank(DeckList.FindFile(path), out _)
             .ToDictionary(item => item.Id);
         foreach (var item in items.Values)
         {
@@ -65,6 +71,18 @@ internal static class BankProof
             var (ok, failures) = BankJudges.VerifyRoutes(position, routes);
             Check(routes.Count > 0 && ok == (item.IsNegative ? 0 : routes.Count),
                 $"{item.Id}: {ok}/{routes.Count} routes hold {string.Join("; ", failures)}");
+            if (item.Id == "L1-avoid-self-neg")
+            {
+                Check(position.Game.Player1.Hero.HeroPower.Card.Id == "EX1_625t", "the priest has the requested power");
+                foreach (string target in new[] { "HERO_09", "TOY_381", "DED_513" })
+                {
+                    var game = BankPositions.Copy(position.Game);
+                    var key = position.Keys.Single(k => k.StartsWith($"1 HERO_POWER - {target}|"));
+                    var action = BankMethods.ByKey(position, game, key);
+                    var result = LeagueSim.Bank.Evaluate(position, items[item.Pair], ok, action, game, out var why);
+                    Check(result?.Verdict.Defended == (target == "DED_513"), $"only clearing the threat prevents lethal: {target} {why}");
+                }
+            }
         }
     }
 
@@ -305,6 +323,18 @@ internal static class BankProof
         Check(WithoutTiming(File.ReadAllText(results)) == WithoutTiming(File.ReadAllText(again)), "two runs of the same bank and model agree except for elapsed_ms");
         Check(Run(runs, "A2")["judge"]["routes_ok"].GetValue<int>() == 0, "A2's run carries routes_ok = 0 (the counterfactual check)");
         Check(Run(runs, "A1")["judge"]["routes_ok"].GetValue<int>() == 2, "A1's run carries routes_ok = 2");
+        bool gumbel = Search.Gumbel;
+        code = LeagueSim.Bank.Run(new[] { "--bank", bankPath, "--only", "A1", "--method", "search", "--model", model,
+            "--search-tie", "value", "--search-simulations", "2", "--search-wave", "2", "--out", again });
+        Check(code == 0 && Search.Gumbel == gumbel, "the tie experiment restores the process default");
+        var report = JsonNode.Parse(File.ReadAllText(again + ".search.json"));
+        var first = report["runs"][0];
+        var rootStats = first["root"];
+        Check(!(bool)report["gumbel"] && (bool)report["tie_by_value"] && (bool)rootStats["tied"], "audit records actual tie mode");
+        Check((int)report["attempts"] == 2 && (int)report["completed"] == 2 && (double)report["efficiency"] == 1,
+            "two real visits, no lost attempt");
+        Check(rootStats["edges"].AsArray().Any(e => (string)e["key"] == (string)first["key"] && (int)e["visits"] > 0),
+            "audit identifies the selected edge before the action mutates the board");
     }
 
     private static JsonObject Run(List<JsonObject> runs, string id) => runs.First(run => (string)run["id"] == id);

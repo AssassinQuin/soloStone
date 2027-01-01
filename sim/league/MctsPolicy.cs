@@ -206,6 +206,8 @@ public sealed class MctsPolicy : IValuePolicy
 
     /// <summary>一波攒多少个叶子交一次评估（进 Search；GPU 批 32 起划算，1 = 逐叶）。</summary>
     public int WaveSize { get; set; } = 32;
+    internal bool TieByValue { get; init; }
+    internal Action<Search, IReadOnlyList<PlayerTask>> InspectRoot { get; init; }
 
     // 作废原因的分类计数（日志/汇总行用，训练跑起来一眼看出有没有正常产出）。
     /// <summary>克隆抛了的次数累计。</summary>
@@ -311,6 +313,7 @@ public sealed class MctsPolicy : IValuePolicy
             Exploration = Exploration,
             WaveSize = WaveSize,
             PickTempMoveIndex = _gameDecisionIndex,
+            TieByValue = TieByValue,
         };
         search.RunBatch(WaveSize);   // 波次批评估：k 个模拟一批叶子一次评估调用（GPU 批 32 起划算）
 
@@ -428,6 +431,7 @@ public sealed class MctsPolicy : IValuePolicy
 
         TotalMs += (long)ElapsedMs();
         LastMs = ElapsedMs();
+        InspectRoot?.Invoke(search, allowed);
 
         PlayerTask task;
         if (search.Completed == 0)

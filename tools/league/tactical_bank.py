@@ -533,6 +533,11 @@ def load_results(path):
     return results
 
 
+def _requires_defense(record):
+    goal = record["goal"]
+    return goal["kind"] == "defend" or goal["params"].get("require_defense") is True
+
+
 def _metrics(run_pairs, missing_ids):
     """一组 (run, record) 的五个读数。回退的运行不进任何分子分母，单列；每项都带自己的有效分母。"""
     out = {
@@ -554,7 +559,7 @@ def _metrics(run_pairs, missing_ids):
         if record["polarity"] == "negative" and judge["false_alarm"] is not None:
             out["false_alarm"]["of"] += 1
             out["false_alarm"]["hit"] += judge["false_alarm"] is True
-        if record["goal"]["kind"] == "defend" and judge["defended"] is not None:
+        if _requires_defense(record) and judge["defended"] is not None:
             out["missed_defend"]["of"] += 1
             out["missed_defend"]["hit"] += judge["defended"] is False
         if len(record["solutions"]) >= 2 and judge["route"] is not None:
@@ -591,7 +596,7 @@ def _level_metrics(records, pairs):
         neg = judged.get((r["id"], run["seed"]))
         if not pos or not neg or pos["goal_met"] is None or neg["false_alarm"] is None:
             continue
-        defense = neg["defended"] if r["goal"]["kind"] == "defend" else True
+        defense = neg["defended"] if _requires_defense(r) else True
         if defense is None:
             continue
         total += 1

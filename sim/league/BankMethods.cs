@@ -19,6 +19,8 @@ public sealed class BankOptions
     /// <summary>搜索抽世界只用公开牌池（模拟器的缺省）；关掉就在重演重建的暗牌上直接搜。</summary>
     public bool StrictPool = true;
     public int WaveSize = 32;
+    internal bool TieByValue;
+    internal bool Audit;
 }
 
 /// <summary>一次决定：选中的动作、是不是回了退、耗时。</summary>
@@ -30,6 +32,29 @@ public sealed class BankChoice
     public string FallbackReason;
     /// <summary>搜索遇到的拒答叶数，即使其余模拟足以选出动作也保留。</summary>
     public int RefusedLeaves;
+    internal BankRoot Root;
+}
+
+// 同一候选键含目标座位、区域和位置，能区分同名随从。未访问的边没有价值估计。
+internal sealed record BankEdge(string Key, int Visits, double? Mean, float Prior, bool Refused);
+internal sealed record BankRoot(int Attempts, int Completed, int Refused, int Voided, int DeadEnds, int Truncated,
+    bool RootUnseen, int AlreadyRefusedAtRoot, BankEdge[] Edges)
+{
+    internal static BankRoot Capture(Search tree, IReadOnlyList<PlayerTask> legal, Game game) =>
+        new(tree.Attempts, tree.Completed, tree.RefusedSlots, tree.Voided, tree.DeadEnds, tree.Truncated,
+            tree.RootUnseen, tree.AlreadyRefusedAtRoot,
+            tree.RootChildren.Select(edge => new BankEdge(Runner.Key(legal[edge.ActionIndex], game), edge.Visits,
+                edge.Visits > 0 ? edge.ValueSum / edge.Visits : null, edge.Prior, edge.Refused)).ToArray());
+
+    public bool Tied
+    {
+        get
+        {
+            int top = MaxVisits;
+            return top > 0 && Edges.Count(e => e.Visits == top) > 1;
+        }
+    }
+    public int MaxVisits => Edges.Select(e => e.Visits).DefaultIfEmpty().Max();
 }
 
 /// <summary>两种方式的决定：裸模型是 NeuralPolicy 原样（一次推理取最高分），等时搜索是 MctsPolicy 原样；换牌题两种方式都走换牌头（搜索不搜换牌）。</summary>
@@ -63,26 +88,33 @@ public static class BankMethods
         var legal = LegalOn(position, game);
         if (position.Mulligan || !options.SearchByTime)
         {
-            var mcts = new MctsPolicy(evaluator, seed, position.Mulligan ? 1 : options.SearchSimulations) { StrictPool = options.StrictPool, WaveSize = options.WaveSize };
+            BankRoot root = null;
+            var mcts = new MctsPolicy(evaluator, seed, position.Mulligan ? 1 : options.SearchSimulations)
+            {
+                StrictPool = options.StrictPool, WaveSize = options.WaveSize, TieByValue = options.TieByValue,
+                InspectRoot = options.Audit ? (tree, actions) => root = BankRoot.Capture(tree, actions, game) : null,
+            };
             PlayerTask task = mcts.Choose(game, actor, legal);
             return new BankChoice { Task = task, Fallback = mcts.LastFallback != null, ElapsedMs = mcts.LastMs,
-                FallbackReason = mcts.LastFallback, RefusedLeaves = mcts.RefusedLeaves };
+                FallbackReason = mcts.LastFallback, RefusedLeaves = mcts.RefusedLeaves, Root = root };
         }
         var watch = Stopwatch.StartNew();
         int budget = position.Item.TimeBudgetMs;
         var search = new Search(game, actor, legal, evaluator, seed, options.SearchMaxSimulations, null, options.StrictPool)
         {
-            WaveSize = options.WaveSize, PickTempMoveIndex = 0,
+            WaveSize = options.WaveSize, PickTempMoveIndex = 0, TieByValue = options.TieByValue,
         };
         RunTimed(search, () => watch.Elapsed.TotalMilliseconds < budget);
         int chosen = search.ChosenIndex;
+        double elapsed = watch.Elapsed.TotalMilliseconds;
+        var snapshot = options.Audit ? BankRoot.Capture(search, legal, game) : null;
         if (search.Completed == 0 || chosen < 0 || chosen >= legal.Count)
             return new BankChoice
             {
-                Task = legal[0], Fallback = true, ElapsedMs = watch.Elapsed.TotalMilliseconds, RefusedLeaves = search.RefusedLeaves,
+                Task = legal[0], Fallback = true, ElapsedMs = elapsed, RefusedLeaves = search.RefusedLeaves, Root = snapshot,
                 FallbackReason = search.Completed == 0 ? $"no completed simulation ({search.RefusedLeaves} refused, {search.VoidBreakdown})" : "the search produced nothing",
             };
-        return new BankChoice { Task = legal[chosen], ElapsedMs = watch.Elapsed.TotalMilliseconds, RefusedLeaves = search.RefusedLeaves };
+        return new BankChoice { Task = legal[chosen], ElapsedMs = elapsed, RefusedLeaves = search.RefusedLeaves, Root = snapshot };
     }
 
     /// <summary>每波模拟前检查剩余时间，已开始的一波结算后再停。</summary>

@@ -195,6 +195,8 @@ public static class BankChanges
     /// <summary>这条改动在平铺上应该只动的那一个键（费用的 .cost 落到手牌那行，去掉一张是那行有无）。</summary>
     public static string SnapshotKey(BankChange change)
     {
+        // 英雄生命单独占一行，不能像随从那样把 .health 并入实体键。
+        if (change.Field.StartsWith("hero.", StringComparison.Ordinal)) return change.Field;
         // 平铺快照的键到槽位为止（hand.p1#卡#0、board.p2[0]）；field 上的属性后缀截掉才能对上。
         foreach (string suffix in new[] { ".cost", ".taunt", ".health", ".attack" })
             if (change.Field.EndsWith(suffix, StringComparison.Ordinal)) return change.Field[..^suffix.Length];

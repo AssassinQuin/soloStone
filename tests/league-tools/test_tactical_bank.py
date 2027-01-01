@@ -221,6 +221,16 @@ class IsolationTests(TmpCase):
 
 
 class ReportTests(TmpCase):
+    def test_action_pairs_require_defense_even_without_a_false_alarm(self):
+        bank = tb.load_bank(ROOT / "data/league/tactical-actions-dev.json")
+        self.assertEqual(tb.validate_bank(bank), [])
+        self.assertTrue(all(r["legal"] and r["isolation"]["split"] == "dev" for r in bank["records"]))
+        for defended, hit, total in [(False, 0, 1), (None, 0, 0), (True, 1, 1)]:
+            runs = [run("L1-avoid-self-pos", goal_met=True),
+                    run("L1-avoid-self-neg", false_alarm=False, defended=defended)]
+            level = tb.report(bank, results(runs))["by_method_level"]["model"]["dev"]["L1"]
+            self.assertEqual(level["paired"], {"hit": hit, "of": total})
+
     def test_development_levels_require_both_sides_and_a_real_defense(self):
         bank = tb.load_bank(ROOT / "data/league/tactical-dev.json")
         tb.validate_bank(bank)

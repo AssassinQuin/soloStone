@@ -90,7 +90,7 @@
 
 ### 2.1 现在的状态
 
-训练主路径已做 [CPU 逐函数核验](training-loop/FLOW-AUDIT.md)。[单卡实验](training-loop/GPU-BATCH.md)覆盖批推理、单树波宽和拟合，CUDA 结果待目标机验证。开发模型未通过换座，首轮分区不作盲测。
+新增[动作专项与搜索对照](training-loop/K5-BANK.md#动作专项与搜索对照)。[训练流程](training-loop/FLOW-AUDIT.md)已在 CPU 核验，[单卡实验](training-loop/GPU-BATCH.md)待目标机验证 CUDA。开发模型未通过换座，首轮分区不作盲测。
 
 训练见[现行命令](training-loop/RUN.md)和[重构交接](training-loop/REFACTOR.md)。[历史结果](training-loop/README.md)只供复盘。
 
