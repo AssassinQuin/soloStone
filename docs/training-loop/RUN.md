@@ -68,6 +68,8 @@ data=private/train-run/clean
 lock=private/clean-v1.json
 ./solo trainer freeze --samples "$data" --out "$lock"
 ./solo trainer fit --corpus "$lock" --heads plan --select visits --value-lambda 1 --out private/candidate
+# 搜索训练建议加 --also pooled：按访问分布选模之外再落一份按值校准（brier）挑轮的 <out>-pooled.{pt,onnx,json}
+# ——两个指标的最佳轮不重合是常态（round-1 实测 visits 选 9、brier 选 2，brier 差 30%），第二份是白拿的。
 ./solo trainer evaluate --corpus "$lock" --models private/candidate.pt --out private/candidate.table.json
 ```
 

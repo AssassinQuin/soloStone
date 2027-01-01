@@ -2989,6 +2989,26 @@ class SearchSelect(LeagueCase):
         self.assertTrue((out / "evaluation.json").is_file())
         self.assertTrue((out / "model.onnx").is_file())
 
+    def test_also_writes_a_second_metric_checkpoint(self):
+        # --also 的第二份检查点：主选模（visits）之外按另一指标挑轮，落成 <out>-pooled.{pt,onnx,json}；
+        # 主记录带 also 指针，副记录的 select 是「主+副」，两份的 history 同源。同轮或全程无有限值就不落第二份。
+        self.files([([3, 1], -2)] * 40)
+        out = self.tmp_path / "dual"
+        with quiet():
+            self.assertEqual(T.main(["round", "--samples", str(self.tmp_path), "--out", str(out), "--holdout-frac", "0.5",
+                                     "--size", "S", "--epochs", "2", "--also", "pooled", *CommandLine.FLAGS]), 0)
+        main_fit = T.read_checkpoint(out / "model.pt")["fit"]
+        self.assertEqual(main_fit["select"], "visits")
+        alt = out / "model-pooled.pt"
+        if alt.exists():
+            alt_fit = T.read_checkpoint(alt)["fit"]
+            self.assertEqual(alt_fit["select"], "visits+pooled")
+            self.assertEqual(alt_fit["history"], main_fit["history"])
+            self.assertEqual(alt_fit["best epoch"], main_fit["also"]["best epoch"])
+            self.assertTrue((out / "model-pooled.onnx").is_file())
+        else:
+            self.assertEqual(main_fit["also"]["best epoch"], main_fit["best epoch"])   # 同轮：指针指向同一轮，不重复落盘
+
     def test_fit_search_and_corpus_lock(self):
         self.files([([3, 1], -2)] * 40)
         out = self.tmp_path / "model"

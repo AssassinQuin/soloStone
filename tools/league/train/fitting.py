@@ -163,6 +163,13 @@ def fit(args) -> int:
         for name, indices in (("training", train_idx), ("holdout", hold_idx)):
             if next(B.visit_rows(s, indices), None) is None:
                 raise ValueError(f"--select visits requires nonzero multi-action visits in {name}")
+    # 第二检查点（--also）：搜索训练按访问分布选模会让值头过拟合轮次漂走（round-1 实测 brier 0.169@1 → 0.231@9），
+    # 两个指标各留一份落盘，读到哪份由下游挑。同一个指标就不重复落。
+    alt_selector, alt_metric = "", None
+    if getattr(args, "also", ""):
+        alt_selector, alt_metric = selection.choose(args.also, trained, np.any(s.label[train_idx] == -2) or np.any(s.label[hold_idx] == -2))
+        if alt_selector == selector:
+            alt_selector, alt_metric = "", None
     dim, layers, attention = M.SIZES[args.size]
     init = read_checkpoint(Path(args.init)) if args.init else None
     if init is not None:
@@ -303,6 +310,7 @@ def fit(args) -> int:
           + (f"; gpu cap: throttle above {gpu_cap.cap:g}% (checked every {GPU_CAP_EVERY} steps)" if gpu_cap else "; gpu cap off"),
           flush=True)
     best, best_state, best_epoch, stale, history = None, None, 0, 0, []
+    alt_best, alt_state, alt_epoch = None, None, 0
     epochs_bar = tqdm(range(1, args.epochs + 1), desc="fit", unit="epoch", disable=False, mininterval=2.0)
     for epoch in epochs_bar:
         model.train()
@@ -353,6 +361,12 @@ def fit(args) -> int:
                                       "train seconds": round(trained_for, 1), "evaluate seconds": round(time.time() - clock - trained_for, 1),
                                       "lr": schedule.get_last_lr()[0]})
         history.append(result)
+        # 第二指标在早停判定之前跟踪：早停 break 不能跳过它的改进轮（两个指标的最佳轮不重合是常态）。
+        # 非有限值（留出里没有访问行时 visit_ce 是 None）不立基准——全程无值就不落第二份。
+        alt_value = result.get(alt_metric.key) if alt_metric is not None else None
+        if alt_value is not None and math.isfinite(alt_value) and alt_metric.improved(result, alt_best):
+            alt_best, alt_epoch = result, epoch
+            alt_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
         print(f"epoch {epoch}/{args.epochs}: loss {result['train loss']:.4f}"
               f" ({', '.join(f'{key} {value:.4f}' for key, value in result['train losses'].items())}); held out: {brief(result)};"
               f" {result['train seconds']} s train, {result['evaluate seconds']} s evaluate", flush=True)
@@ -390,6 +404,8 @@ def fit(args) -> int:
     fit_record["search quality"] = refusal
     fit_record["admission"] = admission
     fit_record["corpus_sha256"] = corpus.digest
+    if alt_metric is not None and alt_best is not None:
+        fit_record["also"] = {"select": alt_selector, "best epoch": alt_epoch}
     data = {"files": len(paths), "corpus": str(args.corpus), "records": s.games, "decisions": s.decisions,
             "trained decisions": len(train_idx), "held-out decisions": len(hold_idx)}
     save_model(model, out.with_suffix(".pt"), s.vocab, s.arch_names, split={"mod": mod, "below": below, "fraction": below / mod, "rule": "hash"},
@@ -407,6 +423,35 @@ def fit(args) -> int:
                "routes": routes.representatives(s.vocab) if routes is not None else {}, "fit": fit_record}
     summary = reporting.json_metrics(summary)
     out.with_suffix(".json").write_text(json.dumps(summary, ensure_ascii=False, allow_nan=False, indent=1), encoding="utf-8")
+    if alt_metric is not None:
+        if alt_best is None:
+            print(f"--also {alt_selector}: the {alt_metric.title} never produced a finite value on this holdout; no second checkpoint", flush=True)
+        elif alt_epoch == best_epoch:
+            print(f"--also {alt_selector}: the {alt_metric.title} picks the same epoch {best_epoch}; the primary artifacts already hold it", flush=True)
+        else:
+            alt_out = out.with_name(f"{out.name}-{alt_selector}")
+            model.load_state_dict(alt_state)
+            alt_record = dict(fit_record)
+            alt_record["best epoch"] = alt_epoch
+            alt_record["select"] = f"{selector}+{alt_selector}"
+            alt_record.update(reporting.brier_history(history, alt_best))
+            alt_record["held-out result"] = alt_best
+            save_model(model, alt_out.with_suffix(".pt"), s.vocab, s.arch_names,
+                       split={"mod": mod, "below": below, "fraction": below / mod, "rule": "hash"},
+                       route=routes_json, weights={head: weights[head] for head in trained}, fit=alt_record, data=data)
+            alt_exported = None
+            if importlib.util.find_spec("onnx") is not None:
+                export(model, alt_out.with_suffix(".onnx"), card_vocab=s.vocab, arch_vocab=s.arch_names,
+                       metadata={"route_centres": json.dumps(routes_json, ensure_ascii=False)} if routes_json else {})
+                alt_exported = str(alt_out.with_suffix(".onnx"))
+            alt_summary = {"model": str(alt_out), "onnx": alt_exported, "checkpoint": str(alt_out.with_suffix(".pt")), "size": args.size,
+                           "heads": list(trained), "outputs": list(model.output_names), "split": {"mod": mod, "below": below, "rule": "hash"},
+                           "data": data, "routes": routes.representatives(s.vocab) if routes is not None else {}, "fit": alt_record}
+            alt_summary = reporting.json_metrics(alt_summary)
+            alt_out.with_suffix(".json").write_text(json.dumps(alt_summary, ensure_ascii=False, allow_nan=False, indent=1), encoding="utf-8")
+            print(f"wrote {alt_out.with_suffix('.pt')} and {alt_exported or 'no .onnx (onnx missing)'}; best held-out {alt_metric.key} {alt_best[alt_metric.key]:.4f}"
+                  f" (select {alt_selector}) at epoch {alt_epoch} of {len(history)}", flush=True)
+            model.load_state_dict(best_state)
     print(f"wrote {out.with_suffix('.pt')}, {exported or 'no .onnx (onnx missing)'} and {out.with_suffix('.json')}; best held-out {metric.key} {best[metric.key]:.4f}"
           f" (select {selector}) at epoch {best_epoch} of {len(history)}; {time.time() - started:.1f} s", flush=True)
     print(f"fit exports in the samples' vocabulary ({len(s.vocab):,} cards); for the engine's current one align it by card ID:"

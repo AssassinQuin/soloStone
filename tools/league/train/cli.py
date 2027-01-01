@@ -474,6 +474,7 @@ def fit_options(run, device):
                      help="weight for the waste manifest's flagged games (default 0.25); multiplies"
                           " --unimplemented-weight and --criticality-weight when they are on")
     run.add_argument("--epochs", type=int, default=40, help="epoch cap (default 40)")
+    run.add_argument("--also", default="", help="also write a second checkpoint set selected by another metric (suffix -<metric>); e.g. --also pooled keeps the value-calibrated pick next to the visits pick")
     run.add_argument("--batch", type=int, default=512)
     run.add_argument("--lr", type=float, default=3e-4)
     run.add_argument("--decay", type=float, default=0.01, help="AdamW weight decay; the two embedding tables always get 0")
