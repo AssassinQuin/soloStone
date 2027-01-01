@@ -9,7 +9,7 @@ using SabberStoneCore.Tasks.PlayerTasks;
 namespace LeagueSim;
 
 /// <summary>
-/// 实走（Runner.Play）与写记录（RecordedGame）共用的走局循环：守护条件（回合/动作/单回合/连发空转上限）、
+/// 实走（Runner.Play）与写记录（RecordedGame）共用的走局循环：守护条件（回合/动作/单回合/连发空转/观察层无进展上限）、
 /// 决定分发（合法清单 → 策略挑选 → 校验）、白板计数、不变量检查、停摆与崩溃的 GameResult 组装，只有这一份。
 /// 两方的差异全挂在钩子上：Execute 落一个决定（写记录方借它拦截换牌、不计步），Finish 在收局前落记录方的
 /// 终局痕迹，afterStep/traced 是实走方的逐步出口（采样、对局日志）。每局一个实例，跑一次 <see cref="Run"/>。
@@ -47,6 +47,18 @@ internal sealed class GameWalk
     internal static string RejectedAt(Game game, int step, string done) =>
         $"the engine rejected the chosen action at step {step}: {done}; waiting: {Runner.Waiting(game)}";
 
+    /// <summary>局面签名：双方看得见的观察层压成一个字符串——棋盘卡名多重集（每只带攻/血与嘲讽/冻结/疲劳旗）、
+    /// 手牌数、牌库数、英雄血、剩法力；不含实体号与槽位。</summary>
+    internal static string Signature(Game game)
+    {
+        string Board(Controller player) => string.Join(";", player.BoardZone
+            .Select(m => $"{m.Card.Id} {m.AttackDamage}/{m.Health}"
+                + (m.HasTaunt ? "t" : "") + (m.IsFrozen ? "f" : "") + (m.IsExhausted ? "z" : ""))
+            .OrderBy(entry => entry, StringComparer.Ordinal));
+        return $"P1 hp{game.Player1.Hero.Health} mana{game.Player1.RemainingMana} hand{game.Player1.HandZone.Count} deck{game.Player1.DeckZone.Count} [{Board(game.Player1)}]"
+            + $"|P2 hp{game.Player2.Hero.Health} mana{game.Player2.RemainingMana} hand{game.Player2.HandZone.Count} deck{game.Player2.DeckZone.Count} [{Board(game.Player2)}]";
+    }
+
     internal GameResult Run()
     {
         int step = 0, turnStart = 0, turn = _game.Turn;   // step 记每次被接受的执行（换牌也算，录制器另存 mulligan 不计进记录步）
@@ -54,6 +66,8 @@ internal sealed class GameWalk
         string stalled = null, lastAction = null, lastKey = null, doing = null;
         int attempted = 0;                                // 崩溃消息报的「第几个动作」：选动作前就记下，策略里崩了也不误报上一步
         int repeats = 0;
+        int noProgress = 0;                               // 观察层无进展的连续步数：和 repeats 一样，回合一换就清零
+        string lastSignature = null;
         var blanks = new SortedSet<string>(StringComparer.Ordinal);
         int blankPlays = 0;
         try
@@ -62,7 +76,7 @@ internal sealed class GameWalk
             {
                 if (_game.Turn > Runner.MaxTurns) { stalled = $"turn {_game.Turn} exceeds {Runner.MaxTurns} after {step} actions; the last one was {lastAction ?? "none"}"; break; }
                 if (step >= _maxActions) { stalled = $"game reached its action limit of {_maxActions}; the last one was {lastAction ?? "none"}"; break; }
-                if (_game.Turn != turn) { turn = _game.Turn; turnStart = step; }
+                if (_game.Turn != turn) { turn = _game.Turn; turnStart = step; noProgress = 0; lastSignature = null; }
                 if (step - turnStart >= Runner.MaxActionsPerTurn) { stalled = $"turn {turn} reached its action limit of {Runner.MaxActionsPerTurn}; the last one was {lastAction ?? "none"}"; break; }
 
                 attempted = step + 1;
@@ -91,6 +105,19 @@ internal sealed class GameWalk
                 lastKey = key;
                 lastAction = done;
                 if (_game.State != State.COMPLETE && repeats >= Runner.MaxRepeats) { stalled = $"turn {_game.Turn}: the same action {repeats} times in a row: {done}" + AttackState(_game, done); }
+                // 观察层无进展是连发守卫的另一只眼：连发认「同一个动作」，认不出在 12 个槽位对之间轮换的互死攻击——
+                // 假面狂欢者的亡语在死者原槽位换皮重召同名同身材的即攻复制，场面逐位回到原样，键却在轮换，谁也
+                // 到不了三十连发，只能烧满单回合上限。签名（<see cref="Signature"/>）对实体号与槽位不敏感，正好盖住
+                // 这个形状；正常攻击要改血量、上疲劳旗或收掉谁，签名跟着变，数不满三十，不误杀。计数从上一个动作
+                // 结算后起算，所以签名一变就归一重来。
+                if (stalled == null && _game.State != State.COMPLETE)
+                {
+                    string signature = Signature(_game);
+                    noProgress = signature == lastSignature ? noProgress + 1 : 1;
+                    lastSignature = signature;
+                    if (noProgress >= Runner.MaxRepeats)
+                        stalled = $"turn {_game.Turn}: no progress for {noProgress} actions in a row (the board signature never changed): {done}" + AttackState(_game, done);
+                }
                 if (_check)
                 {
                     var problems = Invariants.Check(_game);
