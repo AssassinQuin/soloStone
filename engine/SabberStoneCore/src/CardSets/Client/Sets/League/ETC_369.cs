@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static partial class ChillVibes
     {
-        [LeagueCard("ETC_369", 92325, Version = "fd312f9f11de")]
+        [LeagueCard("ETC_369", 92325, Version = "7ba4f3470729")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

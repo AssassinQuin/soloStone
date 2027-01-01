@@ -46,7 +46,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // ------------------------------------------------------------------ AV_113 塔维什
 
-        [LeagueCard("AV_113", DbfId, Version = "cc9c61934c6f")]
+        [LeagueCard("AV_113", DbfId, Version = "806877f56f21")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

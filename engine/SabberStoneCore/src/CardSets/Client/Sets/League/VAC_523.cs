@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const string CardId = "VAC_523", PotionId = "VAC_523t";
 
-        [LeagueCard("VAC_523", 106374, Version = "eff749b0b70c")]
+        [LeagueCard("VAC_523", 106374, Version = "0189836b5c28")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

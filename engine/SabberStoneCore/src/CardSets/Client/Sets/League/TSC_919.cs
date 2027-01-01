@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 72212;
         internal const string Token = "TSC_919t";
 
-        [LeagueCard("TSC_919", DbfId, Version = "95fd81ee72a7")]
+        [LeagueCard("TSC_919", DbfId, Version = "f82f8cd4c10a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

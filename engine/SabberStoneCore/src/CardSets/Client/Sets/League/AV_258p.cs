@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static partial class BrukanOfTheElements
     {
 
-        [LeagueCard("AV_258p", 67802, Version = "d3c3fc967ee6")]
+        [LeagueCard("AV_258p", 67802, Version = "8c6a3873a22c")]
         internal static void ConfigureMastery(Card card) => Placeholder(card);
     }
 }

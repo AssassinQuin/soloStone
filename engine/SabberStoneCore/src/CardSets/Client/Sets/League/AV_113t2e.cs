@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // AV_113t2e「冰冻」（dbf 67806）：「费用加（4）点。」
-        [LeagueCard("AV_113t2e", 67806, Version = "d3d57ebaa432")]
+        [LeagueCard("AV_113t2e", 67806, Version = "c9972e8d12b1")]
         internal static void ConfigureFreezingEnchant(Card card)
         {
             card.Implemented = true;

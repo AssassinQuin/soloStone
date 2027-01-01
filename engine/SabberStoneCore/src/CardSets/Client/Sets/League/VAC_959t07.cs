@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 伪劣守卫护符（VAC_959t07）：仅可对随从（目标资格收窄）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 549ba28d7057）。
-        [LeagueCard("VAC_959t07", 109038, Version = "549ba28d7057")]
+        [LeagueCard("VAC_959t07", 109038, Version = "c7a26e0e2ee6")]
         internal static void ConfigureDamagePhony(Card card)
         {
             ConfigureDamage(card);

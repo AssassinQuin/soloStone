@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // ------------------------------------------------------------------ AV_113p 召唤宠物
 
-        [LeagueCard("AV_113p", HeroPowerDbfId, Version = "6b6fc528cfce")]
+        [LeagueCard("AV_113p", HeroPowerDbfId, Version = "e1729cd717e6")]
         internal static void ConfigureSummonPet(Card card)
         {
             card.Implemented = true;

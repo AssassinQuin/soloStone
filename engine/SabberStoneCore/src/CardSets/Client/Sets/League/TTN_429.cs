@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 众神之父的威能（TTN_429e，+2/+2）注册在幕后写生人（TitanographerOsk）的文件里——用它的卡牌，不在这里再登记。
         internal const string Power = "TTN_429e";
 
-        [LeagueCard("TTN_429", 97103, Version = "13ea64b93c85")]
+        [LeagueCard("TTN_429", 97103, Version = "6432826316fa")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -50,7 +50,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const string StormcallerEnchantId = "SW_031t7e";
         internal const string LivingEarthId = "SW_031t8";
 
-        [LeagueCard("SW_031", DbfId, Version = "db6490523c36")]
+        [LeagueCard("SW_031", DbfId, Version = "bfd9e0010dd9")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

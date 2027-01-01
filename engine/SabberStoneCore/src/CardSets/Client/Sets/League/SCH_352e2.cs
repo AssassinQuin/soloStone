@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // SCH_352e2：法力值消耗为（1）点。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 eed5833e014f）。
-        [LeagueCard("SCH_352e2", 66896, Version = "eed5833e014f")]
+        [LeagueCard("SCH_352e2", 66896, Version = "ae0539955a21")]
         internal static void ConfigureCostBuff(Card card)
         {
             card.Implemented = true;

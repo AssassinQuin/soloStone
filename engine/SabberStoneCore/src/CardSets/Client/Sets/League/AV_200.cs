@@ -36,7 +36,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// ChangeEntity，换英雄牌进了搁置区标签也跟着走）。</summary>
         internal const GameTag HonorableKillBonus = (GameTag)32620;
 
-        [LeagueCard("AV_200", 66848, Version = "90ab4de2939c")]
+        [LeagueCard("AV_200", 66848, Version = "63a150b079c3")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -34,7 +34,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const string Pyroblast = "CS2_029";
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4fa9a298f9f4）。
-        [LeagueCard("DMF_004", 60445, Version = "4fa9a298f9f4")]
+        [LeagueCard("DMF_004", 60445, Version = "8a6c4a7152b0")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

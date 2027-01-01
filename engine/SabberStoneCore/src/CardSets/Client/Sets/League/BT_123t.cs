@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 卡加斯 Prime（BT_123t，dbf 56656）：8 费 10/10 传说。「Rush. Whenever this attacks and kills a minion, gain 10 Armor.」
         // 突袭在定义里；「攻击并杀死随从拿 10 护甲」走 AfterAttackRules（stack.Number1 是被打目标，
         // 事件本身只有攻击者）：攻击结算完之后它已经不在场上就是被打死了。
-        [LeagueCard("BT_123t", 56656, Version = "38d1b283f5d2")]
+        [LeagueCard("BT_123t", 56656, Version = "ecde4e921996")]
         internal static void ConfigureKargathPrime(Card card)
         {
             card.Implemented = true;

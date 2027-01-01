@@ -58,17 +58,16 @@ internal static class TOY_401tProof
         var game = MechanicProof.NewGame();
         var player = game.Player1;
         MechanicProof.SetHand(player, MechanicProof.Wisp, Id, MechanicProof.Raptor);
-        LeagueCardsProof.PutOnTop(player, "CS2_106", "CS2_121", "CS2_120");
+        LeagueCardsProof.PutOnTop(player, "EX1_536", "CS2_121", "CS2_120");
         MechanicProof.Mana(player, 10);
         MechanicProof.Play(player, MechanicProof.InHand(player, Id));
-        // CS2_106 炽炎战斧的现行表价是 3（2016 年从 2 削的）：引擎的 CS2_106 就是现行 3 费那张，
-        // 「保持原价」按各自的现行表价断言。
+        // 用三费武器与两费随从区分原价保留和统一设费。
         int[] printed = { 2, 2, 3 };
         for (int i = 0; i < 3; i++)
         {
-            var held = MechanicProof.InHand(player, new[] { "CS2_120", "CS2_121", "CS2_106" }[i]);
+            var held = MechanicProof.InHand(player, new[] { "CS2_120", "CS2_121", "EX1_536" }[i]);
             Check(held.Cost == printed[i],
-                $"{new[] { "CS2_120", "CS2_121", "CS2_106" }[i]} kept its table cost {printed[i]}: {held.Cost}");
+                $"{new[] { "CS2_120", "CS2_121", "EX1_536" }[i]} kept its table cost {printed[i]}: {held.Cost}");
         }
     }
 

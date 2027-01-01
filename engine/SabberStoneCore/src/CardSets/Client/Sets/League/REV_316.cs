@@ -42,7 +42,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const GameTag CarriedAtk = (GameTag)32329;
         private const GameTag CarriedHealth = (GameTag)32330;
 
-        [LeagueCard("REV_316", DbfId, Version = "71ecd79a96dd")]
+        [LeagueCard("REV_316", DbfId, Version = "b5de8a72a151")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

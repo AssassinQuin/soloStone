@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 粗暴好斗（VAC_938e）：+1/+1。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5d477089dbf7）。
-        [LeagueCard("VAC_938e", 107182, Version = "5d477089dbf7")]
+        [LeagueCard("VAC_938e", 107182, Version = "3b8cb32feadd")]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

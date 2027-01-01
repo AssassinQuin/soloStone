@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // VAC_409e：手牌里的战吼随从牌 -1 费；自己打出战吼随从后撤掉并把地标重新开启。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c8b8c465dfdf）。
-        [LeagueCard("VAC_409e", 114950, Version = "c8b8c465dfdf")]
+        [LeagueCard("VAC_409e", 114950, Version = "bfc2dc66dd95")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

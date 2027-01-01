@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 熔锻后的造物协议（TTN_430t）：发现的复制到手，再获取一张它的复制。
-        [LeagueCard("TTN_430t", 97264, Version = "1277ac46ba74")]
+        [LeagueCard("TTN_430t", 97264, Version = "59b51493a405")]
         internal static void ConfigureForged(Card card)
         {
             card.Implemented = true;

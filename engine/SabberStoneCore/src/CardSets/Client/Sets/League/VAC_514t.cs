@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // VAC_514t：1/1 复生的恐惧猎犬，白板。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 233d98fe7680）。
-        [LeagueCard("VAC_514t", 111484, Version = "233d98fe7680")]
+        [LeagueCard("VAC_514t", 111484, Version = "06f5ef9e5936")]
         internal static void ConfigureToken(Card card) => card.Implemented = true;
     }
 }

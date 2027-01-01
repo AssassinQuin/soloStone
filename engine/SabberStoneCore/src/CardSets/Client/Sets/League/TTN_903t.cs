@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 的回灌形态（翡翠 idols 族）——两个停止条件永远不成立，无界循环把一次模拟挂满一局（采样实证：CPU 满转、
         // 内存涨到 9.3GB）。有进展（手牌向满走、或牌库向空走）就照常继续，
         // 真实对局里带着合法回灌抽牌的走向不变（回放记录对账）。
-        [LeagueCard("TTN_903t", 96707, Version = "140a1927727c")]
+        [LeagueCard("TTN_903t", 96707, Version = "66673995aa56")]
         internal static void ConfigureGrowth(Card card)
         {
             card.Implemented = true;

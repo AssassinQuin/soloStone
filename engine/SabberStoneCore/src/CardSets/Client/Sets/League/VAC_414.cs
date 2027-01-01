@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class HotCoals
     {
-        [LeagueCard("VAC_414", 106640, Version = "58a7012954ea")]
+        [LeagueCard("VAC_414", 106640, Version = "4552bc03571d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

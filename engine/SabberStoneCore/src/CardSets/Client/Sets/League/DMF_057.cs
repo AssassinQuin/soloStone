@@ -26,7 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static partial class LunarEclipse
     {
-        [LeagueCard("DMF_057", 61449, Version = "99174b7814d4")]
+        [LeagueCard("DMF_057", 61449, Version = "00d442b5405a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

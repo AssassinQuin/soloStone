@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 行军令（AV_130e，dbf 70233）：「+2/+2。」数值附魔。
-        [LeagueCard("AV_130e", 70233, Version = "1be41a1d34a4")]
+        [LeagueCard("AV_130e", 70233, Version = "a5c1410b518b")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

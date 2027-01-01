@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 暗影枪弹（WW_0700p6，dbf 103479）：「造成$2点伤害。随机召唤一个法力值消耗为（3）的随从。每回合切换。」
         // 随机 3 费照引擎自己的随机随从任务加召唤（同阿曼苏尔的英雄视界 TTN_429t3；满场时 SummonTask 自己停）。
-        [LeagueCard("WW_0700p6", 103479, Version = "02581d60dcf3")]
+        [LeagueCard("WW_0700p6", 103479, Version = "d5bce8cccab4")]
         internal static void ConfigureShadowBullet(Card card) => Bullet(card, ComplexTask.Create(
             new DamageTask(2, EntityType.TARGET),
             new RandomMinionTask(GameTag.COST, 3),

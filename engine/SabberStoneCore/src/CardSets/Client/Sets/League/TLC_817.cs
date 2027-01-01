@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static partial class ReachEquilibrium
     {
-        [LeagueCard("TLC_817", 117544, StandardModule = true, Version = "bf400fd9ca35")]
+        [LeagueCard("TLC_817", 117544, StandardModule = true, Version = "71cd4b4cc598")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

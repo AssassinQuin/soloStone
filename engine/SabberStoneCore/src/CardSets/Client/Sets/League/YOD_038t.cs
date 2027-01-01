@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class Sharkbait
     {
-        [LeagueCard("YOD_038t", 56349, Version = "8f024b7f07ec")]
+        [LeagueCard("YOD_038t", 56349, Version = "3f1bd0367339")]
         internal static void Configure(Card card) => card.Implemented = true;
     }
 }

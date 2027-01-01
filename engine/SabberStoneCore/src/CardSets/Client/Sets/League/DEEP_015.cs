@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static partial class ProstheticHand
     {
-        [LeagueCard("DEEP_015", 104524, Version = "2b2da1e79d92")]
+        [LeagueCard("DEEP_015", 104524, Version = "f9a0f2d418f3")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

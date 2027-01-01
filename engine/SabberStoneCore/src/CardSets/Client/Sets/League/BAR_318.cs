@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>附魔的卡牌 ID：本树 facts 无任何可装载行（dbf 62896 只在零售源表），运行时构造+注册面登记。</summary>
         internal const string GrantId = "BAR_318e";
 
-        [LeagueCard("BAR_318", 62889, Version = "4e1228c37e66")]
+        [LeagueCard("BAR_318", 62889, Version = "924b595aff5b")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

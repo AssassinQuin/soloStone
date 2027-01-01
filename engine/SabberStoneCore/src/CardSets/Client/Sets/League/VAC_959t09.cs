@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 伪劣灵动护符（VAC_959t09）：抽三张之后随机弃掉手牌里的两张（抽来的三张里通常在其中）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 63ecbf81aef2）。
-        [LeagueCard("VAC_959t09", 109042, Version = "63ecbf81aef2")]
+        [LeagueCard("VAC_959t09", 109042, Version = "4e717067e421")]
         internal static void ConfigureDrawPhony(Card card)
         {
             card.Implemented = true;

@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // RLK_051e：生命值提高（+5）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 a45c852d9ee0）。
-        [LeagueCard("RLK_051e", 114580, Version = "a45c852d9ee0")]
+        [LeagueCard("RLK_051e", 114580, Version = "b3be5b3c35b5")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

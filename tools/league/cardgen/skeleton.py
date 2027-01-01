@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
-from league.card_index import registration_sites  # noqa: E402
+from league.card_index import behavior_pin, registration_sites  # noqa: E402
 from league.cardgen.generate import class_name, load_facts, render_numbers  # noqa: E402
 
 ENGINE_DIR = ROOT / "engine" / "SabberStoneCore" / "src" / "CardSets" / "Client" / "Sets" / "League"
@@ -69,7 +69,7 @@ def skeleton(card_id: str, fetch_wiki: bool = True, *, facts=None, sites=None) -
         print(f"{card_id}: 已有注册，跳过 {sites[card_id]}")
         return
     dbf = row["dbf"]
-    version = f', Version = "{row["fp"]}"' if row.get("fp") else ""
+    version = f', Version = "{behavior_pin(row)}"' if behavior_pin(row) else ""
     tags = dict(row.get("tags") or [])
     cost, atk, health = tags.get(48), tags.get(47), tags.get(45)
     name, text = zh.get("name", ""), _clean(zh.get("text", ""))

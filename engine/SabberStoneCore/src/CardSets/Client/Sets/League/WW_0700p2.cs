@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 冰霜枪弹（WW_0700p2，dbf 103474）：「造成$2点伤害。获得$d4点护甲值。每回合切换。」
-        [LeagueCard("WW_0700p2", 103474, Version = "815621941476")]
+        [LeagueCard("WW_0700p2", 103474, Version = "9ce41c5c4132")]
         internal static void ConfigureFrostBullet(Card card) => Bullet(card, ComplexTask.Create(
             new DamageTask(2, EntityType.TARGET), new ArmorTask(4)));
     }

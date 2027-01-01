@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const string Flourish = "TTN_903t3";
         internal const string Ancient = "TTN_903t4";
 
-        [LeagueCard("TTN_903", 96671, Version = "40ba03f8cb01")]
+        [LeagueCard("TTN_903", 96671, Version = "8031d7516f2e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

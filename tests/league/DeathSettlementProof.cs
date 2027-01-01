@@ -17,7 +17,7 @@ internal static class DeathSettlementProof
 {
     private const string Egg = "FP1_007";       // 蛛魔之卵（FP1_007，0/2，亡语：召唤一个 4/4 的蛛魔）
     private const string Nerubian = "FP1_007t"; // 蛛魔（FP1_007t，4/4）
-    private const string Belcher = "FP1_012";   // 淤泥喷射者（FP1_012，3/5 嘲讽，亡语：召唤一个 1/2 嘲讽的泥浆怪）
+    private const string Belcher = "FP1_012";   // 淤泥喷射者（FP1_012，嘲讽，亡语：召唤一个 1/2 嘲讽的泥浆怪）
     private const string Slime = "FP1_012t";    // 泥浆怪（FP1_012t，1/2 嘲讽）
     private const string Libram = "BT_025";     // 智慧圣契（BT_025，挂附魔 BT_025e：+1/+1 与亡语「加一张智慧圣契进手牌」）
 
@@ -45,7 +45,7 @@ internal static class DeathSettlementProof
         // 同一批死：两次伤害只结算一次（MechanicProof.Damage 每次都结算，分批了，所以这里直接打）。
         var wound = Entity.FromCard(player, Cards.FromId(MechanicProof.Wisp));
         egg.TakeDamage(wound, 2);
-        belcher.TakeDamage(wound, 5);
+        belcher.TakeDamage(wound, belcher.Health);
         game.DeathProcessingAndAuraUpdate();
 
         var board = player.BoardZone.Select(m => m.Card.Id).ToArray();
@@ -64,7 +64,7 @@ internal static class DeathSettlementProof
         var boar = LeagueCardsProof.Summon(player, MechanicProof.Boar);
         var wound = Entity.FromCard(player, Cards.FromId(MechanicProof.Wisp));
         egg.TakeDamage(wound, 2);
-        belcher.TakeDamage(wound, 5);
+        belcher.TakeDamage(wound, belcher.Health);
         game.DeathProcessingAndAuraUpdate();
 
         var board = player.BoardZone.Select(m => m.Card.Id).ToArray();
@@ -80,7 +80,7 @@ internal static class DeathSettlementProof
         var player = game.Player1;
         LeagueCardsProof.Summon(player, MechanicProof.Boar);
         var belcher = LeagueCardsProof.Summon(player, Belcher);
-        MechanicProof.Damage(game, belcher, 5);
+        MechanicProof.Damage(game, belcher, belcher.Health);
         var board = player.BoardZone.Select(m => m.Card.Id).ToArray();
         Check(board.SequenceEqual(new[] { MechanicProof.Boar, Slime }),
             "a lone death summons in its own slot: " + string.Join(", ", board));

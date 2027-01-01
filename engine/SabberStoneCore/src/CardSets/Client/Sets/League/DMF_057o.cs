@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 月蚀的附魔（DMF_057o，dbf 61457）：「The next spell you cast costs (2) less.」只作为月蚀的附魔出现。
-        [LeagueCard("DMF_057o", 61457, Version = "0e183867a34d")]
+        [LeagueCard("DMF_057o", 61457, Version = "5417652fad62")]
         internal static void ConfigureDiscount(Card card)
         {
             card.Implemented = true;

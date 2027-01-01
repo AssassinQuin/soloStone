@@ -6,7 +6,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class HollowHound
     {
-        [LeagueCard("JAM_004", 94735, Version = "64cf86dc4694")]
+        [LeagueCard("JAM_004", 94735, Version = "ca4f76801e3e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

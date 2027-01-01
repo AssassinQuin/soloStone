@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>反制随从（TSC_032t）和反制法术（TSC_032t2）：两张 0 费法术代币，只在这个选择里出现。</summary>
         internal const string MinionCounter = "TSC_032t", SpellCounter = "TSC_032t2";
 
-        [LeagueCard("TSC_032", 72007, Version = "b1b198f797bd")]
+        [LeagueCard("TSC_032", 72007, Version = "5be3fa6609e8")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

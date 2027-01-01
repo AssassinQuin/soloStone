@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 锻造后的鼓动火焰（TTN_753t，dbf 98566）：「Forged. Deal $5 damage to a minion, then deal
         // $5 damage split among all enemy minions.」目标同卡面，两段各自吃当时的法术伤害。
-        [LeagueCard("TTN_753t", ForgedDbfId, Version = "db4fde438e39")]
+        [LeagueCard("TTN_753t", ForgedDbfId, Version = "d3a015cd11d4")]
         internal static void ConfigureForged(Card card)
         {
             card.Implemented = true;

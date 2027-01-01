@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const string Id = "VAC_926t";
 
         /// <summary>登记由卡表提供身材、种族和冲锋的坠落的伊利达雷。</summary>
-        [LeagueCard("VAC_926t", 107830, Version = "27d8e299e3d4")]
+        [LeagueCard("VAC_926t", 107830, Version = "5012963f65d8")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

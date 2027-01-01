@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // REV_360t 狐狸灵种：休眠 1 回合，突袭（来自定义）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 55c231a78bf6）。
-        [LeagueCard("REV_360t", 78406, Version = "55c231a78bf6")]
+        [LeagueCard("REV_360t", 78406, Version = "0f22c81c8392")]
         internal static void ConfigureFox(Card card)
         {
             card.Implemented = true;

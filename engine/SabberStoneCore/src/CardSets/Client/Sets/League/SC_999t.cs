@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class Battlecruiser
     {
-        [LeagueCard("SC_999t", 114363, Version = "ffe6150a6764")]
+        [LeagueCard("SC_999t", 114363, Version = "06f84db600fb")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

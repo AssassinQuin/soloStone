@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const string Tracking = "GDB_846hp";
 
-        [LeagueCard("GDB_846", 111074, Version = "8a91fe1634c2")]
+        [LeagueCard("GDB_846", 111074, Version = "e8e15fa95f61")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

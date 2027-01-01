@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class Shadowbomber
     {
-        [LeagueCard("WON_062", 102596, Version = "44b19849364a")]
+        [LeagueCard("WON_062", 102596, Version = "551ddd47b531")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -32,7 +32,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 已选张数（私有标签，31010 段一族）。
         private const GameTag PicksMade = (GameTag)31014;
 
-        [LeagueCard("VAC_444", DbfId, Version = "c925c66f7a26")]
+        [LeagueCard("VAC_444", DbfId, Version = "17525a89de78")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

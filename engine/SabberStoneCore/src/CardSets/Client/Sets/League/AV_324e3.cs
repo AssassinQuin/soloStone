@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         /// <summary>其他随从的减生命附魔：固定减 1。</summary>
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 74160f1d869f）。
-        [LeagueCard("AV_324e3", 76057, Version = "74160f1d869f")]
+        [LeagueCard("AV_324e3", 76057, Version = "9d4b1c0bb946")]
         internal static void ConfigureInferior(Card card)
         {
             card.Implemented = true;

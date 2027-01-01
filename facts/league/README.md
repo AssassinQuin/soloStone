@@ -17,8 +17,10 @@ staging) ever sees it:
 | `source/cards.zh.json`, `source/cards.en.json` | the slimmed card tables both files were generated from (Chinese: values; English: names and text) | the Python tools only |
 
 Schema version 1, the row format of the shipped file's overlay rows, `meta` = `league-wild`. `overlay.sourceBuild`
-names the source and `overlay.exportSha256` is the SHA-256 of the Chinese table. Refreshed shipped-file rows carry an
-`fp` (the card-table version fingerprint), which `CardLoader.Build` records as `Card.FactsVersion`.
+names the source and `overlay.exportSha256` is the SHA-256 of the Chinese table. Generated and fully refreshed rows carry three digests.
+`fp` identifies the complete tracked source revision. `statsFp` tracks printed cost, attack, health and armor.
+`behaviorFp` covers the remaining tracked fields, including normalized bilingual text, spell damage and overload.
+`Card.FactsVersion` and the registration's `Version` use only `behaviorFp`.
 
 Status (2026-12-21): the engine loads the league file (`LeagueFacts`, called from `CardLoader.Load`), and the shipped
 file's refreshed rows come in with it. All opponent-pool cards have behaviour; league behaviours live in single-card
@@ -41,6 +43,22 @@ Refresh the tables first when HearthstoneJSON has a newer `latest` (needs the ne
     python tools/league/carddb.py update
 
 ## Review a card
+
+Start with `python -I -B tools/league/card_impact.py CS2_029 --check`. For a patch, replace the IDs with
+`--since <snapshot-id>` from `db/index.json`. JSON lines include reverse references, proof groups and development
+question IDs. The check sends audit findings to stderr. Static references miss dynamic calls and may include
+unrelated proofs from the same file. Use `--dump <implemented.tsv>` to attach runtime implementation status.
+A missing dump leaves that field unknown. Similar effects use trigger, operation, target, keywords and spell scaling.
+They provide examples for review. Question matches measure neither training exposure nor transfer.
+
+For new cards add `--spec-out private/audit/new.tsv` and, for a token or enchantment, `--aux ID=AUX_ID`.
+Review the TSV and run `python -I -B tools/league/cardgen/generate.py --spec private/audit/new.tsv --out-root .`.
+The generator validates the group before creating a separate card and proof file per ID. Unsupported effects stay
+manual. Run each new `card-<ID>` proof and verify pool membership.
+
+For an already reviewed base card use `python -I -B tools/gen_league_facts.py --refresh-stats ID ...`.
+The whole group is rejected for changed English effect text, stale behavior fingerprints or identity conflicts.
+Unversioned cards still require review of keywords and mechanics. Scoped snapshots stay private to their owners.
 
 Run `python -I -B tools/league/carddb.py audit AT_011 AT_063 GDB_331` to compare specific IDs.
 Omit IDs to scan all public definitions. Exit 1 indicates review candidates, including missing source records,
@@ -73,4 +91,7 @@ For a bulk migration, set `SOLOSTONE_DUMP_REGISTRATIONS` to an absolute path und
 `private/audit/` directory and run the `league-versions` proof in the resident. The TSV records ID, dbfId,
 registration phase, prior CardDef presence and definition fingerprint. Compare the before and after exports.
 Run `LegacyConvert /src --unify-registrations <tsv> --dry-run` against the same source revision before writing.
-`pool_audit.py` counts direct `cards.Add` literals, so its overlap figure excludes indirect aliases.
+The old set classes preserve dispatch order. Implementations live under `CardSets/Legacy/<ID>.cs` or alongside
+their dependent attribute under `CardSets/Client/Sets/League/<ID>.cs`. Use `SOLOSTONE_DUMP_CARDDEFS` to compare
+order, aliases, requirements, entourage and task types. Run `--split-attributes` before `--split-legacy`.
+The one-time `--split-pins` conversion refuses stale pins and requires the original full digest.

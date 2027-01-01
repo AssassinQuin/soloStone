@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// （事件源作为 target 进任务），随后的反制结算把它记为被反制——不生效、不退费——结算出口按标签把它送回施法者的
         /// 手牌（手牌满了进墓地）。如果对面还有更早挂上的反制，本奥秘按兵不动（读法见文件头），法术被更早的反制反制掉。
         /// </summary>
-        [LeagueCard("AV_113t9", 71468, Version = "5faa3b3ef3d1")]
+        [LeagueCard("AV_113t9", 71468, Version = "7e031a9a51db")]
         internal static void ConfigureImprovedIceTrap(Card card)
         {
             card.Implemented = true;

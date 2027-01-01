@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // （NUM_1、NUM_2，GetInstance 从 AddEnchantmentBlock 的两个数带入）；回合结束（双方都看，EitherTurn）在「这份
         // 攻击是这个回合给的」时扣回去并退场（写法同灰烬使者的 ManaBurn、奥丁的 TTN_811e）。回合结束触发发出时结束方
         // 还是 CurrentPlayer（Game.MainEnd 在 MainNext 换人之前），扣武器那一份再扣这份攻击，武器不写进基础值。
-        [LeagueCard("AV_204e", 66956, Version = "807f9a817179")]
+        [LeagueCard("AV_204e", 66956, Version = "299267cacdbe")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

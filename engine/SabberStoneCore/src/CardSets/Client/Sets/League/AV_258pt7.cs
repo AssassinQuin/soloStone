@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // AV_258p 是 wiki 标成 unused 的旧技能（「a temp Hero Power for visual representation only. It will be
         // immediately replaced once Bru'kan's Battlecry is resolved.」）：引擎从卡表标签装的是 AV_258pt7，这张进不了
         // 技能位；文本相同，兜底的触发相同。
-        [LeagueCard("AV_258pt7", 82021, Version = "d3c3fc967ee6")]
+        [LeagueCard("AV_258pt7", 82021, Version = "8c6a3873a22c")]
         internal static void ConfigureCommand(Card card) => Placeholder(card);
     }
 }

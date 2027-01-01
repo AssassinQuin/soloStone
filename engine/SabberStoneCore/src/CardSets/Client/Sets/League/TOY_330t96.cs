@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 病毒模块（TOY_330t96）：4 费 2/5。「无法被法术和英雄技能锁定，剧毒。」两个关键词都来自定义标签。
-        [LeagueCard("TOY_330t96", 104948, Version = "fc0bfba7cbaf")]
+        [LeagueCard("TOY_330t96", 104948, Version = "58ea7c541a77")]
         internal static void ConfigureVirus(Card card)
         {
             card.Implemented = true;

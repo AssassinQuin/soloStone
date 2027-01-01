@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const string Enchant = "GDB_726e";
 
-        [LeagueCard("GDB_726", 110573, Version = "309ae121d2f3")]
+        [LeagueCard("GDB_726", 110573, Version = "9a04704f52d6")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

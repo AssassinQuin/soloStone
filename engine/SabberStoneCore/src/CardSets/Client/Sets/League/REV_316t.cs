@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 活体利刃蕾茉妮雅（武器本体）（REV_316t，dbf 77705）：7 费武器 5/10。「在你的英雄攻击后，将这把剑移回战场。」
-        [LeagueCard("REV_316t", WeaponDbfId, Version = "2b2e1306e9a7")]
+        [LeagueCard("REV_316t", WeaponDbfId, Version = "0e085019e009")]
         internal static void ConfigureWeapon(Card card)
         {
             card.Implemented = true;

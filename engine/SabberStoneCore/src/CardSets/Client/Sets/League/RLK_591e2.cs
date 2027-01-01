@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 巫妖的死亡诅咒（RLK_591e2，dbf 86616）：「Your hero dies in @ turns.」挂在英雄身上的标记，没有数值。
-        [LeagueCard("RLK_591e2", 86616, Version = "13e2cd5e6c32")]
+        [LeagueCard("RLK_591e2", 86616, Version = "876c95985f17")]
         internal static void ConfigureCurse(Card card)
         {
             card.Implemented = true;

@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // REV_360t4 鹿点巨弓：4/2 武器，白板（数值来自定义）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 8e3e4990410e）。
-        [LeagueCard("REV_360t4", 78502, Version = "8e3e4990410e")]
+        [LeagueCard("REV_360t4", 78502, Version = "ac685e236e1e")]
         internal static void ConfigureWildbow(Card card) => card.Implemented = true;
     }
 }

@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static partial class SleetSkater
     {
-        [LeagueCard("TOY_375", 103348, Version = "80a0b5f6656a")]
+        [LeagueCard("TOY_375", 103348, Version = "d1cc9699850f")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

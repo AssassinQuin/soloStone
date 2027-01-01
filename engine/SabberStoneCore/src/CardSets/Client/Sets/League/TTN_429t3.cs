@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 随机 6 费照引擎自己的随机随从任务（RandomMinionTask(GameTag.COST, 6)：本局随机池，泰坦不进池，
         // 满场时 SummonTask 自己停——随机的那只就召不出来）；嘲讽和生命偷取写在召唤实体自己的标签上
         // （照 Griftah、Nebula 给随从写 TAUNT 的写法）。
-        [LeagueCard("TTN_429t3", 97107, Version = "1f2a4800e44f")]
+        [LeagueCard("TTN_429t3", 97107, Version = "0ccf0715a804")]
         internal static void ConfigureHeroes(Card card)
         {
             card.Implemented = true;

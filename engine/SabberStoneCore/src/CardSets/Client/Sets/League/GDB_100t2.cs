@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class ExilesHope
     {
-        [LeagueCard("GDB_100t2", 110094, Version = "c87a25339c27")]
+        [LeagueCard("GDB_100t2", 110094, Version = "3015a3f1d209")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

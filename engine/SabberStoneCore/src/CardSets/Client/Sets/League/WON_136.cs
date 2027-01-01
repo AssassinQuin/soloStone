@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 102681;
         internal const string Golem = "CFM_712_t01";
 
-        [LeagueCard("WON_136", DbfId, Version = "1dfbeb804573")]
+        [LeagueCard("WON_136", DbfId, Version = "3686ba72e4cc")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

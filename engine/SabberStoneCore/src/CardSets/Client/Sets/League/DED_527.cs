@@ -30,7 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 Generic.AddEnchantmentBlock(g, Cards.FromId(Enchant), self, self);
         });
 
-        [LeagueCard("DED_527", 64197, Version = "995150c58a7e")]
+        [LeagueCard("DED_527", 64197, Version = "5137eb6fe04b")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

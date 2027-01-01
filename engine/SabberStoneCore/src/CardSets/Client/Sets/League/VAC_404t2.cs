@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class NightshadeTeaLast
     {
-        [LeagueCard("VAC_404t2", 108857, Version = "74d1a116f340")]
+        [LeagueCard("VAC_404t2", 108857, Version = "5d1afa3881a0")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

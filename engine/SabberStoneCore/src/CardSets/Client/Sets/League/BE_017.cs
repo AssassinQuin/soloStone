@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static partial class NzothDreamsEnd
     {
-        [LeagueCard("BE_017",DbfId, StandardModule = true, Version = "3b097f7e2e9f")]
+        [LeagueCard("BE_017",DbfId, StandardModule = true, Version = "0dc80f65a995")]
         internal static void Configure(Card card) {
             _ = Abilities;
  card.Implemented = true; card.ConsumesHistory = true;

@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const GameTag SlumberDeaths = (GameTag)34830;
         internal const int SlumberDeathsNeeded = 5;
 
-        [LeagueCard("SW_323", 64970, Version = "d1257cfb9b1a")]
+        [LeagueCard("SW_323", 64970, Version = "12344a687101")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// 改为伤害你的对手。」战吼把枯萎化身（SW_091t5，改向附魔）挂到玩家身上，本局有效（塔姆辛退场也不撤）。
         /// </summary>
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5966ee993f7b）。
-        [LeagueCard("SW_091t4", 67547, Version = "5966ee993f7b")]
+        [LeagueCard("SW_091t4", 67547, Version = "6cf92155f3ca")]
         internal static void ConfigureTamsin(Card card)
         {
             card.Implemented = true;

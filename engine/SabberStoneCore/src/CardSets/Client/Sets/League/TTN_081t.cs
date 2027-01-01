@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // TTN_081t：4/1 费用 1 的冰虫，白板（数值来自定义）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 f084f9abf925）。
-        [LeagueCard("TTN_081t", 97097, Version = "f084f9abf925")]
+        [LeagueCard("TTN_081t", 97097, Version = "b15f8d5a259d")]
         internal static void ConfigureToken(Card card) => card.Implemented = true;
     }
 }

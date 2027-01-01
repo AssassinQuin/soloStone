@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static partial class EnhancedDreadlord
     {
-        [LeagueCard("BT_304", 56516, Version = "edd315a0353b")]
+        [LeagueCard("BT_304", 56516, Version = "8925dee99b90")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

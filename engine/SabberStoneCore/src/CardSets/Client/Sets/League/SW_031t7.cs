@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 风暴召唤者布鲁坎（SW_031t7，dbf 67752）：5 费 7/7。「战吼：在本局对战的剩余时间内，你的法术施放两次。」
-        [LeagueCard("SW_031t7", BrukanDbfId, Version = "ee4067ea4dbc")]
+        [LeagueCard("SW_031t7", BrukanDbfId, Version = "4ffedc8de2cd")]
         internal static void ConfigureBrukan(Card card)
         {
             card.Implemented = true;

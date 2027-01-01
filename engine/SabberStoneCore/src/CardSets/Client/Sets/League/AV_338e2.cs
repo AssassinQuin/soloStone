@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 士气高涨（AV_338e2，dbf 74888）：卡表文本「<b>吸血</b> this turn.」，卡表行带 TAG_ONE_TURN_EFFECT。
         // 坚守桥梁的「直到回合结束」的吸血，回合结束整个附魔被撤走，吸血随之消失。
-        [LeagueCard("AV_338e2", 74888, Version = "05cb1fdc3bf0")]
+        [LeagueCard("AV_338e2", 74888, Version = "a2812f6692ca")]
         internal static void ConfigureLifestealEnchant(Card card)
         {
             card.Implemented = true;

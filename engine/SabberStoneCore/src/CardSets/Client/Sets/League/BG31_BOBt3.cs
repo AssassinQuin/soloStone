@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 刷新酒馆（BG31_BOBt3）：发现一张 3 费随从（普通发现，进手牌），回复 3 个法力水晶（当场回，不等发现答完）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 0a5edaa2bf53）。
-        [LeagueCard("BG31_BOBt3", 117726, Version = "0a5edaa2bf53")]
+        [LeagueCard("BG31_BOBt3", 117726, Version = "1be92f7af9c3")]
         internal static void ConfigureRefresh(Card card)
         {
             Token(card);

@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 坑道虫的附魔（SC_015e，dbf 116952，卡表里叫 Nydus Network）：抽到的异虫牌费用减 1。
-        [LeagueCard("SC_015e", 116952, Version = "fa3d2106a561")]
+        [LeagueCard("SC_015e", 116952, Version = "9e03cc612f1f")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

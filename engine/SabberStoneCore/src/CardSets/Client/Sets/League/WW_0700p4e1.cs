@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 圣弹快乐（WW_0700p4e1，dbf 103481）：神圣枪弹的附魔，卡表文本「+2/+2。」
-        [LeagueCard("WW_0700p4e1", 103481, Version = "1be41a1d34a4")]
+        [LeagueCard("WW_0700p4e1", 103481, Version = "a5c1410b518b")]
         internal static void ConfigureHolyBuff(Card card)
         {
             card.Implemented = true;

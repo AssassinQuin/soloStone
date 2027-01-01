@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // TTN_078e：+1 攻击力。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 16ac3a763e7a）。
-        [LeagueCard("TTN_078e", 97048, Version = "16ac3a763e7a")]
+        [LeagueCard("TTN_078e", 97048, Version = "1706b7ea824e")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

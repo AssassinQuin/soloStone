@@ -156,7 +156,7 @@ class CardIndexTests(unittest.TestCase):
     def test_spell_extraction_rejects_partial_matches(self):
         extract = generate.extract_text_params
         self.assertEqual(extract("Deal $2 damage to a minion.", "spell-deal-damage"),
-                         {"damage": "2", "target": "minion"})
+                         {"damage": "2", "target": "minion", "spell_damage": "1"})
         self.assertEqual(extract("Deal $2 damage to a minion. Draw a card.", "spell-deal-damage"), {})
 
     def test_namespaced_registration_outside_league(self):

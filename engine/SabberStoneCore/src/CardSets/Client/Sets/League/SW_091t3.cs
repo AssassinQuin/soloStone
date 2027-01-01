@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 6a797abce514）。
-        [LeagueCard("SW_091t3", 65160, Version = "6a797abce514")]
+        [LeagueCard("SW_091t3", 65160, Version = "bb3842dff1b2")]
         internal static void ConfigureStepThree(Card card) =>
             QuestStep(card, TamsinDbfId, "SW_091t4", QuestRewardKind.CardToHand);
     }

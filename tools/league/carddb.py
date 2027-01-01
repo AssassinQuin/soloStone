@@ -33,7 +33,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from league.card_index import ATTRIBUTE_PREFIX, definitions, engine_numbers, registration_sites, source_numbers
+from league.card_index import ATTRIBUTE_PREFIX, behavior_pin, definitions, engine_numbers, registration_sites, source_numbers
 from league.cards import (DOWNLOAD_TIMEOUT, KEEP, RETRIES, URL, URL_EN, _atomic_write_bytes,  # noqa: E402
                           download_bytes, dump_cards, slim_cards)
 
@@ -74,9 +74,12 @@ def norm_text(s: str | None) -> str:
     return re.sub(r"\[x\]|@spelldmg|<[^>]+>|[&_]|\s+", "", s or "").lower()
 
 
-def card_version(zh: dict, en: dict | None = None) -> str:
+STATS_FIELDS = ("cost", "attack", "health", "armor")
+
+
+def card_version(zh: dict, en: dict | None = None, *, fields=VERSION_FIELDS) -> str:
     """一张卡在这一版卡表里的指纹(12 位十六进制)。zh 是中文表的记录, en 是英文表的记录。"""
-    values = {k: zh.get(k) for k in VERSION_FIELDS}
+    values = {k: zh.get(k) for k in fields}
     for k in SORTED_FIELDS:
         if isinstance(values[k], list):
             values[k] = sorted(values[k])
@@ -85,6 +88,14 @@ def card_version(zh: dict, en: dict | None = None) -> str:
                        "textEn": norm_text((en or {}).get("text"))},
                       sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:12]
+
+
+def fingerprints(zh: dict, en: dict | None = None) -> dict:
+    """保留旧总指纹用于追溯。效果文本内的数字、过载和法强仍需复核行为。"""
+    stats = json.dumps([zh.get(k) for k in STATS_FIELDS], separators=(",", ":"))
+    return {"fp": card_version(zh, en),
+            "behaviorFp": card_version(zh, en, fields=[k for k in VERSION_FIELDS if k not in STATS_FIELDS]),
+            "statsFp": hashlib.sha256(stats.encode()).hexdigest()[:12]}
 
 
 # ---------- 下载 ----------
@@ -241,7 +252,7 @@ def definition_index(p: dict) -> dict:
 
 def fact_versions(p: dict) -> dict:
     """只有已经钉住版本的行参与指纹比较。"""
-    return {cid: entry.row["fp"] for cid, entry in definition_index(p).items() if entry.row.get("fp")}
+    return {cid: behavior_pin(entry.row) for cid, entry in definition_index(p).items() if entry.row.get("fp")}
 
 
 def deck_ids(p: dict) -> set:
@@ -497,9 +508,11 @@ def audit(p: dict, ids: list[str]) -> int:
                 fields.append("dbf")
             if norm_text(row.get("text")) != norm_text(en[cid].get("text")):
                 fields.append("text")
-            if row.get("fp") and row["fp"] != card_version(zh[cid], en[cid]):
-                fields.append("source-fp")
-        if any(fp != row.get("fp", "") for _, fp in pins.get(cid, [])):
+            if row.get("fp"):
+                for field, digest in fingerprints(zh[cid], en[cid]).items():
+                    if row.get(field) != digest:
+                        fields.append({"fp": "source-fp", "statsFp": "stats-fp", "behaviorFp": "effect-fp"}[field])
+        if any(fp != behavior_pin(row) for _, fp in pins.get(cid, [])):
             fields.append("behavior-fp")
         locations = sites.get(cid, [])
         # 同一文件里明确声明的旧定义与后置配置按一个归属点检查。

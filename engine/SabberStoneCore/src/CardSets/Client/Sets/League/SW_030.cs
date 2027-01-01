@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class CargoGuard
     {
-        [LeagueCard("SW_030", 64278, Version = "8b8fa43b1180")]
+        [LeagueCard("SW_030", 64278, Version = "5e3edcec02c7")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

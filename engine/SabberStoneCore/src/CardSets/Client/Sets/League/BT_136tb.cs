@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 姆希冲锋（BT_136tb，dbf 57994）：「Summon a 9/9 Bruiser with Rush.」冲锋手本体是 BT_136tt2（9/9 冲锋在定义里）。
-        [LeagueCard("BT_136tb", 57784, Version = "87b1fca4e2ef")]
+        [LeagueCard("BT_136tb", 57784, Version = "4e435dc53e43")]
         internal static void ConfigureMsshiAttac(Card card)
         {
             card.Implemented = true;

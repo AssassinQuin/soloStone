@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 活体土石（SW_031t8，dbf 68136）：3 费 3/3 嘲讽元素，白板（嘲讽、种族、数值都在定义行里），只登记。
-        [LeagueCard("SW_031t8", LivingEarthDbfId, Version = "4ffae6da2170")]
+        [LeagueCard("SW_031t8", LivingEarthDbfId, Version = "a90ceaf6c688")]
         internal static void ConfigureLivingEarth(Card card)
         {
             card.Implemented = true;

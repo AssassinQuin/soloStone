@@ -30,7 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>发现选择的挂起配方键，模块名带版本（全局登记、一次一份）。</summary>
         private const string RecipeKey = "league/rev-313/v1";
 
-        [LeagueCard("REV_313", DbfId, Version = "82bd27743f66")]
+        [LeagueCard("REV_313", DbfId, Version = "b0ca656ec3af")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

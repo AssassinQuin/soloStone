@@ -489,8 +489,8 @@ internal static class LeaguePaladinProof
         var game = NewGame("AV_343");
         var player = game.Player1;
         SetHand(game, player, "AV_343");
-        // 牌库顶 → 底：小精灵、火球术（4）、神圣奉献（4）、神圣之光（2）、鱼人袭击者。
-        DeckOfOnly(player, "CS2_231", "CS2_029", "CS2_093", "CS2_089", "CS2_168");
+        // 牌库顶 → 底：小精灵、火球术（4）、变形术（4）、神圣之光（2）、鱼人袭击者。
+        DeckOfOnly(player, "CS2_231", "CS2_029", "CS2_022", "CS2_089", "CS2_168");
         Play(game, "AV_343");
         Check(player.BoardZone.Single().Card.Id == "AV_343" && Stats(player.BoardZone.Single()) == "3/1", "Stonehearth Vindicator is a 3/1");
         Check(HandIds(player).SequenceEqual(new[] { "CS2_089" }), $"the only spell that costs 3 or less is drawn from the deck: hand [{string.Join(',', HandIds(player))}]");
@@ -514,7 +514,7 @@ internal static class LeaguePaladinProof
         game = NewGame("AV_343");
         player = game.Player1;
         SetHand(game, player, "AV_343");
-        DeckOfOnly(player, "CS2_231", "CS2_029", "CS2_093");
+        DeckOfOnly(player, "CS2_231", "CS2_029", "CS2_022");
         Play(game, "AV_343");
         Check(player.HandZone.IsEmpty && player.DeckZone.Count == 3, "no spell that costs 3 or less: nothing is drawn");
     }
@@ -684,7 +684,7 @@ internal static class LeaguePaladinProof
         var tiny = new OfflinePoolManifest(OfflinePoolManifest.League, Array.Empty<OfflinePoolPolicy.Member>(), new[] {
             new OfflinePoolPolicy.Member(Cards.FromId("CS2_023"), "Past"),
             new OfflinePoolPolicy.Member(Cards.FromId("CS2_029"), "Past") });
-        foreach (var (original, replaced) in new[] { ("CS2_026", "CS2_023"), ("CS2_093", "CS2_029") })
+        foreach (var (original, replaced) in new[] { ("CS2_026", "CS2_023"), ("CS2_093", "CS2_023"), ("EX1_570", "CS2_029") })
         {
             foreach (bool withSecret in new[] { true, false })
             {
@@ -701,7 +701,7 @@ internal static class LeaguePaladinProof
                 Check(player.SecretZone.Count == (withSecret ? 1 : 0), "the Secret is in play only when it was played");
                 EndTurn(player);                                   // 奥秘只在对手的回合生效
                 int hand = opponent.HandZone.Count, deck = opponent.DeckZone.Count;
-                PlayAs(opponent, original);                        // 冰霜新星 3 费 / 神圣奉献 4 费
+                PlayAs(opponent, original);                        // 冰霜新星、奉献均三费，撕咬四费。
                 var casts = game.HistoryFacts.Query.Casts().Where(f => f.Outcome != HistoryCastOutcome.Started).ToArray();
                 var own = casts.Where(f => f.ControllerId == opponent.Id && f.Definition.ReadDefinition().Id == original).ToArray();
                 Check(own.Length == 1, $"{original} is cast once: {own.Length} records");
@@ -712,16 +712,17 @@ internal static class LeaguePaladinProof
                     Check(instead.Length == 1 && instead[0].Definition.ReadDefinition().Id == replaced && instead[0].Outcome == HistoryCastOutcome.Completed,
                         $"the opponent instead casts a random spell of the same Cost, here {replaced}: [{string.Join(", ", instead.Select(f => f.Definition.ReadDefinition().Id))}]");
                     Check(player.SecretZone.IsEmpty && player.GraveyardZone.Any(c => c.Card.Id == "DMF_236"), "the Secret is revealed and used up");
-                    if (original == "CS2_026")
-                        Check(!mine.IsFrozen && mine.Health == 5 && opponent.HandZone.Count == hand - 1 + 2 && opponent.DeckZone.Count == deck - 2,
-                            $"Frost Nova froze nothing and Arcane Intellect drew 2: hand {opponent.HandZone.Count}, deck {opponent.DeckZone.Count}");
+                    if (replaced == "CS2_023")
+                        Check(!mine.IsFrozen && mine.Health == 5 && player.Hero.Health == 30 && opponent.HandZone.Count == hand - 1 + 2 && opponent.DeckZone.Count == deck - 2,
+                            $"{original} did not resolve and Arcane Intellect drew 2: hand {opponent.HandZone.Count}, deck {opponent.DeckZone.Count}");
                     else
-                        Check(player.Hero.Health == 30 || player.Hero.Health == 24, $"Consecration dealt nothing; the Fireball may hit my hero for 6: {player.Hero.Health}");
+                        Check(opponent.Hero.Armor == 0 && (player.Hero.Health == 30 || player.Hero.Health == 24), $"Bite gave no Armor, Fireball may hit my hero for 6: {player.Hero.Health}");
                 }
                 else
                 {
                     Check(own[0].Outcome == HistoryCastOutcome.Completed && instead.Length == 0, "without the Secret the spell resolves normally");
                     if (original == "CS2_026") Check(mine.IsFrozen, "Frost Nova freezes my minion");
+                    else if (original == "EX1_570") Check(opponent.Hero.Armor == 4, "Bite grants four Armor");
                     else Check(mine.Health == 3 && player.Hero.Health == 28, $"Consecration deals 2 to my hero and minion: {Stats(mine)}, hero {player.Hero.Health}");
                 }
             }

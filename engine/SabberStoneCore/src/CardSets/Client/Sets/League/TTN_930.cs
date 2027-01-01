@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             new ArmorTask(armor).Process(g, c, s, null, k);
         });
 
-        [LeagueCard("TTN_930", 97627, Version = "1c133c19e8fe")]
+        [LeagueCard("TTN_930", 97627, Version = "0a4428d3eda1")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

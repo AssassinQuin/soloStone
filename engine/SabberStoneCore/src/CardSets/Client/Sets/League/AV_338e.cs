@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 士气高涨（AV_338e，dbf 74887）：卡表文本「+2/+1。」坚守桥梁的附魔，沉默可去。
-        [LeagueCard("AV_338e", 74887, Version = "894eda6d2ccf")]
+        [LeagueCard("AV_338e", 74887, Version = "ab76b66471a0")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

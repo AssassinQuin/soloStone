@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 追踪（GDB_846hp，dbf 114016）：「发现一张你牌库中的牌。」1 费英雄技能，只作为奈丽换上的技能出现。
-        [LeagueCard("GDB_846hp", 114016, Version = "c66d07dffa72")]
+        [LeagueCard("GDB_846hp", 114016, Version = "1cf6d206135c")]
         internal static void ConfigureTracking(Card card)
         {
             card.Implemented = true;

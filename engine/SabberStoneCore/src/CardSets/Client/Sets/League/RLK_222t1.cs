@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 护卫阿斯塔洛（RLK_222t1）：5 费 5/5。「战吼：将火焰使者阿斯塔洛置入你的手牌。法力渴求（8）：获得5点护甲值。」
-        [LeagueCard("RLK_222t1", 90947, Version = "1bde70dc05d6")]
+        [LeagueCard("RLK_222t1", 90947, Version = "709283b32ebd")]
         internal static void ConfigureProtector(Card card)
         {
             card.Implemented = true;

@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static partial class RitualOfSummoning
     {
-        [LeagueCard("BE_085", 129793, StandardModule = true, Version = "e17a5523b579")]
+        [LeagueCard("BE_085", 129793, StandardModule = true, Version = "499ab585c7c4")]
         internal static void Configure(Card card) => ObjectiveRules.Declare(card, 2,
             new CustomTask((g,c,s,t,stack) => {
                 for (int i=0;i<2;i++) new SummonTask("BE_085t").Process(g,c,s,t,stack);

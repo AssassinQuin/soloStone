@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 塑造星辰（TTN_429t，dbf 97105）：「选择一个非泰坦随从。召唤一个它的复制，并使其获得 +2/+2。」
         // 复制走引擎自己的 Generic.Copy（照幕后写生人的同款效果；泰坦不是合法目标：列技能的目标时就不列泰坦，
         // SourceTargetingPredicate 在 Controller.Options 里判，任务里再挡一道）；+2/+2 是上游的 TTN_429e 附魔。
-        [LeagueCard("TTN_429t", 97105, Version = "aaf652633a32")]
+        [LeagueCard("TTN_429t", 97105, Version = "d33ed0984960")]
         internal static void ConfigureStars(Card card)
         {
             card.Implemented = true;

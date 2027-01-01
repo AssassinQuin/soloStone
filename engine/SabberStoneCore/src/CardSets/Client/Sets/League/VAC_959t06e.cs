@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 伪造（VAC_959t06e）：无法攻击。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 107fc619db6c）。
-        [LeagueCard("VAC_959t06e", 115992, Version = "107fc619db6c")]
+        [LeagueCard("VAC_959t06e", 115992, Version = "2d583a92e405")]
         internal static void ConfigureForgery(Card card)
         {
             card.Implemented = true;

@@ -35,7 +35,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class RangariScout
     {
-        [LeagueCard("GDB_841", 110869, Version = "912e3a3829d3")]
+        [LeagueCard("GDB_841", 110869, Version = "69566851c80d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

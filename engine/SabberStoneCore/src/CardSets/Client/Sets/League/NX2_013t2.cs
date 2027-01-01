@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // NX2_013t2 强化版：同一段行为，蜂是 2/2 的 NX2_013t3。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 51a9363e330e）。
-        [LeagueCard("NX2_013t2", 87910, Version = "51a9363e330e")]
+        [LeagueCard("NX2_013t2", 87910, Version = "936fd3da787a")]
         internal static void ConfigureImproved(Card card) => ConfigureSecret(card, "NX2_013t3");
     }
 }

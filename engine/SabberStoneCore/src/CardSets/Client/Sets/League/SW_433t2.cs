@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static partial class SeekGuidance
     {
 
-        [LeagueCard("SW_433t2", StageThreeDbfId, Version = "77115daa176d")]
+        [LeagueCard("SW_433t2", StageThreeDbfId, Version = "86ba5f31caf1")]
         internal static void ConfigureStageThree(Card card) => QuestStep(card);
     }
 }

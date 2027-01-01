@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const string Servos = "SC_412e1";
         internal const string SmarterServos = "SC_412e2";
 
-        [LeagueCard("SC_412", 113855, Version = "3bfb643ffedf")]
+        [LeagueCard("SC_412", 113855, Version = "80899eaeb0ef")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

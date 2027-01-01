@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static partial class TigressPlushy
     {
-        [LeagueCard("TOY_811", 103633, Version = "35b388b4c150")]
+        [LeagueCard("TOY_811", 103633, Version = "6f32bb6315d2")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

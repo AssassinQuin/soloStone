@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>黄金麦克风（ETC_078t2）：1 费 1/2 武器，卡面无文本，无行为。</summary>
     internal static class GoldenMicrophone
     {
-        [LeagueCard("ETC_078t2", 96957, Version = "d65106c30543")]
+        [LeagueCard("ETC_078t2", 96957, Version = "e5ce41f52a5a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

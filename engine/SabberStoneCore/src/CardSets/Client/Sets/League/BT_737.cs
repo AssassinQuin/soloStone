@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class MaievShadowsong
     {
-        [LeagueCard("BT_737", 57197, Version = "daf27f5c0438")]
+        [LeagueCard("BT_737", 57197, Version = "2071c2598ad3")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

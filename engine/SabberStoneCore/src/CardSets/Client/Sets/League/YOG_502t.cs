@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 熔锻后的清理污染（YOG_502t）：先获得 3 点护甲值，再照护甲值伤害。
-        [LeagueCard("YOG_502t", 100876, Version = "eb4837c0d848")]
+        [LeagueCard("YOG_502t", 100876, Version = "14e1478ad97e")]
         internal static void ConfigureForged(Card card)
         {
             card.Implemented = true;

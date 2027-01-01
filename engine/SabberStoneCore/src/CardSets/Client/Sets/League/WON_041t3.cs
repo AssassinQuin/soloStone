@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class EscapeFromDurnholde
     {
-        [LeagueCard("WON_041t3", 103180, Version = "9ec6f1f8f4aa")]
+        [LeagueCard("WON_041t3", 103180, Version = "dcbad2241da8")]
         internal static void Configure(Card card)
         {
             var gain = ComplexTask.Create(

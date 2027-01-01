@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 腐化后的提克特斯（DMF_118t）：移除你对手牌库顶的五张牌。
-        [LeagueCard("DMF_118t", 62039, Version = "11aefbc2bfc4")]
+        [LeagueCard("DMF_118t", 62039, Version = "862d47efc98a")]
         internal static void ConfigureCorrupted(Card card)
         {
             card.Implemented = true;

@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static partial class EnvoyRustwix
     {
 
-        [LeagueCard("BT_136tt2", 57987, Version = "6ccfac6bf9cf")]
+        [LeagueCard("BT_136tt2", 57987, Version = "edeb8626cbf3")]
         internal static void ConfigureFungalBruiser(Card card)
         {
             card.Implemented = true;

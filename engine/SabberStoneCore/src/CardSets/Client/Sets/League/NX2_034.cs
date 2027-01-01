@@ -27,7 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 私有标签：本局死过的骑士，一个 bit 一位（瑞文戴尔 1、瘟疫 2、死亡 4、征讨 8）。记在玩家身上。
         internal const GameTag HorsemenDied = (GameTag)34815;
 
-        [LeagueCard("NX2_034", DbfId, Version = "1572f81129d2")]
+        [LeagueCard("NX2_034", DbfId, Version = "5eb3275a8c9a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

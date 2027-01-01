@@ -39,8 +39,8 @@ from hearthstone.enums import CardClass, CardSet, CardType, GameTag, Race, Rarit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from league.card_index import definitions
-from league.carddb import card_version, norm_text  # noqa: E402  每张卡的版本指纹; 校正时比文本也用它的 norm_text
+from league.card_index import definitions, engine_numbers, source_numbers
+from league.carddb import fingerprints, norm_text  # noqa: E402
 
 TAG = {"type": 202, "set": 183, "class": 199, "rarity": 203, "collectible": 321, "elite": 114, "cost": 48,
        "atk": 47, "health": 45, "race": 200, "spell_school": 1635, "armor": 292, "hero_power": 380,
@@ -122,7 +122,7 @@ def row(zh: dict, en: dict | None) -> dict:
     out = {"id": zh["id"], "dbf": zh["dbfId"],
            "name": (en or {}).get("name") or zh.get("name") or "", "text": text,
            "textHash": hashlib.sha256(text.encode("utf-8")).hexdigest()[:16],
-           "fp": card_version(zh, en),      # 版本指纹: 卡文件里 [LeagueCard(... Version = ...)] 记的就是它
+           **fingerprints(zh, en),
            "tags": [list(pair) for pair in sorted(to_tags(zh).items())]}
     refs = sorted({int(GameTag[name]) for name in zh.get("referencedTags") or []})
     if refs:
@@ -308,7 +308,8 @@ def refreshed_row(row: dict, cid: str, zh: dict, en: dict) -> dict | None:
     refs = [[tag, 1] for tag in sorted({int(GameTag[n]) for n in zh[cid].get("referencedTags") or []})]
     tags_changed = any(old.get(tag, 0) != value for tag, value in current.items() if tag != TAG["set"])
     text_changed = norm_text(row.get("text") or "") != norm_text(text)
-    if not (tags_changed or text_changed):
+    versions = fingerprints(zh[cid], en.get(cid))
+    if not (tags_changed or text_changed or (row.get("fp") and row["fp"] != versions["fp"])):
         return None
     out = {key: row[key] for key in row if key not in ("name", "text", "textHash", "tags", "refs", "fp")}
     if name:
@@ -316,13 +317,13 @@ def refreshed_row(row: dict, cid: str, zh: dict, en: dict) -> dict | None:
     if text:
         out["text"] = text
         out["textHash"] = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
-    out["fp"] = card_version(zh[cid], en.get(cid))
+    out.update(versions)
     out["tags"] = [list(pair) for pair in sorted(tags.items())]
     if refs:
         out["refs"] = refs
     # 键按行的常规次序排(先原有键、再新增键; 重建时丢掉的键——比如卡表不再带 refs——不回来), 与文件的机器行式一致。
     ordered = {}
-    for key in ("id", "dbf", "name", "text", "textHash", "fp", "tags", "refs",
+    for key in ("id", "dbf", "name", "text", "textHash", "fp", "behaviorFp", "statsFp", "tags", "refs",
                 "reqs", "entourage", "originalId", "originalDbf", "snapshot"):
         if key in out:
             ordered[key] = out[key]
@@ -332,6 +333,62 @@ def refreshed_row(row: dict, cid: str, zh: dict, en: dict) -> dict | None:
     return ordered
 
 
+def refresh_stats(path: Path, ids: set[str], zh: dict, en: dict) -> int:
+    """按已核对的 ID 仅更新面板。旧卡没有行为基线时不能补签当前文本。"""
+    index = definitions(base=path)
+    updates = {}
+    for cid in sorted(ids):
+        if cid not in index or cid not in zh or cid not in en:
+            raise ValueError(f"{cid}: missing public base row or source")
+        row = index[cid].row
+        source = zh[cid]
+        if any(table[cid]["dbfId"] != row["dbf"] for table in (zh, en)) or source_numbers(source) != source_numbers(en[cid]):
+            raise ValueError(f"{cid}: bilingual identity or stats mismatch")
+        if norm_text(row.get("text")) != norm_text(en[cid].get("text")):
+            raise ValueError(f"{cid}: effect text changed, review behavior first")
+        versions = fingerprints(source, en[cid])
+        if row.get("fp") and versions["behaviorFp"] != row.get("behaviorFp"):
+            raise ValueError(f"{cid}: effect fingerprint changed")
+        tags = dict(row["tags"])
+        for key, value in zip((48, 47, 45), source_numbers(source)):
+            ids_to_write = [key]
+            if key == 45 and source["type"] == "WEAPON" and 187 in tags:
+                ids_to_write = [187, 45] if 45 in tags else [187]
+            for tag in ids_to_write:
+                if tags.get(tag, 0) != value:
+                    tags[tag] = value
+        if "armor" in source:
+            tags[TAG["armor"]] = source["armor"]
+        updated = {**row, "tags": [list(pair) for pair in tags.items()]}
+        if row.get("fp"):
+            updated.update(versions)
+        if engine_numbers(updated) != source_numbers(source):
+            raise ValueError(f"{cid}: inconsistent health or durability")
+        if updated != row:
+            updates[cid] = updated
+    write_base_rows(path, updates)
+    return len(updates)
+
+
+def split_fingerprints(path: Path, zh: dict, en: dict) -> int:
+    """只升级可由本地双语源表复现的旧行，不借迁移确认任何新补丁。"""
+    updates = {}
+    for cid, entry in definitions(base=path).items():
+        row = entry.row
+        if not row.get("fp"):
+            continue
+        if cid not in zh or cid not in en or any(source[cid]["dbfId"] != row["dbf"] for source in (zh, en)):
+            raise ValueError(f"{cid}: source identity mismatch")
+        versions = fingerprints(zh[cid], en[cid])
+        if any(key in row and row[key] != value for key, value in versions.items()):
+            raise ValueError(f"{cid}: stale fingerprint, review before migration")
+        if versions.items() <= row.items():
+            continue
+        updates[cid] = {**row, **versions}
+    write_base_rows(path, updates)
+    return len(updates)
+
+
 def refresh_base(path: Path, wanted: set[str], zh: dict, en: dict) -> int:
     """基文件刷新: wanted 里与卡表不一致的行, 原位写成卡表值。只改写有差异的行, 其余行逐字节不动。
 
@@ -339,9 +396,6 @@ def refresh_base(path: Path, wanted: set[str], zh: dict, en: dict) -> int:
     league-versions / carddb stale / league-facts 的数据一致断言都认它。写完重读一遍, 再查一次
     差异, 必须为零才返回。
     """
-    text = path.read_text(encoding="utf-8")
-    if "\r" in text:
-        raise SystemExit(f"{path}: 含 CR 行尾, 基文件刷新要求 LF 行尾的文件")
     doc = load(path)
     updates: dict[str, dict] = {}
     for rows in (doc.get("cards") or [], (doc.get("overlay") or {}).get("cards") or []):
@@ -354,7 +408,22 @@ def refresh_base(path: Path, wanted: set[str], zh: dict, en: dict) -> int:
     if not updates:
         print(f"{path}: 基文件刷新 0 行(全部与卡表一致)")
         return 0
-    out_lines = []
+    write_base_rows(path, updates)
+    after = definitions(base=path)
+    again = [cid for cid in updates if refreshed_row(after[cid].row, cid, zh, en) is not None]
+    if again:
+        raise SystemExit(f"{path}: 刷新后仍有 {' '.join(again[:8])} 与卡表不一致")
+    print(f"{path}: 基文件刷新改写 {len(updates)} 行(扩展包 183、行为字段不动, 刷新过的行带 fp)")
+    return len(updates)
+
+
+def write_base_rows(path: Path, updates: dict) -> None:
+    if not updates:
+        return
+    text = path.read_bytes().decode("utf-8")
+    if "\r" in text:
+        raise SystemExit(f"{path}: 基文件刷新要求 LF 行尾")
+    out_lines, written = [], set()
     for line in text.split("\n"):
         row = None
         if line.startswith('{"id"'):
@@ -362,21 +431,18 @@ def refresh_base(path: Path, wanted: set[str], zh: dict, en: dict) -> int:
                 row = json.loads(line.rstrip(","))
             except ValueError:
                 row = None
-        if isinstance(row, dict) and row.get("id") in updates:
+        if isinstance(row, dict) and not row.get("snapshot") and row.get("id") in updates:
+            if row["id"] in written:
+                raise ValueError(f"duplicate public row: {row['id']}")
+            written.add(row["id"])
             out_lines.append(json.dumps(updates[row["id"]], ensure_ascii=False, separators=(",", ":"))
                              + ("," if line.endswith(",") else ""))
         else:
             out_lines.append(line)
-    path.write_text("\n".join(out_lines), encoding="utf-8", newline="\n")
-    # 自检: 重读一遍, 刚改写的行必须已与卡表一致; 其余行原样。
-    after = load(path)
-    again = [r["id"] for rows in (after.get("cards") or [], (after.get("overlay") or {}).get("cards") or [])
-             for r in rows if isinstance(r.get("id"), str) and r["id"] in wanted
-             and r["id"] in zh and not r.get("snapshot") and refreshed_row(r, r["id"], zh, en) is not None]
-    if again:
-        raise SystemExit(f"{path}: 刷新后仍有 {' '.join(again[:8])} 与卡表不一致")
-    print(f"{path}: 基文件刷新改写 {len(updates)} 行(扩展包 183、行为字段不动, 刷新过的行带 fp)")
-    return len(updates)
+    if written != updates.keys():
+        raise ValueError(f"missing public rows: {sorted(updates.keys() - written)}")
+    from league.cards import _atomic_write_bytes
+    _atomic_write_bytes(path, "\n".join(out_lines).encode("utf-8"))
 
 
 _IN_PLACE = object()            # --refresh-base 不带路径: 改写 --facts 本身
@@ -401,10 +467,17 @@ def main() -> int:
                     help="别名表(硬币印制版/皮肤英雄/皮肤技能 → 正主); 引擎 Loader/CardAliases.cs 读入")
     ap.add_argument("--meta", default="league-wild")
     ap.add_argument("--source", default="hearthstonejson/latest", help="写进 overlay.sourceBuild 的来源标记")
+    ap.add_argument("--split-fingerprints", action="store_true", help="校验并拆分基文件已有的总指纹")
+    ap.add_argument("--refresh-stats", nargs="+", metavar="ID", help="单独更新指定基础卡的面板，文本变化时拒绝整批")
     args = ap.parse_args()
 
     zh = {c["id"]: c for c in load(args.cards)}
     en = {c["id"]: c for c in load(args.en)}
+    if args.refresh_stats:
+        if args.split_fingerprints or args.refresh_base is not None:
+            ap.error("--refresh-stats must run separately")
+        print(f"基文件更新面板 {refresh_stats(args.facts, set(args.refresh_stats), zh, en)} 行")
+        return 0
     wanted = read_ids(args.ids)
     for p in args.pool:
         wanted += pool_ids(load(p))
@@ -444,6 +517,8 @@ def main() -> int:
                   f"{' 文本不同' if text_changed else ''}")
 
     sha = hashlib.sha256(args.cards.read_bytes()).hexdigest()
+    if args.split_fingerprints:
+        print(f"基文件拆分指纹 {split_fingerprints(args.facts, zh, en)} 行")
     write(args.out, args.meta, args.source, sha, new)
     print(f"{args.out}: 新增 {len(new)} 张")
     if drifted:

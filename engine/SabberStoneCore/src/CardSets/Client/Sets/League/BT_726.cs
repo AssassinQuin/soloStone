@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static partial class DragonmawSkyStalker
     {
-        [LeagueCard("BT_726", 57186, Version = "44bca594d39d")]
+        [LeagueCard("BT_726", 57186, Version = "2eafb283f3c5")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

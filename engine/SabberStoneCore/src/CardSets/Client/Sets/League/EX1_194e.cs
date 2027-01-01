@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 能量灌注（EX1_194e，dbf 61897）：卡表文本「+2/+6。」能量灌注的附魔，沉默可去。
-        [LeagueCard("EX1_194e", 61897, Version = "7f8fc0bcc613")]
+        [LeagueCard("EX1_194e", 61897, Version = "3b5b96b8ab26")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

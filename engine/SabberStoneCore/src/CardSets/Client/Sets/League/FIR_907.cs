@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static class Amirdrassil
     {
         internal static OfflinePoolFilter Pool() => OfflinePoolFilter.Random(CardType.MINION);
-        [LeagueCard("FIR_907", 115631, StandardModule = true, Version = "a5fa2012d85f")]
+        [LeagueCard("FIR_907", 115631, StandardModule = true, Version = "5244954533b4")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

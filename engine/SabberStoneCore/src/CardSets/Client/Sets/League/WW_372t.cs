@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 衍生法术 TNT炸药：抽到时施放。随机摧毁你的手牌，牌库和战场上的各一张牌（TNT炸药除外）。
-        [LeagueCard("WW_372t", 102028, Version = "08e95b578a49")]
+        [LeagueCard("WW_372t", 102028, Version = "850f575d5a5b")]
         internal static void ConfigureTnt(Card card)
         {
             card.Implemented = true;

@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // BT_724e：法术伤害 +1。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 a8ebceadb182）。
-        [LeagueCard("BT_724e", 59718, Version = "a8ebceadb182")]
+        [LeagueCard("BT_724e", 59718, Version = "4f0e470b37db")]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

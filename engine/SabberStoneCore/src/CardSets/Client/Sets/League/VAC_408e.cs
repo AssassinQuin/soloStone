@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // VAC_408e：+2/+1。
         // tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1854e9a53de5）。
-        [LeagueCard("VAC_408e", 114951, Version = "1854e9a53de5")]
+        [LeagueCard("VAC_408e", 114951, Version = "f7aff23701a5")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
       // NX2_013t3
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b078ba92c774）。
-        [LeagueCard("NX2_013", 86567, Version = "b078ba92c774")]
+        [LeagueCard("NX2_013", 86567, Version = "ffb3f954c7f2")]
         internal static void Configure(Card card) => ConfigureSecret(card, "NX2_013t");
     }
 }

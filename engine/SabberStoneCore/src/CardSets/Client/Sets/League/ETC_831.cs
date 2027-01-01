@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const string Muse = "ETC_831e";
 
-        [LeagueCard("ETC_831", 91494, Version = "02d766a08726")]
+        [LeagueCard("ETC_831", 91494, Version = "c875d6d36a57")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

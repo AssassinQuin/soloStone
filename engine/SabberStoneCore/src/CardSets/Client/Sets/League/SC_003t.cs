@@ -30,7 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// 变身不带身上已有的附魔（Hearthstone Wiki 的 Transform in hand 页：「Cards that transform in hand do not keep
         /// any enchantments when they transform.」），变身含法力值消耗。</para>
         /// </summary>
-        [LeagueCard("SC_003t", 113569, Version = "496286c07f25")]
+        [LeagueCard("SC_003t", 113569, Version = "8eead1813f71")]
         internal static void ConfigureLarva(Card card)
         {
             card.Implemented = true;

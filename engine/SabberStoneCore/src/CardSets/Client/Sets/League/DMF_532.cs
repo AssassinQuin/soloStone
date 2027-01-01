@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class CircusAmalgam
     {
-        [LeagueCard("DMF_532", 61428, Version = "9ac4cf6bf0ed")]
+        [LeagueCard("DMF_532", 61428, Version = "f7421ee923d5")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

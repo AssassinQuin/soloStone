@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 神性圣契（GDB_138e2，dbf 115363，回手的载体）：自己回合结束时手牌里加一张神性圣契，然后撤掉。
-        [LeagueCard("GDB_138e2", 115363, Version = "9f39903d99a8")]
+        [LeagueCard("GDB_138e2", 115363, Version = "0e81b636e5a8")]
         internal static void ConfigureReturn(Card card)
         {
             card.Implemented = true;

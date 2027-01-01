@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 生灵护符（VAC_959t06t，真品）：随机召唤一个 4 费随从并使其获得嘲讽。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e428a7132ae1）。
-        [LeagueCard("VAC_959t06t", 109037, Version = "e428a7132ae1")]
+        [LeagueCard("VAC_959t06t", 109037, Version = "56e40ea09a76")]
         internal static void ConfigureSummons(Card card)
         {
             card.Implemented = true;

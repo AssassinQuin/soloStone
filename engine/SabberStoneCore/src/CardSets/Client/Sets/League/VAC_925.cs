@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>构造代币的卡牌 ID（卡表无行；官方代币名无从核对，名字是构造占位）。</summary>
         internal const string TokenId = "VAC_925t";
 
-        [LeagueCard("VAC_925", 106582, Version = "72388fa50b91")]
+        [LeagueCard("VAC_925", 106582, Version = "b656433887f6")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

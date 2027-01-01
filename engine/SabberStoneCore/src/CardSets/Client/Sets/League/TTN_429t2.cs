@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 扫出历史。第一个目标随技能提交，剩余敌方随从逐个按实体列出，同名随从也可分别选择。
-        [LeagueCard("TTN_429t2", 97106, Version = "071ae283ddd9")]
+        [LeagueCard("TTN_429t2", 97106, Version = "c4977398b362")]
         internal static void ConfigureStrike(Card card)
         {
             card.Implemented = true;

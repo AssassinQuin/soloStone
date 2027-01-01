@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 引擎用标签 3429 认「光环法术」（Spell.IsAura），计时光环的登记也要求它（CrusaderAura 同一处）。
         private const GameTag AuraSpellTag = (GameTag)3429;
 
-        [LeagueCard("AV_661", 72549, Version = "f00a83030bb7")]
+        [LeagueCard("AV_661", 72549, Version = "663b49dad540")]
         internal static void Configure(Card card)
         {
             card.Tags[AuraSpellTag] = 1;

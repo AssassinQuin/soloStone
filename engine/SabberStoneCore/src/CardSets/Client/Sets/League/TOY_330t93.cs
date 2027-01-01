@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 失控模块（TOY_330t93）：2 费 4/4。「在你的回合结束时，对你的英雄造成 3 点伤害。」回合结束触发不带 EitherTurn，
         // 只在它主人的回合结束时点亮（同达克汗·德拉希尔）。
-        [LeagueCard("TOY_330t93", 104945, Version = "1664f1cc3f31")]
+        [LeagueCard("TOY_330t93", 104945, Version = "a390bba926b1")]
         internal static void ConfigureHaywire(Card card)
         {
             card.Implemented = true;

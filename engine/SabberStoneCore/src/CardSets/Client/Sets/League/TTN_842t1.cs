@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>私有标签：最近一次尤顿施放复制的回合号（联赛私有标签段）。</summary>
         private const GameTag LastCastTurn = (GameTag)32331;
 
-        [LeagueCard("TTN_842t1", 101096, Version = "02f75368891e")]
+        [LeagueCard("TTN_842t1", 101096, Version = "c91436670434")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

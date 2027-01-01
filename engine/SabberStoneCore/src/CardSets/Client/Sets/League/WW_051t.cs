@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class LeagueCard_WW_051t
     {
-        [LeagueCard("WW_051t", 101431, Version = "ada87994a430")]
+        [LeagueCard("WW_051t", 101431, Version = "d9e9aece4e78")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

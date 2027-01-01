@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class Rehydrate
     {
-        [LeagueCard("WW_823", 101054, Version = "999912999d44")]
+        [LeagueCard("WW_823", 101054, Version = "baef2b0db8bb")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

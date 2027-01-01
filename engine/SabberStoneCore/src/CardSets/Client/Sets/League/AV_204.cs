@@ -32,7 +32,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const string HeroId = "AV_204", FuryId = "AV_204p", PowerId = "AV_204e", FelbatId = "AV_204t2";
 
-        [LeagueCard("AV_204", 66951, Version = "ef2082665c29")]
+        [LeagueCard("AV_204", 66951, Version = "d539cec18797")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

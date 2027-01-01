@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 死亡骑士科尔萨斯（NX2_034t1，dbf 86728）：6 费 6/6，突袭在定义里；亡语见上。
-        [LeagueCard("NX2_034t1", 86728, Version = "09dacedc55d4")]
+        [LeagueCard("NX2_034t1", 86728, Version = "1761969bc057")]
         internal static void ConfigureKorthazz(Card card)
         {
             card.Implemented = true;

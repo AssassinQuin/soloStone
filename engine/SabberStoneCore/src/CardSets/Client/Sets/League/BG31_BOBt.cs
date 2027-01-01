@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 冻结商店（BG31_BOBt）：冻结所有敌方随从（SetGameTagTask 对 FROZEN 走冻结自己的事实和触发）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 6cd240b6aaf7）。
-        [LeagueCard("BG31_BOBt", 117724, Version = "6cd240b6aaf7")]
+        [LeagueCard("BG31_BOBt", 117724, Version = "7f2a2438d08d")]
         internal static void ConfigureFreeze(Card card)
         {
             Token(card);

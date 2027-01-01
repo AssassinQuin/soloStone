@@ -334,8 +334,8 @@ internal static class LeagueNeutral1Proof
         var player = game.Player1;
         var post = Summon(player, "BAR_074");
         Check((post[GameTag.CANT_ATTACK] != 0), "Far Watch Post cannot attack (definition tag)");
-        // 先放的在下、后放的在上：下一次抽牌抽到最后的 CS2_120，然后另一张 CS2_120，最后 CS1_113（10 费）。
-        LeagueCardsProof.PutOnTop(game.Player2, "CS1_113", "CS2_120", "CS2_120");
+        // 先放的在下、后放的在上：下一次抽牌抽到最后的 CS2_120，然后另一张 CS2_120，最后 EX1_279（10 费）。
+        LeagueCardsProof.PutOnTop(game.Player2, "EX1_279", "CS2_120", "CS2_120");
         Generic.Draw(game.Player2);
         var drawn = game.Player2.HandZone.Last();
         Check(drawn.Card.Id == "CS2_120" && drawn.Cost == 3, $"a drawn card costs (1) more: CS2_120 at {drawn.Cost}");
@@ -344,7 +344,7 @@ internal static class LeagueNeutral1Proof
         Check(drawn.Card.Id == "CS2_120" && drawn.Cost == 3, $"each drawn card is taxed once: the next CS2_120 at {drawn.Cost}");
         Generic.Draw(game.Player2);
         drawn = game.Player2.HandZone.Last();
-        Check(drawn.Card.Id == "CS1_113" && drawn.Cost == 10, $"a card at 10 cost stays at 10: {drawn.Card.Id} at {drawn.Cost}");
+        Check(drawn.Card.Id == "EX1_279" && drawn.Cost == 10, $"a card at 10 cost stays at 10: {drawn.Card.Id} at {drawn.Cost}");
         Check(drawn.AppliedEnchantments == null || drawn.AppliedEnchantments.Count == 0, "the capped draw gets no tax enchantment");
         Summon(player, "BAR_074");   // 第二张哨所：税叠加
         Generic.Draw(game.Player2);
@@ -358,8 +358,8 @@ internal static class LeagueNeutral1Proof
         var game = NewGame();
         var player = game.Player1;
         LeagueCardsProof.SetHand(game, player, "SCH_428");
-        // 费用：168=1、120=2、179=4、029=4、113=10（Add(entity, 0) 插到最底下，先给的在上面）。
-        DeckOfOnly(player, "CS1_113", "CS2_029", "CS2_179", "CS2_120", "CS2_168");
+        // 费用：168=1、120=2、179=4、029=4、279=10（Add(entity, 0) 插到最底下，先给的在上面）。
+        DeckOfOnly(player, "EX1_279", "CS2_029", "CS2_179", "CS2_120", "CS2_168");
         LeagueCardsProof.Play(game, "SCH_428");
         var costs = player.DeckZone.Select(p => p.Cost).ToArray();
         Check(costs.Length == 5, $"the deck keeps its five cards: {costs.Length}");

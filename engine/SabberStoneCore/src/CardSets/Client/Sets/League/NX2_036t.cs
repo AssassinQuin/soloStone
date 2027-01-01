@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // NX2_036t：突袭亡灵，白板（数值来自定义）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 8da7816e76a0）。
-        [LeagueCard("NX2_036t", 87327, Version = "8da7816e76a0")]
+        [LeagueCard("NX2_036t", 87327, Version = "80b98b1f35e3")]
         internal static void ConfigureToken(Card card) => card.Implemented = true;
     }
 }

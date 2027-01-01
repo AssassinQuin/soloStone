@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // TOY_353e：费用减少（1）点。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 d734bd3c52f2）。
-        [LeagueCard("TOY_353e", 103651, Version = "d734bd3c52f2")]
+        [LeagueCard("TOY_353e", 103651, Version = "bd68417d30cd")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

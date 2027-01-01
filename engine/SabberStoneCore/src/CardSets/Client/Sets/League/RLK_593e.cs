@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 精英战术（RLK_593e，dbf 86384）：「Doubled Attack and Health.」攻血翻倍的乘法数值附魔。
         // 卡表行和大地母亲的恩泽（DEEP_036e）完全同文，指纹相同（bc34f3fdff00）。
-        [LeagueCard("RLK_593e", EnchantDbfId, Version = "bc34f3fdff00")]
+        [LeagueCard("RLK_593e", EnchantDbfId, Version = "78f3fc7a60e4")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

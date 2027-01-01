@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static partial class Insight
     {
 
-        [LeagueCard("DMF_054t", 62151, Version = "805d79157b9f")]
+        [LeagueCard("DMF_054t", 62151, Version = "d239ccf691e9")]
         internal static void ConfigureCorrupted(Card card)
         {
             card.Implemented = true;

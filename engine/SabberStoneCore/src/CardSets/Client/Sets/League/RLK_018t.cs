@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // RLK_018t：2/2 突袭的僵尸，白板。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1503d54ff626）。
-        [LeagueCard("RLK_018t", 94902, Version = "1503d54ff626")]
+        [LeagueCard("RLK_018t", 94902, Version = "e09a72326984")]
         internal static void ConfigureToken(Card card) => card.Implemented = true;
     }
 }

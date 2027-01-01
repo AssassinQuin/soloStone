@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // Restless（GIL_203 责难同一条路）：战吼之后才进对手手牌的随从牌同样要吃税——
         // OP_HAND 光环不 Restless 就只在挂上那一刻扫一遍，后进手牌的牌不受影响（PITFALLS 的 GIL_203）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 23b2967719e8）。
-        [LeagueCard("REV_378e", 85056, Version = "23b2967719e8")]
+        [LeagueCard("REV_378e", 85056, Version = "69aeab757221")]
         internal static void ConfigureTax(Card card)
         {
             card.Implemented = true;

@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// 每个拥有者回合的开始再变（写法同 OG_123e）；打出时附魔随打出摘掉（RemoveWhenPlayed），变身的能力就没了
         /// （Shifter Zerus 页：「the transformation ability lost」）。
         /// </summary>
-        [LeagueCard("SC_003te", 113571, Version = "166155afcc14")]
+        [LeagueCard("SC_003te", 113571, Version = "840097272b0d")]
         internal static void ConfigureShifting(Card card)
         {
             card.Implemented = true;

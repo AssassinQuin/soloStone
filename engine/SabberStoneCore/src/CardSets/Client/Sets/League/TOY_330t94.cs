@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 能量模块（TOY_330t94）：2 费 1/3。「在你的回合开始时，使本随从的攻击力翻倍。」
-        [LeagueCard("TOY_330t94", 104946, Version = "1a3824fb4064")]
+        [LeagueCard("TOY_330t94", 104946, Version = "95dc98fc65f6")]
         internal static void ConfigurePower(Card card)
         {
             card.Implemented = true;

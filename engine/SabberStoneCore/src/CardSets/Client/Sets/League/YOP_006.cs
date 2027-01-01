@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const int WaveLimit = 30;
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 8ae55cac0c1f）。
-        [LeagueCard("YOP_006", 61944, Version = "8ae55cac0c1f")]
+        [LeagueCard("YOP_006", 61944, Version = "425620590d6f")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

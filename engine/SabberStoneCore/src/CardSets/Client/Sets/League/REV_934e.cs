@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 嗜血渴望（REV_934e，dbf 87082）：「Increased stats.」每个受伤随从挂一次的 +1/+1 数值附魔。
-        [LeagueCard("REV_934e", EnchantDbfId, Version = "1eaafb339042")]
+        [LeagueCard("REV_934e", EnchantDbfId, Version = "527311761ac6")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

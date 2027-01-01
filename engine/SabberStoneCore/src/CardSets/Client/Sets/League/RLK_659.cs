@@ -33,7 +33,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const string ChargeEnchant = "RLK_659e";
 
-        [LeagueCard("RLK_659", 85054, Version = "a3e883952342")]
+        [LeagueCard("RLK_659", 85054, Version = "eb1327dc3f98")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -37,7 +37,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             new PoolRequirement("secret", SecretPool, new[] { "HUNTER" }, destination: PoolDestination.Other)
         };
 
-        [LeagueCard("TTN_302", 95967, Version = "22f8bc6574c6")]
+        [LeagueCard("TTN_302", 95967, Version = "7fc65a1a976e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

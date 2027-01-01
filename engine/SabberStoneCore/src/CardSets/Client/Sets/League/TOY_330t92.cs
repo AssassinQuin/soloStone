@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 递归模块（TOY_330t92）：1 费 1/1。「亡语：将本牌洗入你的牌库。」洗进去的是本随从现在这张牌：亡语由合成后的
         // 随从执行，来源是它，所以带模块的版本回到牌库；洗的是新的一张（卡面的数值，不带身上的附魔和伤）。
-        [LeagueCard("TOY_330t92", 104944, Version = "cfbb4445e23a")]
+        [LeagueCard("TOY_330t92", 104944, Version = "143130338074")]
         internal static void ConfigureRecursive(Card card)
         {
             card.Implemented = true;

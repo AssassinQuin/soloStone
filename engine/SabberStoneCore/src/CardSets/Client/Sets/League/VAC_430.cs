@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class BloodsailRecruiter
     {
-        [LeagueCard("VAC_430", 107799, Version = "e0087731fa82")]
+        [LeagueCard("VAC_430", 107799, Version = "b97b8c459c15")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

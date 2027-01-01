@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // AV_113t9e「强能冰霜」（dbf 71469）：「费用加（2）点。」
-        [LeagueCard("AV_113t9e", 71469, Version = "cc9ada8b2888")]
+        [LeagueCard("AV_113t9e", 71469, Version = "fe9ff0fe701b")]
         internal static void ConfigureMegaFrostyEnchant(Card card)
         {
             card.Implemented = true;

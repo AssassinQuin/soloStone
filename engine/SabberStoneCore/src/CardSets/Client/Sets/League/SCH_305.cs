@@ -27,7 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const int StoredKey = 58795;      // 收起的原手牌记在另一个载荷键下，和临时牌分开
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5bceb3f2e49a）。
-        [LeagueCard("SCH_305", 58794, Version = "5bceb3f2e49a")]
+        [LeagueCard("SCH_305", 58794, Version = "344b94ddd6af")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

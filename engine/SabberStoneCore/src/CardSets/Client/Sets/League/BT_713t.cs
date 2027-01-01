@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 阿卡玛 Prime（BT_713t，dbf 57156）：6 费 6/5 传说。「Permanently Stealthed.」潜行在定义标签里；
         // 「永久」：攻击不摘——AFTER_ATTACK（TriggerSource.SELF）把潜行点回去。
-        [LeagueCard("BT_713t", 57156, Version = "bf2cf3f98b24")]
+        [LeagueCard("BT_713t", 57156, Version = "7c2ddfbd9308")]
         internal static void ConfigureAkamaPrime(Card card)
         {
             card.Implemented = true;

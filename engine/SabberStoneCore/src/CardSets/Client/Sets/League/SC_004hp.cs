@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// 时翻倍，同 Actions/Generic 的 DamageCharFunc 里英雄技能那一支；不吃法术伤害。先算总量，再拆成一点的随机命中
         /// （同奥术导弹 EX1_277 的做法；死亡结算留在技能序列之外）。</para>
         /// </summary>
-        [LeagueCard("SC_004hp", 112847, Version = "11391c0275e4")]
+        [LeagueCard("SC_004hp", 112847, Version = "1afb3dc8f128")]
         internal static void ConfigureRavage(Card card)
         {
             card.Implemented = true;

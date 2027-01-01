@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
    // SCH_352e2：费用 1
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 caea07762b00）。
-        [LeagueCard("SCH_352", 59621, Version = "caea07762b00")]
+        [LeagueCard("SCH_352", 59621, Version = "17e987253cda")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

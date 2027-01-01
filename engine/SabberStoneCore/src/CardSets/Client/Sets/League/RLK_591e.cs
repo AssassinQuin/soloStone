@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 巫妖死亡计数（RLK_591e，dbf 86615）：「Your hero dies in @ turns.」四条触发都在它身上（见上）。
-        [LeagueCard("RLK_591e", 86615, Version = "9d056b6f3e60")]
+        [LeagueCard("RLK_591e", 86615, Version = "ded647afe2f1")]
         internal static void ConfigureCounter(Card card)
         {
             card.Implemented = true;

@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static partial class BurningBladeAcolyte
     {
-        [LeagueCard("BAR_072", 62581, Version = "992352c62f09")]
+        [LeagueCard("BAR_072", 62581, Version = "f4f7c0e38a72")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

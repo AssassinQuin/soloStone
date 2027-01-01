@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const string HiveQueen = "SC_003", Larva = "SC_003t", Shifting = "SC_003te", Ravage = "SC_004hp";
 
-        [LeagueCard("SC_004", 112846, Version = "41a260d1a9ed")]
+        [LeagueCard("SC_004", 112846, Version = "740256872747")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

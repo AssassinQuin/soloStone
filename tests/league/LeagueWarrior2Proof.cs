@@ -118,33 +118,33 @@ internal static class LeagueWarrior2Proof
     // 血帆桨手（CS3_008）：战吼让下一张武器牌费用减 1，打出武器后不再减。
     private static void BloodsailDeckhand()
     {
-        var game = NewGame(hand1: new[] { "CS3_008", "CS2_106", "CS2_120" });
+        var game = NewGame(hand1: new[] { "CS3_008", "EX1_536", "CS2_120" });
         var player = game.Player1;
-        // 引擎里的炽炎战斧（CS2_106，削弱前的奥金斧）按削弱后的 3 费 3/2 记；牌库再放一把，用来验证便宜只给一张。
-        DeckOfOnlyBottomUp(player, "CS2_106");
-        Check(InHand(player, "CS2_106").Cost == 3, "Fiery War Axe costs 3 before the Battlecry");
+        // 用两把三费鹰角弓验证减费只消耗一次。
+        DeckOfOnlyBottomUp(player, "EX1_536");
+        Check(InHand(player, "EX1_536").Cost == 3, "Eaglehorn Bow costs 3 before the Battlecry");
         Play(game, player, "CS3_008");
-        Check(InHand(player, "CS2_106").Cost == 2, $"the weapon costs 2 now: {InHand(player, "CS2_106").Cost}");
+        Check(InHand(player, "EX1_536").Cost == 2, $"the weapon costs 2 now: {InHand(player, "EX1_536").Cost}");
         Check(InHand(player, "CS2_120").Cost == 2, "the minion in hand keeps its Cost");
         int mana = player.RemainingMana;
-        Play(game, player, "CS2_106");
+        Play(game, player, "EX1_536");
         Check(player.UsedMana == 2, $"the discounted weapon was played for 2: {player.UsedMana} used");
         Check(player.Hero.Weapon != null && player.Hero.Weapon.AttackDamage == 3 && player.Hero.Weapon.Durability == 2,
             "the weapon itself is a normal 3/2");
         // 便宜只给一张武器：打出之后，再抽上来的武器照常是全价。
         var drawn = Generic.Draw(player);
         game.DeathProcessingAndAuraUpdate();
-        Check(drawn != null && drawn.Card.Id == "CS2_106" && drawn.Cost == 3,
+        Check(drawn != null && drawn.Card.Id == "EX1_536" && drawn.Cost == 3,
             $"a weapon drawn afterwards costs full price: {drawn?.Card.Id} {drawn?.Cost}");
 
         // 手里没有武器时战吼也没事：之后抽上来的武器是减过的。
         game = NewGame(hand1: new[] { "CS3_008" });
         player = game.Player1;
-        DeckOfOnlyBottomUp(player, "CS2_106");
+        DeckOfOnlyBottomUp(player, "EX1_536");
         Play(game, player, "CS3_008");
         drawn = Generic.Draw(player);
         game.DeathProcessingAndAuraUpdate();
-        Check(drawn.Card.Id == "CS2_106" && drawn.Cost == 2,
+        Check(drawn.Card.Id == "EX1_536" && drawn.Cost == 2,
             $"a weapon drawn after the Battlecry keeps the discount: {drawn.Cost}");
     }
 

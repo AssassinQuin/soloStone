@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class OpeningTheDarkPortal
     {
-        [LeagueCard("WON_041t", 103177, Version = "6efee218acd2")]
+        [LeagueCard("WON_041t", 103177, Version = "b302ff2c4e82")]
         internal static void Configure(Card card)
         {
             var gain = ComplexTask.Create(

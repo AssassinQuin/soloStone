@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 火焰小鬼（DMF_533t）：2 费 3/2 的恶魔，白板，没有行为。
-        [LeagueCard("DMF_533t", 63273, Version = "dd16836e3850")]
+        [LeagueCard("DMF_533t", 63273, Version = "82db325d5603")]
         internal static void ConfigureFieryImp(Card card)
         {
             card.Implemented = true;

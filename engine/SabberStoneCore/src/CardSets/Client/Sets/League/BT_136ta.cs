@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 姆希守卫（BT_136ta，dbf 57995）：「Summon a 9/9 Guardian with Taunt.」守卫本体是 BT_136tt（9/9 嘲讽在定义里）。
-        [LeagueCard("BT_136ta", 57783, Version = "d3c012c522c7")]
+        [LeagueCard("BT_136ta", 57783, Version = "dffaacb81477")]
         internal static void ConfigureMsshiProtec(Card card)
         {
             card.Implemented = true;

@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 丰饶收获（TTN_903t2，dbf 96708）：「将你的英雄的生命值恢复至满值。」
-        [LeagueCard("TTN_903t2", 96708, Version = "9841ba110c42")]
+        [LeagueCard("TTN_903t2", 96708, Version = "3f1ab92b08ae")]
         internal static void ConfigureHarvest(Card card)
         {
             card.Implemented = true;

@@ -9,7 +9,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class FlameBehemoth
     {
-        [LeagueCard("TTN_716", 97593, Version = "24c94515143e")]
+        [LeagueCard("TTN_716", 97593, Version = "f3731ff55b71")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

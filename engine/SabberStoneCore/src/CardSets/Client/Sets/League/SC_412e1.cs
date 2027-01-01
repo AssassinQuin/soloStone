@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 智能伺服器（SC_412e1，dbf 113856）：「+1攻击力。」恶火光环挂的附魔。
-        [LeagueCard("SC_412e1", 113856, Version = "f2143b9330aa")]
+        [LeagueCard("SC_412e1", 113856, Version = "7c85d80090f6")]
         internal static void ConfigureServos(Card card)
         {
             card.Implemented = true;

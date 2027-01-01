@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static partial class Metamorphosis
     {
 
-        [LeagueCard("TOY_400t6p2", BlastLastDbfId, Version = "6586d2f96113")]
+        [LeagueCard("TOY_400t6p2", BlastLastDbfId, Version = "ca455def82f5")]
         internal static void ConfigureBlastLast(Card card)
         {
             card.Implemented = true;

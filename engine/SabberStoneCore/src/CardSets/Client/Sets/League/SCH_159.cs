@@ -29,7 +29,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const int BorrowedKey = 59643;    // 借来的复本记在自己身上（key 用自己的 dbfId）
         private const int StashedKey = 59644;     // 收起的原手牌记在另一个载荷键下
 
-        [LeagueCard("SCH_159", 59643, Version = "2a6c2d1435ef")]
+        [LeagueCard("SCH_159", 59643, Version = "792df5c67083")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 明澈圣契的附魔（GDB_137e1，dbf 111887）：卡表文本「+2/+1.」
-        [LeagueCard("GDB_137e1", 111887, Version = "894eda6d2ccf")]
+        [LeagueCard("GDB_137e1", 111887, Version = "ab76b66471a0")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

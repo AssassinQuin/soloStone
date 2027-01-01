@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         /// <summary>登记焦油飞溅的目标要求与结算顺序。</summary>
-        [LeagueCard("TTN_726", 97736, Version = "396dc474b299")]
+        [LeagueCard("TTN_726", 97736, Version = "430a65e51231")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

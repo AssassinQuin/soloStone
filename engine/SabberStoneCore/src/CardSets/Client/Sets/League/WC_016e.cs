@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // WC_016e：盯梢。本家打出一张牌之后查一次（不管对不对都撤掉自己）；回合结束还没等到也撤掉。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 9c5f9c7df4dc）。
-        [LeagueCard("WC_016e", 63698, Version = "9c5f9c7df4dc")]
+        [LeagueCard("WC_016e", 63698, Version = "21f2593c1d29")]
         internal static void ConfigureWatch(Card card)
         {
             card.Implemented = true;

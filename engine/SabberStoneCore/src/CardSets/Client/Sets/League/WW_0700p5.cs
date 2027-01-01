@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 自然枪弹（WW_0700p5，dbf 103478）：「造成$2点伤害。发现一张法术牌。每回合切换。」
-        [LeagueCard("WW_0700p5", 103478, Version = "ce9c46c68297")]
+        [LeagueCard("WW_0700p5", 103478, Version = "80f28cfaf0e5")]
         internal static void ConfigureNatureBullet(Card card) => Bullet(card, ComplexTask.Create(
             new DamageTask(2, EntityType.TARGET), new DiscoverTask(DiscoverType.SPELL)));
     }

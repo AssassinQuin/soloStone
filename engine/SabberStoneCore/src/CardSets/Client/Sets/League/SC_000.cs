@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const string Rush = "SC_000te";
 
-        [LeagueCard("SC_000", 112799, Version = "3737ad88146b")]
+        [LeagueCard("SC_000", 112799, Version = "74cf4aae00a9")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

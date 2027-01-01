@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static partial class MagtheridonUnreleased
     {
-        [LeagueCard("TOY_647", 104521, Version = "6b97f24b7cb7")]
+        [LeagueCard("TOY_647", 104521, Version = "169c3fed1b74")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

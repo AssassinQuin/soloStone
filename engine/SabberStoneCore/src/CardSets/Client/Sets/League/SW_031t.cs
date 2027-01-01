@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 搬移磐石（SW_031t，dbf 64323）：第二段，三张过载牌，奖励召唤活体土石并装下一段。
-        [LeagueCard("SW_031t", StageTwoDbfId, Version = "569bc27e9aaf")]
+        [LeagueCard("SW_031t", StageTwoDbfId, Version = "1208eccd9606")]
         internal static void ConfigureStageTwo(Card card)
         {
             card.Implemented = true;

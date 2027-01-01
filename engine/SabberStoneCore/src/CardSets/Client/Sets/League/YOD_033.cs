@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const GameTag NextEnemyTurn = (GameTag)32610;
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4bce98bf0c1d）。
-        [LeagueCard("YOD_033", 56131, Version = "4bce98bf0c1d")]
+        [LeagueCard("YOD_033", 56131, Version = "2831fb3f7760")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

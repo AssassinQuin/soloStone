@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // TTN_450e：「你的下一张牌法力值消耗增加（1）点。」本家打出下一张牌时撤掉（同 REV_939e）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 42340a88e77a）。
-        [LeagueCard("TTN_450e", 97359, Version = "42340a88e77a")]
+        [LeagueCard("TTN_450e", 97359, Version = "7459e9353482")]
         internal static void ConfigureFrostEnchant(Card card)
         {
             card.Implemented = true;

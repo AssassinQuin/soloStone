@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 黄金狗头人（VAC_702t4）：3/6 嘲讽随从，战吼把手牌全部换成传说随从，它们少 1 费。
         // 换成的传说随从来自联赛的随机池（ChangeEntityTask 按类型和稀有度挑）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 df67bf04cbd3）。
-        [LeagueCard("VAC_702t4", 114404, Version = "df67bf04cbd3")]
+        [LeagueCard("VAC_702t4", 114404, Version = "266915a337a8")]
         internal static void ConfigureKobold(Card card)
         {
             Token(card);

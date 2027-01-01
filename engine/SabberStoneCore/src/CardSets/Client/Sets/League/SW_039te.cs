@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 衍生附魔（阶段奖励）：你的手牌费用 -1 的光环，本局对战的剩余时间内。
-        [LeagueCard("SW_039te", 65244, Version = "0176f6969c5d")]
+        [LeagueCard("SW_039te", 65244, Version = "d843413b70d2")]
         internal static void ConfigureRewardEnchant(Card card)
         {
             card.Implemented = true;

@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 瘟疫骑士布雷迈克斯（NX2_034t，dbf 86727）：6 费 6/6，吸血在定义里；亡语见上。
-        [LeagueCard("NX2_034t", 86727, Version = "693184f109ea")]
+        [LeagueCard("NX2_034t", 86727, Version = "c8175af6b122")]
         internal static void ConfigureBlaumeux(Card card)
         {
             card.Implemented = true;

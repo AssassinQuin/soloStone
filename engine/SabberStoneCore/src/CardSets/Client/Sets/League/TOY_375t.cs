@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 微型滑冰元素（TOY_375t）：1 费 1/1，同一个战吼。
-        [LeagueCard("TOY_375t", 103349, Version = "081fce245ba3")]
+        [LeagueCard("TOY_375t", 103349, Version = "bfaba75986de")]
         internal static void ConfigureMini(Card card)
         {
             card.Implemented = true;

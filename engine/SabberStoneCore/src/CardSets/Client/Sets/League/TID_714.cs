@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const string RecipeKey = "league/tid-714/v1";
 
         // 标准单卡指纹登记（行 fp ede88d5a635f）。
-        [LeagueCard("TID_714", DbfId, Version = "ede88d5a635f")]
+        [LeagueCard("TID_714", DbfId, Version = "79adfa300c3f")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

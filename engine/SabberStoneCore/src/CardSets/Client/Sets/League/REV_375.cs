@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static partial class StonebornGeneral
     {
-        [LeagueCard("REV_375", 79532, Version = "d7693078b3a1")]
+        [LeagueCard("REV_375", 79532, Version = "9d0b893fd371")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // （TTN_960t4e2），之后从它出来的小鬼、地狱火带 TTN_960t4e。已经在场的不加（Wiki：only affects demons summoned
         /// from the Twisting Nether on later turns）。多个传送门时取最左边一个（Wiki 的优先级规则——各找各开的门、
         // 没有门共享——一扇门时等价；近似的注释在报告里）。
-        [LeagueCard("TTN_960t4", 97709, Version = "55a9f7d2436b")]
+        [LeagueCard("TTN_960t4", 97709, Version = "a4aa0b85a882")]
         internal static void ConfigureLegionInvasion(Card card)
         {
             card.Implemented = true;

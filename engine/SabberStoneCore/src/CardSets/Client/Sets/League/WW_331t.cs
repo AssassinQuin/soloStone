@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 蛇油（WW_331t）：0 费可交易法术，「造成 $0 点伤害」——基础 0 点，法术伤害加成照常往上加
         // （SpellDamageRules.Amount 读的是施法者的法术伤害）。需要目标。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 cb1c0348de51）。
-        [LeagueCard("WW_331t", 100102, Version = "cb1c0348de51")]
+        [LeagueCard("WW_331t", 100102, Version = "e7a67e39a055")]
         internal static void ConfigureSnakeOil(Card card)
         {
             Token(card);

@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 复制模块（TOY_330t97）：4 费 3/3。「战吼：召唤一个本随从的复制。」复制的是合成后的随从（数值、关键词一起复制）。
-        [LeagueCard("TOY_330t97", 104949, Version = "c004e6b6bd0e")]
+        [LeagueCard("TOY_330t97", 104949, Version = "325ee1df5d91")]
         internal static void ConfigureTwin(Card card)
         {
             card.Implemented = true;

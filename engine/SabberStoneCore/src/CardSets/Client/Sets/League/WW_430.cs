@@ -30,7 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             p.Game.HistoryFacts.Query.KnownOrigin(p.Id, p.Controller.Id) != true && p.Card.Cost >= 5);
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b9bb559eaf64）。
-        [LeagueCard("WW_430", 101880, Version = "b9bb559eaf64")]
+        [LeagueCard("WW_430", 101880, Version = "1319f38b32ee")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

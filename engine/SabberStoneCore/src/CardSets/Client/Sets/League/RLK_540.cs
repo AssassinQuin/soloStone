@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 私有标签：被弃掉的亡灵（实体号）。
         internal const GameTag MorphingDiscard = (GameTag)34818;
 
-        [LeagueCard("RLK_540", DbfId, Version = "e209814578d3")]
+        [LeagueCard("RLK_540", DbfId, Version = "d26df8b01589")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

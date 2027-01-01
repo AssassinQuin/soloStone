@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 沙加恩之怒（TTN_800t3，dbf 96913）：「抽三张过载牌。」照投资良机的 LeagueDraw.First：抽牌库里符合条件的
         // 第一张（没有符合条件的就停；抽满被烧掉的 LeagueDraw 自己挡）。
         // 近似：抽的是牌库顺序里最先的三张过载牌，不是从牌库的过载牌里随机挑三张（游戏里是否随机没有查到出处）。
-        [LeagueCard("TTN_800t3", 96913, Version = "9fb8167aca4d")]
+        [LeagueCard("TTN_800t3", 96913, Version = "2c45a965f041")]
         internal static void ConfigureWrath(Card card)
         {
             card.Implemented = true;

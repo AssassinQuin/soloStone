@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 衍生法术 遭遇栽赃：抽到时施放，过载（2）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 30058faef7f0）。
-        [LeagueCard("MAW_005t", 86229, Version = "30058faef7f0")]
+        [LeagueCard("MAW_005t", 86229, Version = "24bb92b07a55")]
         internal static void ConfigureFramed(Card card)
         {
             card.Implemented = true;

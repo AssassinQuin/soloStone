@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// HasStealth=false；附魔撤除时效果配对还原）。</summary>
     internal static class Cloaked
     {
-        [LeagueCard("TTN_920t6e1", 105053, Version = "93cc75214df2")]
+        [LeagueCard("TTN_920t6e1", 105053, Version = "2cef1408d53e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

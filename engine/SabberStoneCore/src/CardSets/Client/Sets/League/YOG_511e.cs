@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // YOG_511e：+1/+1（武器的攻击力 +1、耐久 +1；耐久走 DURABILITY，附魔直接打在武器实体上）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 2316431ac8ff）。
-        [LeagueCard("YOG_511e", 101839, Version = "2316431ac8ff")]
+        [LeagueCard("YOG_511e", 101839, Version = "fa8cbac75ccb")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

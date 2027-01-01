@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 磁力合并后的附魔（DEEP_015e，dbf 104525，行文本「Increased stats.」）：MagneticTask 的
         // 「卡牌 ID + e」附魔，数值是脚本标签（合并过去的攻血），羁押装置 TTN_700e1 的同一条。
-        [LeagueCard("DEEP_015e", 104525, Version = "3aa47d086059")]
+        [LeagueCard("DEEP_015e", 104525, Version = "ce26d324194c")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

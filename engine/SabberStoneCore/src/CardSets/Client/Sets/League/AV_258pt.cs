@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 大地祈咒（AV_258pt，dbf 70519）：「召唤两个2/3并具有嘲讽的元素。每回合切换。」
-        [LeagueCard("AV_258pt", 70519, Version = "883c5706ddc8")]
+        [LeagueCard("AV_258pt", 70519, Version = "672b245bfc3a")]
         internal static void ConfigureEarth(Card card) => Invocation(card, new SummonTask(Elemental, 2));
     }
 }

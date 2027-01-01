@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 被发现了！（BAR_074e）：这张牌的费用 +1。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 88ba38a1642e）。
-        [LeagueCard("BAR_074e", 65555, Version = "88ba38a1642e")]
+        [LeagueCard("BAR_074e", 65555, Version = "16046541413a")]
         internal static void ConfigureTax(Card card)
         {
             card.Implemented = true;

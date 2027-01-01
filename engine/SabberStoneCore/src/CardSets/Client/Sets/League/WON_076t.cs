@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static partial class Anubarak
     {
 
-        [LeagueCard("WON_076t", NerubianDbfId, Version = "fb05059c15f5")]
+        [LeagueCard("WON_076t", NerubianDbfId, Version = "6c3f35256750")]
         internal static void ConfigureNerubian(Card card)
         {
             card.Implemented = true;

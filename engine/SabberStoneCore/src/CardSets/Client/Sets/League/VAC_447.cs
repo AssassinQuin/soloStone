@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class DreadDeserter
     {
-        [LeagueCard("VAC_447", 108612, Version = "1185aa76125e")]
+        [LeagueCard("VAC_447", 108612, Version = "cb2f64cda35c")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

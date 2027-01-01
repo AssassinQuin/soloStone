@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // WW_806t：1/1 潜行的蛇，白板（潜行来自定义）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 a6769e3ca08e）。
-        [LeagueCard("WW_806t", 100185, Version = "a6769e3ca08e")]
+        [LeagueCard("WW_806t", 100185, Version = "114091d9746f")]
         internal static void ConfigureToken(Card card) => card.Implemented = true;
     }
 }

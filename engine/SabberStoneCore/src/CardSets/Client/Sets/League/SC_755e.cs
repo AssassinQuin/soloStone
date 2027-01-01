@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 灵能之力（SC_755e，dbf 113235，光子炮台的奖励）：卡表文本「Your Protoss minions cost (1) less this game.」
-        [LeagueCard("SC_755e", 113235, Version = "9ff2fd85321a")]
+        [LeagueCard("SC_755e", 113235, Version = "d82c91037e6d")]
         internal static void ConfigureReward(Card card)
         {
             card.Implemented = true;

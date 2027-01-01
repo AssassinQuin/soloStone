@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static partial class RingMatron
     {
-        [LeagueCard("DMF_533", 61884, Version = "6b475bcf39bf")]
+        [LeagueCard("DMF_533", 61884, Version = "60397ea57bf0")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

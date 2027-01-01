@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 冰雪绽放（AV_205a，dbf 72839）：卡表文本「获得一个空的法力水晶。」（「Gain an empty Mana Crystal.」），2 费法术，
         // 只作为培育的选项出现（引擎把它放在搁置区，选了才结算）。
-        [LeagueCard("AV_205a", 72839, Version = "f61272758bc6")]
+        [LeagueCard("AV_205a", 72839, Version = "03a760ba8ef2")]
         internal static void ConfigureIceBlossom(Card card)
         {
             card.Implemented = true;

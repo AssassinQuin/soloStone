@@ -33,7 +33,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     deathProcessing: false);
         });
 
-        [LeagueCard("MIS_107", DbfId, Version = "6f0cd868be37")]
+        [LeagueCard("MIS_107", DbfId, Version = "08ec7bc826e5")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

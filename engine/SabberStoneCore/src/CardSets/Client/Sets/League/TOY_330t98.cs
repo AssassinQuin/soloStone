@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 计数模块（TOY_330t98）：4 费 1/3。「你每有一个随从，本牌的法力值消耗便减少（1）点。」走引擎的动态费用光环
         // （同血肉巨人），只数自己场上能被效果看到的随从。
-        [LeagueCard("TOY_330t98", 104950, Version = "153a5b668b2e")]
+        [LeagueCard("TOY_330t98", 104950, Version = "ff514861489d")]
         internal static void ConfigureTicking(Card card)
         {
             card.Implemented = true;

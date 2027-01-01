@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 夜幕降临（DMF_119e，dbf 61883）：「+1/+1.」附魔，只作为本卡打出的附魔出现（typed Effect：ATK/HEALTH 各 ADD 1）。
-        [LeagueCard("DMF_119e", 61883, Version = "072a1c94cc4e")]
+        [LeagueCard("DMF_119e", 61883, Version = "bb444a507b5c")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

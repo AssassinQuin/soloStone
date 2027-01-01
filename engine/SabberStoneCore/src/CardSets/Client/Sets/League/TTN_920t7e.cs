@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>身体互换（TTN_920t7e）：互换的历史载体（SwapAttackHealthTask 的写法），无 Power。</summary>
     internal static class BodySwap
     {
-        [LeagueCard("TTN_920t7e", 105054, Version = "3ff75757815b")]
+        [LeagueCard("TTN_920t7e", 105054, Version = "c58ecb877701")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

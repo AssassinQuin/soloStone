@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>倒带器（TTN_920t9）：1 费法术，一个随从移回拥有者的手牌（Generic.ReturnToHandBlock）。</summary>
     internal static class MimironsRewinder
     {
-        [LeagueCard("TTN_920t9", 97694, Version = "7d7d540fed80")]
+        [LeagueCard("TTN_920t9", 97694, Version = "d32f93e7196f")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

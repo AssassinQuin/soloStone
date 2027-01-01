@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// 不带 EitherTurn 时只在拥有者的回合开始发，RemoveAfterTriggered + RemoveEnchantmentTask），所以对手的整个
         /// 回合都受保护，自己的下个回合一开始附魔就撤了。
         /// </summary>
-        [LeagueCard("REV_504e", 79146, Version = "6656a09b26ee")]
+        [LeagueCard("REV_504e", 79146, Version = "7a1d6d6fc25f")]
         internal static void ConfigureEnchantment(Card card)
         {
             card.Implemented = true;

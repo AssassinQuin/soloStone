@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 驯服火焰（SW_031t2，dbf 64324）：第三段，两张过载牌，奖励布鲁坎进手牌（QuestDefinition 送）。
-        [LeagueCard("SW_031t2", StageThreeDbfId, Version = "6f4ff3c5d0bb")]
+        [LeagueCard("SW_031t2", StageThreeDbfId, Version = "d55744eb6f07")]
         internal static void ConfigureStageThree(Card card)
         {
             card.Implemented = true;

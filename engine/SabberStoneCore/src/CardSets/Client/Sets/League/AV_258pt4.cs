@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 闪电祈咒（AV_258pt4，dbf 70522）：「对所有敌方随从造成$2点伤害。每回合切换。」
-        [LeagueCard("AV_258pt4", 70522, Version = "9cecc2107cc1")]
+        [LeagueCard("AV_258pt4", 70522, Version = "b8413f9872b3")]
         internal static void ConfigureLightning(Card card) => Invocation(card, new DamageTask(2, EntityType.OP_MINIONS));
     }
 }

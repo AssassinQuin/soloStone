@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // WW_815e：本回合免疫。卡表带 TAG_ONE_TURN_EFFECT，这里再挂一个自己的回合结束触发兜底
         // （写法同冻感舞步），保证附魔在回合结束撤掉。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 997a94ef8a66）。
-        [LeagueCard("WW_815e", 103446, Version = "997a94ef8a66")]
+        [LeagueCard("WW_815e", 103446, Version = "adaa66f6e5d6")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

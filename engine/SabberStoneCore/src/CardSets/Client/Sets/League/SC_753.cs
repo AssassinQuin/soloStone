@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const string Reward = "SC_755e";
 
-        [LeagueCard("SC_753", 113168, Version = "c46cebe99a91")]
+        [LeagueCard("SC_753", 113168, Version = "eaf94d7ad165")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

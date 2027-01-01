@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 诱引狂乱（YOG_516t2，dbf 101036）：「强制每个敌方随从攻击一个随机的敌方随从。」照狂乱的强制攻击写法：
         // 逐个随从（先拍快照，死在半路的跳过）从我这边随机挑一个防守者，AttackTask 结算；我这边没有随从就没有
         // 可攻击的，什么都不发生。被强制的尤格类泰坦照普通随从打这一架（引擎的强制战斗不花它的动作数）。
-        [LeagueCard("YOG_516t2", 101036, Version = "b6d9e9afc2ff")]
+        [LeagueCard("YOG_516t2", 101036, Version = "8c87bdae7681")]
         internal static void ConfigureInsanity(Card card)
         {
             card.Implemented = true;

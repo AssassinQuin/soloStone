@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // REV_360t1 熊灵种：休眠 2 回合，嘲讽（来自定义）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 59d5df2ee6b5）。
-        [LeagueCard("REV_360t1", 78408, Version = "59d5df2ee6b5")]
+        [LeagueCard("REV_360t1", 78408, Version = "32705a222979")]
         internal static void ConfigureBear(Card card)
         {
             card.Implemented = true;

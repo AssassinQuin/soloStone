@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // REV_360t2 鹿灵种：休眠 3 回合；唤醒时装备一把 4/2 的鹿角灵弓（REV_360t4）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5379a980d895）。
-        [LeagueCard("REV_360t2", 78410, Version = "5379a980d895")]
+        [LeagueCard("REV_360t2", 78410, Version = "6da31be934ea")]
         internal static void ConfigureStag(Card card)
         {
             card.Implemented = true;

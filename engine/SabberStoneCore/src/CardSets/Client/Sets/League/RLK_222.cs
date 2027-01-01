@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static partial class AstalorBloodsworn
     {
-        [LeagueCard("RLK_222", 86626, Version = "90157873f8d4")]
+        [LeagueCard("RLK_222", 86626, Version = "e5f32fd6ed7f")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

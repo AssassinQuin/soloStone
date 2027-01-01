@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 终极坎雷萨德（BT_309t）按死亡事件抽样。同名恶魔死亡两次应有两份候选，较早死亡的也能被选中。
-        [LeagueCard("BT_309t", 57155, Version = "84ba20b72885")]
+        [LeagueCard("BT_309t", 57155, Version = "c8999e17af14")]
         internal static void ConfigureKanrethadPrime(Card card)
         {
             card.Implemented = true;

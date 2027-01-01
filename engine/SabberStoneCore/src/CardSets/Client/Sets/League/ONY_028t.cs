@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class FragmentOfMida
     {
-        [LeagueCard("ONY_028t", 71255, Version = "832774963aeb")]
+        [LeagueCard("ONY_028t", 71255, Version = "5184585bf02d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

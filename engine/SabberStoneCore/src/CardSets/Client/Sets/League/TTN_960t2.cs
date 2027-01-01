@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // （Wiki 注明）。移出对局走引擎自己的 Generic.RemoveMinionFromGame（照吞食者穆坦努斯的写法，也同幕后写生人
         // TitanographerOsk.Banish）；三个技能都要有友方传送门才有效果（Wiki：All of Sargeras' abilities depend on
         // The Twisting Nether）。传送门是 UNTOUCHABLE，Interactable 看不见它，自然留下；发技能的泰坦自己除外。
-        [LeagueCard("TTN_960t2", 97706, Version = "a15996d3621a")]
+        [LeagueCard("TTN_960t2", 97706, Version = "133e909859f4")]
         internal static void ConfigureToTheVoid(Card card)
         {
             card.Implemented = true;

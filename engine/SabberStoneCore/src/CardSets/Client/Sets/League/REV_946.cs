@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     internal static partial class Steamcleaner
     {
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 551bd22dd122）。
-        [LeagueCard("REV_946", 78079, Version = "551bd22dd122")]
+        [LeagueCard("REV_946", 78079, Version = "06f23effa7b0")]
         internal static void Configure(Card card)
         {
  card.Implemented=true;

@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static partial class Tickatus
     {
-        [LeagueCard("DMF_118", 61646, Version = "f44e172202e0")]
+        [LeagueCard("DMF_118", 61646, Version = "2ecc00b19061")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

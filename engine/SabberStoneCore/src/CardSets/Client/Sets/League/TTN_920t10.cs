@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// （RandomTask 取 ENEMIES，写法同巨型猫头鹰 AV_704）；$3 照行走法术伤害口径。</summary>
     internal static class MimironsBlades
     {
-        [LeagueCard("TTN_920t10", 97695, Version = "5732cd2a3e75")]
+        [LeagueCard("TTN_920t10", 97695, Version = "65c954667aab")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

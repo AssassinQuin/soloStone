@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 永恒古树（TTN_903t4，dbf 97457）：5 费 5/5 德鲁伊随从，嘲讽（卡表标签），白板。
-        [LeagueCard("TTN_903t4", 97457, Version = "527e5f1c458d")]
+        [LeagueCard("TTN_903t4", 97457, Version = "dbacfd032375")]
         internal static void ConfigureAncient(Card card)
         {
             card.Implemented = true;

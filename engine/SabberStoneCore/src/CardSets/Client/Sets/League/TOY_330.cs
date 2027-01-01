@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const string DoubledAttack = "TOY_330t94e";
 
-        [LeagueCard("TOY_330", 102983, Version = "32a3900df48f")]
+        [LeagueCard("TOY_330", 102983, Version = "ed5b6af8e125")]
         internal static void Configure(Card card)
         {
             // 对局里它只会以合成后的样子出现（没有模块的牌表，引擎不开局）；不进老随机池。

@@ -30,7 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const string Skies = "TTN_800t2";
         internal const string Wrath = "TTN_800t3";
 
-        [LeagueCard("TTN_800", 96909, Version = "55cc093c086b")]
+        [LeagueCard("TTN_800", 96909, Version = "1bc7d2bc877d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

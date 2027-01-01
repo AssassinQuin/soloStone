@@ -32,7 +32,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             "BT_019t", "BT_028t", "BT_109t", "BT_123t", "BT_136t", "BT_197t", "BT_210t", "BT_309t", "BT_713t"
         };
 
-        [LeagueCard("YOP_004", DbfId, Version = "57c049bca00c")]
+        [LeagueCard("YOP_004", DbfId, Version = "84fc677e18fc")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

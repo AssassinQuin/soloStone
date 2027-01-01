@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 106614;
         /// <summary>登记惊险悬崖的地标效果和重新开启触发。</summary>
-        [LeagueCard("VAC_929", 106614, Version = "a7fa0ef06544")]
+        [LeagueCard("VAC_929", 106614, Version = "80b60d5d5a9c")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

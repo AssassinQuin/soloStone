@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class HoldStillEnchant
     {
-        [LeagueCard("WW_365e", 104990, Version = "50cd2d68e44b")]
+        [LeagueCard("WW_365e", 104990, Version = "86d72b3e5b58")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

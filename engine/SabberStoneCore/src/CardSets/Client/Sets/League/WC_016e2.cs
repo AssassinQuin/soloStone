@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // WC_016e2：潜行一回合。施法者自己的回合结束数到第二次（这个回合末、下个回合末）时撤掉。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 317a245cecb4）。
-        [LeagueCard("WC_016e2", 71680, Version = "317a245cecb4")]
+        [LeagueCard("WC_016e2", 71680, Version = "b029d6e6f55c")]
         internal static void ConfigureStealth(Card card)
         {
             card.Implemented = true;

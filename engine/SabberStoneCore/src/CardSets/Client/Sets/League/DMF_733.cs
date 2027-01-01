@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class KiriChosenOfElune
     {
-        [LeagueCard("DMF_733", 61605, Version = "bc0a49e3dca4")]
+        [LeagueCard("DMF_733", 61605, Version = "c311e856e506")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

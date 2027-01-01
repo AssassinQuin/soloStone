@@ -35,7 +35,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
        // ICC_900t
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 8d7defaf07c8）。
-        [LeagueCard("TTN_450t", 101924, Version = "8d7defaf07c8")]
+        [LeagueCard("TTN_450t", 101924, Version = "94bb3d326571")]
         internal static void ConfigureBlood(Card card)
         {
             card.Implemented = true;

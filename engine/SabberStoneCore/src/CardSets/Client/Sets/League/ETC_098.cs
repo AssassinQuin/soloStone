@@ -42,7 +42,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         internal static Card[] WeaponPool => Weapons.Value;
 
-        [LeagueCard("ETC_098", DbfId, Version = "c2ecb5cc2485")]
+        [LeagueCard("ETC_098", DbfId, Version = "593ec6edc20d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

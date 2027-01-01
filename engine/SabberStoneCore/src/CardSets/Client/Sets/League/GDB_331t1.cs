@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 分裂块岩（4/4）：亡语召唤两个 2/2 的分裂飞石。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 334e127b3120）。
-        [LeagueCard("GDB_331t1", 112375, Version = "334e127b3120")]
+        [LeagueCard("GDB_331t1", 112375, Version = "2c5a69427475")]
         internal static void ConfigureBoulder(Card card)
         {
             card.Implemented = true;

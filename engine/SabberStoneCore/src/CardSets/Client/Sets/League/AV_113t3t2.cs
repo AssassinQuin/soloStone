@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // AV_113t3t2「蛇」（dbf 75069）：2 费 2/2 野兽，白板衍生随从。
-        [LeagueCard("AV_113t3t2", 75069, Version = "fad0ad59bd0f")]
+        [LeagueCard("AV_113t3t2", 75069, Version = "b15f8d5a259d")]
         internal static void ConfigureSnake(Card card)
         {
             card.Implemented = true;

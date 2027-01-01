@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>新的命运（SCH_259t）：0 费法术「另抽一张牌。」，只在感知宝珠的选择里出现。</summary>
         internal const string NewFate = "SCH_259t";
 
-        [LeagueCard("SCH_259", 59151, Version = "f5fbe7450c90")]
+        [LeagueCard("SCH_259", 59151, Version = "a55f0985736c")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

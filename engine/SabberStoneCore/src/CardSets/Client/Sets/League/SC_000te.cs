@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 虫族速推（SC_000te，dbf 112803，孵化池的附魔）：卡表文本「Your Zerg minions have Rush this turn.」
-        [LeagueCard("SC_000te", 112803, Version = "b99216b276a9")]
+        [LeagueCard("SC_000te", 112803, Version = "a9b40c0be6c6")]
         internal static void ConfigureRush(Card card)
         {
             card.Implemented = true;

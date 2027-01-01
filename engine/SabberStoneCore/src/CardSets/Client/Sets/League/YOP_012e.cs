@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 静逝无声（YOP_012e）：这张牌的亡语不会触发（纯附魔，摘掉走守望者的清账）。
-        [LeagueCard("YOP_012e", 68064, Version = "56cf89f58b59")]
+        [LeagueCard("YOP_012e", 68064, Version = "6577b93ee13e")]
         internal static void ConfigureMute(Card card)
         {
             card.Implemented = true;

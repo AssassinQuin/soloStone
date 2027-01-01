@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 巫妖死亡诅咒减费（RLK_591e1，dbf 130009）：「Costs (0).」挂在手牌上的减费附魔（−99，出口有下限）。
-        [LeagueCard("RLK_591e1", 130009, Version = "9d056b6f3e60")]
+        [LeagueCard("RLK_591e1", 130009, Version = "ded647afe2f1")]
         internal static void ConfigureDiscount(Card card)
         {
             card.Implemented = true;

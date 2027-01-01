@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     c.BoardZone.Concat(c.Opponent.BoardZone).Select(m => m.Id), c.Hero.Armor, true);
         });
 
-        [LeagueCard("YOG_502", 100875, Version = "777e86d4f978")]
+        [LeagueCard("YOG_502", 100875, Version = "110f5fc05917")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

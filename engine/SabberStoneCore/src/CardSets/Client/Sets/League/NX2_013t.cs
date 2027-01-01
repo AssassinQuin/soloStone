@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // NX2_013t：1/1 尸蜂，白板。NX2_013t3：2/2 尸蜂，白板。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 2ffda6ca639e）。
-        [LeagueCard("NX2_013t", 87277, Version = "2ffda6ca639e")]
+        [LeagueCard("NX2_013t", 87277, Version = "923951414b53")]
         internal static void ConfigureBee(Card card) => card.Implemented = true;
     }
 }

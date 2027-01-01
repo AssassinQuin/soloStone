@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 托林的酒杯（VAC_702t2）：抽一张牌，用它的复制填满手牌。上游的 LOOT_998h 是同一张效果，照抄。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1e5c49861d08）。
-        [LeagueCard("VAC_702t2", 114402, Version = "1e5c49861d08")]
+        [LeagueCard("VAC_702t2", 114402, Version = "c83660f29a1b")]
         internal static void ConfigureGoblet(Card card)
         {
             Token(card);

@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 分裂飞石（2/2）：亡语召唤两个 1/1 的碎石。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1e86f69833e6）。
-        [LeagueCard("GDB_331t2", 112376, Version = "1e86f69833e6")]
+        [LeagueCard("GDB_331t2", 112376, Version = "720762228bd0")]
         internal static void ConfigureFlystone(Card card)
         {
             card.Implemented = true;

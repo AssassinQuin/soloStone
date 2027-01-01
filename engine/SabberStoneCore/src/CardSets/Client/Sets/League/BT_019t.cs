@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static partial class EnvoyRustwix
     {
 
-        [LeagueCard("BT_019t", 57478, Version = "ccbea0976a3e")]
+        [LeagueCard("BT_019t", 57478, Version = "073c0c3527da")]
         internal static void ConfigureMurgurglePrime(Card card)
         {
             card.Implemented = true;

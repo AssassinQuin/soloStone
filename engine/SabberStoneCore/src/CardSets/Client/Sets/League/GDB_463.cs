@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class TroubledMechanic
     {
-        [LeagueCard("GDB_463", 111313, Version = "e710e206adaf")]
+        [LeagueCard("GDB_463", 111313, Version = "4bab1862928f")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             !controller.DeckZone.Any(p => p.Card.Type == CardType.SPELL && !LeagueSpellSchool.IsShadow(p));
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 9f3a158c16ca）。
-        [LeagueCard("SW_448", 64443, Version = "9f3a158c16ca")]
+        [LeagueCard("SW_448", 64443, Version = "02228e0cf52f")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

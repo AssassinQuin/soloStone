@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class EredarBrute
     {
-        [LeagueCard("GDB_320", 111981, Version = "0a82c3be6af0")]
+        [LeagueCard("GDB_320", 111981, Version = "3ff3ea9da373")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

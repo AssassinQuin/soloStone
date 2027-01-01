@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class Objection
     {
-        [LeagueCard("MAW_006", 79548, Version = "8a0e3c5a28c1")]
+        [LeagueCard("MAW_006", 79548, Version = "34394d5dc463")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

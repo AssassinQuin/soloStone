@@ -26,7 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int SpiderDbfId = 60256;
         internal const string SpiderId = "SCH_147t";
 
-        [LeagueCard("SCH_147", DbfId, Version = "c394dfd4e8ea")]
+        [LeagueCard("SCH_147", DbfId, Version = "d16dc6ade30a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

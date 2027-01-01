@@ -32,7 +32,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>「任意职业的地标」池：classMode Any（卡面写明的加宽），只按类型过滤。</summary>
         internal static OfflinePoolFilter AnyClassLocation() => new OfflinePoolFilter(type: CardType.LOCATION);
 
-        [LeagueCard("VAC_438", DbfId, Version = "cec75bd341ba")]
+        [LeagueCard("VAC_438", DbfId, Version = "49d7118425fd")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

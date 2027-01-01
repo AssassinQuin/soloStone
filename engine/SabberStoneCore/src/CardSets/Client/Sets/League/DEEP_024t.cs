@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 锻造后的亮石旋岩虫（DEEP_024t，dbf 102425）：卡表文本「Forged, Lifesteal Battlecry: Deal 5 damage.」
-        [LeagueCard("DEEP_024t", ForgedDbfId, Version = "a677eb9b59a7")]
+        [LeagueCard("DEEP_024t", ForgedDbfId, Version = "4a6f529e2a9c")]
         internal static void ConfigureForged(Card card)
         {
             card.Implemented = true;

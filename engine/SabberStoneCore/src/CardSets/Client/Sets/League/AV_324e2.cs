@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         /// <summary>被选中那张的加生命附魔：脚本数值 1 是偷到的总量。</summary>
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 018aa0b98f57）。
-        [LeagueCard("AV_324e2", 76050, Version = "018aa0b98f57")]
+        [LeagueCard("AV_324e2", 76050, Version = "dce850404218")]
         internal static void ConfigureSuperior(Card card)
         {
             card.Implemented = true;

@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 输能模块（TOY_330t95）：3 费 2/2。「你的其他随从具有+1攻击力。」光环覆盖本方战场、自己除外。
-        [LeagueCard("TOY_330t95", 104947, Version = "a4e27a5368e7")]
+        [LeagueCard("TOY_330t95", 104947, Version = "9df19a33c43a")]
         internal static void ConfigurePylon(Card card)
         {
             card.Implemented = true;

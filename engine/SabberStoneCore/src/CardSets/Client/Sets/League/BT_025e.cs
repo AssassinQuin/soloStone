@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 圣光的智慧（BT_025e，dbf 57472）：「+1/+1。亡语：将一张‘智慧圣契’置入你的手牌。」只作为智慧圣契的附魔出现。
-        [LeagueCard("BT_025e", 57472, Version = "abe7fc8f7e72")]
+        [LeagueCard("BT_025e", 57472, Version = "2e75579a8854")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

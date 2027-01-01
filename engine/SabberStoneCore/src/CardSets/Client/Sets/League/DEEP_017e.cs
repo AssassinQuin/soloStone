@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // DEEP_017e：亡语召唤 1/1 冲锋的脆弱的食尸鬼（HERO_11bpt，回合结束时死亡）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 af4cfb518b74）。
-        [LeagueCard("DEEP_017e", 102420, Version = "af4cfb518b74")]
+        [LeagueCard("DEEP_017e", 102420, Version = "d85a2130f931")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

@@ -29,7 +29,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             new PoolRequirement("other-class-quickdraw-card", QuickdrawCards, new[] { "ROGUE" })
         };
 
-        [LeagueCard("WW_411", 100936, Version = "00ae9466c280")]
+        [LeagueCard("WW_411", 100936, Version = "7cb2dc394e96")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

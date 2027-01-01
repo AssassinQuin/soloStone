@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class ShatterskinGargoyle
     {
-        [LeagueCard("RLK_029", 78329, Version = "d15f0c81caa9")]
+        [LeagueCard("RLK_029", 78329, Version = "5827ae6c03f1")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

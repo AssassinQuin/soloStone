@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         /// <summary>登记飞行员帕奇斯洗入六张降落伞的战吼。</summary>
-        [LeagueCard("VAC_933", 106620, Version = "cd737ed8db59")]
+        [LeagueCard("VAC_933", 106620, Version = "07a7109879ad")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

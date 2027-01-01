@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class Razorscale
     {
-        [LeagueCard("TTN_924", 97352, Version = "59ab3078ce0d")]
+        [LeagueCard("TTN_924", 97352, Version = "c46d8b14c10d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

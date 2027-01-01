@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 已注能的暗影之门（REV_938t）：抽一张法术牌，再把它的一张临时复制放进手牌。
-        [LeagueCard("REV_938t", 80814, Version = "4e98e3289af2")]
+        [LeagueCard("REV_938t", 80814, Version = "08136d216d8d")]
         internal static void ConfigureInfused(Card card)
         {
             card.Implemented = true;

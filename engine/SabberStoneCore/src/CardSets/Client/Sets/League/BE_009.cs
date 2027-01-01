@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static partial class MastermindYoggSaron
     {
-        [LeagueCard("BE_009",DbfId, StandardModule = true, Version = "39dcf8dc8d93")]
+        [LeagueCard("BE_009",DbfId, StandardModule = true, Version = "ed042ebcaaeb")]
         internal static void Configure(Card card)
         {
             _ = Abilities;

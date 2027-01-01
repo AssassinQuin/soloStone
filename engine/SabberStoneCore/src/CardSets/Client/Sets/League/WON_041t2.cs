@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class BattleForMountHyjal
     {
-        [LeagueCard("WON_041t2", 103178, Version = "522b2d807c24")]
+        [LeagueCard("WON_041t2", 103178, Version = "53dccdcc2487")]
         internal static void Configure(Card card)
         {
             ChromieTimehopper.ConfigureEpoch(card, new ApplyEffectTask(EntityType.MINIONS, Effects.AttackHealth_N(2)));

@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const string RecipeKey = "league/yop-001/v1";
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5245bba1de1a）。
-        [LeagueCard("YOP_001", 61939, Version = "5245bba1de1a")]
+        [LeagueCard("YOP_001", 61939, Version = "551fc4a365fd")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

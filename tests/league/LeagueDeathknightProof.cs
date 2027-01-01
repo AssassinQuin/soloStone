@@ -190,20 +190,20 @@ internal static class LeagueDeathknightProof
     private static void Runeforging()
     {
         Scenario("LEG_RLK_715", () => {
-            var deck = new List<Card> { Cards.FromId("CS2_106") };
+            var deck = new List<Card> { Cards.FromId("EX1_536") };
             deck.AddRange(Copies("CS2_168", 9));
             var game = NewGame(deck, Copies("CS2_168", 10));
             SetHand(game, game.Player1, "LEG_RLK_715");
             CorpseRules.Gain(game.Player1, 1);
             Play(game, "LEG_RLK_715");
-            var weapon = InHand(game.Player1, "CS2_106");
+            var weapon = InHand(game.Player1, "EX1_536");
             Check(weapon.Cost == 2, $"the drawn weapon costs 1 less after spending a Corpse: {weapon.Cost}");
             Check(CorpseRules.Available(game.Player1) == 0, "one Corpse was spent");
 
             game = NewGame(deck, Copies("CS2_168", 10));
             SetHand(game, game.Player1, "LEG_RLK_715");
             Play(game, "LEG_RLK_715");
-            Check(InHand(game.Player1, "CS2_106").Cost == 3, "without a Corpse the weapon keeps its cost");
+            Check(InHand(game.Player1, "EX1_536").Cost == 3, "without a Corpse the weapon keeps its cost");
         });
     }
 

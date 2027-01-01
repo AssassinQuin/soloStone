@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 感染（RLK_653e，dbf 86167）：「Deathrattle: Summon an Infectious Ghoul.」附魔的亡语：宿主死时召唤一个本体复制。
-        [LeagueCard("RLK_653e", 86167, Version = "38e9b239d639")]
+        [LeagueCard("RLK_653e", 86167, Version = "f69d9910729b")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

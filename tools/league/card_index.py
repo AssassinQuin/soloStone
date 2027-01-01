@@ -12,6 +12,11 @@ ATTRIBUTE_PREFIX = r"\[\s*(?:\w+\.)*"
 COST, ATTACK, HEALTH, DURABILITY = 48, 47, 45, 187
 
 
+def behavior_pin(row: dict) -> str:
+    """旧快照只有总指纹，拆分后的行为登记只比较行为指纹。"""
+    return row.get("behaviorFp", row.get("fp", ""))
+
+
 def engine_numbers(row: dict) -> tuple:
     tags = {int(pair[0]): int(pair[1]) for pair in row.get("tags") or []}
     health = tags[HEALTH] if HEALTH in tags else tags.get(DURABILITY, 0)

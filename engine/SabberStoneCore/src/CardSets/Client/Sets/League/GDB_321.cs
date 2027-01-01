@@ -45,7 +45,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             GameTag.CANT_BE_TARGETED_BY_SPELLS, GameTag.RUSH, GameTag.LIFESTEAL, GameTag.REBORN,
         };
 
-        [LeagueCard("GDB_321", DbfId, Version = "9e22ff329c08")]
+        [LeagueCard("GDB_321", DbfId, Version = "de4935c0b89a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

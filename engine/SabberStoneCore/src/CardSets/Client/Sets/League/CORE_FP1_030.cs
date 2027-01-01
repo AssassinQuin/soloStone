@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class LoathebCore
     {
-        [LeagueCard("CORE_FP1_030", 120998, Version = "943187658e50")]
+        [LeagueCard("CORE_FP1_030", 120998, Version = "8c278975d270")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

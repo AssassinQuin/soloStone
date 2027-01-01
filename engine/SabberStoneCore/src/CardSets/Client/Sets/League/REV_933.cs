@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             new FilterStackTask(SelfCondition.IsDamaged),
             new ApplyEffectTask(EntityType.STACK, Effects.Attack_N(attack), Effects.Health_N(health)));
 
-        [LeagueCard("REV_933", 77311, Version = "737dad8eab18")]
+        [LeagueCard("REV_933", 77311, Version = "9f327c59a019")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

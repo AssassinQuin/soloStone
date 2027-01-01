@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 能量模块的附魔（TOY_330t94e）：攻击力翻倍。挂在随从身上，沉默一起去掉。翻倍要用引擎带类型的攻击力效果
         // （ATK.Effect，写法同上游的 AzsharasTriumph）：普通 Effect 直接写标签，随从的攻击力不读它。
-        [LeagueCard("TOY_330t94e", 104952, Version = "6b009ef3c3c9")]
+        [LeagueCard("TOY_330t94e", 104952, Version = "169e36eb447d")]
         internal static void ConfigureDoubled(Card card)
         {
             card.Implemented = true;

@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 已注能的灌能战斧（REV_933t）：英雄攻击后，受伤的随从获得+2/+2。
-        [LeagueCard("REV_933t", 83537, Version = "c35335a3279f")]
+        [LeagueCard("REV_933t", 83537, Version = "7ec96e9b8539")]
         internal static void ConfigureInfused(Card card)
         {
             card.Implemented = true;

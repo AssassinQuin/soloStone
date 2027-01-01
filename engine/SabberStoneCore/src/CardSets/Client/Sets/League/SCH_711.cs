@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 new[] { "NEUTRAL" }, destination: PoolDestination.Summon)
         };
 
-        [LeagueCard("SCH_711", DbfId, Version = "324a409dae5e")]
+        [LeagueCard("SCH_711", DbfId, Version = "d08cdb485cb5")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

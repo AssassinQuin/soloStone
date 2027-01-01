@@ -39,7 +39,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 不查 AppliedEnchantments：模拟器不开 History，纯数值附魔不建实体（Generic.AddEnchantmentBlock 只在需要时建）。
         internal const GameTag FelFueledTag = (GameTag)32704;
 
-        [LeagueCard("TTN_960", 97702, Version = "406cf8e6ac29")]
+        [LeagueCard("TTN_960", 97702, Version = "9a173a9bacea")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

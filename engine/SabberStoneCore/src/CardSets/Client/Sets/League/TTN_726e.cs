@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         /// <summary>登记焦油飞溅的附魔定义及其回合期限。</summary>
-        [LeagueCard("TTN_726e", 97734, Version = "d55ba8cb3ba5")]
+        [LeagueCard("TTN_726e", 97734, Version = "7cfcb053a43a")]
         internal static void ConfigureOily(Card card)
         {
             card.Implemented = true;

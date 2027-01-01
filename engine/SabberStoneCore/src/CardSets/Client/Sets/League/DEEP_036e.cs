@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 大地母亲的恩泽（DEEP_036e，dbf 104574）：「Doubled Attack and Health.」乘法数值附魔。
-        [LeagueCard("DEEP_036e", 104574, Version = "bc34f3fdff00")]
+        [LeagueCard("DEEP_036e", 104574, Version = "78f3fc7a60e4")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

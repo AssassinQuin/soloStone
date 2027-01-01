@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             body.BaseHealth = health;
         });
 
-        [LeagueCard("MIS_307", 108625, Version = "2a17befc7d34")]
+        [LeagueCard("MIS_307", 108625, Version = "e76142ab4686")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

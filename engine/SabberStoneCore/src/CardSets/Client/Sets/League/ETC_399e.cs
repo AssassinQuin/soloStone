@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 衍生附魔：+1 攻击。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 9fa525f27a1a）。
-        [LeagueCard("ETC_399e", 97001, Version = "9fa525f27a1a")]
+        [LeagueCard("ETC_399e", 97001, Version = "c01d9497b5e8")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

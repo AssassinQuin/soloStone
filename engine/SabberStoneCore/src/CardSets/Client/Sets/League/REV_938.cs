@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         private const string Infused = "REV_938t";
 
-        [LeagueCard("REV_938", 77556, Version = "ef758b7bf916")]
+        [LeagueCard("REV_938", 77556, Version = "5a24b628307c")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

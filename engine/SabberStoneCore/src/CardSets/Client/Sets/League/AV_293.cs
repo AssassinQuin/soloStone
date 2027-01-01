@@ -26,7 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const string Grant = "AV_293e";
         internal const string Wyvern = "AV_293t";
 
-        [LeagueCard("AV_293", 70292, Version = "3a3ff02ce8fb")]
+        [LeagueCard("AV_293", 70292, Version = "44e6aaacaa05")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

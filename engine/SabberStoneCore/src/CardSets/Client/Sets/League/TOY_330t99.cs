@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 完美模块（TOY_330t99）：5 费 3/2。圣盾、嘲讽、吸血、突袭，都来自定义标签。
-        [LeagueCard("TOY_330t99", 104951, Version = "cf17c03f6f86")]
+        [LeagueCard("TOY_330t99", 104951, Version = "f71535862272")]
         internal static void ConfigurePerfect(Card card)
         {
             card.Implemented = true;

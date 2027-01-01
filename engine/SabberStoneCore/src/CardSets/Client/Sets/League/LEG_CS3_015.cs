@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static partial class SelectiveBreeder
     {
         // LEG_CS3_015 与上一张卡共用行为：转发包装，指纹钉 c266af0d05b4。
-        [LeagueCard("LEG_CS3_015", 113351, Version = "c266af0d05b4")]
+        [LeagueCard("LEG_CS3_015", 113351, Version = "50dd91dc0f55")]
         internal static void Configure_LEGCS3015(Card card) => Configure(card);
     }
 }

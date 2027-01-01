@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static partial class BogBeast
     {
-        [LeagueCard("REV_012", 79557, Version = "25431670f1a1")]
+        [LeagueCard("REV_012", 79557, Version = "cfce21f13dc8")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class CorrectedTracking
     {
-        [LeagueCard("DS1_184", 1047, Version = "0cbca14061aa", UsesLegacy = true)]
+        [LeagueCard("DS1_184", 1047, Version = "9243250e68b0", UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Power = new Power { PowerTask = new CustomTask(OpenChoice) };

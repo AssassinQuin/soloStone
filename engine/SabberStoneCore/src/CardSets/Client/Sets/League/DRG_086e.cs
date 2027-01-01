@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class ChromaticEggEnchant
     {
-        [LeagueCard("DRG_086e", 59721, Version = "04719423f93c", UsesLegacy = true)]
+        [LeagueCard("DRG_086e", 59721, Version = "578d950511a5", UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// 回合结束发（Triggers/Trigger.cs 的 Validate）。负责人那一局里两只巢群虫后在拥有者回合结束各给了一只幼虫，对手的
         /// 回合结束不给。
         /// </summary>
-        [LeagueCard("SC_003", 112834, Version = "d8965b98a637")]
+        [LeagueCard("SC_003", 112834, Version = "32ecfd764565")]
         internal static void ConfigureHiveQueen(Card card)
         {
             card.Implemented = true;

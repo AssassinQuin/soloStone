@@ -124,6 +124,7 @@ namespace SabberStoneCore.Loader
 				var entity = new Entity();
 				string name = null, text = null;
 				bool hasAsset = false;
+				bool hasSource = false, hasStats = false;
 				Tag[] tags = null;
 				Expect('{');
 				do
@@ -150,14 +151,17 @@ namespace SabberStoneCore.Loader
 						case "originalId" when definition != null: definition.OriginalId = Str(); break;
 						case "originalDbf" when definition != null: definition.OriginalDbfId = Int(); break;
 						case "snapshot" when definition != null: definition.ScopedSnapshot = True(); break;
-						// 行的版本指纹（tools/league/carddb.py 的 card_version）：联赛定义行带它，
-						// 基文件里刷新过的行也带它；卡文件里 [LeagueCard] 记的版本和它比。
-						case "fp": string version = Str(); entity.Version = version;
+						// 总指纹与面板指纹供补丁工具追溯，运行时登记只比较行为。
+						case "fp": SkipString(); hasSource = true; break;
+						case "statsFp": SkipString(); hasStats = true; break;
+						case "behaviorFp": string version = Str(); entity.Version = version;
 							if (definition != null) definition.Version = version; break;
 						default: throw Bad("unknown key " + key);
 					}
 				} while (Next('}'));
 				if (entity.Id == null || !hasAsset || tags == null) throw Bad("incomplete card row");
+				if (hasSource != hasStats || hasSource != (entity.Version != null))
+					throw Bad("incomplete card fingerprints for " + entity.Id);
 
 				// String tags have no order dependence: Card only keeps them as Name and Text.
 				int count = tags.Length + (name != null ? 1 : 0) + (text != null ? 1 : 0);

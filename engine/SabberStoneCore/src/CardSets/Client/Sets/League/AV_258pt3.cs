@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 火焰祈咒（AV_258pt3，dbf 70521）：「对敌方英雄造成$6点伤害。每回合切换。」
-        [LeagueCard("AV_258pt3", 70521, Version = "9dcad80e1858")]
+        [LeagueCard("AV_258pt3", 70521, Version = "80da438e04c4")]
         internal static void ConfigureFire(Card card) => Invocation(card, new DamageTask(6, EntityType.OP_HERO));
     }
 }

@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 绝望的恐惧魔王（BT_304t）：5 费 5/5 的恶魔，吸血在定义里，没有行为。
-        [LeagueCard("BT_304t", 57702, Version = "c8c95c1abdce")]
+        [LeagueCard("BT_304t", 57702, Version = "921ab536250d")]
         internal static void ConfigureDesperateDreadlord(Card card)
         {
             card.Implemented = true;

@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 英雄技能伤害 2 一样照卡面写的先例，WW_0700 的七颗子弹），数值由 HonorableKillProof 的「2 → 4 → 6」钉住。
         // wiki 标签 Targeted，要目标；伤害走引擎自己的 DamageCharFunc（HeroPowerDamage、HERO_POWER_DOUBLE 照常算），
         // 荣誉击杀的判定在伤害结算处（Actions/HonorableKillRules）。
-        [LeagueCard("AV_200p2", 67047, Version = "bc3c4dbc330f")]
+        [LeagueCard("AV_200p2", 67047, Version = "7362506c7ea5")]
         internal static void ConfigureArcaneBurst(Card card)
         {
             card.Implemented = true;

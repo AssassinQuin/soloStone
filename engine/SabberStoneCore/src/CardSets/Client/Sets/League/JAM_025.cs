@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const int HealAmount = 3;
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c0aa788aeb1a）。
-        [LeagueCard("JAM_025", 95394, Version = "c0aa788aeb1a")]
+        [LeagueCard("JAM_025", 95394, Version = "c70217ed7df1")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

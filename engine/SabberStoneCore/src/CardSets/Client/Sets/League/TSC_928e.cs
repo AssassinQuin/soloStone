@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // TSC_928e：+1/+1 的附魔。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 ea6fdf47c55a）。
-        [LeagueCard("TSC_928e", 72887, Version = "ea6fdf47c55a")]
+        [LeagueCard("TSC_928e", 72887, Version = "caddee9e4ffa")]
         internal static void ConfigureBuff(Card card)
         {
             card.Implemented = true;

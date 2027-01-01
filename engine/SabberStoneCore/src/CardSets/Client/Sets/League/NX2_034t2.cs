@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 征讨骑士泽利克（NX2_034t2，dbf 86729）：6 费 6/6，嘲讽在定义里；亡语见上。
-        [LeagueCard("NX2_034t2", 86729, Version = "ff2430258cd4")]
+        [LeagueCard("NX2_034t2", 86729, Version = "0808177c24f1")]
         internal static void ConfigureZeliek(Card card)
         {
             card.Implemented = true;

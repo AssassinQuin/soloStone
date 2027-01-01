@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>喇叭（TTN_920t8）：1 费法术，一个随从获得嘲讽与圣盾（ApplyEffectTask 的 Give 口径）。</summary>
     internal static class MimironsHorn
     {
-        [LeagueCard("TTN_920t8", 97693, Version = "9af2612fbdd2")]
+        [LeagueCard("TTN_920t8", 97693, Version = "0a32321afc78")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

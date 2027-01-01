@@ -29,7 +29,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>沙土迷眼的卡牌 ID：本树 facts 无任何可装载行（dbf 100699 只在零售源表），运行时构造+注册面登记。</summary>
         internal const string SandId = "WW_403e";
 
-        [LeagueCard("WW_403", 100359, Version = "8cd8c5a6a751")]
+        [LeagueCard("WW_403", 100359, Version = "f5c9b6c2f564")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 变形中（RLK_540e，dbf 97829）：「Discarded {0}.」只是个记号，没有数值。
-        [LeagueCard("RLK_540e", 97829, Version = "f55935414d98")]
+        [LeagueCard("RLK_540e", 97829, Version = "59e47cc4885a")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

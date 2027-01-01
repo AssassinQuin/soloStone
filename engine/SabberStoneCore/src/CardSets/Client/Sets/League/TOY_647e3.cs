@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static partial class MagtheridonUnreleased
     {
 
-        [LeagueCard("TOY_647e3", 104969, Version = "55646239b953")]
+        [LeagueCard("TOY_647e3", 104969, Version = "390a9f2e253f")]
         internal static void ConfigureOvertime(Card card)
         {
             card.Implemented = true;

@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static partial class TheRatKing
     {
 
-        [LeagueCard("SW_323e", 64982, Version = "5acc2f25fe1b")]
+        [LeagueCard("SW_323e", 64982, Version = "82bace9a65bf")]
         internal static void ConfigureSlumber(Card card)
         {
             card.Implemented = true;

@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static partial class ConjureManaBiscuit
     {
 
-        [LeagueCard("YOP_019t", BiscuitDbfId, Version = "dd98fc097984")]
+        [LeagueCard("YOP_019t", BiscuitDbfId, Version = "edd4369a2b19")]
         internal static void ConfigureBiscuit(Card card)
         {
             card.Implemented = true;

@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static readonly string[] Drinks = { "VAC_323", "VAC_520", "VAC_916", "VAC_951" };
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b70b02bfe062）。
-        [LeagueCard("VAC_461", 109334, Version = "b70b02bfe062")]
+        [LeagueCard("VAC_461", 109334, Version = "32c071ccccbd")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

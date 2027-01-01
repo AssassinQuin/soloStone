@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // VAC_955t：美味奶酪。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 47ed09f56968）。
-        [LeagueCard("VAC_955t", 109395, Version = "47ed09f56968")]
+        [LeagueCard("VAC_955t", 109395, Version = "12d3b373ecab")]
         internal static void ConfigureCheese(Card card)
         {
             card.Implemented = true;

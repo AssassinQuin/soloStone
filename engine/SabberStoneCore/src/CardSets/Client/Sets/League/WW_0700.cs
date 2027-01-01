@@ -38,7 +38,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>本局的七种子弹：切换时从中随机换一颗。</summary>
         internal static readonly string[] Bullets = { Arcane, Frost, Fire, Holy, Nature, Shadow, Fel };
 
-        [LeagueCard("WW_0700", 103471, Version = "b00b50c6fc2e")]
+        [LeagueCard("WW_0700", 103471, Version = "b90c424bdfc5")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

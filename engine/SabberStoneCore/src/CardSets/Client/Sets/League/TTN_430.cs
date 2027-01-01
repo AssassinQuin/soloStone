@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static partial class CreationProtocol
     {
-        [LeagueCard("TTN_430", 97261, Version = "a373e65a02c3")]
+        [LeagueCard("TTN_430", 97261, Version = "ea489756187f")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

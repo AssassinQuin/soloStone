@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 熔锻后的泰坦锻造陷阱（TTN_302t）：发现并施放两个秘密。
-        [LeagueCard("TTN_302t", 95968, Version = "1d774e0089c0")]
+        [LeagueCard("TTN_302t", 95968, Version = "44f773eb8059")]
         internal static void ConfigureForged(Card card)
         {
             card.Implemented = true;

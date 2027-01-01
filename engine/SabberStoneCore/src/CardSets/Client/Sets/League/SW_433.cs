@@ -76,7 +76,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             [StageThreeDbfId] = "SW_433t3"
         };
 
-        [LeagueCard("SW_433", SeekDbfId, Version = "90700d2cfc1a")]
+        [LeagueCard("SW_433", SeekDbfId, Version = "7af0dad20ee5")]
         internal static void Configure(Card card) => QuestStep(card);
 
         private static void QuestStep(Card card)

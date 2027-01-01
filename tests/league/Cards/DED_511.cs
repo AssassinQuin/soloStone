@@ -10,7 +10,7 @@ using SabberStoneCore.Tasks.PlayerTasks;
 internal static class SuckerhookProof
 {
     private const string Id = "DED_511";
-    private const string Axe = "CS2_106";   // 炽炎战斧，3 费武器：+1 桶里必有真银圣剑（4 费）
+    private const string Bow = "EX1_536";   // 鹰角弓，3 费武器：+1 桶里必有真银圣剑（4 费）
 
     [GroupProof("card-DED_511")]
     internal static void Run()
@@ -35,23 +35,23 @@ internal static class SuckerhookProof
         Check(text.Contains("At the end of your turn, transform your weapon into one that"), $"its text: {text}");
     }
 
-    // 自己的回合结束换武器：炽炎战斧（3 费）变成 4 费的新武器（满耐久的新实体），旧斧进墓地。
+    // 自己的回合结束换武器：鹰角弓（3 费）变成 4 费的新武器（满耐久的新实体），旧弓进墓地。
     private static void TransformsEquippedWeaponAtMyTurnEnd()
     {
         var game = MechanicProof.NewGame();
         var player = game.Player1;
-        var axe = Entity.FromCard(player, Cards.FromId(Axe)) as Weapon;
-        player.Hero.AddWeapon(axe);
+        var bow = Entity.FromCard(player, Cards.FromId(Bow)) as Weapon;
+        player.Hero.AddWeapon(bow);
         game.DeathProcessingAndAuraUpdate();
         LeagueCardsProof.Summon(player, Id);
-        Check(player.Hero.Weapon == axe && player.Hero.Weapon.Cost == 3, "the hero starts with the 3-cost Fiery War Axe");
+        Check(player.Hero.Weapon == bow && player.Hero.Weapon.Cost == 3, "the hero starts with the 3-cost Eaglehorn Bow");
         MechanicProof.EndTurn(player);
         var weapon = player.Hero.Weapon;
-        Check(weapon != null && weapon != axe && weapon.Card.Cost == 4,
-            $"my turn's end transformed the axe into a 4-cost weapon: {(weapon == null ? "none" : weapon.Card.Id + " " + weapon.Card.Cost + " mana")}");
+        Check(weapon != null && weapon != bow && weapon.Card.Cost == 4,
+            $"my turn's end transformed the bow into a 4-cost weapon: {(weapon == null ? "none" : weapon.Card.Id + " " + weapon.Card.Cost + " mana")}");
         Check(weapon.Durability == weapon.Card[GameTag.DURABILITY],
             $"the new weapon is fresh: {weapon.Durability} of {weapon.Card[GameTag.DURABILITY]} durability");
-        Check(player.GraveyardZone.Any(c => c.Card.Id == Axe), "the old axe went to the graveyard");
+        Check(player.GraveyardZone.Any(c => c.Card.Id == Bow), "the old bow went to the graveyard");
     }
 
     // 没武器就不响：空手的回合结束什么也不发生。
@@ -70,14 +70,14 @@ internal static class SuckerhookProof
     {
         var game = MechanicProof.NewGame();
         var player = game.Player1;
-        var axe = Entity.FromCard(player, Cards.FromId(Axe)) as Weapon;
-        player.Hero.AddWeapon(axe);
+        var bow = Entity.FromCard(player, Cards.FromId(Bow)) as Weapon;
+        player.Hero.AddWeapon(bow);
         LeagueCardsProof.Summon(player, Id).Destroy();
         game.DeathProcessingAndAuraUpdate();
         Check(player.BoardZone.Count == 0, "Suckerhook died before the turn's end");
         MechanicProof.EndTurn(player);
-        Check(player.Hero.Weapon == axe && player.Hero.Weapon.Cost == 3,
-            $"the axe stayed after Suckerhook left play: {(player.Hero.Weapon == null ? "none" : player.Hero.Weapon.Card.Id)}");
+        Check(player.Hero.Weapon == bow && player.Hero.Weapon.Cost == 3,
+            $"the bow stayed after Suckerhook left play: {(player.Hero.Weapon == null ? "none" : player.Hero.Weapon.Card.Id)}");
     }
 
     // 冒烟：吸盘钩手加十四张经典牌（正好 15 个 ID），贪心对镜子 8 局，局局打完、钩手有打出。

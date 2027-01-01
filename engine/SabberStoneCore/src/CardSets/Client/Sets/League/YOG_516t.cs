@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 混沌统治（YOG_516t，dbf 101035）：「获得一个敌方随从的控制权。」引擎自己的控制路径（ControlTask，照
         // 冒牌上帝卡扎库斯、骗子葛拉克朗的写法）。
-        [LeagueCard("YOG_516t", 101035, Version = "a9d7b5f57729")]
+        [LeagueCard("YOG_516t", 101035, Version = "e94727114709")]
         internal static void ConfigureReign(Card card)
         {
             card.Implemented = true;

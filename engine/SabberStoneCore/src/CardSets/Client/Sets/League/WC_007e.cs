@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // WC_007e：剧毒。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 761e3bf05162）。
-        [LeagueCard("WC_007e", 63692, Version = "761e3bf05162")]
+        [LeagueCard("WC_007e", 63692, Version = "dda64d30c7d9")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

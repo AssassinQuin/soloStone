@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static partial class StaffOfTheNineFrogs
     {
 
-        [LeagueCard("WW_010t", 103489, Version = "64e65c067200")]
+        [LeagueCard("WW_010t", 103489, Version = "027a17f7282d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

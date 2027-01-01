@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>超级凉爽（ETC_371e1）：玩家级持续附魔，你的过载牌费用减 1（手牌光环，本局剩余时间）。</summary>
     internal static class SuperCool
     {
-        [LeagueCard("ETC_371e1", 102180, Version = "0f372a10758b")]
+        [LeagueCard("ETC_371e1", 102180, Version = "ed1365e5726e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

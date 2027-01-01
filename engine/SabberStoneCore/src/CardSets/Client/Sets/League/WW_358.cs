@@ -34,7 +34,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             new PoolRequirement("discovered-undead", UndeadCards, new[] { "DEATHKNIGHT" }, destination: PoolDestination.Hand)
         };
 
-        [LeagueCard("WW_358", DbfId, Version = "b7cd78c1c067")]
+        [LeagueCard("WW_358", DbfId, Version = "f7fc37d32eb6")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

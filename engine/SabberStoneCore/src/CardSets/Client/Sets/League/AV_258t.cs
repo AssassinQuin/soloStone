@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 大地祈咒的法术衍生牌（AV_258t，dbf 67815）：0 费法术，「召唤两个2/3并具有嘲讽的元素。」
-        [LeagueCard("AV_258t", 67815, Version = "fb8dab38f1b1")]
+        [LeagueCard("AV_258t", 67815, Version = "3ac12fca2e9e")]
         internal static void ConfigureEarthSpell(Card card) => Spell(card, new SummonTask(Elemental, 2));
     }
 }

@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         private static readonly IEffect WhileAttacking = Effects.Attack_N(3);
 
-        [LeagueCard("TID_080", 76261, Version = "f879e917ece2")]
+        [LeagueCard("TID_080", 76261, Version = "6e777e58e59b")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // JAM_006e：对手手牌里的随从牌 +5 费；对手回合结束即撤。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 eed49c574116）。
-        [LeagueCard("JAM_006e", 98391, Version = "eed49c574116")]
+        [LeagueCard("JAM_006e", 98391, Version = "a5c2c24543b3")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

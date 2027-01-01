@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// 护甲不足以吃完全部伤害时，护甲本身照扣，改向的是护甲之后的生命值伤害。
         /// </summary>
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 3390c4bd06f6）。
-        [LeagueCard("SW_091t5", 67548, Version = "3390c4bd06f6")]
+        [LeagueCard("SW_091t5", 67548, Version = "a027b6145b1a")]
         internal static void ConfigureRedirect(Card card)
         {
             card.Implemented = true;

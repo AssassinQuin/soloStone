@@ -33,7 +33,7 @@ using System.Text.RegularExpressions;
 // --unify-registrations：按 TSV 在 CardSets 原位统一 StandardCard / LeagueCard 属性；整批校验后才写入。
 // 用法: dotnet run --project tools/league/cardgen/LegacyConvert -- [仓库根] [--dry-run]
 //       [--rename-single | --base-rows | --prune-consts | --literal-ids]
-//       [--unify-registrations <id-db-standard-legacy-fp.tsv> | --split-attributes | --split-legacy]
+//       [--unify-registrations <id-db-standard-legacy-fp.tsv> | --split-attributes | --split-legacy | --split-pins]
 internal static partial class Program
 {
     private sealed class FieldInfo
@@ -73,9 +73,11 @@ internal static partial class Program
         var dry = argv.Remove("--dry-run");
         var splitAttributes = argv.Remove("--split-attributes");
         var splitLegacy = argv.Remove("--split-legacy");
-        if (splitAttributes || splitLegacy)
+        var splitPins = argv.Remove("--split-pins");
+        var modes = new[] { splitAttributes, splitLegacy, splitPins }.Count(value => value);
+        if (modes > 0)
         {
-            if (splitAttributes == splitLegacy || argv.Count != 1 || argv[0].StartsWith("--"))
+            if (modes != 1 || argv.Count != 1 || argv[0].StartsWith("--"))
             {
                 Console.Error.WriteLine("provide a repository root and one split mode");
                 return 2;
@@ -83,6 +85,7 @@ internal static partial class Program
             var repo = Path.GetFullPath(argv[0]);
             if (!Directory.Exists(Path.Combine(repo, "engine/SabberStoneCore/src/CardSets/Client/Sets/League")))
                 throw new DirectoryNotFoundException("missing CardSets in " + repo);
+            if (splitPins) return SplitPins(repo, dry);
             return splitAttributes ? SplitAttributes(repo, dry) : SplitLegacy(repo, dry);
         }
         var renameSingle = argv.Remove("--rename-single");
@@ -763,7 +766,7 @@ internal static partial class Program
             if (!refreshed.TryGetValue(id, out row) || !row.TryGetProperty("fp", out fpEl)) return false;
         }
         dbf = row.GetProperty("dbf").GetInt32();
-        version = fpEl.GetString()!;
+        version = (row.TryGetProperty("behaviorFp", out var behavior) ? behavior : fpEl).GetString()!;
         return true;
     }
 
@@ -777,7 +780,7 @@ internal static partial class Program
         void Collect(JsonElement.ArrayEnumerator array)
         {
             foreach (var row in array)
-                if (row.TryGetProperty("fp", out _))
+                if (row.TryGetProperty("fp", out _) && !row.TryGetProperty("snapshot", out _))
                     rows[row.GetProperty("id").GetString()!] = row;
         }
         Collect(doc.RootElement.GetProperty("overlay").GetProperty("cards").EnumerateArray());

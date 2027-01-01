@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// 净化的碎片（SW_433t3a，dbf 70897）：10 费法术，卡表文本「消灭敌方英雄。」摧毁的是敌方的英雄
         /// （EntityType.OP_HERO），死亡结算把对局收尾（Game.CheckDeadHeroes）。
         /// </summary>
-        [LeagueCard("SW_433t3a", ShardDbfId, Version = "dfc8fe786584")]
+        [LeagueCard("SW_433t3a", ShardDbfId, Version = "3a58f1628c19")]
         internal static void ConfigureShard(Card card)
         {
             card.Implemented = true;

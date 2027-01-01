@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 星际圣契附加效果（GDB_726e，dbf 110574，斩星巨刃的附魔）：卡表文本「Your Librams cost (1) less this game.」
-        [LeagueCard("GDB_726e", 110574, Version = "fa47a2681b43")]
+        [LeagueCard("GDB_726e", 110574, Version = "850854af7e7b")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

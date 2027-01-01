@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 雪莲成株（TTN_930t）：抽两张牌，获得 10 点护甲值。
-        [LeagueCard("TTN_930t", 97628, Version = "a245871d2b4d")]
+        [LeagueCard("TTN_930t", 97628, Version = "87ab6b4af579")]
         internal static void ConfigureBlossom(Card card)
         {
             card.Implemented = true;

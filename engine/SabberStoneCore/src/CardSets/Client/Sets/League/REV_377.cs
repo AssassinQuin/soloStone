@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>信使自己复制出去的副本的私有标签（32707，联赛私有标签段；证明里读它验副本不再触发）。</summary>
         internal const GameTag CourierCopy = (GameTag)32707;
 
-        [LeagueCard("REV_377", 79535, Version = "622d9fa00a6a")]
+        [LeagueCard("REV_377", 79535, Version = "ae9b9b6ee1fe")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

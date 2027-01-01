@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// 召唤两个动物伙伴。」回合开始的触发照原版打开兽笼的句子（TURN_START，只在自己的回合开始发，引擎对
         /// 奥秘的回合开始触发不按「当回合施放」挡）；「两只」的判断按「至少两只」读（读法见文件头），条件不满足
         /// 奥秘不翻开、留着。伙伴同召唤宠物。</summary>
-        [LeagueCard("AV_113t8", 70208, Version = "077ab6543cd5")]
+        [LeagueCard("AV_113t8", 70208, Version = "94b42d3f8e95")]
         internal static void ConfigureImprovedOpenTheCages(Card card)
         {
             card.Implemented = true;

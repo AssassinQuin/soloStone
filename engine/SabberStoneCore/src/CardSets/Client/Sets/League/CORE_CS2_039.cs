@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 f1fa63c9dd1d）。
-        [LeagueCard("CORE_CS2_039", 69515, Version = "f1fa63c9dd1d")]
+        [LeagueCard("CORE_CS2_039", 69515, Version = "0028103bdd66")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

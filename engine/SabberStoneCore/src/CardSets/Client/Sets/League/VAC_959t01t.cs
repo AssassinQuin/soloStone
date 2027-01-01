@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 迷情护符（VAC_959t01t，真品）：「直到你的回合结束，夺取一个敌方随从的控制权。」
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e084ec1633be）。
-        [LeagueCard("VAC_959t01t", 108978, Version = "e084ec1633be")]
+        [LeagueCard("VAC_959t01t", 108978, Version = "d78196bf32ae")]
         internal static void ConfigureMindControl(Card card)
         {
             card.Implemented = true;

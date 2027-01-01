@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static partial class MaltedMagma
     {
-        [LeagueCard("VAC_323t2", 108859, Version = "1498f76a5c7c")]
+        [LeagueCard("VAC_323t2", 108859, Version = "231b04e56348")]
         internal static void ConfigureLast(Card card) => Configure(card, null);
     }
 }

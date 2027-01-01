@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // RLK_730e：「在你的对手回合结束时，受到2点伤害。」（随从口中的对手就是沸腾的施法者。）
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 0071c57d943f）。
-        [LeagueCard("RLK_730e", 96195, Version = "0071c57d943f")]
+        [LeagueCard("RLK_730e", 96195, Version = "45ddd2a56780")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

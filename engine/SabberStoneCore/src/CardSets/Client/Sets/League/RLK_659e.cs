@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 充能附魔（RLK_659e，dbf 86185）：「Your next 3 minions this turn cost Armor instead of Mana.」
         // 只作为阿努布雷坎的充能载体出现，自己没有光环效果。
-        [LeagueCard("RLK_659e", 86185, Version = "528f99d93fb8")]
+        [LeagueCard("RLK_659e", 86185, Version = "7e237d019a83")]
         internal static void ConfigureCharge(Card card)
         {
             card.Implemented = true;

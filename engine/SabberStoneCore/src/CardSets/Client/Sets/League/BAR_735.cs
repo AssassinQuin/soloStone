@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class Xyrella
     {
-        [LeagueCard("BAR_735", 63188, Version = "1461b3d037a4")]
+        [LeagueCard("BAR_735", 63188, Version = "f153db61761c")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

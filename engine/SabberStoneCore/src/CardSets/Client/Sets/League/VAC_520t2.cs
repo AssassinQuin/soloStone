@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static partial class SeabreezeChalice
     {
         // VAC_520t2 与上一张卡共用行为：转发包装，指纹钉 992d5fbef7b1。
-        [LeagueCard("VAC_520t2", 106371, Version = "992d5fbef7b1")]
+        [LeagueCard("VAC_520t2", 106371, Version = "cfc63ac1dfa2")]
         internal static void Configure_VAC520t2(Card card) => Configure(card);
     }
 }

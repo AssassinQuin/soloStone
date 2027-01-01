@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // TTN_850e1：「疫病不会终结。」对手抽到疫病时再洗一份同名疫病回去。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e551fdec4c74）。
-        [LeagueCard("TTN_850e1", 102033, Version = "e551fdec4c74")]
+        [LeagueCard("TTN_850e1", 102033, Version = "f4c16e81c9fd")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

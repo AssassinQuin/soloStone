@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 卡牌带 TAG_ONE_TURN_EFFECT（facts 行 338），回合结束引擎自动收走（本回合口径）。</summary>
     internal static class CooledDown
     {
-        [LeagueCard("TTN_920e2", 97715, Version = "65620099eee9")]
+        [LeagueCard("TTN_920e2", 97715, Version = "81204d5c5f20")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

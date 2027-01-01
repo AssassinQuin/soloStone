@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 土灵守护者（AV_258t6，dbf 70123）：2 费 2/3 的元素随从，嘲讽是卡表自带的标签，自己没有行为。
-        [LeagueCard("AV_258t6", 70123, Version = "3a219d269c9d")]
+        [LeagueCard("AV_258t6", 70123, Version = "a90ceaf6c688")]
         internal static void ConfigureElemental(Card card)
         {
             card.Implemented = true;

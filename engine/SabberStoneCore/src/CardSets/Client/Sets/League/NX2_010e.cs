@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 致命死亡（NX2_010e，dbf 93126，卡表里叫 Deathly）：死亡甲虫的附魔，+4/+4 和冲锋。
-        [LeagueCard("NX2_010e", 93126, Version = "cac8a5a54268")]
+        [LeagueCard("NX2_010e", 93126, Version = "7822ff04d0af")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

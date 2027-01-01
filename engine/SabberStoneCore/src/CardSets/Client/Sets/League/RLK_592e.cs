@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 无敌的缰绳（RLK_592e，dbf 86369）：「+5/+5。」数值附魔，外加嘲讽（SET 才到得了 HasTaunt）。
-        [LeagueCard("RLK_592e", 86369, Version = "9b23c8bb09ad")]
+        [LeagueCard("RLK_592e", 86369, Version = "a1f9f8fe98e3")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 矿车（WW_437t，dbf 103464）：3 费 3/3 突袭，白板。
-        [LeagueCard("WW_437t", TramDbfId, Version = "6d732bc02b7f")]
+        [LeagueCard("WW_437t", TramDbfId, Version = "66ec541a583f")]
         internal static void ConfigureTram(Card card) => card.Implemented = true;
     }
 }

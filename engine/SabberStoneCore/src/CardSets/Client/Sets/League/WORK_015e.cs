@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class SpiritPeddlerEnchant
     {
-        [LeagueCard("WORK_015e", 111554, Version = "4dffe84dbf17")]
+        [LeagueCard("WORK_015e", 111554, Version = "532e8485df2f")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

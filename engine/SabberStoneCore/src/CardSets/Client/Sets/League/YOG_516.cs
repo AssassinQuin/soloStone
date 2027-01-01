@@ -35,7 +35,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const string Swarm = "YOG_516t3";
         internal const string Tendril = "YOG_514";
 
-        [LeagueCard("YOG_516", 101033, Version = "bfbe562be8b9")]
+        [LeagueCard("YOG_516", 101033, Version = "a3c338205878")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class RitualOfExcess
     {
-        [LeagueCard("BE_005", 132346, StandardModule = true, Version = "86046a607c61")]
+        [LeagueCard("BE_005", 132346, StandardModule = true, Version = "257dfa201d75")]
         internal static void Configure(Card card) => ObjectiveRules.Declare(card, 2, new CustomTask((g,c,s,t,stack) => {
             for (int i = 0; i < 2 && g.State != State.COMPLETE; i++)
             {

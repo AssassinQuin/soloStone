@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static partial class Magmaw
     {
-        [LeagueCard("CATA_550", 122865, StandardModule = true, Version = "076c28d2dbd2")]
+        [LeagueCard("CATA_550", 122865, StandardModule = true, Version = "281e93d77776")]
         internal static void Configure(Card card)
         {
  card.Implemented = true;

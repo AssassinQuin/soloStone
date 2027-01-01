@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class AmplifiedElekk
     {
-        [LeagueCard("ETC_086", 91076, Version = "578193806172")]
+        [LeagueCard("ETC_086", 91076, Version = "5bde5f91a83b")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

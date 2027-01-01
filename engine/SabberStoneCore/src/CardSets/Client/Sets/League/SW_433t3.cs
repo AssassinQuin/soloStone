@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// 种族德莱尼是行里的 CARDRACE=2（页面补丁 31.0.0.210009 改的）。数值和嘲讽都在行里，战吼洗入净化的碎片
         /// （写法同 FinalShowdown 的洗下一段）。
         /// </summary>
-        [LeagueCard("SW_433t3", XyrellaDbfId, Version = "5b8347cfef57")]
+        [LeagueCard("SW_433t3", XyrellaDbfId, Version = "1556fe376076")]
         internal static void ConfigureXyrella(Card card)
         {
             card.Implemented = true;

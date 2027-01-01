@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 102322;
 
         // 费用附魔的构造定义（行缺失，见类注释），在登记时建好。
-        [LeagueCard("TOY_401t", DbfId, Version = "d739c9db24c1")]
+        [LeagueCard("TOY_401t", DbfId, Version = "bc6532a46790")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

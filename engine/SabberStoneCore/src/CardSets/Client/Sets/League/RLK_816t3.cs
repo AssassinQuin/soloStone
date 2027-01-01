@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static partial class SisterSvalna
     {
 
-        [LeagueCard("RLK_816t3", 85059, Version = "cee87a916e9a")]
+        [LeagueCard("RLK_816t3", 85059, Version = "d5dda059b3b6")]
         internal static void ConfigureVision(Card card)
         {
             card.Implemented = true;

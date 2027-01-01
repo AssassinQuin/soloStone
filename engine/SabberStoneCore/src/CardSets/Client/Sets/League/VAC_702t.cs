@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 效果（发现本身按 SUMMON 结算召唤第一只，回答后的复制任务召唤第二只），照抄它的脚本；
         // 场上至少要有一个空位（REQ_NUM_MINION_SLOTS）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 8813b83004a4）。
-        [LeagueCard("VAC_702t", 114400, Version = "8813b83004a4")]
+        [LeagueCard("VAC_702t", 114400, Version = "91d4be86b40e")]
         internal static void ConfigureCrown(Card card)
         {
             Token(card);

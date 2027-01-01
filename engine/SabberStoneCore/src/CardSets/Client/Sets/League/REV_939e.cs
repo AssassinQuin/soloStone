@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 照引擎里“下一张牌减费”的现成写法（FoxyFraud 的附魔 DMF_511e）：挂在控制器上的附魔带一个手牌光环，手里的牌都减（2）；
         // 本家打出下一张牌时撤掉附魔，其余的牌恢复原价。卡表里这张附魔带着“一回合”标签，回合结束时引擎自己撤掉。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 d6f68014dc26）。
-        [LeagueCard("REV_939e", 77568, Version = "d6f68014dc26")]
+        [LeagueCard("REV_939e", 77568, Version = "1582d5ec7f38")]
         internal static void ConfigureSerrated(Card card)
         {
             card.Implemented = true;

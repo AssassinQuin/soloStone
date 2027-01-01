@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 火焰使者阿斯塔洛（RLK_222t2）：8 费 8/8。「战吼：随机使所有敌人受到7点伤害。法力渴求（10）：改为14点。」
-        [LeagueCard("RLK_222t2", 90948, Version = "26f0adecf3f2")]
+        [LeagueCard("RLK_222t2", 90948, Version = "5a63a6a54c27")]
         internal static void ConfigureFlamebringer(Card card)
         {
             card.Implemented = true;

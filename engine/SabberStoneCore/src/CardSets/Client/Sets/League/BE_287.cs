@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static partial class Ghuun
     {
-        [LeagueCard("BE_287",130341, StandardModule = true, Version = "b5acb7d5f08c")]
+        [LeagueCard("BE_287",130341, StandardModule = true, Version = "0459b0b362ad")]
         internal static void Configure(Card card)
         {
  card.Implemented=true;card.ConsumesHistory=true;

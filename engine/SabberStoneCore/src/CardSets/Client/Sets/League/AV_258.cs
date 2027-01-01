@@ -53,7 +53,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 乐队经理的同一道题是把状态放在乐队里，这里的选择状态放在英雄实体上，战吼收尾时清掉。
         private const GameTag PickedInvocations = (GameTag)32705;
 
-        [LeagueCard("AV_258", 67779, Version = "986d39e41e7f")]
+        [LeagueCard("AV_258", 67779, Version = "cb7d23a3e7a1")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static partial class SludgeBelcher
     {
-        [LeagueCard("WON_128", 102672, Version = "678da01807dc")]
+        [LeagueCard("WON_128", 102672, Version = "9f3571ef9892")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

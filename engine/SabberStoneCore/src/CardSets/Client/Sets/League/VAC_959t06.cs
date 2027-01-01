@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 伪劣生灵护符（VAC_959t06）：召唤的那个随从被伪造（VAC_959t06e）钉住，无法攻击。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 56d778f2740e）。
-        [LeagueCard("VAC_959t06", 109036, Version = "56d778f2740e")]
+        [LeagueCard("VAC_959t06", 109036, Version = "0caef88e9e4e")]
         internal static void ConfigureSummonsPhony(Card card)
         {
             card.Implemented = true;

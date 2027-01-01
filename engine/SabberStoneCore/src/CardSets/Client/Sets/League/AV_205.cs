@@ -29,7 +29,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// </summary>
         internal const string Nurture = "AV_205p", IceBlossom = "AV_205a", ValleyRoot = "AV_205pb";
 
-        [LeagueCard("AV_205", 66953, Version = "170f944b65a3")]
+        [LeagueCard("AV_205", 66953, Version = "b9f28152482b")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

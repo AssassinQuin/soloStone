@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         /// <summary>登记降落伞在抽牌时召唤冲锋海盗的效果。</summary>
-        [LeagueCard("VAC_933t", 106621, Version = "56b3421c36c3")]
+        [LeagueCard("VAC_933t", 106621, Version = "4ba8b921c0f0")]
         internal static void ConfigureParachute(Card card)
         {
             card.Implemented = true;

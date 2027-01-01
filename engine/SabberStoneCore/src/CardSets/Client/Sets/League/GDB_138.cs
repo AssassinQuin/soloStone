@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const string Buff = "GDB_138e";
         internal const string Return = "GDB_138e2";
 
-        [LeagueCard("GDB_138", 111647, Version = "8bb78021152d")]
+        [LeagueCard("GDB_138", 111647, Version = "e092adabe086")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

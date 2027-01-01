@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
 
         // 小鬼（TTN_960t6，dbf 101511）：2 费 3/2 恶魔，白板，数值来自定义行。
-        [LeagueCard("TTN_960t6", 101511, Version = "dd16836e3850")]
+        [LeagueCard("TTN_960t6", 101511, Version = "82db325d5603")]
         internal static void ConfigureImp(Card card)
         {
             card.Implemented = true;

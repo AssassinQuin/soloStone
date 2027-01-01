@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 乐器箱（ETC_098t）：0/3，亡语把一张随机武器放进箱子对手的手牌（就是场务玩家的手牌）。
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b049d529ecb8）。
-        [LeagueCard("ETC_098t", 94860, Version = "b049d529ecb8")]
+        [LeagueCard("ETC_098t", 94860, Version = "86d6c22eb3b7")]
         internal static void ConfigureCase(Card card)
         {
             card.Implemented = true;

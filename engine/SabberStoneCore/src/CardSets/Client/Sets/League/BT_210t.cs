@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 西索 Prime（BT_210t，dbf 57631）：8 费 4/4 传说。「Rush Battlecry: Summon 3 copies of this minion.」
         // 突袭在定义里；战吼召唤三个本体（新实体、基础数值），场满就停（放得下几个放几个）。
-        [LeagueCard("BT_210t", 57631, Version = "6cd35271b5e3")]
+        [LeagueCard("BT_210t", 57631, Version = "1a43ed309503")]
         internal static void ConfigureZixorPrime(Card card)
         {
             card.Implemented = true;

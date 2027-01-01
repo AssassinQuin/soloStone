@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     internal static partial class SpiritOfTheBadlands
     {
 
-        [LeagueCard("WW_337t", 101422, Version = "e4dce1c442cf")]
+        [LeagueCard("WW_337t", 101422, Version = "dee3f2b81285")]
         internal static void ConfigureMirage(Card card)
         {
             card.Implemented = true;

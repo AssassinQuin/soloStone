@@ -43,7 +43,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static readonly OfflinePoolFilter SpellPool =
             new OfflinePoolFilter(classMode: PoolClassMode.ControllerAndNeutral, type: CardType.SPELL);
 
-        [LeagueCard("YOP_024", DbfId, Version = "eaef835b7b46")]
+        [LeagueCard("YOP_024", DbfId, Version = "ecbda457ea2c")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
