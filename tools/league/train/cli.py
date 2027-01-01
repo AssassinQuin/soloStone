@@ -554,6 +554,11 @@ def main(argv=None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     arena.register(commands)
+    from . import gpu_fit, gpu_infer
+    from .. import gpu_report
+    gpu_fit.register(commands)
+    gpu_infer.register(commands)
+    gpu_report.register(commands)
     source = commands.add_parser("freeze", help="validate and lock sample sources, seats and split")
     source.add_argument("--samples", nargs="+", required=True, type=Path)
     source.add_argument("--out", type=Path, required=True)

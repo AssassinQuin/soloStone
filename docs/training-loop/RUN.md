@@ -4,6 +4,8 @@
 
 ## 训练一轮
 
+测单卡批量、搜索波宽和训练批量用 `./solo gpu-batch private/gpu-01`，详见[实验步骤和判定](GPU-BATCH.md)。已有的 `bench` 固定使用 ONNX Runtime CPU，不能作为 CUDA 基线。
+
 已有搜索样本时执行下面的命令。输出目录必须是新目录。
 
 ```bash

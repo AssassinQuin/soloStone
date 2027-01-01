@@ -358,12 +358,20 @@ def export(model: Net, path, card_vocab=None, arch_vocab=None, batch: str = "bat
     dynamic.update({name: {0: batch} for name in outputs})
     # torch 2.9 起默认的导出器换成了新的；老一点的 torch（2.2）还不认这个参数。
     legacy = {"dynamo": False} if "dynamo" in inspect.signature(torch.onnx.export).parameters else {}
-    with torch.no_grad():
-        torch.onnx.export(model, tuple(sample[name] for name in INPUTS), str(path), input_names=list(INPUTS),
-                          output_names=outputs, dynamic_axes=dynamic, opset_version=17, **legacy)
+    # fit 传来的分布头还会返回训练用分数。导出器会自动给额外返回值命名，不能只靠 output_names 截断。
+    loss_mode = model.loss_mode
+    try:
+        model.loss_mode = False
+        with torch.no_grad():
+            torch.onnx.export(model, tuple(sample[name] for name in INPUTS), str(path), input_names=list(INPUTS),
+                              output_names=outputs, dynamic_axes=dynamic, opset_version=17, **legacy)
+    finally:
+        model.loss_mode = loss_mode
     import onnx   # 元数据这一步用 onnx 库补：训练环境里有；系统 Python 的导出测试本来就需要它。
 
     exported = onnx.load(str(path))
+    if [item.name for item in exported.graph.output] != outputs:
+        raise ValueError("ONNX output names differ from the model's inference heads")
 
     def put(key: str, value: str) -> None:
         prop = exported.metadata_props.add()
