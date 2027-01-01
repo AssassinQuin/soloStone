@@ -31,6 +31,8 @@
 | C5 | TIME_713 wanted 盲区待修 | 挂账 | 工具坑清单在 PITFALLS；修复＋proof 一起 |
 | C6 | `cost_report` 读 zcode 本地库（db.sqlite），本机会话读 0，占比报账缺数据源 | 环境侧，仓内修不了 | 负责人给库的访问路径；不修逻辑 |
 | C7 | 恩佐斯操纵遇到混排地标，物理格与随从序号不一致导致无限换位 | 已修 | `nzoth` 覆盖有无地标的落位，`league-selfplay` 复核三组各 30 局 |
+| C8 | 托雷斯（EDR_258）「圣盾三次才破」在圣盾仍在时掉血／场上少一只：game-2026_12_30_18_59_51-03 第 196 步 p2.board[2].health 引擎 2 vs 记录 4（BE_017 四技用完后的攻击撞 3/4 圣盾嘲讽，三处状态同时吻合才认定） | 挂账（引擎侧） | 读 `Sets/EMERALD_DREAM/ToreththeUnbreaking.cs` 与 `Actions/DeathContextRules.cs` 的 ShieldHits 计数；修复＋proof 一起 |
+| C9 | 终局裸比（`final (turn N): …`）走不了豁免机制：`ReplayExemptions.ParseLeadingStep` 只认 `step N` 开头的行（2027-01-01 实测，r25 残差 21 条里 16 条是它），替身牌表/隐形增益的级联在终局集中显形 | 挂账（比较器口径） | 长期走比较器归一（final 差按已归类步差的级联过滤）；短期保留裸比，逐局按归因报告 private/audit/replay-r24-attribution.md 定性 |
 
 ## 已修留痕（本轮，git 有账）
 

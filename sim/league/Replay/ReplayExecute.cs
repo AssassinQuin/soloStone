@@ -697,15 +697,22 @@ internal static class ReplayExecute
             || owner.BoardZone.GetSlot(pos) is not Minion target || target.Card.Id != step.Target.Card) return null;
         bool mastery = owner.Choice?.Choices.Any(id => game.IdEntityDic[id].Card.Id == "BE_017t4") == true;
         if (!mastery || !target.HasDeathrattle) return "BE_017t6";
-        // 过渡不可见、领域和操纵都可用：看下一步——同一只恩佐斯对同一目标再激活、且那一步动了对方
-        // 场面，则这一步是领域（BE_017t6）、操纵留给下一步（12_11_08_46_21-06 第 43/44 步：先领域、
-        // 后操纵的双份触发杀死虚触侍从；顺序反了目标身上就少一次触发）。
+        int enemy = LeagueInvariants.Other(step.Actor);
+        // 本步自己的过渡就动了对方场面：目标带着授予的亡语（上一步领域的）和自己的亡语一起触发——定向的
+        // 分支里只有操纵会触发亡语，对方场面变了就是它（12_11_08_46_21-06 第 44 步：另一只复制体操纵
+        // 德拉克萨顿猎犬，虚触侍从被双份亡语打死；留白让重演照第一项答成了召唤）。
+        if (step.State?.Player(enemy)?.Board is List<MinionState> foe && next.State?.Player(enemy)?.Board is List<MinionState> later
+            && !SameBoard(foe, later)) return "BE_017t4";
+        // 过渡不可见、领域和操纵都可用：看下一步——同一方对同一目标再激活（可以是同卡的另一只复制体）、
+        // 且那一步动了对方场面，则这一步是领域（BE_017t6）、操纵留给下一步（12_11_08_46_21-06 第 43/44 步：
+        // 两只复制体先后领域、操纵，双份触发杀死虚触侍从；顺序反了目标身上就少一次触发）。
         return DomainBeforeMastery(record, s) ? "BE_017t6" : null;
     }
 
     // 目标型分支的领域/操纵都可用且本步过渡不可见时，才向前看一步定顺序（见 LegacyNzothBranch 尾注）。
-    // 本步的对方场面必须没动过（领域只是授予亡语，不动场面）；下一步必须是同一来源、同一目标的激活，
-    // 且它的过渡改动了对方场面——那正是「授予的亡语跟着目标自己的亡语一起触发」的操纵。
+    // 本步的对方场面必须没动过（领域只是授予亡语，不动场面）；下一步必须是同一方的古神对同一目标的激活
+    // （哪一只复制体不限：两只复制体先后对同一目标领域、操纵也是这个形状），且它的过渡改动了对方场面——
+    // 那正是「授予的亡语跟着目标自己的亡语一起触发」的操纵。
     private static bool DomainBeforeMastery(ReplayRecord record, int s)
     {
         var step = record.Steps[s];
@@ -713,7 +720,7 @@ internal static class ReplayExecute
         var afterNext = s + 2 < record.Steps.Count ? record.Steps[s + 2].State : record.Final;
         if (next.Turn != step.Turn || next.Branch != null || next.PickedCard != null || afterNext == null) return false;
         if (next.Source is not { Zone: "PLAY", Kind: "MINION", Card: "BE_017" } sameSource
-            || sameSource.Player != step.Actor || sameSource.Pos != step.Source.Pos) return false;
+            || sameSource.Player != step.Actor) return false;
         if (next.Target is not { Zone: "PLAY", Kind: "MINION" } sameTarget
             || sameTarget.Player != step.Target.Player || sameTarget.Pos != step.Target.Pos
             || !ReplayCapture.SameCard(sameTarget.Card, step.Target.Card)) return false;
@@ -745,6 +752,8 @@ internal static class ReplayExecute
         int sourceId = candidates[0].Source.Id;
         var removed = RemovedFromBoard(record.Steps[s].State, next);
         var sources = CopySourceCards(record.Steps[s].State, next);
+        // 历史冲击（TTN_429t2）遇上同卡的复制体时过的候选不止一个，先都留下，循环完再按记录后文挑。
+        var passing = new List<(TitanTask Task, Game Clone)>();
         foreach (var candidate in candidates)
         {
             // 移除的第二目标已点名，试算与实走都要为它留出一份，不能在第一击提前消耗。
@@ -765,12 +774,67 @@ internal static class ReplayExecute
                 if (pick == null || !Runner.Act(clone, pick)) continue;
                 AnswerFollowUps(clone, actor, record.Steps[s].PickedCard, removed, sources,
                     candidate.Ability.Id == "TTN_429t2" ? next : null, record.Steps[s].State);
-                if (CompareState(clone, next, record.LocalPlayer, null, true).Count == 0) return candidate;
+                if (CompareState(clone, next, record.LocalPlayer, null, true).Count == 0)
+                {
+                    if (candidate.Ability.Id != "TTN_429t2") return candidate;
+                    passing.Add((candidate, clone));
+                }
             }
             catch (Exception caught) when (caught is InvalidOperationException or ArgumentException
                 or NullReferenceException or InvalidCastException) { continue; }
         }
-        return null;
+        if (passing.Count < 2) return passing.FirstOrDefault().Task;
+        // 同卡的古神复制体移走一只，记录的下一段状态分不出移走的是哪只（卡名序列一样）；之后记录里这张卡的
+        // 激活落在幸存的那只身上，用过的技能就认不回去（12_30_18_59_51-03 第 166 步：三只 2/2 恩佐斯复制体，
+        // 按卡名验证三只候选都过，先到的那只把记录留下的那只移走了，第 172 步的召唤分支不在幸存体的技能里，
+        // 后面一路错位）。按记录后文挑：幸存体的已用掩码要走得通后面的移走和激活。
+        foreach (var entry in passing)
+            if (SurvivorsFitRecord(entry.Clone, record, s)) return entry.Task;
+        return passing[0].Task;
+    }
+
+    // 同卡的古神复制体在场时，记录后文里这张卡的每次激活都要有一只幸存体还没用那个分支、每次移走都划得掉一只：
+    // 存在这样的划法就算相容。只看这只卡在对方场上的几只（移走类的技能动的是对方场面）；新复制体一进场，
+    // 后文就不再只由这几只决定，到此为止。旧格式记录没有 branch，没有约束，自然相容。
+    internal static bool SurvivorsFitRecord(Game clone, ReplayRecord record, int s)
+    {
+        int owner = LeagueInvariants.Other(record.Steps[s].Actor);
+        foreach (var group in Player(clone, owner).BoardZone.Slots.OfType<Minion>().Where(OldGodRules.HasAbilities)
+            .GroupBy(minion => minion.Card.Id).Where(group => group.Count() > 1))
+            if (!LineageFits(group.Select(minion => OldGodRules.UsedAbilities(minion)).ToList(), group.Key, owner, record, s))
+                return false;
+        return true;
+    }
+
+    private static bool LineageFits(List<int> masks, string card, int owner, ReplayRecord record, int s)
+    {
+        for (int j = s + 1; j < record.Steps.Count; j++)
+        {
+            var step = record.Steps[j];
+            var board = step.State?.Player(owner)?.Board;
+            int now = board?.Count(minion => minion.Card == card) ?? masks.Count;
+            if (now > masks.Count) return true;
+            if (now < masks.Count)
+            {
+                // 少掉的可以是任意几只（少掉的事发生在这一步之前）：枚举留下的那一组，从这一步接着往后看。
+                bool fit = false;
+                for (int choose = 0; choose < (1 << masks.Count) && !fit; choose++)
+                {
+                    var kept = new List<int>();
+                    for (int i = 0; i < masks.Count; i++) if ((choose & (1 << i)) != 0) kept.Add(masks[i]);
+                    if (kept.Count == now) fit = LineageFits(kept, card, owner, record, j);
+                }
+                return fit;
+            }
+            if (step.Source is not { Zone: "PLAY", Kind: "MINION" } source || source.Player != owner
+                || source.Card != card || step.Branch == null) continue;
+            int index = Array.IndexOf(OldGodRules.Catalog(card), step.Branch);
+            if (index < 0) continue;
+            int bit = 1 << index;
+            if (masks.All(mask => (mask & bit) != 0)) return false;
+            masks = masks.Select(mask => (mask & bit) == 0 ? mask | bit : mask).ToList();
+        }
+        return true;
     }
 
     /// <summary>按移除后的队列和首击前的站位区分同名实体，无法区分时返回空。</summary>

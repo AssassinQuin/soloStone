@@ -28,6 +28,7 @@ internal static class ReplayDriver
     internal static void ReplaySteps(Game game, ReplayRecord record, ReplayReport report, bool verbose, bool continueOnMismatch, Action<ReplayDecision> onDecision)
     {
         var snapshots = new List<Snapshot>();
+        int alternated = -1;   // 刚被换答救回、重进来的那一步：重进后还比不上就不再换答（同一份快照同一组选项，结果一样）
         int local = record.LocalPlayer;
         for (int s = 0; s < record.Steps.Count; s++)
         {
@@ -66,7 +67,10 @@ internal static class ReplayDriver
                 if (diffs.Count != 0)
                 {
                     // 上一步里答过一次记录没有答案的选择（感知宝珠那类）：换一项答再走一遍，最便宜的救法。
-                    if ((retry = TryAlternateAnswer(record, report, snapshots, s, onDecision)) != null) { report.RetriedSteps.Add(number); report.RedoneSteps++; game = retry; continue; }
+                    // 换答只担保这一步之前对上了；这一步本身还没执行，带着对上的局面回到这一步照常走（它做不了、
+                    // 它自己开的私有选择，都走主流程自己的路）。
+                    if (alternated != s && (retry = TryAlternateAnswer(record, report, snapshots, s, onDecision)) != null)
+                    { report.RetriedSteps.Add(number); report.RedoneSteps++; alternated = s; game = retry; s--; continue; }
                     // 这一步之前的状态是上一步执行出来的：上一步里有记录罩不住的随机（随机目标、随机弃牌、抽样本）。
                     // 回到上一步之前，换一条随机数流把这一步重做一遍。
                     if ((retry = TryRetry(record, report, snapshots, s - 1, s, null, onDecision)) != null) { report.RetriedSteps.Add(number); report.RedoneSteps++; game = retry; continue; }

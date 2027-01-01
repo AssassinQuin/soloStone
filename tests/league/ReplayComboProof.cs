@@ -12,6 +12,8 @@ internal static class ReplayComboProof
     {
         CheckFinalRandom();
         CheckDomainMasteryOrder();
+        CheckTwoCopiesDomainThenMastery();
+        CheckSurvivorsFitRecord();
         var pirates = NewGame();
         var owner = pirates.Player1;
         var cannon = LeagueCardsProof.Summon(owner, "GVG_075");
@@ -84,5 +86,63 @@ internal static class ReplayComboProof
         record.Final.P2.Board = record.Steps[1].State.P2.Board;
         Check(ReplayExecute.LegacyNzothBranch(record, 0, seq) == null,
             "the look-ahead stays off when the following transition does not touch the enemy board");
+    }
+
+    // 两只复制体先后对同一目标领域、操纵：下一步的激活来自同卡的另一只也算；本步自己的过渡就动了对方场面
+    // 的定向激活是操纵（目标带着授予的亡语和自己的亡语一起触发）。
+    private static void CheckTwoCopiesDomainThenMastery()
+    {
+        var seq = NewGame();
+        var owner = seq.Player1;
+        var first = LeagueCardsProof.Summon(owner, "BE_017");
+        LeagueCardsProof.Summon(owner, "BE_017");
+        LeagueCardsProof.Summon(owner, "UNG_830");
+        LeagueCardsProof.Summon(seq.Player2, "CS2_200");
+        Mana(owner, 10);
+        Check(OldGodRules.Activate(owner, first), "activate the first copy with both targeted branches available");
+        var target = new EntityRef { Player = 1, Zone = "PLAY", Kind = "MINION", Pos = 3, Card = "UNG_830" };
+        var before = ReplayCapture.CaptureState(seq);
+        var cleared = ReplayCapture.CaptureState(seq);
+        cleared.P2.Board.Clear();
+        var record = new ReplayRecord { LocalPlayer = 1, Steps = new()
+        {
+            new StepInfo { Actor = 1, Turn = seq.Turn, Kind = "option", Block = "PLAY", Target = target, State = before,
+                Source = new() { Player = 1, Zone = "PLAY", Kind = "MINION", Pos = 1, Card = "BE_017" } },
+            new StepInfo { Actor = 1, Turn = seq.Turn, Kind = "option", Block = "PLAY", Target = target, State = before,
+                Source = new() { Player = 1, Zone = "PLAY", Kind = "MINION", Pos = 2, Card = "BE_017" } },
+            new StepInfo { Actor = 1, Turn = seq.Turn, Kind = "end_turn", State = cleared }
+        } };
+        record.Final = cleared;
+        Check(ReplayExecute.LegacyNzothBranch(record, 0, seq) == "BE_017t6",
+            "the other copy's same-target activation that moves the enemy board still makes this step the domain");
+        Check(ReplayExecute.LegacyNzothBranch(record, 1, seq) == "BE_017t4",
+            "a targeted activation whose own transition clears the enemy board is the mastery");
+    }
+
+    // 同卡古神复制体被移走一只时按记录后文挑候选（SurvivorsFitRecord）：幸存体的已用掩码要走得通后面的
+    // 移走和激活。
+    private static void CheckSurvivorsFitRecord()
+    {
+        var game = NewGame();
+        var used = (SabberStoneCore.Enums.GameTag)32700;   // OldGodRules 的已用掩码（按数值取，同 NzothProof）
+        var a = LeagueCardsProof.Summon(game.Player1, "BE_017");
+        var b = LeagueCardsProof.Summon(game.Player1, "BE_017");
+        var two = ReplayCapture.CaptureState(game);
+        var one = ReplayCapture.CaptureState(game);
+        one.P1.Board.RemoveAt(1);
+        var source = new EntityRef { Player = 1, Zone = "PLAY", Kind = "MINION", Pos = 1, Card = "BE_017" };
+        var record = new ReplayRecord { LocalPlayer = 1, Steps = new()
+        {
+            new StepInfo { Actor = 2, Turn = game.Turn, Kind = "block", Block = "PLAY", State = two },
+            new StepInfo { Actor = 2, Turn = game.Turn, Kind = "end_turn", State = two },
+            new StepInfo { Actor = 1, Turn = game.Turn + 1, Kind = "option", Block = "PLAY", Source = source, Branch = "BE_017t3", State = one },
+            new StepInfo { Actor = 1, Turn = game.Turn + 1, Kind = "option", Block = "PLAY", Source = source, Branch = "BE_017t6", State = one }
+        } };
+        a[used] = 10; b[used] = 5;   // 一只用过军团+操纵，另一只用过召唤+领域：留下前者走得通
+        Check(ReplayExecute.SurvivorsFitRecord(game, record, 0),
+            "keeping the body that has not used the call and the domain fits the record");
+        a[used] = 12; b[used] = 5;   // 两只都用过领域：召唤之后领域认不回去
+        Check(!ReplayExecute.SurvivorsFitRecord(game, record, 0),
+            "no survivor can answer the call and then the domain");
     }
 }

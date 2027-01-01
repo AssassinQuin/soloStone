@@ -23,6 +23,7 @@ internal static class AuditRetryProof
     {
         CheckBranch(bury: true);
         CheckBranch(bury: false);
+        CheckBranch(bury: true, nameless: true);
         CheckRejectedAnswer();
         CheckMap();
         CheckRewindEvidence();
@@ -477,10 +478,10 @@ internal static class AuditRetryProof
         MechanicProof.Check(ReplayRetry.MapSecondPick(record, 1) == null, "never cross turns between maps");
     }
 
-    private static void CheckBranch(bool bury)
+    private static void CheckBranch(bool bury, bool nameless = false)
     {
         // ScriptTop 从库底找同名牌，首抽必须唯一，才能让宝珠看到与直录相同的两张牌。
-        var record = NewRecord(Sphere, bury ? 1 : 2);
+        var record = NewRecord(Sphere, nameless ? 4 : bury ? 1 : 2);
         Game game = Open(record);
 
         var expected = new List<(int Actor, int Turn, int Label, Observation Observation)>();
@@ -508,6 +509,8 @@ internal static class AuditRetryProof
             Take<PlayCardTask>(Raptor);
         else
             Take<EndTurnTask>();
+        // 换答之后的那一步日志里没揭晓用的卡（记录侧盲区）：重演做不了这一步。
+        if (nameless) record.Steps[^1].Source.Card = null;
         record.Final = ReplayCapture.CaptureState(game);
 
         var visited = new List<ReplayDecision>();
@@ -515,6 +518,19 @@ internal static class AuditRetryProof
         var deck = visited.Single(d => d.StepIndex == 0).Game.Player1.DeckZone;
         MechanicProof.Check(deck.TopCard.Card.Id == Ogre && deck[deck.Count - 2].Card.Id == Raptor,
             "scripted opening draw preserves both cards that Sphere can draw");
+        if (nameless)
+        {
+            // 正例：换答把这一步之前的状态对上了就收，这一步交给主循环——它做不了照常记成跳过、照记录校正，
+            // 不因为后继执行不了把换对的答整个否掉（否掉了就是一行状态差、换答的决定也不发）。
+            var adopted = visited.Where(d => d.StepIndex == 3).ToArray();
+            MechanicProof.Check(report.RedoneSteps == 1
+                && report.Retries.Count(line => line.Contains("answered with option 2", StringComparison.Ordinal)) == 1
+                && report.Mismatches.Count == 1 && report.Mismatches[0].Contains("cannot replay", StringComparison.Ordinal)
+                && report.SkippedSteps.Contains(5) && adopted.Length == 2 && AnswerCard(adopted[1]) == Bury,
+                "an alternate answer that reproduces the record's next state is kept when the following step cannot be"
+                + " replayed: " + string.Join(" | ", report.Mismatches.Concat(report.Retries)));
+            return;
+        }
         MechanicProof.Check(report.Mismatches.Count == 0 && report.RedoneSteps == (bury ? 1 : 0)
             && report.Retries.Count(line => line.Contains("answered with option 2", StringComparison.Ordinal)) == (bury ? 1 : 0),
             "the replay selects the recorded branch: " + string.Join(" | ", report.Mismatches.Concat(report.Retries)));

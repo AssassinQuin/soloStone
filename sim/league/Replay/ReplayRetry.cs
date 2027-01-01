@@ -93,8 +93,9 @@ internal static class ReplayRetry
     // 记录里没有答案的挂起选择（对手回合开始的「感知宝珠」SCH_259 那类：选择是私有的，日志里没有
     // CHOICE 块，记录就没有这一步），重演照第一项答（「留住牌」），真实对局答的是别的项——下一步
     // 之前武器耐久就对不上（诊断 b 的 game-2026_12_14_19_14_53-17）。把上一步重走一遍，无记录答案的
-    // 选择照第 alt+1 项答（ExecuteStep 的 altAnswer），这一步之前能对上就收。只有日志记录走
+    // 选择照第 alt+1 项答（ExecuteStep 的 altAnswer），这一步之前的状态与记录全等才收。只有日志记录走
     // （引擎记录的每个选择记录里都有答案）；至多五遍试走，比随机重试便宜，排在梯子最前面。
+    // 换答只担保它比过的那一步：这一步本身不替主循环执行，调用方带着对上的局面回到这一步照常走（ReplayDriver）。
     internal static Game TryAlternateAnswer(ReplayRecord record, ReplayReport report, List<Snapshot> snapshots,
         int failedStep, Action<ReplayDecision> onDecision = null)
     {
@@ -128,17 +129,11 @@ internal static class ReplayRetry
                 foreach (int p in new[] { 1, 2 })
                     reordered |= AdoptBoardOrder(Player(clone, p), p,
                         record.Steps[failedStep].State?.Player(p)?.Board, null, $"step {failedStep + 1}");
-            var taken = new List<Snapshot> { new Snapshot { StepIndex = failedStep - 1, Game = snapshot.Game.CloneExact() } };
-            // 这一步开始之前的快照也存住（TryRetry 的 taken 同款）：老格式记录一连串激活、每步的分支都要
-            // 换答试，下一段梯子拿它作底。
-            taken.Add(new Snapshot { StepIndex = failedStep, Game = clone.CloneExact() });
-            // 后继若也是独立选择，先照它自己的默认答案走，不连带改答。
-            int nextAnswer = record.Steps[failedStep].Kind == "choice" ? 0 : alt;
-            if (!ReplayOneOnClone(ref clone, record, failedStep, walked, nextAnswer, report.BoundTargetSteps,
-                finalReport: report, branchReport: report)) continue;
-            snapshots.RemoveAll(snap => snap.StepIndex >= failedStep - 1);
-            snapshots.AddRange(taken);
-            report.StepsCompared = report.StepsMatched = failedStep + 1;
+            // 验收只比不执行：换答之后这一步之前的状态与记录全等（英雄血、手牌都在内）才收，这一步本身留给
+            // 主循环。换答的 alt 只属于重走的那一步；这一步里没有答案的私有选择要 VerifiedOffer 反推，在换答路上
+            // 盲答第一项会把真差异推到下一步才报（12_16_08_36_09-16 第 28/29 步：操纵换答对了，后继的激活却答成
+            // 了召唤，英雄血 22 对 18），这一步做不了（来源卡日志里没揭晓）时更是把换对的答一起否掉。
+            if (!ReplayOneOnClone(ref clone, record, failedStep, walked, execute: false)) continue;
             report.Retries.Add($"step {failedStep + 1}: matched on retry (a choice the record has no answer for was answered"
                 + $" with option {alt + 1})"
                 + (reordered ? "; the activation's board landing was re-ordered to the record's" : ""));
@@ -532,9 +527,10 @@ internal static class ReplayRetry
 
     // 在克隆上把一步完整走一遍（比状态、摆牌库、执行）。克隆上不写报告，行不行只看结果。
     // sample 非空时这一步的决定收进它（TryRetry 的试走：采纳与否定了才知道，先收后发）。
+    // execute 为 false 时只做比状态那一段（TryAlternateAnswer 的验收：换答之后这一步之前对上了就收，这一步留给主循环）。
     private static bool ReplayOneOnClone(ref Game clone, ReplayRecord record, int s, List<ReplayDecision> sample = null, int altAnswer = 0,
         SortedSet<int> acceptedTargets = null, List<string> residual = null, HashSet<string> unchanged = null,
-        ReplayReport finalReport = null, ReplayReport branchReport = null)
+        ReplayReport branchReport = null, bool execute = true)
     {
         // 正常执行延后比较挂起的选择，重试也必须使用相同的快照边界。
         var diffs = new List<string>();
@@ -544,12 +540,7 @@ internal static class ReplayRetry
         // 决定自带动作前快照，后续试走会继续修改当前局面。
         Action<ReplayDecision> collect = sample == null ? null : sample.Add;
         if (diffs.Count != 0 && (residual == null || !diffs.SequenceEqual(residual))) return false;
-        // 换答成功时已经执行了下一步，主循环不会再进该步。只在最后一段核对成功后登记回复。
-        if (finalReport != null && ReplayHealing.TrySingletonHeal(clone, record, s, finalReport, collect) is { } healed)
-        {
-            clone = healed;
-            return true;
-        }
+        if (!execute) return true;
         // 失败的随机流不写报告。最后一步成功后调用方直接接收克隆，补记这一步反推的技能。
         string branch = null;
         if (ExecuteStep(clone, record, s, null, collect, altAnswer, acceptedTargets,

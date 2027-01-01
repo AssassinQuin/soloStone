@@ -72,7 +72,7 @@ internal static class ReplayResync
                 if (excess != 0) hero.AttackDamage = want.Hero.Attack - excess;
             }
             ResyncHand(player, want, p == record.LocalPlayer, report);
-            ResyncBoard(player, p, want.Board, report, record, afterStep);
+            ResyncBoard(player, p, want.Board, report, record, afterStep, want.Hand);
             ResyncSecrets(player, want.Secrets, $"p{p}.secrets", report);
             if (want.Power != null && hero.HeroPower != null)
             {
@@ -179,9 +179,9 @@ internal static class ReplayResync
                 player.HandZone[i].Cost = cost;
     }
 
-    /// <summary>校正可见战场，保留可辨认的泰坦技能、休眠进度和跨回合突袭随从的入场状态。</summary>
+    /// <summary>校正可见战场，保留可辨认的泰坦技能、休眠进度和跨回合突袭随从的入场状态；记录手里仍点名的牌不算死。</summary>
     internal static void ResyncBoard(Controller player, int playerNumber, List<MinionState> want, ReplayReport report,
-        ReplayRecord record, int afterStep)
+        ReplayRecord record, int afterStep, List<string> hand = null)
     {
         want ??= new List<MinionState>();
         var have = player.BoardZone.Slots.ToList();
@@ -265,7 +265,12 @@ internal static class ReplayResync
                 // 少复活一只）。移出前补一条死亡事实，走引擎 Facts.Died 的同一条路；亡语和死亡触发本身
                 // 不补——那些效果已随记录的状态摆进场面，重演再放一遍就是双份。登记进墓地的才是记录的
                 // 去处；登记不了的（换体出来的实体没有棋盘入场标注）退回搁置区移出，照旧。
-                if (entity is Minion dead && EngineDied != null)
+                // 记录这一段状态的手里（hand 是本方手牌的名单）还拿着同一张牌时，多出来的这只是换了身份的
+                // 占位，不是死的：肮脏老鼠从占位牌库里拉出来的爆炸绵羊（GVG_076）在记录里一直在对方手里，
+                // 从没上过场——登记成死的，大军到后面就把它复活出来（12_10_09_03_57-07 第 28/46 步）。
+                // 照旧退回搁置区。
+                bool held = hand != null && hand.Any(id => id != null && ReplayCapture.SameCard(id, entity.Card.Id));
+                if (entity is Minion dead && EngineDied != null && !held)
                 {
                     try
                     {

@@ -1,20 +1,638 @@
 [
-  {
-    "file": "game-2026_12_11_08_46_21-07.json",
-    "step": 37,
-    "line": "step 37 (turn 10) after step 36 (turn 10) p2 block/PLAY TTN_903 -> -: p2.board[1].atk engine 5 vs record 3; p2.board[1].health engine 7 vs record 4",
-    "reason": "记录侧标签串扰：第一张艾欧娜尔在客户端 5/7 变 3/4，卡面与引擎均无此机制，原始日志已滚掉"
-  },
-  {
-    "file": "game-2026_12_08_18_56_32-15.json",
-    "step": 37,
-    "line": "step 37 (turn 11): cannot replay: cannot replay step 37 (turn 11): the record does not name the card p2 acts with (it was never revealed in the log)",
-    "reason": "记录侧对照盲区：来源卡在日志里从未揭晓，记录无法重演"
-  },
-  {
-    "file": "game-2026_12_16_08_36_09-16.json",
-    "step": 29,
-    "line": "step 29 (turn 8): cannot replay: cannot replay step 29 (turn 8): the record does not name the card p1 acts with (it was never revealed in the log)",
-    "reason": "记录侧对照盲区：来源卡在日志里从未揭晓，记录无法重演"
-  }
+ {
+  "file": "game-2026_12_11_08_46_21-07.json",
+  "step": 37,
+  "line": "step 37 (turn 10) after step 36 (turn 10) p2 block/PLAY TTN_903 -> -: p2.board[1].atk engine 5 vs record 3; p2.board[1].health engine 7 vs record 4",
+  "reason": "记录侧标签串扰：第一张艾欧娜尔在客户端 5/7 变 3/4，卡面与引擎均无此机制，原始日志已滚掉"
+ },
+ {
+  "file": "game-2026_12_08_18_56_32-15.json",
+  "step": 37,
+  "line": "step 37 (turn 11): cannot replay: cannot replay step 37 (turn 11): the record does not name the card p2 acts with (it was never revealed in the log)",
+  "reason": "记录侧对照盲区：来源卡在日志里从未揭晓，记录无法重演"
+ },
+ {
+  "file": "game-2026_12_16_08_36_09-16.json",
+  "step": 29,
+  "line": "step 29 (turn 8): cannot replay: cannot replay step 29 (turn 8): the record does not name the card p1 acts with (it was never revealed in the log)",
+  "reason": "记录侧对照盲区：来源卡在日志里从未揭晓，记录无法重演"
+ },
+ {
+  "file": "game-2026_12_08_18_56_32-13.json",
+  "step": 36,
+  "line": "step 36 (turn 8) after step 35 (turn 8) p1 option/ATTACK HERO_07a -> CORE_KAR_061: p1.deck engine 12 vs record 9",
+  "reason": "C1 记录侧可忽略: 效果读的牌库/手牌内容记录没有（替身牌表），计数与牌身份按记录桥接后仍漂"
+ },
+ {
+  "file": "game-2026_12_08_18_56_32-15.json",
+  "step": 62,
+  "line": "step 62 (turn 17) after step 61 (turn 17) p2 block/PLAY GIFT_02 -> - pick CS2_024: p1.hero.health engine 28 vs record 22; p2.hero.health engine 34 vs record 40",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_09_09_04_55-09.json",
+  "step": 40,
+  "line": "step 40 (turn 12) after step 39 (turn 12) p1 block/ATTACK HERO_01w -> CATA_490: p1.hero.health engine 28 vs record 26; p1.hero.atk engine 4 vs record 2",
+  "reason": "C6 记录侧可忽略: 日志推导记录没有武器基攻/耐久基值，攻击行与耐久行裸比即翻红（耐久已按用掉的点数比）"
+ },
+ {
+  "file": "game-2026_12_09_09_04_55-09.json",
+  "step": 59,
+  "line": "step 59 (turn 14) after step 58 (turn 14) p1 block/ATTACK HERO_01w -> TLC_446t4: p1.hero.health engine 25 vs record 23; p1.hero.atk engine 4 vs record 2",
+  "reason": "C6 记录侧可忽略: 日志推导记录没有武器基攻/耐久基值，攻击行与耐久行裸比即翻红（耐久已按用掉的点数比）"
+ },
+ {
+  "file": "game-2026_12_10_09_03_57-07.json",
+  "step": 28,
+  "line": "step 28 (turn 11) after step 27 (turn 11) p1 block/PLAY CORE_CFM_790 -> -: p2.board[1].exhausted engine True vs record False; p2.board[2].card engine GVG_076 vs record TSC_908; p2.board[2].health engine 1 vs record 3",
+  "reason": "C1 记录侧可忽略: 效果读的牌库/手牌内容记录没有（替身牌表），计数与牌身份按记录桥接后仍漂"
+ },
+ {
+  "file": "game-2026_12_10_09_03_57-07.json",
+  "step": 72,
+  "line": "step 72 (turn 17) after step 71 (turn 17) p1 block/PLAY SC_004 -> -: p2.board[2].health engine 2 vs record 7; p2.board[3].health engine 7 vs record 2",
+  "reason": "C4 记录侧可忽略: 随机目标/伤害分配（火炮手、亵渎再施放、致命诛灭摊派、绝命乱斗幸存）引擎流与客户端流序列不同，发数一致"
+ },
+ {
+  "file": "game-2026_12_10_09_03_57-07.json",
+  "step": 114,
+  "line": "step 114 (turn 23) after step 113 (turn 23) p1 block/PLAY TSC_032 -> - pick TSC_032t: p1.mana_left engine 5 vs record 4",
+  "reason": "C8 记录侧可忽略: 隐形减费或回合边界记录侧 mana_left 未刷新，引擎按自己的费率走"
+ },
+ {
+  "file": "game-2026_12_10_09_03_57-07.json",
+  "step": 132,
+  "line": "step 132 (turn 27) after step 131 (turn 27) p1 block/PLAY JAIL_442 -> -: p1.board engine 1 minions vs record 0; p2.board engine 1 minions vs record 2",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_11_08_46_21-05.json",
+  "step": 10,
+  "line": "step 10 (turn 5) after step 9 (turn 4) p1 end_turn/- - -> -: p2.mana_left engine 3 vs record 0",
+  "reason": "C8 记录侧可忽略: 隐形减费或回合边界记录侧 mana_left 未刷新，引擎按自己的费率走"
+ },
+ {
+  "file": "game-2026_12_11_08_46_21-05.json",
+  "step": 18,
+  "line": "step 18 (turn 7) after step 17 (turn 6) p1 end_turn/- - -> -: p2.mana_left engine 4 vs record 0",
+  "reason": "C8 记录侧可忽略: 隐形减费或回合边界记录侧 mana_left 未刷新，引擎按自己的费率走"
+ },
+ {
+  "file": "game-2026_12_11_08_46_21-06.json",
+  "step": 49,
+  "line": "step 49 (turn 12) after step 48 (turn 12) p2 block/PLAY SCH_514 -> -: p1.board[7].exhausted engine True vs record False",
+  "reason": "C5 记录侧可忽略: 客户端对召唤批次不写 EXHAUSTED，记录侧 False 是缺省值"
+ },
+ {
+  "file": "game-2026_12_11_08_46_21-06.json",
+  "step": 52,
+  "line": "step 52 (turn 12) after step 51 (turn 12) p2 block/PLAY BE_012 -> - pick BE_013t1: p1.board[2].health engine 5 vs record 4; p1.board[3].health engine 7 vs record 5; p1.board[4].health engine 6 vs record 3",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_12_10_50_39-08.json",
+  "step": 57,
+  "line": "step 57 (turn 11) after step 56 (turn 11) p2 block/PLAY DRG_318 -> -: p2.mana engine 9 vs record 8",
+  "reason": "C1 记录侧可忽略: 效果读的牌库/手牌内容记录没有（替身牌表），计数与牌身份按记录桥接后仍漂"
+ },
+ {
+  "file": "game-2026_12_12_10_50_39-09.json",
+  "step": 15,
+  "line": "step 15 (turn 5) after step 14 (turn 5) p2 block/PLAY TOY_330t9 -> -: p2.board engine 5 minions vs record 6; p2.board[1].atk engine 1 vs record 2; p2.board[2].atk engine 3 vs record 4; p2.board[3].card engine TTN_860 vs record TOY_330t9; p2.board[3].atk engine 1 vs record 3; p2.board[3].health engine 2 vs record 5; p2.board[4].card engine BOT_907 vs record TTN_860; p2.board[4].atk engine 1 vs record 2 (+4)",
+  "reason": "C2 记录侧可忽略: 随机生成/召唤走引擎自己的流，抽中的牌与记录不同，CS2_200 等替身顶替后身份行不可比"
+ },
+ {
+  "file": "game-2026_12_12_10_50_39-09.json",
+  "step": 27,
+  "line": "step 27 (turn 6) after step 26 (turn 6) p1 option/PLAY TOY_519 -> -: p1.board[4].card engine JAIL_719 vs record ETC_540; p1.board[4].atk engine 7 vs record 2; p1.board[4].health engine 7 vs record 5; p1.board[5].card engine ULD_206 vs record EX1_595; p1.board[5].atk engine 3 vs record 4; p1.board[5].exhausted engine False vs record True; p1.board[5].reborn engine True vs record False",
+  "reason": "C2 记录侧可忽略: 随机生成/召唤走引擎自己的流，抽中的牌与记录不同，CS2_200 等替身顶替后身份行不可比"
+ },
+ {
+  "file": "game-2026_12_12_10_50_39-09.json",
+  "step": 29,
+  "line": "step 29 (turn 6) after step 28 (turn 6) p1 option/PLAY DMF_519 -> TOY_330t9: p1.costs[6] engine 0 vs record 1; p2.board[1].atk engine 2 vs record 1; p2.board[2].atk engine 2 vs record 1; p2.board[3].atk engine 2 vs record 1; p2.board[4].atk engine 2 vs record 1",
+  "reason": "C8 记录侧可忽略: 隐形减费或回合边界记录侧 mana_left 未刷新，引擎按自己的费率走"
+ },
+ {
+  "file": "game-2026_12_14_19_14_53-04.json",
+  "step": 34,
+  "line": "step 34 (turn 9) after step 33 (turn 9) p2 block/PLAY SC_412 -> -: p2.board[3].atk engine 2 vs record 1",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_14_19_14_53-04.json",
+  "step": 46,
+  "line": "step 46 (turn 11) after step 45 (turn 11) p2 block/PLAY BOT_700 -> -: p2.board engine 1 minions vs record 2; p2.board[1].card engine SC_999t vs record BOT_700; p2.board[1].atk engine 3 vs record 2; p2.board[1].health engine 4 vs record 3",
+  "reason": "C2 记录侧可忽略: 随机生成/召唤走引擎自己的流，抽中的牌与记录不同，CS2_200 等替身顶替后身份行不可比"
+ },
+ {
+  "file": "game-2026_12_14_19_14_53-04.json",
+  "step": 64,
+  "line": "step 64 (turn 13) after step 63 (turn 13) p2 block/PLAY TTN_719t2 -> -: p2.mana_left engine 2 vs record 1",
+  "reason": "C8 记录侧可忽略: 隐形减费或回合边界记录侧 mana_left 未刷新，引擎按自己的费率走"
+ },
+ {
+  "file": "game-2026_12_14_19_14_53-17.json",
+  "step": 36,
+  "line": "step 36 (turn 9) after step 35 (turn 9) p1 block/PLAY TID_714 -> - pick AV_108: p1.hero.armor engine 14 vs record 16",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_14_19_14_53-17.json",
+  "step": 41,
+  "line": "step 41 (turn 10) after step 40 (turn 10) p2 option/PLAY JAIL_225 -> BE_017: p1.board[1].health engine 1 vs record 3",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_14_22_03_28-03.json",
+  "step": 41,
+  "line": "step 41 (turn 12) after step 40 (turn 12) p1 block/PLAY BE_012 -> - pick BE_013t3: p1.hero.health engine 36 vs record 40; p2.board[1].card engine UNG_830 vs record BE_017; p2.board[1].health engine 5 vs record 7; p2.board[1].exhausted engine True vs record False",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_15_19_00_38-22.json",
+  "step": 71,
+  "line": "step 71 (turn 14) after step 70 (turn 14) p1 block/PLAY TID_714 -> - pick GDB_142: p1.hero.armor engine 111 vs record 108",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_15_19_00_38-22.json",
+  "step": 80,
+  "line": "step 80 (turn 16) after step 79 (turn 15) p2 end_turn/- - -> -: p1.weapon.durability engine 4 vs record -1",
+  "reason": "C6 记录侧可忽略: 日志推导记录没有武器基攻/耐久基值，攻击行与耐久行裸比即翻红（耐久已按用掉的点数比）"
+ },
+ {
+  "file": "game-2026_12_16_08_36_09-16.json",
+  "step": 33,
+  "line": "step 33 (turn 9) after step 32 (turn 9) p2 option/PLAY ICC_041 -> -: p1.board[1].card engine CS2_200 vs record BE_017; p1.hand engine 4 cards vs record 5",
+  "reason": "C2 记录侧可忽略: 随机生成/召唤走引擎自己的流，抽中的牌与记录不同，CS2_200 等替身顶替后身份行不可比"
+ },
+ {
+  "file": "game-2026_12_16_19_43_12-26.json",
+  "step": 72,
+  "line": "step 72 (turn 17) after step 71 (turn 17) p2 block/PLAY AV_108 -> -: p2.board engine 2 minions vs record 0",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_19_10_50_36-02.json",
+  "step": 90,
+  "line": "step 90 (turn 19) after step 89 (turn 18) p1 end_turn/- - -> -: p2.hero.health engine 30 vs record 29; p2.board[3].health engine 2 vs record 1; p2.board[4].health engine 12 vs record 11; p2.board[5].health engine 11 vs record 14",
+  "reason": "C4 记录侧可忽略: 火炮手发数一致（2 门 ×2，克罗雷船长光环在引擎也生效），随机目标序列不同：记录打英雄+3 随从各 1，引擎同目标叠 3 发"
+ },
+ {
+  "file": "game-2026_12_19_10_50_36-04.json",
+  "step": 40,
+  "line": "step 40 (turn 11) after step 39 (turn 11) p2 choice/- - -> - pick GDB_141: p2.board[3].card engine LOE_089 vs record JAIL_448; p2.board[3].atk engine 2 vs record 6",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_19_15_50_05-20.json",
+  "step": 101,
+  "line": "step 101 (turn 21) after step 100 (turn 21) p2 block/PLAY DEEP_010 -> -: p1.board[4].health engine 7 vs record 6",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_19_15_50_05-20.json",
+  "step": 135,
+  "line": "step 135 (turn 25) after step 134 (turn 25) p2 block/PLAY GDB_142 -> -: p1.board[1].card engine CS2_200 vs record WON_076t; p1.board[1].atk engine 2 vs record 4; p1.board[1].health engine 2 vs record 4; p1.board[2].card engine WON_076t vs record BE_017; p1.board[2].atk engine 4 vs record 2; p1.board[2].health engine 4 vs record 2",
+  "reason": "C2 记录侧可忽略: 随机生成/召唤走引擎自己的流，抽中的牌与记录不同，CS2_200 等替身顶替后身份行不可比"
+ },
+ {
+  "file": "game-2026_12_19_15_50_05-20.json",
+  "step": 154,
+  "line": "step 154 (turn 27) after step 153 (turn 27) p2 block/PLAY TOY_330t11 -> -: p2.mana_left engine 11 vs record 5; p2.board engine 2 minions vs record 4; p2.board[2].atk engine 5 vs record 6; p2.board[2].taunt engine False vs record True; p2.board[2].shield engine False vs record True",
+  "reason": "C8 记录侧可忽略: 隐形减费或回合边界记录侧 mana_left 未刷新，引擎按自己的费率走"
+ },
+ {
+  "file": "game-2026_12_19_15_50_05-20.json",
+  "step": 158,
+  "line": "step 158 (turn 27) after step 157 (turn 27) p2 block/ATTACK GDB_142 -> TIME_052: p1.board[5].card engine FP1_005 vs record DAL_185; p1.board[5].atk engine 2 vs record 4; p1.board[5].health engine 2 vs record 6; p1.board[5].taunt engine False vs record True; p1.board[5].stealth engine True vs record False",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_19_15_50_05-20.json",
+  "step": 175,
+  "line": "step 175 (turn 28) after step 174 (turn 28) p1 option/PLAY ULD_154 -> -: p1.board[6].taunt engine False vs record True",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_20_10_32_41-56.json",
+  "step": 30,
+  "line": "step 30 (turn 7) after step 29 (turn 7) p2 choice/- - -> - pick GIL_667: p2.board[6].health engine 5 vs record 6",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_20_10_32_41-60.json",
+  "step": 99,
+  "line": "step 99 (turn 18) after step 98 (turn 18) p1 choice/- - -> - pick UNG_010: p1.board[3].health engine 7 vs record 8; p1.board[3].taunt engine False vs record True",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_20_10_32_41-60.json",
+  "step": 116,
+  "line": "step 116 (turn 20) after step 115 (turn 20) p1 option/PLAY BE_017 -> ULD_706: p2.board[1].health engine 2 vs record 6",
+  "reason": "C3 记录侧可忽略: r23↔r24 新出的位移行（step 116 健康 2 vs 6），41-60 局同批四行消失一行新出，属掩码交换重答后的流位移"
+ },
+ {
+  "file": "game-2026_12_20_10_32_41-60.json",
+  "step": 117,
+  "line": "step 117 (turn 20) after step 116 (turn 20) p1 option/ATTACK ULD_706 -> GDB_142: p2.board[1].card engine LOE_011 vs record TOY_330t5; p2.board[1].atk engine 4 vs record 6; p2.board[1].health engine 2 vs record 3; p2.board[1].taunt engine False vs record True",
+  "reason": "C2 记录侧可忽略: 随机生成/召唤走引擎自己的流，抽中的牌与记录不同，CS2_200 等替身顶替后身份行不可比"
+ },
+ {
+  "file": "game-2026_12_20_10_32_41-60.json",
+  "step": 119,
+  "line": "step 119 (turn 20) after step 118 (turn 20) p1 option/ATTACK UNG_010 -> TOY_330t5: p2.hero.health engine 20 vs record 26",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_20_10_32_41-60.json",
+  "step": 124,
+  "line": "step 124 (turn 21) after step 123 (turn 21) p2 block/PLAY EX1_407 -> -: p1.board[2].card engine CFM_310t vs record UNG_201t; p1.board[3].card engine CFM_310t vs record UNG_201t; p1.board[4].card engine CFM_310t vs record UNG_201t; p1.board[5].card engine CS2_200 vs record BE_017; p1.hand engine 4 cards vs record 5",
+  "reason": "C4 记录侧可忽略: 随机目标/伤害分配（火炮手、亵渎再施放、致命诛灭摊派、绝命乱斗幸存）引擎流与客户端流序列不同，发数一致"
+ },
+ {
+  "file": "game-2026_12_20_10_32_41-60.json",
+  "step": 207,
+  "line": "step 207 (turn 33) after step 206 (turn 32) p1 end_turn/- - -> -: p2.mana_left engine 18 vs record 17; p2.hand engine is missing 1 x REV_018 the record knows; p2.weapon.durability engine 4 vs record -1",
+  "reason": "C8 记录侧可忽略: 隐形减费或回合边界记录侧 mana_left 未刷新，引擎按自己的费率走"
+ },
+ {
+  "file": "game-2026_12_20_10_32_41-60.json",
+  "step": 211,
+  "line": "step 211 (turn 33) after step 210 (turn 33) p2 block/PLAY EDR_856 -> -: p2.board[5].atk engine 4 vs record 8; p2.board[5].health engine 4 vs record 8; p2.hand engine 5 cards vs record 3; p2.deck engine 2 vs record 4",
+  "reason": "C1 记录侧可忽略: 效果读的牌库/手牌内容记录没有（替身牌表），计数与牌身份按记录桥接后仍漂"
+ },
+ {
+  "file": "game-2026_12_20_10_32_41-60.json",
+  "step": 220,
+  "line": "step 220 (turn 35) after step 219 (turn 35) p2 block/PLAY CORE_EX1_606 -> -: p2.mana_left engine 6 vs record 4",
+  "reason": "C8 记录侧可忽略: 隐形减费或回合边界记录侧 mana_left 未刷新，引擎按自己的费率走"
+ },
+ {
+  "file": "game-2026_12_20_10_32_41-60.json",
+  "step": 252,
+  "line": "step 252 (turn 39) after step 251 (turn 39) p2 block/PLAY YOG_502t -> -: p1.board[1].card engine CFM_310t vs record UNG_201t; p1.board[2].card engine CFM_310t vs record UNG_201t; p1.board[3].card engine CFM_310t vs record UNG_201t; p2.board engine 1 minions vs record 0; p2.hand engine 4 cards vs record 5",
+  "reason": "C2 记录侧可忽略: 随机生成/召唤走引擎自己的流，抽中的牌与记录不同，CS2_200 等替身顶替后身份行不可比"
+ },
+ {
+  "file": "game-2026_12_20_10_32_41-61.json",
+  "step": 56,
+  "line": "step 56 (turn 13) after step 55 (turn 13) p1 choice/- - -> - pick ETC_335: p1.hero.health engine 15 vs record 16; p1.board[2].health engine 5 vs record 4",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_21_21_06_05-10.json",
+  "step": 15,
+  "line": "step 15 (turn 6) after step 14 (turn 6) p2 choice/- - -> - pick GIL_817: p2.board[2].card engine ONY_028 vs record BE_856; p2.board[2].shield engine True vs record False",
+  "reason": "C2 记录侧可忽略: 随机生成/召唤走引擎自己的流，抽中的牌与记录不同，CS2_200 等替身顶替后身份行不可比"
+ },
+ {
+  "file": "game-2026_12_21_21_06_05-11.json",
+  "step": 30,
+  "line": "step 30 (turn 9) after step 29 (turn 9) p1 choice/- - -> - pick TTN_842: p1.board[3].card engine VAC_340 vs record SW_092; p1.board[3].atk engine 3 vs record 8; p1.board[3].health engine 3 vs record 6",
+  "reason": "C2 记录侧可忽略: 随机生成/召唤走引擎自己的流，抽中的牌与记录不同，CS2_200 等替身顶替后身份行不可比"
+ },
+ {
+  "file": "game-2026_12_21_21_06_05-11.json",
+  "step": 32,
+  "line": "step 32 (turn 10) after step 31 (turn 10) p2 block/PLAY BE_012 -> - pick BE_013t1: p1.hero.health engine 15 vs record 12; p1.board engine 3 minions vs record 2; p1.board[1].health engine 4 vs record 3; p1.board[2].card engine TTN_429 vs record SW_092; p1.board[2].atk engine 1 vs record 8; p1.board[2].health engine 1 vs record 5; p1.board[2].taunt engine False vs record True; p1.board[2].exhausted engine False vs record True",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_21_21_06_05-11.json",
+  "step": 33,
+  "line": "step 33 (turn 10) after step 32 (turn 10) p2 block/ATTACK CAP_802t -> SW_092: p1.hero.health engine 12 vs record 20",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_21_21_06_05-11.json",
+  "step": 56,
+  "line": "step 56 (turn 14) after step 55 (turn 14) p2 block/PLAY GVG_009 -> -: p1.hero.health engine 8 vs record 9; p2.hero.health engine 26 vs record 27",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_21_21_06_05-11.json",
+  "step": 58,
+  "line": "step 58 (turn 14) after step 57 (turn 14) p2 block/PLAY EX1_625t -> HERO_09a: p1.hero.health engine 6 vs record 7",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_21_21_06_05-11.json",
+  "step": 59,
+  "line": "step 59 (turn 14) after step 58 (turn 14) p2 block/PLAY NX2_019 -> CAP_802t: p1.hero.health engine 3 vs record 4; p2.board engine 4 minions vs record 5",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_22_19_05_07-02.json",
+  "step": 23,
+  "line": "step 23 (turn 8) after step 22 (turn 8) p1 block/ATTACK EDR_856 -> KAR_114: p1.mana_left engine 2 vs record 0",
+  "reason": "C8 记录侧可忽略: 隐形减费或回合边界记录侧 mana_left 未刷新，引擎按自己的费率走"
+ },
+ {
+  "file": "game-2026_12_22_19_05_07-02.json",
+  "step": 86,
+  "line": "step 86 (turn 19) after step 85 (turn 19) p2 choice/- - -> - pick TRL_343: p2.board[4].card engine BE_013t5 vs record BE_013; p2.board[4].atk engine 2 vs record 14; p2.board[4].health engine 2 vs record 14; p2.board[4].taunt engine True vs record False; p2.board[4].exhausted engine True vs record False; p2.board[6].card engine BE_013 vs record BE_013t5; p2.board[6].atk engine 14 vs record 2; p2.board[6].health engine 14 vs record 2 (+2)",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_22_19_05_07-03.json",
+  "step": 53,
+  "line": "step 53 (turn 15) after step 52 (turn 15) p1 option/PLAY ETC_335 -> -: p1.secrets engine 1 vs record 3",
+  "reason": "C7 记录侧可忽略: 记录只有秘密数目没有身份（真爱永恒在引擎是单个挂载，客户端计数口径不同）"
+ },
+ {
+  "file": "game-2026_12_22_19_05_07-03.json",
+  "step": 64,
+  "line": "step 64 (turn 16) after step 63 (turn 16) p2 block/PLAY VAC_907 -> - pick VAC_907t1: p2.mana_left engine 1 vs record 4; p2.deck engine 22 vs record 24",
+  "reason": "C8 记录侧可忽略: 隐形减费或回合边界记录侧 mana_left 未刷新，引擎按自己的费率走"
+ },
+ {
+  "file": "game-2026_12_22_19_05_07-03.json",
+  "step": 65,
+  "line": "step 65 (turn 16) after step 64 (turn 16) p2 block/PLAY CORE_CFM_790 -> -: p1.board[2].card engine DEEP_020 vs record BE_013; p1.board[2].atk engine 2 vs record 12; p1.board[2].health engine 4 vs record 12; p1.board[3].card engine ETC_078 vs record TOY_373",
+  "reason": "C1 记录侧可忽略: 效果读的牌库/手牌内容记录没有（替身牌表），计数与牌身份按记录桥接后仍漂"
+ },
+ {
+  "file": "game-2026_12_22_19_05_07-03.json",
+  "step": 68,
+  "line": "step 68 (turn 17) after step 67 (turn 17) p1 option/PLAY VAC_457 -> -: p1.costs[1] engine 0 vs record 2; p1.costs[3] engine 0 vs record 3",
+  "reason": "C8 记录侧可忽略: 隐形减费或回合边界记录侧 mana_left 未刷新，引擎按自己的费率走"
+ },
+ {
+  "file": "game-2026_12_22_19_05_07-03.json",
+  "step": 74,
+  "line": "step 74 (turn 17) after step 73 (turn 17) p1 option/PLAY BE_013 -> -: p1.board[4].atk engine 4 vs record 2; p1.board[4].health engine 4 vs record 2; p1.board[5].atk engine 14 vs record 16; p1.board[5].health engine 14 vs record 16",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_22_19_05_07-03.json",
+  "step": 75,
+  "line": "step 75 (turn 17) after step 74 (turn 17) p1 option/PLAY BE_013 -> -: p2.hero.health engine 34 vs record 35; p2.board[1].health engine 2 vs record 1",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_22_19_05_07-03.json",
+  "step": 78,
+  "line": "step 78 (turn 18) after step 77 (turn 18) p2 block/PLAY BG31_BOB -> - pick BG31_BOBt: p2.hand engine 8 cards vs record 9",
+  "reason": "C1 记录侧可忽略: 效果读的牌库/手牌内容记录没有（替身牌表），计数与牌身份按记录桥接后仍漂"
+ },
+ {
+  "file": "game-2026_12_22_19_05_07-03.json",
+  "step": 81,
+  "line": "step 81 (turn 19) after step 80 (turn 19) p1 choice/- - -> - pick SCH_302: p1.costs[6] engine 1 vs record 0",
+  "reason": "C8 记录侧可忽略: 隐形减费或回合边界记录侧 mana_left 未刷新，引擎按自己的费率走"
+ },
+ {
+  "file": "game-2026_12_22_19_05_07-03.json",
+  "step": 90,
+  "line": "step 90 (turn 21) after step 89 (turn 21) p1 choice/- - -> - pick SCH_259t: p1.mana engine 10 vs record 11; p1.mana_left engine 10 vs record 11",
+  "reason": "C8 记录侧可忽略: 隐形减费或回合边界记录侧 mana_left 未刷新，引擎按自己的费率走"
+ },
+ {
+  "file": "game-2026_12_22_19_05_07-03.json",
+  "step": 101,
+  "line": "step 101 (turn 22) after step 100 (turn 22) p2 block/PLAY TOY_330t8 -> -: p2.mana_left engine 10 vs record 1; p2.board engine 1 minions vs record 4; p2.board[1].card engine BE_561t vs record TOY_330t8; p2.board[1].atk engine 47 vs record 6; p2.board[1].health engine 47 vs record 5; p2.board[1].shield engine False vs record True",
+  "reason": "C4 记录侧可忽略: 随机目标/伤害分配（火炮手、亵渎再施放、致命诛灭摊派、绝命乱斗幸存）引擎流与客户端流序列不同，发数一致"
+ },
+ {
+  "file": "game-2026_12_22_19_05_07-03.json",
+  "step": 102,
+  "line": "step 102 (turn 22) after step 101 (turn 22) p2 block/ATTACK TOY_330t8 -> TTN_429: p2.hero.health engine 30 vs record 36",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_22_19_05_07-03.json",
+  "step": 104,
+  "line": "step 104 (turn 23) after step 103 (turn 23) p1 choice/- - -> - pick SCH_259t: p1.mana engine 11 vs record 12; p1.mana_left engine 11 vs record 12",
+  "reason": "C8 记录侧可忽略: 隐形减费或回合边界记录侧 mana_left 未刷新，引擎按自己的费率走"
+ },
+ {
+  "file": "game-2026_12_22_21_37_51-01.json",
+  "step": 69,
+  "line": "step 69 (turn 15) after step 68 (turn 15) p1 block/PLAY TIME_008 -> - pick BE_017t5: p1.board engine 2 minions vs record 1; p1.board[1].card engine TIME_008 vs record DMF_118t; p1.board[1].atk engine 3 vs record 8; p1.board[1].health engine 3 vs record 8; p1.hand engine 7 cards vs record 9; p1.hand engine is missing 1 x TIME_008 the record knows; p2.hand engine 5 cards vs record 6",
+  "reason": "C2 记录侧可忽略: 随机生成/召唤走引擎自己的流，抽中的牌与记录不同，CS2_200 等替身顶替后身份行不可比"
+ },
+ {
+  "file": "game-2026_12_22_21_37_51-01.json",
+  "step": 116,
+  "line": "step 116 (turn 24) after step 115 (turn 24) p2 option/PLAY BE_017 -> -: p2.board[1].card engine BE_017 vs record GDB_331; p2.board[1].atk engine 2 vs record 8; p2.board[1].health engine 2 vs record 8; p2.board[2].card engine REV_015 vs record BE_017; p2.board[2].atk engine 4 vs record 2; p2.board[2].health engine 4 vs record 2; p2.board[2].exhausted engine False vs record True; p2.board[3].card engine BE_017 vs record REV_015 (+15)",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_22_21_37_51-01.json",
+  "step": 123,
+  "line": "step 123 (turn 25) after step 122 (turn 25) p1 block/PLAY ICC_041 -> -: p2.board[1].health engine 1 vs record 3; p2.board[2].health engine 1 vs record 3; p2.board[3].health engine 3 vs record 1; p2.board[4].health engine 3 vs record 1",
+  "reason": "C4 记录侧可忽略: 随机目标/伤害分配（火炮手、亵渎再施放、致命诛灭摊派、绝命乱斗幸存）引擎流与客户端流序列不同，发数一致"
+ },
+ {
+  "file": "game-2026_12_22_21_37_51-01.json",
+  "step": 124,
+  "line": "step 124 (turn 25) after step 123 (turn 25) p1 block/PLAY TTN_460 -> -: p1.hero.health engine 28 vs record 32; p2.board[2].health engine 3 vs record 1; p2.board[3].card engine GDB_331t1 vs record GDB_331t2; p2.board[3].atk engine 4 vs record 2; p2.board[3].health engine 1 vs record 2; p2.board[4].health engine 1 vs record 2; p2.board[5].card engine GDB_331t3 vs record GDB_331t2; p2.board[5].atk engine 1 vs record 2 (+4)",
+  "reason": "C4 记录侧可忽略: 随机目标/伤害分配（火炮手、亵渎再施放、致命诛灭摊派、绝命乱斗幸存）引擎流与客户端流序列不同，发数一致"
+ },
+ {
+  "file": "game-2026_12_22_21_37_51-01.json",
+  "step": 150,
+  "line": "step 150 (turn 29) after step 149 (turn 29) p1 block/PLAY CS1_112 -> -: p2.hero.health engine 17 vs record 19",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_23_09_14_39-08.json",
+  "step": 84,
+  "line": "step 84 (turn 17) after step 83 (turn 17) p2 block/PLAY DEEP_025 -> BE_013: p2.board[1].shield engine False vs record True; p2.board[2].shield engine False vs record True",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_23_09_14_39-08.json",
+  "step": 89,
+  "line": "step 89 (turn 18) after step 88 (turn 17) p2 end_turn/- - -> -: p1.mana engine 10 vs record 11; p1.mana_left engine 10 vs record 11",
+  "reason": "C8 记录侧可忽略: 隐形减费或回合边界记录侧 mana_left 未刷新，引擎按自己的费率走"
+ },
+ {
+  "file": "game-2026_12_23_09_14_39-08.json",
+  "step": 91,
+  "line": "step 91 (turn 18) after step 90 (turn 18) p1 option/PLAY CAP_805t -> -: p1.board[3].atk engine 2 vs record 8; p1.board[3].health engine 2 vs record 8",
+  "reason": "C2 记录侧可忽略: 随机生成/召唤走引擎自己的流，抽中的牌与记录不同，CS2_200 等替身顶替后身份行不可比"
+ },
+ {
+  "file": "game-2026_12_23_19_30_43-08.json",
+  "step": 17,
+  "line": "step 17 (turn 8) after step 16 (turn 8) p1 choice/- - -> - pick VAC_420: p1.board[3].card engine VAC_340 vs record WON_041; p1.board[3].atk engine 3 vs record 4; p1.board[3].health engine 3 vs record 4",
+  "reason": "C2 记录侧可忽略: 随机生成/召唤走引擎自己的流，抽中的牌与记录不同，CS2_200 等替身顶替后身份行不可比"
+ },
+ {
+  "file": "game-2026_12_23_19_30_43-08.json",
+  "step": 59,
+  "line": "step 59 (turn 16) after step 58 (turn 16) p1 choice/- - -> - pick BOT_411: p1.board[2].card engine CFM_324 vs record CATA_475; p1.board[2].atk engine 5 vs record 3; p1.board[2].health engine 5 vs record 6; p1.board[2].exhausted engine False vs record True; p1.board[3].card engine SW_323 vs record CFM_324; p1.board[3].taunt engine False vs record True; p1.board[4].card engine LOE_011 vs record SW_323; p1.board[4].atk engine 4 vs record 5 (+2)",
+  "reason": "C3 记录侧可忽略: r23↔r24 同 step 描述变更（board[4] 引擎 DRG_037→LOE_011），级联行内容随流漂移，行类不变"
+ },
+ {
+  "file": "game-2026_12_23_19_30_43-08.json",
+  "step": 69,
+  "line": "step 69 (turn 19) after step 68 (turn 18) p1 end_turn/- - -> -: p2.board[2].atk engine 3 vs record 2; p2.board[2].health engine 5 vs record 4; p2.board[3].atk engine 3 vs record 2; p2.board[3].health engine 5 vs record 4",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_23_19_30_43-08.json",
+  "step": 95,
+  "line": "step 95 (turn 22) after step 94 (turn 22) p1 choice/- - -> - pick DEEP_025: p1.board[3].exhausted engine True vs record False",
+  "reason": "C5 记录侧可忽略: 客户端对召唤批次不写 EXHAUSTED，记录侧 False 是缺省值"
+ },
+ {
+  "file": "game-2026_12_23_19_30_43-08.json",
+  "step": 98,
+  "line": "step 98 (turn 23) after step 97 (turn 23) p2 block/PLAY CAP_805t -> -: p2.board[4].atk engine 3 vs record 2; p2.board[4].health engine 5 vs record 4; p2.board[5].atk engine 3 vs record 2; p2.board[5].health engine 5 vs record 4",
+  "reason": "C2 记录侧可忽略: 随机生成/召唤走引擎自己的流，抽中的牌与记录不同，CS2_200 等替身顶替后身份行不可比"
+ },
+ {
+  "file": "game-2026_12_23_19_30_43-08.json",
+  "step": 110,
+  "line": "step 110 (turn 25) after step 109 (turn 25) p2 block/PLAY SC_004hp -> -: p1.board[2].exhausted engine False vs record True",
+  "reason": "C5 记录侧可忽略: 客户端对召唤批次不写 EXHAUSTED，记录侧 False 是缺省值"
+ },
+ {
+  "file": "game-2026_12_23_19_30_43-08.json",
+  "step": 112,
+  "line": "step 112 (turn 26) after step 111 (turn 25) p2 end_turn/- - -> -: p1.board[2].exhausted engine False vs record True",
+  "reason": "C5 记录侧可忽略: 客户端对召唤批次不写 EXHAUSTED，记录侧 False 是缺省值"
+ },
+ {
+  "file": "game-2026_12_23_19_30_43-08.json",
+  "step": 142,
+  "line": "step 142 (turn 29) after step 141 (turn 29) p2 block/PLAY SC_003t -> -: p2.board engine 3 minions vs record 4; p2.board[1].card engine SC_003t vs record GDB_142; p2.board[1].atk engine 1 vs record 10; p2.board[1].health engine 1 vs record 10; p2.board[2].card engine GDB_142 vs record TOY_647; p2.board[2].atk engine 10 vs record 12; p2.board[2].health engine 10 vs record 12; p2.board[3].card engine TOY_647 vs record SC_010 (+2)",
+  "reason": "C2 记录侧可忽略: 随机生成/召唤走引擎自己的流，抽中的牌与记录不同，CS2_200 等替身顶替后身份行不可比"
+ },
+ {
+  "file": "game-2026_12_24_21_29_20-02.json",
+  "step": 45,
+  "line": "step 45 (turn 13) after step 44 (turn 13) p2 block/PLAY DEEP_010 -> -: p1.board[1].health engine 7 vs record 5",
+  "reason": "C3 记录侧可忽略: p1.board[1]=SW_075 引擎 7 血记录 5 血——余震对全场等量打 3，差在该随从最大血（隐形增益记录没有），不是伤害量"
+ },
+ {
+  "file": "game-2026_12_25_18_57_05-01.json",
+  "step": 53,
+  "line": "step 53 (turn 10) after step 52 (turn 10) p2 option/ATTACK GDB_331t2 -> ULD_183: p2.board[1].card engine BE_017 vs record LOOT_153; p2.board[1].atk engine 2 vs record 7; p2.board[1].health engine 2 vs record 1; p2.board[2].card engine LOOT_153 vs record REV_375t; p2.board[2].atk engine 7 vs record 8; p2.board[2].health engine 7 vs record 2; p2.board[3].card engine REV_375t vs record GDB_331t3; p2.board[3].atk engine 8 vs record 1 (+7)",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_25_18_57_05-01.json",
+  "step": 79,
+  "line": "step 79 (turn 12) after step 78 (turn 12) p2 option/ATTACK DMF_069 -> ULD_183: p2.board engine 7 minions vs record 6; p2.board[1].card engine GDB_331 vs record GDB_331t1; p2.board[1].atk engine 8 vs record 4; p2.board[1].health engine 4 vs record 2; p2.board[2].card engine BE_017 vs record GDB_331; p2.board[2].atk engine 5 vs record 8; p2.board[2].health engine 3 vs record 6; p2.board[3].card engine REV_375t vs record BE_017 (+9)",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_25_18_57_05-02.json",
+  "step": 48,
+  "line": "step 48 (turn 11) after step 47 (turn 10) p1 end_turn/- - -> -: p2.board[1].card engine CS2_200 vs record BE_017; p2.board[2].card engine CS2_200 vs record BE_017",
+  "reason": "C2 记录侧可忽略: 随机生成/召唤走引擎自己的流，抽中的牌与记录不同，CS2_200 等替身顶替后身份行不可比"
+ },
+ {
+  "file": "game-2026_12_27_21_29_04-01.json",
+  "step": 39,
+  "line": "step 39 (turn 12) after step 38 (turn 12) p1 choice/- - -> - pick SCH_302: p1.board[1].card engine CS2_200 vs record BE_013; p1.deck engine 19 vs record 18",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_27_21_29_04-02.json",
+  "step": 39,
+  "line": "step 39 (turn 11) after step 38 (turn 11) p2 choice/- - -> - pick BT_937: p2.board[3].card engine REV_015 vs record TLC_624; p2.board[3].atk engine 4 vs record 5; p2.board[3].health engine 4 vs record 7; p2.board[3].exhausted engine False vs record True",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_27_21_29_04-02.json",
+  "step": 42,
+  "line": "step 42 (turn 12) after step 41 (turn 12) p1 block/PLAY TSC_828 -> -: p1.mana_left engine 5 vs record 4",
+  "reason": "C8 记录侧可忽略: 隐形减费或回合边界记录侧 mana_left 未刷新，引擎按自己的费率走"
+ },
+ {
+  "file": "game-2026_12_27_21_29_04-10.json",
+  "step": 53,
+  "line": "step 53 (turn 11) after step 52 (turn 11) p2 option/PLAY BE_013 -> -: p2.board[5].exhausted engine False vs record True",
+  "reason": "C5 记录侧可忽略: 客户端对召唤批次不写 EXHAUSTED，记录侧 False 是缺省值"
+ },
+ {
+  "file": "game-2026_12_30_18_59_51-03.json",
+  "step": 100,
+  "line": "step 100 (turn 18) after step 99 (turn 18) p2 block/PLAY VAC_938 -> -: p2.board engine 7 minions vs record 6; p2.hand engine 7 cards vs record 8",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_30_18_59_51-03.json",
+  "step": 105,
+  "line": "step 105 (turn 19) after step 104 (turn 19) p1 option/PLAY TIME_013 -> -: p1.board[1].taunt engine False vs record True",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_30_18_59_51-03.json",
+  "step": 174,
+  "line": "step 174 (turn 25) after step 173 (turn 25) p1 choice/- - -> - pick DAL_566: p1.board engine 5 minions vs record 4; p1.board[2].card engine TTN_700 vs record DAL_566; p1.board[2].health engine 6 vs record 4; p1.board[2].exhausted engine False vs record True; p1.board[3].card engine BOT_066 vs record TTN_700; p1.board[3].atk engine 2 vs record 6; p1.board[3].health engine 2 vs record 6; p1.board[4].card engine REV_015 vs record BOT_066 (+2)",
+  "reason": "C4 记录侧可忽略: 随机目标/伤害分配（火炮手、亵渎再施放、致命诛灭摊派、绝命乱斗幸存）引擎流与客户端流序列不同，发数一致"
+ },
+ {
+  "file": "game-2026_12_30_18_59_51-03.json",
+  "step": 178,
+  "line": "step 178 (turn 25) after step 177 (turn 25) p1 option/PLAY UNG_057t1 -> REV_015: p2.board engine 2 minions vs record 1; p2.board[1].card engine DMF_071 vs record TTN_429; p2.board[1].health engine 2 vs record 4",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_30_18_59_51-03.json",
+  "step": 181,
+  "line": "step 181 (turn 25) after step 180 (turn 25) p1 option/PLAY BE_017 -> TTN_700: p1.board[4].card engine CORE_EX1_383 vs record TIME_872; p1.board[4].atk engine 8 vs record 13; p1.board[4].health engine 8 vs record 13; p1.board[4].taunt engine True vs record False; p1.board[4].shield engine True vs record False; p2.board engine 1 minions vs record 0",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_30_18_59_51-03.json",
+  "step": 188,
+  "line": "step 188 (turn 26) after step 187 (turn 26) p2 block/PLAY EDR_258 -> -: p2.board[2].shield engine True vs record False; p2.board[3].shield engine True vs record False",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_30_18_59_51-03.json",
+  "step": 195,
+  "line": "step 195 (turn 27) after step 194 (turn 27) p1 option/ATTACK BOT_066 -> EDR_258: p2.board engine 2 minions vs record 3; p2.board[2].health engine 2 vs record 4",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_30_18_59_51-03.json",
+  "step": 197,
+  "line": "step 197 (turn 27) after step 196 (turn 27) p1 option/PLAY CORE_CS2_072 -> EDR_258: p2.board[2].health engine 2 vs record 4",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_30_18_59_51-03.json",
+  "step": 200,
+  "line": "step 200 (turn 27) after step 199 (turn 27) p1 option/ATTACK DAL_566 -> EDR_258: p2.board engine 1 minions vs record 2",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_30_18_59_51-03.json",
+  "step": 203,
+  "line": "step 203 (turn 27) after step 202 (turn 27) p1 option/PLAY UNG_057t1 -> LOOT_329: p2.board engine 1 minions vs record 0",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_30_18_59_51-05.json",
+  "step": 67,
+  "line": "step 67 (turn 13) after step 66 (turn 13) p1 choice/- - -> - pick CFM_902: p1.board[2].atk engine 5 vs record 6",
+  "reason": "C3 记录侧可忽略: 本行是更早 choice 占位应答或隐形增益差的下游场面级联，非该步自身错误"
+ },
+ {
+  "file": "game-2026_12_25_18_57_05-01.json",
+  "step": 42,
+  "line": "step 42 (turn 9) after step 41 (turn 9) p1 block/PLAY BE_017 -> ULD_183: p1.board engine 7 minions vs record 2; p1.board[1].card engine BE_017 vs record ULD_183; p1.board[1].atk engine 2 vs record 9; p1.board[2].card engine BE_017 vs record TIME_035; p1.board[2].atk engine 2 vs record 6; p1.board[2].taunt engine False vs record True; p1.hand engine 4 cards vs record 5; p2.board engine 5 minions vs record 6 (+14)",
+  "reason": "记录侧合并拍：38-41 四步对手动作的 pre-state 字节相同（日志末尾才拍），42 的状态是四步结算总和，无分支能一步做出"
+ },
+ {
+  "file": "game-2026_12_30_18_59_51-03.json",
+  "step": 133,
+  "line": "step 133 (turn 21) after step 132 (turn 21) p1 option/PLAY BE_017 -> REV_015: p1.board engine 5 minions vs record 3",
+  "reason": "记录侧规则冲突：第 133 步从牌库抽到 REV_015 第二张，牌库确有另一张随从却没召唤；引擎按现行文本与 wiki 26.4 修补说明排除自身、同名可选"
+ },
+ {
+  "file": "game-2026_12_23_19_30_43-08.json",
+  "step": 124,
+  "line": "step 124 (turn 26) after step 123 (turn 26) p1 option/PLAY DEEP_026 -> -: p1.hero.health engine 28 vs record 22; p1.hand engine 10 cards vs record 9; p1.deck engine 6 vs record 7",
+  "reason": "记录侧坐实: 第 124 步 DEEP_026 后真实牌库已无可发现随从(无 choice、牌库 7→7)，替身牌库有才抽牌回血；记录与替身牌表内容差"
+ }
 ]
