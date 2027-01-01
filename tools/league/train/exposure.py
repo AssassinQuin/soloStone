@@ -58,6 +58,30 @@ def deck_gaps(partition, decks, seen):
     return result
 
 
+def sampling_pool(meta, partition, decks, seen):
+    """按职业核对可补采的训练主牌表。同职业其他版本可能进入公开抽样，起手牌表覆盖不足以保证搜索无拒答。"""
+    from ..deck_partition import deck_key
+    groups = {}
+    for archetype in meta["archetypes"]:
+        keys = groups.setdefault(archetype["card_class"], set())
+        for version in archetype["versions"]:
+            if version.get("cards") and not version.get("unmapped"):
+                keys.add(deck_key(version))
+    report = {}
+    for name, keys in groups.items():
+        train = {key for key in keys if partition.deck_split.get(key, (None, None))[1] == "train"}
+        if not train:
+            continue
+        missing = set().union(*(decks[key] for key in train)) - seen
+        report[name] = {
+            "covered_train_decks": sorted(key for key in train if decks[key] <= seen),
+            "missing_train_ids": sorted(missing),
+            "other_versions": bool(keys - train),
+            "all_lists_covered_by_train": not missing and keys == train,
+        }
+    return report
+
+
 def partition_stats(s, idx, vocab, seen, decks=None):
     """按决定去重。原始牌表行单列，不能从其他状态行推断某张卡是生成的。"""
     count = len(s.vocab)
@@ -151,9 +175,11 @@ def run(args):
         if args.meta:
             meta = args.meta.read_bytes()
             report["meta_sha256"] = hashlib.sha256(meta).hexdigest()
-            decks = starting_decks(json.loads(meta))
+            parsed = json.loads(meta)
+            decks = starting_decks(parsed)
             if locked.partition_file is not None:
                 report["deck_gaps"] = deck_gaps(locked.partition_file, decks, seen)
+                report["sampling_pool"] = sampling_pool(parsed, locked.partition_file, decks, seen)
         for name, selected in (("train", train), ("validation", valid)):
             stats = partition_stats(s, selected, set(ids), seen, decks if name == "validation" else None)
             report[name] = stats

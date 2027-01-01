@@ -21,7 +21,7 @@ namespace LeagueSim;
 /// 同一条规则），过滤后的清单进搜索。终选温度的局数窗口（SOLOSTONE_PICK_TEMP_MOVES，缺省关）由这里数好
 /// 每局的第几个可搜索决定传给搜索（<see cref="Search.PickTempMoveIndex"/>）。</para>
 /// <para>兜底（§8）：一个模拟都没完成（全部拒答、全部作废、全部死路或截断）按原因分别报告；搜索没有产出记
-/// <c>"the search produced nothing"</c>；都取合法清单第一项并计一次回退（<see cref="Fallbacks"/>）。
+/// <c>"the search produced nothing"</c>；默认取合法清单第一项，启用安全选择时按公开伤害挑选，均计一次回退（<see cref="Fallbacks"/>）。
 /// 读数（LastVisitCounts 等）全部保留，对局日志（SeatPolicies.LoggedPolicy）和汇总行照旧读；访问数和价值摆在
 /// 传入的合法清单上——护栏拿走过的动作是 0（按任务对回原清单的下标）。搜索自博弈的样本答案也从这三个读数出
 /// （SeatPolicies 的搜索座位按 AnswerSource.Search 拿住这个实例）：普通决定是 <see cref="LastImprovedCounts"/>
@@ -207,6 +207,7 @@ public sealed class MctsPolicy : IValuePolicy
     /// <summary>一波攒多少个叶子交一次评估（进 Search；GPU 批 32 起划算，1 = 逐叶）。</summary>
     public int WaveSize { get; set; } = 32;
     internal bool TieByValue { get; init; }
+    internal bool Safety { get; init; } = Environment.GetEnvironmentVariable("SOLOSTONE_SEARCH_SAFETY") == "1";
     internal Action<Search, IReadOnlyList<PlayerTask>> InspectRoot { get; init; }
 
     // 作废原因的分类计数（日志/汇总行用，训练跑起来一眼看出有没有正常产出）。
@@ -428,6 +429,8 @@ public sealed class MctsPolicy : IValuePolicy
         }
 
         int chosen = search.ChosenIndex >= 0 && search.ChosenIndex < allowed.Count ? IndexOf(legal, allowed[search.ChosenIndex]) : -1;
+        PlayerTask picked = search.Completed > 0 && chosen >= 0 ? legal[chosen] : null;
+        PlayerTask safe = Safety ? SearchSafety.Select(player, allowed, picked, search.RefusedSlots > 0) : null;
 
         TotalMs += (long)ElapsedMs();
         LastMs = ElapsedMs();
@@ -439,10 +442,12 @@ public sealed class MctsPolicy : IValuePolicy
             // 无解优先报：每次尝试都是公开牌池填不满（WorldUnsolvableException），原因和账本一起写进回退行，整局按 SearchFallback 隔离。
             bool unsolvable = search.WorldUnsolvable > 0 && search.WorldUnsolvable == search.Voided;
             if (unsolvable) WorldUnsolvedDecisions++;
-            task = Fallback(legal, FallbackReason(search, unsolvable));
+            task = Fallback(safe ?? legal[0], FallbackReason(search, unsolvable));
         }
         else if (chosen < 0)
-            task = Fallback(legal, "the search produced nothing");   // 树没有选出任何合法动作
+            task = Fallback(safe ?? legal[0], "the search produced nothing");
+        else if (safe != null && !ReferenceEquals(safe, picked))
+            task = Fallback(safe, "safety override");
         else
         {
             SearchBuilt++;
@@ -513,13 +518,15 @@ public sealed class MctsPolicy : IValuePolicy
         return RepeatGuard.Filter(game, legal, _repeats, NeuralPolicy.RepeatLimit, out _);
     }
 
-    private PlayerTask Fallback(IReadOnlyList<PlayerTask> legal, string reason)
+    private PlayerTask Fallback(PlayerTask task, string reason)
     {
         Fallbacks++;
         LastFallback = reason;
         LastChosen = -1;
         LastQuality = LastQuality with { Flags = LastQuality.Flags | DecisionQualityFlags.Fallback };
-        return legal[0];
+        // 保留真实访问、根值及质量计数供审计。安全覆盖不产生自博弈训练答案。
+        if (Safety) Array.Clear(LastImprovedCounts);
+        return task;
     }
 
     // 换牌：观察 + 评估器的 Keep（合成「留下的哪几张」，照 NeuralPolicy.Keep 的路子）；合不成、评估不答或

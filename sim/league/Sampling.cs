@@ -378,7 +378,7 @@ public sealed class SeatPolicies : IDisposable
             {
                 // 回退行带世界账：无解时原因之后是那一次的账（槽数、公开扣减、淘汰原因），首项合法动作只是照规则打出、不是搜索的答案。
                 string account = _mcts.LastWorldAccount == null ? "" : " [" + _mcts.LastWorldAccount.Summary() + "]";
-                log.Raw($"# decision {number}, turn {turn}, seat {_seat}: search fell back ({_mcts.LastFallback}){account}, first legal action chosen {Desc(task)}");
+                log.Raw($"# decision {number}, turn {turn}, seat {_seat}: search fell back ({_mcts.LastFallback}){account}, fallback action chosen {Desc(task)}");
                 return task;
             }
             // 耗时不进日志：它是墙钟数据，会把逐字节复现打破（proof game-log）；每个决定的耗时在策略身上（LastMs），

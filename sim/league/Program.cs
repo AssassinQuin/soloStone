@@ -762,7 +762,7 @@ static void MctsSummary(IReadOnlyList<MctsPolicy> mctsSeats, TextWriter writer)
             faultKinds[fault.Key] = faultKinds.TryGetValue(fault.Key, out int seen) ? seen + fault.Value : fault.Value;
     long internalFaults = faultKinds.Values.Sum();
     double Rate(long part) => dec == 0 ? 0 : 100.0 * part / dec;
-    writer.WriteLine($"mcts: {dec} searchable decisions, {fb} fell back to the first legal action ({Rate(fb):F1}%),"
+    writer.WriteLine($"mcts: {dec} searchable decisions, {fb} fell back ({Rate(fb):F1}%),"
         + $" the tree picked in {built} ({Rate(built):F1}%), attempts {attempts}, root visits {visits} overall"
         + $" ({(dec == 0 ? 0 : (double)visits / dec):F1} of {mctsSeats[0].Simulations} per decision),"
         + $" {ms} ms total ({(dec == 0 ? 0 : (double)ms / dec):F1} ms per decision)"

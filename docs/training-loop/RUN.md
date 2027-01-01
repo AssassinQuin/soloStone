@@ -157,3 +157,41 @@ champion=private/champion-aligned.onnx
 - `model` 对照模型实际见过的 ID。`training_lists` 对照所有匹配的训练主牌表并集，不代表模型已学会这些卡。
 - `complete` 是无缺口的牌表数，`median_missing` 是每副缺少的 ID 数的中位数，`distinct_missing` 是整个分区缺少的不同 ID 数。盲测不出表。
 - 以现行候选分区和 2026-12 环境统计为例，130 副训练主牌表合计 590 个 ID。77 副验证主牌表中仅 18 副完全落在这个并集内，缺口中位数 4，共缺 52 个 ID。其他训练来源可能补足部分缺口。是否能正确操作还要对照新对阵、同机制新卡和换座胜率。
+
+### CPU 机制与回采对照
+
+先用同一份严格准入语料分别跑原模型、共享特征、共享特征加遮蔽。下面的 `initial` 是已有的开发样本目录，`work` 是新的输出根目录。
+
+```bash
+partition=data/league/deck-partition-candidate.json
+fit_cpu() {
+  ./solo train --partition "$partition" --size S --epochs 3 --batch 128 \
+    --seed 9931000 --device cpu --no-tf32 "$@"
+}
+fit_cpu --samples "$initial" --out "$work/base"
+fit_cpu --samples "$initial" --out "$work/shared" --card-features
+fit_cpu --samples "$initial" --out "$work/masked" --card-features --card-mask 0.35
+```
+
+共享分支把卡表的类型、基础费用和身材、独立关键词、可完整匹配的简单效果投影到身份向量空间。目标和时限随效果模板区分，复杂脚本留作未知，当前身材与动态费用仍取引擎观察。每轮按对局种子和卡索引遮蔽身份残差，状态与动作同步。检查点保存来源和特征矩阵摘要，续训继承特征投影，遮蔽概率仍由本轮参数指定。ONNX 导出时融合查表，保留原有 unseen 输出。未见卡的离线得分只供诊断。
+
+`SOLOSTONE_SEARCH_SAFETY=1 ./solo sim ...` 对按模拟次数运行的 MCTS 开启公开伤害检查，默认关。没有搜索结果时优先可见斩杀、能存活的交换和敌方目标。没有攻击机会时优先打出无需目标的随从，再考虑结束回合。拒答后若有直接斩杀，或原动作有明显致死自伤，允许改选。覆盖一律计回退，保留原始访问，训练目标清零。随机效果、伤害转移、复杂免死与反击不在此规则保证范围。按时间搜题、裸模型不经过该入口。
+
+回采全部隔离时先查模型暴露和逐局拒答。带分区和环境统计的 `trainer exposure` 报告里，`sampling_pool` 按职业列出已覆盖的训练牌表、训练主牌缺口、是否另有未进入训练的版本。`all_lists_covered_by_train` 只说明有完整卡表的版本全部属于训练且主牌均已见，不包括衍生牌和近似清单。只在训练家族里补采，重训首轮，换新种子重新采样。示例中的 `parent` 指向通过对拍的首轮模型前缀，`extra` 是已有补采目录。下面两组各四局，前一组按种子哈希进训练，后一组进验证。两次模拟仅用于小规模流程复测。每次使用新的输出目录。
+
+```bash
+fit_cpu --samples "$initial" "$extra" --out "$work/parent" --card-features --card-mask 0.35 || exit 1
+parent="$work/parent/model"
+collect_mirror() {
+  SOLOSTONE_ORT_DEVICE=cpu SOLOSTONE_GPU=0 SOLOSTONE_SEARCH_SAFETY=1 ./solo sim \
+    --deck 336854631692 --opponent 336854631692 --seed "$1" --games 4 --strict-pool \
+    --policy mcts --mcts-simulations 2 --mcts-wave 2 --model "$parent.onnx" \
+    --samples-dir "$work/fresh" --log-dir "$work/games"
+}
+collect_mirror 9982005 &&
+collect_mirror 9982050 &&
+fit_cpu --init "$parent.pt" --samples "$work/fresh" --card-mask 0.35 --out "$work/new" &&
+fit_cpu --init "$parent.pt" --samples "$initial" "$extra" "$work/fresh" --card-mask 0.35 --out "$work/mixed"
+```
+
+新样本单独冻结后，训练和验证两边都要有合格搜索目标。任何一边为空，停止这次续训。新旧混合前排除重复局，比较时对三个检查点使用同一份未参与训练的固定语料。流程跑通不代表棋力提升。
