@@ -42,10 +42,15 @@ def evaluate(args) -> int:
     rule, mod, below = rules.pop() if rules else ("hash", *split_rule(HOLDOUT_FRACTION))
     corpus = datasets.verify(args.corpus) if getattr(args, "corpus", None) else None
     if corpus:
+        for path, checkpoint in zip(paths, checkpoints):
+            if checkpoint.get("split") or corpus.partition_file is not None:
+                corpus.check_parent(checkpoint, use=f"evaluation checkpoint {path}")
         if args.seats or (rule, mod, below) != ("hash", corpus.mod, corpus.below):
             raise ValueError("evaluate must use the locked seats and checkpoint split")
         s = corpus.load()
     else:
+        if any((c.get("split") or {}).get("partition") for c in checkpoints):
+            raise ValueError("a checkpoint with a deck partition requires evaluate --corpus; raw samples cannot exclude blind families")
         s = S.load(S.files_in(Path(args.samples)), seats=[int(x) for x in args.seats] if args.seats else None)
     kinds = s.row_kinds()
     if corpus:

@@ -341,6 +341,61 @@ def _belief(probability, s: S.Samples, t: Targets, idx, stage, archetypes) -> di
             "by archetype": {name: row(archetypes == name) for name in sorted(set(archetypes.tolist()))}}
 
 
+@torch.no_grad()
+def _candidate_order(model, s, kinds, idx, device, t, batch, probability):
+    """重排有信念标签的多候选输入并重跑模型，按原型身份对比两次预测。"""
+    candidates = t.candidate[idx]
+    valid = candidates >= 0
+    take = t.has_belief[idx] & (valid.sum(1) > 1)
+    if not take.any():
+        return {"decisions": 0}
+
+    idx, candidates, valid, probability = idx[take], candidates[take], valid[take], probability[take]
+    seed = 0
+    rng = np.random.default_rng(seed)
+    positions = np.arange(M.MAX_CANDIDATES)
+    state = slice(M.CANDIDATE_START, M.CANDIDATE_START + M.MAX_CANDIDATES)
+    profiles = slice(1, M.MAX_CANDIDATES + 1)
+    state_keys = ("card", "card2", "deck", "num", "kind", "valid")
+    profile_keys = ("deck_num", "deck_valid")
+    belief_head = model.output_names.index("belief")
+    restored, top, first = [], [], []
+    for part in B.prefetch(B.iterate(s, kinds, idx, batch, device, t), device):
+        present = t.candidate[part.idx] >= 0
+        order = np.tile(positions, (len(part.idx), 1))
+        for row, mask in zip(order, present):
+            slots = positions[mask]
+            shuffled_slots = rng.permutation(slots)
+            row[slots] = np.roll(slots, 1) if np.array_equal(slots, shuffled_slots) else shuffled_slots
+
+        # 候选行和画像共用同一位置映射，原有空位保留，动作行和己方画像不动。
+        reordered = torch.as_tensor(order, device=device)
+        batch_rows = torch.arange(len(order), device=device)[:, None]
+        for keys, slots in ((state_keys, state), (profile_keys, profiles)):
+            for key in keys:
+                data = part.tensors[key][:, slots]
+                data[:] = data[batch_rows, reordered]
+
+        shuffled = model(**part.tensors)[belief_head].float().cpu().numpy()
+        restored.append(np.take_along_axis(shuffled, order.argsort(axis=1), axis=1))
+        rows = np.arange(len(order))
+        # 并列时让模型在当时的输入顺序里选，选完才还原行号。
+        top.append(order[rows, shuffled.argmax(1)])
+        first.append(order[rows, present.argmax(1)])
+
+    rows = np.arange(len(idx))
+    truth = candidates[rows, t.belief_row[idx]]
+    original_top = candidates[rows, probability.argmax(1)]
+    shuffled_top = candidates[rows, np.concatenate(top)]
+    return {"decisions": len(idx), "seed": seed,
+            "original top-1": float((original_top == truth).mean()),
+            "shuffled top-1": float((shuffled_top == truth).mean()),
+            "original first row top-1": float((candidates[rows, valid.argmax(1)] == truth).mean()),
+            "shuffled first row top-1": float((candidates[rows, np.concatenate(first)] == truth).mean()),
+            "changed predictions": int((original_top != shuffled_top).sum()),
+            "max probability difference": float(np.abs(probability - np.concatenate(restored)).max())}
+
+
 def _policy(p: dict, s: S.Samples, idx, stage) -> dict:
     """策略：和老师吻合的比例，分阶段、分 phase；换牌整手留对的比例。只在带着答案的普通决定上比动作。"""
     mulligan = B.keep_rows(s, idx)
@@ -416,6 +471,7 @@ def evaluate_models(s: S.Samples, kinds: np.ndarray, idx, t: Targets, base: np.n
             result["route"][label] = _route(p["route"], s, t, idx, stage, routes, names or {})
         if "belief" in p:
             result["belief"][label] = _belief(p["belief"], s, t, idx, stage, archetypes)
+            result["belief"][label]["candidate order"] = _candidate_order(entry["model"], s, kinds, idx, device, t, batch, p["belief"])
         if "logits" in p:
             result["policy"][label] = _policy(p, s, idx, stage)
         result["unseen"][label] = _unseen(p["unseen"], archetypes)
@@ -569,6 +625,13 @@ def print_evaluation(result: dict) -> None:
             if row:
                 print(f"{title:<26}{row['decisions']:>9}{_pct(row['top-1']):>8}{_pct(row['baseline top-1']):>9}{_num(row['log loss']):>9}"
                       f"{_num(row['baseline log loss']):>9}{_pct(row['locked share']):>8}{_pct(row['locked right']):>8}")
+        order = belief["candidate order"]
+        if order["decisions"]:
+            print(f"  candidate order ({order['decisions']} multi-candidate decisions):"
+                  f" top-1 {_pct(order['original top-1']).strip()} → {_pct(order['shuffled top-1']).strip()},"
+                  f" always first {_pct(order['original first row top-1']).strip()} → {_pct(order['shuffled first row top-1']).strip()},"
+                  f" {order['changed predictions']} changed predictions,"
+                  f" max probability difference {order['max probability difference']:.3g}")
     for label, policy in result["policy"].items():
         if policy.get("visit_count"):
             print(f"{label} visit CE {policy['visit_ce']:.4f} (n={policy['visit_count']})")
