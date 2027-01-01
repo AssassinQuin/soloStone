@@ -51,6 +51,13 @@ mounted() {
 # 纯 Python 阶段优先使用现成的宿主训练环境，避免为训练重复编译引擎。
 python_job() {
   local py
+  # 仓库挂载的 Linux 虚拟环境可能在宿主上也能解析到同名解释器，显式指定执行位置。
+  if [[ ${SOLOSTONE_TRAIN_PYTHON:-} == docker:* ]]; then
+    py=${SOLOSTONE_TRAIN_PYTHON#docker:}
+    [[ $py == /* ]] || fail "docker: 后须指定容器内绝对路径"
+    mounted 'env' "$py" -I -B "$@"
+    return
+  fi
   for py in "${SOLOSTONE_TRAIN_PYTHON:-}" private/train-venv/bin/python private/venv-train/Scripts/python.exe; do
     if [[ -x $py ]]; then
       echo "solo: python=$py" >&2
