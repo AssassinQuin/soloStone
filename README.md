@@ -36,7 +36,7 @@ Progress at a glance. Every number behind a row lives in the tracker, `docs/WILD
 | `facts/` | Card data: the engine's base card file and the Wild league files |
 | `data/league/` | The opponent pool: 37 archetypes with real deck lists |
 | `tools/league/`, `tools/gen_league_facts.py` | Card table, deck code and pool tools; the trainer (`tools/league/train`); the tool that turns a `Power.log` into anonymous replay records (Python) |
-| `tests/league/` | Engine proofs for the league (C#, a few seconds) |
+| `tests/league/` | Engine proofs for the league (C#, isolated worker processes) |
 | `tests/league-tools/` | Tests of the Python tools |
 | `docs/WILD_LEAGUE_TRACKER.md` | Rules, measured state and task list: the single progress record |
 | `docs/superpowers/specs/` | The approved designs; the training line is `2026-12-17-value-network-v2-revision-design.md`, the evaluator (encoding, network, inference interface) is `2026-12-17-value-network-evaluator-design.md` |
@@ -55,6 +55,7 @@ The container image uses .NET 10.0.402. Training uses an existing Python 3.11 tr
 | Train and evaluate a candidate | `./solo train --samples private/samples --out private/run-01` |
 
 Testing uses the working snapshot by default. Use `./solo test --head` for the last commit.
+Use `SOLOSTONE_TEST_JOBS=1 ./solo check` to diagnose ordering problems. The [timing guide](docs/training-loop/RUN.md#回归耗时) explains the logs and worker limits.
 The [training guide](docs/training-loop/RUN.md) covers sampling, training, model export and paired evaluation.
 
 ## Run the simulator

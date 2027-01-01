@@ -10,16 +10,10 @@ internal static class VAC_457Proof
 {
     private const string RestInPeace = "VAC_457";
 
-    [GroupProof("card-VAC_457")]
+    [GroupProof("card-VAC_457", "audit-legal")]
     internal static void CardProof()
     {
         Registered(RestInPeace);
-        Run();
-    }
-
-    [GroupProof("audit-legal")]
-    internal static void Run()
-    {
         CheckDeathGate(opponentDeath: true);
         CheckDeathGate(opponentDeath: false);
     }

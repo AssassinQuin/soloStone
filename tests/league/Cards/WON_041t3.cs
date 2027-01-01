@@ -6,7 +6,7 @@ using static MechanicProof;
 // 逃离敦霍尔德（WON_041t3）抽到时随机获取两张法术。
 internal static class WON_041t3Proof
 {
-    [GroupProof("card-WON_041t3")]
+    [GroupProof("card-WON_041t3", "audit-missing")]
     internal static void Run()
     {
         const string id = "WON_041t3";

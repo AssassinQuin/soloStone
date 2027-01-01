@@ -6,7 +6,7 @@ using static MechanicProof;
 // 水晶海湾（TOY_512）的待用效果由一次成功的本方召唤消耗，并在回合结束时过期。
 internal static class TOY_512Proof
 {
-    [GroupProof("card-TOY_512")]
+    [GroupProof("card-TOY_512", "audit-missing")]
     internal static void Run()
     {
         const string id = "TOY_512";

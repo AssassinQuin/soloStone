@@ -75,15 +75,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
                         // 12_18 第 8 步、12_30 第 36/137/155 步全在目标 N+1，没有一处落激活者右侧），仅 12_14_22_03 第 49 步
                         // 一处落在 N+2；唯一成类的外例是从手牌召唤的（12_20_10_32_41-60 第 137 步显眼的诱饵落场尾），
                         // 按「从手牌召出按打出场尾」处理不搬（inHands 是触发前的手牌快照，召出的那张已离手，只能在这里认）。
-                        // 死亡结算前目标还在场上才搬：锚没了就留在任务自己的落位。搬移用 Swap 逐格换位
-                        //（MoveTo 是插入语义，对已在场的实体会重复插入）。
+                        // 每个新随从接在上一个右侧。锚点离场时保留任务自己的落位。
                         if (target.Zone != c.BoardZone) continue;
-                        int slot = target.ZonePosition;
+                        IPlayable anchor = target;
                         foreach (var fresh in c.BoardZone.Where(m => !before.Contains(m.Id) && !inHands.Contains(m.Id)).ToArray())
                         {
-                            int desired = Math.Min(++slot, c.BoardZone.Count - 1);
-                            while (fresh.ZonePosition != desired)
-                                c.BoardZone.Swap(c.BoardZone[desired], fresh);
+                            c.BoardZone.MoveAfter(fresh, anchor);
+                            anchor = fresh;
                         }
                     }
                 },targeted:true)));

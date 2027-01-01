@@ -1,3 +1,4 @@
+// 恶魔猎手的职业机制与单卡回归。共用场景通过组名并入专项。
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -49,7 +50,6 @@ internal static class LeagueDemonhunterProof
         SigilOfTime();
         Glide();
         SpiritOfTheTeam();
-        DangerousCliffside();
         GunslingerKurtrus();
         BartendOBot();
         IllidariStudies();
@@ -410,7 +410,7 @@ internal static class LeagueDemonhunterProof
         CheckParachuteDraw(game);
     }
 
-    [GroupProof("card-VAC_933t")]
+    [GroupProof("card-VAC_933t", "audit-charge")]
     private static void Parachute()
     {
         var game = NewGame();
@@ -516,7 +516,7 @@ internal static class LeagueDemonhunterProof
     // ------------------------------------------------------------------ 惊险悬崖
 
     // 惊险悬崖（VAC_929）：激活召唤两个 1/1 海盗；英雄攻击后重新开启。
-    [GroupProof("card-VAC_929")]
+    [GroupProof("card-VAC_929", "league-demonhunter", "audit-charge")]
     private static void DangerousCliffside()
     {
         var game = NewGame(hand1: new[] { "VAC_929" });
@@ -561,8 +561,6 @@ internal static class LeagueDemonhunterProof
             "the same-turn Rush Pirate cannot attack the enemy hero");
         Attack(game, rush, target);
 
-        DangerousCliffside();
-        Parachute();
     }
 
     private static void CheckChargingPirate(Game game, Minion pirate)

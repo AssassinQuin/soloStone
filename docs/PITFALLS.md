@@ -380,6 +380,8 @@ these kinds.
 
 ## Proofs
 
+- **物理格与随从序号混用会卡死。** 地标在前时，`ZonePosition` 比随从序号大。恩佐斯操纵曾用物理格访问随从索引器，反复交换仍到不了目标格。场内顺移用 `BoardZone.MoveAfter`，混合布局用 `./solo test nzoth league-selfplay` 验证。
+
 - **A sim-layer proof needs `game.StartGame()` before `Runner.Legal` (2027-01-01, lane-paid).** On an unstarted game
   `Runner.Legal` dies on a null CurrentPlayer, and the failure reads like a guard bug (turn 0, action 1). Set the board up, then start.
 - **A card with no assertion of its own.** In batch 04 SCH_713 was wired correctly, but the proof mentioned it only in
@@ -1116,6 +1118,8 @@ these kinds.
   *Rule:* 数卡前先看一行原始 JSON 的 `tags` 形状；比数值前按卡类型对齐耐久字段（`{p[0]: p[1] for p in row["tags"]}`）。
 
 ## Building and proving on this machine
+
+- macOS 的 Bash 3 在 `set -u` 下展开空数组会报 unbound variable。快照挂载数组以必需的缓存卷初始化，同时跑普通 `./solo test nzoth` 和带训练环境的 `./solo check`。
 
 - **挂载目录里的 Python 能执行，不代表依赖适配宿主。** 容器建立的 `private/train-venv/bin/python` 指向 `/usr/bin/python3`，Mac 也有这个路径，但 PyTorch 扩展是 Linux ARM64。先查 `pyvenv.cfg` 和扩展后缀，用 `SOLOSTONE_TRAIN_PYTHON=docker:/src/private/train-venv/bin/python ./solo check`。容器系统 Python 缺 NumPy，不能替代训练环境。
 

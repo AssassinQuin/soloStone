@@ -25,6 +25,7 @@ you finish; 2.3 is history and is read only where a question points into it.
 - .NET SDK **10.0.402** exactly (`global.json` pins it). Python 3.11 with `pip install -r tools/league/requirements.txt`.
 - Use `./solo test [group ...]` for engine proofs and `./solo check` before committing. The latter runs all proofs, the real SDK build canary and Python tests.
   Require exit zero and a nonempty proof summary. Use `./solo build` for build-only verification and `./solo test --head` only for the last commit.
+  Full working-tree tests shard by primary proof name. Use additional names on the same `[GroupProof]` for shared scenarios, never call another registered proof to assemble a group. For timings and serial diagnosis see [RUN.md](docs/training-loop/RUN.md#回归耗时).
 - The numbers a commit records (proofs, definitions, tool tests, the gauge's three): `python -I -B tools/league/numbers.py --gauge` prints them; none is copied by hand, and the output of its two container steps (proofs, gauge) lands in `private/logs/gauge/numbers-<stamp>/` (the unified log root, 2026-12-20).
 - `./solo sim --list` lists decks. See tracker §6 for simulator options. Verify the CUDA provider in GPU logs.
 - `./solo train --samples DIR ... --out NEW_DIR` freezes, fits, evaluates and checks ONNX parity.
@@ -125,6 +126,7 @@ that covers your task before you start. Step on something new: add it there in t
   and the missing IDs.
 - **Proofs** (§ Proofs): every card gets an assertion of its own; a smoke game is not a regression test; a quoted wiki rule
   counts only after it was read on the page.
+  Mixed boards use physical slots for positions. A minion index can differ when a location is present.
 - **Simulation** (§ Simulation): a policy needs an idle guard and a stop rule; a stall names its action; death is 0 or less
   Health, not "was damaged".
 - **Facts and merging a batch** (§ Facts and merging a batch): one card, one registration — a second breaks the whole card

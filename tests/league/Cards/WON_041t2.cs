@@ -1,9 +1,9 @@
+// 海加尔山之战（WON_041t2）只强化施法者的随从。
 using static MechanicProof;
 
-// 海加尔山之战（WON_041t2）只强化施法者的随从。
 internal static class WON_041t2Proof
 {
-    [GroupProof("card-WON_041t2")]
+    [GroupProof("card-WON_041t2", "audit-missing")]
     internal static void Run()
     {
         const string id = "WON_041t2";

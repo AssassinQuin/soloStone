@@ -11,10 +11,7 @@ internal static class TTN_932Proof
 {
     private const string Id = "TTN_932";
 
-    [GroupProof("card-TTN_932")]
-    internal static void Card() => Run();
-
-    [GroupProof("audit-dual")]
+    [GroupProof("card-TTN_932", "audit-dual")]
     internal static void Run()
     {
         var game = MechanicProof.NewGame();

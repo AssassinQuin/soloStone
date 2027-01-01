@@ -128,6 +128,23 @@ class Workflow(unittest.TestCase):
         self.assertIn("--head --lane dotnet", route)
         self.assertIn("--league-samples-only", route)
 
+    def test_full_regression_shares_snapshot_and_rejects_invalid_worker_count(self):
+        for jobs in ("0", "9", "1; true"):
+            self.assertEqual(self.solo("test", SOLOSTONE_TEST_JOBS=jobs).returncode, 2)
+        self.assertFalse((self.root / "route").exists())
+        command = self.solo("check", SOLOSTONE_TEST_JOBS="2",
+                            SOLOSTONE_TRAIN_PYTHON="docker:/src/private/train-venv/bin/python",
+                            SUMMARY="python: Ran 2 tests in 1s\nPASS 2 league proofs\npython: OK")
+        self.assertEqual(command.returncode, 0, command.stderr)
+        route = (self.root / "route").read_text()
+        self.assertIn("--check-venv", route)
+        self.assertIn("regression.py proofs 2", route)
+        self.assertIn("proofs 2 /src/private/train-venv/bin/python", route)
+        self.assertNotIn("regression.py sdk", route)
+        for summary in ("PASS 2 league proofs", "python: Ran 1 test in 1s\npython: OK"):
+            self.assertNotEqual(self.solo("check", SUMMARY=summary,
+                                SOLOSTONE_TRAIN_PYTHON="docker:/src/private/train-venv/bin/python").returncode, 0)
+
     def test_sim_uses_mount_and_preserves_arguments(self):
         argument = "private/test 1; echo unexpected"
         for running in ("0", "1"):

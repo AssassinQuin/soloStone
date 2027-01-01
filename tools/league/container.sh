@@ -66,10 +66,15 @@ usage() {
 
 MODE=tree
 LANE=0
+CHECK_VENV=0
 WITH=()
 while [[ $# -gt 0 ]]; do
   case $1 in
     --lane) LANE=1 ;;
+    --check-venv)
+      # 只读复用已装好的训练环境。可选脚本也要带入，否则测试会误判为未交付。
+      [[ $MODE == fast && -d private/train-venv ]] || { echo "container: need --fast and private/train-venv" >&2; exit 2; }
+      CHECK_VENV=1 ;;
     --fast|--head)
       [[ $MODE == tree ]] || { echo "container: choose one snapshot mode" >&2; exit 2; }
       MODE=${1#--} ;;
@@ -93,6 +98,13 @@ if [[ $LANE == 1 ]]; then CALLNAME=lane; CALL_LABEL=solostone-lane=1; fi
 
 # 镜像/锁/仓库变量、Windows 路径改写、GPU 注入与等锁放锁在 container_common.sh，与 resident.sh 共用同一份。
 source "$(dirname "$0")/container_common.sh"
+SNAPSHOT_MOUNTS=(-v "$CACHE:/cache")
+if (( CHECK_VENV )); then
+  SNAPSHOT_MOUNTS+=(-v "$ROOT_WIN/private/train-venv:/src/private/train-venv:ro")
+  if [[ -d private/train-run/loop ]]; then
+    SNAPSHOT_MOUNTS+=(-v "$ROOT_WIN/private/train-run/loop:/tmp/solostone-source/private/train-run/loop:ro")
+  fi
+fi
 
 # 一次性容器 --rm 退即删，docker logs 留不住它们：先把转发 sidecar 拉起来（与锁无关），任务日志由此进 docker logs solostone-logs。
 ensure_logstream
@@ -181,7 +193,7 @@ if [[ $MODE != tree ]]; then
   BUILD_CACHE=/cache/build-tree-$ID
   if [[ $LANE == 1 ]]; then BUILD_CACHE=/cache/build-tree-lane-$ID; fi
   if [[ $MODE == head ]]; then BUILD_CACHE=$BUILD_CACHE-head; fi
-  run_logged "$CALLNAME" "$TIMEOUT_CMD" "$CAP" docker run --rm --label "$CALL_LABEL" -i -v "$CACHE:/cache" \
+  run_logged "$CALLNAME" "$TIMEOUT_CMD" "$CAP" docker run --rm --label "$CALL_LABEL" -i "${SNAPSHOT_MOUNTS[@]}" \
     ${GPU_FLAGS} \
     ${ORT_FLAGS} \
     -e NUGET_PACKAGES=/cache/.nuget/packages -e SOLOSTONE_DIR=/tmp/solostone-source -e SOLOSTONE_HEAD="${HEAD_ID:-$(git rev-parse HEAD)}" \

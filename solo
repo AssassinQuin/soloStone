@@ -8,6 +8,7 @@ usage() {
 
   test [组名...]       回归测试，默认全部。加 --head 只验证已提交版本
   check                提交前检查，含引擎、构建缓存金丝雀和 Python 测试
+                       SOLOSTONE_TEST_JOBS=1..8 设置引擎进程数，默认自动
   sim [参数...]        模拟对局，./solo sim --list 查看牌表
   train --samples 目录... --out 新目录 [参数...]
                        严格冻结 → 训练 → 留出评估 → ONNX 对齐
@@ -27,11 +28,26 @@ case $task in
   *) usage >&2; fail "未知任务 $task" ;;
 esac
 source tools/league/container_common.sh
+if [[ $task == check || $task == test ]]; then
+  export SOLOSTONE_TEST_LOG=1
+  SECONDS=0
+  trap 'echo "timing: $task exit=$? wall=${SECONDS}s" >&2' EXIT
+fi
+combined=0
+if [[ $task == check ]]; then
+  # Darwin 上 /usr/bin/python3 也存在，不能仅凭软链可执行就把 Linux 版 torch 交给宿主。
+  if [[ ${SOLOSTONE_TRAIN_PYTHON:-} == docker:/src/private/train-venv/bin/python ]] ||
+     { [[ -z ${SOLOSTONE_TRAIN_PYTHON:-} && $OSTYPE == darwin* ]] &&
+       compgen -G 'private/train-venv/lib/python*/site-packages/torch/_C.*linux*.so' >/dev/null; }; then
+    combined=1
+  fi
+fi
 
 # 快照只给验证任务。模型和样本需要挂载，长任务不受短任务的默认时限影响。
 snapshot() {
   local mode=$1 command=$2
   local flags=("$mode")
+  if (( combined )); then flags+=(--check-venv); fi
   if resident_running; then
     [[ -z ${SOLOSTONE_NO_LANE:-} ]] && host_room || fail "快照资源不足，未改用挂载工作区"
     flags+=(--lane)
@@ -62,7 +78,11 @@ python_job() {
   for py in "${SOLOSTONE_TRAIN_PYTHON:-}" private/train-venv/bin/python private/venv-train/Scripts/python.exe; do
     if [[ -x $py ]]; then
       echo "solo: python=$py" >&2
-      "$py" -I -B "$@"
+      if [[ $task == check ]]; then
+        "$py" -I -B tools/league/logsetup.py --call container tool-tests -- "$py" -I -B "$@"
+      else
+        "$py" -I -B "$@"
+      fi
       return
     fi
     [[ -z $py || $py != "${SOLOSTONE_TRAIN_PYTHON:-}" ]] || fail "训练解释器不可执行 $py"
@@ -74,21 +94,39 @@ python_job() {
 proofs() {
   local mode=--fast name cmd='dotnet "$SOLOSTONE_BUILD_CACHE/artifacts/bin/LeagueProof/release/LeagueProof.dll"'
   if [[ ${1:-} == --head ]]; then mode=--head; shift; fi
+  local jobs=${SOLOSTONE_TEST_JOBS:-auto}
+  [[ $jobs == auto || $jobs =~ ^[1-8]$ ]] || fail "SOLOSTONE_TEST_JOBS 只接受 auto 或 1..8"
+  if [[ $mode == --fast && $# == 0 ]]; then
+    cmd+=" --list-proofs | python3 -I -B tools/league/regression.py proofs $jobs"
+  fi
   for name in "$@"; do
     [[ $name =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]] || fail "无效测试名 $name"
     cmd+=" --$name-only"
   done
-  if [[ $task == check ]]; then
-    cmd+=$'\npython3 -I -B -m unittest discover -s tests/league-tools -p test_build_inputs.py'
+  if (( combined )); then
+    cmd+=" /src/private/train-venv/bin/python"
+  elif [[ $task == check ]]; then
+    cmd+=$'\npython3 -I -B tools/league/regression.py sdk'
   fi
   # 管道两侧都必须成功，单条断言的 PASS 不算整组完成。
-  snapshot "$mode" "$cmd" | awk '
+  snapshot "$mode" "$cmd" | awk -v combined="$combined" '
+    /^python: / {
+      sub(/^python: /, "")
+      if (/^Ran [1-9][0-9]* tests? in /) ran=1
+      if (/^OK($| )/) ok=1
+      if (/^FAIL: |^ERROR: |^Traceback /) diagnostic=1
+      if (diagnostic || /^(timing:|Ran [0-9]+ tests? in |OK|FAILED )/) { print; fflush() }
+      next
+    }
+    /^(proofs:|timing:)/ { print; fflush(); next }
     /^PASS [1-9][0-9]* league proofs( |$)/ { passed=1; print; next }
+    /^PASS / { next }
+    /^build: / { if (!built++) print; next }
     /^FAIL/ { failed=1; remaining=4 }
     /^Ran [0-9]+ tests? in |^OK$|^ERROR:|^Traceback/ { print; next }
     /build-gate:|^build: |error CS|error MSB|Exception|Error:/ { remaining=1 }
     remaining>0 { print; remaining--; fflush() }
-    END { if (!passed || failed) { print "solo: 缺少有效的测试通过汇总" > "/dev/stderr"; exit 1 } }' || {
+    END { if (!passed || failed || (combined && !(ran && ok))) { print "solo: 缺少有效的测试通过汇总" > "/dev/stderr"; exit 1 } }' || {
       local status=("${PIPESTATUS[@]}")
       if (( status[0] )); then return "${status[0]}"; fi
       return "${status[1]}"
@@ -103,8 +141,10 @@ case $task in
   check)
     (( $# == 0 )) || fail "check 无参数"
     proofs
+    if (( combined )); then exit 0; fi
     # 工具测试含故意失败的命令样例，终端只显示 unittest 的结论和真实失败栈。
-    python_job -m unittest discover -s tests/league-tools -p 'test_*.py' 2>&1 | awk '
+    python_job tools/league/regression.py tools 2>&1 | awk '
+      /^timing:/ { print; fflush(); next }
       /^Ran [1-9][0-9]* tests? in / { ran=1; print; next }
       /^solo:|^OK($| )|^FAILED / { print; next }
       /^FAIL: |^ERROR: |^Traceback / { diagnostic=1 }

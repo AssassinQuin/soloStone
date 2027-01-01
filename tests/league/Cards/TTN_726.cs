@@ -1,3 +1,4 @@
+// 焦油飞溅的单卡和受伤结算专项共用同一组断言。
 using SabberStoneCore.Model.Entities;
 using static MechanicProof;
 
@@ -6,16 +7,10 @@ internal static class TTN_726Proof
 {
     private const string TarSlick = "TTN_726";
 
-    [GroupProof("card-TTN_726")]
+    [GroupProof("card-TTN_726", "audit-tar")]
     internal static void CardProof()
     {
         Registered(TarSlick, "TTN_726e");
-        Run();
-    }
-
-    [GroupProof("audit-tar")]
-    internal static void Run()
-    {
         CheckScope();
         CheckCloneAndExpiry();
     }

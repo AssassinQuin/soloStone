@@ -8,7 +8,7 @@ internal static class JAM_004Proof
 {
     private const string Id = "JAM_004";
 
-    [GroupProof("card-JAM_004")]
+    [GroupProof("card-JAM_004", "audit-missing")]
     internal static void Run()
     {
         var game = NewGame();

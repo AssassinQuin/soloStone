@@ -4,7 +4,7 @@ using static MechanicProof;
 // 净化斯坦索姆（WON_041t4）伤害敌方英雄与随从，保留友方随从。
 internal static class WON_041t4Proof
 {
-    [GroupProof("card-WON_041t4")]
+    [GroupProof("card-WON_041t4", "audit-missing")]
     internal static void Run()
     {
         const string id = "WON_041t4";

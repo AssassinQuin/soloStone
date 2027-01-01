@@ -6,7 +6,7 @@ using static MechanicProof;
 // 烈焰猛兽（TTN_716）的战吼只生成磁力机械，并分别减费。
 internal static class TTN_716Proof
 {
-    [GroupProof("card-TTN_716")]
+    [GroupProof("card-TTN_716", "audit-missing")]
     internal static void Run()
     {
         const string id = "TTN_716";

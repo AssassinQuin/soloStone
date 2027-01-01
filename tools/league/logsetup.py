@@ -107,6 +107,8 @@ def call(domain: str, name: str, command: list[str]) -> int:
         sys.stderr.write("logsetup: --call needs a command\n")
         return 2
     path = job_path(domain, name, " ".join(command))
+    if os.environ.get("SOLOSTONE_TEST_LOG") == "1":
+        print(f"timing: log {path}", file=sys.stderr, flush=True)
     started = time.monotonic()
     rc = 0
     try:

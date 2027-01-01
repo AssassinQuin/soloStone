@@ -14,7 +14,7 @@ internal static class TOY_100Proof
 {
     private const string Id = "TOY_100";
 
-    [GroupProof("card-TOY_100")]
+    [GroupProof("card-TOY_100", "audit-adjacent")]
     internal static void Run()
     {
         MechanicProof.Registered(Id);
@@ -56,8 +56,7 @@ internal static class TOY_100Proof
         Check(golem.Health == 7 - 4, $"the neighbour took the splash: {golem.Health} left");
     }
 
-    [GroupProof("audit-adjacent")]
-    internal static void LethalCleave()
+    private static void LethalCleave()
     {
         foreach (int middle in new[] { 0, 2, 4 })
         {

@@ -12,7 +12,7 @@ internal static class SW_092Proof
 {
     private const string Id = "SW_092";
 
-    [GroupProof("card-SW_092")]
+    [GroupProof("card-SW_092", "audit-missing")]
     internal static void Run()
     {
         var player = NewGame().Player1;

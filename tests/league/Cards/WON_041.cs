@@ -9,7 +9,7 @@ using static MechanicProof;
 // 时空跃迁者克罗米（WON_041）的战吼直接施放选中的历史时期，其余三张各洗入一次。
 internal static class WON_041Proof
 {
-    [GroupProof("card-WON_041")]
+    [GroupProof("card-WON_041", "audit-missing")]
     internal static void Run()
     {
         const string id = "WON_041";

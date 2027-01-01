@@ -8,10 +8,7 @@ using SabberStoneCore.Model.Entities;
 // 枪手库尔特鲁斯（WW_401）的手牌伤害不走战场命中和死亡事件。
 internal static class WW_401Proof
 {
-    [GroupProof("card-WW_401")]
-    internal static void Card() => Run();
-
-    [GroupProof("audit-damage")]
+    [GroupProof("card-WW_401", "audit-damage")]
     internal static void Run()
     {
         Shot(1);

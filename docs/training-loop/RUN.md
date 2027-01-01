@@ -2,6 +2,16 @@
 
 [重构交接与 CPU 实测](REFACTOR.md)列出已知问题和待开发接口。[历史结果](README.md)仅供复盘。在仓库根目录执行 `./solo` 查看帮助。模拟、换座和矩阵对战自动使用挂载容器，产物放在 `private/`。不需要手动启动 resident 或拼接 DLL 路径。
 
+## 回归耗时
+
+`./solo check` 覆盖引擎、真实 SDK 构建检查和 Python 工具。工作树全量测试只编译一次快照，按容器 CPU 和可用内存自动选 1–4 个独立引擎进程。用 `SOLOSTONE_TEST_JOBS=1 ./solo check` 串行复核，手动范围 1–8。点名测试和 `--head` 保持串行。引擎单项超过 180 秒会报出名称并让分片失败。
+
+已有 Linux 训练环境时用 `SOLOSTONE_TRAIN_PYTHON=docker:/src/private/train-venv/bin/python ./solo check`。这条路径只读挂载环境，构建检查只跑一次。自动容量达到 4 且选用多个引擎进程时，学习验证和其他工具测试在两个 Python 进程中与引擎并行。宿主解释器和其他路径仍分阶段执行。回归限制 Python 数值库线程，不改变训练任务。
+
+终端打印日志路径、总墙钟时间、分片耗时和最慢项。打开 `private/logs/container/` 下对应日志，按 `proof START` 或 `tool START` 找开始记录，按同名的结果行查耗时和状态。并行时记录会交错，卡住时查没有结束记录的项目。各分片时间不能相加当作总耗时。
+
+共享断言只注册一次，例如 `[GroupProof("card-TTN_726", "audit-tar")]`。单卡、专项或同时点名都执行一次。新增独立场景仍须独立断言。
+
 ## 训练一轮
 
 测单卡批量、搜索波宽和训练批量用 `./solo gpu-batch private/gpu-01`，详见[实验步骤和判定](GPU-BATCH.md)。已有的 `bench` 固定使用 ONNX Runtime CPU，不能作为 CUDA 基线。
@@ -16,7 +26,7 @@
 
 训练环境按 `SOLOSTONE_TRAIN_PYTHON`、宿主的 `private/train-venv/bin/python` 或 `private/venv-train/Scripts/python.exe`、容器的 `/cache/venv-train-linux/bin/python` 依次选择。显式路径失效会直接报错。指定 `--device cuda` 可要求训练使用 GPU。模拟器使用独立的 ONNX 运行环境，检查其启动日志确认设备。
 
-如果 `private/train-venv` 是在 Linux 容器内创建的，先执行 `export SOLOSTONE_TRAIN_PYTHON=docker:/src/private/train-venv/bin/python`。这样 `./solo check`、`./solo trainer` 和 `./solo train` 会在挂载容器运行 Python，路径不存在时直接失败。
+如果 `private/train-venv` 是在 Linux 容器内创建的，先执行 `export SOLOSTONE_TRAIN_PYTHON=docker:/src/private/train-venv/bin/python`。训练命令在挂载容器运行，路径不存在时直接失败。Mac 上的 `./solo check` 在没有显式配置时也会识别该目录中的 Linux 版 torch。
 
 **采样要求** 同一版本的模拟器和训练器配套使用。可以同时传 `--samples-dir` 和 `--log-dir`。严格准入检查 `.ls5` 的搜索审计位，旧搜索记录若报 `search_unaudited`，用新模拟器重采，不能手填标记。任一座搜索拒答、回退、作废、故障或动作溢出都会隔离该局双方记录。多选搜索决定缺有效根值也会使记录被拒。冻结后核对准入量、先手和候选位置分布，不能用过滤前的局数估算训练量。
 

@@ -4,6 +4,7 @@
 using System;
 using System.Linq;
 using SabberStoneCore.Actions;
+using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
@@ -16,6 +17,7 @@ internal static class NzothProof
     {
         CallSummonsBesideTheBody();
         MasterySummonsBesideTheHolder();
+        MasterySummonsBesideTheHolder(withLocation: true);
         FullBoardLimitsCallOnly();
         SwapUsedMaskBetweenCopies();
         Console.WriteLine("PASS nzoth: the Call branch summons the discovered deathrattle minion right beside N'Zoth, not at the tail,"
@@ -87,11 +89,13 @@ internal static class NzothProof
 
     // 操纵激活的亡语召唤落在亡语主右侧一格（不是任务自带的落位）：实机 game-2026_12_30_18_59_51-03 第 180 步，
     // TIME_872 落在被操纵的 TTN_700 右侧；鬼灵爬行者的亡语衍生物要全部贴在爬行者右侧，本体与恩佐斯都不挪格。
-    private static void MasterySummonsBesideTheHolder()
+    private static void MasterySummonsBesideTheHolder(bool withLocation = false)
     {
         var game = LeagueCardsProof.NewGame(true, Nzoth);
         var me = game.Player1;
-        LeagueCardsProof.Summon(game, MechanicProof.Wisp);      // 槽 0
+        // 地标占物理格，随从枚举不含它。两种布局的亡语主都在同一个物理格。
+        if (withLocation) me.BoardZone.Add((BoardObject)Entity.FromCard(me, Cards.FromId("VAC_522")));
+        else LeagueCardsProof.Summon(game, MechanicProof.Wisp);
         Minion nzoth = LeagueCardsProof.Summon(game, Nzoth);    // 槽 1
         Minion holder = LeagueCardsProof.Summon(game, Holder);  // 槽 2：鬼灵爬行者，亡语两只 1/1 幽灵狼
         Check(holder.HasDeathrattle, "the mastery target carries a deathrattle");
@@ -104,9 +108,11 @@ internal static class NzothProof
         Check(aimed != null, "the Mastery's target pick is pending and answered");
 
         var ids = me.BoardZone.Slots.Select(m => m.Card.Id).ToArray();
-        Check(me.BoardZone.Count == 7, $"both activations summoned their tokens: {string.Join(", ", ids)}");
+        Check(me.BoardZone.SlotCount == 7 && me.BoardZone.Count == (withLocation ? 6 : 7),
+            $"both activations summoned their tokens: {string.Join(", ", ids)}");
+        Check(me.BoardZone.Slots.Select((m, i) => m.ZonePosition == i).All(ok => ok), "physical positions agree");
         Check(ids[2] == Holder, $"the holder keeps his slot: {string.Join(", ", ids)}");
-        Check(ids.Take(2).SequenceEqual(new[] { MechanicProof.Wisp, Nzoth }), "N'Zoth and the Wisp keep their slots");
+        Check(ids.Take(2).SequenceEqual(new[] { withLocation ? "VAC_522" : MechanicProof.Wisp, Nzoth }), "initial slots stay intact");
         Check(ids.Skip(3).All(id => id == Token),
             $"the deathrattle tokens sit right beside the holder (slots 4-7), not at the task's own landing: {string.Join(", ", ids)}");
         Check(game.IdEntityDic[nzoth.Id].ZonePosition == 1, "N'Zoth keeps his slot");

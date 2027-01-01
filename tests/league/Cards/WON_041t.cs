@@ -6,7 +6,7 @@ using static MechanicProof;
 // 开启黑暗之门（WON_041t）抽到时随机获取两张传说随从。
 internal static class WON_041tProof
 {
-    [GroupProof("card-WON_041t")]
+    [GroupProof("card-WON_041t", "audit-missing")]
     internal static void Run()
     {
         const string id = "WON_041t";

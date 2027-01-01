@@ -6,7 +6,7 @@ internal static class WON_062Proof
 {
     private const string Id = "WON_062";
 
-    [GroupProof("card-WON_062")]
+    [GroupProof("card-WON_062", "audit-missing")]
     internal static void Run()
     {
         var game = NewGame();

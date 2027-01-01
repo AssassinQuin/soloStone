@@ -157,6 +157,30 @@ namespace SabberStoneCore.Model.Zones
             RebuildMinions();
         }
 
+        /// <summary>把场上的随从移到锚点右侧，保留其余实体的相对次序，不触发离场或进场。</summary>
+        internal void MoveAfter(Minion entity, IPlayable anchor)
+        {
+            if (entity.Zone != this || anchor.Zone != this || entity == anchor)
+                throw new ZoneException("Invalid board move");
+            int from = entity.ZonePosition;
+            int to = anchor.ZonePosition + (from > anchor.ZonePosition ? 1 : 0);
+            if (from == to) return;
+            // 地标占物理格，不能用 ZonePosition 下标访问只含随从的索引器。
+            if (HasLocations)
+            {
+                _slots.RemoveAt(from);
+                _slots.Insert(to, entity);
+                for (int i = Math.Min(from, to); i <= Math.Max(from, to); i++) _slots[i].ZonePosition = i;
+                RebuildMinions();
+            }
+            else
+            {
+                int step = Math.Sign(to - from);
+                for (int i = from; i != to; i += step) base.Swap(entity, this[i + step]);
+            }
+            foreach (var aura in AdjacentAuras) aura.BoardChanged = true;
+        }
+
         public override void Swap(Minion oldEntity, Minion newEntity)
         {
             if (!HasLocations) { base.Swap(oldEntity, newEntity); return; }

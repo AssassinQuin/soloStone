@@ -30,7 +30,7 @@
 | C4 | Gumbel halving 根上跳过候选的落空路径当叶子完成回传，cap=1 角点语义模糊 | 挂账（MCTS 第二批） | 与推理批处理一起做，单独改会碰随机流 |
 | C5 | TIME_713 wanted 盲区待修 | 挂账 | 工具坑清单在 PITFALLS；修复＋proof 一起 |
 | C6 | `cost_report` 读 zcode 本地库（db.sqlite），本机会话读 0，占比报账缺数据源 | 环境侧，仓内修不了 | 负责人给库的访问路径；不修逻辑 |
-| C7 | 恩佐斯操纵分支的亡语 beside 搬移（NzothDreamsEnd.cs 本轮改动）让 random 自博弈局卡死：单动作处理不返回、单核 100%，league-selfplay 的 greedy 段秒过、random 段挂起。二分实测：stash 该文件 31 秒全绿，stash SummonTask（同批另一改动）照样挂——元凶限定在这个文件的搬移段。sim CLI seed 1 正常（26 回合 1 秒），挂的 seed 未定位。机制未核：搬移的 while 是纯交换必终止，怀疑是搬移后的场面在别处触发循环 | 待查（Mac 复核） | `./solo sim --deck db69f7397791 --policy random --opponent-policy random --games 30 --seed 1` 复现，逐 seed 二分；最小局面拿到后按机制修 |
+| C7 | 恩佐斯操纵遇到混排地标，物理格与随从序号不一致导致无限换位 | 已修 | `nzoth` 覆盖有无地标的落位，`league-selfplay` 复核三组各 30 局 |
 
 ## 已修留痕（本轮，git 有账）
 
