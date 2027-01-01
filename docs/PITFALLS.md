@@ -376,6 +376,8 @@ these kinds.
 
 ## Proofs
 
+- **A sim-layer proof needs `game.StartGame()` before `Runner.Legal` (2027-01-01, lane-paid).** On an unstarted game
+  `Runner.Legal` dies on a null CurrentPlayer, and the failure reads like a guard bug (turn 0, action 1). Set the board up, then start.
 - **A card with no assertion of its own.** In batch 04 SCH_713 was wired correctly, but the proof mentioned it only in
   the batch array. Three of Marin's four treasures (`VAC_702t`, `VAC_702t2`, `VAC_702t3`) had behaviour and no
   assertion. Such a proof passes when the wiring is wrong. *Rule:* each card gets an assertion that fails if its numbers,
@@ -1414,6 +1416,14 @@ result). The store is local only.
 - Duplicate parallel work is pure waste: see the nine cards above.
 - Every agent starts empty. Besides its ask it loads only `AGENTS.md`, so a rule every agent must know goes there, and
   this file is where the detail lives.
+- **A lane's patch made with `git diff` loses its untracked new files (2027-01-01).** A worktree lane delivered a new proof
+  file plus edits to a tracked file; the main session generated the patch with `git -C <worktree> diff`, which never includes
+  untracked files — the proof file silently vanished from the patch and the proof build failed on the main tree.
+  *Rule:* after applying a lane patch, `git status` the main tree against the lane's declared file set; copy untracked new
+  files from the worktree by path.
+- **`$?` in a `container.sh` command string swallows the rest of the call's output (2027-01-01).** A command chain ending in
+  `echo EXIT:$?` printed nothing after the build-gate lines, twice. *Rule:* don't use shell position/status variables inside
+  container command strings; write marker words and read exit codes from the call's own exit status.
 - **Check the brief itself against AGENTS.md before sending it (2027-01-01).** A main-session brief written from memory carried an
   instruction to stamp a date and a "主会话拍板" note into proof comments — the brief itself taught the lane to break the
   comment norms (no date stamps, no migration history). The lane copied the shape faithfully; only a mid-run correction
