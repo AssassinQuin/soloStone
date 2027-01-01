@@ -111,7 +111,12 @@ case $task in
       diagnostic { print }
       { recent[NR%10]=$0 }
       END { if (!ran) { for (i=NR-9;i<=NR;i++) if (i>0) print recent[i%10]; exit 1 } }' ;;
-  sim) mounted 'dotnet "$SOLOSTONE_BUILD_CACHE/artifacts/bin/LeagueSim/release/LeagueSim.dll"' "$@" ;;
+  sim)
+    case ${SOLOSTONE_SEARCH_SAFETY:-0} in
+      0|1) ;;
+      *) fail "SOLOSTONE_SEARCH_SAFETY 只接受 0 或 1" ;;
+    esac
+    mounted "SOLOSTONE_SEARCH_SAFETY=${SOLOSTONE_SEARCH_SAFETY:-0} "'dotnet "$SOLOSTONE_BUILD_CACHE/artifacts/bin/LeagueSim/release/LeagueSim.dll"' "$@" ;;
   gpu-batch) bash tools/league/gpu_batch.sh "$@" ;;
   gpu-wave) mounted 'python3 -I -B tools/league/gpu_wave.py' "$@" ;;
   matrix) mounted 'bash tools/league/matrix.sh' "$@" ;;

@@ -185,6 +185,7 @@ class Net(nn.Module):
         # value_bins：value 头的输出宽度。1 = 旧标量头（过 Sigmoid，历史检查点的形状）；>1 = 分布头（softmax 期望）。
         # head_set：HEAD_SETS 的名字，或者一份头名（set_heads 的写法）：forward 和导出算哪些头。
         super().__init__()
+        self.mechanics = None
         self.vocab, self.width, self.dim, self.profiles = vocab, width, dim, profiles
         self.value_bins = int(value_bins)
         self.card = nn.Embedding(vocab + 1, dim, padding_idx=vocab)   # 序号 vocab 是「没有卡」
@@ -236,6 +237,23 @@ class Net(nn.Module):
         """forward 回的输出，次序照头集表里的 outputs 顺序：头集里的头的输出加 unseen。导出的 ONNX 也是这些。"""
         return outputs_for(self.heads)
 
+    def enable_mechanics(self, ids, expected=None):
+        """按当前词表对齐静态特征，保留原始身份和已见标志。"""
+        from .mechanics import table
+        if len(ids) != self.vocab:
+            raise ValueError("mechanism vocabulary mismatch")
+        matrix, info = table(ids)
+        if expected is not None and expected != info:
+            raise ValueError("card feature contract changed")
+        self.mechanics = info
+        self.register_buffer("static_cards", matrix.to(self.card.weight.device), persistent=False)
+        self.effect = nn.Linear(matrix.shape[1], self.dim, bias=False).to(self.card.weight.device)
+
+    def shared_cards(self):
+        # 未见 ID 没有训练过的残差。推理仍独立报告 unseen，不能把共享特征当作训练暴露。
+        return self.effect(self.static_cards) + self.card.weight * torch.cat(
+            (self.seen, self.seen.new_zeros(1)))[:, None]
+
     def decay_parameters(self) -> tuple[list, list]:
         """(衰减的参数, 不衰减的参数)：卡牌身份嵌入和原型嵌入两张表不衰减（它们的初值本来就小，衰减只会把没训过的行
         一点点抹掉，没有好处），其余参数衰减。"""
@@ -247,10 +265,24 @@ class Net(nn.Module):
     def forward(self, card: torch.Tensor, card2: torch.Tensor, deck: torch.Tensor, num: torch.Tensor, kind: torch.Tensor,
                 valid: torch.Tensor, a_card: torch.Tensor, a_card2: torch.Tensor, a_num: torch.Tensor, a_valid: torch.Tensor,
                 is_action: torch.Tensor, deck_num: torch.Tensor, deck_valid: torch.Tensor,
-                loss_logits: dict | None = None):
+                loss_logits: dict | None = None, card_mask_seed=None, card_mask_rate=0.0):
         # 激活前的分数只交给本次损失计算，不能缓存计算图或改变推理、导出的输出元组。
-        none = torch.full_like(card, self.vocab)
-        x = self.card(torch.where(card < 0, none, card)) + self.card(torch.where(card2 < 0, none, card2))
+        shared = self.effect(self.static_cards) if self.mechanics else None
+
+        def encode(ids):
+            index = torch.where(ids < 0, torch.full_like(ids, self.vocab), ids)
+            identity = self.card(index)
+            if shared is None:
+                return identity
+            keep = torch.cat((self.seen, self.seen.new_zeros(1)))[index]
+            if self.training and card_mask_seed is not None:
+                # 对局种子和卡 ID 决定遮蔽，跨批次、两座、状态行与动作行一致。
+                key = (index * 1000003 + card_mask_seed[:, None]) % 2147483647
+                key = ((key ^ (key >> 16)) * 48271) % 2147483647
+                keep = keep * (key >= card_mask_rate * 2147483647)
+            return shared[index] + identity * keep.unsqueeze(-1)
+
+        x = encode(card) + encode(card2)
         no_deck = torch.full_like(deck, self.deck.num_embeddings - 1)
         x = x + self.deck(torch.where(deck < 0, no_deck, deck)) + self.kind(kind) + self.num(squashed(num))
         # 卡组画像：我的卡组行（第 9 行）拿我的那份（deck_num 0），候选 8 行（第 10 到 17 行）拿各自的画像（deck_num 1–8）；
@@ -269,8 +301,7 @@ class Net(nn.Module):
         out, extra = {}, []                                   # extra：loss_mode 开着时多回的 value_logits
         if "policy" in self.heads:
             # 动作行：同一套嵌入（种类恒为 ACTION_KIND，原型恒是「没有」，补的空行是 0 向量），当指针层的查询。
-            actions = self.card(torch.where(a_card < 0, none.new_full(a_card.shape, self.vocab), a_card)) \
-                + self.card(torch.where(a_card2 < 0, none.new_full(a_card2.shape, self.vocab), a_card2))
+            actions = encode(a_card) + encode(a_card2)
             actions = actions + self.kind(torch.full_like(a_card, ACTION_KIND)) + self.num(squashed(a_num))
             logits = self.pointer(actions, h, valid).squeeze(-1)                # [批, 512]
             out["logits"] = logits * is_action + (is_action - 1) * 1e9             # 不是动作的位置是 -1e9
@@ -344,6 +375,14 @@ def export(model: Net, path, card_vocab=None, arch_vocab=None, batch: str = "bat
     deck_profile_len、route_classes、head_set、outputs 总是写；metadata 是再添的键值（route_centres 等）。
     C# 的评估器建会话时拿这些核对引擎的卡表和原型表。"""
     model = model.cpu().eval()
+    feature_info = model.mechanics
+    if feature_info:
+        # 导出副本只查一次融合后的表，不改训练器持有的权重。
+        import copy
+        model = copy.deepcopy(model)
+        with torch.no_grad():
+            model.card.weight.copy_(model.shared_cards())
+        model.mechanics = None
     sample = dict(
         card=torch.zeros(1, STATE_ROWS, dtype=torch.int64), card2=torch.zeros(1, STATE_ROWS, dtype=torch.int64),
         deck=torch.zeros(1, STATE_ROWS, dtype=torch.int64), num=torch.zeros(1, STATE_ROWS, model.width),
@@ -377,6 +416,9 @@ def export(model: Net, path, card_vocab=None, arch_vocab=None, batch: str = "bat
         prop = exported.metadata_props.add()
         prop.key, prop.value = key, value
 
+    if feature_info:
+        for key, value in feature_info.items():
+            put("card_features_" + key, value)
     if card_vocab is not None:
         put("card_vocab", "\n".join(card_vocab))
     if arch_vocab is not None:

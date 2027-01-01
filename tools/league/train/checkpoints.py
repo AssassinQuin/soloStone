@@ -21,7 +21,7 @@ def save_model(model: Net, path, card_ids, arch_names, **extra) -> None:
                 "route_classes": model.route.out_features, "dim": model.dim, "heads": model.blocks[0].heads,
                 "layers": len(model.blocks), "head_set": head_set_name(model.heads), "trained": sorted(model.heads),
                 "value_bins": int(model.value_bins),
-                **extra}, path)
+                **({"mechanics": model.mechanics} if model.mechanics else {}), **extra}, path)
 
 
 def read_checkpoint(path) -> dict:
@@ -60,6 +60,8 @@ def load_model(path, device, card_ids=None, arch_names=None, heads=None, probe=N
         if arch_names is not None and saved_arch is not None and list(arch_names) != list(saved_arch):
             raise ValueError(f"{path}: the archetype names differ from the checkpoint's and no card vocabulary was given to align by")
         model = Net(saved["vocab"], decks=saved["decks"], **sizes).to(device)
+        if saved.get("mechanics"):
+            model.enable_mechanics(saved_ids, saved["mechanics"])
         model.load_state_dict(saved["state"])
         model.carried, model.carried_arch = {}, {}
         model.set_heads(heads or trained)
@@ -75,6 +77,9 @@ def load_model(path, device, card_ids=None, arch_names=None, heads=None, probe=N
     model = Net(len(ids), decks=decks, **{**sizes, "value_bins": new_bins}).to(device)
     model.carried, model.carried_arch = {}, {}
     old = Net(saved["vocab"], decks=saved["decks"], **sizes).to(device)
+    if saved.get("mechanics"):
+        old.enable_mechanics(saved_ids, saved["mechanics"])
+        model.enable_mechanics(ids)
     old.load_state_dict(saved["state"])
     rows = {cid: i for i, cid in enumerate(saved_ids)}
     have = set(ids)

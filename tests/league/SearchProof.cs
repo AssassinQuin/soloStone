@@ -60,6 +60,7 @@ internal static class SearchProof
         (Game game, Controller actor, List<PlayerTask> legal) = RealDecision(boarlock, 11);
         PriorsAndValueRange(game, actor, legal, model);
         Refusals(game, actor, legal, model);
+        SafetyChoice();
         ValueOnlyModelStillSearches(game, actor, legal);
         MulliganKeepsEverything(boarlock, model);
         RepeatGuard(model);
@@ -327,6 +328,38 @@ internal static class SearchProof
             $"the mulligan keeps every hand row ({(task as ChooseTask)?.Choices.Count ?? -1} of {hand})");
         Check(policy.Fallbacks == 0 && policy.LastFallback == null && policy.Decisions == 0,
             "a mulligan is answered by the keep head without a search and without a fallback");
+    }
+
+    private static void SafetyChoice()
+    {
+        var game = LeagueCardsProof.NewGame(true, MechanicProof.Ogre);
+        var me = game.Player1;
+        new SabberStoneCore.Tasks.SimpleTasks.ReplaceHeroPower(Cards.FromId("EX1_625t")).Process(game, me, me.Hero, null);
+        MechanicProof.Mana(me, 2);
+        var legal = Runner.Legal(game);
+        var self = legal.Single(task => task.PlayerTaskType == PlayerTaskType.HERO_POWER && task.Target == me.Hero);
+        var face = legal.Single(task => task.PlayerTaskType == PlayerTaskType.HERO_POWER && task.Target == me.Opponent.Hero);
+        var end = legal.Single(task => task.PlayerTaskType == PlayerTaskType.END_TURN);
+        var policy = new MctsPolicy(new ThrowingEvaluator(), 3, 4) { Safety = true };
+        Check(policy.Choose(game, me, legal) == face && policy.LastChosen == -1 && policy.Fallbacks == 1
+            && (policy.LastQuality.Flags & DecisionQualityFlags.Fallback) != 0,
+            "a failed search can point damage at the enemy without claiming a successful tree choice");
+        Check(policy.LastImprovedCounts.Length == legal.Count && policy.LastImprovedCounts.All(n => n == 0)
+            && policy.LastVisitCounts.Length == legal.Count && policy.LastVisitCounts.Sum() == policy.LastRootVisits,
+            "fallback keeps legal order and does not generate training targets");
+        me.Hero.Health = 2;
+        Check(SearchSafety.Select(me, legal, self, false) == face, "do not deal lethal damage to our hero");
+        me.Hero.Armor = 1;
+        Check(SearchSafety.Select(me, legal, self, false) == self, "a surviving self-hit remains a tree decision");
+        me.Opponent.Hero.Health = 2;
+        Check(SearchSafety.Select(me, legal, end, true) == face, "a partial refusal cannot hide obvious lethal");
+        me.Opponent.Hero.Armor = 1;
+        Check(SearchSafety.Select(me, legal, end, true) == end, "enemy armor invalidates lethal");
+        MechanicProof.Mana(me, 1);
+        MechanicProof.SetHand(me, "CS2_231");
+        var board = Runner.Legal(game);
+        Check(SearchSafety.Select(me, board, null, true).PlayerTaskType == PlayerTaskType.PLAY_CARD,
+            "an unanswered search develops a minion instead of passing every turn");
     }
 
     // 护栏：一回合里同一种动作挑满 NeuralPolicy.RepeatLimit 次后不再给它挑（换另一种），换一局重新数。

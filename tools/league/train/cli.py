@@ -536,6 +536,8 @@ def fit_options(run, device):
                      help="TF32 for matmuls on CUDA; losses stay fp32; recorded in the checkpoint")
     run.add_argument("--prefetch", action=argparse.BooleanOptionalAction, default=True,
                      help="build the next batches in a background thread while the GPU works")
+    run.add_argument("--card-features", action="store_true", help="share static card mechanics across IDs")
+    run.add_argument("--card-mask", type=float, default=0., help="per-game probability of masking a card ID residual")
     run.add_argument("--identity-dropout", type=float, default=0.0,
                      help="training-time identity dropout: each decision loses its opponent-candidate identity, and separately its own"
                           " archetype identity, with this probability, so the value head must also read the board (default 0, off);"

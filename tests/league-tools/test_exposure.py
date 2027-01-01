@@ -19,6 +19,19 @@ if torch is not None:
 
 @unittest.skipIf(torch is None, "needs torch")
 class ExposureTests(unittest.TestCase):
+    def test_sampling_pool_does_not_recommend_held_out_versions(self):
+        meta = {"archetypes": [{"card_class": "Hunter", "versions": [
+            {"deck_id": key, "cards": [{"id": card}]} for key, card in zip("abc", "XYZ")]}]}
+        decks = exposure.starting_decks(meta)
+        p = SimpleNamespace(deck_split={"a": ("a", "train"), "b": ("b", "train"), "c": ("c", "blind")})
+        row = exposure.sampling_pool(meta, p, decks, {"X"})["Hunter"]
+        self.assertEqual(row["covered_train_decks"], ["a"])
+        self.assertEqual(row["missing_train_ids"], ["Y"])
+        self.assertTrue(row["other_versions"])
+        self.assertFalse(row["all_lists_covered_by_train"])
+        p.deck_split["c"] = ("c", "train")
+        self.assertTrue(exposure.sampling_pool(meta, p, decks, set("XYZ"))["Hunter"]["all_lists_covered_by_train"])
+
     def test_deck_gaps_exclude_blind_and_handle_missing_ids(self):
         decks = exposure.starting_decks({"archetypes": [{"versions": [
             {"code": "abc", "cards": [{"id": "A"}]},

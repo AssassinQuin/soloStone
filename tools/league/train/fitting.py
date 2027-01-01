@@ -270,6 +270,11 @@ def fit(args) -> int:
     # 分布头的损失旗标只在 fit 里开着（forward 多回 value_logits 给交叉熵）；predict/score/export/parity 都缺省关。
     model.loss_mode = model.value_bins > 1
     value_init = getattr(model, "value_init", None)
+    if getattr(args, "card_features", False) and not model.mechanics:
+        model.enable_mechanics(s.vocab)
+    mask_rate = getattr(args, "card_mask", 0.)
+    if not 0 <= mask_rate <= 1 or (mask_rate and not model.mechanics):
+        raise ValueError("--card-mask requires card features and a rate in [0, 1]")
     model.identity_dropout = float(args.identity_dropout)
     model.mark_seen(training_cards(s, train_idx))
     decay, free = model.decay_parameters()
@@ -337,6 +342,12 @@ def fit(args) -> int:
                     opponent, own = model.identity_masks(len(batch.idx), device)
                     batch.tensors = drop_identity(batch.tensors, opponent, own)
                     batch.has_belief = batch.has_belief & ~opponent.squeeze(1)
+                if mask_rate:
+                    seeds = np.asarray(s.seed[s.game[batch.idx]], dtype=np.int64)
+                    salt = (int(args.seed) + int(epoch) * 104729) % 2147483647
+                    keys = ((seeds % 2147483647) * 1000033 + salt) % 2147483647
+                    batch.tensors["card_mask_seed"] = torch.as_tensor(keys, device=device)
+                    batch.tensors["card_mask_rate"] = mask_rate
                 loss, each = loss_of(model, batch, weights, numbers=not late)
                 optimiser.zero_grad()
                 loss.backward()
@@ -398,6 +409,7 @@ def fit(args) -> int:
                   "size": args.size, "lr": args.lr, "batch": args.batch, "weight decay": args.decay, "clip": args.clip,
                   "patience": args.patience, "epoch cap": args.epochs, "seed": args.seed, "init": args.init,
                   "buckets": bool(args.buckets), "tf32": tf32, "prefetch": bool(args.prefetch), "cache": cache,
+                  "card_mask": mask_rate, "card_features": model.mechanics,
                   "identity dropout": float(args.identity_dropout), "sample weights": weights_note,
                   "criticality alpha": float(args.criticality_weight), "waste weights": waste_note,
                   "value_lambda": float(args.value_lambda), "select": selector,
