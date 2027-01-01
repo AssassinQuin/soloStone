@@ -736,6 +736,8 @@ these kinds.
 
 ## Simulation
 
+- **按墙钟搜索要在每波前查时间。** `Search.RunBatch` 一直算到模拟上限或尝试上限。战术题预算 500 ms 时，曾跑到 12,041 ms 和 23,470 ms。用 `Search.Step()` 推进一波，已开始的波可以越过截止时间。`league-bank` 用可控截止条件检查只跑一波。
+
 - 贪心策略还要检查跨回合循环。复苏镜像种子 8 在双方空场、牌库见底时轮流打出极恶之咒（LOE_111），每次都把牌洗回对手牌库，单回合次数闸看不见。用 `SOLOSTONE_TRACE_SMOKE=renew/8` 查看该场动作、牌库和疲劳。
 
 - **先手只写一次。** `Game.FirstPlayer` 的 setter 只置位，不会清除另一方的标记。先指定一号再改成二号时，getter 仍会读到一号。先在局部变量完成抽签和后手声明裁决，再写最终结果。回归见 `audit-hooks`。
@@ -1095,6 +1097,8 @@ these kinds.
   *Rule:* 数卡前先看一行原始 JSON 的 `tags` 形状；比数值前按卡类型对齐耐久字段（`{p[0]: p[1] for p in row["tags"]}`）。
 
 ## Building and proving on this machine
+
+- **挂载目录里的 Python 能执行，不代表依赖适配宿主。** 容器建立的 `private/train-venv/bin/python` 指向 `/usr/bin/python3`，Mac 也有这个路径，但 PyTorch 扩展是 Linux ARM64。先查 `pyvenv.cfg` 和扩展后缀，用 `SOLOSTONE_TRAIN_PYTHON=docker:/src/private/train-venv/bin/python ./solo check`。容器系统 Python 缺 NumPy，不能替代训练环境。
 
 - 把 csproj 文件本身交给 find 会漏掉同目录源码，新增证明可能跑在旧 DLL 上。构建闸按源码、资源、配置与引用链计算摘要。改闸时用内容改变但时间戳不变的文件验证。
 
@@ -1692,6 +1696,9 @@ For whoever writes the next dynamic workflow here.
 
 
 ## Training, samples and the evaluator
+
+- **原始 ID 不同也可能是同一家族。** 先按卡表身份归并重印，再审计分区。首轮草案中 `48da38ea33ca` 和 `4a6ca9ea0c62` 分别在盲测和训练区，归并后主牌相似度 0.875，超过 0.8。合并家族时保留训练暴露，不能重新随机分配。
+- **换座缺一局时两边都不计。** 总表和单牌表共用完整种子对。镜像赛程只回收三局时，旧代码总表计两局，单牌表却计三局。`test_missing_game_scores_complete_pairs_only` 同时核对两处分母。
 
 - **test_train 里继承 LeagueCase 的新测试类必须带 `@unittest.skipIf(torch is None, MISSING)`；重演、军师、记录库三模块的 hslog 导入要整文件 try/except 转 `unittest.SkipTest`。** check 的 Python 阶段优先用 `private/venv-train/Scripts/python.exe`——它没 torch/hslog，缺守卫的类在宿主跑出 NameError（2027-01-01 F1 收口实测：宿主 check 22 error 伪红 = 五类缺装饰器 + 三模块缺整组跳过；容器 `/cache/venv-train-linux` 才是权威判定，同树 527 OK）。
 
