@@ -12,7 +12,7 @@ namespace SabberStoneCore.Actions
     /// 星舰（Starship）：本方星舰配件随从死去时记在账上，并且有一艘「等待发射」的星舰实体上场——场上实体、
     /// 占一个战场格、按普通随从被打和移动；随时花 5 费把「发射星舰」这个动作按下去：等待的船离场（不是死亡），
     /// 一艘带着全部已死配件的属性值总和与效果的星舰随从按它的位子召唤进场。
-    /// <para>规则（Hearthstone Wiki 的 Starship 页，2026-12-12 查）：</para>
+    /// <para>规则出处是 Hearthstone Wiki 的 Starship 页：</para>
     /// 「When a player's first Starship Piece dies in a game, a Permanent Starship is summoned for them. The Starship
     /// gains the effects and stats of each of the owner's Starship Pieces that have died this game, and can be summoned
     /// to the board by paying 5 mana」；「Starships are Permanent, functioning similarly to Dormant minions」；
@@ -26,7 +26,7 @@ namespace SabberStoneCore.Actions
     /// hasn't been launched yet」；「Paladin, Shaman, and Warrior launch Battlecruiser as their Starship, which is a Mech
     /// unlike the ships launched by other classes」、Mage 和 Priest「use the neutral Starship, The Exile's Hope」（其余六个
     /// 职业各有一艘只是外观不同的船）。
-    /// <para>实机证据（重演库 game-2026_12_14_19_14_53-04 第 21/22 步，2026-12-21 引来改掉「等待发射不建实体」的旧近似）：
+    /// <para>实机证据（重演库 game-2026_12_14_19_14_53-04 第 21/22 步，引它改掉了「等待发射不建实体」的旧近似）：
     /// 7/7 的超级电容器（战吼挂满六层 +1/+1）被多米诺效应的第 8 跳打死，SC_999t 在它原来的位子（1 号位）上场、
     /// 1/1——正是 SC_405 定义行的基线值；它之后几个回合都按普通随从被打、随局面挪位。三件事由此定死：
     /// ① 船是场上实体（占格、可被常规移除 effects 影响、能被攻击）；② 船带的是配件定义行的基线值，配件死时身上的
@@ -81,6 +81,11 @@ namespace SabberStoneCore.Actions
 
         /// <summary>两艘船（不进任何池；它们本来就不可收集，这里再挡一道）。</summary>
         internal static bool IsShip(string id) => id == Battlecruiser || id == ExilesHope;
+
+        /// <summary>等待发射的船不吃光环（读点在 Aura.Apply）：它只是占格待发射的实体，实机口径是场上光环不动它的基线
+        /// （实测 game-2026_12_14_19_14_53-04 第 34 步：恶火 +1 攻光环在场，记录里船保持基线 1/1）。</summary>
+        internal static bool IgnoresAura(IPlayable entity) =>
+            entity is Minion m && m[PermanentMark] == 1 && IsShip(m.Card.Id);
 
         /// <summary>已记的配件张数（也就是这艘船到目前为止收了几张）。</summary>
         internal static int Pieces(Controller owner) => owner[PieceCount];
@@ -206,7 +211,7 @@ namespace SabberStoneCore.Actions
             Generic.SpendMana(owner, ship, cost);
             if (waiting != null) Generic.RemoveMinionFromGame(waiting);
             // 先写攻血再召唤：船进场时带着合体后的数值，进场触发和它们中间的死亡结算看到的都是它
-            // （0/0 进场会在那些结算里被当成已死；2026-12-13 审查时改）。
+            // （0/0 进场会在那些结算里被当成已死，审查时改）。
             ship.AttackDamage = attack;
             ship.BaseHealth = health;
             Generic.SummonBlock(game, ship, position, null);

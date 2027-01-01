@@ -1,3 +1,4 @@
+// 恶火（SC_412）专属 proof 的文件头：等发射船场景见文件尾的 WithWaitingShip。
 using System.Linq;
 using SabberStoneCore.Auras;
 using SabberStoneCore.CardSets.Client;
@@ -48,6 +49,31 @@ internal static class SC_412Proof
         Check(smarter.Type == CardType.ENCHANTMENT && smarter.Power?.Enchant != null
             && smarter.Power.Enchant.Effects.Length == 2,
             "Smarter Servos is an enchantment of two effects (+2 Attack and Rush)");
+
+        // 等待发射的船不吃攻击光环（实机 game-2026_12_14_19_14_53-04 第 34 步：恶火在场，记录里船保持基线 1/1）。
+        // 配件死亡按 StarshipPermanentProof 的路子立出等待的船（SC_405 是真配件）。
+        WithWaitingShip();
+    }
+
+    private static void WithWaitingShip()
+    {
+        var game = MechanicProof.NewGame();
+        var owner = game.Player1;
+        LeagueCardsProof.Summon(owner, "SC_405");
+        var piece = owner.BoardZone.Last();
+        MechanicProof.Damage(game, piece, 99);
+        var ship = SabberStoneCore.Actions.StarshipRules.WaitingShip(owner);
+        Check(ship != null && ship.AttackDamage == 1 && ship.BaseHealth == 1,
+            $"killing a piece summons the waiting ship at its definition stats: ship={ship == null} {ship?.AttackDamage}/{ship?.BaseHealth}");
+        var other = LeagueCardsProof.Summon(owner, MechanicProof.Wisp);
+        MechanicProof.SetHand(owner, Id);
+        MechanicProof.Mana(owner, 10);
+        MechanicProof.Play(owner, MechanicProof.InHand(owner, Id));
+        Check(other.AttackDamage == 2,
+            $"the Hellion aura buffs the other minion: {other.AttackDamage}/{other.Health} board="
+            + string.Join(",", owner.BoardZone.Select(m => m.Card.Id + " " + m.AttackDamage + "/" + m.Health)));
+        Check(ship.AttackDamage == 1 && ship.BaseHealth == 1,
+            $"the waiting ship keeps its baseline: ship {ship.AttackDamage}/{ship.BaseHealth}");
     }
 
     private static void Check(bool condition, string message) => MechanicProof.Check(condition, message);
