@@ -1,0 +1,39 @@
+# 测试线已知问题与修复方案
+
+只登记实测核实过的问题；教训形态的坑（一次性、已吃一堑）在 [PITFALLS.md](PITFALLS.md)，这里只放仍然存在的缺陷与缺口，每项带方案。修掉一项就把状态改成已修并挪历史进 git，不与 tracker 双写进度。
+
+## 测试基建
+
+| # | 问题（实测） | 状态 | 方案 |
+|---|---|---|---|
+| B1 | 宿主跑不了全量：`private/venv-train` 缺 torch/hslog，量具 tool tests 在宿主报 MISSING；proofs 只能容器跑。test_train 的 LeagueCase 缺守卫曾造成宿主 22 条伪红 | 大头已修（skipIf 守卫），残留 1 条 | 宿主只当冒烟，验收一律容器口径（现行规矩）；`test_numbers` 的 1 个宿主 error 若要清掉，把它的容器依赖改成环境探测跳过，不给期望值注水 |
+| B2 | 宿主量具跑 tool tests 报 4 errors（onnxruntime `NoSuchFile`：临时目录里 `round/model.onnx` 不存在；容器同套 529 全 OK） | 挂账 | 复现后看是宿主 onnxruntime 版本差还是 Windows 临时路径长度/权限；优先按「容器为准」记账，不阻塞发车 |
+| B3 | 容器并发受限：`container.sh` 同一时间一个（主锁），`--lane` 是唯一旁路；本机 Docker 3.82 GiB，两个构建并跑会拖垮 Docker | 挂账（已向负责人提议只读验证模式，未答复） | C# 车道串行＋`--lane`；Python 车道可并行走 `--lane`；给 `container.sh` 加「只读验证模式（限 2–3 个，不取主锁）」等负责人点头 |
+| B4 | 车道交付的补丁用 `git diff` 生成会丢未跟踪的新文件 | 已修流程（PITFALLS：主树对照车道文件集核 status） | 无代码要改；维持「apply 后按车道声明的文件集核对主树」 |
+| B5 | `container.sh` 命令串里写 `$?` 之类状态变量会吞掉整段输出 | 已记 PITFALLS，无代码修 | 命令串里用标记词；退出码看调用本身的 exit status。可选优化：container.sh 对命令串做一次 shellcheck 式提示，收益低，缓办 |
+
+## 测试质量
+
+| # | 问题（实测） | 状态 | 方案 |
+|---|---|---|---|
+| Q1 | proof 项目编译警告约 42 条（CS8632/CS8600/8602/8604/8618 nullable 噪音集中在 ProvenanceProof，CS0618 过时 `Clone(bool,bool,bool)` 在 LeaguePoolProof，CS0162 不可达码在 SearchProof），每次构建刷屏，真警告被淹没 | 挂账 | 增量清理：改到哪个文件顺手把 nullable 注解补齐（`#nullable` 上下文或显式类型）；`Clone` 过时调用改 `CloneExact`；SearchProof 的不可达分支删掉。不做专门清扫波次（增量执行的规矩） |
+| Q2 | sim 层 proof 摆局漏 `game.StartGame()` 时 `Runner.Legal` 炸空引用，报错形状像护栏 bug（turn 0 action 1） | 已记 PITFALLS（§ Proofs） | 可选优化：`Runner.Legal` 对未开局局面先抛带指引的异常（「call StartGame first」），一行改动一个断言；收益中等，排 MCTS 第二批顺手做 |
+| Q3 | proof 期望值被改凑绿的风险靠纪律防（红→绿账、主会话复跑），无机械闸 | 挂账（结构性） | 维持现行双闸：车道交红绿账＋主会话容器复跑；不动 |
+
+## 覆盖缺口（引擎/工具，proof 没钉住的）
+
+| # | 问题 | 状态 | 方案 |
+|---|---|---|---|
+| C1 | 临时法力清零时机与官方不符（己方下回合开局清，官方回合末清；滞留值进观察、有重演 diff 风险面） | 修复车道在跑 | 车道交付后主会话复核提交；重演九局回归过闸 |
+| C2 | 死亡结算案 2（附魔赠亡语同批死）现树不复现，等新现场；`DeathrattleRules.Repeats` 附魔来源不吃亡语翻倍；地标 `SummonSide.LEFT` 未动 | 挂账 | 有现场再修（引擎death-report 的相邻缺口清单）；无现场不造 |
+| C3 | 重演器替身牌库盲区＝重演侧主残差源；87 局总账 34 局全对上、差异 170 条是修复前数字 | 挂账（重演战役主线） | 下一批按 F 类残差清单推进；替身牌库需要记录侧补 deck 信息 |
+| C4 | Gumbel halving 根上跳过候选的落空路径当叶子完成回传，cap=1 角点语义模糊 | 挂账（MCTS 第二批） | 与推理批处理一起做，单独改会碰随机流 |
+| C5 | TIME_713 wanted 盲区待修 | 挂账 | 工具坑清单在 PITFALLS；修复＋proof 一起 |
+| C6 | `cost_report` 读 zcode 本地库（db.sqlite），本机会话读 0，占比报账缺数据源 | 环境侧，仓内修不了 | 负责人给库的访问路径；不修逻辑 |
+
+## 已修留痕（本轮，git 有账）
+
+- 严格池作废真凶（英雄牌换职业查空候选）→ 候选按 `BaseClass` 取；复刻验收作废尝试 4,224→0。
+- 假面狂欢者停摆（合法互死循环，非引擎 bug）→ GameWalk 无进展护栏＋`league-stall-guard`。
+- 世界采样池族无解 → 尽力版本降级合同。
+- `round --partition`、`--also` 双检查点。
