@@ -164,6 +164,8 @@ namespace SabberStoneCore.Actions
                         card.ActivateTask(PowerActivation.POWER, target, mode);
                         if (DarkGifts.DoublesBattlecry(card) || c.ExtraBattlecry && card.Card[GameTag.BATTLECRY] != 0)
                             card.ActivateTask(PowerActivation.POWER, target, mode);
+                        if (card is Minion played && game.State != State.COMPLETE)
+                            KeywordRules.RunManathirstPlay(c, played, target);
                     }
                 }
                 game.ProcessTasks();

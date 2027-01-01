@@ -1,3 +1,4 @@
+// 阿斯塔洛·血誓（RLK_222）的专属 proof：法力渴求行的单跑规则在 KeywordRules，戴欧斯场景在 DoublingAura。
 using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -19,6 +20,7 @@ internal static class RLK_222Proof
         Stats(Protector, 5, 5, 5);
         Stats(Flamebringer, 8, 8, 8);
         AtTenCrystals();
+        DoublingAura();
     }
 
     private static void Stats(string id, int cost, int attack, int health)
@@ -49,6 +51,25 @@ internal static class RLK_222Proof
         Check(lost == 14, $"Flamebringer at 10 crystals: Manathirst (10) makes it 14 damage in all: {lost}");
         Check(player.BoardZone.Select(m => m.Card.Id).OrderBy(x => x, System.StringComparer.Ordinal)
             .SequenceEqual(new[] { Flamebringer, Protector, Bloodsworn }.OrderBy(x => x, System.StringComparer.Ordinal)), "the three Astalors are in play");
+    }
+
+    // 戴欧斯（TIME_064）的「战吼触发两次」翻倍链上加牌，不翻倍法力渴求行（卡面法力渴求是独立句）。
+    // 实测口径：重演 game-2026_12_21_21_06_05-19 第 90/91 步——两张护卫进手、伤害一次；两张火焰使者进手、护甲一次。
+    private static void DoublingAura()
+    {
+        var game = MechanicProof.NewGame();
+        var player = game.Player1;
+        var enemy = game.Player2;
+        LeagueCardsProof.Summon(player, "TIME_064");
+        MechanicProof.SetHand(player, Bloodsworn);
+        MechanicProof.Mana(player, 10);
+        MechanicProof.Play(player, MechanicProof.InHand(player, Bloodsworn), enemy.Hero);
+        Check(enemy.Hero.Health == 28 && MechanicProof.Hand(player).SequenceEqual(new[] { Protector, Protector }),
+            $"Deos doubles the chain add but not the manathirst damage: enemy hero {enemy.Hero.Health}, hand {string.Join(",", MechanicProof.Hand(player))}");
+        MechanicProof.Mana(player, 10);
+        MechanicProof.Play(player, player.HandZone.First(c => c.Card.Id == Protector));
+        Check(player.Hero.Armor == 5 && MechanicProof.Hand(player).SequenceEqual(new[] { Protector, Flamebringer, Flamebringer }),
+            $"Protector: armor gained once, the Flamebringer added twice: armor {player.Hero.Armor}, hand {string.Join(",", MechanicProof.Hand(player))}");
     }
 
     private static void Check(bool condition, string message) => MechanicProof.Check(condition, message);

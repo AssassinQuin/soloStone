@@ -1,12 +1,14 @@
 using System;
+using System.Collections.Generic;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks;
 
 namespace SabberStoneCore.Actions
 {
     /// <summary>
-    /// 打出时判定的三个关键字。规则（2026-12-12 查 Hearthstone Wiki 的 Finale、Quickdraw、Manathirst 三页）。效果在结算的时候调这里，别处不用再写判断。
+    /// 打出时判定的三个关键字。规则出处是 Hearthstone Wiki 的 Finale、Quickdraw、Manathirst 三页。效果在结算的时候调这里，别处不用再写判断。
     /// <para>终场（Finale）：打出这张牌以后剩下的法力值是 0。看这张牌现在的费用，不看印出来的；不要求真的花了法术
     /// （0 费的牌在剩 0 费时打出也算）；由效果施放的法术也判，施放的人当时剩 0 费就算。</para>
     /// <para>法力渴求（X）：持有者有 X 个法力水晶。永久水晶才算，临时法力不算；被锁住的（过载的）也算；不用留着不花。
@@ -46,5 +48,21 @@ namespace SabberStoneCore.Actions
         /// <summary>「法力渴求（X）：…」带目标的牌：渴求没满足时没有目标，满足时和普通的可选目标一样。</summary>
         internal static void ManathirstTarget(Card card, int crystals) =>
             card.TargetingAvailabilityPredicate = (c, _) => Manathirst(c, crystals);
+
+        // 「法力渴求（X）：…」在卡面上是独立于「战吼：」的一句，不是战吼句的一部分：出牌路径在战吼段
+        // 结束后单跑这一行（读点在 PlayCard 的战吼段末尾）。「战吼触发两次」（Brann、时空领主戴欧斯
+        // TIME_064）翻倍的是战吼句——链上加牌进两张、伤害和护甲只结算一次，实测口径来自重演
+        // game-2026_12_21_21_06_05-19 第 90/91 步的手牌数与英雄状态。
+        private static readonly Dictionary<int, ISimpleTask> ManathirstPlays = new();
+
+        /// <summary>登记随从打出时单跑一次的法力渴求行（战吼翻倍不乘这一半）。</summary>
+        internal static void DeclareManathirstPlay(Card card, ISimpleTask task) => ManathirstPlays[card.AssetId] = task;
+
+        /// <summary>随从打出结算的战吼段末尾调用：登记过的法力渴求行在这里跑，且只跑一次。</summary>
+        internal static void RunManathirstPlay(Controller c, Minion source, IPlayable target)
+        {
+            if (ManathirstPlays.TryGetValue(source.Card.AssetId, out var task))
+                task.Process(c.Game, c, source, target, null);
+        }
     }
 }

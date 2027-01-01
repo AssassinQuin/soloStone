@@ -543,6 +543,10 @@ namespace SabberStoneCore.Actions
                         }
                     }
 
+					// 法力渴求行不在战吼翻倍循环里：声明面在 KeywordRules（独立句，戴欧斯的「战吼触发两次」不乘它）。
+					if (game.State != State.COMPLETE)
+						KeywordRules.RunManathirstPlay(c, minion, target);
+
 					OverloadBlock(EitherSideRules.Supports(minion.Card) ? minion.Controller : c, minion, game.History);
 
 					game.ProcessTasks();
