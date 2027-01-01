@@ -33,8 +33,8 @@ using System.Text.RegularExpressions;
 // --unify-registrations：按 TSV 在 CardSets 原位统一 StandardCard / LeagueCard 属性；整批校验后才写入。
 // 用法: dotnet run --project tools/league/cardgen/LegacyConvert -- [仓库根] [--dry-run]
 //       [--rename-single | --base-rows | --prune-consts | --literal-ids]
-//       [--unify-registrations <id-db-standard-legacy-fp.tsv>]
-internal static class Program
+//       [--unify-registrations <id-db-standard-legacy-fp.tsv> | --split-attributes | --split-legacy]
+internal static partial class Program
 {
     private sealed class FieldInfo
     {
@@ -71,6 +71,20 @@ internal static class Program
         Console.OutputEncoding = Encoding.UTF8;
         var argv = args.ToList();
         var dry = argv.Remove("--dry-run");
+        var splitAttributes = argv.Remove("--split-attributes");
+        var splitLegacy = argv.Remove("--split-legacy");
+        if (splitAttributes || splitLegacy)
+        {
+            if (splitAttributes == splitLegacy || argv.Count != 1 || argv[0].StartsWith("--"))
+            {
+                Console.Error.WriteLine("provide a repository root and one split mode");
+                return 2;
+            }
+            var repo = Path.GetFullPath(argv[0]);
+            if (!Directory.Exists(Path.Combine(repo, "engine/SabberStoneCore/src/CardSets/Client/Sets/League")))
+                throw new DirectoryNotFoundException("missing CardSets in " + repo);
+            return splitAttributes ? SplitAttributes(repo, dry) : SplitLegacy(repo, dry);
+        }
         var renameSingle = argv.Remove("--rename-single");
         var baseRows = argv.Remove("--base-rows");
         var pruneConsts = argv.Remove("--prune-consts");

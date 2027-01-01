@@ -32,3 +32,48 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
     }
 }
+
+namespace SabberStoneCore.CardSets.Standard
+{
+	using System.Collections.Generic;
+	using SabberStoneCore.Actions;
+	using SabberStoneCore.Auras;
+	using SabberStoneCore.Enchants;
+	using SabberStoneCore.Conditions;
+	using SabberStoneCore.Enums;
+	using SabberStoneCore.Model;
+	using SabberStoneCore.Model.Zones;
+	using SabberStoneCore.Model.Entities;
+	using SabberStoneCore.Tasks;
+	using SabberStoneCore.Tasks.SimpleTasks;
+	using SabberStoneCore.Triggers;
+	using SabberStoneCore.src.Loader;
+	// ReSharper disable RedundantEmptyObjectOrCollectionInitializer
+
+	public partial class UldumCardsGen
+	{
+		private static void Define_ULD_154(IDictionary<string, CardDef> cards)
+		{
+			// ---------------------------------------- MINION - HUNTER
+			// [ULD_154] Hyena Alpha - COST:4 [ATK:3/HP:3]
+			// - Race: beast, Set: uldum, Rarity: rare
+			// --------------------------------------------------------
+			// Text: [x]<b>Battlecry:</b> If you control
+			//       a <b>Secret</b>, summon two
+			//       2/2 Hyenas.
+			// --------------------------------------------------------
+			// GameTag:
+			// - BATTLECRY = 1
+			// --------------------------------------------------------
+			// RefTag:
+			// - SECRET = 1
+			// --------------------------------------------------------
+			cards.Add("ULD_154", new CardDef(new Power
+			{
+				// TODO [ULD_154] Hyena Alpha && Test: Hyena Alpha_ULD_154
+				//PowerTask = null,
+				//Trigger = null,
+			}));
+		}
+	}
+}

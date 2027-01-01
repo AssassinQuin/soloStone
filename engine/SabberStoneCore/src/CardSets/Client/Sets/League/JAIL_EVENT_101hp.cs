@@ -1,0 +1,32 @@
+using System.Linq;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Conditions;
+using SabberStoneCore.Enchants;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks.SimpleTasks;
+using SabberStoneCore.Triggers;
+
+namespace SabberStoneCore.CardSets.Client.Sets
+{
+    internal static partial class SoulImmolation
+    {
+        [LeagueCard("JAIL_EVENT_101hp", 132887, StandardModule = true)]
+        internal static void Power(Card card)
+        {
+ card.Implemented = true;
+            card.Power = new Power {
+                PowerTask = new CustomTask((g,c,s,t,stack) => {
+                    var enemies = c.Opponent.BoardZone.Interactable.Where(m => !m.ToBeDestroyed)
+                        .Cast<ICharacter>().Append(c.Opponent.Hero).Where(e => !e.ToBeDestroyed).ToArray();
+                    if (enemies.Length != 0) Generic.DamageCharFunc((IPlayable)s, enemies[g.Random.Next(enemies.Length)], 2 + s[Upgrades], false);
+                }),
+                Trigger = new Trigger(TriggerType.SUMMON) { TriggerSource = TriggerSource.FRIENDLY,
+                    Condition = new SelfCondition(s => s.Card.IsRace(Race.DEMON)),
+                    SingleTask = new CustomTask((g,c,s,t,stack) => ((HeroPower)s).IsExhausted = false)
+                }
+            };
+        }
+    }
+}

@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 注能同暗影之门（Actions/HandProgressRules 的 FriendlyDeaths），武器在手牌里照样数；数到 0 换成 REV_933t。
     /// 英雄攻击后的触发挂 AFTER_ATTACK、来源是英雄，写法同拍卖锤（AuctionhouseGavel）；没受伤的随从不加。
     /// </summary>
-    internal static class ImbuedAxe
+    internal static partial class ImbuedAxe
     {
         private static ISimpleTask BuffDamaged(int attack, int health) => ComplexTask.Create(
             new IncludeTask(EntityType.FRIENDS),
@@ -29,16 +29,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.HandProgress = new HandProgressDefinition("REV_933t", 2, HandProgressMode.FriendlyDeaths);
             card.Power = new Power {
                 Trigger = new Trigger(TriggerType.AFTER_ATTACK) { TriggerSource = TriggerSource.HERO, SingleTask = BuffDamaged(1, 2) }
-            };
-        }
-
-        // 已注能的灌能战斧（REV_933t）：英雄攻击后，受伤的随从获得+2/+2。
-        [LeagueCard("REV_933t", 83537, Version = "c35335a3279f")]
-        internal static void ConfigureInfused(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Trigger = new Trigger(TriggerType.AFTER_ATTACK) { TriggerSource = TriggerSource.HERO, SingleTask = BuffDamaged(2, 2) }
             };
         }
     }

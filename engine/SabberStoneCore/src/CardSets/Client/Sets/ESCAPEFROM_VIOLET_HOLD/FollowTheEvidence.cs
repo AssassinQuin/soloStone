@@ -8,7 +8,7 @@ using SabberStoneCore.Enums;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class FollowTheEvidence
+    internal static partial class FollowTheEvidence
     {
         private static ISimpleTask Payload() => new CustomTask((g, c, s, t, stack) => {
             if (!c.Opponent.DeckZone.IsFull) {
@@ -18,16 +18,5 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }
             FollowRules.Handoff((IPlayable)s, "CAP_402e");
         });
-
-        [LeagueCard("CAP_402", 127051, StandardModule = true)]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = Payload() };
-        }
-
-        [LeagueCard("CAP_402e", 127052, StandardModule = true)]
-        internal static void ConfigureGrant(Card card) => FollowRules.ConfigureGrant(card,
-            StateTaskList.Chain(FollowRules.Consume, Payload()));
     }
 }

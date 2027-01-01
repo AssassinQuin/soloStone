@@ -32,7 +32,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 引用（Entity 拷贝构造），克隆、录制照常。$5 是英雄技能伤害，走 Generic.DamageCharFunc 的英雄技能
     /// 分支（AV_200p2 同一条路：HeroPowerDamage、HERO_POWER_DOUBLE 照常算）。
     /// </summary>
-    internal static class Metamorphosis
+    internal static partial class Metamorphosis
     {
         internal const int DbfId = 102331;
 
@@ -48,35 +48,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = new CustomTask(Metamorphose) };
-        }
-
-        // 恶魔轰击的两张印刷（行进了 tokens.txt，2026-12-19 从构造定义转正规登记）：剩两次的 TOY_400t6p、
-        // 剩一次的 TOY_400t6p2；UsesLeft 初值随各自的定义走。
-        [LeagueCard("TOY_400t6p", BlastDbfId, Version = "17fc0e7d6091")]
-        internal static void ConfigureBlast(Card card)
-        {
-            card.Implemented = true;
-            card.Tags[UsesLeft] = 2;
-            // 邪能冲击要目标（敌方角色）：生成的 overlay 行不带需求标签，这里声明，Options 才会逐目标列任务。
-            card.SetPlayRequirements(new Dictionary<PlayReq, int>
-            {
-                { PlayReq.REQ_TARGET_TO_PLAY, 0 },
-                { PlayReq.REQ_ENEMY_TARGET, 0 }
-            });
-            card.Power = new Power { PowerTask = new CustomTask(Blast) };
-        }
-
-        [LeagueCard("TOY_400t6p2", BlastLastDbfId, Version = "6586d2f96113")]
-        internal static void ConfigureBlastLast(Card card)
-        {
-            card.Implemented = true;
-            card.Tags[UsesLeft] = 1;
-            card.SetPlayRequirements(new Dictionary<PlayReq, int>
-            {
-                { PlayReq.REQ_TARGET_TO_PLAY, 0 },
-                { PlayReq.REQ_ENEMY_TARGET, 0 }
-            });
-            card.Power = new Power { PowerTask = new CustomTask(Blast) };
         }
 
         // 施放：记住当前的技能（已经是恶魔冲击就带着旧的记忆——「do not stack」），换上全新两张用的恶魔冲击。

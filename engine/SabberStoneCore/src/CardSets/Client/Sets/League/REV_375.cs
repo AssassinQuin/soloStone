@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// from the board.」），所以满场时它腾出的位置正好给召唤物；召唤物落在它死掉的位置（SummonSide.DEATHRATTLE）。本体还在场上时被触发
     /// 而场已满，就不召唤：SummonTask 场满时返回 STOP，包一层条件，不挡后面的任务。
     /// </summary>
-    internal static class StonebornGeneral
+    internal static partial class StonebornGeneral
     {
         [LeagueCard("REV_375", 79532, Version = "d7693078b3a1")]
         internal static void Configure(Card card)
@@ -26,13 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull),
                     new SummonTask("REV_375t", SummonSide.DEATHRATTLE))
             };
-        }
-
-        // 墓翼蝠（REV_375t）：8 费 8/8，突袭在定义里，没有行为。
-        [LeagueCard("REV_375t", 79533, Version = "b51b85130ed2")]
-        internal static void ConfigureGravewing(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

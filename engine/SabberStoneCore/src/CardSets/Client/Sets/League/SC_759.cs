@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 效果是先获得护甲，再给自己挂附魔 SC_759e：手牌光环，只落在星灵法术上；自己打出星灵法术的那一刻撤掉（写法同血帆桨手
     /// CS3_008e，只减一张）。没有写「本回合」，打出星灵法术之前它一直在，跨回合。
     /// </summary>
-    internal static class ShieldBattery
+    internal static partial class ShieldBattery
     {
         internal const string Enchant = "SC_759e";
 
@@ -28,17 +28,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 new ArmorTask(6).Process(g, c, s, t, k);
                 new AddEnchantmentTask(Enchant, EntityType.CONTROLLER).Process(g, c, s, null, k);
             }) };
-        }
-
-        // 卡莱智慧（SC_759e，dbf 118216，护盾充能器的附魔）：卡表文本「Your next Protoss spell costs (2) less.」
-        [LeagueCard("SC_759e", 118216, Version = "28e39a44dbe4")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Aura = FamilyRules.CostLess(CardFamily.Protoss, 2, CardType.SPELL, AuraType.HAND),
-                Trigger = FamilyRules.RemovedWhenPlayed(CardFamily.Protoss, CardType.SPELL)
-            };
         }
     }
 }

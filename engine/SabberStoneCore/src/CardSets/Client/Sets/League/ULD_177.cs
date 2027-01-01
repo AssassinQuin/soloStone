@@ -24,3 +24,44 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
     }
 }
+
+namespace SabberStoneCore.CardSets.Standard
+{
+	using System.Collections.Generic;
+	using SabberStoneCore.Actions;
+	using SabberStoneCore.Auras;
+	using SabberStoneCore.Enchants;
+	using SabberStoneCore.Conditions;
+	using SabberStoneCore.Enums;
+	using SabberStoneCore.Model;
+	using SabberStoneCore.Model.Zones;
+	using SabberStoneCore.Model.Entities;
+	using SabberStoneCore.Tasks;
+	using SabberStoneCore.Tasks.SimpleTasks;
+	using SabberStoneCore.Triggers;
+	using SabberStoneCore.src.Loader;
+	// ReSharper disable RedundantEmptyObjectOrCollectionInitializer
+
+	public partial class UldumCardsGen
+	{
+		private static void Define_ULD_177(IDictionary<string, CardDef> cards)
+		{
+			// --------------------------------------- MINION - NEUTRAL
+			// [ULD_177] Octosari - COST:8 [ATK:8/HP:8]
+			// - Race: beast, Set: uldum, Rarity: legendary
+			// --------------------------------------------------------
+			// Text: <b>Deathrattle:</b> Draw 8 cards.
+			// --------------------------------------------------------
+			// GameTag:
+			// - ELITE = 1
+			// - DEATHRATTLE = 1
+			// --------------------------------------------------------
+			cards.Add("ULD_177", new CardDef(new Power
+			{
+				// TODO [ULD_177] Octosari && Test: Octosari_ULD_177
+				//PowerTask = null,
+				//Trigger = null,
+			}));
+		}
+	}
+}

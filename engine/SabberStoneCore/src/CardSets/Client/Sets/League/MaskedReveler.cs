@@ -17,17 +17,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 「另一个随从」按官方补丁的说明只排除死亡的那张实体：死亡的是战场上的它自己，牌库里的每一张
     /// 随从（包括同名的另一张复制）都在候选里。场面满了就不召唤。
     /// </summary>
-    internal static class MaskedReveler
+    internal static partial class MaskedReveler
     {
         internal const int DbfId = 79563;
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 7ac75a46e217）。
-        [LeagueCard("REV_015", 79563, Version = "7ac75a46e217")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { DeathrattleTask = new CustomTask(SummonCopy) };
-        }
 
         private static void SummonCopy(Game game, Controller controller, IEntity source, IPlayable target, TaskStack stack)
         {
@@ -39,15 +31,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             Generic.Copy(controller, dead, pick, Zone.PLAY,
                 initialize: copy => Generic.AddEnchantmentBlock(game, Cards.FromId("REV_015t"), dead, copy),
                 zonePosition: EffectContext.DeathrattlePosition(controller, dead));
-        }
-
-        // 变装（REV_015t）：复制变成 2/2。
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 9a21bd03fc50）。
-        [LeagueCard("REV_015t", 79564, Version = "9a21bd03fc50")]
-        internal static void ConfigureCopy(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.SetAttack(2), Effects.SetMaxHealth(2)) };
         }
     }
 }

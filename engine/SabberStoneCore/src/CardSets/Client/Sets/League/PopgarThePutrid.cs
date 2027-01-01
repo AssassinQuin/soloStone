@@ -19,28 +19,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 在法术正文结算前把 LIFESTEAL 标签写到那张正在施放的法术上（HasLifeSteal 读本体标签，
     /// 以它为来源的伤害自动回血）。淤泥桶是衍生 WW_044t，两张经战吼进手牌。
     /// </summary>
-    internal static class PopgarThePutrid
+    internal static partial class PopgarThePutrid
     {
         internal const int DbfId = 102144;
 
         /// <summary>邪能法术：法术学派 7（FEL），卡表标签 1635。</summary>
         internal static readonly SelfCondition FelSpell = new SelfCondition(p => p is Spell && p.Card[GameTag.SPELL_SCHOOL] == 7);
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e684bdd448f5）。
-        [LeagueCard("WW_091", 102144, Version = "e684bdd448f5")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Aura = new Aura(AuraType.HAND, Effects.ReduceCost(2)) { Condition = FelSpell },
-                Trigger = new Trigger(TriggerType.CAST_SPELL) {
-                    TriggerSource = TriggerSource.FRIENDLY,
-                    Condition = FelSpell,
-                    SingleTask = new CustomTask((g, c, s, t, k) => {
-                        if (t != null && t.Card[GameTag.SPELL_SCHOOL] == 7) t[GameTag.LIFESTEAL] = 1;
-                    }) },
-                PowerTask = new AddCardTo("WW_044t", EntityType.HAND, 2) };
-        }
     }
 
     /// <summary>
@@ -49,29 +33,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 和在牌库里被毁）。「敌人」按文本取随从和英雄一起比生命值（随从只数可互动的），并列取先见的；
     /// $4 吃法强。
     /// </summary>
-    internal static class BarrelOfSludge
+    internal static partial class BarrelOfSludge
     {
         internal const int DbfId = 100963;
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 804560cc32a1）。
-        [LeagueCard("WW_044t", 100963, Version = "804560cc32a1")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                PowerTask = Burst,
-                Trigger = new MultiTrigger(
-                    new Trigger(TriggerType.DISCARD) {
-                        TriggerActivation = TriggerActivation.HAND,
-                        TriggerSource = TriggerSource.SELF,
-                        SingleTask = Burst
-                    },
-                    new Trigger(TriggerType.CARD_DESTROYED) {
-                        TriggerActivation = TriggerActivation.HAND_OR_DECK,
-                        TriggerSource = TriggerSource.SELF,
-                        SingleTask = Burst
-                    }) };
-        }
 
         private static readonly ISimpleTask Burst = new CustomTask((g, c, s, t, k) =>
         {

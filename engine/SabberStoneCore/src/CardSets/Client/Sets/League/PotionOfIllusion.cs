@@ -15,19 +15,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 按场上从左到右的顺序逐个复制进手牌（手牌满烧掉），复制身上上两张卡表附魔：
     /// SCH_352e（属性变成 1/1）、SCH_352e2（法力值消耗变成 1）。
     /// </summary>
-    internal static class PotionOfIllusion
+    internal static partial class PotionOfIllusion
     {
         internal const int DbfId = 59621;
-   // SCH_352e：1/1
-   // SCH_352e2：费用 1
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 caea07762b00）。
-        [LeagueCard("SCH_352", 59621, Version = "caea07762b00")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new CustomTask(Illusion) };
-        }
 
         private static void Illusion(Game game, Controller controller, IEntity source,
             IPlayable target, TaskStack stack)
@@ -41,24 +31,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 Generic.AddEnchantmentBlock(game, Cards.FromId("SCH_352e"), (IPlayable)source, copy);
                 Generic.AddEnchantmentBlock(game, Cards.FromId("SCH_352e2"), (IPlayable)source, copy);
             }
-        }
-
-        // SCH_352e：1/1。
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 141522bfb3b0）。
-        [LeagueCard("SCH_352e", 59846, Version = "141522bfb3b0")]
-        internal static void ConfigureBuff(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.SetAttack(1), Effects.SetMaxHealth(1)) };
-        }
-
-        // SCH_352e2：法力值消耗为（1）点。
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 eed5833e014f）。
-        [LeagueCard("SCH_352e2", 66896, Version = "eed5833e014f")]
-        internal static void ConfigureCostBuff(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.SetCost(1)) };
         }
     }
 }

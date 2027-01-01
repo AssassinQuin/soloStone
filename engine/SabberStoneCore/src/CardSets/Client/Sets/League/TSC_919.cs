@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 'Sunken Sentinel' on the bottom of your deck.」；补丁记录里没有卡面改动；页面没有备注一节。嘲讽在定义标签里。
     /// 沉没的哨兵（TSC_919t）是 5 费 5/6 圣盾/嘲讽/吸血的衍生牌；DeckZone.PutOnBottom 放到牌库底（ dredge 那条读底牌的路）。
     /// </summary>
-    internal static class AzsharanSentinel
+    internal static partial class AzsharanSentinel
     {
         internal const int DbfId = 72212;
         internal const string Token = "TSC_919t";
@@ -25,13 +25,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 DeathrattleTask = new CustomTask((game, controller, source, target, stack) =>
                     controller.DeckZone.PutOnBottom(Entity.FromCard(controller, Cards.FromId(Token))))
             };
-        }
-
-        // 沉没的哨兵（TSC_919t，dbf 72213）：5 费 5/6 圣盾/嘲讽/吸血，数值和关键字都在定义里，没有行为。
-        [LeagueCard("TSC_919t", 72213, Version = "bac23d4cb3b1")]
-        internal static void ConfigureToken(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

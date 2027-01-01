@@ -29,7 +29,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 第 9 节记了。
     /// 自然枪弹的「发现一张法术牌」用引擎的类型化发现（DiscoverType.SPELL，职业加中立的法术池，选中的进手牌，同解读手相 DMF_187）。
     /// </summary>
-    internal static class RenoLoneRanger
+    internal static partial class RenoLoneRanger
     {
         internal const string Handcannon = "WW_0700p";
         internal const string Arcane = "WW_0700p1", Frost = "WW_0700p2", Fire = "WW_0700p3", Holy = "WW_0700p4",
@@ -51,66 +51,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     Generic.RemoveMinionFromGame(minion);
             }) };
         }
-
-        // 雷诺的手枪（WW_0700p，dbf 103472）：「发射当回合的魔法枪弹！」2 费英雄技能，自己没有效果可点，英雄牌打出时它先就位。
-        // 它也带着切换的触发：手枪留在技能位上过了回合（英雄牌的任务没有跑到），回合结束时同样换上一颗子弹。
-        [LeagueCard("WW_0700p", 103472, Version = "3f4fc2920360")]
-        internal static void ConfigureHandcannon(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Trigger = SwappingHeroPowerRules.EachTurn(Bullets) };
-        }
-
-        // 奥术枪弹（WW_0700p1，dbf 103473）：「造成$2点伤害。复原2个法力水晶。每回合切换。」复原走引擎自己的
-        // EffectContext.RefreshMana（同雷霆绽放 SCH_427）：技能花掉的 2 个正好回来。
-        [LeagueCard("WW_0700p1", 103473, Version = "925a90244eab")]
-        internal static void ConfigureArcaneBullet(Card card) => Bullet(card, ComplexTask.Create(
-            new DamageTask(2, EntityType.TARGET),
-            new CustomTask((g, c, s, t, k) => new EffectContext(g, c.Id, s.Id, t?.Id, k).RefreshMana(2))));
-
-        // 冰霜枪弹（WW_0700p2，dbf 103474）：「造成$2点伤害。获得$d4点护甲值。每回合切换。」
-        [LeagueCard("WW_0700p2", 103474, Version = "815621941476")]
-        internal static void ConfigureFrostBullet(Card card) => Bullet(card, ComplexTask.Create(
-            new DamageTask(2, EntityType.TARGET), new ArmorTask(4)));
-
-        // 火焰枪弹（WW_0700p3，dbf 103475）：「造成$2点伤害，再对所有敌方随从造成$1点伤害。每回合切换。」
-        [LeagueCard("WW_0700p3", 103475, Version = "94fb61b8ce33")]
-        internal static void ConfigureFireBullet(Card card) => Bullet(card, ComplexTask.Create(
-            new DamageTask(2, EntityType.TARGET), new DamageTask(1, EntityType.OP_MINIONS)));
-
-        // 神圣枪弹（WW_0700p4，dbf 103476）：「造成$2点伤害。随机使一个友方随从获得+2/+2。每回合切换。」
-        // 随机一个友方随从照引擎的写法（RandomTask 放进栈，附魔发给栈里的；场上没有友方随从时栈是空的，什么都不发生）。
-        [LeagueCard("WW_0700p4", 103476, Version = "71cd6754a281")]
-        internal static void ConfigureHolyBullet(Card card) => Bullet(card, ComplexTask.Create(
-            new DamageTask(2, EntityType.TARGET),
-            new RandomTask(1, EntityType.MINIONS),
-            new AddEnchantmentTask(HolyBuff, EntityType.STACK)));
-
-        // 圣弹快乐（WW_0700p4e1，dbf 103481）：神圣枪弹的附魔，卡表文本「+2/+2。」
-        [LeagueCard("WW_0700p4e1", 103481, Version = "1be41a1d34a4")]
-        internal static void ConfigureHolyBuff(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2), Effects.Health_N(2)) };
-        }
-
-        // 自然枪弹（WW_0700p5，dbf 103478）：「造成$2点伤害。发现一张法术牌。每回合切换。」
-        [LeagueCard("WW_0700p5", 103478, Version = "ce9c46c68297")]
-        internal static void ConfigureNatureBullet(Card card) => Bullet(card, ComplexTask.Create(
-            new DamageTask(2, EntityType.TARGET), new DiscoverTask(DiscoverType.SPELL)));
-
-        // 暗影枪弹（WW_0700p6，dbf 103479）：「造成$2点伤害。随机召唤一个法力值消耗为（3）的随从。每回合切换。」
-        // 随机 3 费照引擎自己的随机随从任务加召唤（同阿曼苏尔的英雄视界 TTN_429t3；满场时 SummonTask 自己停）。
-        [LeagueCard("WW_0700p6", 103479, Version = "02581d60dcf3")]
-        internal static void ConfigureShadowBullet(Card card) => Bullet(card, ComplexTask.Create(
-            new DamageTask(2, EntityType.TARGET),
-            new RandomMinionTask(GameTag.COST, 3),
-            new SummonTask()));
-
-        // 邪能枪弹（WW_0700p7，dbf 104455）：「造成$2点伤害。抽一张牌。每回合切换。」
-        [LeagueCard("WW_0700p7", 104455, Version = "2fe08e318cc1")]
-        internal static void ConfigureFelBullet(Card card) => Bullet(card, ComplexTask.Create(
-            new DamageTask(2, EntityType.TARGET), new DrawTask(1)));
 
         // 七种子弹的共同点：都要有目标（「造成$2点伤害」），回合结束时换下一颗。
         private static void Bullet(Card card, ISimpleTask effect)

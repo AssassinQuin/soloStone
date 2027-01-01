@@ -7,22 +7,8 @@ using SabberStoneCore.Model;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class Goldrinn
+    internal static partial class Goldrinn
     {
         internal const int DbfId = 114254;
-        [LeagueCard("EDR_480", DbfId, StandardModule = true)]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Tags[CombatRules.DoubleRace] = (int)Race.BEAST;
-            card.Power = new Power { Aura = new Aura(AuraType.BOARD,"EDR_480e") {
-                Condition = new SelfCondition(m => m.Card.IsRace(Race.BEAST)) } };
-        }
-        [LeagueCard("EDR_480e", 122477, StandardModule = true)]
-        internal static void ConfigureFerocity(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant() };
-        }
     }
 }

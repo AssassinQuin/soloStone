@@ -14,14 +14,8 @@ using SabberStoneCore.Tasks.SimpleTasks;
 using SabberStoneCore.Triggers;
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class GennCursedKing
+    internal static partial class GennCursedKing
     {
-        [LeagueCard("CATA_615", 123396, StandardModule = true)]
-        internal static void Configure(Card card)
-        {
- card.Implemented = true;
-            card.Power = new Power();
-        }
         internal static void Refresh(Controller c)
         {
             List<IPlayable> found = null;
@@ -47,56 +41,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
                             effect.ApplyTo(card);
                         }
             }
-        }
-        [LeagueCard("CATA_615t", 123397, StandardModule = true)]
-        internal static void ConfigureWorgen(Card card)
-        {
- card.Implemented = true;
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
-                var power = c.Hero.HeroPower;
-                if (power.Card.Id == BasicHeroPowerRules.PowerId(c.BaseClass))
-                {
-                    string upgraded = power.Card.Id switch {
-                        "CS1h_001" => "AT_132_PRIEST", "CS2_017" => "AT_132_DRUID", "CS2_034" => "AT_132_MAGE",
-                        "CS2_049" => "AT_132_SHAMAN", "CS2_056" => "AT_132_WARLOCK", "CS2_083b" => "AT_132_ROGUE",
-                        "CS2_101" => "AT_132_PALADIN", "CS2_102" => "AT_132_WARRIOR", "DS1h_292" => "AT_132_HUNTER",
-                        "HERO_10bp" => "HERO_10bp2", "HERO_11bp" => "HERO_11bp2", _ => null
-                    };
-                    if (upgraded != null)
-                    {
-                        new ReplaceHeroPower(Cards.FromId(upgraded)).Process(g, c, s, null);
-                        BasicHeroPowerRules.EnrollPowerAuras(c, c.Hero.HeroPower);
-                    }
-                }
-                // shortcut: current-power cost only; later replacement lifetime awaits a Genn trace.
-                Generic.AddEnchantmentBlock(g, Cards.FromId("CATA_615e"), (IPlayable)s, c.Hero.HeroPower);
-            }) };
-        }
-        [LeagueCard("CATA_615e", 130475, StandardModule = true)]
-        internal static void ConfigureCost(Card card)
-        {
- card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.SetCost(1)) };
-        }
-        [LeagueCard("HERO_10bp2", 60483, StandardModule = true)]
-        internal static void ConfigureDemonHunter(Card card)
-        {
- card.Implemented = true;
-            card.Power = new Power { PowerTask = ComplexTask.Create(new AddEnchantmentTask("HERO_10bpe", EntityType.HERO), new AddEnchantmentTask("HERO_10bpe", EntityType.HERO)) };
-        }
-        [LeagueCard("HERO_11bp2", 79943, StandardModule = true)]
-        internal static void ConfigureDeathKnight(Card card)
-        {
- card.Implemented = true;
-            card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_NUM_MINION_SLOTS, 1 } });
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
-                if (c.BoardZone.IsFull) return;
-                var ghoul = (Minion)Entity.FromCard(c, Cards.FromId("HERO_11bpt"), new EntityData {
-                    [GameTag.ZONE] = (int)Zone.PLAY, [GameTag.DISPLAYED_CREATOR] = s.Id
-                });
-                ghoul.AttackDamage = 2;
-                Generic.SummonBlock(g, ghoul, -1, s);
-            }) };
         }
     }
 }

@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 「攻击所有敌人」照迷失者塞尔杜林（WW_815）的写法：逐个攻击对手场上的随从和英雄
     /// （强制攻击，跳过召唤失调和嘲讽的前置校验）；她自己死了就收住，剩下的敌人不再打。
     /// </summary>
-    internal static class DecimatorOlgra
+    internal static partial class DecimatorOlgra
     {
         internal const int DbfId = 77313;
         internal const int EnchantDbfId = 87082;    // REV_934e
@@ -43,14 +43,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     new AttackTask(EntityType.SOURCE, EntityType.TARGET).Process(game, controller, body, enemy);
                 }
             }) };
-        }
-
-        // 嗜血渴望（REV_934e，dbf 87082）：「Increased stats.」每个受伤随从挂一次的 +1/+1 数值附魔。
-        [LeagueCard("REV_934e", EnchantDbfId, Version = "1eaafb339042")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(1), Effects.Health_N(1)) };
         }
     }
 }

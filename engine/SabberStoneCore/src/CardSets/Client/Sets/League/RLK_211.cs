@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 「如果你的牌库中没有随从牌」读 DeckZone 里没有 MINION 类型的牌；召唤不动牌库，两步先后无影响。
     /// 衍生物邪能邪犬在下面。
     /// </summary>
-    internal static class DealWithADevil
+    internal static partial class DealWithADevil
     {
         internal const int DbfId = 84240;
 
@@ -30,13 +30,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                         new SummonTask("RLK_211t", 2).Process(game, controller, source, null, stack);
                 })
             };
-        }
-
-        // 邪能邪犬（RLK_211t，dbf 86611）：3 费 3/3 的恶魔，吸血（685）在定义标签里，没有行为；不进任何随机池。
-        [LeagueCard("RLK_211t", 86611, Version = "bbfb2af10ab9")]
-        internal static void ConfigureFelfiend(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

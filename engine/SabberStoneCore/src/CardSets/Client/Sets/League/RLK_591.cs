@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 读法（页面上没有写从谁的回合数起）：负责人 2026-12-14 定了只数自己的回合——落地那回合不计，之后第三个自己的
     /// 回合结束英雄死。
     /// </summary>
-    internal static class BonelordFrostwhisper
+    internal static partial class BonelordFrostwhisper
     {
         internal const int DbfId = 86317;
 
@@ -47,57 +47,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     if (controller.NumCardsPlayedThisTurn == 0) ApplyDiscounts(controller);
                 })
             };
-        }
-
-        // 巫妖死亡计数（RLK_591e，dbf 86615）：「Your hero dies in @ turns.」四条触发都在它身上（见上）。
-        [LeagueCard("RLK_591e", 86615, Version = "9d056b6f3e60")]
-        internal static void ConfigureCounter(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Trigger = new MultiTrigger(
-                    // 自己的回合开始：把减费附魔挂上手里每张没有的牌。
-                    new Trigger(TriggerType.TURN_START) {
-                        SingleTask = new CustomTask((game, controller, source, target, stack) => ApplyDiscounts(controller))
-                    },
-                    // 抽到牌时补挂（折扣跟整局：第一张牌还没打出去，抽到的也免费）。
-                    new Trigger(TriggerType.DRAW) {
-                        OwnerCondition = new SelfCondition(me => me.Controller.NumCardsPlayedThisTurn == 0),
-                        SingleTask = new CustomTask((game, controller, source, target, stack) => ApplyDiscounts(controller))
-                    },
-                    // 打出第一张牌之后：把手里所有减费摘掉（第二张起照常收费）。
-                    new Trigger(TriggerType.AFTER_PLAY_CARD) {
-                        SingleTask = new CustomTask((game, controller, source, target, stack) => {
-                            if (controller.NumCardsPlayedThisTurn != 1) return;
-                            CostRules.RemoveEnchantment(game, DiscountDbf);
-                        })
-                    },
-                    // 自己的回合结束：计数减一（落地那回合不计），减到 0 的回合结束消灭自己的英雄。
-                    new Trigger(TriggerType.TURN_END) {
-                        SingleTask = new CustomTask((game, controller, source, target, stack) => {
-                            if (source[GameTag.TAG_SCRIPT_DATA_NUM_2] == game.Turn) return;
-                            int left = source[GameTag.TAG_SCRIPT_DATA_NUM_1];
-                            if (left > 1) { source[GameTag.TAG_SCRIPT_DATA_NUM_1] = left - 1; return; }
-                            new DestroyTask(EntityType.HERO).Process(game, controller, source, null, stack);
-                        })
-                    })
-            };
-        }
-
-        // 巫妖死亡诅咒减费（RLK_591e1，dbf 130009）：「Costs (0).」挂在手牌上的减费附魔（−99，出口有下限）。
-        [LeagueCard("RLK_591e1", 130009, Version = "9d056b6f3e60")]
-        internal static void ConfigureDiscount(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.ReduceCost(99)) };
-        }
-
-        // 巫妖的死亡诅咒（RLK_591e2，dbf 86616）：「Your hero dies in @ turns.」挂在英雄身上的标记，没有数值。
-        [LeagueCard("RLK_591e2", 86616, Version = "13e2cd5e6c32")]
-        internal static void ConfigureCurse(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power();
         }
 
         // 手里每张牌的免费：费用覆盖层 SET 0，记在减费附魔的 dbf 名下（第一张打出后按 id 一次摘干净）。

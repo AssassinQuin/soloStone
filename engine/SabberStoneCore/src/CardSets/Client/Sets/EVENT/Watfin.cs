@@ -12,16 +12,9 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class Watfin
+    internal static partial class Watfin
     {
         internal static OfflinePoolFilter Pool() => OfflinePoolFilter.Discover(CardType.MINION);
-        [LeagueCard("JAIL_EVENT_100", 129959, StandardModule = true)]
-        internal static void Configure(Card card)
-        {
- card.Implemented = true;
-            card.Power = new Power { PowerTask = new DecisionBattlecryTask(StateTaskList.Suspendable("event/watfin/v1",
-                new DiscoverThenContinueTask(Offers, DiscoverRealRules.PrepareDiscover), new CustomTask(Chosen))) };
-        }
         internal static Card[] Offers(Game g, Controller c, IEntity source, TaskStack stack)
         {
             var offers = OfflineCardPools.SampleDistinct(g, Pool(), c.HeroClass, 129959, sourceClassMask: OfflineCardPools.PrintedClassMask(source.Card));
@@ -99,14 +92,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 && watfin.Zone == c.BoardZone && watfin.Controller == c && !watfin.ToBeDestroyed)
                 Generic.AddEnchantmentBlock(g, Cards.FromId("JAIL_EVENT_100e"),watfin,watfin);
             Generic.AddHandPhase(c, c.SetasideZone.Remove(chosen));
-        }
-        [LeagueCard("JAIL_EVENT_100e", 132769, StandardModule = true)] internal static void Buff(Card c) {
-            c.Implemented = true; Cards.DeclareLegacyPoolExclusion(c);
-            c.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(1)) };
-        }
-        [LeagueCard("JAIL_EVENT_100t", 133446, StandardModule = true)] internal static void Token(Card c) {
-            c.Implemented = true; Cards.DeclareLegacyPoolExclusion(c);
-            DiscoverRealRules.DeclareMaskedOffer(c);
         }
     }
 }

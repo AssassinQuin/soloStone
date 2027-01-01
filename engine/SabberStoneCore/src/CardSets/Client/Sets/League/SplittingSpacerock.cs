@@ -15,43 +15,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 碎石（GDB_331t3）是白板。召唤走自定义小块，场满就停：能放几个放几个（SummonTask 场满
     /// 返回 STOP，会把死亡结算的队列堵死，亡语触发里不能用）。
     /// </summary>
-    internal static class SplittingSpacerock
+    internal static partial class SplittingSpacerock
     {
         internal const int DbfId = 112029;
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e8ae0793d114）。
-        [LeagueCard("GDB_331", 112029, Version = "e8ae0793d114")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { DeathrattleTask = new CustomTask(SummonPair("GDB_331t1")) };
-        }
-
-        // 分裂块岩（4/4）：亡语召唤两个 2/2 的分裂飞石。
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 334e127b3120）。
-        [LeagueCard("GDB_331t1", 112375, Version = "334e127b3120")]
-        internal static void ConfigureBoulder(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { DeathrattleTask = new CustomTask(SummonPair("GDB_331t2")) };
-        }
-
-        // 分裂飞石（2/2）：亡语召唤两个 1/1 的碎石。
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1e86f69833e6）。
-        [LeagueCard("GDB_331t2", 112376, Version = "1e86f69833e6")]
-        internal static void ConfigureFlystone(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { DeathrattleTask = new SummonTask("GDB_331t3", 2) };
-        }
-
-        // 碎石（1/1）：白板。
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 00bf67783753）。
-        [LeagueCard("GDB_331t3", 112377, Version = "00bf67783753")]
-        internal static void ConfigureGravel(Card card)
-        {
-            card.Implemented = true;
-        }
 
         private static Action<Game, Controller, IEntity, IPlayable, TaskStack> SummonPair(string tokenId) =>
             (game, controller, source, target, stack) => {

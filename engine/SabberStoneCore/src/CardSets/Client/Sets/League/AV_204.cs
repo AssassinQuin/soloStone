@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 满场时能召几只召几只（SummonTask 的规则：直接 SummonBlock 在满场会抛 ZoneException，先查 BoardZone.IsFull）。
     /// 战吼随从的身材在召唤之前写好（一场召唤触发会读到的应是升级后的身材，同 StarshipRules.Launch）。
     /// </summary>
-    internal static class KurtrusDemonRender
+    internal static partial class KurtrusDemonRender
     {
         internal const string HeroId = "AV_204", FuryId = "AV_204p", PowerId = "AV_204e", FelbatId = "AV_204t2";
 
@@ -50,62 +50,5 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 Generic.SummonBlock(g, demon, -1, null);
             }
         });
-
-        // 陨烬之怒（AV_204p，dbf 66952）：1 费英雄技能。「在本回合中+$a2攻击力。在一个友方随从攻击后，复原此技能。」
-        // 卡面「+$a2 Attack this turn. After a friendly minion attacks, refresh this.」——$a 在技能自己的行里没有对应的
-        // TAG_SCRIPT_DATA_NUM_1，+2 是文字里的数。加攻击走英雄的攻击力属性（英雄的光照通道 AuraEffects 的 ATK 对英雄
-        // 不累计，索引器对非随从恒读 0，写法的出处是首席管理官奥丁 Sets/League/OdynPrimeDesignate.cs）：「本回合」由
-        // AV_204e 在回合结束清掉；「复原此技能」是 Actions/HeroPowerRefreshRules.AfterFriendlyMinionAttack。
-        [LeagueCard("AV_204p", 66952, Version = "ecd6f0a8593a")]
-        internal static void ConfigureFury(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power
-            {
-                PowerTask = new CustomTask((g, c, s, t, k) =>
-                {
-                    var hero = c.Hero;
-                    int weapon = c.Game.CurrentPlayer == c ? hero.Weapon?.AttackDamage ?? 0 : 0;
-                    hero.AttackDamage = hero.AttackDamage - weapon + 2;
-                    Generic.AddEnchantmentBlock(g, Cards.FromId(PowerId), (IPlayable)s, hero, 2, g.Turn);
-                }),
-                Trigger = HeroPowerRefreshRules.AfterFriendlyMinionAttack()
-            };
-        }
-
-        // 陨烬之力（AV_204e，dbf 66956）：附魔「+2 Attack this turn.」。挂在英雄身上，带多少、哪回合给的记在自己身上
-        // （NUM_1、NUM_2，GetInstance 从 AddEnchantmentBlock 的两个数带入）；回合结束（双方都看，EitherTurn）在「这份
-        // 攻击是这个回合给的」时扣回去并退场（写法同灰烬使者的 ManaBurn、奥丁的 TTN_811e）。回合结束触发发出时结束方
-        // 还是 CurrentPlayer（Game.MainEnd 在 MainNext 换人之前），扣武器那一份再扣这份攻击，武器不写进基础值。
-        [LeagueCard("AV_204e", 66956, Version = "807f9a817179")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power
-            {
-                Trigger = new Trigger(TriggerType.TURN_END)
-                {
-                    EitherTurn = true,
-                    FastExecution = true,
-                    SingleTask = new CustomTask((g, c, s, t, stack) =>
-                    {
-                        if (!(s is Enchantment buff) || !(buff.Target is Hero hero)) return;
-                        int given = buff[GameTag.TAG_SCRIPT_DATA_NUM_1];
-                        if (given <= 0 || buff[GameTag.TAG_SCRIPT_DATA_NUM_2] != g.Turn) return;
-                        buff[GameTag.TAG_SCRIPT_DATA_NUM_1] = 0;
-                        int weapon = g.CurrentPlayer == c ? hero.Weapon?.AttackDamage ?? 0 : 0;
-                        hero.AttackDamage = hero.AttackDamage - weapon - given;
-                        RemoveEnchantmentTask.Task.Process(g, c, s, t, stack);
-                    })
-                }
-            };
-        }
-
-        // 魔蝠尖啸者（AV_204t2，dbf 67880）：3 费 1/4 恶魔，突袭。突袭的标签在定义行里（791），卡自己不用写；这里只登记。
-        [LeagueCard("AV_204t2", 67880, Version = "8994913c4899")]
-        internal static void ConfigureFelbat(Card card)
-        {
-            card.Implemented = true;
-        }
     }
 }

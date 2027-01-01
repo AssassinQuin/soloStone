@@ -15,20 +15,8 @@ using SabberStoneCore.Triggers;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class PriestOfAnshe
+    internal static partial class PriestOfAnshe
     {
-        [LeagueCard("CORE_BAR_313",129172, StandardModule = true)]
-        internal static void Configure(Card card)
-        {
- card.Implemented=true;card.ConsumesHistory=true;
-            card.PoweredUpWhen(Condition);
-            card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>{
-                if(Condition((IPlayable)s)) Generic.AddEnchantmentBlock(g,Cards.FromId("BAR_313e"),(IPlayable)s,s);
-            }) };
-        }
         private static bool Condition(IPlayable source)=>HealingRules.RestoredHealthThisTurn(source.Controller);
-        [LeagueCard("BAR_313e",62882, StandardModule = true)]
-        internal static void Buff(Card card)
-        { card.Implemented=true;card.Power=new Power { Enchant=new Enchant(Effects.AttackHealth_N(3)) }; }
     }
 }

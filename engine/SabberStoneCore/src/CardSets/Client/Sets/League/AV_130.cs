@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// hand +2/+2.」；补丁记录里没有卡面改动；页面没有备注一节。
     /// 手里的每张随从牌各挂一次行军令（AV_130e，+2/+2 的数值附魔）；手里没有随从就什么都不发生。
     /// </summary>
-    internal static class Legionnaire
+    internal static partial class Legionnaire
     {
         internal const int DbfId = 70232;
 
@@ -29,14 +29,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                         Generic.AddEnchantmentBlock(game, Cards.FromId("AV_130e"), (IPlayable)source, handCard);
                 })
             };
-        }
-
-        // 行军令（AV_130e，dbf 70233）：「+2/+2。」数值附魔。
-        [LeagueCard("AV_130e", 70233, Version = "1be41a1d34a4")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2), Effects.Health_N(2)) };
         }
     }
 }

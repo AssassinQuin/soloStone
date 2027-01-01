@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 压轴（Finale）走 Actions/KeywordRules（付完这张牌的费用以后剩 0 费）：先治疗，再判压轴，成立就召唤 ETC_369t。
     /// 场面满了召唤不出来（EffectContext.Summon 走 SummonTask，自己停）。
     /// </summary>
-    internal static class ChillVibes
+    internal static partial class ChillVibes
     {
         [LeagueCard("ETC_369", 92325, Version = "fd312f9f11de")]
         internal static void Configure(Card card)
@@ -26,13 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 if (t != null) ctx.Heal(t.Id, 8);
                 if (KeywordRules.Finale(c)) ctx.Summon("ETC_369t");
             }) };
-        }
-
-        // 压轴召唤的清冷元素（ETC_369t）：3/3 嘲讽，数值和嘲讽都来自定义。
-        [LeagueCard("ETC_369t", 97075, Version = "4ffae6da2170")]
-        internal static void ConfigureElemental(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

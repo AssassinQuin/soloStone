@@ -14,29 +14,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 发现走上游的类型化发现（法术牌、派系标签=暗影），职业池没有暗影法术就退回中立的暗影法术
     /// （上游发现池的同一套规则），选中的照发现规矩进手牌。
     /// </summary>
-    internal static class SisterSvalna
+    internal static partial class SisterSvalna
     {
         internal const int DbfId = 84207;
         /// <summary>「结算完回到手牌」的卡牌标签（决策内部标签，法术结算出口读）。</summary>
         public const GameTag ReturnToHand = (GameTag)32321;
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1f4a707fb440）。
-        [LeagueCard("RLK_816", 84207, Version = "1f4a707fb440")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new AddCardTo("RLK_816t3", EntityType.HAND) };
-        }
-
-        [LeagueCard("RLK_816t3", 85059, Version = "cee87a916e9a")]
-        internal static void ConfigureVision(Card card)
-        {
-            card.Implemented = true;
-            card.Tags[ReturnToHand] = 1;
-            card.Power = new Power {
-                PowerTask = new DiscoverTask(CardType.SPELL, CardClass.INVALID,
-                    (GameTag.SPELL_SCHOOL, RelaSign.EQ, LeagueSpellSchool.Shadow), ChoiceAction.HAND)
-            };
-        }
     }
 }

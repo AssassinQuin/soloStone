@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 按定义召唤一个全新的阿努巴拉克（文本不是「原样回去」，变身/加成过的本体死了召唤的也是白板 8/4），
     /// 同样落在死掉的位置、同样包满场条件。
     /// </summary>
-    internal static class Anubarak
+    internal static partial class Anubarak
     {
         internal const int DbfId = 102612;
         internal const int NerubianDbfId = 102751;
@@ -34,18 +34,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 DeathrattleTask = ComplexTask.Conditional(
                     new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull),
                     new SummonTask(NerubianId, SummonSide.DEATHRATTLE)),
-            };
-        }
-
-        [LeagueCard("WON_076t", NerubianDbfId, Version = "fb05059c15f5")]
-        internal static void ConfigureNerubian(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power
-            {
-                DeathrattleTask = ComplexTask.Conditional(
-                    new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull),
-                    new SummonTask("WON_076", SummonSide.DEATHRATTLE)),
             };
         }
     }

@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// （同名的两张算一个选项，牌库不动），选中的是一张复制，从搁置区进手牌；熔锻版再往手里加一张。
     /// 牌库里没有随从就不开选择。
     /// </summary>
-    internal static class CreationProtocol
+    internal static partial class CreationProtocol
     {
         [LeagueCard("TTN_430", 97261, Version = "a373e65a02c3")]
         internal static void Configure(Card card)
@@ -28,15 +28,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Power = new Power { PowerTask = new DecisionSpellTask("league/ttn-430-creation-protocol/v1",
                 // 卡面说「发现」：选择按发现记，答完发「在你发现一张牌后」（league-discover-event 的扫描核对）。
                 new DiscoverThenContinueTask(DeckMinionOffers, DiscoverRealRules.PrepareDiscover), ToHand(1)) };
-        }
-
-        // 熔锻后的造物协议（TTN_430t）：发现的复制到手，再获取一张它的复制。
-        [LeagueCard("TTN_430t", 97264, Version = "1277ac46ba74")]
-        internal static void ConfigureForged(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new DecisionSpellTask("league/ttn-430t-creation-protocol-forged/v1",
-                new DiscoverThenContinueTask(DeckMinionOffers, DiscoverRealRules.PrepareDiscover), ToHand(2)) };
         }
 
         private static Card[] DeckMinionOffers(Game g, Controller c, IEntity s, TaskStack k)

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))
 
-from league import carddb  # noqa: E402
+from league import carddb, pool_audit  # noqa: E402
 from league.cardgen import generate, skeleton  # noqa: E402
 
 
@@ -168,6 +168,23 @@ class CardIndexTests(unittest.TestCase):
             self.assertEqual(carddb.read_pins(p["sets"]), {"OLD": [(path, "abc")]})
             self.assertIn("OLD", carddb.registration_sites(p["sets"]))
 
+
+    def test_single_card_sources_share_one_owner(self):
+        sets = carddb.paths(ROOT)["sets"]
+        league = sets / "Client/Sets/League"
+        pins = carddb.read_pins(sets)
+        self.assertTrue(pins)
+        for cid, rows in pins.items():
+            self.assertEqual([path for path, _ in rows], [league / (cid + ".cs")])
+        legacy = {}
+        for path in sets.rglob("*.cs"):
+            code = carddb.COMMENT.sub("", path.read_text(encoding="utf-8-sig"))
+            for cid in pool_audit.CARDS_ADD.findall(code):
+                self.assertNotIn(cid, legacy)
+                legacy[cid] = path
+                owner = league if cid in pins else sets / "Legacy"
+                self.assertEqual(path, owner / (cid + ".cs"))
+        self.assertTrue(legacy)
 
     def test_league_registration_ids_remain_visible_to_carddb(self):
         sets = carddb.paths(ROOT)["sets"]

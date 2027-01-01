@@ -9,7 +9,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
-    internal static class RazaTheChained
+    internal static partial class RazaTheChained
     {
         private const string Discount = "CFM_020e";
 
@@ -24,12 +24,60 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     new FlagTask(true, new AddEnchantmentTask(Discount, EntityType.CONTROLLER)))
             };
         }
-
-        [LeagueCard("CFM_020e", 40762, UsesLegacy = true)]
-        internal static void ConfigureDiscount(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Aura = new Aura(AuraType.HEROPOWER, Effects.SetCost(0)) };
-        }
     }
+}
+
+namespace SabberStoneCore.CardSets
+{
+	#region copyright
+	// SabberStone, Hearthstone Simulator in C# .NET Core
+	// Copyright (C) 2017-2019 SabberStone Team, darkfriend77 & rnilva
+	//
+	// SabberStone is free software: you can redistribute it and/or modify
+	// it under the terms of the GNU Affero General Public License as
+	// published by the Free Software Foundation, either version 3 of the
+	// License.
+	// SabberStone is distributed in the hope that it will be useful,
+	// but WITHOUT ANY WARRANTY; without even the implied warranty of
+	// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+	// GNU Affero General Public License for more details.
+	#endregion
+	using System.Collections.Generic;
+	using SabberStoneCore.Auras;
+	using SabberStoneCore.Enchants;
+	using SabberStoneCore.Conditions;
+	using SabberStoneCore.Enums;
+	using SabberStoneCore.Model.Entities;
+	using SabberStoneCore.Tasks;
+	using SabberStoneCore.Tasks.SimpleTasks;
+	using SabberStoneCore.Triggers;
+	using SabberStoneCore.src.Loader;
+
+	// ReSharper disable RedundantEmptyObjectOrCollectionInitializer
+
+	public partial class GangsCardsGen
+	{
+		private static void Define_CFM_020(IDictionary<string, CardDef> cards)
+		{
+			// ---------------------------------------- MINION - PRIEST
+			// [CFM_020] Raza the Chained - COST:5 [ATK:5/HP:5]
+			// - Set: gangs, Rarity: legendary
+			// --------------------------------------------------------
+			// Text: [x]  <b>Battlecry:</b> If your deck has
+			//       no duplicates, your Hero
+			//        Power costs (0) this game.
+			// --------------------------------------------------------
+			// GameTag:
+			// - ELITE = 1
+			// - BATTLECRY = 1
+			// --------------------------------------------------------
+			cards.Add("CFM_020", new CardDef(new Power
+			{
+				InfoCardId = "CFM_020e",
+				PowerTask = ComplexTask.Create(
+					new ConditionTask(EntityType.SOURCE, SelfCondition.IsNoDupeInDeck),
+					new AddEnchantmentTask("CFM_020e", EntityType.CONTROLLER))
+			}));
+		}
+	}
 }

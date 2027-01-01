@@ -45,6 +45,10 @@ internal static class LeagueVersionsProof
         CheckLegacyGuard(false, true);
         CheckLegacyGuard(true, false);
 
+        string legacy = Environment.GetEnvironmentVariable("SOLOSTONE_DUMP_CARDDEFS");
+        if (!string.IsNullOrEmpty(legacy))
+            File.WriteAllLines(legacy, LegacyRows());
+
         string dump = Environment.GetEnvironmentVariable("SOLOSTONE_DUMP_REGISTRATIONS");
         if (!string.IsNullOrEmpty(dump))
             File.WriteAllLines(dump, rows.Select(s =>
@@ -54,6 +58,26 @@ internal static class LeagueVersionsProof
         Console.WriteLine($"PASS league versions: {rows.Length} registrations, "
             + $"{rows.Count(s => s.StandardModule)} standard modules, {rows.Count(s => s.UsesLegacy)} with CardDef, "
             + $"{rows.Count(s => s.Version != null)} versioned");
+    }
+
+    // 迁移时对比完整装载顺序及共享关系。任务类型只用于定位，具体效果由单卡和对局证明检验。
+    private static IEnumerable<string> LegacyRows()
+    {
+        var owners = new Dictionary<CardDef, string>();
+        yield return "id\towner\trequirements\tentourage\tconfigure\tpower";
+        foreach (var (id, def) in CardDefs.Instance.Get)
+        {
+            owners.TryAdd(def, id);
+            string reqs = def.PlayReqs == null ? "-" :
+                string.Join(",", def.PlayReqs.OrderBy(r => r.Key).Select(r => $"{r.Key}={r.Value}"));
+            var power = def.Power;
+            string effects = power == null ? "-" : string.Join(",",
+                power.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                    .OrderBy(p => p.Name, StringComparer.Ordinal)
+                    .Where(p => p.GetValue(power) != null)
+                    .Select(p => $"{p.Name}={p.GetValue(power).GetType().Name}"));
+            yield return $"{id}\t{owners[def]}\t{reqs}\t{(def.Entourage == null ? "-" : string.Join(",", def.Entourage))}\t{def.Configure != null}\t{effects}";
+        }
     }
 
     private static void CheckLegacyGuard(bool declared, bool actual)

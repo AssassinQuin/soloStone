@@ -19,31 +19,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 比如炉底燃料抽 2）。卡牌维基只把它归在“从牌库里移走”一类，没有说明被吃的牌进不进墓地、算不算被销毁；
     /// 这里用引擎里“不在战场上的卡被别的效果销毁”的同一个块，是假设。
     /// </summary>
-    internal static class HammTheHungry
+    internal static partial class HammTheHungry
     {
         internal const int DbfId = 107770;
         internal const int EnchantDbfId = 109193;
         internal const string EnchantId = "VAC_340e";
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b7d190bfb763）。
-        [LeagueCard("VAC_340", 107770, Version = "b7d190bfb763")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) {
-                TriggerSource = TriggerSource.ALL,
-                SingleTask = Eat
-            } };
-        }
-
-        // 衍生附魔：+2/+2。
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 95bd1bf5e2df）。
-        [LeagueCard("VAC_340e", 109193, Version = "95bd1bf5e2df")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(2)) };
-        }
 
         private static readonly ISimpleTask Eat = new CustomTask((g, c, s, t, stack) => {
             // 哈姆已经不在场上（被移回手、被变形）时不再吃东西。

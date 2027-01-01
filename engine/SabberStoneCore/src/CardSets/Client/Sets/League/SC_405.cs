@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// card.StarshipLaunchTask（发射时以船为来源再算一次「其他友方随从」，船自己不算）。
     /// 「其他友方随从」用战场共用的计数（BoardZone.CountInteractable，来源除外），逐点挂附魔 SC_405e。
     /// </summary>
-    internal static class UltraCapacitor
+    internal static partial class UltraCapacitor
     {
         internal const string Enchant = "SC_405e";
 
@@ -32,14 +32,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Implemented = true;
             card.Power = new Power { PowerTask = Gain };
             card.StarshipLaunchTask = Gain;
-        }
-
-        // 自我复制（SC_405e，dbf 113854）：「+1/+1。」
-        [LeagueCard("SC_405e", 113854, Version = "94fc9ef0890d")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(1), Effects.Health_N(1)) };
         }
     }
 }

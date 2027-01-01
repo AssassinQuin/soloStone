@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// from the board.」），所以满场时它腾出的位置正好给一个骑士，只召唤得下一个：SummonTask 自己按空位数召唤。召唤物落在它死掉的位置
     /// （SummonSide.DEATHRATTLE）。本体还在场上时被触发而场已满，就不召唤：SummonTask 场满时返回 STOP，包一层条件，不挡后面的任务。
     /// </summary>
-    internal static class WretchedQueen
+    internal static partial class WretchedQueen
     {
         [LeagueCard("TOY_914", 104854, Version = "ca5d33707c92")]
         internal static void Configure(Card card)
@@ -26,13 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull),
                     new SummonTask("TOY_914t", 2, SummonSide.DEATHRATTLE))
             };
-        }
-
-        // 卑劣骑士（TOY_914t）：5 费 4/6 的恶魔，嘲讽在定义里，没有行为。
-        [LeagueCard("TOY_914t", 106281, Version = "fac32185337b")]
-        internal static void ConfigureIgnobleKnight(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

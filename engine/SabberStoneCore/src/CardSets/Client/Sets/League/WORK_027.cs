@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 战吼照调酒师鲍勃（BG31_BOB）的写法：DecisionBattlecryTask 开三选一（DiscoverThenContinueTask 的固定选项），
     /// 答后把选中的路线当场施放（0 费法术，Generic.CastSpell，没人付它的费用）。
     /// </summary>
-    internal static class DreamplannerZephrys
+    internal static partial class DreamplannerZephrys
     {
         internal const int DbfId = 110796;
 
@@ -55,11 +55,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             }) };
         }
 
-        // 简便之行（WORK_027t1，dbf 110820）：「Get 2 random cards that can potentially impact the enemy's battlefield.」
-        // 池是卡页 Modest Tour 一列的 21 张传统配对卡牌；暗言术：毁 EX1_197 有联赛定义行、没有行为（生成出来按白板走）。
-        [LeagueCard("WORK_027t1", 110820, Version = "f1118451e5b8")]
-        internal static void ConfigureModestTour(Card card) => ConfigureTour(card, ModestTour);
-
         private static readonly string[] ModestTour =
         {
             "EX1_066", "EX1_619", "EX1_622", "CS2_093", "CS2_026", "EX1_246", "CS1_112", "EX1_259", "EX1_334",
@@ -67,22 +62,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             "NEW1_004", "CS2_032", "EX1_312"
         };
 
-        // 奢华之行（WORK_027t2，dbf 110821）：「Get 2 random cards that can potentially spend a lot of Mana.」
-        // 池是卡页 Extravagant Tour 一列的 19 张；娜塔莉·塞林 EX1_198 有联赛定义行、没有行为（生成出来按白板走）。
-        [LeagueCard("WORK_027t2", 110821, Version = "5135f28b857e")]
-        internal static void ConfigureExtravagantTour(Card card) => ConfigureTour(card, ExtravagantTour);
-
         private static readonly string[] ExtravagantTour =
         {
             "EX1_144", "EX1_295", "EX1_250", "EX1_164", "CS2_077", "EX1_110", "EX1_354", "EX1_016", "NEW1_008",
             "EX1_559", "EX1_411", "EX1_198", "EX1_573", "EX1_323", "EX1_298", "EX1_383", "CS1_113", "EX1_572",
             "EX1_105"
         };
-
-        // 紧凑之行（WORK_027t3，dbf 110822）：「Get 2 random cards that can potentially deal damage to the enemy hero.」
-        // 池是卡页 Hectic Tour 一列的 19 张。
-        [LeagueCard("WORK_027t3", 110822, Version = "5790eaaf86d1")]
-        internal static void ConfigureHecticTour(Card card) => ConfigureTour(card, HecticTour);
 
         private static readonly string[] HecticTour =
         {

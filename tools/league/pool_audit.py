@@ -32,7 +32,7 @@ LEAGUE_DIR = Path("CardSets/Client/Sets/League")
 PROOFS = Path("tests/league")
 NOT_A_POOL_SET = ("HERO_SKINS", "CORE_HIDDEN", "VANILLA")
 TOP_SETS = 12
-CARDS_ADD = re.compile(r'cards\.Add\("([^"]+)"')
+CARDS_ADD = re.compile(r'(?:cards\.Add\(\s*|cards\[\s*)"([^"]+)"(?=\s*(?:,|\]\s*=(?!=)))')
 LITERAL = re.compile(r'\s*"([^"]+)"')
 QUOTED = re.compile(r'"([^"]+)"')
 FINGERPRINT = re.compile(r"\bVersion\s*=")
@@ -101,7 +101,7 @@ def registration(src: Path) -> dict:
     for path in sorted(src.rglob("*.cs")):
         text = path.read_text(encoding="utf-8-sig")
         cards_add.update(CARDS_ADD.findall(text))
-        file_league = set()
+        file_league, declared = set(), set()
         for name in ("StandardCard", "LeagueCard"):
             for args in attribute_args(text, name):
                 match = LITERAL.match(args)
@@ -110,11 +110,12 @@ def registration(src: Path) -> dict:
                 early = name == "StandardCard" or STANDARD_MODULE.search(args)
                 ids, fps = (standard, standard_fingerprinted) if early else (file_league, league_fingerprinted)
                 ids.add(match[1])
+                declared.add(match[1])
                 if FINGERPRINT.search(args):
                     fps.add(match[1])
         league |= file_league
         if path.parent == src / LEAGUE_DIR:
-            per_file[path.name] = file_league
+            per_file[path.name] = declared
     return {
         "cardsgen_files": len(list(src.rglob("*CardsGen.cs"))),
         "cardsgen_ids": len(cards_add),

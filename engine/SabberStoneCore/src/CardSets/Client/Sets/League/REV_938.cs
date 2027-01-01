@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 数到 0 换成卡表里「已注能」的那张 REV_938t，保留手里的附魔，之后不会变回去；没注满就离开手牌，回来时从头数。
     /// 抽法术牌用引擎的按条件抽牌（EffectContext.DrawWhere），没有法术牌就不抽、不吃疲劳。
     /// </summary>
-    internal static class DoorOfShadows
+    internal static partial class DoorOfShadows
     {
         private const string Infused = "REV_938t";
 
@@ -28,20 +28,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Power = new Power { PowerTask = EffectContext.Task(ctx => {
                 ctx.DrawWhere(candidate => candidate.Card.Type == CardType.SPELL);
                 return TaskState.COMPLETE;
-            }) };
-        }
-
-        // 已注能的暗影之门（REV_938t）：抽一张法术牌，再把它的一张临时复制放进手牌。
-        [LeagueCard("REV_938t", 80814, Version = "4e98e3289af2")]
-        internal static void ConfigureInfused(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
-                var drawn = new EffectContext(g, c.Id, s.Id, t?.Id, stack).DrawWhere(candidate => candidate.Card.Type == CardType.SPELL);
-                // 没抽到，或者手牌满了抽到的那张被烧掉：没有「它」，不加复制。
-                if (drawn == null || drawn.Zone != c.HandZone) return;
-                // 先标临时再进手牌：手牌满了复制在被烧掉的途中，事后就不能再标（见 docs/PITFALLS.md）。
-                Generic.Copy(c, s, drawn, Zone.HAND, initialize: copy => TemporaryRules.Make(copy));
             }) };
         }
     }

@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 瑞文戴尔是四位骑士里的一位；另外三位是衍生牌（瘟疫骑士 NX2_034t 吸血、死亡骑士 NX2_034t1 突袭、征讨骑士 NX2_034t2 嘲讽，
     /// 关键字都在各自定义里）。洗入走 Generic.ShuffleIntoDeck。
     /// </summary>
-    internal static class RivendareWarrider
+    internal static partial class RivendareWarrider
     {
         internal const int DbfId = 86725;
         // 私有标签：本局死过的骑士，一个 bit 一位（瑞文戴尔 1、瘟疫 2、死亡 4、征讨 8）。记在玩家身上。
@@ -46,29 +46,5 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             if ((controller[HorsemenDied] & 15) != 15) return;
             new DestroyTask(EntityType.OP_HERO).Process(game, controller, source, null, stack);
         });
-
-        // 瘟疫骑士布雷迈克斯（NX2_034t，dbf 86727）：6 费 6/6，吸血在定义里；亡语见上。
-        [LeagueCard("NX2_034t", 86727, Version = "693184f109ea")]
-        internal static void ConfigureBlaumeux(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { DeathrattleTask = HorsemenDeathrattle(2) };
-        }
-
-        // 死亡骑士科尔萨斯（NX2_034t1，dbf 86728）：6 费 6/6，突袭在定义里；亡语见上。
-        [LeagueCard("NX2_034t1", 86728, Version = "09dacedc55d4")]
-        internal static void ConfigureKorthazz(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { DeathrattleTask = HorsemenDeathrattle(4) };
-        }
-
-        // 征讨骑士泽利克（NX2_034t2，dbf 86729）：6 费 6/6，嘲讽在定义里；亡语见上。
-        [LeagueCard("NX2_034t2", 86729, Version = "ff2430258cd4")]
-        internal static void ConfigureZeliek(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { DeathrattleTask = HorsemenDeathrattle(8) };
-        }
     }
 }

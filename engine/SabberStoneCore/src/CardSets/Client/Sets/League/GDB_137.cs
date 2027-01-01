@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 手牌满了抽到的那张被烧掉，烧掉的不加。结算的时刻费用让剩下的法力值是 0（KeywordRules.Finale，同终场），抽到的每张挂 GDB_137e1。
     /// 读法：「抽两张随从牌」是从牌库里随机取，不是从牌库顶翻到随从牌为止。页面没有写；依据是卡页的分类（Put into hand、Random）。
     /// </summary>
-    internal static class LibramOfClarity
+    internal static partial class LibramOfClarity
     {
         internal const string Enchant = "GDB_137e1";
 
@@ -34,14 +34,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     if (drawn != null && free) ctx.GiveBuff(drawn.Id, Enchant);
                 }
             }) };
-        }
-
-        // 明澈圣契的附魔（GDB_137e1，dbf 111887）：卡表文本「+2/+1.」
-        [LeagueCard("GDB_137e1", 111887, Version = "894eda6d2ccf")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2), Effects.Health_N(1)) };
         }
     }
 }

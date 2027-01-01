@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 所以满场时它腾出的位置正好给召唤物；召唤物落在它死掉的位置（SummonSide.DEATHRATTLE）。本体还在场上时被触发而场已满，
     /// 就不召唤：SummonTask 场满时返回 STOP，包一层条件，不挡后面的任务。
     /// </summary>
-    internal static class DragonmawSkyStalker
+    internal static partial class DragonmawSkyStalker
     {
         [LeagueCard("BT_726", 57186, Version = "44bca594d39d")]
         internal static void Configure(Card card)
@@ -26,13 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull),
                     new SummonTask("BT_726t", SummonSide.DEATHRATTLE))
             };
-        }
-
-        // 龙骑士（BT_726t）：3 费 3/4，白板，没有行为。
-        [LeagueCard("BT_726t", 57200, Version = "bde468feb0c9")]
-        internal static void ConfigureDragonrider(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

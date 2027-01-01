@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 效果是战吼和亡语各给自己挂一张附魔 GDB_726e（和奥尔多侍从 BT_020 的附魔同一条规则，FamilyRules.CostLess）：
     /// 武器被打出来减 1，耐久用完或者被换掉的时候再减 1，两张叠起来减 2。
     /// </summary>
-    internal static class InterstellarStarslicer
+    internal static partial class InterstellarStarslicer
     {
         internal const string Enchant = "GDB_726e";
 
@@ -27,14 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 PowerTask = new AddEnchantmentTask(Enchant, EntityType.CONTROLLER),
                 DeathrattleTask = new AddEnchantmentTask(Enchant, EntityType.CONTROLLER)
             };
-        }
-
-        // 星际圣契附加效果（GDB_726e，dbf 110574，斩星巨刃的附魔）：卡表文本「Your Librams cost (1) less this game.」
-        [LeagueCard("GDB_726e", 110574, Version = "fa47a2681b43")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Aura = FamilyRules.CostLess(CardFamily.Libram, 1) };
         }
     }
 }

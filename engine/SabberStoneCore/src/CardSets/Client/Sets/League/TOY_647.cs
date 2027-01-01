@@ -20,30 +20,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 按持有者算（EntityType.ENEMIES），只在自己的回合结束发（石化食人魔守卫同款：parent 还睡着、
     /// 还在场上、轮到持有者）。
     /// </summary>
-    internal static class MagtheridonUnreleased
+    internal static partial class MagtheridonUnreleased
     {
         [LeagueCard("TOY_647", 104521, Version = "6b97f24b7cb7")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Dormant = new DormantDefinition(2, null, "TOY_647e3");
-        }
-
-        [LeagueCard("TOY_647e3", 104969, Version = "55646239b953")]
-        internal static void ConfigureOvertime(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) {
-                TriggerSource = TriggerSource.FRIENDLY,
-                SingleTask = new CustomTask((game, controller, source, target, stack) => {
-                    if (source is not Enchantment helper || helper.Target is not Minion parent
-                        || parent.IsSilenced || !parent.IsDormant || parent.Controller != controller
-                        || game.CurrentPlayer != controller
-                        || parent.Zone != controller.BoardZone
-                        || parent.AppliedEnchantments?.Contains(helper) != true) return;
-                    new DamageTask(3, EntityType.ENEMIES).Process(game, controller, source, target, stack);
-                })
-            } };
         }
     }
 }

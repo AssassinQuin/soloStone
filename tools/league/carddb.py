@@ -501,7 +501,11 @@ def audit(p: dict, ids: list[str]) -> int:
                 fields.append("source-fp")
         if any(fp != row.get("fp", "") for _, fp in pins.get(cid, [])):
             fields.append("behavior-fp")
-        if len(sites.get(cid, [])) > 1:
+        locations = sites.get(cid, [])
+        # 同一文件里明确声明的旧定义与后置配置按一个归属点检查。
+        layered = (len(locations) == 2 and len({s.partition(":")[0] for s in locations}) == 1
+                   and sum("+CardDef]" in s for s in locations) == 1 and len(pins.get(cid, [])) == 1)
+        if len(locations) > 1 and not layered:
             fields.append("multiple-sites")
         if fields:
             changed += 1

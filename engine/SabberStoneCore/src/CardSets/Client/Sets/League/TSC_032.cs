@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 「当本随从存活时」：反制记在这张牌身上，它离场就没有了；沉默它不另作处理（三个页面都没有写，记在追踪表第 9 节）。
     /// 战吼触发两次，两次各挂一种，这张随从同时反制一张随从牌和一张法术牌（页面只说了第二次只给另一个选项；两种都留着是读法）。
     /// </summary>
-    internal static class BlademasterOkani
+    internal static partial class BlademasterOkani
     {
         /// <summary>反制随从（TSC_032t）和反制法术（TSC_032t2）：两张 0 费法术代币，只在这个选择里出现。</summary>
         internal const string MinionCounter = "TSC_032t", SpellCounter = "TSC_032t2";
@@ -53,22 +53,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             if (chosen == null) return;
             CounterRules.Arm((IPlayable)source, chosen.Card.AssetId == Cards.FromId(SpellCounter).AssetId
                 ? CardType.SPELL : CardType.MINION);
-        }
-
-        // 反制随从（TSC_032t，dbf 72001）：卡表文本「反制你的对手使用的下一张随从牌。」（「Counter the next minion your
-        // opponent plays.」），0 费法术。它只是选择里的一个选项，不被打出。
-        [LeagueCard("TSC_032t", 72001, Version = "97cdd43d9c68")]
-        internal static void ConfigureMinionCounter(Card card)
-        {
-            card.Implemented = true;
-        }
-
-        // 反制法术（TSC_032t2，dbf 72003）：卡表文本「反制你的对手使用的下一张法术牌。」（「Counter the next spell your
-        // opponent plays.」），0 费法术。同上，只是选择里的一个选项。
-        [LeagueCard("TSC_032t2", 72003, Version = "786c67cd8821")]
-        internal static void ConfigureSpellCounter(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

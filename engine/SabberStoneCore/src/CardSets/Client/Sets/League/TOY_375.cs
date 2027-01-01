@@ -15,21 +15,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// TOY_375t，落在这张牌原来在手里的位置；不是从手牌打出来的（被召唤）就不加。微型版有同一个战吼，没有微型化。
     /// 护甲值照冻结那个随从结算时的攻击力。
     /// </summary>
-    internal static class SleetSkater
+    internal static partial class SleetSkater
     {
         [LeagueCard("TOY_375", 103348, Version = "80a0b5f6656a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.OnPlayAdds = new[] { "TOY_375t" };
-            ConfigureSkater(card);
-        }
-
-        // 微型滑冰元素（TOY_375t）：1 费 1/1，同一个战吼。
-        [LeagueCard("TOY_375t", 103349, Version = "081fce245ba3")]
-        internal static void ConfigureMini(Card card)
-        {
-            card.Implemented = true;
             ConfigureSkater(card);
         }
 

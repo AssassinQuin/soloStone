@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 熔锻是手牌动作（Actions/HandActionRules，通用手牌动作 HAND_ACTION）：在手里花 2 费把这张牌换成熔锻版 YOG_502t，位置不变。
     /// 伤害是结算时护甲值那么多，每个随从各受这么多（法术伤害照算）；没有护甲就什么都不发生。
     /// </summary>
-    internal static class Sanitize
+    internal static partial class Sanitize
     {
         private static ISimpleTask ArmorDamage(bool gainFirst) => new CustomTask((g, c, s, t, k) => {
             if (gainFirst) new ArmorTask(3).Process(g, c, s, null, k);
@@ -29,14 +29,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Implemented = true;
             card.ForgeTarget = "YOG_502t";
             card.Power = new Power { PowerTask = ArmorDamage(false) };
-        }
-
-        // 熔锻后的清理污染（YOG_502t）：先获得 3 点护甲值，再照护甲值伤害。
-        [LeagueCard("YOG_502t", 100876, Version = "eb4837c0d848")]
-        internal static void ConfigureForged(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = ArmorDamage(true) };
         }
     }
 }

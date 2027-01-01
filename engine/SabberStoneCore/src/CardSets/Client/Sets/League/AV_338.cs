@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// AV_338e2，卡表行自带 TAG_ONE_TURN_EFFECT（338），回合结束随一回合效果整个撤走（文件里再点亮一次，
     /// 行在就不依赖）。
     /// </summary>
-    internal static class HoldTheBridge
+    internal static partial class HoldTheBridge
     {
         internal const int DbfId = 70260;
 
@@ -37,28 +37,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     new ApplyEffectTask(EntityType.TARGET, new Effect(GameTag.DIVINE_SHIELD, EffectOperator.SET, 1)),
                     new AddEnchantmentTask("AV_338e2", EntityType.TARGET))
             };
-        }
-
-        // 士气高涨（AV_338e，dbf 74887）：卡表文本「+2/+1。」坚守桥梁的附魔，沉默可去。
-        [LeagueCard("AV_338e", 74887, Version = "894eda6d2ccf")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2), Effects.Health_N(1)) };
-        }
-
-        // 士气高涨（AV_338e2，dbf 74888）：卡表文本「<b>吸血</b> this turn.」，卡表行带 TAG_ONE_TURN_EFFECT。
-        // 坚守桥梁的「直到回合结束」的吸血，回合结束整个附魔被撤走，吸血随之消失。
-        [LeagueCard("AV_338e2", 74888, Version = "05cb1fdc3bf0")]
-        internal static void ConfigureLifestealEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Tags[GameTag.TAG_ONE_TURN_EFFECT] = 1;   // 卡表行自带（mechanics 里），这里点亮一次不依赖行
-            // 引擎惯例（WW_815e 的注）：TAG_ONE_TURN_EFFECT 之外再挂自己的回合结束触发兜底，保证附魔
-            // 在回合结束撤掉（只撤施法者自己的回合结束——「直到回合结束」是施法者的回合）。
-            card.Power = new Power {
-                Enchant = new Enchant(new Effect(GameTag.LIFESTEAL, EffectOperator.SET, 1)),
-                Trigger = new Trigger(TriggerType.TURN_END) { SingleTask = RemoveEnchantmentTask.Task } };
         }
     }
 }

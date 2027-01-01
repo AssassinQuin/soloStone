@@ -18,34 +18,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// （GDB_145e2「军团之力」+2/+2），卡牌实体身上的攻击/生命附魔在它被打出来时原样带进随从。
     /// 基尔加丹的传送门（GDB_145e，文本里的传送门标记）只是客户端展示，引擎侧没有对应的独立牌，不登记。
     /// </summary>
-    internal static class Kiljaeden
+    internal static partial class Kiljaeden
     {
         internal const int DbfId = 112361;
         internal const int GrowthEnchantDbfId = 112363;
         internal const string GrowthEnchantId = "GDB_145e2";
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 d2e700199e5e）。
-        [LeagueCard("GDB_145", 112361, Version = "d2e700199e5e")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                PowerTask = new CustomTask(ReplaceDeck),
-                Trigger = new Trigger(TriggerType.TURN_START) {
-                    TriggerSource = TriggerSource.FRIENDLY,
-                    SingleTask = new CustomTask(GrowDemons)
-                }
-            };
-        }
-
-        // 军团之力（GDB_145e2）：属性值提高——+2/+2 由挂它的次数累加。
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 7ac6637fbb8f）。
-        [LeagueCard("GDB_145e2", 112363, Version = "7ac6637fbb8f")]
-        internal static void ConfigureGrowthEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(2)) };
-        }
 
         // 战吼：牌库里不是恶魔的牌换成随机恶魔随从。
         private static void ReplaceDeck(Game game, Controller controller, IEntity source,

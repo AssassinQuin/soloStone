@@ -20,20 +20,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 本体在打出之前已经不在牌库里（被抽走、被销毁），就什么都不抽。
     /// 挂着的选择是引擎的待回答决定；被别的效果间接施放时由引擎自己随机选完。
     /// </summary>
-    internal static class MoonlitGuidance
+    internal static partial class MoonlitGuidance
     {
         internal const int DbfId = 65583;
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e710017cc58b）。
-        [LeagueCard("DED_002", 65583, Version = "e710017cc58b")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new DecisionSpellTask("league/ded-002-moonlit-guidance/v1",
-                // 卡面说「发现」：按发现记挪到 DiscoverThenContinueTask 的准备步骤里（league-discover-event 的
-                // 扫描靠 OfferPreparations 表核对，图里看不见 Offers 自己做的标记）。
-                new DiscoverThenContinueTask(Offers, DiscoverRealRules.PrepareDiscover), TakeCopy) };
-        }
 
         // 牌库里随机三张不同的牌做选项（不足三张给现有的张数，牌库空就没有选择）；按发现记在准备步骤里做。
         private static Card[] Offers(Game game, Controller controller, IEntity source, TaskStack stack)
@@ -66,10 +55,5 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             var original = c.DeckZone.FirstOrDefault(p => p.Card.IsSameCardAs(copy.Card));
             if (original != null) Generic.Draw(c, original);
         });
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 10e9930027c6）。
-        [LeagueCard("DED_002e", 66624, Version = "10e9930027c6")]
-        internal static void ConfigurePath(Card card) => FollowRules.ConfigureGrant(card,
-            StateTaskList.Chain(FollowRules.Consume, DrawOriginal));
     }
 }

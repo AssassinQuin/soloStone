@@ -10,7 +10,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class VictorNefarius
+    internal static partial class VictorNefarius
     {
         // Generated from the pinned enUS export, markup stripped, explicit nonempty lines only.
         private static readonly string[] DragonLines = (
@@ -70,22 +70,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 "creation-" + scope.ToString().ToLowerInvariant() + (dragon ? "-dragon" : "-undead"),
                 Components(scope, dragon), new[] { "DEATHKNIGHT" },
                 dragon ? PoolCostBinding.None : PoolCostBinding.StackNumberMaxCost, ordinaryCost: dragon ? (int?)null : 5, destination: PoolDestination.Other))).ToArray();
-
-        [LeagueCard("CATA_470", 122778, StandardModule = true)]
-        internal static void Configure(Card card)
-        {
- card.Implemented = true;
-            card.Entourage = new[] { "CATA_470t1" };
-            card.PoweredUpWhen(HoldingDragon);
-            card.Power = new Power { PowerTask = new DecisionBattlecryTask("client/CATA_470/v1",
-                new CustomTask((g,c,s,t,stack) => {
-                    stack.Number = 0; stack.Number1 = c.HandZone.Any(h => h.Id != s.Id && h.Card.IsRace(Race.DRAGON)) ? 1 : 0;
-                }),
-                new DiscoverThenContinueTask(Dragons),
-                new CustomTask((g,c,s,t,stack) => stack.Number = stack.Playables.LastOrDefault()?.Id ?? 0),
-                new DiscoverThenContinueTask(Undead),
-                new CustomTask(Finish)) };
-        }
         private static bool HoldingDragon(IPlayable source) => source.Controller.HandZone.Any(h => h.Id != source.Id && h.Card.IsRace(Race.DRAGON));
         internal static Card[] Candidates(Game game, Controller controller, bool dragon, int budget = 10) =>
             new[] { PoolScope.Wild }.SelectMany(scope =>
@@ -104,7 +88,5 @@ namespace SabberStoneCore.CardSets.Client.Sets
             if (stack.Number1 != 0) CostRules.AddModifier((Playable)result, EffectOperator.SUB, 3);
             Generic.AddHandPhase(c, result);
         }
-        [LeagueCard("CATA_470t1", 127644, StandardModule = true)]
- internal static void Creation(Card card) { card.Implemented = true; card.UseGeneratedTargeting(); }
     }
 }

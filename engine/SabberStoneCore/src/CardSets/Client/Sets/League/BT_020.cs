@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 效果是战吼给自己挂附魔 BT_020e：它的光环管手牌和牌库（FamilyRules.CostLess），只落在圣契上，没有撤销条件，
     /// 所以本局对战一直在，随从死了也在，后来拿到的圣契也减。圣契是牌族，卡在自己的文件里申报（Actions/FamilyRules.cs）。
     /// </summary>
-    internal static class AldorAttendant
+    internal static partial class AldorAttendant
     {
         internal const string Enchant = "BT_020e";
 
@@ -24,14 +24,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = new AddEnchantmentTask(Enchant, EntityType.CONTROLLER) };
-        }
-
-        // 奥尔多侍从（BT_020e，dbf 57473）：卡表文本「Reduced Cost.」。本局对战中圣契费用减 1，手牌和牌库里。
-        [LeagueCard("BT_020e", 57473, Version = "20e54ec310c8")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Aura = FamilyRules.CostLess(CardFamily.Libram, 1) };
         }
     }
 }

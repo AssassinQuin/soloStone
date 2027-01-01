@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 打出才算，战吼本来只在打出时发生）：够 11 个就给自己挂附魔 NX2_010e（+4/+4 和冲锋）；不够就只是个 6/6 嘲讽。
     /// 冲锋用引擎的 Effects.Charge（SET 写进 CHARGE 标签的效果通道，和嘲讽的 SET 同一个道理）。
     /// </summary>
-    internal static class DeathBeetle
+    internal static partial class DeathBeetle
     {
         internal const int DbfId = 86507;
         internal const string Enchant = "NX2_010e";
@@ -30,14 +30,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Power = new Power { PowerTask = ComplexTask.Conditional(
                 new SelfCondition(p => KeywordRules.Manathirst(p.Controller, 11)),
                 new AddEnchantmentTask(Enchant, EntityType.SOURCE)) };
-        }
-
-        // 致命死亡（NX2_010e，dbf 93126，卡表里叫 Deathly）：死亡甲虫的附魔，+4/+4 和冲锋。
-        [LeagueCard("NX2_010e", 93126, Version = "cac8a5a54268")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(4), Effects.Health_N(4), Effects.Charge) };
         }
     }
 }

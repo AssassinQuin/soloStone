@@ -16,18 +16,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 手牌满那一杯进墓地（AddCardTo 的既有处理）。
     /// 三张共用同一个配方，只差「下一杯」的卡牌 ID。
     /// </summary>
-    internal static class MaltedMagma
+    internal static partial class MaltedMagma
     {
         internal const int DbfId = 106532;      // VAC_323（3 杯）
   // VAC_323t（2 杯）
         internal const int LastDbfId = 108859;  // VAC_323t2（最后一杯）
-
-        [LeagueCard("VAC_323", 106532, Version = "43a052f3ac8a")]
-        internal static void Configure(Card card) => Configure(card, "VAC_323t");
-        [LeagueCard("VAC_323t", 108858, Version = "1035283d5638")]
-        internal static void ConfigureNext(Card card) => Configure(card, "VAC_323t2");
-        [LeagueCard("VAC_323t2", 108859, Version = "1498f76a5c7c")]
-        internal static void ConfigureLast(Card card) => Configure(card, null);
 
         private static void Configure(Card card, string nextId)
         {

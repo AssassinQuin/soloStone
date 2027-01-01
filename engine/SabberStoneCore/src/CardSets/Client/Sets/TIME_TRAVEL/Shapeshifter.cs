@@ -10,23 +10,8 @@ using SabberStoneCore.Triggers;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class Shapeshifter
+    internal static partial class Shapeshifter
     {
-        [LeagueCard("TIME_876", 119841, StandardModule = true)]
-        internal static void Configure(Card card)
-        {
- card.Implemented = true;
-            card.Power = new Power { Trigger = TurnStart(TriggerActivation.HAND) };
-        }
-        [LeagueCard("TIME_876e", 119842, StandardModule = true)]
-        internal static void ConfigureRecurrence(Card card)
-        {
- card.Implemented = true;
-            card.CopyHandTrigger = true; card.ExpiresOnHandExit = true;
-            card.Power = new Power { RetainInHeldForm = true,
-                Enchant = new Enchant(GameTag.SHIFTING_MINION, EffectOperator.SET, 1),
-                Trigger = TurnStart(TriggerActivation.PLAY) };
-        }
         private static Trigger TurnStart(TriggerActivation activation) => new Trigger(TriggerType.TURN_START) {
             TriggerActivation = activation,
             Condition = new SelfCondition(e => e is Enchantment || e.AppliedEnchantments?.Any(a => a.Card.Id == "TIME_876e") != true),

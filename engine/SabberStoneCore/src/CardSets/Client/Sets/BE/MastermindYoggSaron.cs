@@ -12,7 +12,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class MastermindYoggSaron
+    internal static partial class MastermindYoggSaron
     {
         internal const int DbfId = 132547;
         private static OfflinePoolFilter Spells() => OfflinePoolFilter.Random(type:CardType.SPELL);
@@ -20,13 +20,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static PoolRequirement[] Pools() => new[] {
             new PoolRequirement("ascent-spell",Spells(),new[] { "NEUTRAL" },PoolCostBinding.StackNumber,ordinaryCost:5, destination: PoolDestination.Transform)
         };
-        [LeagueCard("BE_009",DbfId, StandardModule = true, Version = "39dcf8dc8d93")]
-        internal static void Configure(Card card)
-        {
-            _ = Abilities;
-            Token(card);
-            card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => AutonomousTurnRules.Grant(c,(IPlayable)s)) };
-        }
 
         internal static readonly SuspendableTask Abilities = OldGodRules.Recipe("engine/old-god/yogg/v1",
             OldGodRules.Branch("engine/old-god/yogg/brain/v1",0,OldGodRules.Power((g,c,s,t,stack) =>
@@ -68,15 +61,5 @@ namespace SabberStoneCore.CardSets.Client.Sets
             })));
 
  private static void Token(Card card) { card.Implemented = true; }
-        [LeagueCard("BE_009t1",132548, StandardModule = true)] internal static void Brain(Card card) => Token(card);
-        [LeagueCard("BE_009t2",132549, StandardModule = true)] internal static void Madness(Card card) => Token(card);
-        [LeagueCard("BE_009t3",132550, StandardModule = true)] internal static void Ascent(Card card) => Token(card);
-        [LeagueCard("BE_009t4",132551, StandardModule = true)] internal static void Domain(Card card) => Token(card);
-        [LeagueCard("BE_009e2",134655, StandardModule = true)] internal static void Controlled(Card card) { Token(card); card.Power = new Power(); }
-        [LeagueCard("BE_009t1e",134808, StandardModule = true)] internal static void Brainy(Card card) { Token(card); card.Power = new Power(); }
-        [LeagueCard("BE_009t3e",133322, StandardModule = true)] internal static void Reduced(Card card)
-        {
-            Token(card); card.Power = new Power { Enchant = new Enchant(Effects.ReduceCost(0)) { UseScriptTag = true } };
-        }
     }
 }

@@ -20,34 +20,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 到时候从那之后打出的法术逐张再放一次。记录里只有打的是哪张牌，没有原目标，所以每张都走引擎的
     /// AutoPlayRules.Play：有目标的法术随机选一个合法目标，抉择的法术随机选一边，要回答的选择也由它随机答完。
     /// </summary>
-    internal static class MistahVistah
+    internal static partial class MistahVistah
     {
         internal const int DbfId = 105893;
 
         // 「3回合后」：自己回合开始时倒数。
         private const int Turns = 3;
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 9bd183fff7f3）。
-        [LeagueCard("VAC_519", 105893, Version = "9bd183fff7f3")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                PowerTask = new CustomTask((g, c, s, t, k) =>
-                    // 脚本位 1 是倒数，脚本位 2 是出牌记录的起点（战吼结算时这张随从已经记在记录里）。
-                    Generic.AddEnchantmentBlock(g, Cards.FromId("VAC_519t3"), (IPlayable)s, c, Turns, c.PlayHistory.Count))
-            };
-        }
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 6a4d692f0691）。
-        [LeagueCard("VAC_519t3", 107900, Version = "6a4d692f0691")]
-        internal static void ConfigureVista(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_START) {
-                SingleTask = new CustomTask(Replay)
-            } };
-        }
 
         private static void Replay(Game game, Controller controller, IEntity source, IPlayable target, TaskStack stack)
         {

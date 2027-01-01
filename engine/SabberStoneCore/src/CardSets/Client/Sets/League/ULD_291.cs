@@ -36,7 +36,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 三张定义都在引擎自带的卡牌文件里，联赛没有行、没有指纹可钉：不挂 [LeagueCard]，照 ULD_208 的做法
     /// 挂 [LeagueCard] 自动注册。
     /// </summary>
-    internal static class CorruptTheWaters
+    internal static partial class CorruptTheWaters
     {
         internal const int DbfId = 54369;
         internal const int EnchantDbfId = 54374;
@@ -75,23 +75,56 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             controller.SecretZone.Quest = null;
             controller.GraveyardZone.Add(quest);
         }
-
-        // 维尔纳尔之心（ULD_291p）：2 费英雄技能，用它给自己挂 ULD_291pe（本回合战吼触发两次）。
-        [LeagueCard("ULD_291p", 54370, UsesLegacy = true)]
-        internal static void ConfigureHeartPower(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new AddEnchantmentTask(EnchantId, EntityType.CONTROLLER) };
-        }
-
-        // 附魔 ULD_291pe：玩家光环 EXTRA_BATTLECRIES_BASE = 1；一回合附魔（自带行 338），回合结束收走。
-        [LeagueCard("ULD_291pe", 54374, UsesLegacy = true)]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Aura = new Aura(AuraType.CONTROLLER, new Effect(GameTag.EXTRA_BATTLECRIES_BASE, EffectOperator.SET, 1))
-            };
-        }
     }
+}
+
+namespace SabberStoneCore.CardSets.Standard
+{
+	using System.Collections.Generic;
+	using SabberStoneCore.Actions;
+	using SabberStoneCore.Auras;
+	using SabberStoneCore.Enchants;
+	using SabberStoneCore.Conditions;
+	using SabberStoneCore.Enums;
+	using SabberStoneCore.Model;
+	using SabberStoneCore.Model.Zones;
+	using SabberStoneCore.Model.Entities;
+	using SabberStoneCore.Tasks;
+	using SabberStoneCore.Tasks.SimpleTasks;
+	using SabberStoneCore.Triggers;
+	using SabberStoneCore.src.Loader;
+	// ReSharper disable RedundantEmptyObjectOrCollectionInitializer
+
+	public partial class UldumCardsGen
+	{
+		private static void Define_ULD_291(IDictionary<string, CardDef> cards)
+		{
+			// ----------------------------------------- SPELL - SHAMAN
+			// [ULD_291] Corrupt the Waters - COST:1
+			// - Set: uldum, Rarity: legendary
+			// --------------------------------------------------------
+			// Text: [x]<b>Quest:</b> Play 6 <b>Battlecry</b>
+			//       cards.
+			//       <b>Reward:</b> Heart of Vir'naal.
+			// --------------------------------------------------------
+			// GameTag:
+			// - ELITE = 1
+			// - QUEST = 1
+			// - QUEST_PROGRESS_TOTAL = 6
+			// - 676 = 1
+			// - 839 = 1
+			// - QUEST_REWARD_DATABASE_ID = 54370
+			// --------------------------------------------------------
+			// RefTag:
+			// - BATTLECRY = 1
+			// --------------------------------------------------------
+			cards.Add("ULD_291", new CardDef(new Power
+			{
+				// TODO [ULD_291] Corrupt the Waters && Test: Corrupt the Waters_ULD_291
+				InfoCardId = "ULD_291pe",
+				//PowerTask = null,
+				//Trigger = null,
+			}));
+		}
+	}
 }

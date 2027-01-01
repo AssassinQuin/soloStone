@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 主菜的亡语唤的是「它的对手」（就是施法者）牌库里的随从：施法者的战场满时、或牌库里没有随从牌时，什么都不发生、
     /// 牌留在牌库里（照引擎对手召唤的惯例）。
     /// </summary>
-    internal static class FoodFight
+    internal static partial class FoodFight
     {
         internal const int DbfId = 106390;
         internal const string TokenId = "VAC_533t";
@@ -32,27 +32,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 var entree = (Minion)Entity.FromCard(opponent, Cards.FromId(TokenId));
                 Generic.SummonBlock(g, entree, -1, s);
             }) };
-        }
-
-        // 主菜（VAC_533t，dbf 106391）：0/4 的战士随从衍生物；「Deathrattle: Your opponent summons a minion from their
-        // deck.」（Hearthstone Wiki 的 Entrée 页，2026-12-18 下载原页读过；页面把它标成 Random）。
-        // 从施法者的牌库随机挑一张随从牌，出牌库、进场（照 SummonTask 的路：先 Remove 再 SummonBlock）。
-        [LeagueCard("VAC_533t", 106391, Version = "341610d9c7bc")]
-        internal static void ConfigureEntree(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
-                    var caster = c.Opponent;
-                    if (caster == null || caster.BoardZone.IsFull) return;
-                    var minions = caster.DeckZone.Where(p => p.Card.Type == CardType.MINION).ToArray();
-                    if (minions.Length == 0) return;
-                    var pick = minions[g.Random.Next(minions.Length)];
-                    g.OnRandomHappened(true);
-                    pick.Zone.Remove(pick);
-                    Generic.SummonBlock(g, (Minion)pick, -1, s);
-                })
-            };
         }
     }
 }

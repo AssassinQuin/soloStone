@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 18.4 那条「被反制也清除」走的就是 PLAY_CARD 这个打出事件本身：反制的结算记在打出之后
     /// （AV_113 的反制实现同一路径），打出事件发生附魔即移除。
     /// </summary>
-    internal static class NatureStudies
+    internal static partial class NatureStudies
     {
         internal const int DbfId = 59163;
         internal const int EnchantDbfId = 60329;
@@ -45,23 +45,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     stack.Playables.Clear();
                 }),
                 new AddEnchantmentTask(EnchantId, EntityType.CONTROLLER)) };
-        }
-
-        [LeagueCard("SCH_333e", EnchantDbfId, Version = "9ccc2d6fa3de")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Aura = new SabberStoneCore.Auras.Aura(SabberStoneCore.Auras.AuraType.HAND,
-                    SabberStoneCore.Enchants.Effects.ReduceCost(1)) {
-                    Condition = new SabberStoneCore.Conditions.SelfCondition(p => p.Card.Type == CardType.SPELL)
-                },
-                Trigger = new SabberStoneCore.Triggers.Trigger(SabberStoneCore.Enums.TriggerType.PLAY_CARD) {
-                    TriggerSource = SabberStoneCore.Enums.TriggerSource.FRIENDLY,
-                    Condition = new SabberStoneCore.Conditions.SelfCondition(p => p.Card.Type == CardType.SPELL),
-                    SingleTask = SabberStoneCore.Tasks.SimpleTasks.RemoveEnchantmentTask.Task
-                }
-            };
         }
     }
 }

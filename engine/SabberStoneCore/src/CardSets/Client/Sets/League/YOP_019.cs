@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <see cref="SabberStoneCore.Actions.Generic.ChangeManaCrystal"/> 里 UsedMana 的下限（活体法力
     /// 2026-12-14 修的那笔账）。
     /// </summary>
-    internal static class ConjureManaBiscuit
+    internal static partial class ConjureManaBiscuit
     {
         internal const int DbfId = 61957;
         internal const int BiscuitDbfId = 61980;
@@ -34,17 +34,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 PowerTask = new CustomTask((game, controller, source, target, stack) => {
                     // 满手时进手的牌在路上烧掉（Generic.AddHandPhase 自己处理），所以饼干先造再进。
                     Generic.AddHandPhase(controller, Entity.FromCard(controller, Cards.FromId(BiscuitId)));
-                })
-            };
-        }
-
-        [LeagueCard("YOP_019t", BiscuitDbfId, Version = "dd98fc097984")]
-        internal static void ConfigureBiscuit(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                PowerTask = new CustomTask((game, controller, source, target, stack) => {
-                    controller.UsedMana = Math.Max(0, controller.UsedMana - 2);
                 })
             };
         }

@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 绽放（Blossom）是手里变形的一种进度（Actions/HandProgressRules 的 OwnerTurnEnds，同再造林 Reforestation）：
     /// 在手里每经过自己的一个回合结束数一次，数到 0 换成雪莲成株 TTN_930t。
     /// </summary>
-    internal static class FrostLotusSeedling
+    internal static partial class FrostLotusSeedling
     {
         private static ISimpleTask DrawAndArmor(int draw, int armor) => new CustomTask((g, c, s, t, k) => {
             new DrawTask(draw).Process(g, c, s, null, k);
@@ -26,14 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Tags[GameTag.TAG_SCRIPT_DATA_NUM_1] = 3;
             card.HandProgress = new HandProgressDefinition("TTN_930t", 3, HandProgressMode.OwnerTurnEnds);
             card.Power = new Power { PowerTask = DrawAndArmor(1, 5) };
-        }
-
-        // 雪莲成株（TTN_930t）：抽两张牌，获得 10 点护甲值。
-        [LeagueCard("TTN_930t", 97628, Version = "a245871d2b4d")]
-        internal static void ConfigureBlossom(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = DrawAndArmor(2, 10) };
         }
     }
 }

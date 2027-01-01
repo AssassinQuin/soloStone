@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 这个回合照常抽到的是下一张。
     /// 牌库是空的就没有什么可看的：不出选择，照常进入回合。
     /// </summary>
-    internal static class SphereOfSapience
+    internal static partial class SphereOfSapience
     {
         /// <summary>新的命运（SCH_259t）：0 费法术「另抽一张牌。」，只在感知宝珠的选择里出现。</summary>
         internal const string NewFate = "SCH_259t";
@@ -48,14 +48,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     })
                 })
             } };
-        }
-
-        // 新的命运（SCH_259t，dbf 62233）：卡表文本「另抽一张牌。」（「Draw a different card.」），0 费法术。
-        // 它只是选择里的一个选项，不被打出：选了它之后的事是宝珠的触发做的。
-        [LeagueCard("SCH_259t", 62233, Version = "5ac828f63c7a")]
-        internal static void ConfigureNewFate(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 位置（SummonSide.DEATHRATTLE）。本体还在场上时被触发而场已满，就不召唤：SummonTask 场满时返回 STOP，包一层条件，
     /// 不挡后面的任务（火圈鬼母 DMF_533 同一条路）。潜行在定义标签里（191），攻击后由引擎解除。
     /// </summary>
-    internal static class CursedVagrant
+    internal static partial class CursedVagrant
     {
         internal const int DbfId = 56379;
 
@@ -27,13 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull),
                     new SummonTask("BT_703t", SummonSide.DEATHRATTLE))
             };
-        }
-
-        // 被诅咒的阴影（BT_703t，dbf 57498）：7 费 7/5 的亡灵随从，潜行在定义标签里，白板，没有行为。
-        [LeagueCard("BT_703t", 57498, Version = "dc271f6d1c1b")]
-        internal static void ConfigureCursedShadow(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// （wiki 的备注），走引擎自己的 SummonCopyTask：死者已在墓地，从卡定义生成新随从入场，场上满了就不召唤。
     /// 目标要求随从（REQ_TARGET_TO_PLAY + REQ_MINION_TARGET）：定义里没有出牌需求，在自己的 Configure 里补上。
     /// </summary>
-    internal static class GraveRune
+    internal static partial class GraveRune
     {
         internal const int DbfId = 54873;
         internal const int EnchantDbfId = 55938;    // DRG_302e
@@ -36,17 +36,46 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             });
             card.Power = new Power { PowerTask = new AddEnchantmentTask("DRG_302e", EntityType.TARGET) };
         }
-
-        // 墓地符文（DRG_302e，dbf 55938）：「亡语：召唤本随从的两个复制。」定义在引擎自带的卡牌文件里、和卡表一致，
-        // 没有带指纹的联赛行：挂无版本 [LeagueCard] 自动注册（阿努比萨斯之力 ULD_183e 同一条路）。
-        // 亡语的 source 是进墓地的那个随从（引擎附魔亡语的入参约定），召唤它的两个新复制。
-        [LeagueCard("DRG_302e", 55938)]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { DeathrattleTask = ComplexTask.Create(
-                new SummonCopyTask(EntityType.SOURCE),
-                new SummonCopyTask(EntityType.SOURCE)) };
-        }
     }
+}
+
+namespace SabberStoneCore.CardSets.Standard
+{
+	using System.Collections.Generic;
+	using SabberStoneCore.Actions;
+	using SabberStoneCore.Auras;
+	using SabberStoneCore.Enchants;
+	using SabberStoneCore.Conditions;
+	using SabberStoneCore.Enums;
+	using SabberStoneCore.Model;
+	using SabberStoneCore.Model.Zones;
+	using SabberStoneCore.Model.Entities;
+	using SabberStoneCore.Tasks;
+	using SabberStoneCore.Tasks.SimpleTasks;
+	using SabberStoneCore.Triggers;
+	using SabberStoneCore.src.Loader;
+	// ReSharper disable RedundantEmptyObjectOrCollectionInitializer
+
+	public partial class DragonsCardsGen
+	{
+		private static void Define_DRG_302(IDictionary<string, CardDef> cards)
+		{
+			// ----------------------------------------- SPELL - PRIEST
+			// [DRG_302] Grave Rune - COST:4
+			// - Fac: neutral, Set: dragons, Rarity: common
+			// --------------------------------------------------------
+			// Text: Give a minion "<b>Deathrattle:</b> Summon 2 copies of this."
+			// --------------------------------------------------------
+			// RefTag:
+			// - DEATHRATTLE = 1
+			// --------------------------------------------------------
+			cards.Add("DRG_302", new CardDef(new Power
+			{
+				// TODO [DRG_302] Grave Rune && Test: Grave Rune_DRG_302
+				InfoCardId = "DRG_302e",
+				//PowerTask = null,
+				//Trigger = null,
+			}));
+		}
+	}
 }

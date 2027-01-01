@@ -16,7 +16,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 using SabberStoneCore.Triggers;
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class TitanographerOsk
+    internal static partial class TitanographerOsk
     {
         internal const int DbfId = 117956;
         internal static readonly string[] Variants = { "TLC_452t1", "TLC_452t2", "TLC_452t3", "TLC_452t4", "TLC_452t5", "TLC_452t6", "TLC_452t7", "TLC_452t8", "TLC_452t9", "TLC_452t13", "TLC_452t14", "TLC_452t15", "TLC_452t16", "TLC_452t17", "TLC_452t18", "TLC_452t19", "TLC_452t20", "TLC_452t21", "TLC_452t22", "TLC_452t23", "TLC_452t24", "TLC_452t26", "TLC_452t27", "TLC_452t28", "TLC_452t29", "TLC_452t30", "TLC_452t31", "TLC_452t32", "TLC_452t33", "TLC_452t34", "TLC_452t35" };
@@ -24,70 +24,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static OfflinePoolFilter Six => OfflinePoolFilter.Random(type: CardType.MINION, minCost: 6, maxCost: 6);
         internal static OfflinePoolFilter Secrets => new OfflinePoolFilter(classMode: PoolClassMode.Exact, exactClass: CardClass.MAGE,
             type: CardType.SPELL, keyword: GameTag.SECRET);
-        [LeagueCard("TLC_452", DbfId, StandardModule = true)]
-        internal static void Configure(Card card) => ConfigureForm(card, 0);
-        [LeagueCard("TLC_452t1",120714, StandardModule = true)]
-        internal static void Form1(Card card) => ConfigureForm(card,1);
-        [LeagueCard("TLC_452t2",121297, StandardModule = true)]
-        internal static void Form2(Card card) => ConfigureForm(card,2);
-        [LeagueCard("TLC_452t3",121298, StandardModule = true)]
-        internal static void Form3(Card card) => ConfigureForm(card,3);
-        [LeagueCard("TLC_452t4",121299, StandardModule = true)]
-        internal static void Form4(Card card) => ConfigureForm(card,4);
-        [LeagueCard("TLC_452t5",121300, StandardModule = true)]
-        internal static void Form5(Card card) => ConfigureForm(card,5);
-        [LeagueCard("TLC_452t6",121301, StandardModule = true)]
-        internal static void Form6(Card card) => ConfigureForm(card,6);
-        [LeagueCard("TLC_452t7",121302, StandardModule = true)]
-        internal static void Form7(Card card) => ConfigureForm(card,7);
-        [LeagueCard("TLC_452t8",121303, StandardModule = true)]
-        internal static void Form8(Card card) => ConfigureForm(card,8);
-        [LeagueCard("TLC_452t9",121304, StandardModule = true)]
-        internal static void Form9(Card card) => ConfigureForm(card,9);
-        [LeagueCard("TLC_452t13",121308, StandardModule = true)]
-        internal static void Form13(Card card) => ConfigureForm(card,13);
-        [LeagueCard("TLC_452t14",121309, StandardModule = true)]
-        internal static void Form14(Card card) => ConfigureForm(card,14);
-        [LeagueCard("TLC_452t15",121310, StandardModule = true)]
-        internal static void Form15(Card card) => ConfigureForm(card,15);
-        [LeagueCard("TLC_452t16",121311, StandardModule = true)]
-        internal static void Form16(Card card) => ConfigureForm(card,16);
-        [LeagueCard("TLC_452t17",121312, StandardModule = true)]
-        internal static void Form17(Card card) => ConfigureForm(card,17);
-        [LeagueCard("TLC_452t18",121313, StandardModule = true)]
-        internal static void Form18(Card card) => ConfigureForm(card,18);
-        [LeagueCard("TLC_452t19",121314, StandardModule = true)]
-        internal static void Form19(Card card) => ConfigureForm(card,19);
-        [LeagueCard("TLC_452t20",121315, StandardModule = true)]
-        internal static void Form20(Card card) => ConfigureForm(card,20);
-        [LeagueCard("TLC_452t21",121316, StandardModule = true)]
-        internal static void Form21(Card card) => ConfigureForm(card,21);
-        [LeagueCard("TLC_452t22",121317, StandardModule = true)]
-        internal static void Form22(Card card) => ConfigureForm(card,22);
-        [LeagueCard("TLC_452t23",121318, StandardModule = true)]
-        internal static void Form23(Card card) => ConfigureForm(card,23);
-        [LeagueCard("TLC_452t24",121319, StandardModule = true)]
-        internal static void Form24(Card card) => ConfigureForm(card,24);
-        [LeagueCard("TLC_452t26",121321, StandardModule = true)]
-        internal static void Form26(Card card) => ConfigureForm(card,26);
-        [LeagueCard("TLC_452t27",121322, StandardModule = true)]
-        internal static void Form27(Card card) => ConfigureForm(card,27);
-        [LeagueCard("TLC_452t28",121323, StandardModule = true)]
-        internal static void Form28(Card card) => ConfigureForm(card,28);
-        [LeagueCard("TLC_452t29",121324, StandardModule = true)]
-        internal static void Form29(Card card) => ConfigureForm(card,29);
-        [LeagueCard("TLC_452t30",121325, StandardModule = true)]
-        internal static void Form30(Card card) => ConfigureForm(card,30);
-        [LeagueCard("TLC_452t31",121326, StandardModule = true)]
-        internal static void Form31(Card card) => ConfigureForm(card,31);
-        [LeagueCard("TLC_452t32",121327, StandardModule = true)]
-        internal static void Form32(Card card) => ConfigureForm(card,32);
-        [LeagueCard("TLC_452t33",121328, StandardModule = true)]
-        internal static void Form33(Card card) => ConfigureForm(card,33);
-        [LeagueCard("TLC_452t34",121329, StandardModule = true)]
-        internal static void Form34(Card card) => ConfigureForm(card,34);
-        [LeagueCard("TLC_452t35",121330, StandardModule = true)]
-        internal static void Form35(Card card) => ConfigureForm(card,35);
         private static void ConfigureForm(Card card, int ability)
         {
             Token(card);
@@ -228,66 +164,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 case 35: if (t!=null) new ControlTask(EntityType.TARGET).Process(g,c,s,t,stack); break;
             }
         }
-        [LeagueCard("TTN_737e",102034, StandardModule = true)]
-        internal static void Frost(Card card)
-        {
-            Token(card);
-            card.Power = new Power {
-                Aura = new Aura(AuraType.HAND,Effects.ReduceCost(3)) { Condition=SelfCondition.IsSpell },
-                Trigger = new Trigger(TriggerType.CAST_SPELL) { TriggerSource=TriggerSource.FRIENDLY, FastExecution=true,
-                    SingleTask=new CustomTask((g,c,s,t,stack)=>{
-                        var spell=g.CurrentEventData.EventSource;
-                        var grant=Cards.FromId("TTN_737e").Clone();
-                        grant.Power=new Power {
-                            Enchant=new Enchant(new Effect(GameTag.SPELLPOWER,EffectOperator.ADD,3)),
-                            Trigger=new Trigger(TriggerType.AFTER_CAST) { TriggerSource=TriggerSource.ENCHANTMENT_TARGET,
-                                SingleTask=RemoveEnchantmentTask.Task }
-                        };
-                        Generic.AddEnchantmentBlock(g,grant,(IPlayable)s,spell);
-                        ((Enchantment)s).Remove();g.AuraUpdate();
-                    }) }
-            };
-        }
-        [LeagueCard("TTN_075t2e",102042, StandardModule = true)]
-        internal static void Tax(Card card)
-        {
-            Token(card); card.Power=new Power { Aura=new Aura(AuraType.OP_HAND,Effects.AddCost(1)) {
-                RemoveTrigger=(TriggerType.TURN_END,SelfCondition.IsOpTurn) } };
-        }
-        [LeagueCard("TTN_737t2",98288, StandardModule = true)]
-        internal static void Helper0(Card card) { Token(card); }
-        [LeagueCard("TTN_862t4",98348, StandardModule = true)]
-        internal static void Helper1(Card card) { Token(card); }
-        [LeagueCard("TTN_960t5",101510, StandardModule = true)]
-        internal static void Helper2(Card card) { Token(card); }
-        [LeagueCard("TTN_737te",104881, StandardModule = true)]
-        internal static void Helper3(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.Health_N(0)) { UseScriptTag=true } }; }
-        [LeagueCard("TTN_862t1e",101500, StandardModule = true)]
-        internal static void Helper4(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.ReduceCost(3)) }; }
-        [LeagueCard("TTN_862t3e",101501, StandardModule = true)]
-        internal static void Helper5(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.ReduceCost(2)) }; }
-        [LeagueCard("TTN_858t3e",104882, StandardModule = true)]
-        internal static void Helper6(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.SetAttack(2),Effects.SetMaxHealth(2)) }; }
-        [LeagueCard("TTN_858t2e1",98438, StandardModule = true)]
-        internal static void Helper7(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.AttackHealth_N(2)) }; }
-        [LeagueCard("TTN_858t1e",103577, StandardModule = true)]
-        internal static void Helper8(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.SetAttack(2),Effects.SetMaxHealth(2)) }; }
-        [LeagueCard("TTN_858t1e1",103578, StandardModule = true)]
-        internal static void Helper9(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.SetCost(2)) }; }
-        [LeagueCard("TTN_429e",101486, StandardModule = true)]
-        internal static void Helper10(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.AttackHealth_N(2)) }; }
-        [LeagueCard("TTN_721te",97644, StandardModule = true)]
-        internal static void Helper11(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(2),Effects.Health_N(1)) }; }
-        [LeagueCard("TTN_721t1e",97647, StandardModule = true)]
-        internal static void Helper12(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(1),Effects.Health_N(2)) }; }
-        [LeagueCard("TTN_721t2e2",98337, StandardModule = true)]
-        internal static void Helper13(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.Health_N(3),Effects.CantBeTargetedBySpellsAndHeroPowers) }; }
-        [LeagueCard("TTN_415t2e2",97470, StandardModule = true)]
-        internal static void Helper14(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.Health_N(5)) }; }
-        [LeagueCard("TTN_415t2e",97466, StandardModule = true)]
-        internal static void Helper15(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(5)) }; }
-        [LeagueCard("TTN_415te",98627, StandardModule = true)]
-        internal static void Helper16(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.AttackHealth_N(2)) }; }
  private static void Token(Card card) { card.Implemented=true; card.Power=new Power(); }
     }
 }

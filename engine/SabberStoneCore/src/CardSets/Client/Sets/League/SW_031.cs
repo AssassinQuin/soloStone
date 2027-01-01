@@ -36,7 +36,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 规则出处（Hearthstone Wiki 的 Command the Elements 页，2026-12-20 下载原页读过）：页面没有备注一节，
     /// 卡面与卡表行一致。
     /// </summary>
-    internal static class CommandTheElements
+    internal static partial class CommandTheElements
     {
         internal const int DbfId = 64322;
         internal const int StageTwoDbfId = 64323;
@@ -56,26 +56,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Implemented = true;
             QuestDefinition.Register(new QuestDefinition(DbfId, 3,
                 QuestRewardKind.NextStepIntoPlay, StageTwoId));
-            card.Power = new Power { Trigger = OverloadPlayTrigger };
-        }
-
-        // 搬移磐石（SW_031t，dbf 64323）：第二段，三张过载牌，奖励召唤活体土石并装下一段。
-        [LeagueCard("SW_031t", StageTwoDbfId, Version = "569bc27e9aaf")]
-        internal static void ConfigureStageTwo(Card card)
-        {
-            card.Implemented = true;
-            QuestDefinition.Register(new QuestDefinition(StageTwoDbfId, 3,
-                QuestRewardKind.NextStepIntoPlay, StageThreeId));
-            card.Power = new Power { Trigger = OverloadPlayTrigger };
-        }
-
-        // 驯服火焰（SW_031t2，dbf 64324）：第三段，两张过载牌，奖励布鲁坎进手牌（QuestDefinition 送）。
-        [LeagueCard("SW_031t2", StageThreeDbfId, Version = "6f4ff3c5d0bb")]
-        internal static void ConfigureStageThree(Card card)
-        {
-            card.Implemented = true;
-            QuestDefinition.Register(new QuestDefinition(StageThreeDbfId, 2,
-                QuestRewardKind.CardToHand, BrukanId));
             card.Power = new Power { Trigger = OverloadPlayTrigger };
         }
 
@@ -105,41 +85,5 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     break;
             }
         });
-
-        // 风暴召唤者布鲁坎（SW_031t7，dbf 67752）：5 费 7/7。「战吼：在本局对战的剩余时间内，你的法术施放两次。」
-        [LeagueCard("SW_031t7", BrukanDbfId, Version = "ee4067ea4dbc")]
-        internal static void ConfigureBrukan(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) =>
-                new EffectContext(g, c.Id, s.Id).AddPlayerEffect(StormcallerEnchantId)) };
-        }
-
-        // 风暴召唤者（SW_031t7e，dbf 70170）：玩家效果附魔「Spells cast twice.」。挂在玩家身上，本局有效；
-        // 本方施放法术时（结算之前）记上「还要再结算一遍」，收尾走引擎的重复施放流程（莱妮莎同一条路）。
-        [LeagueCard("SW_031t7e", StormcallerEnchantDbfId, Version = "c76337515e01")]
-        internal static void ConfigureStormcaller(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Trigger = new Trigger(TriggerType.CAST_SPELL) {
-                    TriggerSource = TriggerSource.FRIENDLY,
-                    FastExecution = true,
-                    SingleTask = new CustomTask((game, controller, source, target, stack) =>
-                    {
-                        if (!(target is Spell spell)) return;
-                        spell[RepeatRules.Remaining] = 1;
-                        spell[RepeatRules.Origin] = source.Id;
-                    })
-                }
-            };
-        }
-
-        // 活体土石（SW_031t8，dbf 68136）：3 费 3/3 嘲讽元素，白板（嘲讽、种族、数值都在定义行里），只登记。
-        [LeagueCard("SW_031t8", LivingEarthDbfId, Version = "4ffae6da2170")]
-        internal static void ConfigureLivingEarth(Card card)
-        {
-            card.Implemented = true;
-        }
     }
 }

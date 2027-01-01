@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// （Boomsday 的磁力随从同一条路），亡语跟着机械身体走。
     /// 一只从「8 费随从」池里随机取（引擎的离线池，整个狂野范围）；池按本卡登记（OfflinePool）。
     /// </summary>
-    internal static class ContainmentUnit
+    internal static partial class ContainmentUnit
     {
         internal const int DbfId = 97569;
 
@@ -31,18 +31,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Implemented = true;
             card.Power = new Power {
                 PowerTask = new MagneticTask(),
-                DeathrattleTask = SummonRandomEight(),
-            };
-        }
-
-        // 磁力合并后的附魔（TTN_700e1，dbf 98178）：「Deathrattle: Summon a random 8-Cost minion.」磁力合并走
-        // MagneticTask 的「卡牌 ID + e」附魔：数值是脚本标签（合并过去的攻血），亡语和本体一样是随机 8 费。
-        [LeagueCard("TTN_700e1", 98178, Version = "f17e3e849abb")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Enchant = new Enchant(Effects.AttackHealth_N(0)) { UseScriptTag = true },
                 DeathrattleTask = SummonRandomEight(),
             };
         }

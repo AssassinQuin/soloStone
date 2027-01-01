@@ -13,23 +13,8 @@ using SabberStoneCore.Conditions;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class ArchmageKalec
+    internal static partial class ArchmageKalec
     {
         internal const int DbfId = 122632;
-        [LeagueCard("CATA_458", DbfId, StandardModule = true)]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
-                foreach (var spell in c.HandZone.Concat(c.DeckZone).Where(p => p is Spell).ToArray())
-                    Generic.AddEnchantmentBlock(g, Cards.FromId("CATA_458e"), (IPlayable)s, spell);
-            }) };
-        }
-        [LeagueCard("CATA_458e", 125701, StandardModule = true)]
-        internal static void ConfigureBuff(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(new Effect(GameTag.SPELLPOWER, EffectOperator.ADD, 1)) };
-        }
     }
 }

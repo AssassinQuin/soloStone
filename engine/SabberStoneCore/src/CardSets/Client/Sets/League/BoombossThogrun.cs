@@ -19,28 +19,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 手牌和牌库里的牌用 Generic.DestroyCardBlock（进墓地，它自己“被销毁时”的效果当场结算，比如炉底燃料抽 2）；
     /// 战场上的是随从，照 DestroyTask 的写法销毁，亡语在之后的死亡阶段结算。
     /// </summary>
-    internal static class BoombossThogrun
+    internal static partial class BoombossThogrun
     {
         internal const int DbfId = 101367;
         internal const string TntId = "WW_372t";
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b6607f002148）。
-        [LeagueCard("WW_372", 101367, Version = "b6607f002148")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new AddCardTo(TntId, EntityType.OP_DECK, 3) };
-        }
-
-        // 衍生法术 TNT炸药：抽到时施放。随机摧毁你的手牌，牌库和战场上的各一张牌（TNT炸药除外）。
-        [LeagueCard("WW_372t", 102028, Version = "08e95b578a49")]
-        internal static void ConfigureTnt(Card card)
-        {
-            card.Implemented = true;
-            // 卡表的精简版没带“抽到时施放”这个机制标签，文本里写着；补上，抽到时才算一次“抽到时施放”的施放。
-            card.Tags[GameTag.CASTSWHENDRAWN] = 1;
-            card.Power = new Power { TopdeckTask = new CustomTask(BlowUp) };
-        }
 
         private static void BlowUp(Game game, Controller controller, IEntity source, IPlayable target, TaskStack stack)
         {

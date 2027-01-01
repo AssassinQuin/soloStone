@@ -15,16 +15,8 @@ using SabberStoneCore.Triggers;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class DukeOfBelow
+    internal static partial class DukeOfBelow
     {
-        [LeagueCard("CATA_493",122713, StandardModule = true)]
-        internal static void Configure(Card card)
-        {
- card.Implemented=true;card.ConsumesHistory=true;
-            card.Power=new Power { Aura=new DiscardScalingAura() };
-        }
-        [LeagueCard("CATA_493e",130993, StandardModule = true)]
-        internal static void Buff(Card card) { card.Implemented=true;card.Power=new Power(); }
 
         // The exported actor retains the realized amount; no game state lives in the recipe.
         internal sealed class DiscardScalingAura : IAura

@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// from the board.」），所以满场时它腾出的位置正好给一个小鬼，只召唤得下一个：SummonTask 自己按空位数召唤。召唤物落在它死掉的位置
     /// （SummonSide.DEATHRATTLE）。本体还在场上时被触发而场已满，就不召唤：SummonTask 场满时返回 STOP，包一层条件，不挡后面的任务。
     /// </summary>
-    internal static class RingMatron
+    internal static partial class RingMatron
     {
         [LeagueCard("DMF_533", 61884, Version = "6b475bcf39bf")]
         internal static void Configure(Card card)
@@ -26,13 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull),
                     new SummonTask("DMF_533t", 2, SummonSide.DEATHRATTLE))
             };
-        }
-
-        // 火焰小鬼（DMF_533t）：2 费 3/2 的恶魔，白板，没有行为。
-        [LeagueCard("DMF_533t", 63273, Version = "dd16836e3850")]
-        internal static void ConfigureFieryImp(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

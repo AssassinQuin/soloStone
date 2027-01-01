@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 池按 OfflinePool 特性为这张选项牌登记；联赛对局里这个池是整个狂野池里有行为的可收集自然法术。
     /// 减费用衍生附魔 TTN_955Be，只落在手牌里的法术牌上。
     /// </summary>
-    internal static class LifebindersGift
+    internal static partial class LifebindersGift
     {
         internal const int DbfId = 100093;
         internal const int BloomDbfId = 100094;
@@ -30,55 +30,5 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         [OfflinePool("TTN_955A", BloomDbfId)]
         internal static PoolRequirement[] BloomPool() =>
             new[] { new PoolRequirement("nature-spell", OfflinePoolDeclarations.NatureSpell(), new[] { "DRUID" }) };
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 96146c8df2b3）。
-        [LeagueCard("TTN_955", 100093, Version = "96146c8df2b3")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            // 抉择牌自己没有效果，效果在两个选项牌上；选项牌照卡面的顺序声明。
-            card.Power = new Power();
-            card.ChooseOneOptions = new[] { "TTN_955A", "TTN_955B" };
-        }
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 d74ef1db5865）。
-        [LeagueCard("TTN_955A", 100094, Version = "d74ef1db5865")]
-        internal static void ConfigureBloom(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                PowerTask = new CustomTask((g, c, s, t, k) => {
-                    var context = new EffectContext(g, c.Id, s.Id, t?.Id, k);
-                    for (int i = 0; i < 2; i++)
-                    {
-                        Card spell = context.PickRandomCard(OfflinePoolDeclarations.NatureSpell(), recipeDbfId: BloomDbfId);
-                        // 池里一张都没有就不添加。
-                        if (spell == null) break;
-                        Generic.AddHandPhase(c, Entity.FromCard(c, spell, new EntityData { [GameTag.DISPLAYED_CREATOR] = s.Id }));
-                    }
-                })
-            };
-        }
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 2a77d28f3f92）。
-        [LeagueCard("TTN_955B", 100095, Version = "2a77d28f3f92")]
-        internal static void ConfigureGrowth(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                PowerTask = ComplexTask.Create(
-                    new IncludeTask(EntityType.HAND),
-                    new FilterStackTask(SelfCondition.IsSpell),
-                    new AddEnchantmentTask("TTN_955Be", EntityType.STACK))
-            };
-        }
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b58a6ce608b1）。
-        [LeagueCard("TTN_955Be", 101995, Version = "b58a6ce608b1")]
-        internal static void ConfigureGrowthEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.ReduceCost(1)) };
-        }
     }
 }

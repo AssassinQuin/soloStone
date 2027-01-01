@@ -16,35 +16,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// （证明它被这张法术加过；附魔不带效果，走脚本数值的 Enchant 通道对牌库里的牌没生效，见 proof 的经过）。
     /// 0 费的随从等于没加。牌库里没有随从就什么都不发生。加在牌库里的随从身上，抽上来、打出去都带着。
     /// </summary>
-    internal static class BlackrockNRoll
+    internal static partial class BlackrockNRoll
     {
         internal const int DbfId = 90678;
         internal const int EnchantDbfId = 94247;
         internal const string EnchantId = "ETC_417e";
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 4bf4e4645b9a）。
-        [LeagueCard("ETC_417", 90678, Version = "4bf4e4645b9a")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
-                foreach (var minion in c.DeckZone.Where(p => p.Card.Type == CardType.MINION).ToArray())
-                {
-                    int cost = minion.Card.Cost;
-                    minion[GameTag.ATK] += cost;
-                    minion[GameTag.HEALTH] += cost;
-                    Generic.AddEnchantmentBlock(g, Cards.FromId(EnchantId), (IPlayable)s, minion);
-                }
-            }) };
-        }
-
-        // 衍生附魔：只当记账用，没有效果（AddEnchantmentBlock 要求 Power 至少是个空对象）。
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1eaafb339042）。
-        [LeagueCard("ETC_417e", 94247, Version = "1eaafb339042")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power();
-        }
     }
 }

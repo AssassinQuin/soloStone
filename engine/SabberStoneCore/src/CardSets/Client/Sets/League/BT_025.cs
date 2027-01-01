@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 加的就是这张卡本身）。被附魔的随从死亡时，引擎自己把附魔的亡语排进队列（Model/Entities/Enchantment）。
     /// 读法：「你的手牌」是被附魔的随从的操控者的手牌——引擎里附魔的亡语以那个随从的操控者为控制者；页面没有写打在敌方随从上的情况。
     /// </summary>
-    internal static class LibramOfWisdom
+    internal static partial class LibramOfWisdom
     {
         internal const string Enchant = "BT_025e";
 
@@ -28,17 +28,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             card.Power = new Power { PowerTask = new AddEnchantmentTask(Enchant, EntityType.TARGET) };
-        }
-
-        // 圣光的智慧（BT_025e，dbf 57472）：「+1/+1。亡语：将一张‘智慧圣契’置入你的手牌。」只作为智慧圣契的附魔出现。
-        [LeagueCard("BT_025e", 57472, Version = "abe7fc8f7e72")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Enchant = new Enchant(Effects.Attack_N(1), Effects.Health_N(1)),
-                DeathrattleTask = new AddCardTo("BT_025", EntityType.HAND)
-            };
         }
     }
 }

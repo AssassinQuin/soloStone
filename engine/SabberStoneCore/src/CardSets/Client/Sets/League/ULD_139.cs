@@ -41,3 +41,44 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
     }
 }
+
+namespace SabberStoneCore.CardSets.Standard
+{
+	using System.Collections.Generic;
+	using SabberStoneCore.Actions;
+	using SabberStoneCore.Auras;
+	using SabberStoneCore.Enchants;
+	using SabberStoneCore.Conditions;
+	using SabberStoneCore.Enums;
+	using SabberStoneCore.Model;
+	using SabberStoneCore.Model.Zones;
+	using SabberStoneCore.Model.Entities;
+	using SabberStoneCore.Tasks;
+	using SabberStoneCore.Tasks.SimpleTasks;
+	using SabberStoneCore.Triggers;
+	using SabberStoneCore.src.Loader;
+	// ReSharper disable RedundantEmptyObjectOrCollectionInitializer
+
+	public partial class UldumCardsGen
+	{
+		private static void Define_ULD_139(IDictionary<string, CardDef> cards)
+		{
+			// ----------------------------------------- MINION - DRUID
+			// [ULD_139] Elise the Enlightened - COST:5 [ATK:5/HP:5]
+			// - Set: uldum, Rarity: legendary
+			// --------------------------------------------------------
+			// Text: <b>Battlecry:</b> If your deck has no duplicates, duplicate your hand.
+			// --------------------------------------------------------
+			// GameTag:
+			// - ELITE = 1
+			// - BATTLECRY = 1
+			// --------------------------------------------------------
+			cards.Add("ULD_139", new CardDef(new Power
+			{
+				// TODO [ULD_139] Elise the Enlightened && Test: Elise the Enlightened_ULD_139
+				//PowerTask = null,
+				//Trigger = null,
+			}));
+		}
+	}
+}

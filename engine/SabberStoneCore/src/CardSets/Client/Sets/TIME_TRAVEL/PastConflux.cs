@@ -14,28 +14,10 @@ using SabberStoneCore.Triggers;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class PastConflux
+    internal static partial class PastConflux
     {
         internal static OfflinePoolFilter RandomPool() => OfflinePoolFilter.Random(CardType.MINION, minCost: 5, race: Race.DRAGON);
         internal static OfflinePoolFilter DiscoverPool() => OfflinePoolFilter.Discover(CardType.MINION, minCost: 5, race: Race.DRAGON);
-        [LeagueCard("TIME_436", 120544, StandardModule = true)]
-        internal static void Configure(Card card)
-        {
- card.Implemented = true;
-            card.Power = new Power { LocationActivation = new LocationActivation {
-                RequiresFreeSlot = true,
-                Task = EffectContext.Task(ctx => {
-                    var picked = ctx.PickRandomCard(RandomPool(), recipeDbfId: 120544);
-                    if (picked != null) ctx.SummonAtLocation(picked.Id);
-                    ctx.AdvanceLocationStage("TIME_436t1");
-                    return ctx.RunLegacy(new SetGameTagTask(GameTag.LOCATION_ACTION_COOLDOWN, 1, EntityType.SOURCE));
-                })
-            } };
-        }
-        [LeagueCard("TIME_436t1", 122262, StandardModule = true)]
-        internal static void Present(Card card) => Stage(card, false);
-        [LeagueCard("TIME_436t2", 122263, StandardModule = true)]
-        internal static void Future(Card card) => Stage(card, true);
         private static void Stage(Card card, bool future)
         {
  card.Implemented = true;

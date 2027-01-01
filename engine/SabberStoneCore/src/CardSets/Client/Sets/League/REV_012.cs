@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// from the board.」），所以满场时它腾出的位置正好给召唤物；召唤物落在它死掉的位置（SummonSide.DEATHRATTLE）。本体还在场上时被触发
     /// 而场已满，就不召唤：SummonTask 场满时返回 STOP，包一层条件，不挡后面的任务。
     /// </summary>
-    internal static class BogBeast
+    internal static partial class BogBeast
     {
         [LeagueCard("REV_012", 79557, Version = "25431670f1a1")]
         internal static void Configure(Card card)
@@ -26,13 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull),
                     new SummonTask("REV_012t", SummonSide.DEATHRATTLE))
             };
-        }
-
-        // 泥浆（REV_012t）：3 费 2/4，嘲讽在定义里，没有行为。
-        [LeagueCard("REV_012t", 79558, Version = "5778d29d2eff")]
-        internal static void ConfigureMuckmare(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

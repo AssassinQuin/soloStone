@@ -9,7 +9,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class TheFinsBeyondTime
+    internal static partial class TheFinsBeyondTime
     {
         // Direct generation entry points include the collectible parents of exported actors.
         // Extend this list when a new recipe can introduce Fins (including copied Battlecries).
@@ -52,15 +52,5 @@ namespace SabberStoneCore.CardSets.Client.Sets
             }
             return false;
         }
-
-        [LeagueCard("TIME_706",120774, StandardModule = true)]
-        internal static void Configure(Card card)
-        {
- card.Implemented=true;
-            card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>TemporaryRules.SwapStartingHand((IPlayable)s)) };
-        }
-        [LeagueCard("TIME_706e3",123517, StandardModule = true)]
-        internal static void Escrow(Card card)
- { card.Implemented=true;card.Power=new Power(); }
     }
 }

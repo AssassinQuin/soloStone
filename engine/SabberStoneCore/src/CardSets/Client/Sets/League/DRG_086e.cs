@@ -18,3 +18,39 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
     }
 }
+
+namespace SabberStoneCore.CardSets.Standard
+{
+	using System.Collections.Generic;
+	using SabberStoneCore.Actions;
+	using SabberStoneCore.Auras;
+	using SabberStoneCore.Enchants;
+	using SabberStoneCore.Conditions;
+	using SabberStoneCore.Enums;
+	using SabberStoneCore.Model;
+	using SabberStoneCore.Model.Zones;
+	using SabberStoneCore.Model.Entities;
+	using SabberStoneCore.Tasks;
+	using SabberStoneCore.Tasks.SimpleTasks;
+	using SabberStoneCore.Triggers;
+	using SabberStoneCore.src.Loader;
+	// ReSharper disable RedundantEmptyObjectOrCollectionInitializer
+
+	public partial class DragonsCardsGen
+	{
+		private static void Define_DRG_086e(IDictionary<string, CardDef> cards)
+		{
+			// ---------------------------------- ENCHANTMENT - NEUTRAL
+			// [DRG_086e] What's in the Egg? (*) - COST:0
+			// - Set: dragons,
+			// --------------------------------------------------------
+			// Text: It's a mystery...@{0} is inside! <i>(Only you can see this.)</i>
+			// --------------------------------------------------------
+			cards.Add("DRG_086e", new CardDef(new Power
+			{
+				// TODO [DRG_086e] What's in the Egg? && Test: What's in the Egg?_DRG_086e
+				//Enchant = Enchants.Enchants.GetAutoEnchantFromText("DRG_086e")
+			}));
+		}
+	}
+}

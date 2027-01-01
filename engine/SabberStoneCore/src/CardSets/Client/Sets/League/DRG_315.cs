@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// min(费用+1, 10) 对基础费用完全等价（10 费以上的 +1 本来就被封顶吞掉）；引擎的费用附魔走 CostRules.AddModifier，
     /// 只收 ADD/SUB/SET/MUL，带不了 CAP 算子。近似：≥10 费的牌之后被别的效果减费时，少这一次 +1。
     /// </summary>
-    internal static class Embiggen
+    internal static partial class Embiggen
     {
         internal const int DbfId = 55035;
         internal const string StatsEnchantId = "DRG_315e";
@@ -40,23 +40,45 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 }
             }) };
         }
-
-        // 森然巨化（DRG_315e，dbf 55043）：「+2/+2。」数值附魔。定义在引擎自带的卡牌文件里、和卡表一致，没有带指纹的联赛行，
-        // 挂无版本 [LeagueCard] 自动注册（阿努比萨斯之力 ULD_183e 同一条路）。
-        [LeagueCard("DRG_315e", 55043, UsesLegacy = true)]
-        internal static void ConfigureStatsEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(2)) };
-        }
-
-        // Costly Embiggening（DRG_315e2，dbf 55044）：「Costs (1) more.」费用附魔。费用要用 typed 效果（Cost.Effect），
-        // 裸 Effect(GameTag.COST) 在永久附魔里只写 tag、费用读不到（Attack_N 同一条坑）。≥10 费的牌不挂（森然巨化自己判，见 Configure）。
-        [LeagueCard("DRG_315e2", 55044, UsesLegacy = true)]
-        internal static void ConfigureCostEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Cost.Effect(EffectOperator.ADD, 1)) };
-        }
     }
+}
+
+namespace SabberStoneCore.CardSets.Standard
+{
+	using System.Collections.Generic;
+	using SabberStoneCore.Actions;
+	using SabberStoneCore.Auras;
+	using SabberStoneCore.Enchants;
+	using SabberStoneCore.Conditions;
+	using SabberStoneCore.Enums;
+	using SabberStoneCore.Model;
+	using SabberStoneCore.Model.Zones;
+	using SabberStoneCore.Model.Entities;
+	using SabberStoneCore.Tasks;
+	using SabberStoneCore.Tasks.SimpleTasks;
+	using SabberStoneCore.Triggers;
+	using SabberStoneCore.src.Loader;
+	// ReSharper disable RedundantEmptyObjectOrCollectionInitializer
+
+	public partial class DragonsCardsGen
+	{
+		private static void Define_DRG_315(IDictionary<string, CardDef> cards)
+		{
+			// ------------------------------------------ SPELL - DRUID
+			// [DRG_315] Embiggen - COST:0
+			// - Set: dragons, Rarity: epic
+			// --------------------------------------------------------
+			// Text: Give all minions in your deck +2/+2. They cost (1) more <i>(up to 10)</i>.
+			// --------------------------------------------------------
+			cards.Add("DRG_315", new CardDef(new Power
+			{
+				// TODO [DRG_315] Embiggen && Test: Embiggen_DRG_315
+				//PowerTask = ComplexTask.Create(
+				//	new FlagTask(true, ComplexTask.Create(
+				//		new IncludeTask(EntityType.DECK),
+				//		new FilterStackTask(SelfCondition.IsMinion),
+				//		new AddEnchantmentTask("DRG_315e", EntityType.STACK))))
+			}));
+		}
+	}
 }

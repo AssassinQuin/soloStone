@@ -10,22 +10,10 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class TimelooperToki
+    internal static partial class TimelooperToki
     {
         private const GameTag First = (GameTag)32410;
         internal static OfflinePoolFilter Pool() => OfflinePoolFilter.Random(type: CardType.SPELL, scope: PoolScope.Past);
-        [LeagueCard("TIME_861", 119741, StandardModule = true)]
-        internal static void Configure(Card card)
-        {
- card.Implemented = true; card.ConsumesHistory = true;
-            card.Power = new Power { PowerTask = new CustomTask((g,c,s,t,stack) => {
-                var tracker = Enchantment.GetInstance(c, (IPlayable)s, c, Cards.FromId("TIME_861e1"));
-                for (int i = 0; i < 3; i++) {
-                    var spell = OfflineCardPools.Pick(g, Pool(), c.HeroClass, s.Card.AssetId);
-                    tracker[(GameTag)((int)First + i)] = spell == null ? -1 : Generic.DrawCard(c, spell).Id;
-                }
-            }) };
-        }
         internal static void Played(Controller c, IPlayable played, CardPlayedFact fact)
         {
             if (fact.CardType != CardType.SPELL) return;
@@ -39,8 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 }
             }
         }
-        [LeagueCard("TIME_861e1", 122364, StandardModule = true)]
- internal static void ConfigureTracker(Card card) { card.Implemented = true; card.Power = new Power(); }
     }
 }
 namespace SabberStoneCore.CardSets.Client

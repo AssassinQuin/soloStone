@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// （EffectContext.Transform，全新实体、满状态），变身后它就是奥了，触发不再有意义。亡语召唤落在它死掉的位置
     /// （SummonSide.DEATHRATTLE）；本体活着、场满时被触发就不召唤（外面包一层条件，不挡后面的任务）。
     /// </summary>
-    internal static class Alar
+    internal static partial class Alar
     {
         internal const int DbfId = 57195;
         internal const string Token = "BT_735t";
@@ -32,20 +32,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 DeathrattleTask = ComplexTask.Conditional(
                     new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull),
                     new SummonTask(Token, 1, SummonSide.DEATHRATTLE))
-            };
-        }
-
-        // 奥的灰烬（BT_735t，dbf 57982）：1 费 0/3。「At the start of your turn, transform this into Al'ar.」
-        // TURN_START 默认只在它自己的回合开始发（引擎的 Validate）。
-        [LeagueCard("BT_735t", 57982, Version = "f9682cd83eeb")]
-        internal static void ConfigureToken(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Trigger = new Trigger(TriggerType.TURN_START) {
-                    SingleTask = new CustomTask((game, controller, source, target, stack) =>
-                        new EffectContext(game, controller.Id, source.Id, target?.Id, stack).Transform(source.Id, "BT_735"))
-                }
             };
         }
     }

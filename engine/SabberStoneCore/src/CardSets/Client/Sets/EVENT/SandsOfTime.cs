@@ -9,21 +9,12 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class SandsOfTime
+    internal static partial class SandsOfTime
     {
         internal static readonly CardClass[] Classes = { CardClass.DEATHKNIGHT, (CardClass)14, CardClass.DRUID, CardClass.HUNTER, CardClass.MAGE,
             CardClass.PALADIN, CardClass.PRIEST, CardClass.ROGUE, CardClass.SHAMAN, CardClass.WARLOCK, CardClass.WARRIOR };
         internal static OfflinePoolFilter ClassSpells(CardClass hero) => new OfflinePoolFilter(classMode: PoolClassMode.Exact, exactClass: hero, type: CardType.SPELL);
         internal static OfflinePoolFilter AnyClassSpells() => OfflinePoolFilter.Union(Classes.Select(ClassSpells).ToArray());
-        [LeagueCard("TIME_EVENT_999", 121675, StandardModule = true)]
-        internal static void Configure(Card card)
-        {
-            // 倒带一次定型申报（Model.Rewind.RewindRules 读）：时光之沙倒带后定型为 t 形态，定型态不可再倒带。
-            Model.Rewind.RewindRules.DeclareConsume("TIME_EVENT_999", "TIME_EVENT_999t");
-            ConfigureSpell(card);
-        }
-        [LeagueCard("TIME_EVENT_999t", 122549, StandardModule = true)]
-        internal static void Rewound(Card card) => ConfigureSpell(card);
         private static void ConfigureSpell(Card card)
         {
  card.Implemented = true;
