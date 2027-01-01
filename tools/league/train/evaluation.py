@@ -401,7 +401,7 @@ def _policy(p: dict, s: S.Samples, idx, stage) -> dict:
     mulligan = B.keep_rows(s, idx)
     plain = B.policy_rows(s, idx)
     out = {"agreement": agreement_rows(p["logits"], s, idx, plain), "by stage": {}, "by phase": {}}
-    out.update(B.visit_score(p["logits"], s, idx))
+    out.update(B.visit_score(p["logits"], s, idx, unseen=p.get("unseen")))
     for i, name in enumerate(STAGES):
         out["by stage"][name] = (mulligan_row(p["keep"], s, idx, mulligan) if i == 0 and "keep" in p
                                  else None if i == 0 else agreement_rows(p["logits"], s, idx, plain & (stage == i)))

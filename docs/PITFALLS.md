@@ -1697,6 +1697,10 @@ For whoever writes the next dynamic workflow here.
 
 ## Training, samples and the evaluator
 
+- 隐藏对手身份会清空所有候选。直接对八个相等的占位分数算交叉熵会虚构均匀分布。信念损失要保留候选有效位，训练仍须将已隐藏的决定从监督分母排除。见 `IdentityDropout`。
+
+- 极端误判时先取概率再截断可能丢掉梯度。float32 下错误分数差 20 已能复现。训练读取激活前分数，信念头用掩码交叉熵，时间窗口按条件概率在对数域算边际损失。窗口互相约束，不能将四列当独立二分类直接拟合。回归见 `test_policy_targets.py`。
+
 - 指定相反的 `--first` 不保证实际先手改变。牌表 3123e8b7505f 对 114a41aca501 在种子 9800101 由 `ResolveFirstPlayer` 裁决为座位 1 先手，两份样本被 `check_games` 判重。批量采样分配独立种子，复现实验保留同种子并隔离目录。
 - 对拍要核实比较数量。只有标题的 dump 与 `--limit 0` 曾只比较随机批就成功，逐头更新最大值还会吞掉 NaN。检查真实样本数、模拟器决定数和输出维度。多目录训练用 `parity --corpus`，避免只覆盖首目录或混入盲测。
 

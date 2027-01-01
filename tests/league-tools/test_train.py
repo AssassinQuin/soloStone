@@ -3011,6 +3011,10 @@ class SearchSelect(LeagueCase):
         idx = np.arange(1, 8, 2)
         logits = np.tile([math.log(3), 0, 99], (4, 1))
         result = B.visit_score(logits, s, idx)
+        groups = B.visit_score(logits, s, idx, unseen=[2, 0, 0, 0])["visits by exposure"]
+        self.assertEqual(groups["seen"], {"decisions": 0, "visit_ce": None, "uniform_ce": None})
+        self.assertEqual(groups["unseen"]["visit_ce"], result["visit_ce"])
+        self.assertAlmostEqual(groups["unseen"]["uniform_ce"], math.log(2))
         self.assertEqual(result["visit_count"], 1)
         self.assertAlmostEqual(result["visit_ce"], math.log(4) - .75 * math.log(3))
         self.assertTrue(METRICS["visits"].improved(result, B.visit_score(logits[:, [1, 0, 2]], s, idx)))

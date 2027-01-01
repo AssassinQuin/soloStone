@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from league_case import LeagueCase
-from test_train import CPU, MISSING, np, synthetic, torch
+from test_train import CPU, MISSING, np, small_model, synthetic, torch
 
 if torch is not None:
     from league.train import batches as B, reporting
@@ -13,6 +13,42 @@ if torch is not None:
 
 @unittest.skipIf(torch is None, MISSING)
 class PolicyTargets(LeagueCase):
+    @staticmethod
+    def windows(raw):
+        now, loss, near, later = raw.sigmoid().unbind(1)
+        loss = (1 - now) * loss
+        near = now + (1 - now - loss) * near
+        later = near + (1 - near - loss) * later
+        return torch.stack((now, loss, near, later), dim=1)
+
+    def test_confident_wrong_answers_still_get_a_gradient(self):
+        row = SimpleNamespace(belief=torch.tensor([0]), has_belief=torch.tensor([True]),
+                              horizon=torch.tensor([[0., 1., 0., 0.]]), has_horizon=torch.tensor([True]),
+                              sample_weight=None, has_roll=torch.tensor([True]), win_now=torch.zeros(1))
+        belief = torch.tensor([[0., 50.]], requires_grad=True)
+        windows = torch.tensor([[50., 0., 0., 0.]], requires_grad=True)
+        terminal = torch.tensor([50.], requires_grad=True)
+        out = {"belief": belief.softmax(1), "belief_logits": belief, "belief_mask": torch.ones_like(belief),
+               "horizon": self.windows(windows),
+               "horizon_logits": windows, "win_now": terminal.sigmoid(), "win_now_logits": terminal}
+        total = B._belief_loss(out, row) + B._horizon_loss(out, row) + B._terminal_loss("win_now")(out, row)
+        total.backward()
+        self.assertTrue(torch.isfinite(total))
+        self.assertGreater(belief.grad[0, 1].item(), .99)
+        self.assertGreater(windows.grad[0, 0].item(), .24)
+        self.assertGreater(terminal.grad.item(), .99)
+
+    def test_log_window_loss_preserves_marginals_weights_masks_and_gradient(self):
+        raw = torch.linspace(-2., 2., 24).reshape(6, 4).requires_grad_()
+        row = SimpleNamespace(horizon=torch.tensor([[1., 0, 1, 1], [0., 1, 0, 0], [0., 0, 1, 1],
+                                                     [0., 0, 0, 1], [0., 0, 0, 0], [0., 0, 0, 0]]),
+                              has_horizon=torch.tensor([True] * 5 + [False]),
+                              sample_weight=torch.arange(1., 7.))
+        original = B._horizon_loss({"horizon": self.windows(raw)}, row)
+        stable = B._horizon_loss({"horizon_logits": raw}, row)
+        torch.testing.assert_close(stable, original)
+        torch.testing.assert_close(torch.autograd.grad(stable, raw)[0], torch.autograd.grad(original, raw)[0])
+
     def test_strict_rejects_entire_fallback_game(self):
         s = synthetic(12, games=3)
         s.quality = np.full(3, B.QUALITY_KNOWN, dtype=np.uint16)
@@ -115,6 +151,13 @@ class PolicyTargets(LeagueCase):
             [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 0]])
         np.testing.assert_array_equal(t.horizon[11], [0, 1, 0, 0])
         batch = B.Batch(s, s.row_kinds(), np.arange(12), CPU, t)
+        model = small_model("plan")
+        with torch.no_grad():
+            model.horizon.weight.zero_()
+            model.horizon.bias.fill_(0.)
+            model.horizon.bias[0] = 50.
+        B.loss_of(model, batch, {"horizon": 1.})[0].backward()
+        self.assertGreater(model.horizon.bias.grad[0].item(), .1)
         estimates = torch.full((12, 4), .5, requires_grad=True)
         loss = B._horizon_loss({"horizon": estimates}, batch)
         self.assertAlmostEqual(loss.item(), math.log(2), places=6)

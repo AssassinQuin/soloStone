@@ -90,7 +90,7 @@
 
 ### 2.1 现在的状态
 
-训练主路径 CPU 核验覆盖采样、冻结、选模、清单对拍、开发题和换座重判。分区以冻结清单为准，首轮分区不作盲测。实测见[训练交接](training-loop/REFACTOR.md)。
+训练主路径已做 [CPU 逐函数核验](training-loop/FLOW-AUDIT.md)。损失保留极端误判的梯度，评估按是否含未见卡分组。开发模型未通过换座，首轮分区不作盲测。
 
 训练见[现行命令](training-loop/RUN.md)和[重构交接](training-loop/REFACTOR.md)。[历史结果](training-loop/README.md)只供复盘。
 
