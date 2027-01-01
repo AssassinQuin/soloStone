@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Conditions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -680,6 +681,7 @@ namespace SabberStoneCore.Auras
 		private void Apply(IPlayable entity)
 		{
 			if (entity is Minion dormant && dormant.Untouchable) return;
+			if (Actions.StarshipRules.IgnoresAura(entity)) return;
             if (entity != null && AppliedEntityIdCollection.Contains(entity.Id)) return;
 			if (entity == null)
 				throw new ArgumentNullException();

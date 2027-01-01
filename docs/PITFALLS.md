@@ -729,6 +729,18 @@ these kinds.
   `MechanicProof.InHand` (Single) throw — use `HandZone.First`; scenario mana should cover the pool (`Mana(player, 10)`),
   the assert is playability not the cost. Checks: `card-GDB_321`, `card-SCH_147`, `card-MAW_028`, `card-MIS_101`,
   `card-DRG_315`, `card-WON_066`, `card-DED_522`, `card-LEG_CS3_033`, `card-SC_004`.
+- **关键字标签在基行缺失时走无 Version 的基行 LeagueCard 文件，不动 CardsGen**（2027-01-01，CFM_637）：基卡
+  文件（violet-hold）是引擎自己的 GameTag 序（CHARGE=197；JSON 里的 `[114,1]` 是 ELITE 传说，不是冲锋），CFM_637
+  的基行丢了 CHARGE，卡层面的 `[GameTag.CHARGE]` 读 0、牌库召唤出的实体没有冲锋。修法照 CFM_634 的样板：
+  `Sets/League/<ID>.cs` 写 `[LeagueCard("ID", dbfId)]`（无 Version）调 `card.SetPrintedCharge(true)`，配在注册表那张
+  上，Apply 不替换 Power。*Check:* `card-<ID>` 的 Numbers 断言卡层关键字、场景断言实体层关键字，两头各一行。
+- **场满时出随从不是合法动作，场满守卫用 6+1 造**（2027-01-01，CFM_637）：引擎在 7 个随从在场时不再提供
+  PLAY_CARD 选项，「打出海盗验证帕奇斯留守」这种场景造不出「场满后打出」。*Rule:* 用 6 个随从加打出的那张正好 7，
+  触发在场满状态下评估。*Check:* 失败消息是 `legal play missing`，`Options()` 里没有 PLAY_CARD。
+- **CS2_101 不是小精灵——是 Reinforce（圣骑英雄技能），小精灵是 CS2_231**（2027-01-01，SC_412）：凭记忆写
+  `LeagueCardsProof.Summon(owner, "CS2_101")` 得到 HeroPower 实体，`(Minion)` 转型当场炸。*Rule:* 随从实体一律用
+  `MechanicProof.Wisp`（CS2_231）或先 `carddb.py show` 核对；MechanicProof 的 NewGame 默认牌表早就是 CS2_231。
+  *Check:* 转型炸栈指向 `LeagueCardsProof.Summon`。
 - **Check 的失败消息是急切求值的**：`Check(cond, $"… {card.Type} …")` 的插值串每次调用都格式化——断言
   「槽为 null 是正确结果」时，消息里的 `{card.Type}` 拿 null 解引用，正当路径反手炸 NRE
   （2026-12-23 league-search 的新金丝雀红一轮）。*Rule:* 消息里引用可空对象先三元兜底

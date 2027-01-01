@@ -19,8 +19,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>
     /// 猎人这一批。一卡一个类，[LeagueCard] 自动注册；
     /// 灵种（REV_360 一族）的休眠走引擎现成的 DormantRules（Card.Dormant 定义，召唤时自动入眠、
-    /// 回合开始跳表、Accelerate 提前唤醒）；「无论它们在哪」按结算那一刻牌库、手牌、战场上的实体挂附魔，
-    /// 之后才新产生的复制不挂（近似，见各卡注释）。
+    /// 回合开始跳表、Accelerate 提前唤醒）；观赏鸟类的「无论它们在哪」是按卡牌身份的光环
+    /// （战场+手牌+牌库，进场即挂 VAC_408e，之后产生的复制也吃）。
     /// </summary>
 
     // ------------------------------------------------------------------ VAC_408 观赏鸟类
@@ -30,7 +30,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 选项是牌库里每张不同的随从牌（同一张牌的多个复制、含重印，按卡牌身份合成一个选项——
     /// DeckbuildingRules.DistinctByIdentity 的分组，写法同液压压裂的现有实体选择）；
     /// 回答后先往手里加选中牌的一张复制，再给牌库、手牌、战场上这张牌的全部实体挂 VAC_408e。
-    /// 「无论它们在哪」按结算那一刻有的实体算：之后才被洗入、抽到时新产生的复制不挂，差别见报告。
+    /// 「无论它们在哪」跟卡牌身份走：身份光环盖住战场、手牌、牌库，之后才产生的复制（变形、
+    /// 召唤、洗入、抽到）进场即挂 VAC_408e。
     /// </summary>
     internal static class Birdwatching
     {
@@ -38,7 +39,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int EnchantDbfId = 114951;    // VAC_408e
         private const string EnchantId = "VAC_408e";
 
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 180fa5a3c468）。
+        // tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 180fa5a3c468）。
         [LeagueCard("VAC_408", 106574, Version = "180fa5a3c468")]
         internal static void Configure(Card card)
         {
@@ -63,14 +64,19 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             var controller = chosen.Controller;
             if (!controller.HandZone.IsFull)
                 Generic.AddHandPhase(controller, Entity.FromCard(controller, chosen.Card));
-            var enchant = Cards.FromId(EnchantId);
-            foreach (var copy in controller.DeckZone.Cast<IPlayable>().Concat(controller.HandZone)
-                .Concat(controller.BoardZone).Where(p => p.Card.Id == chosen.Card.Id).ToArray())
-                Generic.AddEnchantmentBlock(controller.Game, enchant, chosen, copy);
+            // 「无论它们在哪」跟卡牌身份走：按身份的光环盖住战场、手牌、牌库，之后才产生的复制（变形造出的、
+            // 召唤的、抽到洗进的）进场即挂 VAC_408e。原先按结算那一刻的实体点挂，变形出的新复制不吃
+            // （实机 game-2026_12_22_19_05_07-01 第 21 步：后台保镖变形出的复制带 +2/+1，共 6/6）。
+            var hero = controller.Hero;
+            foreach (var type in new[] { AuraType.BOARD, AuraType.HAND_AND_DECK })
+                new Aura(type, EnchantId)
+                {
+                    Condition = new SelfCondition(p => p.Card.Id == chosen.Card.Id)
+                }.Activate(hero);
         }
 
         // VAC_408e：+2/+1。
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1854e9a53de5）。
+        // tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1854e9a53de5）。
         [LeagueCard("VAC_408e", 114951, Version = "1854e9a53de5")]
         internal static void ConfigureEnchant(Card card)
         {
