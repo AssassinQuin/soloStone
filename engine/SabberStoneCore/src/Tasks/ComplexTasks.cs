@@ -172,6 +172,7 @@ namespace SabberStoneCore.Tasks
 				new ConditionTask(EntityType.SOURCE, new SelfCondition(me => me.Controller.BaseMana == me.Controller[GameTag.MAXRESOURCES])),
 				new FlagTask(true, new AddCardTo("CS2_013t", EntityType.HAND)));
 
+		/// <summary>「消耗你所有的法力值」的效果体：先记下剩的法力供效果取量，再把全部法力（临时水晶在内）记成已花。</summary>
 		public static ISimpleTask SpendAllManaTask(ISimpleTask task)
 		{
 			return Create(
@@ -183,10 +184,11 @@ namespace SabberStoneCore.Tasks
 					Controller controller = p[0].Controller;
 					if (controller != null)
 					{
-						controller.UsedMana =
-							controller.BaseMana
-							+ controller.TemporaryMana
-							- controller.OverloadLocked;
+						// 「消耗你所有的法力值」把临时水晶也一并花掉：临时法力清零，UsedMana 只记永久水晶那一份
+						// （Advanced rulebook 的 Spend mana 一条：TEMP_RESOURCES 置 0、RESOURCES_USED 置 RESOURCES）。
+						// 旧写法把临时那份也记进 UsedMana，RemainingMana 会掉成负数（league-mage 冒烟局 seed 29 实测）。
+						controller.TemporaryMana = 0;
+						controller.UsedMana = controller.BaseMana - controller.OverloadLocked;
 					}
 					return null;
 				}));
