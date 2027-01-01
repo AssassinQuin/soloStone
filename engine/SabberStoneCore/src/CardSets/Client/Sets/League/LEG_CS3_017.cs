@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class GanargGlaivesmith
     {
-        [LeagueCard("LEG_CS3_017", 130584, Version = "6bd1066796ed")]
+        [LeagueCard("LEG_CS3_017", 130584, Version = "32884ba83292")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

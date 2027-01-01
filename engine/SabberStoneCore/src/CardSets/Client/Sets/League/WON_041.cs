@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         private static readonly string[] Epochs = { "WON_041t", "WON_041t2", "WON_041t3", "WON_041t4" };
 
-        [LeagueCard("WON_041", 102568, Version = "1d210113ccad")]
+        [LeagueCard("WON_041", 102568, Version = "335a0f1eb9aa")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

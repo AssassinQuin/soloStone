@@ -18,50 +18,17 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 「在你的回合开始时，发现一张龙牌，其法力值消耗减少（4）点」：回合开始的触发，发现走引擎的 DiscoverTask（龙），
     /// 选中进手牌后挂衍生附魔 WW_824e；手牌满时进不了手牌，不挂。
     /// </summary>
-    internal static class Rheastrasza
+    internal static partial class Rheastrasza
     {
         internal const int DbfId = 101055;
 
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c55012be0849）。
-        [LeagueCard("WW_824", 101055, Version = "c55012be0849")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                PowerTask = new CustomTask((g, c, s, t, k) => {
-                    if (StartedWithNoDuplicates(c))
-                        new SummonTask(SummonSide.DEFAULT, Cards.FromId("WW_824t")).Process(g, c, s, t, k);
-                })
-            };
-        }
-
         // 开局的牌表里没有两张是同一张牌：DeckbuildingRules.StartedWithNoDuplicates。
         private static bool StartedWithNoDuplicates(Controller controller) => DeckbuildingRules.StartedWithNoDuplicates(controller);
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 eaaa4dab405d）。
-        [LeagueCard("WW_824t", 101056, Version = "eaaa4dab405d")]
-        internal static void ConfigureNest(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Trigger = new Trigger(TriggerType.TURN_START) {
-                    SingleTask = new DiscoverTask(DiscoverType.DRAGON, Hatch)
-                }
-            };
-        }
 
         // 发现选中的龙进了手牌才减费。
         private static readonly ISimpleTask Hatch = new CustomTask((g, c, s, t, k) => {
             if (t != null && t.Zone == c.HandZone)
                 Generic.AddEnchantmentBlock(g, Cards.FromId("WW_824e"), (IPlayable)s, t);
         });
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e4b2bffe608b）。
-        [LeagueCard("WW_824e", 109375, Version = "e4b2bffe608b")]
-        internal static void ConfigureHatched(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.ReduceCost(4)) };
-        }
     }
 }

@@ -13,27 +13,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 充能的附魔带“本回合”标签（卡表里的 TAG_ONE_TURN_EFFECT），回合结束时随一回合效果一起清掉；
     /// 没打出去也就不再留着。写法同 EMERALD_DREAM 的月神引力（EDR_464e2）。
     /// </summary>
-    internal static class SolarEclipse
+    internal static partial class SolarEclipse
     {
         internal const int DbfId = 61450;
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c5abece60458）。
-        [LeagueCard("DMF_058", 61450, Version = "c5abece60458")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                PowerTask = new CustomTask((g, c, s, t, k) => RepeatRules.Grant(c, (IPlayable)s, "DMF_058e"))
-            };
-        }
-
-        // 充能的载体：没有效果，只带着“本回合”标签和计数的脚本位。
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 100cab574a02）。
-        [LeagueCard("DMF_058e", 61458, Version = "100cab574a02")]
-        internal static void ConfigureCharge(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power();
-        }
     }
 }

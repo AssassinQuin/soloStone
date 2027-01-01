@@ -24,13 +24,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// （FRIENDS 是友方随从加英雄）；「天空之王」的「另一个随从」不列高戈奈斯自己（SourceTargetingPredicate，
     /// 列技能的目标时判）；「沙加恩之怒」照投资良机（InvestmentOpportunity）的 LeagueDraw：抽牌库里过载牌的第一张。
     /// </summary>
-    internal static class GolgannethTheThunderer
+    internal static partial class GolgannethTheThunderer
     {
         internal const string Oceans = "TTN_800t";
         internal const string Skies = "TTN_800t2";
         internal const string Wrath = "TTN_800t3";
 
-        [LeagueCard("TTN_800", 96909, Version = "55cc093c086b")]
+        [LeagueCard("TTN_800", 96909, Version = "1bc7d2bc877d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -42,46 +42,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 Aura = new SwitchingAura(AuraType.HAND, SelfCondition.SpellsPlayedThisTurn(0), TriggerType.CAST_SPELL,
                         Effects.ReduceCost(3)) { Condition = SelfCondition.IsSpell }
             };
-        }
-
-        // 狂海怒涛（TTN_800t，dbf 96911）：「对所有敌人造成 3 点伤害，并使所有友方角色恢复 6 点生命值。」
-        // 以高戈奈斯自己为伤害来源（麦芽岩浆的写法）：不受法术伤害加成，受他自己的生命偷取、剧毒影响，
-        // 用了就揭潜行（三条都在 TitanRules.Use / Character.TakeDamage 里按随从来源结算）。
-        [LeagueCard("TTN_800t", 96911, Version = "524f53c72299")]
-        internal static void ConfigureOceans(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = ComplexTask.Create(
-                new DamageTask(3, EntityType.ENEMIES),
-                new HealTask(6, EntityType.FRIENDS)) };
-        }
-
-        // 天空之王（TTN_800t2，dbf 96912）：「对另一个随从造成 20 点伤害。」高戈奈斯自己不是合法目标：列技能的目标时
-        // 按 SourceTargetingPredicate 不列自己（REQ_NONSELF_TARGET 对技能牌只是「要有目标」，不排除自己），任务里再挡一道。
-        [LeagueCard("TTN_800t2", 96912, Version = "e0b7e4aec37f")]
-        internal static void ConfigureSkies(Card card)
-        {
-            card.Implemented = true;
-            card.SetPlayRequirements(new Dictionary<PlayReq, int> {
-                [PlayReq.REQ_TARGET_TO_PLAY] = 0, [PlayReq.REQ_MINION_TARGET] = 0, [PlayReq.REQ_NONSELF_TARGET] = 0 });
-                card.SourceTargetingPredicate = (source, target) => !ReferenceEquals(source, target);
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
-                if (ReferenceEquals(t, s)) return;
-                new DamageTask(20, EntityType.TARGET).Process(g, c, s, t, k);
-            }) };
-        }
-
-        // 沙加恩之怒（TTN_800t3，dbf 96913）：「抽三张过载牌。」照投资良机的 LeagueDraw.First：抽牌库里符合条件的
-        // 第一张（没有符合条件的就停；抽满被烧掉的 LeagueDraw 自己挡）。
-        // 近似：抽的是牌库顺序里最先的三张过载牌，不是从牌库的过载牌里随机挑三张（游戏里是否随机没有查到出处）。
-        [LeagueCard("TTN_800t3", 96913, Version = "9fb8167aca4d")]
-        internal static void ConfigureWrath(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
-                for (int i = 0; i < 3; i++)
-                    if (LeagueDraw.First(c, p => p.Card[GameTag.OVERLOAD] > 0) == null) break;
-            }) };
         }
     }
 }

@@ -10,17 +10,8 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class CultistMap
+    internal static partial class CultistMap
     {
-        [StandardCard("TLC_515", 117697)]
-        internal static void Configure(Card card)
-        {
- card.Implemented = true; card.ConsumesHistory = true;
-            card.Power = new Power { PowerTask = new DecisionSpellTask("b16/cultist-map/v1",
-                new DiscoverThenContinueTask(DiscoverEntitySource.Deck, DiscoverEntityAction.Draw)) };
-        }
-        [StandardCard("TLC_515e", 121756)]
-        internal static void ConfigureWatch(Card card) => ConfigureMapWatch(card, fromDeck: true, endsOnDormant: false);
         internal static void ConfigureMapWatch(Card card, bool fromDeck, bool endsOnDormant)
         {
  card.Implemented = true;

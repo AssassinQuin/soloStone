@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class Infiltrate
     {
-        [LeagueCard("GDB_902", 114513, Version = "23fbae36f948")]
+        [LeagueCard("GDB_902", 114513, Version = "deda591fa10e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

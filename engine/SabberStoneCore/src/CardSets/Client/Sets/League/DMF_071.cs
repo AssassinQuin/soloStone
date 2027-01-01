@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class TenwuoftheRedSmoke
     {
-        [LeagueCard("DMF_071", 61635, Version = "3be9609137e2")]
+        [LeagueCard("DMF_071", 61635, Version = "2646f04a90f0")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

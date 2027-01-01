@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 54314;
 
-        [LeagueCard("ULD_327", 54314)]
+        [LeagueCard("ULD_327", 54314, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -40,4 +40,46 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             }) };
         }
     }
+}
+
+namespace SabberStoneCore.CardSets.Standard
+{
+	using System.Collections.Generic;
+	using SabberStoneCore.Actions;
+	using SabberStoneCore.Auras;
+	using SabberStoneCore.Enchants;
+	using SabberStoneCore.Conditions;
+	using SabberStoneCore.Enums;
+	using SabberStoneCore.Model;
+	using SabberStoneCore.Model.Zones;
+	using SabberStoneCore.Model.Entities;
+	using SabberStoneCore.Tasks;
+	using SabberStoneCore.Tasks.SimpleTasks;
+	using SabberStoneCore.Triggers;
+	using SabberStoneCore.src.Loader;
+	// ReSharper disable RedundantEmptyObjectOrCollectionInitializer
+
+	public partial class UldumCardsGen
+	{
+		private static void Define_ULD_327(IDictionary<string, CardDef> cards)
+		{
+			// ----------------------------------------- MINION - ROGUE
+			// [ULD_327] Bazaar Mugger - COST:5 [ATK:3/HP:5]
+			// - Set: uldum, Rarity: rare
+			// --------------------------------------------------------
+			// Text: <b>Rush</b>
+			//       <b>Battlecry:</b> Add a random minion from another class to your hand.
+			// --------------------------------------------------------
+			// GameTag:
+			// - BATTLECRY = 1
+			// - RUSH = 1
+			// --------------------------------------------------------
+			cards.Add("ULD_327", new CardDef(new Power
+			{
+				// TODO [ULD_327] Bazaar Mugger && Test: Bazaar Mugger_ULD_327
+				//PowerTask = null,
+				//Trigger = null,
+			}));
+		}
+	}
 }

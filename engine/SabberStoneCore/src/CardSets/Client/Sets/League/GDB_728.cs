@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             return TaskState.COMPLETE;
         });
 
-        [LeagueCard("GDB_728", 110610, Version = "a090cf47b582")]
+        [LeagueCard("GDB_728", 110610, Version = "33c2f57eed7b")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

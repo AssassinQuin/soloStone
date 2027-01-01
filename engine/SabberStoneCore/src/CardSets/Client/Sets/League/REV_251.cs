@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class Sinrunner
     {
-        [LeagueCard("REV_251", 77308, Version = "d458531331c4")]
+        [LeagueCard("REV_251", 77308, Version = "d1cae24b9270")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

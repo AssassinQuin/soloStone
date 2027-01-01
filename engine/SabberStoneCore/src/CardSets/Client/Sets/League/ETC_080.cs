@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class EtcBandManager
     {
-        [LeagueCard("ETC_080", 90749, Version = "b14b799bb655")]
+        [LeagueCard("ETC_080", 90749, Version = "78ef7b0e05d6")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

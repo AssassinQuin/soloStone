@@ -19,6 +19,9 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+from league.card_index import ATTRIBUTE_PREFIX, definitions, engine_numbers, source_numbers  # noqa: E402
+
 SOURCE = "facts/league/source/cards.zh.json"
 BASE = "facts/violet-hold-2026-09.json"
 WILD = "facts/league/wild.json"
@@ -27,37 +30,19 @@ DUMP = "private/audit/implemented-dump.tsv"
 CARD_SRC = "engine/SabberStoneCore/src"
 LEAGUE_DIR = Path("CardSets/Client/Sets/League")
 PROOFS = Path("tests/league")
-COST, ATTACK, HEALTH, DURABILITY = 48, 47, 45, 187
 NOT_A_POOL_SET = ("HERO_SKINS", "CORE_HIDDEN", "VANILLA")
 TOP_SETS = 12
-CARDS_ADD = re.compile(r'cards\.Add\("([^"]+)"')
+CARDS_ADD = re.compile(r'(?:cards\.Add\(\s*|cards\[\s*)"([^"]+)"(?=\s*(?:,|\]\s*=(?!=)))')
 LITERAL = re.compile(r'\s*"([^"]+)"')
 QUOTED = re.compile(r'"([^"]+)"')
 FINGERPRINT = re.compile(r"\bVersion\s*=")
+STANDARD_MODULE = re.compile(r"\bStandardModule\s*=\s*true\b", re.IGNORECASE)
 DUMP_COMMAND = ("SOLOSTONE_DUMP_IMPLEMENTED=" + DUMP + " dotnet run -c Release --project tests/league/LeagueProof.csproj"
                 " -- --implemented-dump-only")
 
 
 def _json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
-
-
-def engine_numbers(row: dict) -> tuple:
-    tags = {int(pair[0]): int(pair[1]) for pair in row.get("tags") or []}
-    health = tags[HEALTH] if HEALTH in tags else tags.get(DURABILITY, 0)
-    return tags.get(COST, 0), tags.get(ATTACK, 0), health
-
-
-def source_numbers(row: dict) -> tuple:
-    return row.get("cost") or 0, row.get("attack") or 0, row.get("health") or 0
-
-
-def engine_rows(path: Path) -> dict:
-    """cards 与 overlay.cards 合并，同名行 overlay 覆盖外层。"""
-    doc = _json(path)
-    rows = {row["id"]: row for row in doc.get("cards") or []}
-    rows.update({row["id"]: row for row in (doc.get("overlay") or {}).get("cards") or []})
-    return rows
 
 
 def standard_codes(path: Path) -> set:
@@ -79,6 +64,7 @@ def standard_codes(path: Path) -> set:
 
 def attribute_args(text: str, name: str) -> list:
     """每个 [Name(...)] 括号里的实参串；实参里有嵌套括号、字符串和换行，行注释里的示例不算。"""
+    text = re.sub(ATTRIBUTE_PREFIX + re.escape(name) + r"\s*\(", "[" + name + "(", text)
     found, key, start = [], "[" + name + "(", 0
     while (at := text.find(key, start)) >= 0:
         if "//" in text[text.rfind("\n", 0, at) + 1:at]:
@@ -108,30 +94,28 @@ def _rank(counts: Counter, top: int) -> list:
     return sorted(counts.most_common(), key=lambda item: (-item[1], item[0]))[:top]
 
 
-def _registered(text: str, name: str, fingerprinted: set) -> set:
-    """一段源码里 [Name(...)] 登记的卡 id；带 Version 的一并记进 fingerprinted。"""
-    ids = set()
-    for args in attribute_args(text, name):
-        match = LITERAL.match(args)
-        if match:
-            ids.add(match.group(1))
-            if FINGERPRINT.search(args):
-                fingerprinted.add(match.group(1))
-    return ids
-
-
 def registration(src: Path) -> dict:
-    """三处登记：上游 *CardsGen.cs 的 CardDef、[StandardCard]、[LeagueCard]；外加 League 目录的文件形状。"""
+    """按登记阶段统计特性。cardsgen 仅统计字面量写入，间接复用以 league-versions 为准。"""
     cards_add, league, standard = set(), set(), set()
     league_fingerprinted, standard_fingerprinted, per_file = set(), set(), {}
     for path in sorted(src.rglob("*.cs")):
         text = path.read_text(encoding="utf-8-sig")
         cards_add.update(CARDS_ADD.findall(text))
-        standard |= _registered(text, "StandardCard", standard_fingerprinted)
-        file_league = _registered(text, "LeagueCard", league_fingerprinted)
+        file_league, declared = set(), set()
+        for name in ("StandardCard", "LeagueCard"):
+            for args in attribute_args(text, name):
+                match = LITERAL.match(args)
+                if not match:
+                    continue
+                early = name == "StandardCard" or STANDARD_MODULE.search(args)
+                ids, fps = (standard, standard_fingerprinted) if early else (file_league, league_fingerprinted)
+                ids.add(match[1])
+                declared.add(match[1])
+                if FINGERPRINT.search(args):
+                    fps.add(match[1])
         league |= file_league
         if path.parent == src / LEAGUE_DIR:
-            per_file[path.name] = file_league
+            per_file[path.name] = declared
     return {
         "cardsgen_files": len(list(src.rglob("*CardsGen.cs"))),
         "cardsgen_ids": len(cards_add),
@@ -184,7 +168,8 @@ def _mismatch(rows: dict, source: dict) -> set:
 def audit(root: Path, dump: Path | None = None) -> dict:
     source = {row["id"]: row for row in _json(root / SOURCE)}
     collectible = {card for card, row in source.items() if row.get("collectible")}
-    base, wild = engine_rows(root / BASE), engine_rows(root / WILD)
+    base = {cid: entry.row for cid, entry in definitions(base=root / BASE).items()}
+    wild = {cid: entry.row for cid, entry in definitions(base=root / WILD).items()}
     base_bad, wild_bad = _mismatch(base, source), _mismatch(wild, source)
     out = {
         "source_rows": len(source),

@@ -20,26 +20,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 两个随从各挂一张交换附魔（VAC_957e，攻、血两个脚本数值分别设成对方的攻、血，伤害清零）：
     /// 真实游戏里交换是附魔，沉默会还原。目标不在场上、或场上没有第二个随从，就什么都不换。
     /// </summary>
-    internal static class ChillinVoljin
+    internal static partial class ChillinVoljin
     {
         internal const int DbfId = 108887;
         internal const string SwapEnchantmentId = "VAC_957e";
         /// <summary>战吼目标（第一个随从）的实体编号，记在这张沃金的实体标签上（决策内部标签）。</summary>
         public const GameTag FirstTarget = (GameTag)32320;
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 7c2a0eb3513e）。
-        [LeagueCard("VAC_957", 108887, Version = "7c2a0eb3513e")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.SetPlayRequirements(new Dictionary<PlayReq, int> {
-                { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }
-            });
-            LeagueChoices.AnswerBy(card, Resolve);
-            card.Power = new Power {
-                PowerTask = StateTaskList.Chain(OpenChoice, LeagueChoices.Deliver)
-            };
-        }
 
         // 场上除目标以外的随从（两边的都算）；没有就不开选择。
         private static readonly ISimpleTask OpenChoice = new CustomTask((g, c, s, t, k) =>
@@ -69,17 +55,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             int secondAttack = second.AttackDamage, secondHealth = second.Health;
             Generic.AddEnchantmentBlock(game, swapEnchant, self, first, secondAttack, secondHealth);
             Generic.AddEnchantmentBlock(game, swapEnchant, self, second, firstAttack, firstHealth);
-        }
-
-        /// <summary>交换附魔：攻击、生命上限两个脚本数值（num1、num2），各设成对方的。</summary>
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 3ff75757815b）。
-        [LeagueCard("VAC_957e", 116212, Version = "3ff75757815b")]
-        internal static void ConfigureSwapEnchantment(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Enchant = new Enchant(Effects.SetAttack(0), Effects.SetMaxHealth(0)) { UseScriptTag = true }
-            };
         }
     }
 }

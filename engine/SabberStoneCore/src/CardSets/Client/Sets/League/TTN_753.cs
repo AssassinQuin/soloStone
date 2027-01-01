@@ -21,13 +21,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// ComplexTask.DamageRandomTargets 打一个随机存活敌方随从 1 点（死亡结算留在技能序列之外，
     /// deathProcessing: false，死了的不再中弹）；只分给敌方随从，英雄不在内；场上没有敌方随从就什么都不打。
     /// </summary>
-    internal static class BellowingFlames
+    internal static partial class BellowingFlames
     {
         internal const int DbfId = 98565;
         internal const int ForgedDbfId = 98566;
         private const string ForgedId = "TTN_753t";
 
-        [LeagueCard("TTN_753", DbfId, Version = "7112233e2afd")]
+        [LeagueCard("TTN_753", DbfId, Version = "ee2d5777eed0")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -35,19 +35,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                 { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
             card.Power = new Power { PowerTask = new DamageTask(5, EntityType.TARGET) };
-        }
-
-        // 锻造后的鼓动火焰（TTN_753t，dbf 98566）：「Forged. Deal $5 damage to a minion, then deal
-        // $5 damage split among all enemy minions.」目标同卡面，两段各自吃当时的法术伤害。
-        [LeagueCard(ForgedId, ForgedDbfId, Version = "db4fde438e39")]
-        internal static void ConfigureForged(Card card)
-        {
-            card.Implemented = true;
-            card.SetPlayRequirements(new Dictionary<PlayReq, int> {
-                { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } });
-            card.Power = new Power { PowerTask = ComplexTask.Create(
-                new DamageTask(5, EntityType.TARGET),
-                Blast) };
         }
 
         // 第二段：$5（含法术伤害）随机分配到所有敌方随从身上，照 MIS_107 的分摊小块。

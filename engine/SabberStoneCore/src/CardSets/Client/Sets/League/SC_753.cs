@@ -16,11 +16,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 效果要一个目标（英雄和随从都行），伤害带法强。结算完看目标：是随从、并且死了，就给自己挂 SC_755e，它的光环落在手牌和
     /// 牌库里的星灵随从牌上，本局对战一直在。
     /// </summary>
-    internal static class PhotonCannon
+    internal static partial class PhotonCannon
     {
         internal const string Reward = "SC_755e";
 
-        [LeagueCard("SC_753", 113168, Version = "c46cebe99a91")]
+        [LeagueCard("SC_753", 113168, Version = "eaf94d7ad165")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -31,14 +31,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 if (t is Minion dead && (dead.ToBeDestroyed || dead.Health <= 0))
                     new AddEnchantmentTask(Reward, EntityType.CONTROLLER).Process(g, c, s, null, k);
             }) };
-        }
-
-        // 灵能之力（SC_755e，dbf 113235，光子炮台的奖励）：卡表文本「Your Protoss minions cost (1) less this game.」
-        [LeagueCard("SC_755e", 113235, Version = "9ff2fd85321a")]
-        internal static void ConfigureReward(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Aura = FamilyRules.CostLess(CardFamily.Protoss, 1, CardType.MINION) };
         }
     }
 }

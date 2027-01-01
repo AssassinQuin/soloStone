@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class MagnifyingGlaive
     {
-        [LeagueCard("REV_509", 78123, Version = "266f46ea7f8c")]
+        [LeagueCard("REV_509", 78123, Version = "cbef95acedc1")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

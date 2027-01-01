@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         });
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 f2cfdea323be）。
-        [LeagueCard("DED_004", 65597, Version = "f2cfdea323be")]
+        [LeagueCard("DED_004", 65597, Version = "dbcfba291e2c")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

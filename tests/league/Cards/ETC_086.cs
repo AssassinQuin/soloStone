@@ -75,7 +75,7 @@ internal static class ETC_086Proof
 
     private static void Smoke()
     {
-        var run = MechanicProof.Smoke("amplified-elekk", new[] { Id }.Concat(MechanicProof.Classics).ToArray());
+        var run = MechanicProof.Smoke("amplified-elekk", new[] { Id }.Concat(MechanicProof.Classics).ToArray(), seeds: 32);
         Check(run.Played.GetValueOrDefault(Id) > 0, "Amplified Elekk was played in the smoke games");
         Console.WriteLine("  Amplified Elekk was played " + run.Played.GetValueOrDefault(Id) + " times in the smoke games");
     }

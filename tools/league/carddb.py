@@ -7,6 +7,7 @@ facts/league/source/ 里的两份卡表永远是最新的一版; 每次更新在
     python tools/league/carddb.py diff [--from 快照] [--to 快照] [--ids ID ...] [--all]
                                                         两次更新之间变了什么; 默认是上一版到最新一版
     python tools/league/carddb.py show ID [ID ...]      一张卡的历次变化
+    python tools/league/carddb.py audit [ID ...]        对比引擎公开定义和本地卡表，定位显式注册
     python tools/league/carddb.py stale                 写了行为的卡里, 版本指纹和卡表对不上的(退出码 1)
     python tools/league/carddb.py bump ID [ID ...]      复核过了, 把卡文件里的版本指纹更新成现在的
 
@@ -32,6 +33,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
+from league.card_index import ATTRIBUTE_PREFIX, behavior_pin, definitions, engine_numbers, registration_sites, source_numbers
 from league.cards import (DOWNLOAD_TIMEOUT, KEEP, RETRIES, URL, URL_EN, _atomic_write_bytes,  # noqa: E402
                           download_bytes, dump_cards, slim_cards)
 
@@ -46,7 +48,7 @@ VERSION_FIELDS = ("type", "cardClass", "collectible", "cost", "attack", "health"
                   "spellDamage", "heroPowerDbfId", "mechanics", "race", "races", "spellSchool", "classes", "runeCost")
 SORTED_FIELDS = ("mechanics", "races", "classes")      # 次序没有意义的列表: 先排序, 换个次序不算改版
 # 数字和身份从中文表取(和 gen_league_facts.py 一样), 名字和文本两版都看
-PIN = re.compile(r'\[\s*LeagueCard\s*\(\s*"([^"]+)"(?P<rest>[^)]*)\)\]')
+PIN = re.compile(ATTRIBUTE_PREFIX + r'LeagueCard\s*\(\s*"([^"]+)"(?P<rest>[^)]*)\)\]')
 VERSION = re.compile(r'\bVersion\s*=\s*"([0-9a-f]*)"')
 COMMENT = re.compile(r"/\*[\s\S]*?\*/|//[^\n]*")       # 注释里举的例子不算登记
 
@@ -59,7 +61,7 @@ def paths(root: Path) -> dict:
         "db": league / "db",
         # 卡牌定义: wild.json 是联赛新卡; 基文件里刷新过的行(带 fp)也算卡表行(单一数据源)。
         "facts": [league / "wild.json", root / "facts" / "violet-hold-2026-09.json"],
-        "sets": root / "engine" / "SabberStoneCore" / "src" / "CardSets" / "Client" / "Sets" / "League",
+        "sets": root / "engine" / "SabberStoneCore" / "src" / "CardSets",
         "pool": sorted((root / "data" / "league").glob("wild-meta-*.json")),
         "generator": root / "tools" / "gen_league_facts.py",
     }
@@ -72,9 +74,12 @@ def norm_text(s: str | None) -> str:
     return re.sub(r"\[x\]|@spelldmg|<[^>]+>|[&_]|\s+", "", s or "").lower()
 
 
-def card_version(zh: dict, en: dict | None = None) -> str:
+STATS_FIELDS = ("cost", "attack", "health", "armor")
+
+
+def card_version(zh: dict, en: dict | None = None, *, fields=VERSION_FIELDS) -> str:
     """一张卡在这一版卡表里的指纹(12 位十六进制)。zh 是中文表的记录, en 是英文表的记录。"""
-    values = {k: zh.get(k) for k in VERSION_FIELDS}
+    values = {k: zh.get(k) for k in fields}
     for k in SORTED_FIELDS:
         if isinstance(values[k], list):
             values[k] = sorted(values[k])
@@ -83,6 +88,14 @@ def card_version(zh: dict, en: dict | None = None) -> str:
                        "textEn": norm_text((en or {}).get("text"))},
                       sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:12]
+
+
+def fingerprints(zh: dict, en: dict | None = None) -> dict:
+    """保留旧总指纹用于追溯。效果文本内的数字、过载和法强仍需复核行为。"""
+    stats = json.dumps([zh.get(k) for k in STATS_FIELDS], separators=(",", ":"))
+    return {"fp": card_version(zh, en),
+            "behaviorFp": card_version(zh, en, fields=[k for k in VERSION_FIELDS if k not in STATS_FIELDS]),
+            "statsFp": hashlib.sha256(stats.encode()).hexdigest()[:12]}
 
 
 # ---------- 下载 ----------
@@ -221,7 +234,7 @@ def net_changes(db: Path, index: dict, a: str | None, b: str | None) -> dict:
 # ---------- 和本工程的关系 ----------
 
 def read_pins(sets: Path) -> dict:
-    """Sets/League 下每个 [LeagueCard("ID", ... Version = "…")] → {卡牌 ID: [(文件, 指纹)]}。"""
+    """CardSets 下每个 [LeagueCard("ID", ... Version = "…")] → {卡牌 ID: [(文件, 指纹)]}。"""
     pins: dict = {}
     if not sets.exists():
         return pins
@@ -232,19 +245,14 @@ def read_pins(sets: Path) -> dict:
     return pins
 
 
+def definition_index(p: dict) -> dict:
+    wild, base = p["facts"]
+    return definitions(base=base, wild=wild)
+
+
 def fact_versions(p: dict) -> dict:
-    """卡牌定义文件里每张卡现在的指纹(fp)。wild.json 只有 overlay 段; 基文件两段都扫(刷新过的行带 fp)。"""
-    out = {}
-    for path in p["facts"]:
-        if not path.exists():
-            continue
-        doc = json.loads(path.read_bytes().decode("utf-8"))
-        rows = list((doc.get("overlay") or {}).get("cards") or [])
-        rows += doc.get("cards") or []
-        for row in rows:
-            if row.get("fp"):
-                out[row["id"]] = row["fp"]
-    return out
+    """只有已经钉住版本的行参与指纹比较。"""
+    return {cid: behavior_pin(entry.row) for cid, entry in definition_index(p).items() if entry.row.get("fp")}
 
 
 def deck_ids(p: dict) -> set:
@@ -319,7 +327,7 @@ def collectible(entry: dict) -> bool:
 
 def ours(p: dict) -> tuple:
     """(卡牌定义里的卡, 对手牌表里的卡, 写了行为的卡)。"""
-    return set(fact_versions(p)), deck_ids(p), set(read_pins(p["sets"]))
+    return set(definition_index(p)), deck_ids(p), set(read_pins(p["sets"]))
 
 
 def summarise(delta: dict, p: dict) -> None:
@@ -338,7 +346,7 @@ def summarise(delta: dict, p: dict) -> None:
         print("    " + show_change(c["id"], c))
     facts, decks, pins = ours(p)
     related = [c for c in delta["cards"] if c["id"] in facts or c["id"] in decks or c["id"] in pins]
-    print(f"  和本工程有关的（写了行为、在联赛卡表里、在对手的牌表里）{len(related)} 张:")
+    print(f"  和本工程有关的（写了行为、在引擎公开定义里、在对手的牌表里）{len(related)} 张:")
     for c in related:
         print(f"    {show_change(c['id'], c)}   [{tags_of(c['id'], facts, decks, pins)}]")
 
@@ -415,11 +423,11 @@ def review(p: dict) -> int:
     """列出要复核的卡。有就提示怎么处理; 这一步本身不算失败(退出码 0)。"""
     pins = read_pins(p["sets"])
     if not pins:
-        print("要复核的卡: 还没有卡文件带版本指纹(Sets/League 下没有 [LeagueCard(... Version = ...)]), 这一步先跳过")
+        print("要复核的卡: 还没有卡文件带版本指纹(CardSets 下没有 [LeagueCard(... Version = ...)]), 这一步先跳过")
         return 0
     bad = stale(p)
     if not bad:
-        print(f"要复核的卡: 没有({len(pins)} 张写了行为的卡, 指纹都和卡表一致)")
+        print(f"League 登记与定义指纹一致（{len(pins)} 张）。上游定义及行为另用 carddb.py audit 复核")
         return 0
     print(f"要复核的卡: {len(bad)} 张(行为是照旧版本的卡写的, 卡表已经变了):")
     for s in bad:
@@ -476,10 +484,57 @@ def cmd_show(args, root: Path = ROOT) -> int:
     return 0
 
 
+def audit(p: dict, ids: list[str]) -> int:
+    """静态比较引擎定义与本地双语卡表。无指纹的上游卡也参加。"""
+    index = definition_index(p)
+    zh, en = (by_id(json.loads(p[key].read_bytes())) for key in ("zh", "en"))
+    sites = registration_sites(p["sets"])
+    pins = read_pins(p["sets"])
+    selected = sorted(set(ids) if ids else index)
+    changed = 0
+    for cid in selected:
+        entry = index.get(cid)
+        row = entry.row if entry else {}
+        fields = []
+        if not entry:
+            fields.append("missing-definition")
+        if cid not in zh or cid not in en:
+            fields.append("missing-source")
+        elif entry:
+            for key, old, new in zip(("cost", "attack", "health"), engine_numbers(row), source_numbers(zh[cid])):
+                if old != new:
+                    fields.append(f"{key}={old}->{new}")
+            if any(row.get("dbf") != source[cid].get("dbfId") for source in (zh, en)):
+                fields.append("dbf")
+            if norm_text(row.get("text")) != norm_text(en[cid].get("text")):
+                fields.append("text")
+            if row.get("fp"):
+                for field, digest in fingerprints(zh[cid], en[cid]).items():
+                    if row.get(field) != digest:
+                        fields.append({"fp": "source-fp", "statsFp": "stats-fp", "behaviorFp": "effect-fp"}[field])
+        if any(fp != behavior_pin(row) for _, fp in pins.get(cid, [])):
+            fields.append("behavior-fp")
+        locations = sites.get(cid, [])
+        # 同一文件里明确声明的旧定义与后置配置按一个归属点检查。
+        layered = (len(locations) == 2 and len({s.partition(":")[0] for s in locations}) == 1
+                   and sum("+CardDef]" in s for s in locations) == 1 and len(pins.get(cid, [])) == 1)
+        if len(locations) > 1 and not layered:
+            fields.append("multiple-sites")
+        if fields:
+            changed += 1
+        if fields or ids:
+            print(cid, entry.source if entry else "-", ",".join(fields) or "ok",
+                  " | ".join(sites.get(cid, [])) or "(未定位显式注册)")
+    print(f"静态核对 {len(selected)} 张，待复核 {changed} 张。注册位置仅作线索，运行时以引擎为准。")
+    return int(bool(changed))
+
+
 def main(argv: list | None = None) -> int:
     ap = argparse.ArgumentParser(description="卡牌数据库: 卡表的版本、每次更新的差量、每张卡的版本指纹")
     sub = ap.add_subparsers(dest="command", required=True)
     sub.add_parser("update", help="联网下载最新卡表, 存差量, 重新生成卡牌定义, 列出要复核的卡")
+    audit_parser = sub.add_parser("audit", help="核对全部公开定义或指定 ID，列出差异和显式注册位置")
+    audit_parser.add_argument("ids", nargs="*")
     d = sub.add_parser("diff", help="两次更新之间变了什么")
     d.add_argument("--from", dest="from_", help="起点的快照 ID(不含它); 默认上一版")
     d.add_argument("--to", help="终点的快照 ID(含它); 默认最新一版")
@@ -491,6 +546,8 @@ def main(argv: list | None = None) -> int:
     b = sub.add_parser("bump", help="复核过了, 把卡文件里的版本指纹更新成现在的")
     b.add_argument("ids", nargs="+")
     args = ap.parse_args(argv)
+    if args.command == "audit":
+        return audit(paths(ROOT), args.ids)
     if args.command == "update":
         return cmd_update()
     if args.command == "diff":

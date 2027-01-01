@@ -11,13 +11,8 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class TheLivingPlague
+    internal static partial class TheLivingPlague
     {
-        [StandardCard("JAIL_443", 126259)]
-        internal static void Configure(Card card)
-        {
- card.Implemented=true; card.Power=new Power();
-        }
         internal static bool Replace(IPlayable source, Hero hero, int damage)
         {
             if(damage<=0 || source.Card.Id!="JAIL_443" || !(source is Minion minion) || minion.IsSilenced) return false;
@@ -30,16 +25,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
             if(inserted>0 && source.Game.History)
                 source.Game.PowerHistory.Add(new PowerHistoryShuffleDeck { PlayerId=hero.Controller.PlayerId });
             return true;
-        }
-        [StandardCard("JAIL_443t", 129675)]
-        internal static void Blight(Card card)
-        {
- card.Implemented=true;
-            card.Power=new Power { PowerTask=new DamageTask(2,EntityType.HERO), TopdeckTask=new CustomTask((g,c,s,t,stack)=>{
-                Generic.DamageCharFunc((IPlayable)s,c.Hero,2,false);
-                c.GraveyardZone.Add(c.SetasideZone.Remove((IPlayable)s));
-                if(g.State==State.RUNNING && c.Hero.Health>0) Generic.Draw(c);
-            }) };
         }
     }
 }

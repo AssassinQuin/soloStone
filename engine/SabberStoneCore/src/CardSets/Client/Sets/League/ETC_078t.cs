@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>破损的麦克风（ETC_078t）：1 费 1/2 武器，装备着的英雄受到的所有伤害加 1。</summary>
     internal static class BrokenMicrophone
     {
-        [LeagueCard("ETC_078t", 94858, Version = "728eaa451699")]
+        [LeagueCard("ETC_078t", 94858, Version = "420c052efc95")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

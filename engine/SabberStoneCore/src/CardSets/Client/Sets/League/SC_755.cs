@@ -15,28 +15,16 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 效果是给自己挂附魔 SC_755e2：手牌光环，只落在星灵牌上；自己打出星灵牌的那一刻撤掉（写法同血帆桨手 CS3_008e，只减一张）。
     /// 「本回合」靠一回合效果的标签（362）：回合结束引擎统一撤。卡表的行里 SC_000te 带这个标签，SC_755e2 的行里没有，在下面补上。
     /// </summary>
-    internal static class ConstructPylons
+    internal static partial class ConstructPylons
     {
         internal const string Enchant = "SC_755e2";
 
-        [LeagueCard("SC_755", 113173, Version = "5d899210830a")]
+        [LeagueCard("SC_755", 113173, Version = "d2866c09464c")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             FamilyRules.Declare(card, CardFamily.Protoss);
             card.Power = new Power { PowerTask = new AddEnchantmentTask(Enchant, EntityType.CONTROLLER) };
-        }
-
-        // 灵能矩阵（SC_755e2，dbf 118197，建造水晶塔的附魔）：卡表文本「Your next Protoss card this turn costs (2) less.」
-        [LeagueCard("SC_755e2", 118197, Version = "5f43b341bc18")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Tags[GameTag.TAG_ONE_TURN_EFFECT] = 1;
-            card.Power = new Power {
-                Aura = FamilyRules.CostLess(CardFamily.Protoss, 2, null, AuraType.HAND),
-                Trigger = FamilyRules.RemovedWhenPlayed(CardFamily.Protoss)
-            };
         }
     }
 }

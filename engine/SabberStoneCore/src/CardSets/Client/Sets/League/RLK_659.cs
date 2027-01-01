@@ -29,11 +29,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 规则带本回合的过期号（expiryTurn），回合结束时 CostRules.ExpireTurn 自己清。
     /// 近似：出牌路径上被强行的、不来自手牌的「打出」也走 after-play，会白扣一格充能（引擎里这类出场极少，先记在这里）。
     /// </summary>
-    internal static class AnubRekhan
+    internal static partial class AnubRekhan
     {
         internal const string ChargeEnchant = "RLK_659e";
 
-        [LeagueCard("RLK_659", 85054, Version = "a3e883952342")]
+        [LeagueCard("RLK_659", 85054, Version = "eb1327dc3f98")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -50,21 +50,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             var actor = Enchantment.GetInstance(c, (IPlayable)s, c, Cards.FromId(ChargeEnchant), 3);
             actor.Power.Trigger.Activate(actor);
             CostRules.AddNextCardRule(c, CostPaymentKind.Armor, CardType.MINION, expiryTurn: g.Turn);
-        }
-
-        // 充能附魔（RLK_659e，dbf 86185）：「Your next 3 minions this turn cost Armor instead of Mana.」
-        // 只作为阿努布雷坎的充能载体出现，自己没有光环效果。
-        [LeagueCard("RLK_659e", 86185, Version = "528f99d93fb8")]
-        internal static void ConfigureCharge(Card card)
-        {
-            card.Implemented = true;
-            card.Tags[GameTag.TAG_ONE_TURN_EFFECT] = 1;
-            card.Power = new Power {
-                Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION) {
-                    TriggerSource = TriggerSource.FRIENDLY,
-                    SingleTask = new CustomTask(ConsumeCharge)
-                }
-            };
         }
 
         // 打完一个己方随从：扣一格充能，还剩就再挂一张规则；用完撤掉附魔。

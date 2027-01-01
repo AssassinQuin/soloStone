@@ -18,11 +18,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 读法二：卡表里 SC_015e 的文本是「Gives your hero +2 Attack this turn if played this turn.」，卡面和卡页都没有这一条，
     /// 这里没有做，记在 tracker 第 9 节等负责人核。
     /// </summary>
-    internal static class NydusWorm
+    internal static partial class NydusWorm
     {
         internal const string Enchant = "SC_015e";
 
-        [LeagueCard("SC_015", 113576, Version = "f58ac69ae921")]
+        [LeagueCard("SC_015", 113576, Version = "f1594f3f34fc")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -35,14 +35,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 }
                 return TaskState.COMPLETE;
             }) };
-        }
-
-        // 坑道虫的附魔（SC_015e，dbf 116952，卡表里叫 Nydus Network）：抽到的异虫牌费用减 1。
-        [LeagueCard("SC_015e", 116952, Version = "fa3d2106a561")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.ReduceCost(1)) };
         }
     }
 }

@@ -48,7 +48,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     ///   QUEST_PROGRESS_TOTAL 由 Install 按 QuestDefinition 的 RequiredProgress 写进实体
     ///   （对应页上的 QUEST_PROGRESS_TOTAL=3/2/2）。任务线是 sidequest（1192），和秘闻、别的任务并存。
     /// </summary>
-    internal static class SeekGuidance
+    internal static partial class SeekGuidance
     {
         internal const int SeekDbfId = 64349;
         internal const int StageTwoDbfId = 64350;
@@ -76,14 +76,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             [StageThreeDbfId] = "SW_433t3"
         };
 
-        [LeagueCard("SW_433", SeekDbfId, Version = "90700d2cfc1a")]
+        [LeagueCard("SW_433", SeekDbfId, Version = "7af0dad20ee5")]
         internal static void Configure(Card card) => QuestStep(card);
-
-        [LeagueCard("SW_433t", StageTwoDbfId, Version = "de175e549e3e")]
-        internal static void ConfigureStageTwo(Card card) => QuestStep(card);
-
-        [LeagueCard("SW_433t2", StageThreeDbfId, Version = "77115daa176d")]
-        internal static void ConfigureStageThree(Card card) => QuestStep(card);
 
         private static void QuestStep(Card card)
         {
@@ -161,30 +155,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             var quest = s as Spell;
             return quest != null && quest.Zone != c.SecretZone
                 && (quest.Card.AssetId == SeekDbfId || quest.Card.AssetId == StageTwoDbfId);
-        }
-
-        /// <summary>
-        /// 圣徒泽瑞拉（SW_433t3，dbf 65723）：5 费 7/7 嘲讽，卡表文本「嘲讽，战吼：将净化的碎片洗入你的牌库。」
-        /// 种族德莱尼是行里的 CARDRACE=2（页面补丁 31.0.0.210009 改的）。数值和嘲讽都在行里，战吼洗入净化的碎片
-        /// （写法同 FinalShowdown 的洗下一段）。
-        /// </summary>
-        [LeagueCard("SW_433t3", XyrellaDbfId, Version = "5b8347cfef57")]
-        internal static void ConfigureXyrella(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) =>
-                Generic.ShuffleIntoDeck(c, s, Entity.FromCard(c, Cards.FromId(ShardId)))) };
-        }
-
-        /// <summary>
-        /// 净化的碎片（SW_433t3a，dbf 70897）：10 费法术，卡表文本「消灭敌方英雄。」摧毁的是敌方的英雄
-        /// （EntityType.OP_HERO），死亡结算把对局收尾（Game.CheckDeadHeroes）。
-        /// </summary>
-        [LeagueCard("SW_433t3a", ShardDbfId, Version = "dfc8fe786584")]
-        internal static void ConfigureShard(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new DestroyTask(EntityType.OP_HERO) };
         }
     }
 }

@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class BoogieDown
     {
-        [LeagueCard("ETC_318", 90689, Version = "0f9154df3d09")]
+        [LeagueCard("ETC_318", 90689, Version = "0f3a9f5cc633")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

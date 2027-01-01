@@ -21,14 +21,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 英雄回满血（HealFullTask(EntityType.HERO)，上游的多个回满写法）；法力结晶回满（EffectContext.RefreshMana 照
     /// BE 的 ArrivalRules 的惯例：只降 RESOURCES_USED，不解锁过载、不加结晶上限）。
     /// </summary>
-    internal static class EonarTheLifeBinder
+    internal static partial class EonarTheLifeBinder
     {
         internal const string Growth = "TTN_903t";
         internal const string Harvest = "TTN_903t2";
         internal const string Flourish = "TTN_903t3";
         internal const string Ancient = "TTN_903t4";
 
-        [LeagueCard("TTN_903", 96671, Version = "40ba03f8cb01")]
+        [LeagueCard("TTN_903", 96671, Version = "8031d7516f2e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -41,54 +41,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             // 第 53 步（泰坦在 2 号位、右边四个，古树落 3 号位）；game-2026_12_08_18_56_32-13 第 53 步（泰坦在 2 号位、
             // 右边四个，古树落 3 号位）。六次全部是「泰坦位 +1」。wiki 的 Eonar 页 article_notes 没写落位，照记录。
             card.Power = new Power { Trigger = TitanRules.AfterAbility(new SummonTask(Ancient, SummonSide.RIGHT)) };
-        }
-
-        // 自行生长（TTN_903t，dbf 96707）：「抽牌，直到你的手牌已满。」引擎自己的抽牌路径一张一张抽，
-        // 手牌满或牌库空就停（Bag of Stuffing 的写法）；抽满被烧掉的照抽牌路径自己的规矩。
-        // 抽牌保险丝（净进展判）：一次抽既没让手牌变多、也没让牌库变少，就是「抽到即施放、施放又洗回牌库」
-        // 的回灌形态（翡翠 idols 族）——两个停止条件永远不成立，无界循环把一次模拟挂满一局（采样实证：CPU 满转、
-        // 内存涨到 9.3GB）。有进展（手牌向满走、或牌库向空走）就照常继续，
-        // 真实对局里带着合法回灌抽牌的走向不变（回放记录对账）。
-        [LeagueCard("TTN_903t", 96707, Version = "140a1927727c")]
-        internal static void ConfigureGrowth(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
-                int lastHand = -1, lastDeck = -1;
-                while (!c.HandZone.IsFull && !c.DeckZone.IsEmpty)
-                {
-                    if (c.HandZone.Count <= lastHand && c.DeckZone.Count >= lastDeck) break;
-                    lastHand = c.HandZone.Count;
-                    lastDeck = c.DeckZone.Count;
-                    Generic.Draw(c);
-                }
-            }) };
-        }
-
-        // 丰饶收获（TTN_903t2，dbf 96708）：「将你的英雄的生命值恢复至满值。」
-        [LeagueCard("TTN_903t2", 96708, Version = "9841ba110c42")]
-        internal static void ConfigureHarvest(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new HealFullTask(EntityType.HERO) };
-        }
-
-        // 繁茂似锦（TTN_903t3，dbf 96709）：「使你的法力结晶恢复。」回满这个回合用掉的（RefreshMana 只降
-        // RESOURCES_USED；过载锁着的、临时上限照旧，同引擎里每一个 Refresh 的惯例）。
-        [LeagueCard("TTN_903t3", 96709, Version = "da7c99c00d2f")]
-        internal static void ConfigureFlourish(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
-                new EffectContext(g, c.Id, s.Id).RefreshMana(c.UsedMana);
-            }) };
-        }
-
-        // 永恒古树（TTN_903t4，dbf 97457）：5 费 5/5 德鲁伊随从，嘲讽（卡表标签），白板。
-        [LeagueCard("TTN_903t4", 97457, Version = "527e5f1c458d")]
-        internal static void ConfigureAncient(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

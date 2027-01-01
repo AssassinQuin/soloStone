@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class RedscaleDragontamer
     {
-        [LeagueCard("DMF_194", 61305, Version = "7135e0f1794f")]
+        [LeagueCard("DMF_194", 61305, Version = "99f85ee661e4")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

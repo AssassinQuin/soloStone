@@ -10,7 +10,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class CrystalCove
     {
-        [LeagueCard("TOY_512", 103346, Version = "3bd08c7e1341")]
+        [LeagueCard("TOY_512", 103346, Version = "65f45c4be442")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

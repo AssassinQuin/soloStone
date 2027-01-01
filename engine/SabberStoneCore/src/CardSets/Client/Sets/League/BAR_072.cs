@@ -15,9 +15,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 所以满场时它腾出的位置正好给召唤物；召唤物落在它死掉的位置（SummonSide.DEATHRATTLE）。本体还在场上时被触发而场已满，
     /// 就不召唤：SummonTask 场满时返回 STOP，包一层条件，不挡后面的任务。
     /// </summary>
-    internal static class BurningBladeAcolyte
+    internal static partial class BurningBladeAcolyte
     {
-        [LeagueCard("BAR_072", 62581, Version = "992352c62f09")]
+        [LeagueCard("BAR_072", 62581, Version = "f4f7c0e38a72")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -26,13 +26,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull),
                     new SummonTask("BAR_072t", SummonSide.DEATHRATTLE))
             };
-        }
-
-        // 恶魔生物（BAR_072t）：6 费 5/8 的恶魔，嘲讽在定义里，没有行为。
-        [LeagueCard("BAR_072t", 62589, Version = "7024924b45cf")]
-        internal static void ConfigureDemonspawn(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

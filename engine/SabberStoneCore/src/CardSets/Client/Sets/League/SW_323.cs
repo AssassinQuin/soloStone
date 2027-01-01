@@ -25,13 +25,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 战场满格不复活（自己死了总空一格，只防别的结算先把格子填上）。计数存本体私有的 (GameTag)34830
     /// （≥1000 不进 power history；块与现有私用块不交叠）。
     /// </summary>
-    internal static class TheRatKing
+    internal static partial class TheRatKing
     {
         /// <summary>休眠计数：进休眠后死掉的友方随从数，数到 SlumberDeathsNeeded 唤醒。</summary>
         internal const GameTag SlumberDeaths = (GameTag)34830;
         internal const int SlumberDeathsNeeded = 5;
 
-        [LeagueCard("SW_323", 64970, Version = "d1257cfb9b1a")]
+        [LeagueCard("SW_323", 64970, Version = "12344a687101")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -43,24 +43,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 Minion body = ComplexTask.SummonRecordedDeath(controller, source, death);
                 DormantRules.Make(body, null, "SW_323e", source);
             }) };
-        }
-
-        [LeagueCard("SW_323e", 64982, Version = "5acc2f25fe1b")]
-        internal static void ConfigureSlumber(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Trigger = new Trigger(TriggerType.DEATH) {
-                TriggerSource = TriggerSource.FRIENDLY,
-                SingleTask = new CustomTask((game, controller, source, target, stack) => {
-                    // 触发挂在 Make 建的 helper 附魔上：parent 是睡着的那只本体，计数随它走。
-                    if (!(source is Enchantment helper) || !(helper.Target is Minion parent)
-                        || parent.IsSilenced || !parent.IsDormant || parent.Controller != controller
-                        || parent.Zone != controller.BoardZone || !controller.BoardZone.Slots.Contains(parent)
-                        || parent.AppliedEnchantments?.Contains(helper) != true) return;
-                    parent[SlumberDeaths] = parent[SlumberDeaths] + 1;
-                    if (parent[SlumberDeaths] >= SlumberDeathsNeeded) DormantRules.Awaken(parent);
-                })
-            } };
         }
     }
 }

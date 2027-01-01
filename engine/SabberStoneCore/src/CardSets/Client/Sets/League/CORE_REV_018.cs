@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class PrinceRenathalCore
     {
-        [LeagueCard("CORE_REV_018", 111689, Version = "3f69b36263af")]
+        [LeagueCard("CORE_REV_018", 111689, Version = "218c2a595f4b")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

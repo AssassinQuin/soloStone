@@ -27,7 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static readonly string[] Offers = { "EX1_302", "EX1_309", "EX1_312" };
 
         // tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 491ef8a0a4da）。
-        [LeagueCard("GIFT_11", 103664, Version = "491ef8a0a4da")]
+        [LeagueCard("GIFT_11", 103664, Version = "360b2cc5a8a2")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

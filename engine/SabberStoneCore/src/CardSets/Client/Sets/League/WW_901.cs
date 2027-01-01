@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             p.Controller.HandZone.Any(other => other != p && other.Cost == 2));
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 3c0d93ff562d）。
-        [LeagueCard("WW_901", 98704, Version = "3c0d93ff562d")]
+        [LeagueCard("WW_901", 98704, Version = "1fbd61f7bf1d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 102322;
 
         // 费用附魔的构造定义（行缺失，见类注释），在登记时建好。
-        [LeagueCard("TOY_401t", DbfId, Version = "d739c9db24c1")]
+        [LeagueCard("TOY_401t", DbfId, Version = "bc6532a46790")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -42,17 +42,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                         new SelfCondition(p => OutcastRules.PlayedFromEdge(p)),
                         new AddEnchantmentTask("BT_601e", EntityType.STACK)))
             };
-        }
-    }
-
-    // 「Costs (3) less.」（BT_601e，dbf 58605，卡表行原样）：行进了 tokens.txt（2026-12-19），从构造定义转正规登记。
-    internal static class SkullDiscount
-    {
-        [LeagueCard("BT_601e", 58605, Version = "00eb28a32191")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.AddCost(-3)) };
         }
     }
 }

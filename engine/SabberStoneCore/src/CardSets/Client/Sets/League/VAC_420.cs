@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         private const int FortuneCount = 2;
 
-        [LeagueCard("VAC_420", 106713, Version = "f0501e189894")]
+        [LeagueCard("VAC_420", 106713, Version = "c4d14734462a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

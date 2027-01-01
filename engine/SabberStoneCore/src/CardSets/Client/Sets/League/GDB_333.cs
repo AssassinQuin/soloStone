@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 血帆桨手（CS3_008）的「下一张武器 -1 费」附魔，行为写在 BloodsailDeckhand.ConfigureEnchant。
         internal const string EnchantId = "CS3_008e";
 
-        [LeagueCard("GDB_333", 112049, Version = "562993357cb7")]
+        [LeagueCard("GDB_333", 112049, Version = "61e927208f1d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

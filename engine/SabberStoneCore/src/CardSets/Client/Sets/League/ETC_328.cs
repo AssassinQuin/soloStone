@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class LeadDancer
     {
-        [LeagueCard("ETC_328", 90941, Version = "60e20acd9310")]
+        [LeagueCard("ETC_328", 90941, Version = "ac29722a599c")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

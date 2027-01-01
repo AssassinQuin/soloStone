@@ -26,7 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const string SalvationId = "AV_315e2";
         internal const int SalvationStats = 3;
 
-        [LeagueCard("AV_315", 67759, Version = "7a668048328c")]
+        [LeagueCard("AV_315", 67759, Version = "a685df765432")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client
         // 登记还在进行时也能问（上面的属性会先等注册表建完，而登记时注册表正在建）。
         internal static bool HasModule(int dbfId) => Modules.ContainsKey(dbfId);
 
-        // 单卡文件（[LeagueCard]）登记过的卡：卡牌 ID 和写成时对照的版本指纹（基础定义卡没有卡表行，Version 是 null）。league-versions 这个 proof 拿它和卡当前的版本比。
+        // 晚期登记的联赛卡：卡牌 ID 和写成时对照的版本指纹（基础定义卡没有卡表行，Version 是 null）。league-versions 这个 proof 拿它和卡当前的版本比。
         internal static readonly List<(string Id, string Version)> LeagueVersions = new List<(string, string)>();
 
         // 经 ApplyLeague 的 Register 登记过的 dbfId：和引擎自带的行为分开记，生成器的对表靠它分“手写的联赛卡”和“引擎自带的”。
@@ -63,7 +63,7 @@ namespace SabberStoneCore.CardSets.Client
             Sets.CoreDruidWarlockCards.Apply(RegisterStandard);
             Sets.CoreDeathKnightCards.Apply(RegisterStandard);
 
-            StandardCardAttribute.Apply(RegisterStandard);
+            CardRegistration.Apply(standardModule: true, RegisterStandard);
 
             // Components retain their data and legacy dynamic-card composition, not empty replacement powers.
             foreach (var component in BuildABeast.Components) Register(component.Key, component.Value);
@@ -80,7 +80,7 @@ namespace SabberStoneCore.CardSets.Client
                 RegisterModule(cards, dbfId, id, configure);
                 LeagueModules.Add(dbfId);
             }
-            Sets.League.LeagueCardAttribute.Apply(Register);
+            CardRegistration.Apply(standardModule: false, Register);
         }
 
         private static void RegisterModule(Dictionary<string, Card> cards, int dbfId, string id, Action<Card> configure)

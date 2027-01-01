@@ -9,56 +9,8 @@ using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class MugZee
+    internal static partial class MugZee
     {
-        [StandardCard("JAIL_800", 126416)]
-        internal static void Configure(Card card)
-        {
- card.Implemented = true; card.ConsumesHistory = true;
-            card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（Start of Game 选英雄技能的特殊卡不生成）。
-            card.Power = new Power();
-            StartOfGameRules.Declare(card, source => {
-                var c = source.Controller;
-                bool mug = c.DeckCards.Count(x => x.Type == CardType.MINION) == 1;
-                bool zee = c.DeckCards.All(x => x.Type != CardType.SPELL);
-                if (mug) new ReplaceHeroPower(Cards.FromId("JAIL_800hp1")).Process(c.Game,c,source,null);
-                if (zee)
-                {
-                    if (mug) BasicHeroPowerRules.InstallSecondary(c,source,"JAIL_800hp2");
-                    else new ReplaceHeroPower(Cards.FromId("JAIL_800hp2")).Process(c.Game,c,source,null);
-                }
-                Refresh(c);
-            });
-        }
-        [StandardCard("JAIL_800e", 126417)]
-        internal static void Discount(Card card)
-        {
- card.Implemented = true; card.ConsumesHistory = true;
-            card.Power = new Power { Aura = new Aura(AuraType.HAND, Effects.ReduceCost(2)) {
-                Restless = true, Condition = new SelfCondition(p => p is Minion
-                    && p.Controller.HeroPowers.Any(h => h.Card.Id == "JAIL_800hp1")
-                    && p.Game.HistoryFacts.Query.TurnsTaken(p.Controller.Id) >= 3
-                    && p.Controller.NumMinionsPlayedThisTurn == 0)
-            } };
-        }
-        [StandardCard("JAIL_800hp1", 127468)]
-        internal static void Mug(Card card)
-        {
- card.Implemented = true; card.ConsumesHistory = true;
-            card.Power = new Power();
-            // 被动英雄技能：不可主动施放（HeroPower.IsPassiveHeroPower 按声明判定）。
-            Actions.PassiveHeroPowerRules.Mark(card);
-            card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, MugRemaining);
-        }
-        [StandardCard("JAIL_800hp2", 127476)]
-        internal static void Zee(Card card)
-        {
- card.Implemented = true; card.ConsumesHistory = true;
-            card.Power = new Power();
-            // 被动英雄技能：不可主动施放（HeroPower.IsPassiveHeroPower 按声明判定）。
-            Actions.PassiveHeroPowerRules.Mark(card);
-            card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, ZeeProgress);
-        }
         internal static void Refresh(Controller c)
         {
             if (c.Hero == null) return;

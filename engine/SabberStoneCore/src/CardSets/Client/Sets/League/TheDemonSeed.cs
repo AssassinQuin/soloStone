@@ -26,7 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 任务线打伤害流靠自伤，这与它的主用途一致；疲劳和对方来源的间接伤害不记进度，是引擎的口径。
     /// 卡表没给这三段 QUEST 机制标签，生成器按文本补上了（tools/gen_league_facts.py 的 QUESTLINE_QUESTS）。
     /// </summary>
-    internal static class TheDemonSeed
+    internal static partial class TheDemonSeed
     {
         internal const int DbfId = 64900;
         internal const int StepTwoDbfId = 64901;
@@ -34,21 +34,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int TamsinDbfId = 67547;
 
         private const int RequiredDamage = 12;
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e0ac85e61e01）。
-        [LeagueCard("SW_091", 64900, Version = "e0ac85e61e01")]
-        internal static void Configure(Card card) =>
-            QuestStep(card, StepTwoDbfId, "SW_091t", QuestRewardKind.NextStepIntoPlay);
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 92a89bc93d52）。
-        [LeagueCard("SW_091t", 64901, Version = "92a89bc93d52")]
-        internal static void ConfigureStepTwo(Card card) =>
-            QuestStep(card, StepThreeDbfId, "SW_091t3", QuestRewardKind.NextStepIntoPlay);
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 6a797abce514）。
-        [LeagueCard("SW_091t3", 65160, Version = "6a797abce514")]
-        internal static void ConfigureStepThree(Card card) =>
-            QuestStep(card, TamsinDbfId, "SW_091t4", QuestRewardKind.CardToHand);
 
         private static void QuestStep(Card card, int nextDbfId, string nextId, QuestRewardKind kind)
         {
@@ -70,35 +55,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 SabberStoneCore.Actions.QuestRules.Advance((Spell)source, amount);
                 if (completes) new EffectContext(game, controller.Id, source.Id).Damage(controller.Opponent.Hero.Id, 3);
             });
-        }
-
-        /// <summary>
-        /// 枯萎化身塔姆辛（SW_091t4，dbf 67547）：「战吼：在本局对战的剩余时间里，你在你的回合受到的伤害
-        /// 改为伤害你的对手。」战吼把枯萎化身（SW_091t5，改向附魔）挂到玩家身上，本局有效（塔姆辛退场也不撤）。
-        /// </summary>
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5966ee993f7b）。
-        [LeagueCard("SW_091t4", 67547, Version = "5966ee993f7b")]
-        internal static void ConfigureTamsin(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) =>
-                new EffectContext(g, c.Id, s.Id).AddPlayerEffect("SW_091t5")) };
-        }
-
-        /// <summary>
-        /// 枯萎化身（SW_091t5，改向附魔）：挂在玩家身上的 PreDamage 触发。自己的英雄在自己的回合将受到生命值
-        /// 伤害时（护甲吃掉的不算），把这一下改成对敌方英雄的等量伤害。护甲的近似点和邪弦琴一样：
-        /// 护甲不足以吃完全部伤害时，护甲本身照扣，改向的是护甲之后的生命值伤害。
-        /// </summary>
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 3390c4bd06f6）。
-        [LeagueCard("SW_091t5", 67548, Version = "3390c4bd06f6")]
-        internal static void ConfigureRedirect(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Trigger = new Trigger(TriggerType.PREDAMAGE) {
-                TriggerSource = TriggerSource.HERO,
-                FastExecution = true,
-                SingleTask = new CustomTask(Redirect) } };
         }
 
         private static void Redirect(Game game, Controller controller, IEntity source, IPlayable target, TaskStack stack)

@@ -40,7 +40,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             "TOY_400t5",   // 愤怒的女祭司 Priestess of Fury（7 费 6/7）
         };
 
-        [LeagueCard("TOY_913", DbfId, Version = "8e3d1362b5c9")]
+        [LeagueCard("TOY_913", DbfId, Version = "b2485769c51e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class InfinitizeTheMaxitude
     {
-        [LeagueCard("ETC_206", 97361, Version = "77992779684b")]
+        [LeagueCard("ETC_206", 97361, Version = "0b6c27aa9a2e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

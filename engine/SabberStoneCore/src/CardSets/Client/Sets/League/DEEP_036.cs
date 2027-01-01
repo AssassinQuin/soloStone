@@ -16,11 +16,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 手牌和牌库里的每张元素牌各挂一次大地母亲的恩泽（DEEP_036e，攻血翻倍的乘法附魔，ATK/HEALTH 的 MUL 写法照奇利亚斯的合成件）；
     /// 一张都没有就什么都不发生。翻倍挂在当时的实体上，之后再抽到的牌不翻。
     /// </summary>
-    internal static class Therazane
+    internal static partial class Therazane
     {
         internal const int DbfId = 104573;
 
-        [LeagueCard("DEEP_036", DbfId, Version = "b069c3ff23a0")]
+        [LeagueCard("DEEP_036", DbfId, Version = "7b7f6a995442")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -32,14 +32,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                         Generic.AddEnchantmentBlock(game, Cards.FromId("DEEP_036e"), (IPlayable)source, cardInDeck);
                 })
             };
-        }
-
-        // 大地母亲的恩泽（DEEP_036e，dbf 104574）：「Doubled Attack and Health.」乘法数值附魔。
-        [LeagueCard("DEEP_036e", 104574, Version = "bc34f3fdff00")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(ATK.Effect(EffectOperator.MUL, 2), Health.Effect(EffectOperator.MUL, 2)) };
         }
     }
 }

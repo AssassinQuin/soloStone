@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class HeatWave
     {
-        [LeagueCard("WW_377", 101462, Version = "38c3517e038a")]
+        [LeagueCard("WW_377", 101462, Version = "6aa117348105")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

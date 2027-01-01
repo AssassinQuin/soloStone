@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>私有标签：打出时指定的敌方随从，记在本法术实体上。</summary>
         private const GameTag EnemyTarget = (GameTag)33100;
 
-        [LeagueCard("TTN_932", 98030, Version = "bac7aa3b60fb")]
+        [LeagueCard("TTN_932", 98030, Version = "796dc7efb485")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

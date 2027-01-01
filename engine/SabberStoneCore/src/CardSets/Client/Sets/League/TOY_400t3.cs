@@ -33,7 +33,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 102323;
 
-        [LeagueCard("TOY_400t3", DbfId, Version = "e8e77d46d7b6")]
+        [LeagueCard("TOY_400t3", DbfId, Version = "dc9076417d45")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -45,18 +45,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         {
             new AddEnchantmentTask("HERO_10bpe", EntityType.HERO).Process(game, controller, source, target, stack);
             Generic.AddHandPhase(controller, Entity.FromCard(controller, Cards.FromId("TOY_400t3t")));
-        }
-    }
-
-    // 第二刀（TOY_400t3t，dbf 102326）：0 费恶魔猎手法术，卡表行原样；效果同主卡的前一半。
-    // 原先行缺失时在本文件里构造定义（2026-12-19），行进了 tokens.txt 后转正规登记。
-    internal static class SecondSlice
-    {
-        [LeagueCard("TOY_400t3t", 102326, Version = "b1d13898b615")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new AddEnchantmentTask("HERO_10bpe", EntityType.HERO) };
         }
     }
 }

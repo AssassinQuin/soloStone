@@ -32,7 +32,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// （Generic.RemoveFromZone + Generic.AddHandPhase，出挂起区先摘），没选的留在挂起区作废，手牌满时
     /// 进不去的没了（Griftah 同口径）。
     /// </summary>
-    internal static class Guidance
+    internal static partial class Guidance
     {
         internal const int DbfId = 61962;
         internal const string PathId = "YOP_024t";
@@ -43,7 +43,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static readonly OfflinePoolFilter SpellPool =
             new OfflinePoolFilter(classMode: PoolClassMode.ControllerAndNeutral, type: CardType.SPELL);
 
-        [LeagueCard("YOP_024", DbfId, Version = "eaef835b7b46")]
+        [LeagueCard("YOP_024", DbfId, Version = "ecbda457ea2c")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -51,15 +51,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.HasOverload = false;
             LeagueChoices.AnswerBySpell(card, Resolve);
             card.Power = new Power { PowerTask = StateTaskList.Chain(OpenChoice, LeagueChoices.Deliver) };
-        }
-
-        // 衍生牌灵力之路（YOP_024t，dbf 63148）：「Add both spells to your hand. Overload (1)」。
-        // 它是选项实体：选中的效果（两张进手 + 过载（1））由灵魂指引的 Resolve 执行（两张候选记在
-        // 灵魂指引身上，YOP_024t 自己看不到）。本身不进任何池、不可收集，行为空。
-        [LeagueCard(PathId, 63148, Version = "3c501e519fad")]
-        internal static void ConfigurePath(Card card)
-        {
-            card.Implemented = true;
         }
 
         [OfflinePool("YOP_024", DbfId)]

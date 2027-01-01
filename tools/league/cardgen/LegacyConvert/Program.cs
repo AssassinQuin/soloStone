@@ -29,9 +29,12 @@ using System.Text.RegularExpressions;
 // （反射自动登记）；全部处理完删掉 LeagueCards.cs 和 EffectModules 里的 Apply 调用；支持 --dry-run。
 // --prune-consts：删掉 Sets/League 里没人引用的登记用常量（const / static readonly int、string 及数组），
 // 用 Roslyn 整个仓库的标识符计数判断，只删声明处那一个成员；支持 --dry-run。
+// --literal-ids：把 LeagueCard 属性首参引用的同类 const string 标识符原位替换为字符串字面量；支持 --dry-run。
+// --unify-registrations：按 TSV 在 CardSets 原位统一 StandardCard / LeagueCard 属性；整批校验后才写入。
 // 用法: dotnet run --project tools/league/cardgen/LegacyConvert -- [仓库根] [--dry-run]
-//       [--rename-single | --base-rows | --prune-consts]
-internal static class Program
+//       [--rename-single | --base-rows | --prune-consts | --literal-ids]
+//       [--unify-registrations <id-db-standard-legacy-fp.tsv> | --split-attributes | --split-legacy | --split-pins]
+internal static partial class Program
 {
     private sealed class FieldInfo
     {
@@ -68,20 +71,56 @@ internal static class Program
         Console.OutputEncoding = Encoding.UTF8;
         var argv = args.ToList();
         var dry = argv.Remove("--dry-run");
+        var splitAttributes = argv.Remove("--split-attributes");
+        var splitLegacy = argv.Remove("--split-legacy");
+        var splitPins = argv.Remove("--split-pins");
+        var modes = new[] { splitAttributes, splitLegacy, splitPins }.Count(value => value);
+        if (modes > 0)
+        {
+            if (modes != 1 || argv.Count != 1 || argv[0].StartsWith("--"))
+            {
+                Console.Error.WriteLine("provide a repository root and one split mode");
+                return 2;
+            }
+            var repo = Path.GetFullPath(argv[0]);
+            if (!Directory.Exists(Path.Combine(repo, "engine/SabberStoneCore/src/CardSets/Client/Sets/League")))
+                throw new DirectoryNotFoundException("missing CardSets in " + repo);
+            if (splitPins) return SplitPins(repo, dry);
+            return splitAttributes ? SplitAttributes(repo, dry) : SplitLegacy(repo, dry);
+        }
         var renameSingle = argv.Remove("--rename-single");
         var baseRows = argv.Remove("--base-rows");
         var pruneConsts = argv.Remove("--prune-consts");
+        var literalIds = argv.Remove("--literal-ids");
+        var unifyAt = argv.IndexOf("--unify-registrations");
+        string unifyTsv = null;
+        if (unifyAt >= 0)
+        {
+            if (unifyAt + 1 >= argv.Count)
+            {
+                Console.Error.WriteLine("--unify-registrations requires a TSV path");
+                return 1;
+            }
+            unifyTsv = argv[unifyAt + 1];
+            argv.RemoveAt(unifyAt + 1);
+            argv.RemoveAt(unifyAt);
+        }
         var root = argv.Count > 0 ? Path.GetFullPath(argv[0]) : GitRoot();
         var setsDir = Path.Combine(root, "engine/SabberStoneCore/src/CardSets/Client/Sets");
         var league = Path.Combine(setsDir, "League");
         var cardsPath = Path.Combine(league, "LeagueCards.cs");
 
+        if (literalIds)
+            return InlineLeagueCardLiteralIds(Path.Combine(root, "engine/SabberStoneCore/src/CardSets"), dry);
         if (renameSingle)
             return RenameSingleCards(league, dry);
         if (pruneConsts)
             return PruneUnusedConstants(root, league, dry);
         if (baseRows)
             return ConvertBaseRows(root, setsDir, league, cardsPath, dry);
+        if (unifyTsv != null)
+            return UnifyRegistrations(Path.Combine(root, "engine/SabberStoneCore/src/CardSets"),
+                Path.GetFullPath(unifyTsv), dry);
 
         // 旧式登记表清空后删除，所有卡走 [LeagueCard] 反射自动登记；工具无事可做（幂等）。
         if (!File.Exists(cardsPath))
@@ -308,7 +347,7 @@ internal static class Program
             var ns = mnode.Ancestors().OfType<NamespaceDeclarationSyntax>().FirstOrDefault()?.Name.ToString() ?? "";
             var attrName = ns == "SabberStoneCore.CardSets.Client.Sets.League"
                 ? "LeagueCard"
-                : "SabberStoneCore.CardSets.Client.Sets.League.LeagueCard";
+                : "SabberStoneCore.CardSets.Client.LeagueCard";
             lineInserts.TryAdd(path, new SortedDictionary<int, List<string>>());
             var inserts = lineInserts[path];
             if (claimed.Add((path, methodLine)))
@@ -369,6 +408,248 @@ internal static class Program
         if (converted.Count > 8) Console.WriteLine($"  … and {converted.Count - 8} more");
         foreach (var (id, why) in kept) Console.WriteLine("  = " + id + ": " + why);
         foreach (var (id, why) in skippedList) Console.WriteLine("  ! " + id + ": " + why);
+        return 0;
+    }
+
+    private sealed record RegistrationRow(string Id, int Dbf, bool Standard, bool Legacy, string Fingerprint);
+
+    private static int UnifyRegistrations(string setsDir, string tsvPath, bool dry)
+    {
+        var failures = new List<string>();
+        var rows = new Dictionary<string, RegistrationRow>(StringComparer.Ordinal);
+        try
+        {
+            var lines = File.ReadAllLines(tsvPath, Encoding.UTF8);
+            if (lines.Length == 0 || lines[0].TrimStart('\uFEFF') != "id\tdbf\tstandard\tlegacy\tfp")
+                failures.Add("TSV header must be id,dbf,standard,legacy,fp (tab separated)");
+            for (var i = 1; i < lines.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(lines[i])) { failures.Add($"TSV line {i + 1}: empty row"); continue; }
+                var cells = lines[i].Split('\t');
+                if (cells.Length != 5 || string.IsNullOrWhiteSpace(cells[0])
+                    || !int.TryParse(cells[1], out var dbf) || dbf <= 0
+                    || cells[2] is not ("0" or "1") || cells[3] is not ("0" or "1")
+                    || !Regex.IsMatch(cells[4], "^(?:[0-9a-f]{12})?$"))
+                {
+                    failures.Add($"TSV line {i + 1}: invalid id, dbf, flags or fingerprint");
+                    continue;
+                }
+                var row = new RegistrationRow(cells[0], dbf, cells[2] == "1", cells[3] == "1", cells[4]);
+                if (!rows.TryAdd(row.Id, row)) failures.Add($"TSV line {i + 1}: duplicate id {row.Id}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"unify registrations rejected: cannot read TSV: {ex.Message}");
+            return 1;
+        }
+
+        var seen = new Dictionary<string, (string Path, int Line)>(StringComparer.Ordinal);
+        var edits = new List<(string Path, int Start, int Length, string Replacement)>();
+        foreach (var path in Directory.EnumerateFiles(setsDir, "*.cs", SearchOption.AllDirectories)
+                     .OrderBy(p => p, StringComparer.Ordinal))
+        {
+            var text = File.ReadAllText(path);
+            var tree = CSharpSyntaxTree.ParseText(text);
+            var parseError = tree.GetDiagnostics().FirstOrDefault(d => d.Severity == DiagnosticSeverity.Error);
+            if (parseError != null)
+            {
+                failures.Add($"{Path.GetRelativePath(setsDir, path)}:{parseError.Location.GetLineSpan().StartLinePosition.Line + 1}: Roslyn parse error");
+                continue;
+            }
+            foreach (var attr in tree.GetRoot().DescendantNodes().OfType<AttributeSyntax>()
+                         .Where(a => LastIdentifier(a.Name) is "StandardCard" or "LeagueCard"))
+            {
+                var line = tree.GetLineSpan(attr.Span).StartLinePosition.Line + 1;
+                var file = Path.GetRelativePath(setsDir, path);
+                var positional = attr.ArgumentList?.Arguments
+                    .Where(a => a.NameEquals == null && a.NameColon == null).ToList();
+                var first = positional?.FirstOrDefault()?.Expression;
+                if (first is not LiteralExpressionSyntax idLiteral
+                    || !idLiteral.IsKind(SyntaxKind.StringLiteralExpression)
+                    || idLiteral.Token.Value is not string id)
+                {
+                    failures.Add($"{file}:{line}: registration ID is not a string literal");
+                    continue;
+                }
+                if (!rows.TryGetValue(id, out var row))
+                {
+                    failures.Add($"{file}:{line}: registration {id} is absent from TSV");
+                    continue;
+                }
+                if (seen.TryGetValue(id, out var prior))
+                {
+                    failures.Add($"{file}:{line}: duplicate registration {id} (also {prior.Path}:{prior.Line})");
+                    continue;
+                }
+                seen.Add(id, (file, line));
+                var attrName = LastIdentifier(attr.Name);
+                var args = attr.ArgumentList?.Arguments;
+                if (args == null || positional == null || positional.Count != 2
+                    || args.Value.Any(a => a.NameColon != null))
+                {
+                    failures.Add($"{file}:{line}: {id} must have exactly two positional arguments");
+                    continue;
+                }
+                var dbfExpr = positional[1].Expression;
+                if (dbfExpr is LiteralExpressionSyntax dbfLiteral
+                    && dbfLiteral.IsKind(SyntaxKind.NumericLiteralExpression)
+                    && (!int.TryParse(dbfLiteral.Token.ValueText, out var literalDbf) || literalDbf != row.Dbf))
+                {
+                    failures.Add($"{file}:{line}: {id} numeric dbf does not match TSV ({row.Dbf})");
+                    continue;
+                }
+                if (attrName == "StandardCard" && !row.Standard
+                    || attrName == "LeagueCard" && row.Standard && !HasNamedTrue(args.Value, "StandardModule"))
+                {
+                    failures.Add($"{file}:{line}: {id} registration kind conflicts with TSV standard flag");
+                    continue;
+                }
+
+                var desired = new List<(string Name, string Value)>();
+                if (row.Standard) desired.Add(("StandardModule", "true"));
+                if (!string.IsNullOrEmpty(row.Fingerprint)) desired.Add(("Version", SyntaxFactory.Literal(row.Fingerprint).ToFullString()));
+                if (row.Legacy) desired.Add(("UsesLegacy", "true"));
+                var conflict = false;
+                foreach (var named in args.Value.Where(a => a.NameEquals != null))
+                {
+                    var name = named.NameEquals!.Name.Identifier.ValueText;
+                    var expected = desired.FirstOrDefault(d => d.Name == name);
+                    if (expected.Name == null || named.Expression.ToString() != expected.Value)
+                    {
+                        failures.Add($"{file}:{line}: {id} has conflicting or unexpected {name} named argument");
+                        conflict = true;
+                    }
+                }
+                foreach (var d in desired)
+                    if (args.Value.Count(a => a.NameEquals?.Name.Identifier.ValueText == d.Name) > 1)
+                    {
+                        failures.Add($"{file}:{line}: {id} repeats {d.Name}");
+                        conflict = true;
+                    }
+                if (conflict) continue;
+
+                var additions = desired.Where(d => !args.Value.Any(a => a.NameEquals?.Name.Identifier.ValueText == d.Name))
+                    .Select(d => d.Name + " = " + d.Value).ToList();
+                // 特性归到共同的 Client 命名空间，子命名空间中保留短名即可。
+                var replacement = attr.ToString();
+                if (additions.Count > 0)
+                {
+                    var close = attr.ArgumentList.CloseParenToken.SpanStart - attr.SpanStart;
+                    var trailing = args.Value.SeparatorCount == args.Value.Count;
+                    replacement = replacement.Insert(close, (trailing ? " " : ", ") + string.Join(", ", additions));
+                }
+                replacement = "LeagueCard" + replacement.Substring(attr.Name.Span.Length);
+                if (replacement != attr.ToString()) edits.Add((path, attr.SpanStart, attr.Span.Length, replacement));
+            }
+        }
+        foreach (var row in rows.Values)
+            if (!seen.ContainsKey(row.Id)) failures.Add($"TSV registration {row.Id} is missing from CardSets");
+        if (failures.Count > 0)
+        {
+            Console.Error.WriteLine($"unify registrations rejected: {failures.Count} issue(s); no files changed");
+            foreach (var failure in failures) Console.Error.WriteLine("  ! " + failure);
+            return 1;
+        }
+
+        foreach (var group in edits.GroupBy(e => e.Path, StringComparer.Ordinal))
+        {
+            var updated = new StringBuilder(File.ReadAllText(group.Key));
+            foreach (var edit in group.OrderByDescending(e => e.Start))
+                updated.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.Replacement);
+            if (!dry) WriteText(group.Key, updated.ToString());
+        }
+        Console.WriteLine($"registrations unified: {edits.Count}, rows: {rows.Count}, unchanged: {rows.Count - edits.Count}"
+            + (dry ? "  (dry run)" : ""));
+
+        return 0;
+    }
+
+    private static bool HasNamedTrue(SeparatedSyntaxList<AttributeArgumentSyntax> args, string name)
+        => args.Any(a => a.NameEquals?.Name.Identifier.ValueText == name && a.Expression.IsKind(SyntaxKind.TrueLiteralExpression));
+
+    // 只替换首参标识符自身的字符区间，避免格式化整棵语法树造成无关字节变化。
+    private static int InlineLeagueCardLiteralIds(string league, bool dry)
+    {
+        var edits = new List<(string Path, int Start, int Length, string Replacement)>();
+        var failures = new List<(string Path, int Line, string Reason)>();
+        var alreadyLiteral = 0;
+
+        foreach (var path in Directory.EnumerateFiles(league, "*.cs", SearchOption.AllDirectories)
+                     .OrderBy(p => p, StringComparer.Ordinal))
+        {
+            var text = File.ReadAllText(path);
+            var tree = CSharpSyntaxTree.ParseText(text);
+            var fileRoot = tree.GetRoot();
+            var parseError = tree.GetDiagnostics().FirstOrDefault(d => d.Severity == DiagnosticSeverity.Error);
+            if (parseError != null)
+            {
+                var errorLine = parseError.Location.GetLineSpan().StartLinePosition.Line + 1;
+                failures.Add((path, errorLine, "file has Roslyn parse errors"));
+                continue;
+            }
+            foreach (var attr in fileRoot.DescendantNodes().OfType<AttributeSyntax>()
+                         .Where(a => LastIdentifier(a.Name) == "LeagueCard"))
+            {
+                var first = attr.ArgumentList?.Arguments.FirstOrDefault()?.Expression;
+                if (first is LiteralExpressionSyntax lit && lit.IsKind(SyntaxKind.StringLiteralExpression))
+                {
+                    alreadyLiteral++;
+                    continue;
+                }
+                if (first is not IdentifierNameSyntax identifier)
+                {
+                    failures.Add((path, tree.GetLineSpan(attr.Span).StartLinePosition.Line + 1,
+                        "unsupported LeagueCard ID expression"));
+                    continue;
+                }
+
+                var cls = attr.Ancestors().OfType<ClassDeclarationSyntax>().FirstOrDefault();
+                var line = tree.GetLineSpan(identifier.Span).StartLinePosition.Line + 1;
+                if (cls == null)
+                {
+                    failures.Add((path, line, "attribute is not inside a class"));
+                    continue;
+                }
+
+                var declarations = cls.Members.OfType<FieldDeclarationSyntax>()
+                    .Where(f => f.Modifiers.Any(m => m.IsKind(SyntaxKind.ConstKeyword))
+                        && f.Declaration.Type is PredefinedTypeSyntax type
+                        && type.Keyword.IsKind(SyntaxKind.StringKeyword))
+                    .SelectMany(f => f.Declaration.Variables)
+                    .Where(v => v.Identifier.ValueText == identifier.Identifier.ValueText)
+                    .ToList();
+                if (declarations.Count != 1
+                    || declarations[0].Initializer?.Value is not LiteralExpressionSyntax value
+                    || !value.IsKind(SyntaxKind.StringLiteralExpression)
+                    || value.Token.Value is not string stringValue)
+                {
+                    failures.Add((path, line, $"{identifier.Identifier.ValueText} is not a unique same-class const string literal"));
+                    continue;
+                }
+                edits.Add((path, identifier.SpanStart, identifier.Span.Length,
+                    SyntaxFactory.Literal(stringValue).ToFullString()));
+            }
+        }
+
+        if (failures.Count > 0)
+        {
+            Console.Error.WriteLine($"literal ids rejected: {failures.Count} unsafe declaration(s); no files changed");
+            foreach (var (path, line, reason) in failures)
+                Console.Error.WriteLine($"  ! {Path.GetFileName(path)}:{line}: {reason}");
+            return 1;
+        }
+
+        foreach (var group in edits.GroupBy(e => e.Path, StringComparer.Ordinal))
+        {
+            var updated = new StringBuilder(File.ReadAllText(group.Key));
+            foreach (var edit in group.OrderByDescending(e => e.Start))
+                updated.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.Replacement);
+            if (!dry) WriteText(group.Key, updated.ToString());
+        }
+
+        Console.WriteLine($"literal ids inlined: {edits.Count}, already literal: {alreadyLiteral}"
+            + (dry ? "  (dry run)" : ""));
         return 0;
     }
 
@@ -485,7 +766,7 @@ internal static class Program
             if (!refreshed.TryGetValue(id, out row) || !row.TryGetProperty("fp", out fpEl)) return false;
         }
         dbf = row.GetProperty("dbf").GetInt32();
-        version = fpEl.GetString()!;
+        version = (row.TryGetProperty("behaviorFp", out var behavior) ? behavior : fpEl).GetString()!;
         return true;
     }
 
@@ -499,7 +780,7 @@ internal static class Program
         void Collect(JsonElement.ArrayEnumerator array)
         {
             foreach (var row in array)
-                if (row.TryGetProperty("fp", out _))
+                if (row.TryGetProperty("fp", out _) && !row.TryGetProperty("snapshot", out _))
                     rows[row.GetProperty("id").GetString()!] = row;
         }
         Collect(doc.RootElement.GetProperty("overlay").GetProperty("cards").EnumerateArray());
@@ -883,7 +1164,7 @@ internal static class Program
             var methodLine = LineOf(mnode.SyntaxTree, mnode.SpanStart);
             var ns = mnode.Ancestors().OfType<NamespaceDeclarationSyntax>().FirstOrDefault()?.Name.ToString() ?? "";
             var attrName = ns == "SabberStoneCore.CardSets.Client.Sets.League"
-                ? "LeagueCard" : "SabberStoneCore.CardSets.Client.Sets.League.LeagueCard";
+                ? "LeagueCard" : "SabberStoneCore.CardSets.Client.LeagueCard";
             lineInserts.TryAdd(path, new SortedDictionary<int, List<string>>());
             var inserts = lineInserts[path];
             if (!inserts.ContainsKey(methodLine))

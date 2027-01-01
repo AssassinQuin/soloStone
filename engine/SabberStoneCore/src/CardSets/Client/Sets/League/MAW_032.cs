@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class TightLippedWitness
     {
-        [LeagueCard("MAW_032", 79779, Version = "a14ba973490d")]
+        [LeagueCard("MAW_032", 79779, Version = "ec9b64b6a7d9")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

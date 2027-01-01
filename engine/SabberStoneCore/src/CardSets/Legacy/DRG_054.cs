@@ -1,0 +1,37 @@
+using System.Collections.Generic;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Auras;
+using SabberStoneCore.Enchants;
+using SabberStoneCore.Conditions;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Zones;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks;
+using SabberStoneCore.Tasks.SimpleTasks;
+using SabberStoneCore.Triggers;
+using SabberStoneCore.src.Loader;
+// ReSharper disable RedundantEmptyObjectOrCollectionInitializer
+
+namespace SabberStoneCore.CardSets.Standard
+{
+	public partial class DragonsCardsGen
+	{
+		private static void Define_DRG_054(IDictionary<string, CardDef> cards)
+		{
+			// --------------------------------------- MINION - NEUTRAL
+			// [DRG_054] Big Ol' Whelp - COST:5 [ATK:5/HP:5]
+			// - Race: dragon, Set: dragons, Rarity: common
+			// --------------------------------------------------------
+			// Text: <b>Battlecry:</b> Draw a card.
+			// --------------------------------------------------------
+			// GameTag:
+			// - BATTLECRY = 1
+			// --------------------------------------------------------
+			cards.Add("DRG_054", new CardDef(new Power
+			{
+				PowerTask = new DrawTask()
+			}));
+		}
+	}
+}

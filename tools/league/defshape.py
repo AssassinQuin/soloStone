@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""定义形态普查（2026-12-21 计划 B1'）：扫 CardsGen + Client(非 League) 的每张定义，
+"""定义形态普查（2026-12-21 计划 B1'）：按单卡路径读取上游定义和特性登记，
 按行为形态分类（单任务型/组合型/独特型/unknown），并对 db 文本算「词表候选模式覆盖率」。
 输出：统计表到 stdout + 明细 TSV 到 private/audit/defshape.tsv（不入库）。
 只读仓库文件，不联网；分不了的响亮标 unknown，不猜。
@@ -242,7 +242,19 @@ def main():
                 dbf_texts[str(rec["dbfId"])] = rec.get("text") or ""
 
     defs = []  # (group, id, dbf_id, file, block)
-    gen_files = sorted(p for p in CARDSETS.glob("*.cs")) + sorted((CARDSETS / "Standard").glob("*.cs"))
+    # 同一 ID 的上游 CardDef 和后续登记在同一文件，按整张卡计一次。
+    seen = set()
+    for folder in (LEAGUE, CARDSETS / "Legacy"):
+        for path in sorted(folder.glob("*.cs")):
+            code = path.read_text(encoding="utf-8-sig")
+            if path.stem not in texts and not re.search(r'\[LeagueCard\(|cards\.Add\(|cards\["', code):
+                continue
+            if path.stem in seen:
+                raise ValueError(f"duplicate card file: {path.stem}")
+            seen.add(path.stem)
+            defs.append(("League" if folder == LEAGUE else "CardsGen", path.stem, "",
+                         str(path.relative_to(CARDSETS)), code))
+    gen_files = sorted(CARDSETS.glob("*CardsGen.cs")) + sorted((CARDSETS / "Standard").glob("*CardsGen.cs"))
     for p in gen_files:
         for cid, blk in blocks_from_cardsgen(p.read_text(encoding="utf-8-sig", errors="replace")):
             defs.append(("CardsGen", cid, "", p.name, blk))

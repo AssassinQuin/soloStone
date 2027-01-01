@@ -27,7 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const string BrokenMicId = "ETC_078t";
         private const string GoldenMicId = "ETC_078t2";
 
-        [LeagueCard("ETC_078", 90603, Version = "af361a019664")]
+        [LeagueCard("ETC_078", 90603, Version = "3807fe07e272")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

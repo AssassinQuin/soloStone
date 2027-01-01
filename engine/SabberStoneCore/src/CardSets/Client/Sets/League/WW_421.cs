@@ -26,7 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>可复活的「食人魔帮众」：帮歹徒 101549、帮骑手 101550、帮王牌 101551、石拳食人魔（彩蛋）1686。</summary>
         internal static readonly int[] GangDbfIds = { 101549, 101550, 101551, 1686 };
 
-        [LeagueCard("WW_421", 101555, Version = "dfc93ff6f8dd")]
+        [LeagueCard("WW_421", 101555, Version = "ce495dc12cde")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

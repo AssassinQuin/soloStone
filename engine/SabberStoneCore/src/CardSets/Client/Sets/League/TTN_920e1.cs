@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>出其不意（TTN_920e1）：+3 攻击，无失效条件（永久）。</summary>
     internal static class ElementOfSurprise
     {
-        [LeagueCard("TTN_920e1", 97714, Version = "0aa28280a26a")]
+        [LeagueCard("TTN_920e1", 97714, Version = "a5c267180751")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

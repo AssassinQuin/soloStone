@@ -9,22 +9,8 @@ using SabberStoneCore.Triggers;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class ReachEquilibrium
+    internal static partial class ReachEquilibrium
     {
-        [StandardCard("TLC_817", 117544)]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            QuestDefinition.Register(new QuestDefinition(117544, 4, QuestRewardKind.CardToHand, "TLC_817t5"));
-            QuestRules.RegisterGroup(117544, "TLC_817t", "TLC_817t2");
-            QuestRules.RegisterHandPair("TLC_817t3", "TLC_817t4", "TLC_817t5");
-            card.Power = new Power();
-        }
-
-        [StandardCard("TLC_817t", 117545)]
-        internal static void Holy(Card card) => Component(card, 5, "TLC_817t3");
-        [StandardCard("TLC_817t2", 119726)]
-        internal static void Shadow(Card card) => Component(card, 6, "TLC_817t4");
         private static void Component(Card card, int school, string reward)
         {
             card.Implemented = true;

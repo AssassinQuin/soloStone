@@ -16,7 +16,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 using SabberStoneCore.Triggers;
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class TitanographerOsk
+    internal static partial class TitanographerOsk
     {
         internal const int DbfId = 117956;
         internal static readonly string[] Variants = { "TLC_452t1", "TLC_452t2", "TLC_452t3", "TLC_452t4", "TLC_452t5", "TLC_452t6", "TLC_452t7", "TLC_452t8", "TLC_452t9", "TLC_452t13", "TLC_452t14", "TLC_452t15", "TLC_452t16", "TLC_452t17", "TLC_452t18", "TLC_452t19", "TLC_452t20", "TLC_452t21", "TLC_452t22", "TLC_452t23", "TLC_452t24", "TLC_452t26", "TLC_452t27", "TLC_452t28", "TLC_452t29", "TLC_452t30", "TLC_452t31", "TLC_452t32", "TLC_452t33", "TLC_452t34", "TLC_452t35" };
@@ -24,70 +24,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static OfflinePoolFilter Six => OfflinePoolFilter.Random(type: CardType.MINION, minCost: 6, maxCost: 6);
         internal static OfflinePoolFilter Secrets => new OfflinePoolFilter(classMode: PoolClassMode.Exact, exactClass: CardClass.MAGE,
             type: CardType.SPELL, keyword: GameTag.SECRET);
-        [StandardCard("TLC_452", DbfId)]
-        internal static void Configure(Card card) => ConfigureForm(card, 0);
-        [StandardCard("TLC_452t1",120714)]
-        internal static void Form1(Card card) => ConfigureForm(card,1);
-        [StandardCard("TLC_452t2",121297)]
-        internal static void Form2(Card card) => ConfigureForm(card,2);
-        [StandardCard("TLC_452t3",121298)]
-        internal static void Form3(Card card) => ConfigureForm(card,3);
-        [StandardCard("TLC_452t4",121299)]
-        internal static void Form4(Card card) => ConfigureForm(card,4);
-        [StandardCard("TLC_452t5",121300)]
-        internal static void Form5(Card card) => ConfigureForm(card,5);
-        [StandardCard("TLC_452t6",121301)]
-        internal static void Form6(Card card) => ConfigureForm(card,6);
-        [StandardCard("TLC_452t7",121302)]
-        internal static void Form7(Card card) => ConfigureForm(card,7);
-        [StandardCard("TLC_452t8",121303)]
-        internal static void Form8(Card card) => ConfigureForm(card,8);
-        [StandardCard("TLC_452t9",121304)]
-        internal static void Form9(Card card) => ConfigureForm(card,9);
-        [StandardCard("TLC_452t13",121308)]
-        internal static void Form13(Card card) => ConfigureForm(card,13);
-        [StandardCard("TLC_452t14",121309)]
-        internal static void Form14(Card card) => ConfigureForm(card,14);
-        [StandardCard("TLC_452t15",121310)]
-        internal static void Form15(Card card) => ConfigureForm(card,15);
-        [StandardCard("TLC_452t16",121311)]
-        internal static void Form16(Card card) => ConfigureForm(card,16);
-        [StandardCard("TLC_452t17",121312)]
-        internal static void Form17(Card card) => ConfigureForm(card,17);
-        [StandardCard("TLC_452t18",121313)]
-        internal static void Form18(Card card) => ConfigureForm(card,18);
-        [StandardCard("TLC_452t19",121314)]
-        internal static void Form19(Card card) => ConfigureForm(card,19);
-        [StandardCard("TLC_452t20",121315)]
-        internal static void Form20(Card card) => ConfigureForm(card,20);
-        [StandardCard("TLC_452t21",121316)]
-        internal static void Form21(Card card) => ConfigureForm(card,21);
-        [StandardCard("TLC_452t22",121317)]
-        internal static void Form22(Card card) => ConfigureForm(card,22);
-        [StandardCard("TLC_452t23",121318)]
-        internal static void Form23(Card card) => ConfigureForm(card,23);
-        [StandardCard("TLC_452t24",121319)]
-        internal static void Form24(Card card) => ConfigureForm(card,24);
-        [StandardCard("TLC_452t26",121321)]
-        internal static void Form26(Card card) => ConfigureForm(card,26);
-        [StandardCard("TLC_452t27",121322)]
-        internal static void Form27(Card card) => ConfigureForm(card,27);
-        [StandardCard("TLC_452t28",121323)]
-        internal static void Form28(Card card) => ConfigureForm(card,28);
-        [StandardCard("TLC_452t29",121324)]
-        internal static void Form29(Card card) => ConfigureForm(card,29);
-        [StandardCard("TLC_452t30",121325)]
-        internal static void Form30(Card card) => ConfigureForm(card,30);
-        [StandardCard("TLC_452t31",121326)]
-        internal static void Form31(Card card) => ConfigureForm(card,31);
-        [StandardCard("TLC_452t32",121327)]
-        internal static void Form32(Card card) => ConfigureForm(card,32);
-        [StandardCard("TLC_452t33",121328)]
-        internal static void Form33(Card card) => ConfigureForm(card,33);
-        [StandardCard("TLC_452t34",121329)]
-        internal static void Form34(Card card) => ConfigureForm(card,34);
-        [StandardCard("TLC_452t35",121330)]
-        internal static void Form35(Card card) => ConfigureForm(card,35);
         private static void ConfigureForm(Card card, int ability)
         {
             Token(card);
@@ -228,66 +164,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 case 35: if (t!=null) new ControlTask(EntityType.TARGET).Process(g,c,s,t,stack); break;
             }
         }
-        [StandardCard("TTN_737e",102034)]
-        internal static void Frost(Card card)
-        {
-            Token(card);
-            card.Power = new Power {
-                Aura = new Aura(AuraType.HAND,Effects.ReduceCost(3)) { Condition=SelfCondition.IsSpell },
-                Trigger = new Trigger(TriggerType.CAST_SPELL) { TriggerSource=TriggerSource.FRIENDLY, FastExecution=true,
-                    SingleTask=new CustomTask((g,c,s,t,stack)=>{
-                        var spell=g.CurrentEventData.EventSource;
-                        var grant=Cards.FromId("TTN_737e").Clone();
-                        grant.Power=new Power {
-                            Enchant=new Enchant(new Effect(GameTag.SPELLPOWER,EffectOperator.ADD,3)),
-                            Trigger=new Trigger(TriggerType.AFTER_CAST) { TriggerSource=TriggerSource.ENCHANTMENT_TARGET,
-                                SingleTask=RemoveEnchantmentTask.Task }
-                        };
-                        Generic.AddEnchantmentBlock(g,grant,(IPlayable)s,spell);
-                        ((Enchantment)s).Remove();g.AuraUpdate();
-                    }) }
-            };
-        }
-        [StandardCard("TTN_075t2e",102042)]
-        internal static void Tax(Card card)
-        {
-            Token(card); card.Power=new Power { Aura=new Aura(AuraType.OP_HAND,Effects.AddCost(1)) {
-                RemoveTrigger=(TriggerType.TURN_END,SelfCondition.IsOpTurn) } };
-        }
-        [StandardCard("TTN_737t2",98288)]
-        internal static void Helper0(Card card) { Token(card); }
-        [StandardCard("TTN_862t4",98348)]
-        internal static void Helper1(Card card) { Token(card); }
-        [StandardCard("TTN_960t5",101510)]
-        internal static void Helper2(Card card) { Token(card); }
-        [StandardCard("TTN_737te",104881)]
-        internal static void Helper3(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.Health_N(0)) { UseScriptTag=true } }; }
-        [StandardCard("TTN_862t1e",101500)]
-        internal static void Helper4(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.ReduceCost(3)) }; }
-        [StandardCard("TTN_862t3e",101501)]
-        internal static void Helper5(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.ReduceCost(2)) }; }
-        [StandardCard("TTN_858t3e",104882)]
-        internal static void Helper6(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.SetAttack(2),Effects.SetMaxHealth(2)) }; }
-        [StandardCard("TTN_858t2e1",98438)]
-        internal static void Helper7(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.AttackHealth_N(2)) }; }
-        [StandardCard("TTN_858t1e",103577)]
-        internal static void Helper8(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.SetAttack(2),Effects.SetMaxHealth(2)) }; }
-        [StandardCard("TTN_858t1e1",103578)]
-        internal static void Helper9(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.SetCost(2)) }; }
-        [StandardCard("TTN_429e",101486)]
-        internal static void Helper10(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.AttackHealth_N(2)) }; }
-        [StandardCard("TTN_721te",97644)]
-        internal static void Helper11(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(2),Effects.Health_N(1)) }; }
-        [StandardCard("TTN_721t1e",97647)]
-        internal static void Helper12(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(1),Effects.Health_N(2)) }; }
-        [StandardCard("TTN_721t2e2",98337)]
-        internal static void Helper13(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.Health_N(3),Effects.CantBeTargetedBySpellsAndHeroPowers) }; }
-        [StandardCard("TTN_415t2e2",97470)]
-        internal static void Helper14(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.Health_N(5)) }; }
-        [StandardCard("TTN_415t2e",97466)]
-        internal static void Helper15(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.Attack_N(5)) }; }
-        [StandardCard("TTN_415te",98627)]
-        internal static void Helper16(Card card) { Token(card); card.Power=new Power { Enchant=new Enchant(Effects.AttackHealth_N(2)) }; }
  private static void Token(Card card) { card.Implemented=true; card.Power=new Power(); }
     }
 }

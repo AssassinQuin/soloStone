@@ -15,11 +15,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 按「抽一张随从牌」从牌库抽（EffectContext.DrawWhere，只抽符合条件的，没有符合的不抽、不吃疲劳）；抽到的挂
     /// 哇！（DMF_069e，+3/+3）。抽到的是随从牌本身（手里的它保持+3/+3，再打出也是加过的）。
     /// </summary>
-    internal static class ClawMachine
+    internal static partial class ClawMachine
     {
         internal const int DbfId = 61626;
 
-        [LeagueCard("DMF_069", DbfId, Version = "c1a64b86f1a3")]
+        [LeagueCard("DMF_069", DbfId, Version = "5583fc280bf0")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -31,14 +31,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                         Generic.AddEnchantmentBlock(game, Cards.FromId("DMF_069e"), (IPlayable)source, drawn);
                 })
             };
-        }
-
-        // 哇！（DMF_069e，dbf 62045）：「+3/+3。」数值附魔。
-        [LeagueCard("DMF_069e", 62045, Version = "9dc95e6a5e0e")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(3), Effects.Health_N(3)) };
         }
     }
 }

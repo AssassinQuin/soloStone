@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// （每只蛙都比上一只大！）」蛙按 1/1、2/2、3/3 …… 越来越大：召唤了几只记在武器自己的私有
     /// 标签上（32324），每只蛙的攻血就是「上一只 + 1」。蛙是衍生物 WW_010hexfrog（嘲讽来自卡表）。
     /// </summary>
-    internal static class StaffOfTheNineFrogs
+    internal static partial class StaffOfTheNineFrogs
     {
         internal const int DbfId = 103489;
         internal const string Id = "WW_010t";
@@ -21,18 +21,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         /// <summary>这只杖已经召唤过几只蛙（武器自己的私有计数标签）。</summary>
         private const GameTag FrogsSummoned = (GameTag)32324;
-
-        [LeagueCard("WW_010t", 103489, Version = "64e65c067200")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
-                    TriggerSource = TriggerSource.HERO,
-                    SingleTask = new CustomTask(SummonFrog)
-                }
-            };
-        }
 
         // 英雄攻击后召唤下一只蛙：计数 +1，蛙的攻血设成这个数（照 NzothDreamsEnd 的 SummonBlock 用法）。
         private static void SummonFrog(Game game, Controller controller, IEntity source, IPlayable target, TaskStack stack)
@@ -49,14 +37,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>
     /// 青蛙（WW_010hexfrog，九蛙魔杖召出的蛙）：白板衍生物，嘲讽来自卡表，攻血由魔杖按只数给定。
     /// </summary>
-    internal static class NineFrogsFrog
+    internal static partial class NineFrogsFrog
     {
         internal const int DbfId = 109363;
-
-        [LeagueCard("WW_010hexfrog", 109363, Version = "ec6de365594a")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-        }
     }
 }

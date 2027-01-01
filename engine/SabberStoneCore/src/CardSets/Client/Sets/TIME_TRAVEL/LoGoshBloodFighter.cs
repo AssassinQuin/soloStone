@@ -13,26 +13,9 @@ using SabberStoneCore.Triggers;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class LoGoshBloodFighter
+    internal static partial class LoGoshBloodFighter
     {
         internal const int DbfId = 119451;
-        [StandardCard("TIME_850", DbfId)]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（Fabled 特殊卡不生成）。
-            card.Power = new Power { DeathrattleTask = Deathrattle(0) };
-        }
-
-        [StandardCard("TIME_850t", 119453)]
-        internal static void ConfigureBroll(Card card)
-        { card.Implemented = true; card.Power = new Power { DeathrattleTask = Deathrattle(1) }; }
-        [StandardCard("TIME_850t1", 119454)]
-        internal static void ConfigureValeera(Card card)
-        { card.Implemented = true; card.Power = new Power { DeathrattleTask = Deathrattle(2) }; }
-        [StandardCard("TIME_850e", 119452)]
-        internal static void ConfigureBuff(Card card)
-        { card.Implemented = true; card.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(5)) }; }
         private static CustomTask Deathrattle(int instruction) => new CustomTask((g, c, s, t, stack) => {
             if (c.BoardZone.IsFull) return;
             var members = c.HandZone.Where(p => p is Minion &&

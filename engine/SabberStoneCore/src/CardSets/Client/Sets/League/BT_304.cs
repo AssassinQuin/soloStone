@@ -16,9 +16,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// from the board.」），所以满场时它腾出的位置正好给召唤物；召唤物落在它死掉的位置（SummonSide.DEATHRATTLE）。本体还在场上时被触发
     /// 而场已满，就不召唤：SummonTask 场满时返回 STOP，包一层条件，不挡后面的任务。
     /// </summary>
-    internal static class EnhancedDreadlord
+    internal static partial class EnhancedDreadlord
     {
-        [LeagueCard("BT_304", 56516, Version = "edd315a0353b")]
+        [LeagueCard("BT_304", 56516, Version = "8925dee99b90")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -27,13 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull),
                     new SummonTask("BT_304t", SummonSide.DEATHRATTLE))
             };
-        }
-
-        // 绝望的恐惧魔王（BT_304t）：5 费 5/5 的恶魔，吸血在定义里，没有行为。
-        [LeagueCard("BT_304t", 57702, Version = "c8c95c1abdce")]
-        internal static void ConfigureDesperateDreadlord(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

@@ -16,23 +16,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 成分牌是引擎自带的（GangsCardsGen 配的卡扎库斯行为，JAIL_504 的卡巴尔药水又校正过其中两张），在引擎自己的
     /// 进程里验过 9 张全有行为——card-VAC_523 这个 proof 把引擎的成分池整个断了一遍。
     /// </summary>
-    internal static class Mixologist
+    internal static partial class Mixologist
     {
         internal const string CardId = "VAC_523", PotionId = "VAC_523t";
 
-        [LeagueCard("VAC_523", 106374, Version = "eff749b0b70c")]
+        [LeagueCard("VAC_523", 106374, Version = "0189836b5c28")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = PotionCraftRules.Craft(PotionId) };
-        }
-
-        // 大师特调只登记数值：打出时的效果和文本是制造的时候按选中的两个成分拼上去的
-        // （GeneratedDefinitionRules.Potion 把两个成分的 PowerTask 串起来、文本拼起来、带上目标要求）。
-        [LeagueCard("VAC_523t", 109439, Version = "49d7cacc2a0d")]
-        internal static void ConfigurePotion(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

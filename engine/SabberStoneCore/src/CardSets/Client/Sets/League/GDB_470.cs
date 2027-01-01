@@ -11,7 +11,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class ExarchMaladaar
     {
-        [LeagueCard("GDB_470", 111682, Version = "91a5e6cb8477")]
+        [LeagueCard("GDB_470", 111682, Version = "0ea16aa79426")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class AncientTotem
     {
-        [LeagueCard("TTN_710", 97570, Version = "5d43848de40d")]
+        [LeagueCard("TTN_710", 97570, Version = "d6c02bb7b102")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

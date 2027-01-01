@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class Zergling
     {
-        [LeagueCard("SC_010", 112867, Version = "71cce117ab6b")]
+        [LeagueCard("SC_010", 112867, Version = "aae67fd0a21f")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

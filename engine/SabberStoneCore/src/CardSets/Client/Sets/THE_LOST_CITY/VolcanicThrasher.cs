@@ -10,7 +10,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class VolcanicThrasher
+    internal static partial class VolcanicThrasher
     {
         internal const int DbfId = 117533;
         // Legacy CardDefs predates spell schools; FIRE identities from pinned 37.0.0.254477 export.
@@ -24,25 +24,5 @@ namespace SabberStoneCore.CardSets.Client.Sets
             55276, 55858, 55859, 55860, 55861, 55935, 56170, 56173, 57316, 57483, 57484, 58970,
             69501, 69502,
         };
-        [StandardCard("TLC_223", DbfId)]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
-                bool kindred = KindredRules.Match((IPlayable)s);
-                // Native draw impact needs a typed source before the drawn actor's SHOW.
-                if (g.History) g.PowerHistory.Add(new PowerHistoryMetaData { Type = MetaDataType.TARGET, Info = new List<int> { s.Id } });
-                var drawn = new EffectContext(g, c.Id, s.Id).DrawWhere(p => p.Card.Type == CardType.SPELL
-                    && (p.Card[GameTag.SPELL_SCHOOL] == 2 || LegacyFireSpells.Contains(p.Card.AssetId)));
-                int repeats = kindred ? KindredRules.BeginMatchedClause((IPlayable)s) : 0;
-                for (int i = 0; i < repeats && drawn != null; i++) Generic.AddEnchantmentBlock(g, Cards.FromId("TLC_223e"), (IPlayable)s, drawn);
-            }) };
-        }
-        [StandardCard("TLC_223e", 117607)]
-        internal static void ConfigureBuff(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(new Effect(GameTag.SPELLPOWER, EffectOperator.ADD, 2)) };
-        }
     }
 }

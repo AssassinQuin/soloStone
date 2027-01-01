@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class Renew
     {
-        [LeagueCard("BT_252", 56595, Version = "940daf8aee3c")]
+        [LeagueCard("BT_252", 56595, Version = "a6eb2c0af7ba")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

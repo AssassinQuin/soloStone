@@ -65,7 +65,9 @@ class TestExtractTextParams(unittest.TestCase):
 
     def test_keywords_only_real_keywords(self):
         got = generate.extract_text_params("Taunt\nBattlecry: Deal 2 damage.", "minion-keywords")
-        self.assertEqual(got, {"keywords": "taunt"})
+        self.assertEqual(got, {})
+        got = generate.extract_text_params("<b>Taunt</b>, <b>Divine Shield</b>", "minion-keywords")
+        self.assertEqual(got, {"keywords": "taunt,divine_shield"})
 
     def test_unextractable_returns_empty(self):
         self.assertEqual(generate.extract_text_params("Battlecry: If you hold a Frost spell, gain 5 Armor.", "battlecry-buff"), {})
@@ -74,11 +76,19 @@ class TestExtractTextParams(unittest.TestCase):
 class TestRenderTemplates(unittest.TestCase):
     """每个模板的任务树形状：与引擎里读过的真实单卡文件同形。"""
 
-    def facts_for(self, cid="REV_000"):
+    def facts_for(self, text="Deathrattle: Deal 4 damage to a random enemy.", ctype="MINION"):
+        cid = "REV_000"
+        tags = {48: 3, 47: 2, 45: 4}
+        for marker, tag in (("Battlecry:", 218), ("Deathrattle:", 217), ("Taunt", 190), ("Divine Shield", 194)):
+            if marker in text:
+                tags[tag] = 1
         return {
-            "wild": {cid: {"id": cid, "fp": "abc123def456", "dbf": 123, "tags": {48: 3, 47: 2, 45: 4}}},
-            "base": {},
-            "en": {cid: {"id": cid, "name": "Test Owl", "text": "Deathrattle: Deal 4 damage to a random enemy.", "type": "MINION", "collectible": True}},
+            "wild": {cid: {"id": cid, "fp": "abc123def456", "dbf": 123, "tags": tags},
+                     "REV_000e": {"dbf": 777, "fp": "enchant123"}},
+            "base": {"REV_000t": {"dbf": 999, "tags": {47: 2, 45: 1}}},
+            "en": {cid: {"id": cid, "name": "Test Owl", "text": text, "type": ctype, "collectible": True},
+                   "REV_000t": {"name": "Owl", "type": "MINION"},
+                   "REV_000e": {"name": "Blessing", "type": "ENCHANTMENT", "text": "+2/+3."}},
             "zh": {cid: {"id": cid, "text": "亡语：随机对一个敌人造成4点伤害。", "type": "MINION", "cardClass": "neutral", "rarity": "common"}},
         }
 
@@ -86,50 +96,67 @@ class TestRenderTemplates(unittest.TestCase):
         return generate.render_engine_card(spec_row(template=template, params=params), facts or self.facts_for())
 
     def test_deathrattle_deal_damage_shape(self):
-        text, notes = self.render("deathrattle-deal-damage", "damage=7")
+        text, notes = self.render("deathrattle-deal-damage", "damage=4;pool=enemy")
         self.assertEqual(notes, [])
         self.assertIn('[LeagueCard("REV_000", 123, Version = "abc123def456")]', text)
         self.assertIn("DeathrattleTask = ComplexTask.Create(", text)
         self.assertIn("new RandomTask(1, EntityType.ENEMIES)", text)
-        self.assertIn("new DamageTask(7, EntityType.STACK))", text)
+        self.assertIn("new DamageTask(4, EntityType.STACK))", text)
         self.assertIn("namespace SabberStoneCore.CardSets.Client.Sets.League", text)
         self.assertNotIn("TODO(需人工): verify the token", text)
 
     def test_battlecry_deal_damage_pool_enemy_minion(self):
-        text, _ = self.render("battlecry-deal-damage", "damage=1;pool=enemy_minion")
+        facts = self.facts_for("Battlecry: Deal 1 damage to a random enemy minion.")
+        text, _ = self.render("battlecry-deal-damage", "damage=1;pool=enemy_minion", facts)
         self.assertIn("PowerTask = ComplexTask.Create(", text)
         self.assertIn("new RandomTask(1, EntityType.OP_MINIONS)", text)
 
     def test_deathrattle_summon_shape(self):
-        text, _ = self.render("deathrattle-summon", "token=REV_000t;count=2;token_dbf=999")
+        facts = self.facts_for("Deathrattle: Summon two 2/1 Owls.")
+        row = spec_row(template="deathrattle-summon", params="token=REV_000t;count=2;token_dbf=999")
+        files, _ = generate.plan_card_files(row, facts)
+        text = files[generate.ENGINE_DIR / "REV_000.cs"]
         self.assertIn("DeathrattleTask = ComplexTask.Conditional(", text)
         self.assertIn('new SummonTask("REV_000t", 2, SummonSide.DEATHRATTLE))', text)
         self.assertIn('!p.Controller.BoardZone.IsFull', text)
-        self.assertIn('[LeagueCard("REV_000t", 999)]', text)
+        self.assertNotIn('[LeagueCard("REV_000t"', text)
+        self.assertIn('[LeagueCard("REV_000t", 999)]', files[generate.ENGINE_DIR / "REV_000t.cs"])
 
     def test_battlecry_summon_shape(self):
-        text, _ = self.render("battlecry-summon-n", "token=REV_000t;count=1;token_dbf=999;token_fp=tok123")
+        facts = self.facts_for("Battlecry: Summon an Owl.")
+        facts["wild"]["REV_000t"] = dict(facts["base"].pop("REV_000t"), fp="tok123")
+        row = spec_row(template="battlecry-summon-n", params="token=REV_000t;count=1;token_dbf=999;token_fp=tok123")
+        files, _ = generate.plan_card_files(row, facts)
+        text = files[generate.ENGINE_DIR / "REV_000.cs"]
         self.assertIn("PowerTask = ComplexTask.Conditional(", text)
         self.assertIn('new SummonTask("REV_000t", 1, SummonSide.DEFAULT))', text)
-        self.assertIn('[LeagueCard("REV_000t", 999, Version = "tok123")]', text)
+        self.assertNotIn('[LeagueCard("REV_000t"', text)
+        self.assertIn('[LeagueCard("REV_000t", 999, Version = "tok123")]', files[generate.ENGINE_DIR / "REV_000t.cs"])
 
     def test_battlecry_draw_shape(self):
-        text, _ = self.render("battlecry-draw-n", "count=2")
+        text, _ = self.render("battlecry-draw-n", "count=2", self.facts_for("Battlecry: Draw 2 cards."))
         self.assertIn("PowerTask = new DrawTask(2) };", text)
 
     def test_battlecry_buff_shape(self):
-        text, _ = self.render("battlecry-buff", "attack=2;health=3;enchant=REV_000e;enchant_dbf=777")
+        facts = self.facts_for("Battlecry: Give your minions +2/+3.")
+        row = spec_row(template="battlecry-buff", params="attack=2;health=3;enchant=REV_000e;enchant_dbf=777")
+        files, _ = generate.plan_card_files(row, facts)
+        text = files[generate.ENGINE_DIR / "REV_000.cs"]
+        enchant = files[generate.ENGINE_DIR / "REV_000e.cs"]
         self.assertIn('new AddEnchantmentTask("REV_000e", EntityType.MINIONS)', text)
-        self.assertIn("new Enchant(Effects.Attack_N(2), Effects.Health_N(3))", text)
-        self.assertIn('[LeagueCard("REV_000e", 777)]', text)
+        self.assertNotIn('[LeagueCard("REV_000e"', text)
+        self.assertIn("new Enchant(Effects.Attack_N(2), Effects.Health_N(3))", enchant)
+        self.assertIn('[LeagueCard("REV_000e", 777, Version = "enchant123")]', enchant)
 
     def test_spell_deal_damage_shape(self):
-        text, _ = self.render("spell-deal-damage", "damage=5;spell_damage=1;target=any")
+        facts = self.facts_for("Deal $5 damage.", "SPELL")
+        text, _ = self.render("spell-deal-damage", "damage=5;spell_damage=1;target=any", facts)
         self.assertIn("new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 } }", text)
         self.assertIn("new DamageTask(5, EntityType.TARGET, true)", text)
 
     def test_spell_deal_damage_minion_target(self):
-        text, _ = self.render("spell-deal-damage", "damage=5;target=minion")
+        facts = self.facts_for("Deal #5 damage to a minion.", "SPELL")
+        text, _ = self.render("spell-deal-damage", "damage=5;target=minion", facts)
         self.assertIn("{ PlayReq.REQ_MINION_TARGET, 0 }", text)
         self.assertIn("new DamageTask(5, EntityType.TARGET)", text)
 
@@ -142,8 +169,8 @@ class TestRenderTemplates(unittest.TestCase):
         facts = self.facts_for()
         text, error = self.render("minion-keywords", "keywords=none", facts)
         self.assertIsNone(text)
-        self.assertIn("vanilla", error)
-        facts["en"]["REV_000"].pop("text")
+        self.assertIn("card text", error)
+        facts = self.facts_for("")
         text, _ = self.render("minion-keywords", "keywords=none", facts)
         self.assertIn("card.Implemented = true", text)
         proof = generate.render_proof(spec_row(template="minion-keywords", params="keywords=none"), facts)
@@ -151,27 +178,29 @@ class TestRenderTemplates(unittest.TestCase):
         self.assertNotIn("TODO", proof)
 
     def test_minion_keywords_shape(self):
-        text, _ = self.render("minion-keywords", "keywords=taunt,divine_shield")
+        facts = self.facts_for("Taunt, Divine Shield")
+        text, _ = self.render("minion-keywords", "keywords=taunt,divine_shield", facts)
         self.assertIn("card.Implemented = true;", text)
         self.assertNotIn("new Power", text)
         self.assertNotIn("PowerTask", text)
 
 
 class TestProofSkeleton(unittest.TestCase):
-    def test_numbers_prefilled_and_todo_scenarios(self):
+    def test_numbers_prefilled_and_behavior_asserted(self):
         facts = TestRenderTemplates().facts_for()
         text = generate.render_proof(spec_row(template="deathrattle-deal-damage", params="damage=4"), facts)
         self.assertIn('[GroupProof("card-REV_000")]', text)
-        self.assertIn('MechanicProof.Registered("REV_000");', text)
+        self.assertIn('MechanicProof.Registered(Id);', text)
         self.assertIn("card.Type == CardType.MINION && card[GameTag.ATK] == 2 && card[GameTag.HEALTH] == 4", text)
         self.assertIn("card[GameTag.DEATHRATTLE] == 1", text)
-        self.assertIn("TODO(需人工)", text)
+        self.assertIn("MechanicProof.Damage(game, body, body.Health);", text)
+        self.assertIn("Check(target.Damage == 4", text)
+        self.assertNotIn("TODO", text)
         self.assertIn("private static void Check(bool condition, string message) => MechanicProof.Check(condition, message);", text)
 
-    def test_numbers_todo_when_facts_missing(self):
-        text = generate.render_proof(spec_row(), EMPTY_FACTS)
-        self.assertIn("TODO(需人工): Numbers()", text)
-        self.assertNotIn("Cards.FromId(Id)", text)
+    def test_proof_rejects_missing_facts(self):
+        with self.assertRaisesRegex(ValueError, "no definition"):
+            generate.render_proof(spec_row(), EMPTY_FACTS)
 
 
 class TestSkipAndIdempotence(unittest.TestCase):
@@ -227,7 +256,11 @@ class TestSkipAndIdempotence(unittest.TestCase):
             (root / "engine").mkdir()
             (root / "tests").mkdir()
             (root / "facts").mkdir()
-            (root / "facts/violet-hold-2026-09.json").write_text('[{"id": "REV_000", "dbfId": 123}]', encoding="utf-8")
+            (root / "facts/violet-hold-2026-09.json").write_text(
+                '[{"id": "REV_000", "dbfId": 123, "tags": [[190, 1], [202, 4], [45, 1]]}]', encoding="utf-8")
+            source = root / "facts/league/source/cards.en.json"
+            source.parent.mkdir(parents=True)
+            source.write_text('[{"id": "REV_000", "type": "MINION", "text": "Taunt"}]', encoding="utf-8")
             spec = root / "spec.tsv"
             spec.write_text("REV_000\t123\t\tminion-keywords\tkeywords=taunt\n", encoding="utf-8")
             rc = generate.main(["--spec", str(spec), "--out-root", str(root)])

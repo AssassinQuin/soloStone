@@ -17,11 +17,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 「另一个」不算自己；战吼时自己已入场，亡语时自己已进墓地，两处都用「友方亡灵、排除来源」的候选。嘲讽走 SET 写法
     /// （ADD 写不到 HasTaunt，PITFALLS）；没有别的友方亡灵就什么都不发生。
     /// </summary>
-    internal static class Invincible
+    internal static partial class Invincible
     {
         internal const int DbfId = 86367;
 
-        [LeagueCard("RLK_592", DbfId, Version = "d1d52d3c8562")]
+        [LeagueCard("RLK_592", DbfId, Version = "3596aac4442e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -33,14 +33,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 Generic.AddEnchantmentBlock(game, Cards.FromId("RLK_592e"), (IPlayable)source, chosen);
             });
             card.Power = new Power { PowerTask = Buff(), DeathrattleTask = Buff() };
-        }
-
-        // 无敌的缰绳（RLK_592e，dbf 86369）：「+5/+5。」数值附魔，外加嘲讽（SET 才到得了 HasTaunt）。
-        [LeagueCard("RLK_592e", 86369, Version = "9b23c8bb09ad")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.Attack_N(5), Effects.Health_N(5), Effects.TauntEff) };
         }
     }
 }

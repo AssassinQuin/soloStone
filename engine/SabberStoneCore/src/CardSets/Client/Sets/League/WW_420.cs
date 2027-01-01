@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class OgreGangAce
     {
-        [LeagueCard("WW_420", 101551, Version = "5bc4a2690b4e")]
+        [LeagueCard("WW_420", 101551, Version = "04101c249579")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

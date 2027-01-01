@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>持续几个回合（自己回合结束的次数）。</summary>
         private const int Turns = 3;
 
-        [LeagueCard("AV_660", 72460, Version = "b1b6b731d64b")]
+        [LeagueCard("AV_660", 72460, Version = "8cff8a51a621")]
         internal static void Configure(Card card)
         {
             // 目标身份标签（ObjectiveRules.Declare 的闸）：本地卡表行的导出早于这张卡的目标形态，

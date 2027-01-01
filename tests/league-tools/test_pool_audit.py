@@ -99,6 +99,22 @@ class PoolAuditTest(PoolAuditFixture, LeagueCase):
             "league_and_standard": 0, "league_dir_files": 3, "league_dir_with_attribute": 2, "league_dir_multi_card": 1,
             "league_dir_helper": 1, "league_dir_not_named_by_own_id": 1})
 
+    def test_migrated_leaguecard_routes_standard_module_to_standard_channel(self):
+        root = self._repo()
+        path = root / pa.CARD_SRC / "CardSets/Client/Sets/League/S1.cs"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        (root / pa.CARD_SRC / "CardSets/TgtCardsGen.cs").write_text(
+            'cards.Add("S1", new CardDef());\ncards.Add("S2", new CardDef());\n', encoding="utf-8")
+        path.write_text(
+            '[SabberStoneCore.CardSets.Client.Sets.League.LeagueCard("S1", 11, UsesLegacy = true, Version = "std-fp", StandardModule = true)]\n'
+            '[LeagueCard("S2", 12, StandardModule = false, Version = "wild-fp", UsesLegacy = true)]\n',
+            encoding="utf-8")
+        report = pa.audit(root)["registration"]
+        self.assertEqual((report["standardcard_ids"], report["standardcard_fingerprinted"]), (1, 1))
+        self.assertEqual((report["leaguecard_ids"], report["leaguecard_fingerprinted"]), (1, 1))
+        self.assertEqual((report["standard_and_cardsgen"], report["league_and_cardsgen"],
+                          report["league_and_standard"]), (1, 1, 0))
+
     def test_pools_with_a_dump(self):
         root = self._repo()
         report = pa.audit(root, self._dump(root))

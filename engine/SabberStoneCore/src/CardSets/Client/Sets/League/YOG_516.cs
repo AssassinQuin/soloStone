@@ -28,14 +28,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 「改良未来的混乱触须」一起有行为，这里只照「钱袋」（Bag of Coins，DungeonRunActiveTreasures）的写法往手里填，
     /// 不再登记它。
     /// </summary>
-    internal static class YoggSaronUnleashed
+    internal static partial class YoggSaronUnleashed
     {
         internal const string Reign = "YOG_516t";
         internal const string Insanity = "YOG_516t2";
         internal const string Swarm = "YOG_516t3";
         internal const string Tendril = "YOG_514";
 
-        [LeagueCard("YOG_516", 101033, Version = "bfbe562be8b9")]
+        [LeagueCard("YOG_516", 101033, Version = "a3c338205878")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -48,49 +48,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 for (int i = 0; i < 2 && g.State != State.COMPLETE; i++)
                     task.Process(g, c, s, null, k);
             })) };
-        }
-
-        // 混沌统治（YOG_516t，dbf 101035）：「获得一个敌方随从的控制权。」引擎自己的控制路径（ControlTask，照
-        // 冒牌上帝卡扎库斯、骗子葛拉克朗的写法）。
-        [LeagueCard("YOG_516t", 101035, Version = "a9d7b5f57729")]
-        internal static void ConfigureReign(Card card)
-        {
-            card.Implemented = true;
-            card.SetPlayRequirements(new Dictionary<PlayReq, int> {
-                [PlayReq.REQ_TARGET_TO_PLAY] = 0, [PlayReq.REQ_MINION_TARGET] = 0, [PlayReq.REQ_ENEMY_TARGET] = 0 });
-            card.Power = new Power { PowerTask = new ControlTask(EntityType.TARGET) };
-        }
-
-        // 诱引狂乱（YOG_516t2，dbf 101036）：「强制每个敌方随从攻击一个随机的敌方随从。」照狂乱的强制攻击写法：
-        // 逐个随从（先拍快照，死在半路的跳过）从我这边随机挑一个防守者，AttackTask 结算；我这边没有随从就没有
-        // 可攻击的，什么都不发生。被强制的尤格类泰坦照普通随从打这一架（引擎的强制战斗不花它的动作数）。
-        [LeagueCard("YOG_516t2", 101036, Version = "b6d9e9afc2ff")]
-        internal static void ConfigureInsanity(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
-                foreach (var enemy in c.Opponent.BoardZone.Interactable.ToArray())
-                {
-                    if (enemy.Zone != c.Opponent.BoardZone || enemy.IsDead) continue;
-                    var defenders = c.BoardZone.Interactable.Where(m => !m.IsDead).ToArray();
-                    if (defenders.Length == 0) return;
-                    var defender = defenders[g.Random.Next(defenders.Length)];
-                    g.OnRandomHappened(true);
-                    new AttackTask(EntityType.SOURCE, EntityType.TARGET).Process(g, enemy.Controller, enemy, defender, k);
-                }
-            }) };
-        }
-
-        // 触须攒聚（YOG_516t3，dbf 101037）：「用 1/1 的混乱触须填满你的手牌。」钱袋的写法：手牌满就停。
-        // 触须自己的战吼（施放一个随机法术、改良未来的触须）在它自己的行为里（ChaoticTendril）。
-        [LeagueCard("YOG_516t3", 101037, Version = "e82fe0fb3e54")]
-        internal static void ConfigureSwarm(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, k) => {
-                while (!c.HandZone.IsFull && g.State != State.COMPLETE)
-                    if (!Generic.AddHandPhase(c, Entity.FromCard(c, Cards.FromId(Tendril)))) break;
-            }) };
         }
     }
 }

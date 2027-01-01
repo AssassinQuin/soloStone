@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 109260;
 
         /// <summary>登记安息的施放条件和双方复活结算。</summary>
-        [LeagueCard("VAC_457", 109260, Version = "57ab218b5fad")]
+        [LeagueCard("VAC_457", 109260, Version = "4c53b347b509")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -1,0 +1,17 @@
+using System;
+using System.Linq;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Enchants;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks.SimpleTasks;
+
+namespace SabberStoneCore.CardSets.Client.Sets
+{
+    internal static partial class RoyalInformant
+    {
+        [LeagueCard("TIME_036t", 122962, StandardModule = true)]
+        internal static void TaxOption(Card card) { card.Implemented = true; card.Power = new Power(); }
+    }
+}

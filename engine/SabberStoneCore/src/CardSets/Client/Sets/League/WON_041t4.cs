@@ -6,7 +6,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class CullingOfStratholme
     {
-        [LeagueCard("WON_041t4", 103181, Version = "a3b6bd8d52bc")]
+        [LeagueCard("WON_041t4", 103181, Version = "e0a79255bf27")]
         internal static void Configure(Card card)
         {
             ChromieTimehopper.ConfigureEpoch(card, new DamageTask(2, EntityType.ENEMIES, spellDmg: true));

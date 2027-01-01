@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class ClownfishCar
     {
-        [LeagueCard("TID_004e", 77566, Version = "3382e0683097")]
+        [LeagueCard("TID_004e", 77566, Version = "71a60687a1b6")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

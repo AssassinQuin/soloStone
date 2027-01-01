@@ -22,42 +22,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 另加的，直接加会双算），减的时候武器那一份跟着读出来的值走，不用另算。
     /// TTN_811e1（卡表里的“The Best Offense...”）只是游戏里的展示附魔，这里没有用它，不定义。
     /// </summary>
-    internal static class OdynPrimeDesignate
+    internal static partial class OdynPrimeDesignate
     {
         internal const int DbfId = 97061;
         internal const int EnchantDbfId = 100872;
         internal const string EnchantId = "TTN_811e";
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 ce6a23b341c0）。
-        [LeagueCard("TTN_811", 97061, Version = "ce6a23b341c0")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
-                Generic.AddEnchantmentBlock(g, Cards.FromId(EnchantId), (IPlayable)s, c)) };
-        }
-
-        // 衍生附魔：英雄获得护甲时，当回合获得等量攻击力；双方的回合结束各清一次
-        // （MultiTrigger 的写法同炉底燃料）。
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 6218b7594912）。
-        [LeagueCard("TTN_811e", 100872, Version = "6218b7594912")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Trigger = new MultiTrigger(
-                    new Trigger(TriggerType.ARMOR) {
-                        TriggerSource = TriggerSource.FRIENDLY,
-                        FastExecution = true,
-                        SingleTask = Gain
-                    },
-                    new Trigger(TriggerType.TURN_END) {
-                        EitherTurn = true,
-                        FastExecution = true,
-                        SingleTask = Reset
-                    })
-            };
-        }
 
         // NUM_1 记着本回合已经给出去的攻击力，NUM_2 记着是哪个回合给的。
         private static readonly ISimpleTask Gain = new CustomTask((g, c, s, t, stack) => {

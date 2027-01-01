@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class ConsumeMagic
     {
-        [LeagueCard("BT_490", 58452, Version = "ac3f20f5881a")]
+        [LeagueCard("BT_490", 58452, Version = "ec8c53fdde0e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -15,18 +15,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 选中的进手牌。
     /// 近似：「临时牌」回合结束时消失，引擎没有手牌限时机制，这里给的是正牌（不消失）。已记入报告。
     /// </summary>
-    internal static class ThrallsGift
+    internal static partial class ThrallsGift
     {
         internal const int DbfId = 103659;
         internal const int CoreDbfId = 110085;
-
-        // 挂起配方键一张卡一个（同一配方登记两次整张卡表起不来），行为一样。
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 be3a30349a17）。
-        [LeagueCard("GIFT_06", 103659, Version = "be3a30349a17")]
-        internal static void Configure(Card card) => Configure(card, "league/gift-06/v1");
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 be3a30349a17）。
-        [LeagueCard("CORE_GIFT_06", 110085, Version = "be3a30349a17")]
-        internal static void ConfigureCore(Card card) => Configure(card, "league/core-gift-06/v1");
 
         private static void Configure(Card card, string recipeKey)
         {

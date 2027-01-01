@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 54296;
 
-        [LeagueCard("ULD_706", 54296)]
+        [LeagueCard("ULD_706", 54296, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -49,4 +49,46 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             Generic.SummonBlock(game, chosen, -1, source);
         }
     }
+}
+
+namespace SabberStoneCore.CardSets.Standard
+{
+	using System.Collections.Generic;
+	using SabberStoneCore.Actions;
+	using SabberStoneCore.Auras;
+	using SabberStoneCore.Enchants;
+	using SabberStoneCore.Conditions;
+	using SabberStoneCore.Enums;
+	using SabberStoneCore.Model;
+	using SabberStoneCore.Model.Zones;
+	using SabberStoneCore.Model.Entities;
+	using SabberStoneCore.Tasks;
+	using SabberStoneCore.Tasks.SimpleTasks;
+	using SabberStoneCore.Triggers;
+	using SabberStoneCore.src.Loader;
+	// ReSharper disable RedundantEmptyObjectOrCollectionInitializer
+
+	public partial class UldumCardsGen
+	{
+		private static void Define_ULD_706(IDictionary<string, CardDef> cards)
+		{
+			// --------------------------------------- MINION - NEUTRAL
+			// [ULD_706] Blatant Decoy - COST:6 [ATK:5/HP:5]
+			// - Set: uldum, Rarity: epic
+			// --------------------------------------------------------
+			// Text: [x]<b>Deathrattle:</b> Each player
+			//       summons the lowest Cost
+			//       minion from their hand.
+			// --------------------------------------------------------
+			// GameTag:
+			// - DEATHRATTLE = 1
+			// --------------------------------------------------------
+			cards.Add("ULD_706", new CardDef(new Power
+			{
+				// TODO [ULD_706] Blatant Decoy && Test: Blatant Decoy_ULD_706
+				//PowerTask = null,
+				//Trigger = null,
+			}));
+		}
+	}
 }

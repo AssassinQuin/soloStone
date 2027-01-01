@@ -10,16 +10,9 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class MountainMap
+    internal static partial class MountainMap
     {
         internal static OfflinePoolFilter Pool() => OfflinePoolFilter.Discover(type: CardType.MINION);
-        [StandardCard("TLC_464", 118225)]
-        internal static void Configure(Card card)
-        {
- card.Implemented = true; card.ConsumesHistory = true;
-            card.Power = new Power { PowerTask = new DecisionSpellTask("b16/mountain-map/v1",
-                new DiscoverThenContinueTask(Offers, DiscoverRealRules.PrepareDiscover)) };
-        }
         private static Card[] Offers(Game g, Controller c, IEntity source, TaskStack stack)
         {
             var used = g.HistoryFacts.Query.Plays().Where(p => p.ControllerId == c.Id && p.CardType == CardType.MINION)
@@ -30,8 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 .Where(card => remaining.Any(card.IsRace)).ToList();
             return DiscoverRealRules.Take(candidates, 3, g).ToArray();
         }
-        [StandardCard("TLC_464e", 118226)]
-        internal static void ConfigureWatch(Card card) => CultistMap.ConfigureMapWatch(card, fromDeck: false, endsOnDormant: true);
     }
 }
 namespace SabberStoneCore.CardSets.Client

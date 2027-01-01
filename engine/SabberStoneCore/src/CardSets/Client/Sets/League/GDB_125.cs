@@ -30,7 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class Healthstone
     {
-        [LeagueCard("GDB_125", 111177, Version = "7a524d63a990")]
+        [LeagueCard("GDB_125", 111177, Version = "4cae8c11b483")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

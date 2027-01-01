@@ -13,23 +13,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 打出的那张结算完它就换成腐化版 DMF_118t；两边都看当时的费用，保留手里的附魔。
     /// 移除是从牌库顶拿走，移出游戏（搁置区），牌库不足五张就移到空。
     /// </summary>
-    internal static class Tickatus
+    internal static partial class Tickatus
     {
-        [LeagueCard("DMF_118", 61646, Version = "f44e172202e0")]
+        [LeagueCard("DMF_118", 61646, Version = "2ecc00b19061")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Tags[GameTag.TAG_SCRIPT_DATA_NUM_1] = 1;
             card.HandProgress = new HandProgressDefinition("DMF_118t", 1, HandProgressMode.HigherCostPlayed);
             card.Power = new Power { PowerTask = RemoveTop(true) };
-        }
-
-        // 腐化后的提克特斯（DMF_118t）：移除你对手牌库顶的五张牌。
-        [LeagueCard("DMF_118t", 62039, Version = "11aefbc2bfc4")]
-        internal static void ConfigureCorrupted(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = RemoveTop(false) };
         }
 
         private static ISimpleTask RemoveTop(bool own) => new CustomTask((g, c, s, t, k) => {

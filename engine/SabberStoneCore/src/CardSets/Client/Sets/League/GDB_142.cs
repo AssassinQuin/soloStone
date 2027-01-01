@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class TheCeaselessExpanse
     {
-        [LeagueCard("GDB_142", 111914, Version = "351cda6664ac")]
+        [LeagueCard("GDB_142", 111914, Version = "d303ab7b5a01")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -22,44 +22,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 扫——召唤事件的触发器不认自己，见 Trigger.Validate 的 SUMMON 自体排除）；守望者离场后，场上
     /// 的附魔要等下一次自己的回合开始才摘掉；被沉默时本体还在场，附魔照旧。
     /// </summary>
-    internal static class Deathwarden
+    internal static partial class Deathwarden
     {
         internal const int DbfId = 61950;
         internal const string MuteId = "YOP_012e";
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 bb4f2ab7f302）。
-        [LeagueCard("YOP_012", 61950, Version = "bb4f2ab7f302")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Trigger = new MultiTrigger(
-                    new Trigger(TriggerType.SUMMON) {
-                        TriggerSource = TriggerSource.ALL_MINIONS,
-                        SingleTask = new CustomTask(Sweep)
-                    },
-                    new Trigger(TriggerType.AFTER_PLAY_CARD) {
-                        TriggerSource = TriggerSource.SELF,
-                        SingleTask = new CustomTask(Sweep)
-                    },
-                    new Trigger(TriggerType.TURN_START) {
-                        TriggerSource = TriggerSource.FRIENDLY,
-                        SingleTask = new CustomTask(Sweep)
-                    },
-                    new Trigger(TriggerType.TURN_START) {
-                        TriggerSource = TriggerSource.FRIENDLY,
-                        SingleTask = new CustomTask(Reap)
-                    })
-            };
-        }
-
-        // 静逝无声（YOP_012e）：这张牌的亡语不会触发（纯附魔，摘掉走守望者的清账）。
-        [LeagueCard("YOP_012e", 68064, Version = "56cf89f58b59")]
-        internal static void ConfigureMute(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(new Effect(GameTag.DEATHRATTLE, EffectOperator.SET, 0)) };
-        }
 
         private static IEnumerable<Minion> Boards(Controller controller)
         {

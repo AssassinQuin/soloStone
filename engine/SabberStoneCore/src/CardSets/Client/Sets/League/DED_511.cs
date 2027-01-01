@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class Suckerhook
     {
-        [LeagueCard("DED_511", 65655, Version = "35391cd78cd4")]
+        [LeagueCard("DED_511", 65655, Version = "def625a04a7e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

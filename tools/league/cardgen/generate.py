@@ -1,4 +1,4 @@
-"""Spec 驱动的 League 卡文件 + proof 骨架生成器（道 1：机械段模板，判断仍归代理）。
+"""Spec 驱动的 League 卡文件及逐卡 proof 生成器。
 
 用法：
   python -I -B tools/league/cardgen/generate.py --spec <file> --out-root <repo根> [--only <id>]...
@@ -6,17 +6,15 @@
 spec 格式（TSV；`#` 开头是注释行，空行忽略；params 是 `key=value` 分号串）：
   id\\tdbfId\\tfp\\ttemplate\\tparams
   id        卡牌 ID（如 REV_845）。
-  dbfId     dbf 数字；0 = 从 facts（cards.en.json）推导，推不出就跳过并打印原因。
-  fp        wild.json 行的指纹；留空 = 基础行卡（[LeagueCard("ID", dbfId)] 不带 Version）。
-            仅当该卡在引擎基础卡文件里确有定义行时才留空；两处都没有的卡直接跳过（先进池再生成）。
+  dbfId     0 表示取公开定义的 dbf；显式值必须匹配。
+  fp        留空自动取公开定义的指纹，定义无 fp 时省略 Version；显式值必须匹配。
   template  模板名，见下。
-  params    模板参数，见下；缺的参数先从英文卡面文字 best-effort 抽取（extract_text_params，
-            只认最直白句式），仍缺就跳过并打印原因——绝不猜着写。
+  params    模板参数，见下。英文卡面必须完整匹配模板，显式参数必须与卡面及定义一致。
 
 模板库（复杂度上限：单触发、无条件分叉；发现/抉择/连击/条件战吼是道 2 和手写的活）：
   battlecry-deal-damage    战吼随机对一个敌人造成 N 点伤害。params: damage=N;pool=enemy|enemy_minion
   battlecry-summon-n       战吼召唤 N 个 <token>。params: token=<id>;count=N;token_dbf=<n>;token_fp=<fp|->;token_stats=<atk>/<health>
-                           token 必须在引擎里已有定义行（token_dbf 给得出才有落点）。
+                           token 必须已有定义行。衍生卡的 dbf/fp 可由定义自动填入。
   battlecry-draw-n         战吼抽 N 张牌。params: count=N
   battlecry-buff           战吼使你的随从获得 +A/+H（经附魔 <id>e）。params: attack=A;health=H;enchant=<id>e;enchant_dbf=<n>;enchant_fp=<fp|->
   deathrattle-summon       亡语召唤 N 个 <token>（SummonSide.DEATHRATTLE）。params 同 battlecry-summon-n
@@ -26,7 +24,7 @@ spec 格式（TSV；`#` 开头是注释行，空行忽略；params 是 `key=valu
 
 任务形状只抄引擎里读过的真实单卡文件（随机敌人伤害 = AV_704/RLK_029，召唤 = DMF_533/BT_024，
 附魔 = AV_338e，目标法术伤害 = DEEP_024/Deathknight），不发明 API。
-已存在的目标文件一律跳过不覆盖（幂等）；跳过的数量和原因逐条打印。
+每张主卡及其衍生卡各有一个引擎文件和一个 proof，整组通过预检后才写盘。
 """
 from __future__ import annotations
 
@@ -37,6 +35,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools"))
+from league.card_index import behavior_pin, definitions, registration_sites  # noqa: E402
+
 ENGINE_DIR = Path("engine/SabberStoneCore/src/CardSets/Client/Sets/League")
 PROOF_DIR = Path("tests/league/Cards")
 NAMESPACE = "SabberStoneCore.CardSets.Client.Sets.League"
@@ -48,6 +49,17 @@ KEYWORD_TAGS = {
     "rush": "RUSH", "stealth": "STEALTH", "lifesteal": "LIFESTEAL", "windfury": "WINDFURY",
 }
 NUM_WORDS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
+CARD_ID = re.compile(r"[A-Za-z0-9_]+")
+DECIMAL = re.compile(r"[0-9]+")
+INT_MAX = 2**31 - 1
+TYPE_IDS = {"MINION": 4, "SPELL": 5, "ENCHANTMENT": 6}
+KEYWORD_IDS = {
+    "taunt": 190, "divine_shield": 194, "charge": 197, "rush": 791,
+    "stealth": 191, "lifesteal": 685, "windfury": 189, "poisonous": 363,
+    "reborn": 1085, "spellproof": 311, "powerproof": 332,
+}
+KEYWORD_TEXT = {key.replace("_", " "): key for key in KEYWORD_TAGS}
+KEYWORD_TEXT.update({"elusive": "spellproof,powerproof"})
 
 TEMPLATES = (
     "battlecry-deal-damage", "battlecry-summon-n", "battlecry-draw-n", "battlecry-buff",
@@ -98,6 +110,22 @@ REQUIRED_PARAMS = {
     "minion-keywords": ("keywords",),
 }
 
+OPTIONAL_PARAMS = {
+    "battlecry-deal-damage": ("pool",),
+    "deathrattle-deal-damage": ("pool",),
+    "battlecry-summon-n": ("token_fp", "token_stats"),
+    "deathrattle-summon": ("token_fp", "token_stats"),
+    "battlecry-buff": ("enchant_fp",),
+    "spell-deal-damage": ("spell_damage",),
+}
+
+# 每个模板至多生成一种衍生牌。衍生牌身份仍由公开定义给出。
+AUXILIARY = {
+    "battlecry-summon-n": "token",
+    "deathrattle-summon": "token",
+    "battlecry-buff": "enchant",
+}
+
 USINGS = {
     "battlecry-deal-damage": ["SabberStoneCore.Enchants", "SabberStoneCore.Model", "SabberStoneCore.Tasks", "SabberStoneCore.Tasks.SimpleTasks"],
     "deathrattle-deal-damage": ["SabberStoneCore.Enchants", "SabberStoneCore.Model", "SabberStoneCore.Tasks", "SabberStoneCore.Tasks.SimpleTasks"],
@@ -109,30 +137,6 @@ USINGS = {
     "minion-keywords": ["SabberStoneCore.Model"],
 }
 
-# 模板的中文读法（照引擎里同形状单卡文件的口径），进 /// <summary>。
-READINGS = {
-    "battlecry-deal-damage": "「一个敌人」是敌方的英雄和随从里随机挑一个（RandomTask 取 __POOL__），再对它打 __N__ 点伤害；没有候选时 RandomTask 返回 STOP，链到这里为止。",
-    "deathrattle-deal-damage": "「一个敌人」是敌方的英雄和随从里随机挑一个（RandomTask 取 __POOL__），再对它打 __N__ 点伤害；没有候选时 RandomTask 返回 STOP，链到这里为止。亡语在随从移出战场之后结算。",
-    "battlecry-summon-n": "召唤物经 SummonTask 落场；场满时 SummonTask 返回 STOP，包一层条件，不挡后面的任务。",
-    "deathrattle-summon": "亡语在随从移出战场之后结算，满场时它腾出的位置正好给召唤物（SummonSide.DEATHRATTLE）；本体还在场上时被触发而场已满，就不召唤。",
-    "battlecry-draw-n": "抽 N 张牌走 DrawTask，没有别的分叉。",
-    "battlecry-buff": "+A/+H 经附魔 __ENCHANT__ 发给你的随从（EntityType.MINIONS），沉默可去。",
-    "spell-deal-damage": "需目标（REQ_TARGET_TO_PLAY），对目标打 __N__ 点伤害；$N 吃法强，#N 不吃。",
-    "minion-keywords": "关键词在定义标签里，本体没有行为。",
-}
-
-READINGS_EN = {
-    "battlecry-deal-damage": "battlecry deals N damage to a random enemy",
-    "deathrattle-deal-damage": "deathrattle deals N damage to a random enemy",
-    "battlecry-summon-n": "battlecry summons N of the token",
-    "deathrattle-summon": "deathrattle summons N of the token where the minion died",
-    "battlecry-draw-n": "battlecry draws N cards",
-    "battlecry-buff": "battlecry gives your minions +A/+H through the enchant",
-    "spell-deal-damage": "the spell deals N damage to the target",
-    "minion-keywords": "the minion carries only its keyword tags",
-}
-
-
 # ---------------------------------------------------------------- spec 解析
 
 def parse_params(raw: str) -> dict:
@@ -142,9 +146,17 @@ def parse_params(raw: str) -> dict:
         item = item.strip()
         if not item:
             continue
-        key, _, value = item.partition("=")
-        out[key.strip()] = value.strip()
+        key, separator, value = item.partition("=")
+        key = key.strip()
+        if not separator or not re.fullmatch(r"[a-z][a-z_]*", key) or key in out:
+            raise ValueError(f"invalid or repeated parameter {key!r}")
+        out[key] = value.strip()
     return out
+
+
+def int_literal(value: str, minimum: int = 0) -> bool:
+    return (isinstance(value, str) and len(value) <= 10 and DECIMAL.fullmatch(value) is not None
+            and minimum <= int(value) <= INT_MAX)
 
 
 def parse_spec(path: Path) -> list:
@@ -157,11 +169,15 @@ def parse_spec(path: Path) -> list:
         if len(parts) != 5:
             raise ValueError(f"{path}:{lineno}: expected 5 TSV fields, got {len(parts)}: {line[:60]!r}")
         cid, dbf, fp, template, params = (p.strip() for p in parts)
-        if not re.fullmatch(r"[A-Za-z0-9_]+", cid):
+        if not CARD_ID.fullmatch(cid):
             raise ValueError(f"{path}:{lineno}: bad card id {cid!r}")
-        if not dbf.isdigit():
-            raise ValueError(f"{path}:{lineno}: dbfId must be a number, got {dbf!r}")
-        rows.append({"id": cid, "dbf": int(dbf), "fp": fp, "template": template, "params": parse_params(params)})
+        if not int_literal(dbf):
+            raise ValueError(f"{path}:{lineno}: dbfId must be a nonnegative C# int, got {dbf!r}")
+        try:
+            parsed = parse_params(params)
+        except ValueError as exc:
+            raise ValueError(f"{path}:{lineno}: {exc}") from exc
+        rows.append({"id": cid, "dbf": int(dbf), "fp": fp, "template": template, "params": parsed})
     return rows
 
 
@@ -174,52 +190,55 @@ def clean_text(text: str) -> str:
 
 
 def extract_text_params(text: str, template: str) -> dict:
-    """从英文卡面文字抽模板参数。BEST-EFFORT：只认最直白句式，抽不出返回 {}，绝不猜。"""
+    """英文卡面完整匹配模板时提取参数，无法表达的卡面返回空映射。"""
+    if template == "minion-keywords":
+        words = [clean_text(line).rstrip(".").lower()
+                 for line in re.split(r"\\n|[\n,]", text or "")]
+        if all(not word or word in KEYWORD_TEXT for word in words):
+            keywords = [KEYWORD_TEXT[word] for word in words if word]
+            return {"keywords": ",".join(keywords) or "none"}
+        return {}
     text = clean_text(text)
-    out = {}
+    trigger = "Battlecry" if template.startswith("battlecry-") else "Deathrattle"
     if template in ("battlecry-deal-damage", "deathrattle-deal-damage"):
-        m = re.search(r"[Dd]eal \$(\d+) damage to a random enemy( minion)?", text) \
-            or re.search(r"[Dd]eal (\d+) damage to a random enemy( minion)?", text)
+        m = re.fullmatch(rf"{trigger}: Deal (?:[$#])?([0-9]+) damage to a random enemy( minion)?\.?", text)
         if m:
-            out["damage"] = m.group(1)
-            out["pool"] = "enemy_minion" if m.group(2) else "enemy"
+            return {"damage": m[1], "pool": "enemy_minion" if m[2] else "enemy"}
     elif template == "battlecry-draw-n":
-        m = re.search(r"[Dd]raw (\d+) cards?\.", text)
+        m = re.fullmatch(r"Battlecry: Draw (a|an|one|two|three|four|five|[0-9]+) cards?\.?", text)
         if m:
-            out["count"] = m.group(1)
+            return {"count": str(NUM_WORDS.get(m[1], m[1]))}
     elif template == "battlecry-buff":
-        m = re.search(r"[Gg]ive your (?:other )?minions \+(\d+)/\+(\d+)", text)
+        m = re.fullmatch(r"Battlecry: Give your minions \+([0-9]+)/\+([0-9]+)\.?", text)
         if m:
-            out["attack"], out["health"] = m.group(1), m.group(2)
+            return {"attack": m[1], "health": m[2]}
     elif template in ("battlecry-summon-n", "deathrattle-summon"):
-        m = re.search(r"[Ss]ummon (a|an|one|two|three|four|five|\d+)", text)
+        m = summon_match(text, trigger)
         if m:
-            word = m.group(1)
-            out["count"] = str(NUM_WORDS.get(word, word))
+            return {"count": str(NUM_WORDS.get(m[1], m[1]))}
     elif template == "spell-deal-damage":
-        m = re.search(r"[Dd]eal \$(\d+) damage", text) or re.search(r"[Dd]eal (\d+) damage", text)
+        m = re.fullmatch(r"Deal ([$#]?)([0-9]+) damage( to a minion)?\.?", text)
         if m:
-            out["damage"] = m.group(1)
-            out["target"] = "any"
-    elif template == "minion-keywords":
-        found = [KEYWORD_TAGS[k].lower() for k in KEYWORD_TAGS
-                 if re.search(rf"\b{k}(?![A-Za-z])", text, re.IGNORECASE)]
-        if found:
-            out["keywords"] = ",".join(found)
-    return out
+            return {"damage": m[2], "target": "minion" if m[3] else "any",
+                    "spell_damage": "1" if m[1] == "$" else "0"}
+    return {}
+
+
+def summon_match(text: str, trigger: str):
+    # 大写开头的名称形状先排除普通名词修饰语，再由衍生牌定义确认身份。
+    return re.fullmatch(
+        rf"{trigger}: Summon (a|an|one|two|three|four|five|[0-9]+) "
+        r"(?:([0-9]+/[0-9]+) )?([A-Z][A-Za-z'’-]*(?: [A-Z][A-Za-z'’-]*)*)\.?", text)
 
 
 def fill_params(row: dict, en_text: str) -> tuple:
-    """缺的参数先 best-effort 抽取 → (参数 dict, 抽取来源说明列表)。"""
+    """补齐卡面可推导的参数，并记录来源。"""
     params = dict(row["params"])
     notes = []
-    need = REQUIRED_PARAMS.get(row["template"], ())
-    if any(key not in params for key in need):
-        extracted = extract_text_params(en_text, row["template"])
-        for key, value in extracted.items():
-            if key not in params:
-                params[key] = value
-                notes.append(f"{key}={value} (best-effort from card text)")
+    for key, value in extract_text_params(en_text, row["template"]).items():
+        if key not in params:
+            params[key] = value
+            notes.append(f"{key}={value} (from card text)")
     return params, notes
 
 
@@ -232,12 +251,11 @@ def load_facts(root: Path) -> dict:
             return json.loads(path.read_text(encoding="utf-8"))
         except OSError:
             return default
-    wild = _json(root / "facts/league/wild.json", {})
-    base = _json(root / "facts/violet-hold-2026-09.json", [])
-    wild_rows = {r.get("id"): r for r in (wild.get("overlay", {}).get("cards") or []) if isinstance(r, dict)}
-    if isinstance(base, dict):
-        base = base.get("cards", [])
-    base_rows = {str(r.get("id")): r for r in base if isinstance(r, dict) and r.get("id")}
+    index = definitions(base=root / "facts/violet-hold-2026-09.json", wild=root / "facts/league/wild.json")
+    wild_rows, base_rows = {}, {}
+    for cid, (source, row) in index.items():
+        target = wild_rows if source.startswith("wild") else base_rows
+        target[cid] = row
     en = {r.get("id"): r for r in _json(root / "facts/league/source/cards.en.json", []) if isinstance(r, dict)}
     zh = {r.get("id"): r for r in _json(root / "facts/league/source/cards.zh.json", []) if isinstance(r, dict)}
     return {"wild": wild_rows, "base": base_rows, "en": en, "zh": zh}
@@ -250,20 +268,34 @@ def cs_string(text: str) -> str:
 
 # ---------------------------------------------------------------- 渲染
 
-def class_name(row: dict, facts: dict) -> str:
-    """C# 类名：英文卡名去标点；没有卡名就用卡 ID。"""
-    name = (facts.get("en", {}).get(row["id"]) or {}).get("name", "")
-    cleaned = re.sub(r"[^A-Za-z0-9_]", "", name.replace(" ", ""))
-    if cleaned and cleaned[0].isalpha():
-        return cleaned
-    return row["id"]
+def class_name(cid: str) -> str:
+    """重印卡与原卡可能同名，类名用卡牌 ID 区分。"""
+    return "Card_" + cid
 
 
 def check_params(template: str, params: dict) -> str | None:
     """参数齐不齐、值认不认得；不认得返回跳过原因。"""
+    if template not in REQUIRED_PARAMS:
+        return f"unknown template {template!r}"
+    allowed = set(REQUIRED_PARAMS[template] + OPTIONAL_PARAMS.get(template, ()))
+    unknown = set(params) - allowed
+    if unknown:
+        return f"unsupported params {sorted(unknown)}"
     missing = [k for k in REQUIRED_PARAMS.get(template, ()) if k not in params]
     if missing:
         return f"missing params {missing} (not extractable from card text)"
+    for key in params:
+        if not isinstance(params[key], str):
+            return f"{key} must be a string"
+        if key in ("count", "damage", "token_dbf", "enchant_dbf") and not int_literal(params[key], 1):
+            return f"{key} must be a positive C# int"
+        if key in ("attack", "health") and not int_literal(params[key]):
+            return f"{key} must be a nonnegative C# int"
+    for key in ("token", "enchant"):
+        if key in params and not CARD_ID.fullmatch(params[key]):
+            return f"invalid {key} id {params[key]!r}"
+    if template == "battlecry-buff" and not (int(params["attack"]) or int(params["health"])):
+        return "a buff must change at least one stat"
     if template in ("battlecry-deal-damage", "deathrattle-deal-damage") and params.get("pool", "enemy") not in ("enemy", "enemy_minion"):
         return f"unsupported pool {params.get('pool')!r}"
     if template == "spell-deal-damage":
@@ -272,21 +304,29 @@ def check_params(template: str, params: dict) -> str | None:
         if params.get("spell_damage", "0") not in ("0", "1"):
             return f"unsupported spell_damage {params.get('spell_damage')!r}"
     if template == "minion-keywords":
-        keys = [k.strip() for k in params["keywords"].split(",") if k.strip()]
+        keys = [k.strip() for k in params["keywords"].split(",")]
+        if keys == ["none"]:
+            return None
         bad = [k for k in keys if k not in KEYWORD_TAGS]
-        if bad or not keys:
-            return f"unknown keywords {bad}"
-    for key in ("token_dbf", "enchant_dbf"):
-        if key in params and not params[key].isdigit():
-            return f"{key} must be a number"
+        if bad or len(keys) != len(set(keys)):
+            return f"unknown or repeated keywords {params['keywords']!r}"
+    if "token_stats" in params:
+        stats = params["token_stats"].split("/")
+        if len(stats) != 2 or not int_literal(stats[0]) or not int_literal(stats[1], 1):
+            return "token_stats must be attack/health with nonnegative attack and positive health"
     return None
 
 
 def render_body(template: str, params: dict) -> tuple:
-    """渲染 Configure 里的行为体与同文件的 token/附魔 [LeagueCard] 段 → (体, 额外段列表, None) 或 (None, None, 跳过原因)。"""
+    """渲染主卡 Configure 的行为体。衍生牌由独立文件渲染。"""
+    error = check_params(template, params)
+    if error:
+        return None, None, error
     slot = TASK_SLOT.get(template)
     pad = " " * 12
     if template == "minion-keywords":
+        if params["keywords"] == "none":
+            return "", [], None
         kws = ", ".join(KEYWORD_TAGS[k.strip()] for k in params["keywords"].split(","))
         return f"{pad}// 关键词（{kws}）在定义标签里，本体只点亮 Implemented。", [], None
     if template in ("battlecry-deal-damage", "deathrattle-deal-damage"):
@@ -296,34 +336,15 @@ def render_body(template: str, params: dict) -> tuple:
         return body, [], None
     if template in ("battlecry-summon-n", "deathrattle-summon"):
         side = "SummonSide.DEATHRATTLE" if template == "deathrattle-summon" else "SummonSide.DEFAULT"
-        tree = TREE_SUMMON.replace("__TOKEN__", params["token"]).replace("__N__", params["count"]).replace("__SIDE__", side)
-        tfp = "" if params.get("token_fp", "-") == "-" else params["token_fp"]
-        tattr = f'[LeagueCard("{params["token"]}", {params["token_dbf"]}, Version = "{tfp}")]' if tfp \
-            else f'[LeagueCard("{params["token"]}", {params["token_dbf"]})]'
-        extra = [(
-            f"\n\n        {tattr}\n"
-            f"        internal static void ConfigureToken(Card card)\n"
-            f"        {{\n"
-            f"            card.Implemented = true;\n"
-            f"            // TODO(需人工): verify the token's definition row covers its stats and tags.\n"
-            f"        }}"
-        )]
+        tree = TREE_SUMMON.replace("__N__", params["count"]).replace("__SIDE__", side).replace("__TOKEN__", params["token"])
         body = f"{pad}card.Power = new Power {{\n{pad}    {slot} = {tree}\n{pad}}};"
-        return body, extra, None
+        return body, [], None
     if template == "battlecry-draw-n":
         body = f"{pad}card.Power = new Power {{ {slot} = new DrawTask({params['count']}) }};"
         return body, [], None
     if template == "battlecry-buff":
-        extra = [(
-            f"\n\n        [LeagueCard(\"{params['enchant']}\", {params['enchant_dbf']})]\n"
-            f"        internal static void ConfigureEnchant(Card card)\n"
-            f"        {{\n"
-            f"            card.Implemented = true;\n"
-            f"            card.Power = new Power {{ Enchant = new Enchant(Effects.Attack_N({params['attack']}), Effects.Health_N({params['health']})) }};\n"
-            f"        }}"
-        )]
         body = f"{pad}card.Power = new Power {{ {slot} = new AddEnchantmentTask(\"{params['enchant']}\", EntityType.MINIONS) }};"
-        return body, extra, None
+        return body, [], None
     if template == "spell-deal-damage":
         spell_damage = ", true" if params.get("spell_damage") == "1" else ""
         reqs = "{ { PlayReq.REQ_TARGET_TO_PLAY, 0 } }"
@@ -337,189 +358,447 @@ def render_body(template: str, params: dict) -> tuple:
     return None, None, f"template {template!r} has no renderer"
 
 
-def render_engine_card(row: dict, facts: dict) -> tuple:
-    """渲染引擎卡文件全文 → (全文, 抽取说明列表) 或 (None, 跳过原因)。"""
+def definition_for(facts: dict, cid: str) -> dict:
+    return facts.get("wild", {}).get(cid) or facts.get("base", {}).get(cid) or {}
+
+
+def definition_identity(facts: dict, cid: str) -> tuple[int, str]:
+    definition = definition_for(facts, cid)
+    return definition.get("dbf") or definition.get("dbfId") or 0, behavior_pin(definition)
+
+
+def valid_identity(facts: dict, cid: str, dbf: int, fp: str) -> bool:
+    return (type(dbf) is int and 0 < dbf <= INT_MAX and isinstance(fp, str)
+            and (re.fullmatch(r"[A-Za-z0-9]+", fp) is not None
+                 or (fp == "" and cid not in facts.get("wild", {}))))
+
+
+def keyword_tags_match(definition: dict, params: dict) -> bool:
+    keys = set(params["keywords"].split(","))
+    tags = dict(definition.get("tags") or {})
+    actual = {key for key, tag in KEYWORD_IDS.items() if tags.get(tag)}
+    return keys - {"none"} == actual
+
+
+def prepare_card(row: dict, facts: dict) -> tuple:
+    """用公开定义和完整英文卡面校验规格，返回独立的已解析行。"""
     template = row["template"]
     if template not in TEMPLATES:
         return None, f"unknown template {template!r}"
     cid, dbf, fp = row["id"], row["dbf"], row["fp"]
-    wild_row = facts.get("wild", {}).get(cid)
-    in_base = cid in facts.get("base", {})
-    if wild_row and not wild_row.get("fp"):
-        return None, "wild row has no fp (league-versions would flag it)"
-    if not wild_row and not in_base:
-        # skeleton.py 同一口径：先进池（tokens.txt / meta），生成器不猜定义行。
+    if not isinstance(cid, str) or not CARD_ID.fullmatch(cid):
+        return None, f"bad card id {cid!r}"
+    definition = definition_for(facts, cid)
+    if not definition:
         return None, "no definition row in wild.json or the engine base card file (pool it first)"
-    if dbf == 0:
-        dbf = (wild_row or {}).get("dbf") or (facts.get("en", {}).get(cid) or {}).get("dbfId")
-        if not dbf:
-            return None, "dbfId=0 and not derivable from facts"
+    actual, pin = definition_identity(facts, cid)
+    if not valid_identity(facts, cid, actual, pin):
+        return None, "invalid definition dbfId or behavior fingerprint"
+    if type(dbf) is not int or dbf not in (0, actual):
+        return None, f"dbfId mismatch: spec={dbf}, definition={actual}"
+    if fp not in ("", pin):
+        return None, f"fp mismatch: spec={fp}, definition={pin}"
 
-    params, notes = fill_params(row, ((facts.get("en", {}).get(cid) or {}).get("text") or ""))
-    if template == "minion-keywords" and params.get("keywords") == "none":
-        source = facts.get("en", {}).get(cid) or {}
-        if source.get("text") or source.get("mechanics") or source.get("type") != "MINION":
-            return None, "a vanilla minion must have no card text or mechanics"
-        body, extra, fail2 = "", [], None
-    else:
-        fail = check_params(template, params)
-        if fail:
-            return None, fail
-        body, extra, fail2 = render_body(template, params)
-    if fail2:
-        return None, fail2
+    source = facts.get("en", {}).get(cid) or {}
+    expected_type = "SPELL" if template == "spell-deal-damage" else "MINION"
+    if not matches_type(source, definition, expected_type):
+        return None, f"{template} requires a {expected_type} definition and English source"
+    en_text = source.get("text") or ""
+    extracted = extract_text_params(en_text, template)
+    if not extracted:
+        return None, "card text does not fully match the template"
+    params, notes = fill_params(row, en_text)
+    prepared = dict(row, dbf=actual, fp=pin, params=params)
+    if not resolve_auxiliary(prepared, facts):
+        return None, "missing, invalid or conflicting token/enchantment definition"
+    error = check_params(template, params)
+    if error:
+        return None, error
+    if "keywords" in params:
+        params["keywords"] = ",".join(key.strip() for key in params["keywords"].split(","))
+    for key in ("damage", "count", "attack", "health"):
+        if key in params:
+            params[key] = str(int(params[key]))
+    for key, value in extracted.items():
+        if key == "keywords":
+            if set(value.split(",")) == set(params[key].split(",")):
+                continue
+        elif params[key] == value:
+            continue
+        return None, f"{key} conflicts with card text ({value})"
 
-    usings = "\n".join(f"using {ns};" for ns in USINGS[template])
+    tags = dict(definition.get("tags") or {})
+    active = {name for name, tag in (("BATTLECRY", 218), ("DEATHRATTLE", 217)) if tags.get(tag)}
+    expected_active = set(TEMPLATE_TAGS.get(template, ()))
+    if active != expected_active:
+        return None, "trigger tags disagree with the template"
+    passive = set(KEYWORD_TAGS[key] for key in params.get("keywords", "").split(",") if key in KEYWORD_TAGS)
+    source_mechanics = set(source.get("mechanics") or ())
+    extra_mechanics = source_mechanics - expected_active - passive
+    if "ELUSIVE" in extra_mechanics and {"spellproof", "powerproof"} <= set(params.get("keywords", "").split(",")):
+        extra_mechanics.remove("ELUSIVE")
+    if template == "spell-deal-damage" and params["spell_damage"] == "1":
+        extra_mechanics.discard("AFFECTED_BY_SPELL_POWER")
+    if extra_mechanics:
+        return None, f"card has other mechanics: {sorted(extra_mechanics)}"
+    if expected_type == "MINION" and not keyword_tags_match(definition, {"keywords": params.get("keywords", "none")}):
+        return None, "definition keyword tags disagree with the card text"
+    if template in AUXILIARY:
+        error = validate_auxiliary(prepared, facts, en_text)
+        if error:
+            return None, error
+    return prepared, notes
+
+
+def matches_type(source: dict, definition: dict, expected: str) -> bool:
+    type_id = dict(definition.get("tags") or {}).get(202)
+    expected_id = TYPE_IDS[expected]
+    return source.get("type") == expected and (type_id is None or type_id == expected_id)
+
+
+def validate_auxiliary(row: dict, facts: dict, en_text: str) -> str | None:
+    template, params = row["template"], row["params"]
+    kind = AUXILIARY[template]
+    cid = params[kind]
+    source = facts.get("en", {}).get(cid) or {}
+    definition = definition_for(facts, cid)
+    expected = "MINION" if kind == "token" else "ENCHANTMENT"
+    if not matches_type(source, definition, expected):
+        return f"{kind} requires a {expected} definition and English source"
+    tags = dict(definition.get("tags") or {})
+    if source.get("collectible") or tags.get(321) or tags.get(217) or tags.get(218):
+        return f"{kind} is collectible or has its own active effect"
+    text = source.get("text") or ""
+    if kind == "enchant":
+        buff = f"+{params['attack']}/+{params['health']}"
+        if clean_text(text).rstrip(".") != buff or source.get("mechanics") or tags.get(338):
+            return "enchantment must grant exactly the stated stats"
+        return None
+
+    token_keywords = extract_text_params(text, "minion-keywords")
+    if not token_keywords or not keyword_tags_match(definition, token_keywords):
+        return "token has unsupported text or keyword tags"
+    supported = {KEYWORD_TAGS[key] for key in token_keywords["keywords"].split(",") if key in KEYWORD_TAGS}
+    if set(source.get("mechanics") or ()) - supported:
+        return "token has other mechanics"
+    trigger = "Battlecry" if template.startswith("battlecry-") else "Deathrattle"
+    match = summon_match(clean_text(en_text), trigger)
+    name = source.get("name", "")
+    names = {name, name + "s", name + "es"}
+    if name.endswith("y"):
+        names.add(name[:-1] + "ies")
+    if not name or match[3] not in names:
+        return "summon text does not name the specified token"
+    atk, health = tags.get(47, 0), tags.get(45, 0)
+    if type(atk) is not int or type(health) is not int or not (0 <= atk <= INT_MAX and 0 < health <= INT_MAX):
+        return "token definition has invalid stats"
+    stats = f"{atk}/{health}"
+    if any(value != stats for value in (match[2], params.get("token_stats")) if value is not None):
+        return f"token stats conflict with definition ({stats})"
+    return None
+
+
+def engine_source(cid: str, dbf: int, fp: str, usages: list, body: str, header: str) -> str:
+    usings = "\n".join(f"using {ns};" for ns in usages)
     attr = f'[LeagueCard("{cid}", {dbf}, Version = "{fp}")]' if fp else f'[LeagueCard("{cid}", {dbf})]'
-    name = (facts.get("en", {}).get(cid) or {}).get("name") or cid
-    text = clean_text((facts.get("zh", {}).get(cid) or {}).get("text") or (facts.get("en", {}).get(cid) or {}).get("text") or "")
-    ctype = ((facts.get("zh", {}).get(cid) or {}).get("type") or (facts.get("en", {}).get(cid) or {}).get("type") or "?").lower()
-    reading = READINGS.get(template, "")
-    reading = reading.replace("__N__", params.get("damage", params.get("count", "N")))
-    reading = reading.replace("__POOL__", "EntityType.OP_MINIONS" if params.get("pool") == "enemy_minion" else "EntityType.ENEMIES")
-    reading = reading.replace("__ENCHANT__", params.get("enchant", "<id>e"))
-    source = "wild.json 行" if fp else "引擎基础卡文件行"
-    head = (
-        f"{usings}\n\n"
-        f"namespace {NAMESPACE}\n"
-        "{\n"
-        f"    /// <summary>\n"
-        f"    /// {name}（{cid}，dbf {dbf}）：{ctype}，定义行来自{source}。卡面文本「{text}」。\n"
-        f"    /// {reading}\n"
-        f"    /// 规则出处（Hearthstone Wiki 的 {name} 页）：TODO(需人工) 补引 Notes/Rulings 原句；页面没有裁定的写「按卡面文本实现」。\n"
-        f"    /// </summary>\n"
-        f"    internal static class {class_name(row, facts)}\n"
-        "    {\n"
+    return (
+        f"// {header}\n{usings}\n\n"
+        f"namespace {NAMESPACE}\n{{\n"
+        f"    internal static class {class_name(cid)}\n    {{\n"
         f"        {attr}\n"
-        "        internal static void Configure(Card card)\n"
-        "        {\n"
+        "        internal static void Configure(Card card)\n        {\n"
         "            card.Implemented = true;\n"
-        f"{body}\n"
-        "        }"
-        + "".join(extra)
-        + "\n    }\n}\n"
+        + (f"{body}\n" if body else "")
+        + "        }\n    }\n}\n"
     )
-    if template == "minion-keywords":
-        title = (facts.get("zh", {}).get(cid) or {}).get("name") or name
-        head = (f"// {title}（{cid}）由 LeagueCard 登记，随从属性取自卡表。\n"
-                + head[:head.index("    ///")] + head[head.index("    internal static class"):])
-    return head, notes
+
+
+def render_prepared_engine(row: dict, facts: dict) -> str:
+    template, cid, params = row["template"], row["id"], row["params"]
+    body, _, _ = render_body(template, params)
+    name = display_name(facts, cid)
+    header = f"{name}（{cid}）由 LeagueCard 登记，行为取自卡面模板。"
+    return engine_source(cid, row["dbf"], row["fp"], USINGS[template], body, header)
+
+
+def render_engine_card(row: dict, facts: dict) -> tuple:
+    """渲染主卡文件，返回文本和参数说明或拒绝原因。"""
+    prepared, notes = prepare_card(row, facts)
+    if prepared is None:
+        return None, notes
+    return render_prepared_engine(prepared, facts), notes
+
+
+def render_auxiliary_engine(row: dict, facts: dict) -> str:
+    kind = AUXILIARY[row["template"]]
+    params = row["params"]
+    cid = params[kind]
+    dbf, fp = definition_identity(facts, cid)
+    name = display_name(facts, cid)
+    usages = ["SabberStoneCore.Model"]
+    body = ""
+    if kind == "enchant":
+        usages = ["SabberStoneCore.Enchants", "SabberStoneCore.Model", "SabberStoneCore.Model.Effects"]
+        body = ("            card.Power = new Power { Enchant = new Enchant("
+                f"Effects.Attack_N({params['attack']}), Effects.Health_N({params['health']})) }};")
+    return engine_source(cid, dbf, fp, usages, body, f"{name}（{cid}）由 {row['id']} 的效果生成。")
+
+
+def display_name(facts: dict, cid: str) -> str:
+    for language in ("zh", "en"):
+        name = facts.get(language, {}).get(cid, {}).get("name")
+        if name:
+            return " ".join(name.split())
+    return cid
 
 
 # ---------------------------------------------------------------- proof
 
 def render_proof(row: dict, facts: dict) -> str:
-    """渲染 proof 骨架：机械可推导的断言写死，其余 // TODO(需人工)。"""
-    cid = row["id"]
-    template = row["template"]
-    en_text = (facts.get("en", {}).get(cid) or {}).get("text") or ""
-    params, _ = fill_params(row, en_text)
-    name = (facts.get("en", {}).get(cid) or {}).get("name") or cid
-    tags = list(TEMPLATE_TAGS.get(template, [])) + [KEYWORD_TAGS[k.strip()] for k in params.get("keywords", "").split(",") if k.strip() in KEYWORD_TAGS]
-    registered = [cid] + [params[key] for key in ("token", "enchant") if params.get(key)]
-    reg_line = ", ".join(f'"{x}"' for x in registered)
-    numbers = render_numbers(cid, name, ctype_of(facts, cid), tags, facts)
-    if template == "minion-keywords" and "TODO" not in numbers:
-        checks = " && ".join(["body.Card.Id == Id", "body.AttackDamage == body.Card[GameTag.ATK]",
-                             "body.Health == body.Card[GameTag.HEALTH]"] + [f"body[GameTag.{tag}] == 1" for tag in tags])
-        return (f"// {cid} 的定义与实际进场属性。\nusing SabberStoneCore.Enums;\nusing SabberStoneCore.Model;\n\n"
-                f"internal static class {class_name(row, facts)}Proof\n{{\n"
-                f'    private const string Id = "{cid}";\n\n    [GroupProof("card-{cid}")]\n'
-                "    internal static void Run()\n    {\n        MechanicProof.Registered(Id);\n        Numbers();\n"
-                "        var game = MechanicProof.NewGame();\n        var p = game.Player1;\n"
-                "        MechanicProof.SetHand(p, Id);\n        MechanicProof.Mana(p, 10);\n"
-                "        MechanicProof.Play(p, MechanicProof.InHand(p, Id));\n        var body = p.BoardZone[0];\n"
-                f'        Check({checks}, "minion in play");\n    }}\n{numbers}\n'
-                "    private static void Check(bool ok, string message) => MechanicProof.Check(ok, message);\n}\n")
+    """从已验证规格渲染主卡 proof，拒绝无法证明的规格。"""
+    prepared, error = prepare_card(row, facts)
+    if prepared is None:
+        raise ValueError(error)
+    error = proof_fact_error(prepared, facts)
+    if error:
+        raise ValueError(error)
+    return render_prepared_proof(prepared, facts)
+
+
+def proof_fact_error(row: dict, facts: dict) -> str | None:
+    tags = dict(definition_for(facts, row["id"]).get("tags") or {})
+    if ctype_of(facts, row["id"]) == "MINION" and tags.get(45, 0) == 0:
+        return "minion proof requires positive health in the definition"
+    for number in (45, 47, 48, 199, 203):
+        value = tags.get(number, 0)
+        if type(value) is not int or not 0 <= value <= INT_MAX:
+            return f"invalid numeric definition tag {number}"
+    return None
+
+
+def proof_source(cid: str, facts: dict, ctype: str, tags: list, scenario: list[str]) -> str:
+    numbers = render_numbers(cid, display_name(facts, cid), ctype, tags, facts)
+    behavior = "".join(f"        {line}\n" for line in scenario)
     return (
+        "using System.Linq;\n"
         "using SabberStoneCore.Enums;\n"
         "using SabberStoneCore.Model;\n"
-        "using SabberStoneCore.Model.Entities;\n"
-        "\n"
-        f"// {name}（{cid}，引擎文件 Sets/League/{cid}.cs）的逐卡证明骨架：机械可推导的断言已写死，\n"
-        "// 场景断言留 TODO(需人工)；检查信息用英文（有些 Windows 终端会把中文显示成乱码）。\n"
-        f"internal static class {class_name(row, facts)}Proof\n"
-        "{\n"
-        f"    private const string Id = \"{cid}\";\n"
-        "\n"
-        f"    [GroupProof(\"card-{cid}\")]\n"
-        "    internal static void Run()\n"
-        "    {\n"
-        f"        MechanicProof.Registered({reg_line});\n"
-        "        Numbers();\n"
-        f"        // TODO(需人工): one scenario per ability, named after the behaviour, asserting the settled\n"
-        f"        // result ({READINGS_EN.get(template, template)}). A smoke game is not a regression test.\n"
-        "        Smoke();\n"
-        "    }\n"
+        "using SabberStoneCore.Tasks;\n"
+        "using SabberStoneCore.Tasks.SimpleTasks;\n\n"
+        f"// {display_name(facts, cid)}（{cid}）的定义与结算结果。\n"
+        f"internal static class {class_name(cid)}Proof\n{{\n"
+        f'    private const string Id = "{cid}";\n\n'
+        f'    [GroupProof("card-{cid}")]\n'
+        "    internal static void Run()\n    {\n"
+        "        MechanicProof.Registered(Id);\n"
+        f"        Numbers();\n{behavior}    }}\n"
         f"{numbers}\n"
-        "    private static void Smoke()\n"
-        "    {\n"
-        "        // TODO(需人工): one full game line playing this card at least once, asserting a visible result.\n"
-        "    }\n"
-        "\n"
-        "    private static void Check(bool condition, string message) => MechanicProof.Check(condition, message);\n"
-        "}\n"
+        "\n    private static void Check(bool condition, string message) => MechanicProof.Check(condition, message);\n}\n"
     )
 
 
+def play_scenario(template: str, params: dict) -> list[str]:
+    lines = ["var game = MechanicProof.NewGame();", "var p = game.Player1;",
+             "MechanicProof.SetHand(p, Id);", "MechanicProof.Mana(p, 10);",
+             "var played = MechanicProof.InHand(p, Id);",
+             "p.TemporaryMana = System.Math.Max(0, played.Cost - p.RemainingMana);"]
+    if template == "battlecry-buff":
+        lines += [
+            "var ally = LeagueCardsProof.Summon(p, MechanicProof.Wisp);",
+            "var enemy = LeagueCardsProof.Summon(game.Player2, MechanicProof.Wisp);",
+            "int attack = ally.AttackDamage, health = ally.Health;",
+        ]
+    if template == "battlecry-draw-n":
+        lines.append("int deckCount = p.DeckZone.Count;")
+    minion_target = params.get("target") == "minion" or params.get("pool") == "enemy_minion"
+    damage = "damage" in params
+    if damage:
+        target = ("LeagueCardsProof.Summon(game.Player2, MechanicProof.Ogre)" if minion_target
+                  else "game.Player2.Hero")
+        lines.append(f"var target = {target};")
+    if template == "spell-deal-damage":
+        lines.append("p.Hero[GameTag.SPELLPOWER] = 1;")
+    argument = ", target" if template == "spell-deal-damage" else ""
+    lines.append(f"MechanicProof.Play(p, played{argument});")
+    if template.startswith("deathrattle-"):
+        lines += ["var body = p.BoardZone[0];", "MechanicProof.Damage(game, body, body.Health);"]
+    if damage:
+        amount = min(INT_MAX, int(params["damage"]) + int(params.get("spell_damage", "0")))
+        lines.append(f'Check(target.Damage == {amount}, "the intended enemy takes the stated damage");')
+    elif template == "battlecry-draw-n":
+        count = params["count"]
+        lines.append(f'Check(p.DeckZone.Count == System.Math.Max(0, deckCount - {count}), "draws cards from the deck");')
+    elif template in ("battlecry-summon-n", "deathrattle-summon"):
+        limit = 7 if template == "deathrattle-summon" else 6
+        count = min(int(params["count"]), limit)
+        lines.append(f'Check(p.BoardZone.Count(m => m.Card.Id == "{params["token"]}") == {count}, "summons the stated tokens");')
+    elif template == "battlecry-buff":
+        lines += enchant_result("ally", f'"{params["enchant"]}"', params)
+        lines.append('Check(enemy.AttackDamage == attack && enemy.Health == health, "the opposing minion stays unchanged");')
+    elif template == "minion-keywords":
+        lines += ["var body = p.BoardZone[0];", *minion_result(params["keywords"])]
+    return lines
+
+
+def minion_result(keywords: str) -> list[str]:
+    tags = [KEYWORD_TAGS[key] for key in keywords.split(",") if key != "none"]
+    checks = ["body.Card.Id == Id", "body.AttackDamage == body.Card[GameTag.ATK]",
+              "body.Health == body.Card[GameTag.HEALTH]"]
+    checks.extend(f"body[GameTag.{tag}] == 1" for tag in tags)
+    return [f'Check({" && ".join(checks)}, "minion in play");']
+
+
+def enchant_result(entity: str, enchant: str, params: dict) -> list[str]:
+    return [
+        f'Check({entity}.AppliedEnchantments?.Any(e => e.Card.Id == {enchant}) == true, "the enchantment is attached");',
+        f'Check({entity}.AttackDamage == attack + {params["attack"]} && {entity}.Health == health + {params["health"]}, "the enchantment adds the stated stats");',
+    ]
+
+
+def render_prepared_proof(row: dict, facts: dict) -> str:
+    cid, template, params = row["id"], row["template"], row["params"]
+    tags = list(TEMPLATE_TAGS.get(template, ()))
+    tags.extend(KEYWORD_TAGS[key] for key in params.get("keywords", "").split(",") if key in KEYWORD_TAGS)
+    return proof_source(cid, facts, ctype_of(facts, cid), tags, play_scenario(template, params))
+
+
+def render_auxiliary_proof(row: dict, facts: dict) -> str:
+    kind = AUXILIARY[row["template"]]
+    params = row["params"]
+    cid = params[kind]
+    scenario = ["var game = MechanicProof.NewGame();", "var p = game.Player1;"]
+    if kind == "token":
+        source = facts["en"][cid]
+        keywords = extract_text_params(source.get("text", ""), "minion-keywords")["keywords"]
+        tags = [KEYWORD_TAGS[key] for key in keywords.split(",") if key in KEYWORD_TAGS]
+        scenario += ["var body = LeagueCardsProof.Summon(p, Id);", *minion_result(keywords)]
+    else:
+        tags = []
+        scenario += [
+            "var body = LeagueCardsProof.Summon(p, MechanicProof.Wisp);",
+            "int attack = body.AttackDamage, health = body.Health;",
+            "new AddEnchantmentTask(Id, EntityType.SOURCE).Process(game, p, body, null);",
+            *enchant_result("body", "Id", params),
+        ]
+    return proof_source(cid, facts, ctype_of(facts, cid), tags, scenario)
+
+
 def ctype_of(facts: dict, cid: str) -> str:
-    row = facts.get("zh", {}).get(cid) or facts.get("en", {}).get(cid) or {}
+    row = facts.get("en", {}).get(cid) or facts.get("zh", {}).get(cid) or {}
     return (row.get("type") or "").upper()
 
 
 def render_numbers(cid: str, name: str, ctype: str, tags: list, facts: dict) -> str:
-    """Numbers()：facts 数值齐全就写死断言；缺任何一项整体留 TODO(需人工)，不写半截断言。"""
-    wild_row = facts.get("wild", {}).get(cid) or facts.get("base", {}).get(cid) or {}
-    zh_row = facts.get("zh", {}).get(cid) or {}
-    en_row = facts.get("en", {}).get(cid) or {}
-    tags_dict = dict(wild_row.get("tags") or {})
+    """将定义行中的数值和模板所需标签写入断言。"""
+    definition = definition_for(facts, cid)
+    tags_dict = dict(definition.get("tags") or {})
     cost, atk, health = tags_dict.get(48), tags_dict.get(47), tags_dict.get(45)
-    card_class = (zh_row.get("cardClass") or en_row.get("cardClass") or "").upper()
-    rarity = (zh_row.get("rarity") or en_row.get("rarity") or "").upper()
-    collectible = bool(en_row.get("collectible")) or bool(zh_row.get("collectible"))
-    if not (ctype and card_class and rarity and cost is not None):
-        return (
-            "    // TODO(需人工): Numbers() — facts 数值不全（type/class/rarity/cost），从 wild.json 行补齐后\n"
-            "    // 写一组卡表数值断言（照 tests/league/Cards/BT_304.cs 的 Numbers 形状）。"
-        )
+    if ctype not in TYPE_IDS:
+        raise ValueError(f"unsupported proof type {ctype!r}")
     parts = [f"card.Type == CardType.{ctype}"]
-    if ctype == "MINION" and atk is not None and health is not None:
+    if ctype == "MINION" and type(atk) is int and type(health) is int:
         parts.append(f"card[GameTag.ATK] == {atk} && card[GameTag.HEALTH] == {health}")
-    if collectible:
+    dbf, _ = definition_identity(facts, cid)
+    parts.append(f"card.AssetId == {dbf}")
+    if type(cost) is int:
+        parts.append(f"card.Cost == {cost}")
+    for tag, member in ((199, "Class"), (203, "Rarity")):
+        if type(tags_dict.get(tag)) is int:
+            parts.append(f"(int)card.{member} == {tags_dict[tag]}")
+    if tags_dict.get(321):
         parts.append("card.Collectible")
-    parts.append(f"card.Cost == {cost}")
-    parts.append(f"card.Class == CardClass.{card_class}")
-    parts.append(f"card.Rarity == Rarity.{rarity}")
     parts += [f"card[GameTag.{t}] == 1" for t in tags]
     joined = " && ".join(parts)
-    stat = f"{cost} mana {atk}/{health}" if ctype == "MINION" and atk is not None else f"{cost} mana"
-    tail = ", {card[GameTag.ATK]}/{card[GameTag.HEALTH]}" if ctype == "MINION" and atk is not None else ""
-    message = '$"' + cs_string(name) + f' is a {stat} {card_class.lower()} {rarity.lower()} {{card.Cost}}-cost card{tail}"'
-    # 运行时展示嵌入定义行的英文，基础卡可能仍使用关键词改名前的完整描述。
-    text = clean_text(wild_row.get("text") or en_row.get("text") or "")[:60]
-    text_check = ""
-    if text:
-        text_check = (
-            "\n        string text = System.Text.RegularExpressions.Regex.Replace(\n"
-            "            card.Text.Replace(\"[x]\", \"\").Replace(\"<b>\", \"\").Replace(\"</b>\", \"\"), @\"\\s+\", \" \");\n"
-            f"        Check(text.Contains(\"{cs_string(text)}\"), $\"its text: {{text}}\");"
-        )
-    body = (
-        "\n    // 卡表行（facts）的真实数值——生成器预填，不许手抄。\n"
+    return (
+        "\n"
         "    private static void Numbers()\n"
         "    {\n"
         "        var card = Cards.FromId(Id);\n"
         f"        Check({joined},\n"
-        f"            {message});{text_check}\n"
+        f'            "{cs_string(name)} matches its definition");\n'
         "    }"
     )
-    return body
 
 
 # ---------------------------------------------------------------- CLI
 
+def resolve_auxiliary(row: dict, facts: dict) -> bool:
+    """主卡和随附登记共用定义索引，拒绝按过期 spec 写入另一张卡的身份。"""
+    params = row["params"]
+    kind = AUXILIARY.get(row["template"])
+    if not kind:
+        return "token" not in params and "enchant" not in params
+    cid = params.get(kind, "")
+    if not isinstance(cid, str) or not CARD_ID.fullmatch(cid) or cid.casefold() == row["id"].casefold():
+        return False
+    dbf, fp = definition_identity(facts, cid)
+    if not valid_identity(facts, cid, dbf, fp):
+        return False
+    pin = fp or "-"
+    requested = params.get(kind + "_dbf", "0")
+    if not int_literal(requested) or int(requested) not in (0, dbf) or params.get(kind + "_fp", pin) != pin:
+        return False
+    params.update({kind + "_dbf": str(dbf), kind + "_fp": pin})
+    return True
+
+
+def plan_card_files(row: dict, facts: dict) -> tuple:
+    """生成主卡和衍生牌的完整文件计划，供预检和 CLI 写盘共用。"""
+    prepared, notes = prepare_card(row, facts)
+    if not prepared:
+        return None, notes
+    error = proof_fact_error(prepared, facts)
+    if error:
+        return None, error
+    filename = prepared["id"] + ".cs"
+    files = {
+        ENGINE_DIR / filename: render_prepared_engine(prepared, facts),
+        PROOF_DIR / filename: render_prepared_proof(prepared, facts),
+    }
+    if prepared["template"] in AUXILIARY:
+        kind = AUXILIARY[prepared["template"]]
+        filename = prepared["params"][kind] + ".cs"
+        files[ENGINE_DIR / filename] = render_auxiliary_engine(prepared, facts)
+        files[PROOF_DIR / filename] = render_auxiliary_proof(prepared, facts)
+    return files, notes
+
+
+def write_card_files(root: Path, files: dict[Path, str]) -> None:
+    """独占创建全部新文件，写入失败时只撤回本次创建的文件。"""
+    created = []
+    try:
+        for relative, content in files.items():
+            path = root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("x", encoding="utf-8", newline="\n") as handle:
+                created.append(path)
+                handle.write(content)
+    except OSError:
+        for path in reversed(created):
+            path.unlink()
+        raise
+
+
+def file_conflict(root: Path, files: dict[Path, str], sites: dict, proof_ids: set[str]) -> str | None:
+    for relative in files:
+        path = root / relative
+        cid = relative.stem
+        if not path.resolve().is_relative_to(root):
+            return f"{relative}: output resolves outside the repository"
+        if path.exists() or path.is_symlink():
+            return f"{relative} already exists (idempotent, not overwritten)"
+        if path.parent.is_dir() and any(sibling.name.casefold() == path.name.casefold()
+                                        for sibling in path.parent.iterdir()):
+            return f"{relative} conflicts with an existing filename"
+        if relative.parent == ENGINE_DIR and cid in sites:
+            return f"duplicate registration {cid} {sites[cid]}"
+        if relative.parent == PROOF_DIR and cid in proof_ids:
+            return f"duplicate proof card-{cid}"
+    return None
+
+
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="spec 驱动的 League 卡文件 + proof 骨架生成器")
+    parser = argparse.ArgumentParser(description="spec 驱动的 League 卡文件和逐卡 proof 生成器")
     parser.add_argument("--spec", required=True, help="spec TSV 路径")
     parser.add_argument("--out-root", required=True, help="仓库根（必须显式给，缺省拒绝写）")
     parser.add_argument("--only", action="append", default=[], help="只处理这些卡 ID（可重复）")
@@ -530,35 +809,44 @@ def main(argv=None) -> int:
         print(f"refusing to write: {out_root} does not look like the repo root (no engine/ or tests/)")
         return 2
 
-    rows = parse_spec(Path(args.spec))
+    try:
+        rows = parse_spec(Path(args.spec))
+        facts = load_facts(out_root)
+    except (OSError, ValueError) as exc:
+        print(f"refusing to write: {exc}", file=sys.stderr)
+        return 2
     if args.only:
         wanted = set(args.only)
         rows = [r for r in rows if r["id"] in wanted]
-    facts = load_facts(out_root)
+    sites = registration_sites((out_root / ENGINE_DIR).parents[2])
+    proof_pattern = re.compile(r'\[\s*GroupProof\s*\(([^)]*)\)')
+    proof_ids = {cid for path in (out_root / "tests/league").rglob("*.cs")
+                 for arguments in proof_pattern.findall(path.read_text(encoding="utf-8-sig"))
+                 for cid in re.findall(r'"card-([A-Za-z0-9_]+)"', arguments)}
     written, skipped = 0, 0
     for row in rows:
         cid = row["id"]
-        engine_path = out_root / ENGINE_DIR / f"{cid}.cs"
-        proof_path = out_root / PROOF_DIR / f"{cid}.cs"
-        if engine_path.exists() or proof_path.exists():
-            which = "engine file" if engine_path.exists() else "proof"
-            print(f"skip {cid}: {which} already exists (idempotent, not overwritten)")
+        files, notes = plan_card_files(row, facts)
+        conflict = file_conflict(out_root, files, sites, proof_ids) if files else notes
+        if conflict:
+            print(f"skip {cid}: {conflict}")
             skipped += 1
             continue
-        engine_text, note = render_engine_card(row, facts)
-        if engine_text is None:
-            print(f"skip {cid}: {note}")
+        try:
+            write_card_files(out_root, files)
+        except OSError as exc:
+            print(f"skip {cid}: {exc}")
             skipped += 1
             continue
-        for item in (note if isinstance(note, list) else [note]):
+        for item in notes:
             print(f"{cid}: param {item}")
-        proof_text = render_proof(row, facts)
-        engine_path.parent.mkdir(parents=True, exist_ok=True)
-        proof_path.parent.mkdir(parents=True, exist_ok=True)
-        engine_path.write_text(engine_text, encoding="utf-8", newline="\n")
-        proof_path.write_text(proof_text, encoding="utf-8", newline="\n")
+        for path in files:
+            if path.parent == ENGINE_DIR:
+                sites[path.stem] = [str(path)]
+            else:
+                proof_ids.add(path.stem)
+            print(f"{cid}: wrote {path}")
         written += 1
-        print(f"{cid}: engine -> {engine_path.relative_to(out_root)}, proof -> {proof_path.relative_to(out_root)}")
     print(f"done: written={written} skipped={skipped} (every skip above carries its reason)")
     return 0
 

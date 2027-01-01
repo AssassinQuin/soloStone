@@ -23,13 +23,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 召唤：两节矿车 WW_437t（3 费 3/3，突袭在定义标签里），满场时召唤得下几节算几节（循环里逐个查
     /// IsFull，采矿伤亡同一条路）。矿车是白板代币（文本只有突袭，标签齐全）。
     /// </summary>
-    internal static class TrolleyProblem
+    internal static partial class TrolleyProblem
     {
         internal const int DbfId = 103462;
         internal const string TramId = "WW_437t";
         internal const int TramDbfId = 103464;
 
-        [LeagueCard("WW_436", DbfId, Version = "6b60f1065871")]
+        [LeagueCard("WW_436", DbfId, Version = "e04edfa97ecd")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -58,9 +58,5 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             for (int i = 0; i < 2 && !c.BoardZone.IsFull && g.State != State.COMPLETE; i++)
                 Generic.SummonBlock.Invoke(g, (Minion)Entity.FromCard(c, Cards.FromId(TramId)), -1, s);
         });
-
-        // 矿车（WW_437t，dbf 103464）：3 费 3/3 突袭，白板。
-        [LeagueCard("WW_437t", TramDbfId, Version = "6d732bc02b7f")]
-        internal static void ConfigureTram(Card card) => card.Implemented = true;
     }
 }

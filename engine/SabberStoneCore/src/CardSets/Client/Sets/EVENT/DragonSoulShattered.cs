@@ -12,19 +12,12 @@ using SabberStoneCore.Tasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    public static class DragonSoulShattered
+    public static partial class DragonSoulShattered
     {
         internal const GameTag ChainRoot = (GameTag)32601, ChainOrder = (GameTag)32602;
         public static bool IsInternalTag(GameTag tag) => tag == ChainRoot || tag == ChainOrder;
         internal static bool Essence(Card card) => card != null && card.Id.Length == 16 && card.Id.StartsWith("CATA_EVENT_110t")
             && card.Id[15] >= '2' && card.Id[15] <= '7';
-        [StandardCard("CATA_EVENT_110", 123345)]
-        internal static void Configure(Card card)
-        {
- card.Implemented = true;
-            card.ExcludedFromGeneration = true; // 生成排除：客户端 tag 2936（Start of Game 碎成 Essence 的特殊卡不生成）。
-            StartOfGameRules.Declare(card, Break);
-        }
         private static void Break(IPlayable source)
         {
             var c = source.Controller;
@@ -96,15 +89,5 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 return TaskState.COMPLETE;
             }) };
         }
-        [StandardCard("CATA_EVENT_110t2", 123339)] internal static void Red(Card c) {
-            c.SetPlayRequirements(new System.Collections.Generic.Dictionary<PlayReq,int> {
-                [PlayReq.REQ_TARGET_TO_PLAY] = 0, [PlayReq.REQ_ENEMY_TARGET] = 0 }); ConfigureEssence(c);
-        }
-        [StandardCard("CATA_EVENT_110t3", 123340)] internal static void Blue(Card c) => ConfigureEssence(c);
-        [StandardCard("CATA_EVENT_110t4", 123341)] internal static void Bronze(Card c) => ConfigureEssence(c);
-        [StandardCard("CATA_EVENT_110t5", 123342)] internal static void Black(Card c) => ConfigureEssence(c);
-        [StandardCard("CATA_EVENT_110t6", 123343)] internal static void Green(Card c) => ConfigureEssence(c);
-        [StandardCard("CATA_EVENT_110t7", 123349)] internal static void Storm(Card c) => ConfigureEssence(c);
-        [StandardCard("CATA_EVENT_110t6t", 132017)] internal static void Dragon(Card c) { c.Implemented = true; Cards.DeclareLegacyPoolExclusion(c); }
     }
 }

@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const string OutlawId = "WW_051t";
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 d44c92ea70f8）。
-        [LeagueCard("WW_051", 101109, Version = "d44c92ea70f8")]
+        [LeagueCard("WW_051", 101109, Version = "0cf9b5b10d21")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

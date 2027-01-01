@@ -1,9 +1,9 @@
 """卡牌生成的机械段一条龙（负责人定：能清洗的都脚本化）。
 
 `python -I -B tools/league/cardgen/skeleton.py <ID> [ID...] [--no-wiki]` 对每张卡：
-  1. 从 facts（cards.zh.json 中文名/文本、cards.en.json 英文名、wild.json 行的 dbf/fp/数值）拉全部机械事实；
+  1. 从 facts（cards.zh.json 中文名/文本、cards.en.json 英文名、公开定义的 dbf/fp/数值）拉全部机械事实；
   2. 直接写引擎骨架 engine/SabberStoneCore/src/CardSets/Client/Sets/League/<ID>.cs
-     （注释头带真值、[LeagueCard] 属性行、Implemented/Exclude 行、Power 骨架）——已存在则跳过不覆盖；
+     （注释头带真值、[LeagueCard] 属性行、未完成标记、Power 骨架）——已存在则跳过不覆盖；
   3. 直接写 proof 骨架 tests/league/Cards/<ID>.cs（Numbers() 预填真实数值断言——代理首稿 50% 红的
      「凭记忆抄数值」从根上消掉；场景留 TODO 给代理）——已存在则跳过；
   4. --no-wiki 关掉时跳过；默认抓 wiki 的 wikitext（action=raw，含 Notes/Rulings 全文）存
@@ -19,9 +19,10 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-ZH = ROOT / "facts" / "league" / "source" / "cards.zh.json"
-EN = ROOT / "facts" / "league" / "source" / "cards.en.json"
-WILD = ROOT / "facts" / "league" / "wild.json"
+sys.path.insert(0, str(ROOT / "tools"))
+from league.card_index import behavior_pin, registration_sites  # noqa: E402
+from league.cardgen.generate import class_name, load_facts, render_numbers  # noqa: E402
+
 ENGINE_DIR = ROOT / "engine" / "SabberStoneCore" / "src" / "CardSets" / "Client" / "Sets" / "League"
 PROOF_DIR = ROOT / "tests" / "league" / "Cards"
 WIKI_CACHE = ROOT / "private" / "wiki-cache"
@@ -30,10 +31,6 @@ def _tag_of_mechanic() -> dict:
     """机制名 → GameTag 名：tools/league/config/cardgen.json（不硬编码）。"""
     cfg = json.loads((Path(__file__).resolve().parent.parent / "config" / "cardgen.json").read_text(encoding="utf-8"))
     return cfg["mechanics"]
-
-
-def _rows(path):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def _wiki(title: str, card_id: str) -> Path | None:
@@ -52,35 +49,35 @@ def _wiki(title: str, card_id: str) -> Path | None:
         return None
 
 
-def _facts(card_id: str):
-    zh = next((r for r in _rows(ZH) if r.get("id") == card_id), None)
-    en = next((r for r in _rows(EN) if r.get("id") == card_id), None)
-    wild = _rows(WILD)
-    row = next((r for r in wild["overlay"]["cards"] if r.get("id") == card_id), None)
-    return zh, en, row
-
-
 def _clean(text: str) -> str:
     return re.sub(r"\s+", " ", (text or "").replace("[x]", "").replace("<b>", "").replace("</b>", "")
                   .replace("<i>", "").replace("</i>", "").replace("\n", " ").replace("\xa0", " ")).strip()
 
 
-def skeleton(card_id: str, fetch_wiki: bool = True) -> None:
-    zh, en, row = _facts(card_id)
-    if not row:
-        print(f"{card_id}: wild.json 没有行 —— 先进池（tokens.txt/meta）再生成"); return
-    if not zh:
-        print(f"{card_id}: 卡表没有中文名 —— 先 carddb 刷新"); return
-    fp, dbf = row.get("fp"), row.get("dbf")
-    cost, atk, health = row.get("cost", row.get("tags", [None]) and None), None, None
+def skeleton(card_id: str, fetch_wiki: bool = True, *, facts=None, sites=None) -> None:
+    facts = facts if facts is not None else load_facts(ROOT)
+    sites = sites if sites is not None else registration_sites(ENGINE_DIR.parents[2])
+    row = facts["wild"].get(card_id) or facts["base"].get(card_id)
+    if not row or (card_id in facts["wild"] and not row.get("fp")):
+        print(f"{card_id}: 缺少有效公开定义，请先核对卡表")
+        return
+    zh, en = facts["zh"].get(card_id), facts["en"].get(card_id)
+    if not zh or not en or not row.get("dbf"):
+        print(f"{card_id}: 缺少双语卡表或 dbf，请先核对卡表")
+        return
+    if card_id in sites and not (ENGINE_DIR / f"{card_id}.cs").exists():
+        print(f"{card_id}: 已有注册，跳过 {sites[card_id]}")
+        return
+    dbf = row["dbf"]
+    version = f', Version = "{behavior_pin(row)}"' if behavior_pin(row) else ""
     tags = dict(row.get("tags") or [])
-    cost = tags.get(48); atk = tags.get(47); health = tags.get(45)
+    cost, atk, health = tags.get(48), tags.get(47), tags.get(45)
     name, text = zh.get("name", ""), _clean(zh.get("text", ""))
-    # proof 的文本断言用 enUS 文本：引擎 card.Text 装的是英文（gen_league_facts 的口径），断中文全红（实测）。
-    en_text = _clean(en.get("text", ""))
-    en_name, card_class, ctype = en.get("name", ""), zh.get("cardClass", ""), zh.get("type", "")
+    en_name, ctype = en.get("name", ""), zh.get("type", "")
     tag_map = _tag_of_mechanic()
     mechanics = [tag_map[m] for m in (zh.get("mechanics") or []) if m in tag_map]
+    symbol = class_name(card_id)
+    numbers = render_numbers(card_id, en_name, ctype, mechanics, facts)
     kw = " && ".join(f"card[GameTag.{m}] == 1" for m in mechanics) or "…（卡面关键字照行核对）"
 
     engine_path = ENGINE_DIR / f"{card_id}.cs"
@@ -99,16 +96,16 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>
     /// {name}（{card_id}，dbf {dbf}）：照卡表行写（成本 {cost}，攻/血 {atk}/{health}，{ctype}）。
     /// 卡面文本「{text}」。
-    /// 规则出处（Hearthstone Wiki 的 {en_name} 页，下载原页读过）：TODO 代理填——引用 Notes/Rulings
+    /// 规则出处（Hearthstone Wiki 的 {en_name} 页，核对原页后填写）：TODO 代理填——引用 Notes/Rulings
     /// 原句；页面没有裁定的写「页面无 Rulings，按卡面文本实现」。
     /// 读法：TODO 代理填（页面没写明的地方，按引擎既有口径，写明哪条口径）。
     /// </summary>
-    internal static class {en_name.replace("'", "").replace(",", "").replace(" ", "") or card_id}
+    internal static class {symbol}
     {{
-        [LeagueCard("{card_id}", {dbf}, Version = "{fp}")]
+        [LeagueCard("{card_id}", {dbf}{version})]
         internal static void Configure(Card card)
         {{
-            card.Implemented = true;
+            card.Implemented = false; // 行为和场景断言补齐后再开启。
             // 排除出 Legacy 随机池不需要写：Cards.cs 的随机池过滤已按 LeagueFacts.IsLeagueAdded 排掉新增卡
             // （ExcludeFromLegacyRandomPools 是只读计算属性，骨架模板赋值过它，CS0200）。
             // TODO 代理填：Power（任务树/触发/光环），关键字在卡表行里（{kw}），不用补标签。
@@ -135,7 +132,7 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // {name}（{card_id}，引擎文件 Sets/League/{card_id}.cs）的逐卡证明：卡表数值、卡面文本、
 // 每条能力一组断言（场景断结果，不做冒烟替代）、末尾一行冒烟局。
 // 检查信息用英文：有些 Windows 终端会把中文输出显示成乱码。
-internal static class {en_name.replace("'", "").replace(",", "").replace(" ", "") or card_id}Proof
+internal static class {symbol}Proof
 {{
     private const string Id = "{card_id}";
 
@@ -148,17 +145,7 @@ internal static class {en_name.replace("'", "").replace(",", "").replace(" ", ""
         Smoke();
     }}
 
-    // 卡表行（facts/league/wild.json）的真实数值——生成器预填，不许手抄。
-    private static void Numbers()
-    {{
-        var card = Cards.FromId(Id);
-        Check(card.Type == CardType.{ctype.upper()} && card.Cost == {cost} && card[GameTag.ATK] == {atk} && card[GameTag.HEALTH] == {health}
-            && card.Class == CardClass.{str(card_class).upper()} && card.Rarity == Rarity.{str(zh.get("rarity", "")).upper()},
-            $"{en_name} is a {cost} mana {{card[GameTag.ATK]}}/{{card[GameTag.HEALTH]}} {str(card_class).lower()} {str(zh.get("rarity", "")).lower()}: {{card.Cost}} mana, {{card[GameTag.ATK]}}/{{card[GameTag.HEALTH]}}");
-        string text = System.Text.RegularExpressions.Regex.Replace(
-            card.Text.Replace("[x]", "").Replace("<b>", "").Replace("</b>", "").Replace("\\n", " "), @"\\s+", " ");
-        Check(text.Contains("{en_text[:60]}"), $"its text: {{text}}");
-    }}
+{numbers}
 
     private static void Smoke()
     {{
@@ -182,8 +169,10 @@ def main(argv):
     if not ids:
         print(__doc__)
         return 2
+    facts = load_facts(ROOT)
+    sites = registration_sites(ENGINE_DIR.parents[2])
     for card_id in ids:
-        skeleton(card_id, fetch_wiki)
+        skeleton(card_id, fetch_wiki, facts=facts, sites=sites)
     return 0
 
 

@@ -33,7 +33,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal static PoolRequirement[] Pools() => new[] { new PoolRequirement("cheap-spell", SpellPool, new[] { "MAGE" }) };
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 1d13a655b1b4）。
-        [LeagueCard("RLK_546", 84752, Version = "1d13a655b1b4")]
+        [LeagueCard("RLK_546", 84752, Version = "f202c7ffc145")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

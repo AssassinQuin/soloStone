@@ -13,7 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class SilverSerpentEnchant
     {
-        [LeagueCard("WW_808e", 101940, Version = "46ebca9a926c")]
+        [LeagueCard("WW_808e", 101940, Version = "ebfe652a1879")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

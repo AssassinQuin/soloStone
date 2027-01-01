@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class AltruisTheOutcastModern
     {
-        [LeagueCard("BT_937", 56652, Version = "b476303fbf76")]
+        [LeagueCard("BT_937", 56652, Version = "eef02736166d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

@@ -10,11 +10,47 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class ChromaticEggEnchant
     {
-        [LeagueCard("DRG_086e", 59721, Version = "04719423f93c")]
+        [LeagueCard("DRG_086e", 59721, Version = "578d950511a5", UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power();
         }
     }
+}
+
+namespace SabberStoneCore.CardSets.Standard
+{
+	using System.Collections.Generic;
+	using SabberStoneCore.Actions;
+	using SabberStoneCore.Auras;
+	using SabberStoneCore.Enchants;
+	using SabberStoneCore.Conditions;
+	using SabberStoneCore.Enums;
+	using SabberStoneCore.Model;
+	using SabberStoneCore.Model.Zones;
+	using SabberStoneCore.Model.Entities;
+	using SabberStoneCore.Tasks;
+	using SabberStoneCore.Tasks.SimpleTasks;
+	using SabberStoneCore.Triggers;
+	using SabberStoneCore.src.Loader;
+	// ReSharper disable RedundantEmptyObjectOrCollectionInitializer
+
+	public partial class DragonsCardsGen
+	{
+		private static void Define_DRG_086e(IDictionary<string, CardDef> cards)
+		{
+			// ---------------------------------- ENCHANTMENT - NEUTRAL
+			// [DRG_086e] What's in the Egg? (*) - COST:0
+			// - Set: dragons,
+			// --------------------------------------------------------
+			// Text: It's a mystery...@{0} is inside! <i>(Only you can see this.)</i>
+			// --------------------------------------------------------
+			cards.Add("DRG_086e", new CardDef(new Power
+			{
+				// TODO [DRG_086e] What's in the Egg? && Test: What's in the Egg?_DRG_086e
+				//Enchant = Enchants.Enchants.GetAutoEnchantFromText("DRG_086e")
+			}));
+		}
+	}
 }

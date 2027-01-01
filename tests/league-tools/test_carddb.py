@@ -37,6 +37,21 @@ def facts(path: Path, rows: list) -> None:
 
 
 class VersionTests(LeagueCase):
+    def test_only_printed_numbers_leave_behavior_pin_unchanged(self):
+        original = card("A_001")
+        baseline = carddb.fingerprints(original)
+        for key in ("cost", "attack", "health", "armor"):
+            updated = carddb.fingerprints({**original, key: 4})
+            self.assertNotEqual(updated["fp"], baseline["fp"])
+            self.assertNotEqual(updated["statsFp"], baseline["statsFp"])
+            self.assertEqual(updated["behaviorFp"], baseline["behaviorFp"])
+        for change in ({"overload": 2}, {"text": "造成2点伤害。"}, {"spellDamage": 1}, {"mechanics": ["TAUNT"]}):
+            updated = carddb.fingerprints({**original, **change})
+            self.assertNotEqual(updated["behaviorFp"], baseline["behaviorFp"])
+            self.assertEqual(updated["statsFp"], baseline["statsFp"])
+        self.assertNotEqual(carddb.fingerprints(original, {"text": "Draw 2 cards."})["behaviorFp"],
+                            baseline["behaviorFp"])
+
     def test_name_set_rarity_and_order_do_not_matter(self):
         a = card("A_001", mechanics=["TAUNT", "BATTLECRY"], races=["BEAST", "DEMON"], name="Old name")
         b = card("A_001", mechanics=["BATTLECRY", "TAUNT"], races=["DEMON", "BEAST"], name="New name", rarity="EPIC", set="TGT")

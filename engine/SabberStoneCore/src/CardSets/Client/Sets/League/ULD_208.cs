@@ -17,11 +17,55 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 53409;
 
-        [LeagueCard("ULD_208", 53409)]
+        [LeagueCard("ULD_208", 53409, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { DeathrattleTask = new HealTask(3, EntityType.HERO) };
         }
     }
+}
+
+namespace SabberStoneCore.CardSets.Standard
+{
+	using System.Collections.Generic;
+	using SabberStoneCore.Actions;
+	using SabberStoneCore.Auras;
+	using SabberStoneCore.Enchants;
+	using SabberStoneCore.Conditions;
+	using SabberStoneCore.Enums;
+	using SabberStoneCore.Model;
+	using SabberStoneCore.Model.Zones;
+	using SabberStoneCore.Model.Entities;
+	using SabberStoneCore.Tasks;
+	using SabberStoneCore.Tasks.SimpleTasks;
+	using SabberStoneCore.Triggers;
+	using SabberStoneCore.src.Loader;
+	// ReSharper disable RedundantEmptyObjectOrCollectionInitializer
+
+	public partial class UldumCardsGen
+	{
+		private static void Define_ULD_208(IDictionary<string, CardDef> cards)
+		{
+			// --------------------------------------- MINION - NEUTRAL
+			// [ULD_208] Khartut Defender - COST:6 [ATK:3/HP:4]
+			// - Set: uldum, Rarity: rare
+			// --------------------------------------------------------
+			// Text: [x]<b>Taunt</b>, <b>Reborn</b>
+			//       <b>Deathrattle:</b> Restore #3
+			//       Health to your hero.
+			// --------------------------------------------------------
+			// GameTag:
+			// - TAUNT = 1
+			// - DEATHRATTLE = 1
+			// - REBORN = 1
+			// --------------------------------------------------------
+			cards.Add("ULD_208", new CardDef(new Power
+			{
+				// TODO [ULD_208] Khartut Defender && Test: Khartut Defender_ULD_208
+				//PowerTask = null,
+				//Trigger = null,
+			}));
+		}
+	}
 }

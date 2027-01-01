@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class KulTiranChaplainEnchant
     {
-        [LeagueCard("EX1_195e", 60072, Version = "31a035fc19bf")]
+        [LeagueCard("EX1_195e", 60072, Version = "89c1c34d9ed5")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

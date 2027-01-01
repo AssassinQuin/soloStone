@@ -31,7 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static readonly OfflinePoolFilter MurlocPool =
             OfflinePoolFilter.Random(type: CardType.MINION, race: Race.MURLOC);
 
-        [LeagueCard("ULD_172", 53985)]
+        [LeagueCard("ULD_172", 53985, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -62,4 +62,41 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             }
         }
     }
+}
+
+namespace SabberStoneCore.CardSets.Standard
+{
+	using System.Collections.Generic;
+	using SabberStoneCore.Actions;
+	using SabberStoneCore.Auras;
+	using SabberStoneCore.Enchants;
+	using SabberStoneCore.Conditions;
+	using SabberStoneCore.Enums;
+	using SabberStoneCore.Model;
+	using SabberStoneCore.Model.Zones;
+	using SabberStoneCore.Model.Entities;
+	using SabberStoneCore.Tasks;
+	using SabberStoneCore.Tasks.SimpleTasks;
+	using SabberStoneCore.Triggers;
+	using SabberStoneCore.src.Loader;
+	// ReSharper disable RedundantEmptyObjectOrCollectionInitializer
+
+	public partial class UldumCardsGen
+	{
+		private static void Define_ULD_172(IDictionary<string, CardDef> cards)
+		{
+			// ----------------------------------------- SPELL - SHAMAN
+			// [ULD_172] Plague of Murlocs - COST:3
+			// - Set: uldum, Rarity: epic
+			// --------------------------------------------------------
+			// Text: Transform all minions into random Murlocs.
+			// --------------------------------------------------------
+			cards.Add("ULD_172", new CardDef(new Power
+			{
+				// TODO [ULD_172] Plague of Murlocs && Test: Plague of Murlocs_ULD_172
+				//PowerTask = null,
+				//Trigger = null,
+			}));
+		}
+	}
 }

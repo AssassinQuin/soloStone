@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// Body Swap（TTN_920t7e；ScriptTag 不用：互换没有增量语义，只记事件）。</summary>
     internal static class MimironsSwitch
     {
-        [LeagueCard("TTN_920t7", 97692, Version = "b247e5221f23")]
+        [LeagueCard("TTN_920t7", 97692, Version = "ac4c968288f9")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

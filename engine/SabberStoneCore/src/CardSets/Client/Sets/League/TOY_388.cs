@@ -23,7 +23,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class ChalkArtist
     {
-        [LeagueCard("TOY_388", 103566, Version = "5d1e62d15638")]
+        [LeagueCard("TOY_388", 103566, Version = "5fdeae192be1")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

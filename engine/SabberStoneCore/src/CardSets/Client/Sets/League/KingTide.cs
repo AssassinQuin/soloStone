@@ -21,7 +21,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 「施放者的下一个回合结束」：挂上时把施放回合记在附魔的私有标签上，回合结束触发的
     /// OwnerCondition 要求「是施放者的回合结束、且不是施放当时那个回合」。
     /// </summary>
-    internal static class KingTide
+    internal static partial class KingTide
     {
         internal const int DbfId = 106375;
         // VAC_524e 己方手牌法术 5 费
@@ -34,17 +34,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static readonly SelfCondition ExpireAtMyNextTurnEnd = new SelfCondition(me =>
             me.Controller == me.Game.CurrentPlayer && me[CastTurn] != me.Game.Turn);
 
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 b2b0b2e78b0a）。
-        [LeagueCard("VAC_524", 106375, Version = "b2b0b2e78b0a")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = StateTaskList.Chain(
-                new AddEnchantmentTask("VAC_524e", EntityType.CONTROLLER),
-                new AddEnchantmentTask("VAC_524e2", EntityType.OP_CONTROLLER),
-                new CustomTask(StampTurn)) };
-        }
-
         // 把施放回合记到两张附魔上（附魔实体的 controller 都是施放者，一张在施放者身上、一张在对面的控制器实体上）。
         private static void StampTurn(Game g, Controller c, IEntity s, IPlayable t, TaskStack k)
         {
@@ -52,28 +41,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 foreach (Enchantment enchantment in controller.AppliedEnchantments ?? new List<Enchantment>())
                     if (enchantment.Card.Id == "VAC_524e" || enchantment.Card.Id == "VAC_524e2")
                         enchantment[CastTurn] = g.Turn;
-        }
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 a40390302d8e）。
-        [LeagueCard("VAC_524e", 106376, Version = "a40390302d8e")]
-        internal static void ConfigureHandEnchantment(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Aura = new Auras.Aura(AuraType.HAND, Effects.SetCost(5)) {
-                Condition = SelfCondition.IsSpell,
-                RemoveTrigger = (TriggerType.TURN_END, ExpireAtMyNextTurnEnd)
-            } };
-        }
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 a40390302d8e）。
-        [LeagueCard("VAC_524e2", 109149, Version = "a40390302d8e")]
-        internal static void ConfigureOpponentHandEnchantment(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Aura = new Auras.Aura(AuraType.OP_HAND, Effects.SetCost(5)) {
-                Condition = SelfCondition.IsSpell,
-                RemoveTrigger = (TriggerType.TURN_END, ExpireAtMyNextTurnEnd)
-            } };
         }
     }
 }

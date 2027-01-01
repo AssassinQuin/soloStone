@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 {
     internal static class Anetheron
     {
-        [LeagueCard("SW_092", 64903, Version = "f08a7f9ba441")]
+        [LeagueCard("SW_092", 64903, Version = "b7d589d64f5c")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

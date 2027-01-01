@@ -15,7 +15,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 潜行到你的下个回合（附魔 TTN_920t6e1，下回合开始撤）。</summary>
     internal static class MimironsCloakfield
     {
-        [LeagueCard("TTN_920t6", 97691, Version = "bd3b8b56650b")]
+        [LeagueCard("TTN_920t6", 97691, Version = "97f4f426c748")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

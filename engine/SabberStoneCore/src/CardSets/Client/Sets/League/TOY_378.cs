@@ -26,7 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const GameTag Resolving = (GameTag)32562;
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 688c066eafb8）。
-        [LeagueCard("TOY_378", 103354, Version = "688c066eafb8")]
+        [LeagueCard("TOY_378", 103354, Version = "2c775b105b48")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

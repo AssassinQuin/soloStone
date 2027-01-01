@@ -35,7 +35,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 55105;
 
-        [LeagueCard("DRG_037", 55105)]
+        [LeagueCard("DRG_037", 55105, UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -70,4 +70,47 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             }
         };
     }
+}
+
+namespace SabberStoneCore.CardSets.Standard
+{
+	using System.Collections.Generic;
+	using SabberStoneCore.Actions;
+	using SabberStoneCore.Auras;
+	using SabberStoneCore.Enchants;
+	using SabberStoneCore.Conditions;
+	using SabberStoneCore.Enums;
+	using SabberStoneCore.Model;
+	using SabberStoneCore.Model.Zones;
+	using SabberStoneCore.Model.Entities;
+	using SabberStoneCore.Tasks;
+	using SabberStoneCore.Tasks.SimpleTasks;
+	using SabberStoneCore.Triggers;
+	using SabberStoneCore.src.Loader;
+	// ReSharper disable RedundantEmptyObjectOrCollectionInitializer
+
+	public partial class DragonsCardsGen
+	{
+		private static void Define_DRG_037(IDictionary<string, CardDef> cards)
+		{
+			// ----------------------------------------- MINION - ROGUE
+			// [DRG_037] Flik Skyshiv - COST:6 [ATK:4/HP:4]
+			// - Set: dragons, Rarity: legendary
+			// --------------------------------------------------------
+			// Text: [x]<b>Battlecry:</b> Destroy a
+			//       minion and all copies of it
+			//       <i>(wherever they are)</i>.
+			// --------------------------------------------------------
+			// GameTag:
+			// - ELITE = 1
+			// - BATTLECRY = 1
+			// --------------------------------------------------------
+			cards.Add("DRG_037", new CardDef(new Power
+			{
+				// TODO [DRG_037] Flik Skyshiv && Test: Flik Skyshiv_DRG_037
+				//PowerTask = null,
+				//Trigger = null,
+			}));
+		}
+	}
 }

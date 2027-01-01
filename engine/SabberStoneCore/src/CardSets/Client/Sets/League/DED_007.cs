@@ -22,7 +22,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class DefiasBlastfisher
     {
-        [LeagueCard("DED_007", 65601, Version = "2c5e1acfca0d")]
+        [LeagueCard("DED_007", 65601, Version = "2dc510b974df")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

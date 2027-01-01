@@ -9,7 +9,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class FollowTheFootsteps
+    internal static partial class FollowTheFootsteps
     {
         internal const int DbfId = 127041;
         private static OfflinePoolFilter Filter() => OfflinePoolFilter.Discover(type: CardType.MINION, keyword: GameTag.STEALTH);
@@ -28,16 +28,5 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 if (chosen.Zone == c.HandZone) FollowRules.Grant((IPlayable)s, chosen, "CAP_002e");
             })
         };
-
-        [StandardCard("CAP_002", DbfId)]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new DecisionSpellTask("client/CAP_002/v1", Steps()) };
-        }
-
-        [StandardCard("CAP_002e", 127043)]
-        internal static void ConfigureGrant(Card card) => FollowRules.ConfigureGrant(card,
-            StateTaskList.Suspendable("client/CAP_002e/v1", Steps()));
     }
 }

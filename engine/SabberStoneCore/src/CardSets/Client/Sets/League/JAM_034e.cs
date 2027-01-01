@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class LeagueCard_JAM_034e
     {
-        [LeagueCard("JAM_034e", 95406, Version = "333ee1b69fd0")]
+        [LeagueCard("JAM_034e", 95406, Version = "052c70fe4795")]
         internal static void Configure(Card card)
         {
             EnemySpellTax.ConfigureTax(card, 2);

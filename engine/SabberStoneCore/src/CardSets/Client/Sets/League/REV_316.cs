@@ -30,7 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 加 Generic.LeaveTheGame 悄悄收走（不算破坏、不触发亡语）。场上满员时移不回战场：武器留着，
     /// 等下一次英雄攻击再试（声明的近似，页面没有裁定）。
     /// </summary>
-    internal static class RemorniaLivingBlade
+    internal static partial class RemorniaLivingBlade
     {
         internal const int DbfId = 77704;
         internal const int WeaponDbfId = 77705;
@@ -42,7 +42,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const GameTag CarriedAtk = (GameTag)32329;
         private const GameTag CarriedHealth = (GameTag)32330;
 
-        [LeagueCard(Id, DbfId, Version = "71ecd79a96dd")]
+        [LeagueCard("REV_316", DbfId, Version = "b5de8a72a151")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -69,36 +69,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                         weapon.Card.Power?.Aura?.Activate(weapon);
                         weapon.Card.Power?.Trigger?.Activate(weapon);
                         controller.Hero.AddWeapon(weapon);
-                    })
-                }
-            };
-        }
-
-        // 活体利刃蕾茉妮雅（武器本体）（REV_316t，dbf 77705）：7 费武器 5/10。「在你的英雄攻击后，将这把剑移回战场。」
-        [LeagueCard(WeaponId, WeaponDbfId, Version = "2b2e1306e9a7")]
-        internal static void ConfigureWeapon(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
-                    TriggerSource = TriggerSource.HERO,
-                    SingleTask = new CustomTask((game, controller, source, target, stack) => {
-                        if (!(controller.Hero.Weapon is Weapon remornia) || remornia.Card.Id != WeaponId) return;
-                        // 场上满员移不回战场：武器留着，下一次英雄攻击再试（声明的近似）。
-                        if (controller.BoardZone.IsFull) return;
-                        int atk = remornia.AttackDamage;
-                        int durability = remornia.Durability;
-                        int carriedAtk = remornia[CarriedAtk];
-                        int carriedHealth = remornia[CarriedHealth];
-                        controller.Hero.ClearWeapon();
-                        Generic.LeaveTheGame(controller, remornia);
-                        var body = Entity.FromCard(controller, Cards.FromId(Id)) as Minion;
-                        if (body == null) return;
-                        body[GameTag.ATK] = atk - carriedAtk;             // 基础部分先落好
-                        body[GameTag.HEALTH] = durability - carriedHealth;
-                        Generic.SummonBlock(game, body, -1, null);
-                        if (carriedAtk != 0 || carriedHealth != 0)        // 增益增量作为真实附魔重挂（36.0 官方读法）
-                            Generic.AddEnchantmentBlock(game, CarryEnchant, body, body, carriedAtk, carriedHealth);
                     })
                 }
             };

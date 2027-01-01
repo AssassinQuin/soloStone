@@ -33,7 +33,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 都带这个触发器，池都是这四个；被换下去的技能的触发器由 SwappingHeroPowerRules.Replace 自己摘掉。
     /// 英雄牌换英雄、加护甲、装卡表指向的技能是引擎原来就会的（Actions/PlayCard.cs 的 PlayHeroCore）。
     /// </summary>
-    internal static class BrukanOfTheElements
+    internal static partial class BrukanOfTheElements
     {
         internal const string Earth = "AV_258pt", Water = "AV_258p2", Fire = "AV_258pt3", Lightning = "AV_258pt4";
 
@@ -53,7 +53,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 乐队经理的同一道题是把状态放在乐队里，这里的选择状态放在英雄实体上，战吼收尾时清掉。
         private const GameTag PickedInvocations = (GameTag)32705;
 
-        [LeagueCard("AV_258", 67779, Version = "986d39e41e7f")]
+        [LeagueCard("AV_258", 67779, Version = "cb7d23a3e7a1")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -85,40 +85,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private static string[] Unpicked(IEntity source) => Invocations
             .Where((id, i) => (source[PickedInvocations] & (1 << i)) == 0).ToArray();
 
-        // 总技能没有自己可点的效果（卡面文本「Call upon a different Element every turn!」说的就是切换）。
-        // AV_258pt7 是卡表指向的技能：英雄牌打出时它先就位，战吼的收尾马上把它换成祈咒；万一带不出收尾
-        // （英雄技能被禁的场合），它留在技能位上过了回合也会换，兜底的写法同雷诺的手枪。
-        // AV_258p 是 wiki 标成 unused 的旧技能（「a temp Hero Power for visual representation only. It will be
-        // immediately replaced once Bru'kan's Battlecry is resolved.」）：引擎从卡表标签装的是 AV_258pt7，这张进不了
-        // 技能位；文本相同，兜底的触发相同。
-        [LeagueCard("AV_258pt7", 82021, Version = "d3c3fc967ee6")]
-        internal static void ConfigureCommand(Card card) => Placeholder(card);
-
-        [LeagueCard("AV_258p", 67802, Version = "d3c3fc967ee6")]
-        internal static void ConfigureMastery(Card card) => Placeholder(card);
-
         private static void Placeholder(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { Trigger = SwappingHeroPowerRules.EachTurn(Invocations) };
         }
-
-        // 大地祈咒（AV_258pt，dbf 70519）：「召唤两个2/3并具有嘲讽的元素。每回合切换。」
-        [LeagueCard("AV_258pt", 70519, Version = "883c5706ddc8")]
-        internal static void ConfigureEarth(Card card) => Invocation(card, new SummonTask(Elemental, 2));
-
-        // 流水祈咒（AV_258p2，dbf 70520）：「为所有友方角色恢复#6点生命值。每回合切换。」友方角色是英雄加随从
-        // （IncludeTask 的 FRIENDS）。
-        [LeagueCard("AV_258p2", 70520, Version = "e614836ee575")]
-        internal static void ConfigureWater(Card card) => Invocation(card, new HealTask(6, EntityType.FRIENDS));
-
-        // 火焰祈咒（AV_258pt3，dbf 70521）：「对敌方英雄造成$6点伤害。每回合切换。」
-        [LeagueCard("AV_258pt3", 70521, Version = "9dcad80e1858")]
-        internal static void ConfigureFire(Card card) => Invocation(card, new DamageTask(6, EntityType.OP_HERO));
-
-        // 闪电祈咒（AV_258pt4，dbf 70522）：「对所有敌方随从造成$2点伤害。每回合切换。」
-        [LeagueCard("AV_258pt4", 70522, Version = "9cecc2107cc1")]
-        internal static void ConfigureLightning(Card card) => Invocation(card, new DamageTask(2, EntityType.OP_MINIONS));
 
         // 四个祈咒的共同点：2 费英雄技能，自带效果，回合结束时换池里的另一个。
         private static void Invocation(Card card, ISimpleTask effect)
@@ -127,34 +98,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Power = new Power { PowerTask = effect, Trigger = SwappingHeroPowerRules.EachTurn(Invocations) };
         }
 
-        // 大地祈咒的法术衍生牌（AV_258t，dbf 67815）：0 费法术，「召唤两个2/3并具有嘲讽的元素。」
-        [LeagueCard("AV_258t", 67815, Version = "fb8dab38f1b1")]
-        internal static void ConfigureEarthSpell(Card card) => Spell(card, new SummonTask(Elemental, 2));
-
-        // 流水祈咒的法术衍生牌（AV_258t2，dbf 67816）：0 费法术，「为所有友方角色恢复6点生命值。」
-        [LeagueCard("AV_258t2", 67816, Version = "c4b58d42aa73")]
-        internal static void ConfigureWaterSpell(Card card) => Spell(card, new HealTask(6, EntityType.FRIENDS));
-
-        // 火焰祈咒的法术衍生牌（AV_258t3，dbf 67817）：0 费法术，「对敌方英雄造成6点伤害。」
-        [LeagueCard("AV_258t3", 67817, Version = "e133cb5e78c5")]
-        internal static void ConfigureFireSpell(Card card) => Spell(card, new DamageTask(6, EntityType.OP_HERO));
-
-        // 闪电祈咒的法术衍生牌（AV_258t4，dbf 67818）：0 费法术，「对所有敌方随从造成2点伤害。」
-        [LeagueCard("AV_258t4", 67818, Version = "2ea44ab8360a")]
-        internal static void ConfigureLightningSpell(Card card) => Spell(card, new DamageTask(2, EntityType.OP_MINIONS));
-
         // 四张法术衍生牌的共同点：0 费法术，效果和同名的祈咒一样；它们是衍生牌，战吼不施放它们（见文件注释）。
         private static void Spell(Card card, ISimpleTask effect)
         {
             card.Implemented = true;
             card.Power = new Power { PowerTask = effect };
-        }
-
-        // 土灵守护者（AV_258t6，dbf 70123）：2 费 2/3 的元素随从，嘲讽是卡表自带的标签，自己没有行为。
-        [LeagueCard("AV_258t6", 70123, Version = "3a219d269c9d")]
-        internal static void ConfigureElemental(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

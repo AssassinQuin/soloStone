@@ -29,7 +29,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 私有标签：被科隆加恩抢过的随从。跟着实体走（打出、回手不掉）。
         internal const GameTag Stolen = (GameTag)34816;
 
-        [LeagueCard("TTN_330", DbfId, Version = "43dba436cbee")]
+        [LeagueCard("TTN_330", DbfId, Version = "6f0ff24db798")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

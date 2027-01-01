@@ -20,13 +20,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// Enchant 只做 HONORABLE_KILL 标签，穆维里克离场或被沉默光环散、标签跟着走，被授予者被沉默光环重挂
     ///（wiki 的裁定）。突袭在卡表行里（791），不补。</para>
     /// </summary>
-    internal static class WingCommanderMulverick
+    internal static partial class WingCommanderMulverick
     {
         internal const string Id = "AV_293";
         internal const string Grant = "AV_293e";
         internal const string Wyvern = "AV_293t";
 
-        [LeagueCard("AV_293", 70292, Version = "3a3ff02ce8fb")]
+        [LeagueCard("AV_293", 70292, Version = "44e6aaacaa05")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -39,28 +39,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             // 授予的任务（E34）：这里只声明，判定和入队在 Actions/HonorableKillRules；AV_293e 的 Enchant
             // 只做 HONORABLE_KILL 标签（ConfigureGrant）。
             HonorableKillRules.DeclareGrant(card, new SummonTask(Wyvern));
-        }
-
-        // 空袭（AV_293e，dbf 71349，穆维里克的附魔）：卡表文本「荣誉消灭：召唤一只 2/2 并具有突袭的双足飞龙。」
-        // 定义行自带 HONORABLE_KILL=1（1920）。它只做标签：光环把标签按次挂到友方随从上；真正授予的任务在
-        // 穆维里克的卡上声明（DeclareGrant），结算处问 TaskOf。行里的 791（突袭）不进附魔——那是卡表行的杂项标签，
-        // 附魔的 Enchant 以这里声明的为准。
-        [LeagueCard("AV_293e", 71349, Version = "36ab2601c1fa")]
-        internal static void ConfigureGrant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power
-            {
-                Enchant = new Enchant(new Effect(GameTag.HONORABLE_KILL, EffectOperator.SET, 1)),
-            };
-        }
-
-        // 突袭双足飞龙（AV_293t，dbf 71263）：2 费 2/2 突袭的衍生随从。数值和突袭都在卡表行里（791=1），
-        // 这里只登记行为存在。
-        [LeagueCard("AV_293t", 71263, Version = "6f7e39e8281d")]
-        internal static void ConfigureWyvern(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

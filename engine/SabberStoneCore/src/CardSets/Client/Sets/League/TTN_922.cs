@@ -17,7 +17,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const int DbfId = 97215;
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 073a7023fb14）。
-        [LeagueCard("TTN_922", 97215, Version = "073a7023fb14")]
+        [LeagueCard("TTN_922", 97215, Version = "3d94932bca98")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

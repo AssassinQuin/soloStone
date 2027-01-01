@@ -9,7 +9,7 @@ by search self-play. Use [current commands](docs/training-loop/RUN.md) for exper
 [training refactor plan](docs/training-loop/REFACTOR.md) for pending work. Scripted policies are optional
 diagnostics. Never treat historical recipes, private queue state or a fixture model as a production starting point.
 
-Card Standard/Wild membership derives from the set via a rotation config (`facts/league/sets.json`, read through `Card.PoolMode`); the retired pool flags and the cleanup ledger are tracker 2.3 history. Every Wild league behaviour is a single-card file carrying `[LeagueCard]`, auto-registered by `LeagueCardAttribute.Apply`, and mechanical card-file changes go through the Roslyn tool `tools/league/cardgen/LegacyConvert` (`--base-rows`, `--prune-consts`, `--rename-single`, `--dry-run`; the Python text-surgery attempt and the whole-class-move variant are PITFALLS entries). Container workflow notes: `--fast` outputs never return to the host tree — tree-mutating conversions run through the resident; the container lock wait prints progress every 30 s.
+Card Standard/Wild membership derives from the set via a rotation config (`facts/league/sets.json`, read through `Card.PoolMode`); the retired pool flags and the cleanup ledger are tracker 2.3 history. Every Wild league behaviour is a single-card file carrying `[LeagueCard]`, auto-registered by `CardRegistration.Apply`, and mechanical card-file changes go through the Roslyn tool `tools/league/cardgen/LegacyConvert` (`--base-rows`, `--prune-consts`, `--rename-single`, `--literal-ids`, `--unify-registrations <tsv>`, `--dry-run`; the Python text-surgery attempt and the whole-class-move variant are PITFALLS entries). Container workflow notes: `--fast` outputs never return to the host tree — tree-mutating conversions run through the resident; the container lock wait prints progress every 30 s.
 
 Training status lives in tracker 2.1. Older plans describe earlier experiments. Samples are format `solostone-samples/5` (`.ls5`), written by a simulator run without `--fast`; the advisor entry (`--advise-record`) works end to end. Alongside the training line runs the replay restoration campaign (owner, 2026-12-19, **first priority**): 100% real-match replay reproduction in batches on `main` — without it the engine's correctness and the trained models mean nothing; see tracker §2.1 for current results.
 Trace the play order, active board effects, choices and death history across a combo before attributing a difference to one card. `sim/league` is a small simulator that plays deck lists against each other under a greedy, a random, the Boarlock line (`line-boarlock`, a scripted teacher), a neural policy or the search policy, and `tools/league/replay_from_log.py` turns the owner's local `Power.log` files into anonymous replay records (the replayer replays them step-exact and converts them to sample files).
@@ -64,6 +64,7 @@ you finish; 2.3 is history and is read only where a question points into it.
 
 ## Cards
 
+- Before changing upstream behaviour, run `python -I -B tools/league/carddb.py audit <ID>` to locate explicit registrations and compare the embedded row with the local source. Use a literal ID as the first argument of `[LeagueCard]` so the maintenance tools can see it. See [the definition workflow](facts/league/README.md#review-a-card).
 - A card is identified by its card ID only (`SW_075`, `LOOT_017`). Names are for display, and a Chinese name or card text is
   copied from `facts/league/source/cards.zh.json` (`python tools/league/carddb.py show <ID>` prints the name), never
   translated: card agents wrote 蹂躏 for 毁灭跳击 `SC_004hp` and 改良 for 强化 on 2026-12-13; the old batch files
@@ -76,21 +77,26 @@ you finish; 2.3 is history and is read only where a question points into it.
 - `facts/violet-hold-2026-09.json` is the engine's base card file. It is never edited by hand.
 - A card's stats come from `facts/`; its behaviour is written in `engine/SabberStoneCore/src/CardSets/Client/Sets/`.
   How to write one is in the tracker's section 5. Every Wild league behaviour lives in its own file:
-  `Sets/League/<ID>.cs` with `[LeagueCard("ID", dbfId, Version = "<fp>")]` on `static void Configure(Card)`,
-  and its proof in `tests/league/Cards/<ID>.cs` (`card-<ID>`). Registration is automatic: `LeagueCardAttribute.Apply`
+  `Sets/League/<ID>.cs` with `[LeagueCard("ID", dbfId, Version = "<behaviorFp>")]` on `static void Configure(Card)`,
+  and its proof in `tests/league/Cards/<ID>.cs` (`card-<ID>`). Registration is automatic: `CardRegistration.Apply`
   reflects every static `[LeagueCard]` method (there is no central registry file; `LeagueCards.cs` is gone). `Version`
-  is the row's `fp`; `league-versions` lists the files whose fingerprint is stale. A base-file card with no definition
-  row (see below) writes `[LeagueCard("ID", dbfId)]` without `Version`; the card table (wild) is the single source of
+  is the row's `behaviorFp`; `league-versions` lists the files whose fingerprint is stale. A base-file card without fingerprints writes `[LeagueCard("ID", dbfId)]` without `Version`; the card table (wild) is the single source of
   truth and every card has exactly one definition.
+  Both attribute registration phases use `[LeagueCard]`. Keep `StandardModule = true` on early modules and
+  `UsesLegacy = true` exactly when the loader applies a same-ID CardDef first. Check inherited targeting,
+  entourage, reprints and power before changing the behaviour. Registration phase does not determine format legality.
 - From 2026-12-14 (the owner's rule) a change to an existing card's behaviour is made on the card in the standard form:
-  its own file with `[LeagueCard("ID", dbfId, Version = "<fp>")]` and its own proof
+  its own file with `[LeagueCard("ID", dbfId, Version = "<behaviorFp>")]` and its own proof
   `tests/league/Cards/<ID>.cs`. An upstream `*CardsGen.cs` registration is not patched in place. An engine-level fault
   is fixed in `Actions/<Mechanic>Rules.cs` with a proof and no card file changes. Mechanical normalization of old card
   files (attribute injection, base-row attributes, unused registration constants, single-card file naming) runs
   through the Roslyn tool `tools/league/cardgen/LegacyConvert` (`dotnet run --project tools/league/cardgen/LegacyConvert
-  -- /src` in the resident container; modes `--base-rows`, `--prune-consts`, `--rename-single`, `--dry-run`; idempotent).
-  Do not edit mechanical card-file shapes by hand or with ad-hoc text surgery. The split of the fingerprint into a
-  behaviour one and a numbers one is decided (tracker section 9) and not built.
+  -- /src` in the resident container; modes `--base-rows`, `--prune-consts`, `--rename-single`, `--literal-ids`, `--unify-registrations <tsv>`, `--dry-run`; idempotent).
+  Do not edit mechanical card-file shapes by hand or with ad-hoc text surgery. The order for splitting old registrations
+  is `--split-attributes`, then `--split-legacy`. Keep legacy-only definitions in `CardSets/Legacy/<ID>.cs` and
+  co-locate a dependent CardDef with its League declaration. Each token and enchantment owns its own file.
+  Use [card impact](facts/league/README.md#review-a-card) for affected proofs and development questions. Only
+  `behaviorFp` belongs in Version. Review `statsFp` separately, including effects that read printed numbers.
 - The per-mechanic recipes (which `Rules` file a mechanic lives in, which declaration face a card uses, which proof checks it) are
   tracker §2.2 (the hook-point index) and §5 (the card-writing reference); this file keeps only the rules and does not repeat them.
 - Engine code outside a card's own definition never names a card id: a card declares what it is in its own file (`card.<Property>`, a tag,

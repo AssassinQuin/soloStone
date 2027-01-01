@@ -20,13 +20,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 同炉石燃料 FurnaceFuel 的写法），从手里弃掉时蜘蛛按默认位置（最右）进场；满场时同样放不下就不放。
     /// 衍生物骨网蜘蛛（SCH_147t，dbf 60256）：1 费 2/1 的野兽，白板，没有文本。
     /// </summary>
-    internal static class BonewebEgg
+    internal static partial class BonewebEgg
     {
         internal const int DbfId = 59605;
         internal const int SpiderDbfId = 60256;
         internal const string SpiderId = "SCH_147t";
 
-        [LeagueCard("SCH_147", DbfId, Version = "c394dfd4e8ea")]
+        [LeagueCard("SCH_147", DbfId, Version = "d16dc6ade30a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -38,13 +38,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     SingleTask = new SummonTask(SpiderId, 2, SummonSide.DEFAULT)
                 }
             };
-        }
-
-        [LeagueCard(SpiderId, SpiderDbfId, Version = "c0ca2414ce10")]
-        internal static void ConfigureSpider(Card card)
-        {
-            // 白板衍生物：数值由定义行来，没有行为。
-            card.Implemented = true;
         }
     }
 }

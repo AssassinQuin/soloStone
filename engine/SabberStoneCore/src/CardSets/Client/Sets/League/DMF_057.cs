@@ -24,9 +24,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 写法同 CORE 的 Preparation（CorePreparation.ConfigureDiscount 的手牌光环）与责难（Sets/League/GIL_203.cs 的
     /// 「法术挂控制者附魔、附魔背光环」）。
     /// </summary>
-    internal static class LunarEclipse
+    internal static partial class LunarEclipse
     {
-        [LeagueCard("DMF_057", 61449, Version = "99174b7814d4")]
+        [LeagueCard("DMF_057", 61449, Version = "00d442b5405a")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -36,20 +36,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 PowerTask = ComplexTask.Create(
                     new DamageTask(3, EntityType.TARGET),
                     new AddEnchantmentTask("DMF_057o", EntityType.CONTROLLER))
-            };
-        }
-
-        // 月蚀的附魔（DMF_057o，dbf 61457）：「The next spell you cast costs (2) less.」只作为月蚀的附魔出现。
-        [LeagueCard("DMF_057o", 61457, Version = "0e183867a34d")]
-        internal static void ConfigureDiscount(Card card)
-        {
-            card.Implemented = true;
-            card.Tags[GameTag.TAG_ONE_TURN_EFFECT] = 1;
-            card.Power = new Power {
-                Aura = new Aura(AuraType.HAND, Effects.ReduceCost(2)) {
-                    Condition = SelfCondition.IsSpell,
-                    RemoveTrigger = (TriggerType.CAST_SPELL, SelfCondition.IsCurrentPlayer)
-                }
             };
         }
     }

@@ -15,25 +15,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 每次施放给英雄挂一张 BAR_546e（HEROPOWER_DAMAGE +1 的永久附魔，叠加）；英雄技能
     /// 造伤时 Generic.DamageCharFunc 会把 Hero.HeroPowerDamage 加进去。可以多次施放，逐张叠。
     /// </summary>
-    internal static class Wildfire
+    internal static partial class Wildfire
     {
         internal const int DbfId = 63062;
         internal const int EnchantmentDbfId = 63063;   // BAR_546e 英雄技能伤害 +1（可以叠，每次施放各挂一张）
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 3586e5e3f816）。
-        [LeagueCard("BAR_546", 63062, Version = "3586e5e3f816")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new AddEnchantmentTask("BAR_546e", EntityType.HERO) };
-        }
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 3d3e532fc9d9）。
-        [LeagueCard("BAR_546e", 63063, Version = "3d3e532fc9d9")]
-        internal static void ConfigureEnchantment(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(GameTag.HEROPOWER_DAMAGE, EffectOperator.ADD, 1) };
-        }
     }
 }

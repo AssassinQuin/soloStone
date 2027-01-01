@@ -27,7 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 私有标签：战吼抽到的那张恶魔（实体号）。
         internal const GameTag NemsyDemon = (GameTag)34819;
 
-        [LeagueCard("TOY_524", DbfId, Version = "a518d13ffed1")]
+        [LeagueCard("TOY_524", DbfId, Version = "4019d4a0aa8b")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

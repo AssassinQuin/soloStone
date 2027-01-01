@@ -9,7 +9,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class FollowTheFuse
+    internal static partial class FollowTheFuse
     {
         private static ISimpleTask Payload() => new CustomTask((g, c, s, t, stack) => {
             var source = (IPlayable)s;
@@ -21,16 +21,5 @@ namespace SabberStoneCore.CardSets.Client.Sets
             g.DeathProcessingAndAuraUpdate();
             FollowRules.Handoff(source, "CAP_101e", pirate: true);
         });
-
-        [StandardCard("CAP_101", 127013)]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = Payload() };
-        }
-
-        [StandardCard("CAP_101e", 127035)]
-        internal static void ConfigureGrant(Card card) => FollowRules.ConfigureGrant(card,
-            StateTaskList.Chain(FollowRules.Consume, Payload()));
     }
 }

@@ -16,9 +16,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// from the board.」），所以满场时它腾出的位置正好给召唤物；召唤物落在它死掉的位置（SummonSide.DEATHRATTLE）。本体还在场上时被触发
     /// 而场已满，就不召唤：SummonTask 场满时返回 STOP，包一层条件，不挡后面的任务。
     /// </summary>
-    internal static class SludgeBelcher
+    internal static partial class SludgeBelcher
     {
-        [LeagueCard("WON_128", 102672, Version = "678da01807dc")]
+        [LeagueCard("WON_128", 102672, Version = "9f3571ef9892")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -27,13 +27,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull),
                     new SummonTask("WON_128t", SummonSide.DEATHRATTLE))
             };
-        }
-
-        // 腐臭软泥（WON_128t）：1 费 1/2，嘲讽在定义里，没有行为。
-        [LeagueCard("WON_128t", 102716, Version = "5f270b022fbd")]
-        internal static void ConfigurePutridSlime(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

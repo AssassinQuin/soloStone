@@ -18,13 +18,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 亡语也不召唤。亡语：按记号找到那张牌，按它当前的卡牌定义召唤一个复制（新实体、落在它死掉的位置）；
     /// 那张牌后来被复活、被打出过也照常复制（复制的是牌，不是实体——页面上没有备注，这是最直接的读法）。
     /// </summary>
-    internal static class AmorphousSlime
+    internal static partial class AmorphousSlime
     {
         internal const int DbfId = 84357;
         // 私有标签：被弃掉的亡灵（实体号）。
         internal const GameTag MorphingDiscard = (GameTag)34818;
 
-        [LeagueCard("RLK_540", DbfId, Version = "e209814578d3")]
+        [LeagueCard("RLK_540", DbfId, Version = "d26df8b01589")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -45,14 +45,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                         .Summon(discarded.Card, EffectContext.DeathrattlePosition(controller, source));
                 })
             };
-        }
-
-        // 变形中（RLK_540e，dbf 97829）：「Discarded {0}.」只是个记号，没有数值。
-        [LeagueCard("RLK_540e", 97829, Version = "f55935414d98")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power();
         }
     }
 }

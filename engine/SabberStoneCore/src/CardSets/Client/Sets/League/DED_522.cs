@@ -12,23 +12,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 亡语装备武器走 WeaponTask（蟹甲托阿 TSC_937 的亡语同一条路）；武器装上即触发激活、离场即移除（Hero.AddWeapon /
     /// Zone.Remove 的规矩）。武器衍生物在下面。
     /// </summary>
-    internal static class CookieTheCook
+    internal static partial class CookieTheCook
     {
         internal const int DbfId = 65700;
 
-        [LeagueCard("DED_522", DbfId, Version = "51e5e0a1de61")]
+        [LeagueCard("DED_522", DbfId, Version = "09d484e8f32d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.Power = new Power { DeathrattleTask = new WeaponTask("DED_522t") };
-        }
-
-        // 曲奇的搅汤棒（DED_522t，dbf 66679）：「吸血」白板武器。2 攻、3 耐久（武器的耐久在卡表 health 里，加载时
-        // CardLoader 补成 DURABILITY 标签）和吸血都在定义标签里，没有行为；不进任何随机池。
-        [LeagueCard("DED_522t", 66679, Version = "31408a0b5464")]
-        internal static void ConfigureRod(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

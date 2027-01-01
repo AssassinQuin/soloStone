@@ -37,7 +37,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 手牌光环费用 -2，本局对战的剩余时间内（近似：线上版本只便宜「抽到的」牌，这里凡进手牌都便宜，
     /// 写法同伊利达雷研习的减费光环）。
     /// </summary>
-    internal static class FinalShowdown
+    internal static partial class FinalShowdown
     {
         internal const int Stage1DbfId = 64375;
         internal const int Stage2DbfId = 64376;
@@ -45,47 +45,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         internal const string RewardEnchantId = "SW_039te";
         internal const string KurtrusId = "SW_039t3_t";
         internal const string KurtrusEnchantId = "SW_039t3_te";
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 ce57a70a45d4）。
-        [LeagueCard("SW_039", 64375, Version = "ce57a70a45d4")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            // QUEST/QUESTLINE/任务线标记（362/1725/1192）由生成器按文本补进定义（见 gen_league_facts.py），
-            // 出牌路径在卡牌加载时就认出这是任务（Card.IsQuest 只在加载时算一次）。
-            // 前两段：QuestDefinition 的奖励是换段（NextStepIntoPlay），本段自己的即时奖励是 SW_039te，
-            // 由 Progress 在完成时补挂。最后一段：屠魔者库尔特鲁斯进手。
-            switch (card.AssetId)
-            {
-                case Stage1DbfId:
-                    QuestDefinition.Register(new QuestDefinition(Stage1DbfId, 5,
-                        QuestRewardKind.NextStepIntoPlay, "SW_039t"));
-                    break;
-                case Stage2DbfId:
-                    QuestDefinition.Register(new QuestDefinition(Stage2DbfId, 6,
-                        QuestRewardKind.NextStepIntoPlay, "SW_039t3"));
-                    break;
-                case Stage3DbfId:
-                    QuestDefinition.Register(new QuestDefinition(Stage3DbfId, 6,
-                        QuestRewardKind.CardToHand, KurtrusId));
-                    break;
-            }
-            card.Power = new Power { Trigger = new MultiTrigger(
-                new Trigger(TriggerType.DRAW) {
-                    TriggerSource = TriggerSource.FRIENDLY,
-                    SingleTask = Progress
-                },
-                new Trigger(TriggerType.TURN_END) {
-                    TriggerSource = TriggerSource.ALL, FastExecution = true,
-                    SingleTask = ResetProgress
-                }) };
-        }
-        // SW_039t 与上一张卡共用行为：转发包装，指纹钉 f83b346091fe。
-        [LeagueCard("SW_039t", 64376, Version = "f83b346091fe")]
-        internal static void Configure_SW039t(Card card) => Configure(card);
-        // SW_039t3 与上一张卡共用行为：转发包装，指纹钉 17f5bb1f91f9。
-        [LeagueCard("SW_039t3", 65243, Version = "17f5bb1f91f9")]
-        internal static void Configure_SW039t3(Card card) => Configure(card);
 
         // 己方进手的抽牌推进一格；完成时补挂本段自己的奖励光环（换段由 QuestRules 先装进任务位；
         // 换段不算抽牌事件，任务位里的下一段由它自己的触发器接着数）。
@@ -103,29 +62,5 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             if (s is Spell quest && quest.Zone == c.SecretZone && quest.QuestState is { Completing: false })
                 quest[GameTag.QUEST_PROGRESS] = 0;
         });
-
-        // 衍生附魔（阶段奖励）：你的手牌费用 -1 的光环，本局对战的剩余时间内。
-        [LeagueCard("SW_039te", 65244, Version = "0176f6969c5d")]
-        internal static void ConfigureRewardEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Aura = new Aura(AuraType.HAND, Effects.ReduceCost(1)) };
-        }
-
-        // 衍生随从屠魔者库尔特鲁斯（SW_039t3_t）：战吼把 SW_039t3_te 挂给玩家（本局的剩余时间内）。
-        [LeagueCard("SW_039t3_t", 67541, Version = "3a1bca15671b")]
-        internal static void ConfigureKurtrus(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new AddEnchantmentTask(KurtrusEnchantId, EntityType.CONTROLLER) };
-        }
-
-        // 衍生附魔（库尔特鲁斯的战吼）：你的手牌费用 -2 的光环。
-        [LeagueCard("SW_039t3_te", 67557, Version = "7b950bd5aeb0")]
-        internal static void ConfigureKurtrusEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Aura = new Aura(AuraType.HAND, Effects.ReduceCost(2)) };
-        }
     }
 }

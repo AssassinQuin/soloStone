@@ -12,9 +12,9 @@ using SabberStoneCore.Tasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets.League
 {
-    internal static class Insight
+    internal static partial class Insight
     {
-        [LeagueCard("DMF_054", 61435, Version = "19a18ef03ef9")]
+        [LeagueCard("DMF_054", 61435, Version = "22c6d27e0586")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -23,19 +23,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Power = new Power { PowerTask = EffectContext.Task(ctx =>
             {
                 ctx.DrawWhere(entity => entity.Card.Type == CardType.MINION);
-                return TaskState.COMPLETE;
-            }) };
-        }
-
-        [LeagueCard("DMF_054t", 62151, Version = "805d79157b9f")]
-        internal static void ConfigureCorrupted(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = EffectContext.Task(ctx =>
-            {
-                var drawn = ctx.DrawWhere(entity => entity.Card.Type == CardType.MINION);
-                if (drawn != null)
-                    new Effect(GameTag.COST, EffectOperator.SUB, 2).ApplyTo(drawn);
                 return TaskState.COMPLETE;
             }) };
         }

@@ -36,7 +36,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         internal static Card[] Pool => FireSpells.Value;
 
-        [LeagueCard("ETC_540", DbfId, Version = "c701c9388f20")]
+        [LeagueCard("ETC_540", DbfId, Version = "66ee416112e7")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

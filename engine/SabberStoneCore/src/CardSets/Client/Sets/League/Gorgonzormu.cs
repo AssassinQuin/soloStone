@@ -18,38 +18,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 奶酪在手牌里时，每到持有者的回合开始升一级（TAG_SCRIPT_DATA_NUM_1 记升级次数，封顶 9）。
     /// 随机随从照引擎的同费牌池（MatchRandomPool.MinionsOfCost）挑；那个费用没有随从时这轮就不再召唤。
     /// </summary>
-    internal static class Gorgonzormu
+    internal static partial class Gorgonzormu
     {
         internal const int DbfId = 108346;
-   // VAC_955t：美味奶酪
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e6c5cd954b43）。
-        [LeagueCard("VAC_955", 108346, Version = "e6c5cd954b43")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                PowerTask = new CustomTask((g, c, s, t, k) =>
-                    new EffectContext(g, c.Id, s.Id, t?.Id, k).AddToHand("VAC_955t"))
-            };
-        }
-
-        // VAC_955t：美味奶酪。
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 47ed09f56968）。
-        [LeagueCard("VAC_955t", 109395, Version = "47ed09f56968")]
-        internal static void ConfigureCheese(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                PowerTask = new CustomTask(SummonThree),
-                Trigger = new Trigger(TriggerType.TURN_START) {
-                    TriggerActivation = TriggerActivation.HAND,
-                    SingleTask = new CustomTask((g, c, s, t, k) => {
-                        if (s[Level] < 9) s[Level]++;
-                    })
-                }
-            };
-        }
 
         /// <summary>升级次数记在奶酪自己身上的槽位。</summary>
         private const GameTag Level = GameTag.TAG_SCRIPT_DATA_NUM_1;

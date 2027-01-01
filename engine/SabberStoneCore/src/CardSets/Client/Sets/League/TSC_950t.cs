@@ -1,0 +1,32 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Auras;
+using SabberStoneCore.Conditions;
+using SabberStoneCore.EffectSystem;
+using SabberStoneCore.Enchants;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks;
+using SabberStoneCore.Tasks.SimpleTasks;
+using SabberStoneCore.Triggers;
+
+namespace SabberStoneCore.CardSets.Client.Sets
+{
+    internal static partial class Hydralodon
+    {
+
+        [LeagueCard("TSC_950t", 72937, StandardModule = true)]
+        internal static void Token(Card card)
+        {
+ card.Implemented = true;
+            card.Power = new Power { DeathrattleTask = new CustomTask((g,c,s,t,k) => {
+                if (!c.BoardZone.Interactable.Any(m => m.Card.Id == "TSC_950" && !m.IsDead)) return;
+                for (int i = 0; i < 2 && !c.BoardZone.IsFull; i++)
+                    new EffectContext(g,c.Id,s.Id).Summon("TSC_950t", Math.Min(((Minion)s).LastBoardPosition + i, c.BoardZone.SlotCount));
+            }) };
+        }
+    }
+}

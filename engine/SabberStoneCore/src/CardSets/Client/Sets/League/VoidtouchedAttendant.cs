@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 被沉默或离开战场时摘掉，换了英雄（英雄实体变了）跟着换。
     /// 近似：引擎在受伤前那一下看到的已经是扣掉护甲的部分，护甲全吸收的那一击不加这 1 点（真实游戏里护甲也多掉 1）。
     /// </summary>
-    internal static class VoidtouchedAttendant
+    internal static partial class VoidtouchedAttendant
     {
         internal const int DbfId = 64429;
 
@@ -30,14 +30,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 g.CurrentEventData.EventNumber = DamageArithmetic.Add(g.CurrentEventData.EventNumber, 1);
             })
         };
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 958a500293ae）。
-        [LeagueCard("SW_446", 64429, Version = "958a500293ae")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Aura = new BothHeroes() };
-        }
 
         /// <summary>在所属随从的控制者和对面的英雄上各挂一个 ExtraDamage；写法同上游卡片文件里的自写光环。</summary>
         private sealed class BothHeroes : IAura

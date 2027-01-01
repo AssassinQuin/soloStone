@@ -15,32 +15,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// Condition 检查攻击者还活着（攻击后血量大于 0、没有被判死），活着的那张随从
     /// （也就是攻击者自己，含洛卡拉自己）挂附魔 BAR_847e（+1/+1）。
     /// </summary>
-    internal static class Rokara
+    internal static partial class Rokara
     {
         internal const int DbfId = 63125;
         internal const int EnchantDbfId = 63132;
         internal const string EnchantId = "BAR_847e";
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 f4f4c339e0d4）。
-        [LeagueCard("BAR_847", 63125, Version = "f4f4c339e0d4")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
-                TriggerSource = TriggerSource.FRIENDLY,
-                Condition = new SelfCondition(m => m is Model.Entities.Minion minion
-                    && minion.Health > 0 && !minion.ToBeDestroyed),
-                SingleTask = new AddEnchantmentTask(EnchantId, EntityType.SOURCE)
-            } };
-        }
-
-        // 衍生附魔：+1/+1。
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 5d477089dbf7）。
-        [LeagueCard("BAR_847e", 63132, Version = "5d477089dbf7")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(1)) };
-        }
     }
 }

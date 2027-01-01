@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 64773;
 
-        [LeagueCard("SW_114", DbfId, Version = "9ec383f6fcc8")]
+        [LeagueCard("SW_114", DbfId, Version = "71c53210decb")]
         internal static void Configure(Card card) => Overdraft.Configure(card);
     }
 }

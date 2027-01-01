@@ -23,11 +23,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 圣契牌族在文件里申报（FamilyRules.Declare，标签 1546，卡表行里不带），奥尔多的侍从 BT_020 一线的
     /// 减费光环管得到它。
     /// </summary>
-    internal static class LibramOfHope
+    internal static partial class LibramOfHope
     {
         internal const int DbfId = 56554;
 
-        [LeagueCard("BT_024", DbfId, Version = "288f6b75cdd8")]
+        [LeagueCard("BT_024", DbfId, Version = "787e45ece3e6")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -40,13 +40,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                         new SelfCondition(p => p.Controller != null && !p.Controller.BoardZone.IsFull),
                         new SummonTask("BT_024t", SummonSide.DEFAULT)))
             };
-        }
-
-        // 远古守卫（BT_024t，dbf 57471）：8 费 8/8 的随从，嘲讽和圣盾在定义标签里，白板，没有行为。
-        [LeagueCard("BT_024t", 57471, Version = "d1735efe4f90")]
-        internal static void ConfigureGuardian(Card card)
-        {
-            card.Implemented = true;
         }
     }
 }

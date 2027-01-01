@@ -19,11 +19,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 变成 1 点满血。圣契牌族在文件里申报（FamilyRules.Declare，标签 1546，卡表行里不带），奥尔多的侍从
     /// BT_020 一线的减费光环管得到它。
     /// </summary>
-    internal static class LibramOfJustice
+    internal static partial class LibramOfJustice
     {
         internal const int DbfId = 56394;
 
-        [LeagueCard("BT_011", DbfId, Version = "d1dd32e8bf09")]
+        [LeagueCard("BT_011", DbfId, Version = "575a5ecb2e37")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -33,21 +33,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                     new WeaponTask("BT_011t"),
                     new AddEnchantmentTask("BT_011e", EntityType.OP_MINIONS))
             };
-        }
-
-        // 迟到的正义（BT_011t，dbf 57738）：1 费 1/4 的武器（耐久在定义行 HEALTH=4 里），白板，没有行为。
-        [LeagueCard("BT_011t", 57738, Version = "ac6f232bd107")]
-        internal static void ConfigureWeapon(Card card)
-        {
-            card.Implemented = true;
-        }
-
-        // 正义制裁（BT_011e，dbf 56405）：卡表文本「生命值变为1。」正义圣契的附魔，照平等 EX1_619e 的写法。
-        [LeagueCard("BT_011e", 56405, Version = "1b876048816a")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.SetMaxHealth(1)) };
         }
     }
 }

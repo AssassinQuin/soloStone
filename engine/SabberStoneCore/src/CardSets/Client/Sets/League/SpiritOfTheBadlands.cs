@@ -25,33 +25,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 变形后的随从不是被打出而是用别的方式离开手牌（弃掉、被烧），幻象不回来，那个触发器留到对局结束也不会再触发。
     /// 幻象本身不能当法术打出去（「本牌会保留在你手中」）。
     /// </summary>
-    internal static class SpiritOfTheBadlands
+    internal static partial class SpiritOfTheBadlands
     {
         internal const int DbfId = 100124;
         internal const string MirageId = "WW_337t";
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 ea0bfd8bc0fc）。
-        [LeagueCard("WW_337", 100124, Version = "ea0bfd8bc0fc")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = ComplexTask.Create(
-                new ConditionTask(EntityType.SOURCE, new SelfCondition(StartedWithNoDuplicates)),
-                new FlagTask(true, new AddCardTo(MirageId, EntityType.HAND))) };
-        }
-
-        [LeagueCard("WW_337t", 101422, Version = "e4dce1c442cf")]
-        internal static void ConfigureMirage(Card card)
-        {
-            card.Implemented = true;
-            card.PlayAvailabilityPredicate = (c, _) => false;
-            card.Power = new Power {
-                Trigger = new Trigger(TriggerType.TURN_START) {
-                    TriggerActivation = TriggerActivation.HAND,
-                    SingleTask = new CustomTask(TransformIntoDeckMinion)
-                }
-            };
-        }
 
         private static bool StartedWithNoDuplicates(IPlayable source) => DeckbuildingRules.StartedWithNoDuplicates(source.Controller);
 

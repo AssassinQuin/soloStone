@@ -1,0 +1,24 @@
+using System;
+using System.Linq;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Conditions;
+using SabberStoneCore.Enchants;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks;
+using SabberStoneCore.Tasks.SimpleTasks;
+using SabberStoneCore.Triggers;
+namespace SabberStoneCore.CardSets.Client.Sets
+{
+    internal static partial class ResilientSavior
+    {
+        [LeagueCard("MEND_801e2", 123630, StandardModule = true)]
+        internal static void ConfigureBuff(Card card)
+        {
+            card.Implemented = true;
+            card.RetainedEnchant = true; // 保留附魔声明：无历史模式下也要有附魔实体（LifecycleRules.RetainActor）。
+            card.Power = new Power { Enchant = new Enchant(Effects.Health_N(1)) };
+        }
+    }
+}

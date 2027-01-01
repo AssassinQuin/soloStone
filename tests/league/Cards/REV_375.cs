@@ -84,7 +84,7 @@ internal static class REV_375Proof
 
     private static void Smoke()
     {
-        var run = MechanicProof.Smoke("stoneborn-general", new[] { Id }.Concat(MechanicProof.Classics).ToArray());
+        var run = MechanicProof.Smoke("stoneborn-general", new[] { Id }.Concat(MechanicProof.Classics).ToArray(), seeds: 32);
         Check(run.Played.GetValueOrDefault(Id) > 0, "Stoneborn General was played in the smoke games");
         Console.WriteLine("  Stoneborn General was played " + run.Played.GetValueOrDefault(Id) + " times in the smoke games");
     }

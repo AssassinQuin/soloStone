@@ -18,11 +18,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 启动：往手牌里加一张跳虫（SC_010），不再冷却。耐久用完时的亡语给自己挂 SC_000te：它的光环落在自己场上的异虫随从上，给突袭；
     /// 卡表的行里带一回合效果的标签（362），回合结束引擎统一撤。
     /// </summary>
-    internal static class SpawningPool
+    internal static partial class SpawningPool
     {
         internal const string Rush = "SC_000te";
 
-        [LeagueCard("SC_000", 112799, Version = "3737ad88146b")]
+        [LeagueCard("SC_000", 112799, Version = "74cf4aae00a9")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -33,15 +33,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 LocationActivation = new LocationActivation { Task = new AddCardTo("SC_010", EntityType.HAND) },
                 DeathrattleTask = new AddEnchantmentTask(Rush, EntityType.CONTROLLER)
             };
-        }
-
-        // 虫族速推（SC_000te，dbf 112803，孵化池的附魔）：卡表文本「Your Zerg minions have Rush this turn.」
-        [LeagueCard("SC_000te", 112803, Version = "b99216b276a9")]
-        internal static void ConfigureRush(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Aura = new Aura(AuraType.BOARD, new Effect(GameTag.RUSH, EffectOperator.SET, 1)) {
-                Condition = new SelfCondition(p => FamilyRules.Is(p, CardFamily.Zerg)) } };
         }
     }
 }

@@ -7,7 +7,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class SneakyDelinquentGhost
     {
-        [LeagueCard("SCH_708t", 59915, Version = "7d1691d3330e")]
+        [LeagueCard("SCH_708t", 59915, Version = "59f3e1c4b1f6")]
         internal static void Configure(Card card) => card.Implemented = true;
     }
 }

@@ -12,7 +12,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// <summary>冷却液（TTN_920t5）：0 费法术，「你打出的下一张牌本回合费用减 2」。</summary>
     internal static class MimironsCoolant
     {
-        [LeagueCard("TTN_920t5", 97690, Version = "2aa4635ca547")]
+        [LeagueCard("TTN_920t5", 97690, Version = "a98056290459")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

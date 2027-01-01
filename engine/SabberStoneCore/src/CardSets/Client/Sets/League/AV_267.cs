@@ -37,7 +37,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             }
         });
 
-        [LeagueCard("AV_267", DbfId, Version = "07ca5d52a94a")]
+        [LeagueCard("AV_267", DbfId, Version = "102fce8c1e6d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

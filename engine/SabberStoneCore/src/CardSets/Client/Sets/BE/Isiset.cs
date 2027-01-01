@@ -9,17 +9,8 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 namespace SabberStoneCore.CardSets.Client.Sets
 {
-    internal static class Isiset
+    internal static partial class Isiset
     {
-        [StandardCard("BE_259", 129851)]
-        internal static void Configure(Card card)
-        {
- card.Implemented = true;
-            card.Power = new Power { PowerTask = ComplexTask.Create(new SummonTask("BE_254"), new SummonTask("BE_254")) };
-        }
-        [StandardCard("BE_254", 129790)]
-        internal static void ConfigureConstruct(Card card)
- { card.Implemented = true; }
 
         internal static bool FreezeGate(Minion m) => m.Card.Id == "BE_254" && !m.IsSilenced && !m.Untouchable &&
             m.Zone == m.Controller.BoardZone && m[GameTag.TAG_SCRIPT_DATA_NUM_1] > 0;

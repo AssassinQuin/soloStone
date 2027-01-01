@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class CorrectedTracking
     {
-        [LeagueCard("DS1_184", 1047, Version = "0cbca14061aa")]
+        [LeagueCard("DS1_184", 1047, Version = "9243250e68b0", UsesLegacy = true)]
         internal static void Configure(Card card)
         {
             card.Power = new Power { PowerTask = new CustomTask(OpenChoice) };
@@ -44,4 +44,69 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             if (controller.Choice != null) game.Facts.MarkDiscover(controller.Choice);
         }
     }
+}
+
+namespace SabberStoneCore.CardSets.Standard
+{
+	#region copyright
+	// SabberStone, Hearthstone Simulator in C# .NET Core
+	// Copyright (C) 2017-2019 SabberStone Team, darkfriend77 & rnilva
+	//
+	// SabberStone is free software: you can redistribute it and/or modify
+	// it under the terms of the GNU Affero General Public License as
+	// published by the Free Software Foundation, either version 3 of the
+	// License.
+	// SabberStone is distributed in the hope that it will be useful,
+	// but WITHOUT ANY WARRANTY; without even the implied warranty of
+	// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+	// GNU Affero General Public License for more details.
+	#endregion
+	using System.Collections.Generic;
+	using SabberStoneCore.Auras;
+	using SabberStoneCore.Enchants;
+	using SabberStoneCore.Conditions;
+	using SabberStoneCore.Enums;
+	using SabberStoneCore.Model;
+	using SabberStoneCore.Model.Zones;
+	using SabberStoneCore.Model.Entities;
+	using SabberStoneCore.Tasks;
+	using SabberStoneCore.Tasks.SimpleTasks;
+	using SabberStoneCore.Triggers;
+	using static SabberStoneCore.Enchants.Enchants;
+	using SabberStoneCore.src.Loader;
+	using System.Collections;
+	// ReSharper disable RedundantEmptyObjectOrCollectionInitializer
+
+	public partial class CoreCardsGen
+	{
+		private static void Define_DS1_184(IDictionary<string, CardDef> cards)
+		{
+			// ----------------------------------------- SPELL - HUNTER
+			// [DS1_184] Tracking - COST:1
+			// - Fac: neutral, Set: core, Rarity: free
+			// --------------------------------------------------------
+			// Text: Look at the top 3 cards of your deck. Draw one and discard the_others.
+			// --------------------------------------------------------
+			cards.Add("DS1_184", new CardDef(new Power
+			{
+				PowerTask = ComplexTask.Create(
+					new FuncNumberTask(p =>
+					{
+						DeckZone deck = p.Controller.DeckZone;
+						if (deck.IsEmpty) return 0;
+						List<int> ids = new List<int>(3);
+						for (int i = 0; i < 3 && deck.Count != 0; i++)
+						{
+							IPlayable entity = deck.Remove(deck.TopCard);
+							ids.Add(entity.Id);
+							p.Controller.SetasideZone.Add(entity);
+						}
+
+						Actions.Generic.CreateChoice(p.Controller, p,
+							ChoiceType.GENERAL, ChoiceAction.HAND, ids);
+						return 0;
+					}))
+			}));
+		}
+	}
 }

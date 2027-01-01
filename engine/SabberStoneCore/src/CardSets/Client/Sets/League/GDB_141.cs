@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class YrelBeaconOfHope
     {
-        [LeagueCard("GDB_141", 111653, Version = "0fc82f70afd4")]
+        [LeagueCard("GDB_141", 111653, Version = "1a92e42c11c6")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

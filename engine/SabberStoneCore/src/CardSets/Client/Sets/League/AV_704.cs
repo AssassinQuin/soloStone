@@ -14,7 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// </summary>
     internal static class HumongousOwl
     {
-        [LeagueCard("AV_704", 67927, Version = "e9277f9bbf1a")]
+        [LeagueCard("AV_704", 67927, Version = "4c454c63dea0")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

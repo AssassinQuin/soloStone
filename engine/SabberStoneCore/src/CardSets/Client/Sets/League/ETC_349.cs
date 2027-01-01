@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 destination: PoolDestination.Summon)
         };
 
-        [LeagueCard("ETC_349", DbfId, Version = "f50d5980709a")]
+        [LeagueCard("ETC_349", DbfId, Version = "48db1b366a21")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

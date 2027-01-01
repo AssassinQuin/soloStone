@@ -35,7 +35,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const string RewinderId = "TTN_920t9";
         private const string BladesId = "TTN_920t10";
 
-        [LeagueCard("TTN_920", 97078, Version = "cd6c08d780ee")]
+        [LeagueCard("TTN_920", 97078, Version = "9106f6c5d25b")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

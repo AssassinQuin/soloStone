@@ -17,19 +17,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 三次选择之间法术本体挂着等回答（引擎的待回答决定，DecisionSpellTask）；
     /// 被别的效果间接施放时由引擎自己随机选完。
     /// </summary>
-    internal static class SleepUnderTheStars
+    internal static partial class SleepUnderTheStars
     {
         internal const int DbfId = 105813;
         internal const int BearDbfId = 111997;
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c1ec059f2c6b）。
-        [LeagueCard("VAC_907", 105813, Version = "c1ec059f2c6b")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new DecisionSpellTask("league/vac-907-sleep-under-the-stars/v1",
-                Pick(), Cast, Pick(), Cast, Pick(), Cast) };
-        }
 
         // 一轮选择：固定的三个选项。每次新建一个，三次选择各有自己的选项实体。
         private static ISimpleTask Pick() => new DiscoverThenContinueTask("VAC_907t1", "VAC_907t2", "VAC_907t3");
@@ -39,31 +30,5 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             var chosen = k.Playables.LastOrDefault();
             if (chosen != null && chosen.Zone == c.SetasideZone) Generic.CastSpell(c, g, (Spell)chosen, null, 0);
         });
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c6283ab2be2d）。
-        [LeagueCard("VAC_907t1", 111996, Version = "c6283ab2be2d")]
-        internal static void ConfigureCat(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new DrawTask(2) };
-        }
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 452f51051107）。
-        [LeagueCard("VAC_907t2", 111997, Version = "452f51051107")]
-        internal static void ConfigureBear(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { PowerTask = new ArmorTask(5) };
-        }
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 e34131dfd0aa）。
-        [LeagueCard("VAC_907t3", 111998, Version = "e34131dfd0aa")]
-        internal static void ConfigureMoonkin(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                PowerTask = new CustomTask((g, c, s, t, k) => new EffectContext(g, c.Id, s.Id, t?.Id, k).RefreshMana(3))
-            };
-        }
     }
 }

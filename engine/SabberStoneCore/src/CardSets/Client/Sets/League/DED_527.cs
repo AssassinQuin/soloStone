@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 打出来是 5/3；没交易过的还是 5/1。交易抽到的替代牌即使是另一把铁匠锤，它不是被交易的那张，不加
     /// （TradeRules 的读法）。</para>
     /// </summary>
-    internal static class BlacksmithingHammer
+    internal static partial class BlacksmithingHammer
     {
         internal const string Enchant = "DED_527e";
 
@@ -30,21 +30,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 Generic.AddEnchantmentBlock(g, Cards.FromId(Enchant), self, self);
         });
 
-        [LeagueCard("DED_527", 64197, Version = "995150c58a7e")]
+        [LeagueCard("DED_527", 64197, Version = "5137eb6fe04b")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
             card.AfterTradeTask = Forge;
-        }
-
-        // 锻造（DED_527e，dbf 80585）：附魔「+2耐久度。」（卡面「+2 Durability.」，dbf 80585，fp 57d2cdf4bfc3）。
-        // 武器的耐久是 DURABILITY 标签（卡表行的 HEALTH=1 装载时复制成 DURABILITY，Loader/CardLoader），
-        // +2 走效果系统（同海盗藏品 BT_124e 的写法）。
-        [LeagueCard("DED_527e", 80585, Version = "57d2cdf4bfc3")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(new Effect(GameTag.DURABILITY, EffectOperator.ADD, 2)) };
         }
     }
 }

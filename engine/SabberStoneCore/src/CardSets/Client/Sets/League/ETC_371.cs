@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         private const string EnchantId = "ETC_371e1";
 
-        [LeagueCard("ETC_371", 92338, Version = "49dfca5bcf52")]
+        [LeagueCard("ETC_371", 92338, Version = "0ea39ed0969c")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

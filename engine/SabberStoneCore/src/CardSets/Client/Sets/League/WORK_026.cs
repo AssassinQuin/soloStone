@@ -33,12 +33,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 页面对这一路径没有口径）。重印版同记号（同名行）不受影响。</item>
     /// </list>
     /// </summary>
-    internal static class Burndown
+    internal static partial class Burndown
     {
         internal const int DbfId = 110795;
         internal const int FireDbfId = 113338;
 
-        [LeagueCard("WORK_026", DbfId, Version = "6d41f5973798")]
+        [LeagueCard("WORK_026", DbfId, Version = "fdffd3ab4f6c")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -58,20 +58,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 if (drawn.Zone != controller.HandZone) continue;
                 Generic.AddEnchantmentBlock(game, Cards.FromId("WORK_026e"), (IPlayable)source, drawn, 3);
             }
-        }
-
-        // 燃烧记号（WORK_026e，dbf 113338）：挂在燃烧的牌上，离手即熄灭（ExpiresOnHandExit），在手的
-        // 每个自己回合结束递减，减到 0 销毁（手牌直进墓地，不触发弃牌效果）。计时写法照 KeeperOfFlame
-        // （FIR_928e3）：CopyHandTrigger 让挂着的触发活着，触发只在记号主人的回合结束点亮（不带 EitherTurn）。
-        [LeagueCard("WORK_026e", FireDbfId, Version = "9442f0fc0997")]
-        internal static void ConfigureFire(Card card)
-        {
-            card.Implemented = true;
-            card.CopyHandTrigger = true;
-            card.ExpiresOnHandExit = true;
-            card.Power = new Power {
-                Trigger = new Trigger(TriggerType.TURN_END) { SingleTask = new CustomTask(BurnOut) }
-            };
         }
 
         private static void BurnOut(Game game, Controller controller, IEntity source, IPlayable target, TaskStack stack)

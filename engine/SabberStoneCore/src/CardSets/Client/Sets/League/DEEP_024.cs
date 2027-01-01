@@ -25,12 +25,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 锻造后的亮石旋岩虫（DEEP_024t，dbf 102425）是普通战吼「造成5点伤害」（REQ_TARGET_TO_PLAY，
     /// 任何角色），吸血同——这时快枪不再是条件，哪回合打都发生。
     /// </summary>
-    internal static class GlowstoneGyreworm
+    internal static partial class GlowstoneGyreworm
     {
         internal const int DbfId = 102424;
         internal const int ForgedDbfId = 102425;
 
-        [LeagueCard("DEEP_024", DbfId, Version = "c3ff3171ee2e")]
+        [LeagueCard("DEEP_024", DbfId, Version = "2b5e5ffd9269")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -43,16 +43,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             card.Power = new Power { PowerTask = ComplexTask.Conditional(
                 new SelfCondition(me => KeywordRules.Quickdraw(me)),
                 new DamageTask(5, EntityType.TARGET)) };
-        }
-
-        // 锻造后的亮石旋岩虫（DEEP_024t，dbf 102425）：卡表文本「Forged, Lifesteal Battlecry: Deal 5 damage.」
-        [LeagueCard("DEEP_024t", ForgedDbfId, Version = "a677eb9b59a7")]
-        internal static void ConfigureForged(Card card)
-        {
-            card.Implemented = true;
-            card.SetPrintedLifesteal(true);
-            card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
-            card.Power = new Power { PowerTask = new DamageTask(5, EntityType.TARGET) };
         }
     }
 }

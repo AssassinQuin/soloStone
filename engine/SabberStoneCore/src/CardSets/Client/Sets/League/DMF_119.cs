@@ -19,12 +19,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 弃牌走引擎的弃牌路径 Generic.DiscardBlock（弃牌触发照常发）；全体 +1/+1 挂附魔 DMF_119e（typed Effect，
     /// 沉默即散），在下面。这张是主动弃，弃牌触发（TriggerType.DISCARD）是别的卡监听的，照常发。
     /// </summary>
-    internal static class WickedWhispers
+    internal static partial class WickedWhispers
     {
         internal const int DbfId = 61648;
         internal const string EnchantId = "DMF_119e";
 
-        [LeagueCard("DMF_119", DbfId, Version = "46be24d4cc20")]
+        [LeagueCard("DMF_119", DbfId, Version = "832efa25b03e")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -37,14 +37,6 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                         Generic.AddEnchantmentBlock(game, Cards.FromId(EnchantId), (IPlayable)source, minion);
                 })
             };
-        }
-
-        // 夜幕降临（DMF_119e，dbf 61883）：「+1/+1.」附魔，只作为本卡打出的附魔出现（typed Effect：ATK/HEALTH 各 ADD 1）。
-        [LeagueCard("DMF_119e", 61883, Version = "072a1c94cc4e")]
-        internal static void ConfigureEnchant(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power { Enchant = new Enchant(Effects.AttackHealth_N(1)) };
         }
     }
 }

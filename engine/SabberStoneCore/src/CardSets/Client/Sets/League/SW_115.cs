@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const GameTag FirstBattlecryAsset = (GameTag)32323;
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 836691a4d5ea）。
-        [LeagueCard("SW_115", 64774, Version = "836691a4d5ea")]
+        [LeagueCard("SW_115", 64774, Version = "81e790ba330d")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

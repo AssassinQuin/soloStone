@@ -21,38 +21,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     /// 真实游戏里它是一个展示在英雄旁边的目标（Objective），引擎的目标规则类要求数据里有它的身份标签
     /// （卡表没有），所以这里写成挂在控制者身上的附魔：效果相同，只是不在秘密区里显示。
     /// </summary>
-    internal static class LoveEverlasting
+    internal static partial class LoveEverlasting
     {
         internal const int DbfId = 90959;
         internal const int EnchantDbfId = 90960;
         internal const string EnchantmentId = "ETC_335e";
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 f694da9795f9）。
-        [LeagueCard("ETC_335", 90959, Version = "f694da9795f9")]
-        internal static void Configure(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                PowerTask = new CustomTask((g, c, s, t, stack) => {
-                    if (c.AppliedEnchantments?.Any(e => e.Card.Id == EnchantmentId) == true) return;
-                    Generic.AddEnchantmentBlock(g, Cards.FromId(EnchantmentId), (IPlayable)s, c);
-                })
-            };
-        }
-
-        // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 c60fcf858783）。
-        [LeagueCard("ETC_335e", 90960, Version = "c60fcf858783")]
-        internal static void ConfigureEnchantment(Card card)
-        {
-            card.Implemented = true;
-            card.Power = new Power {
-                Aura = new SwitchingAura(AuraType.HAND, SelfCondition.SpellsPlayedThisTurn(0), TriggerType.CAST_SPELL,
-                        Effects.ReduceCost(2)) { Condition = SelfCondition.IsSpell },
-                Trigger = new Trigger(TriggerType.TURN_END) {
-                    Condition = SelfCondition.NotPlayedAnySpellThisTurn,
-                    SingleTask = RemoveEnchantmentTask.Task
-                }
-            };
-        }
     }
 }

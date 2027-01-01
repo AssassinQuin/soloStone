@@ -26,7 +26,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         /// <summary>上面 8 个火花机器人代币的卡表编号（顺序一一对应）。</summary>
 
         // 2026-12-20 tools/league/cardgen/LegacyConvert 从旧式登记转标准单卡文件（行为原样，指纹钉 0582fb9cfa6c）。
-        [LeagueCard("TTN_860", 98105, Version = "0582fb9cfa6c")]
+        [LeagueCard("TTN_860", 98105, Version = "12f480fdbe51")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;

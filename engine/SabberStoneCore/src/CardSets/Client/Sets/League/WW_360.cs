@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
     {
         internal const int DbfId = 101093;
 
-        [LeagueCard("WW_360", DbfId, Version = "a2acad15a09b")]
+        [LeagueCard("WW_360", DbfId, Version = "9f7f13dd52f8")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
