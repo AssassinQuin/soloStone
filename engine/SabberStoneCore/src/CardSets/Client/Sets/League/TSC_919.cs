@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 沉没的哨兵（TSC_919t，dbf 72213）：5 费 5/6 圣盾/嘲讽/吸血，数值和关键字都在定义里，没有行为。
-        [LeagueCard(Token, 72213, Version = "bac23d4cb3b1")]
+        [LeagueCard("TSC_919t", 72213, Version = "bac23d4cb3b1")]
         internal static void ConfigureToken(Card card)
         {
             card.Implemented = true;

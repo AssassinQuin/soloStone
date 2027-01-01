@@ -1006,6 +1006,10 @@ these kinds.
 
 ## Facts and merging a batch
 
+- `carddb.py stale` 只比较登记和嵌入定义的指纹。旧卡无指纹也可能改过效果，例如 AT_011 的治疗触发与本地卡表的过量治疗不同。先跑 [audit](../facts/league/README.md#review-a-card)。
+  只扫字符串字面量曾漏掉 21 个常量首参，含 RLK_593e。只扫 League 目录还漏掉 CORE 中 9 个带命名空间的注册，普查总数要与 league-versions 反射结果核对。用 LegacyConvert 的 `--literal-ids --dry-run` 检查，去掉 `--dry-run` 才写入。
+  基础文件的私有快照会重用公开 ID，读取时按 snapshot 隔离，不能用最后一行覆盖。
+
 - **给 wild.json 加新卡 = 词表漂移，模型相关的一切即刻红**（2026-12-25 实测）：引擎卡牌词表由 Cards
   全集排序生成，11 张定义行进 wild.json 后词表重排，Evaluator 的词表闸（防静默错评的防御）硬拒全部
   模型加载——gate 采集 core dumped（`card vocab differs at 4071`）、350 proofs 12 红（game-log/

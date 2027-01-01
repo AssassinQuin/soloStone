@@ -47,7 +47,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
                 new AddEnchantmentTask(EnchantId, EntityType.CONTROLLER)) };
         }
 
-        [LeagueCard(EnchantId, EnchantDbfId, Version = "9ccc2d6fa3de")]
+        [LeagueCard("SCH_333e", EnchantDbfId, Version = "9ccc2d6fa3de")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;

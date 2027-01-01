@@ -38,7 +38,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             };
         }
 
-        [LeagueCard(BiscuitId, BiscuitDbfId, Version = "dd98fc097984")]
+        [LeagueCard("YOP_019t", BiscuitDbfId, Version = "dd98fc097984")]
         internal static void ConfigureBiscuit(Card card)
         {
             card.Implemented = true;

@@ -37,7 +37,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
 
         // 奥的灰烬（BT_735t，dbf 57982）：1 费 0/3。「At the start of your turn, transform this into Al'ar.」
         // TURN_START 默认只在它自己的回合开始发（引擎的 Validate）。
-        [LeagueCard(Token, 57982, Version = "f9682cd83eeb")]
+        [LeagueCard("BT_735t", 57982, Version = "f9682cd83eeb")]
         internal static void ConfigureToken(Card card)
         {
             card.Implemented = true;

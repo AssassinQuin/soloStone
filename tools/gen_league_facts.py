@@ -39,6 +39,7 @@ from hearthstone.enums import CardClass, CardSet, CardType, GameTag, Race, Rarit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from league.card_index import definitions
 from league.carddb import card_version, norm_text  # noqa: E402  每张卡的版本指纹; 校正时比文本也用它的 norm_text
 
 TAG = {"type": 202, "set": 183, "class": 199, "rarity": 203, "collectible": 321, "elite": 114, "cost": 48,
@@ -135,11 +136,10 @@ def load(path: Path):
 
 def facts_index(path: Path) -> tuple[dict[str, dict], dict[str, str], dict[str, int]]:
     """自带定义文件 → (id → 标签, id → 文本, id → dbf)。快照行是私有衍生物, 不在卡表里。"""
+    if not path.is_file():
+        raise FileNotFoundError(path)
     tags, text, dbf = {}, {}, {}
-    doc = load(path)
-    for r in doc["cards"] + doc["overlay"]["cards"]:
-        if r.get("snapshot"):
-            continue
+    for _, r in definitions(base=path).values():
         tags[r["id"]] = {int(k): int(v) for k, v in r["tags"]}
         text[r["id"]] = r.get("text", "")
         dbf[r["id"]] = int(r.get("dbf") or 0)

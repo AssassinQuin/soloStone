@@ -25,7 +25,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             };
         }
 
-        [LeagueCard(Discount, 40762)]
+        [LeagueCard("CFM_020e", 40762)]
         internal static void ConfigureDiscount(Card card)
         {
             card.Implemented = true;

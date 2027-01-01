@@ -42,7 +42,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         private const GameTag CarriedAtk = (GameTag)32329;
         private const GameTag CarriedHealth = (GameTag)32330;
 
-        [LeagueCard(Id, DbfId, Version = "71ecd79a96dd")]
+        [LeagueCard("REV_316", DbfId, Version = "71ecd79a96dd")]
         internal static void Configure(Card card)
         {
             card.Implemented = true;
@@ -75,7 +75,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         }
 
         // 活体利刃蕾茉妮雅（武器本体）（REV_316t，dbf 77705）：7 费武器 5/10。「在你的英雄攻击后，将这把剑移回战场。」
-        [LeagueCard(WeaponId, WeaponDbfId, Version = "2b2e1306e9a7")]
+        [LeagueCard("REV_316t", WeaponDbfId, Version = "2b2e1306e9a7")]
         internal static void ConfigureWeapon(Card card)
         {
             card.Implemented = true;

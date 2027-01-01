@@ -29,8 +29,9 @@ using System.Text.RegularExpressions;
 // （反射自动登记）；全部处理完删掉 LeagueCards.cs 和 EffectModules 里的 Apply 调用；支持 --dry-run。
 // --prune-consts：删掉 Sets/League 里没人引用的登记用常量（const / static readonly int、string 及数组），
 // 用 Roslyn 整个仓库的标识符计数判断，只删声明处那一个成员；支持 --dry-run。
+// --literal-ids：把 LeagueCard 属性首参引用的同类 const string 标识符原位替换为字符串字面量；支持 --dry-run。
 // 用法: dotnet run --project tools/league/cardgen/LegacyConvert -- [仓库根] [--dry-run]
-//       [--rename-single | --base-rows | --prune-consts]
+//       [--rename-single | --base-rows | --prune-consts | --literal-ids]
 internal static class Program
 {
     private sealed class FieldInfo
@@ -71,11 +72,14 @@ internal static class Program
         var renameSingle = argv.Remove("--rename-single");
         var baseRows = argv.Remove("--base-rows");
         var pruneConsts = argv.Remove("--prune-consts");
+        var literalIds = argv.Remove("--literal-ids");
         var root = argv.Count > 0 ? Path.GetFullPath(argv[0]) : GitRoot();
         var setsDir = Path.Combine(root, "engine/SabberStoneCore/src/CardSets/Client/Sets");
         var league = Path.Combine(setsDir, "League");
         var cardsPath = Path.Combine(league, "LeagueCards.cs");
 
+        if (literalIds)
+            return InlineLeagueCardLiteralIds(league, dry);
         if (renameSingle)
             return RenameSingleCards(league, dry);
         if (pruneConsts)
@@ -369,6 +373,91 @@ internal static class Program
         if (converted.Count > 8) Console.WriteLine($"  … and {converted.Count - 8} more");
         foreach (var (id, why) in kept) Console.WriteLine("  = " + id + ": " + why);
         foreach (var (id, why) in skippedList) Console.WriteLine("  ! " + id + ": " + why);
+        return 0;
+    }
+
+    // 只替换首参标识符自身的字符区间，避免格式化整棵语法树造成无关字节变化。
+    private static int InlineLeagueCardLiteralIds(string league, bool dry)
+    {
+        var edits = new List<(string Path, int Start, int Length, string Replacement)>();
+        var failures = new List<(string Path, int Line, string Reason)>();
+        var alreadyLiteral = 0;
+
+        foreach (var path in Directory.EnumerateFiles(league, "*.cs", SearchOption.AllDirectories)
+                     .OrderBy(p => p, StringComparer.Ordinal))
+        {
+            var text = File.ReadAllText(path);
+            var tree = CSharpSyntaxTree.ParseText(text);
+            var fileRoot = tree.GetRoot();
+            var parseError = tree.GetDiagnostics().FirstOrDefault(d => d.Severity == DiagnosticSeverity.Error);
+            if (parseError != null)
+            {
+                var errorLine = parseError.Location.GetLineSpan().StartLinePosition.Line + 1;
+                failures.Add((path, errorLine, "file has Roslyn parse errors"));
+                continue;
+            }
+            foreach (var attr in fileRoot.DescendantNodes().OfType<AttributeSyntax>()
+                         .Where(a => LastIdentifier(a.Name) == "LeagueCard"))
+            {
+                var first = attr.ArgumentList?.Arguments.FirstOrDefault()?.Expression;
+                if (first is LiteralExpressionSyntax lit && lit.IsKind(SyntaxKind.StringLiteralExpression))
+                {
+                    alreadyLiteral++;
+                    continue;
+                }
+                if (first is not IdentifierNameSyntax identifier)
+                {
+                    failures.Add((path, tree.GetLineSpan(attr.Span).StartLinePosition.Line + 1,
+                        "unsupported LeagueCard ID expression"));
+                    continue;
+                }
+
+                var cls = attr.Ancestors().OfType<ClassDeclarationSyntax>().FirstOrDefault();
+                var line = tree.GetLineSpan(identifier.Span).StartLinePosition.Line + 1;
+                if (cls == null)
+                {
+                    failures.Add((path, line, "attribute is not inside a class"));
+                    continue;
+                }
+
+                var declarations = cls.Members.OfType<FieldDeclarationSyntax>()
+                    .Where(f => f.Modifiers.Any(m => m.IsKind(SyntaxKind.ConstKeyword))
+                        && f.Declaration.Type is PredefinedTypeSyntax type
+                        && type.Keyword.IsKind(SyntaxKind.StringKeyword))
+                    .SelectMany(f => f.Declaration.Variables)
+                    .Where(v => v.Identifier.ValueText == identifier.Identifier.ValueText)
+                    .ToList();
+                if (declarations.Count != 1
+                    || declarations[0].Initializer?.Value is not LiteralExpressionSyntax value
+                    || !value.IsKind(SyntaxKind.StringLiteralExpression)
+                    || value.Token.Value is not string stringValue)
+                {
+                    failures.Add((path, line, $"{identifier.Identifier.ValueText} is not a unique same-class const string literal"));
+                    continue;
+                }
+                edits.Add((path, identifier.SpanStart, identifier.Span.Length,
+                    SyntaxFactory.Literal(stringValue).ToFullString()));
+            }
+        }
+
+        if (failures.Count > 0)
+        {
+            Console.Error.WriteLine($"literal ids rejected: {failures.Count} unsafe declaration(s); no files changed");
+            foreach (var (path, line, reason) in failures)
+                Console.Error.WriteLine($"  ! {Path.GetFileName(path)}:{line}: {reason}");
+            return 1;
+        }
+
+        foreach (var group in edits.GroupBy(e => e.Path, StringComparer.Ordinal))
+        {
+            var updated = new StringBuilder(File.ReadAllText(group.Key));
+            foreach (var edit in group.OrderByDescending(e => e.Start))
+                updated.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.Replacement);
+            if (!dry) WriteText(group.Key, updated.ToString());
+        }
+
+        Console.WriteLine($"literal ids inlined: {edits.Count}, already literal: {alreadyLiteral}"
+            + (dry ? "  (dry run)" : ""));
         return 0;
     }
 

@@ -6,9 +6,8 @@
 spec 格式（TSV；`#` 开头是注释行，空行忽略；params 是 `key=value` 分号串）：
   id\\tdbfId\\tfp\\ttemplate\\tparams
   id        卡牌 ID（如 REV_845）。
-  dbfId     dbf 数字；0 = 从 facts（cards.en.json）推导，推不出就跳过并打印原因。
-  fp        wild.json 行的指纹；留空 = 基础行卡（[LeagueCard("ID", dbfId)] 不带 Version）。
-            仅当该卡在引擎基础卡文件里确有定义行时才留空；两处都没有的卡直接跳过（先进池再生成）。
+  dbfId     0 表示取公开定义的 dbf；显式值必须匹配。
+  fp        留空自动取公开定义的指纹，定义无 fp 时省略 Version；显式值必须匹配。
   template  模板名，见下。
   params    模板参数，见下；缺的参数先从英文卡面文字 best-effort 抽取（extract_text_params，
             只认最直白句式），仍缺就跳过并打印原因——绝不猜着写。
@@ -37,6 +36,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools"))
+from league.card_index import definitions, registration_sites  # noqa: E402
+
 ENGINE_DIR = Path("engine/SabberStoneCore/src/CardSets/Client/Sets/League")
 PROOF_DIR = Path("tests/league/Cards")
 NAMESPACE = "SabberStoneCore.CardSets.Client.Sets.League"
@@ -197,10 +199,10 @@ def extract_text_params(text: str, template: str) -> dict:
             word = m.group(1)
             out["count"] = str(NUM_WORDS.get(word, word))
     elif template == "spell-deal-damage":
-        m = re.search(r"[Dd]eal \$(\d+) damage", text) or re.search(r"[Dd]eal (\d+) damage", text)
+        m = re.fullmatch(r"[Dd]eal \$?(\d+) damage( to a minion)?\.?", text)
         if m:
             out["damage"] = m.group(1)
-            out["target"] = "any"
+            out["target"] = "minion" if m.group(2) else "any"
     elif template == "minion-keywords":
         found = [KEYWORD_TAGS[k].lower() for k in KEYWORD_TAGS
                  if re.search(rf"\b{k}(?![A-Za-z])", text, re.IGNORECASE)]
@@ -232,12 +234,11 @@ def load_facts(root: Path) -> dict:
             return json.loads(path.read_text(encoding="utf-8"))
         except OSError:
             return default
-    wild = _json(root / "facts/league/wild.json", {})
-    base = _json(root / "facts/violet-hold-2026-09.json", [])
-    wild_rows = {r.get("id"): r for r in (wild.get("overlay", {}).get("cards") or []) if isinstance(r, dict)}
-    if isinstance(base, dict):
-        base = base.get("cards", [])
-    base_rows = {str(r.get("id")): r for r in base if isinstance(r, dict) and r.get("id")}
+    index = definitions(base=root / "facts/violet-hold-2026-09.json", wild=root / "facts/league/wild.json")
+    wild_rows, base_rows = {}, {}
+    for cid, (source, row) in index.items():
+        target = wild_rows if source.startswith("wild") else base_rows
+        target[cid] = row
     en = {r.get("id"): r for r in _json(root / "facts/league/source/cards.en.json", []) if isinstance(r, dict)}
     zh = {r.get("id"): r for r in _json(root / "facts/league/source/cards.zh.json", []) if isinstance(r, dict)}
     return {"wild": wild_rows, "base": base_rows, "en": en, "zh": zh}
@@ -250,13 +251,9 @@ def cs_string(text: str) -> str:
 
 # ---------------------------------------------------------------- 渲染
 
-def class_name(row: dict, facts: dict) -> str:
-    """C# 类名：英文卡名去标点；没有卡名就用卡 ID。"""
-    name = (facts.get("en", {}).get(row["id"]) or {}).get("name", "")
-    cleaned = re.sub(r"[^A-Za-z0-9_]", "", name.replace(" ", ""))
-    if cleaned and cleaned[0].isalpha():
-        return cleaned
-    return row["id"]
+def class_name(cid: str) -> str:
+    """重印卡与原卡可能同名，类名用卡牌 ID 区分。"""
+    return "Card_" + cid
 
 
 def check_params(template: str, params: dict) -> str | None:
@@ -314,8 +311,10 @@ def render_body(template: str, params: dict) -> tuple:
         body = f"{pad}card.Power = new Power {{ {slot} = new DrawTask({params['count']}) }};"
         return body, [], None
     if template == "battlecry-buff":
+        fp = params.get("enchant_fp", "-")
+        version = f', Version = "{fp}"' if fp != "-" else ""
         extra = [(
-            f"\n\n        [LeagueCard(\"{params['enchant']}\", {params['enchant_dbf']})]\n"
+            f"\n\n        [LeagueCard(\"{params['enchant']}\", {params['enchant_dbf']}{version})]\n"
             f"        internal static void ConfigureEnchant(Card card)\n"
             f"        {{\n"
             f"            card.Implemented = true;\n"
@@ -350,10 +349,13 @@ def render_engine_card(row: dict, facts: dict) -> tuple:
     if not wild_row and not in_base:
         # skeleton.py 同一口径：先进池（tokens.txt / meta），生成器不猜定义行。
         return None, "no definition row in wild.json or the engine base card file (pool it first)"
-    if dbf == 0:
-        dbf = (wild_row or {}).get("dbf") or (facts.get("en", {}).get(cid) or {}).get("dbfId")
-        if not dbf:
-            return None, "dbfId=0 and not derivable from facts"
+    definition = wild_row or facts["base"][cid]
+    actual = definition.get("dbf") or definition.get("dbfId")
+    if not actual or (dbf and dbf != actual):
+        return None, f"dbfId mismatch: spec={dbf}, definition={actual}"
+    if fp and fp != definition.get("fp"):
+        return None, f"fp mismatch: spec={fp}, definition={definition.get('fp')}"
+    dbf, fp = actual, definition.get("fp")
 
     params, notes = fill_params(row, ((facts.get("en", {}).get(cid) or {}).get("text") or ""))
     if template == "minion-keywords" and params.get("keywords") == "none":
@@ -378,7 +380,7 @@ def render_engine_card(row: dict, facts: dict) -> tuple:
     reading = reading.replace("__N__", params.get("damage", params.get("count", "N")))
     reading = reading.replace("__POOL__", "EntityType.OP_MINIONS" if params.get("pool") == "enemy_minion" else "EntityType.ENEMIES")
     reading = reading.replace("__ENCHANT__", params.get("enchant", "<id>e"))
-    source = "wild.json 行" if fp else "引擎基础卡文件行"
+    source = "wild.json 行" if wild_row else "引擎基础卡文件行"
     head = (
         f"{usings}\n\n"
         f"namespace {NAMESPACE}\n"
@@ -388,7 +390,7 @@ def render_engine_card(row: dict, facts: dict) -> tuple:
         f"    /// {reading}\n"
         f"    /// 规则出处（Hearthstone Wiki 的 {name} 页）：TODO(需人工) 补引 Notes/Rulings 原句；页面没有裁定的写「按卡面文本实现」。\n"
         f"    /// </summary>\n"
-        f"    internal static class {class_name(row, facts)}\n"
+        f"    internal static class {class_name(cid)}\n"
         "    {\n"
         f"        {attr}\n"
         "        internal static void Configure(Card card)\n"
@@ -423,7 +425,7 @@ def render_proof(row: dict, facts: dict) -> str:
         checks = " && ".join(["body.Card.Id == Id", "body.AttackDamage == body.Card[GameTag.ATK]",
                              "body.Health == body.Card[GameTag.HEALTH]"] + [f"body[GameTag.{tag}] == 1" for tag in tags])
         return (f"// {cid} 的定义与实际进场属性。\nusing SabberStoneCore.Enums;\nusing SabberStoneCore.Model;\n\n"
-                f"internal static class {class_name(row, facts)}Proof\n{{\n"
+                f"internal static class {class_name(cid)}Proof\n{{\n"
                 f'    private const string Id = "{cid}";\n\n    [GroupProof("card-{cid}")]\n'
                 "    internal static void Run()\n    {\n        MechanicProof.Registered(Id);\n        Numbers();\n"
                 "        var game = MechanicProof.NewGame();\n        var p = game.Player1;\n"
@@ -438,7 +440,7 @@ def render_proof(row: dict, facts: dict) -> str:
         "\n"
         f"// {name}（{cid}，引擎文件 Sets/League/{cid}.cs）的逐卡证明骨架：机械可推导的断言已写死，\n"
         "// 场景断言留 TODO(需人工)；检查信息用英文（有些 Windows 终端会把中文显示成乱码）。\n"
-        f"internal static class {class_name(row, facts)}Proof\n"
+        f"internal static class {class_name(cid)}Proof\n"
         "{\n"
         f"    private const string Id = \"{cid}\";\n"
         "\n"
@@ -479,8 +481,8 @@ def render_numbers(cid: str, name: str, ctype: str, tags: list, facts: dict) -> 
     collectible = bool(en_row.get("collectible")) or bool(zh_row.get("collectible"))
     if not (ctype and card_class and rarity and cost is not None):
         return (
-            "    // TODO(需人工): Numbers() — facts 数值不全（type/class/rarity/cost），从 wild.json 行补齐后\n"
-            "    // 写一组卡表数值断言（照 tests/league/Cards/BT_304.cs 的 Numbers 形状）。"
+            "    // TODO(需人工): Numbers() — facts 数值不全（type/class/rarity/cost），补齐后\n"
+            "    private static void Numbers() => Check(false, \"missing card facts\");"
         )
     parts = [f"card.Type == CardType.{ctype}"]
     if ctype == "MINION" and atk is not None and health is not None:
@@ -518,6 +520,23 @@ def render_numbers(cid: str, name: str, ctype: str, tags: list, facts: dict) -> 
 
 # ---------------------------------------------------------------- CLI
 
+def resolve_auxiliary(row: dict, facts: dict) -> bool:
+    """主卡和随附登记共用定义索引，拒绝按过期 spec 写入另一张卡的身份。"""
+    params = row["params"]
+    for kind in ("token", "enchant"):
+        if kind not in params:
+            continue
+        cid = params[kind]
+        definition = facts["wild"].get(cid) or facts["base"].get(cid)
+        if not definition or not definition.get("dbf") or (cid in facts["wild"] and not definition.get("fp")):
+            return False
+        dbf, fp = str(definition["dbf"]), definition.get("fp", "-")
+        if params.get(kind + "_dbf", "0") not in ("0", dbf) or params.get(kind + "_fp", fp) != fp:
+            return False
+        params.update({kind + "_dbf": dbf, kind + "_fp": fp})
+    return True
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="spec 驱动的 League 卡文件 + proof 骨架生成器")
     parser.add_argument("--spec", required=True, help="spec TSV 路径")
@@ -535,6 +554,7 @@ def main(argv=None) -> int:
         wanted = set(args.only)
         rows = [r for r in rows if r["id"] in wanted]
     facts = load_facts(out_root)
+    sites = registration_sites((out_root / ENGINE_DIR).parents[2])
     written, skipped = 0, 0
     for row in rows:
         cid = row["id"]
@@ -543,6 +563,16 @@ def main(argv=None) -> int:
         if engine_path.exists() or proof_path.exists():
             which = "engine file" if engine_path.exists() else "proof"
             print(f"skip {cid}: {which} already exists (idempotent, not overwritten)")
+            skipped += 1
+            continue
+        declared = [cid] + [row["params"][key] for key in ("token", "enchant") if key in row["params"]]
+        conflict = next((key for key in declared if key in sites), None)
+        if conflict or len(set(declared)) != len(declared):
+            print(f"skip {cid}: duplicate registration {conflict or cid} {sites.get(conflict, [])}")
+            skipped += 1
+            continue
+        if not resolve_auxiliary(row, facts):
+            print(f"skip {cid}: missing or conflicting token/enchantment definition")
             skipped += 1
             continue
         engine_text, note = render_engine_card(row, facts)
@@ -557,6 +587,8 @@ def main(argv=None) -> int:
         proof_path.parent.mkdir(parents=True, exist_ok=True)
         engine_path.write_text(engine_text, encoding="utf-8", newline="\n")
         proof_path.write_text(proof_text, encoding="utf-8", newline="\n")
+        for key in declared:
+            sites[key] = [engine_path.name]
         written += 1
         print(f"{cid}: engine -> {engine_path.relative_to(out_root)}, proof -> {proof_path.relative_to(out_root)}")
     print(f"done: written={written} skipped={skipped} (every skip above carries its reason)")

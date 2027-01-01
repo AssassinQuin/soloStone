@@ -39,3 +39,25 @@ Regenerate (the committed tables reproduce the committed files byte for byte):
 Refresh the tables first when HearthstoneJSON has a newer `latest` (needs the network), then regenerate:
 
     python tools/league/carddb.py update
+
+## Review a card
+
+Run `python -I -B tools/league/carddb.py audit AT_011 AT_063 GDB_331` to compare specific IDs.
+Omit IDs to scan all public definitions. Exit 1 indicates review candidates, including missing source records,
+differences in dbfId, cost, attack, health or durability, English text, fingerprints, and multiple explicit sites.
+An unpinned row has no historical fingerprint to compare. The scan does not certify behaviour or detect every tag change.
+
+The filenames and line numbers are static hints relative to `engine/SabberStoneCore/src/CardSets`.
+Follow the load order in `Loader/CardContainer.cs` before changing a card. A rebalanced print can reference its original,
+and a later module can replace the original power while retaining its targeting rules. Dynamic registrations may have no hint.
+Run the relevant card proof and `./solo test league-facts league-versions` after changes.
+
+`tools/league/card_index.py` reads the public base rows, base overlay and generated Wild supplement.
+It excludes scoped snapshots and preserves the two shared hero power numbers recognized by the engine.
+The file split still matters to legacy random pools. Keep `wild.json` generated and never move a row to change pool membership.
+`carddb.py stale` checks only the League registration pins against embedded definitions.
+`carddb.py update` and `diff` include unpinned public definitions when identifying project changes.
+
+For a new card, use 0 and an empty fingerprint in the generator TSV to derive identity from its definition.
+Explicit values must match. Inspect skipped registrations before attempting a migration.
+`skeleton.py` leaves a new behaviour unimplemented until its author completes the effect and tests.

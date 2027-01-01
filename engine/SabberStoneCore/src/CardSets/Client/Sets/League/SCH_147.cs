@@ -40,7 +40,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
             };
         }
 
-        [LeagueCard(SpiderId, SpiderDbfId, Version = "c0ca2414ce10")]
+        [LeagueCard("SCH_147t", SpiderDbfId, Version = "c0ca2414ce10")]
         internal static void ConfigureSpider(Card card)
         {
             // 白板衍生物：数值由定义行来，没有行为。

@@ -48,7 +48,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.League
         // 狂飙（VAC_927e，dbf 109441）：附魔「Increased Attack this turn.」。挂在英雄身上，带多少、
         // 哪回合给的记在自己身上（NUM_1、NUM_2，GetInstance 从 AddEnchantmentBlock 的两个数带入）；
         // 回合结束（双方都看，EitherTurn）在「这份攻击是这个回合给的」时扣回去并退场（AV_204e 同一条写法）。
-        [LeagueCard(EnchantId, 109441, Version = "356fdd4a20d8")]
+        [LeagueCard("VAC_927e", 109441, Version = "356fdd4a20d8")]
         internal static void ConfigureEnchant(Card card)
         {
             card.Implemented = true;
