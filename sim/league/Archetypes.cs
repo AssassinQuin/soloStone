@@ -281,23 +281,24 @@ public static class Archetypes
         Original.TryGetValue(player, out var list) ? list.Rows : ReadOnlySpan<(int, int)>.Empty;
 
     // 奥秘区枚举还包括公开的任务和任务线，只屏蔽普通暗置槽。
-    private static IEnumerable<(int SourceId, string Card)> PublicPlays(Controller player)
+    private static IEnumerable<(int SourceId, string Card)> PublicPlays(Controller player, bool openingOnly = false)
     {
         var hidden = HiddenZoneRules.InstallableSecretSlots(player.SecretZone);
         foreach (var play in player.PlayHistory)
-            if (play.SourceCard != null && (hidden.Count == 0 || !hidden.Any(secret => secret.Id == play.SourceId)))
+            if (play.SourceCard != null && (!openingOnly || !play.GeneratedAtPlay)
+                && (hidden.Count == 0 || !hidden.Any(secret => secret.Id == play.SourceId)))
                 yield return (play.SourceId, play.SourceCard.Id);
     }
 
-    /// <summary>按实体排除已打出又进了墓地的重复证据，暗置的奥秘在揭示前不提供卡牌身份。</summary>
-    internal static List<string> PublicIds(Controller player, HashSet<int> seen = null)
+    /// <summary>按实体去重公开证据，观测保留生成牌，抽样器只扣起始牌表中的牌。</summary>
+    internal static List<string> PublicIds(Controller player, HashSet<int> seen = null, bool openingOnly = false)
     {
         seen ??= new HashSet<int>();
         var ids = new List<string>();
-        foreach (var (sourceId, card) in PublicPlays(player))
+        foreach (var (sourceId, card) in PublicPlays(player, openingOnly))
             if (seen.Add(sourceId)) ids.Add(card);
         foreach (var dead in player.GraveyardZone)
-            if (seen.Add(dead.Id)) ids.Add(dead.Card.Id);
+            if ((!openingOnly || HiddenZoneRules.ProvenanceOf(dead).IsOpening) && seen.Add(dead.Id)) ids.Add(dead.Card.Id);
         return ids;
     }
 
