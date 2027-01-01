@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from statistics import median
 
 import numpy as np
 
@@ -24,6 +25,37 @@ def seen_ids(ids, mask):
     if not ids or not all(ids) or len(set(ids)) != len(ids) or mask.shape != (len(ids),) or not np.isin(mask, [0, 1]).all():
         raise ValueError("invalid vocabulary or seen mask")
     return {key for key, flag in zip(ids, mask) if flag}
+
+
+def starting_decks(meta):
+    """使用模拟器的牌表键，兼容只有卡组代码的版本。"""
+    from ..deck_partition import deck_key
+    decks = {}
+    for archetype in meta["archetypes"]:
+        for v in archetype["versions"]:
+            if not v.get("cards") or v.get("unmapped"):
+                continue
+            key = deck_key(v)
+            cards = {c["id"] for c in v["cards"]}
+            if decks.setdefault(key, cards) != cards:
+                raise ValueError(f"conflicting deck lists for {key}")
+    return decks
+
+
+def deck_gaps(partition, decks, seen):
+    """按主牌 ID 比较当前模型与全部训练牌表的覆盖，不读取盲测牌表的内容。"""
+    groups = {name: [key for key, (_, split) in partition.deck_split.items() if split == name]
+              for name in ("train", "validation")}
+    training = set().union(*(decks[key] for key in groups["train"] if key in decks))
+    result = {}
+    for name, keys in groups.items():
+        lists = [decks[key] for key in keys if key in decks]
+        row = result[name] = {"matched": len(lists), "unmatched": len(keys) - len(lists)}
+        for source, ids in (("model", seen), ("training_lists", training)):
+            gaps = [len(cards - ids) for cards in lists]
+            row[source] = {"complete": gaps.count(0), "median_missing": median(gaps) if gaps else None,
+                           "distinct_missing": len(set().union(*lists) - ids)}
+    return result
 
 
 def partition_stats(s, idx, vocab, seen, decks=None):
@@ -119,8 +151,9 @@ def run(args):
         if args.meta:
             meta = args.meta.read_bytes()
             report["meta_sha256"] = hashlib.sha256(meta).hexdigest()
-            decks = {v["deck_id"]: {c["id"] for c in v["cards"]} for a in json.loads(meta)["archetypes"]
-                     for v in a["versions"] if v.get("cards") and not v.get("unmapped")}
+            decks = starting_decks(json.loads(meta))
+            if locked.partition_file is not None:
+                report["deck_gaps"] = deck_gaps(locked.partition_file, decks, seen)
         for name, selected in (("train", train), ("validation", valid)):
             stats = partition_stats(s, selected, set(ids), seen, decks if name == "validation" else None)
             report[name] = stats

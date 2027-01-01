@@ -229,3 +229,15 @@ done
 - `tied / searched` 只统计有完成访问的根。将回退、正反例配对通过率、动作变化和有效搜索比例分开报告。未触发并列时不能据此宣布哪种规则更好。
 
 根被整体剪枝时 `root_pruned=true`，结算已经分配的整波并撤销虚损失后停止，故 `already_refused_at_root` 可能非零。单个世界的可用动作全部拒答不足以停整棵树。未完成预算的搜索仍按实际访问记账，拒答仍触发严格隔离。见[逐卡归因命令](RUN.md#核对未见卡与搜索拒答)。
+
+## 匿名实战斩杀复测
+
+`data/league/tactical-replay-dev.json` 从三局匿名回放取 8 个决定，按解线长度分档，覆盖英雄技能、法术连打、随从攻击。每道正例配一个只增加敌方 10 点护甲的反例。每组有多个决定来自同一回合，不能当成 8 局独立证据。家族字段 `replay-dev-*` 仅标记来源局与座位，牌表未知，只能用于开发复测，不得据此划分训练和盲测家族。
+
+```bash
+python -I -B tools/league/tactical_bank.py validate data/league/tactical-replay-dev.json --allow-missing-archetypes
+./solo test league-bank
+./solo sim --bank data/league/tactical-replay-dev.json --method model,search --model "$prefix.onnx" --search-simulations 8 --search-wave 4 --search-audit --out "$run/replay.json"
+```
+
+证明检查原局回放、合法动作顺序、实战首手和整条解线。反例只证明原解不能斩杀，不排除其他路线。反例沿用正例首手会记为误报，即使该动作还有其他用途。未沿用首手不能据此认定防守正确。

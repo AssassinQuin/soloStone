@@ -33,6 +33,7 @@ internal static class BankProof
             Format(dir);
             DevelopmentBank("data/league/tactical-dev.json");
             DevelopmentBank("data/league/tactical-actions-dev.json");
+            ReplayDevelopmentBank();
             Check(Search.PreferRoot(2, 1, .9f, 2, 1.5, .1f, false), "prior wins a normal visit tie");
             Check(!Search.PreferRoot(2, 1, .9f, 2, 1.5, .1f, true), "value wins the experimental tie");
             Check(Search.PreferRoot(2, 1, .9f, 2, 1, .1f, true), "equal means fall back to prior");
@@ -57,6 +58,31 @@ internal static class BankProof
     }
 
     // 规则和动作键会随引擎变化，开发题库的答案要用当前构建逐条执行。
+    private static void ReplayDevelopmentBank()
+    {
+        var items = BankJson.LoadBank(DeckList.FindFile("data/league/tactical-replay-dev.json"), out _)
+            .ToDictionary(item => item.Id);
+        Check(items.Count == 16, "eight recorded lines and their armor controls");
+        foreach (var group in items.Values.GroupBy(item => item.File))
+        {
+            var record = ReplayJson.Read(File.ReadAllText(DeckList.FindFile("data/replay-records/records/" + group.Key)));
+            var resolved = new List<BankPosition>();
+            BankPositions.ResolveRecorded(record, group.ToList(), resolved.Add, out var report);
+            Check(report.FullyMatched && resolved.Count == group.Count(), $"{group.Key}: {report}");
+            foreach (var position in resolved)
+            {
+                var item = position.Item;
+                Check(position.Unreachable == null, $"{item.Id}: {position.Unreachable}");
+                Check(position.Keys.SequenceEqual(item.Legal.Select(key => key.GetValue<string>())),
+                    $"{item.Id}: legal actions changed");
+                var route = (item.IsNegative ? items[item.Pair] : item).Solutions.Single();
+                Check(position.RecordedKey == route.First(), $"{item.Id}: recorded move {position.RecordedKey}");
+                var (ok, failures) = BankJudges.VerifyRoutes(position, new[] { route });
+                Check(ok == (item.IsNegative ? 0 : 1), $"{item.Id}: {string.Join("; ", failures)}");
+            }
+        }
+    }
+
     private static void DevelopmentBank(string path)
     {
         var items = BankJson.LoadBank(DeckList.FindFile(path), out _)

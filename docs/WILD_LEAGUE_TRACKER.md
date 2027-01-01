@@ -90,7 +90,7 @@
 
 ### 2.1 现在的状态
 
-搜索根剪枝后不再开新波。[逐卡暴露与拒答审计](training-loop/RUN.md#核对未见卡与搜索拒答)已在 CPU 开发模型上运行，[单卡实验](training-loop/GPU-BATCH.md)待目标机验证 CUDA。开发模型未通过换座，首轮分区不作盲测。
+CPU 开发模型回采 6 局，12 条座位记录均因搜索拒答被隔离，续训暂停。[牌表覆盖](training-loop/RUN.md#换牌表前先看覆盖)和[匿名实战题](training-loop/K5-BANK.md#匿名实战斩杀复测)仅供开发诊断。未晋级，未盲测，[单卡实验](training-loop/GPU-BATCH.md)待目标机验证 CUDA。
 
 训练见[现行命令](training-loop/RUN.md)和[重构交接](training-loop/REFACTOR.md)。[历史结果](training-loop/README.md)只供复盘。
 

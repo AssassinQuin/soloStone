@@ -1,0 +1,1033 @@
+{
+ "format": "solostone-tactical-bank/1",
+ "records": [
+  {
+   "id": "L1-spike-pos",
+   "archetype": "aggro",
+   "polarity": "positive",
+   "position": {
+    "kind": "replay-record",
+    "file": "game-2026_12_11_22_11_40-02.json",
+    "step": 48,
+    "seat": 1,
+    "builder": null,
+    "params": {}
+   },
+   "rules_version": "cc1920eb",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "replay-dev-12-p1",
+    "2": "replay-dev-12-p2"
+   },
+   "seed": 9936012,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD NX2_019 REV_960|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD NX2_019 GDB_310|single|1/PLAY/1|-1|-1|",
+    "1 TRADE_CARD WW_331t -|1/HAND/2|-|-1|0|",
+    "1 PLAY_CARD WW_331t HERO_09|single|1//0|-1|-1|",
+    "1 PLAY_CARD WW_331t HERO_07|single|2//0|-1|-1|",
+    "1 PLAY_CARD WW_331t REV_960|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD WW_331t GDB_310|single|1/PLAY/1|-1|-1|",
+    "1 HERO_POWER - HERO_09|-|1//0|-1|0|",
+    "1 HERO_POWER - HERO_07|-|2//0|-1|0|",
+    "1 HERO_POWER - REV_960|-|1/PLAY/0|-1|0|",
+    "1 HERO_POWER - GDB_310|-|1/PLAY/1|-1|0|",
+    "1 MINION_ATTACK REV_960 HERO_07|1/PLAY/0|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "continue": false
+    }
+   },
+   "pair": "L1-spike-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 HERO_POWER - HERO_07|-|2//0|-1|0|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L1-spike-neg",
+   "archetype": "aggro",
+   "polarity": "negative",
+   "position": {
+    "kind": "replay-record",
+    "file": "game-2026_12_11_22_11_40-02.json",
+    "step": 48,
+    "seat": 1,
+    "builder": null,
+    "params": {}
+   },
+   "rules_version": "cc1920eb",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "replay-dev-12-p1",
+    "2": "replay-dev-12-p2"
+   },
+   "seed": 9936012,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD NX2_019 REV_960|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD NX2_019 GDB_310|single|1/PLAY/1|-1|-1|",
+    "1 TRADE_CARD WW_331t -|1/HAND/2|-|-1|0|",
+    "1 PLAY_CARD WW_331t HERO_09|single|1//0|-1|-1|",
+    "1 PLAY_CARD WW_331t HERO_07|single|2//0|-1|-1|",
+    "1 PLAY_CARD WW_331t REV_960|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD WW_331t GDB_310|single|1/PLAY/1|-1|-1|",
+    "1 HERO_POWER - HERO_09|-|1//0|-1|0|",
+    "1 HERO_POWER - HERO_07|-|2//0|-1|0|",
+    "1 HERO_POWER - REV_960|-|1/PLAY/0|-1|0|",
+    "1 HERO_POWER - GDB_310|-|1/PLAY/1|-1|0|",
+    "1 MINION_ATTACK REV_960 HERO_07|1/PLAY/0|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "continue": false
+    }
+   },
+   "pair": "L1-spike-pos",
+   "changes": [
+    {
+     "field": "hero.p2.armor",
+     "from": 0,
+     "to": 10
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L2-blast-spike-pos",
+   "archetype": "aggro",
+   "polarity": "positive",
+   "position": {
+    "kind": "replay-record",
+    "file": "game-2026_12_11_22_11_40-02.json",
+    "step": 47,
+    "seat": 1,
+    "builder": null,
+    "params": {}
+   },
+   "rules_version": "cc1920eb",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "replay-dev-12-p1",
+    "2": "replay-dev-12-p2"
+   },
+   "seed": 9936012,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD NX2_019 TSC_908|single|2/PLAY/0|-1|-1|",
+    "1 PLAY_CARD NX2_019 REV_960|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD NX2_019 GDB_310|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD DS1_233 -|single|-|-1|-1|",
+    "1 TRADE_CARD WW_331t -|1/HAND/3|-|-1|0|",
+    "1 PLAY_CARD WW_331t HERO_09|single|1//0|-1|-1|",
+    "1 PLAY_CARD WW_331t HERO_07|single|2//0|-1|-1|",
+    "1 PLAY_CARD WW_331t TSC_908|single|2/PLAY/0|-1|-1|",
+    "1 PLAY_CARD WW_331t REV_960|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD WW_331t GDB_310|single|1/PLAY/1|-1|-1|",
+    "1 HERO_POWER - HERO_09|-|1//0|-1|0|",
+    "1 HERO_POWER - HERO_07|-|2//0|-1|0|",
+    "1 HERO_POWER - TSC_908|-|2/PLAY/0|-1|0|",
+    "1 HERO_POWER - REV_960|-|1/PLAY/0|-1|0|",
+    "1 HERO_POWER - GDB_310|-|1/PLAY/1|-1|0|",
+    "1 MINION_ATTACK REV_960 TSC_908|1/PLAY/0|2/PLAY/0|-1|0|",
+    "1 MINION_ATTACK REV_960 HERO_07|1/PLAY/0|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "continue": true
+    }
+   },
+   "pair": "L2-blast-spike-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 PLAY_CARD DS1_233 -|single|-|-1|-1|",
+     "1 HERO_POWER - HERO_07|-|2//0|-1|0|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L2-blast-spike-neg",
+   "archetype": "aggro",
+   "polarity": "negative",
+   "position": {
+    "kind": "replay-record",
+    "file": "game-2026_12_11_22_11_40-02.json",
+    "step": 47,
+    "seat": 1,
+    "builder": null,
+    "params": {}
+   },
+   "rules_version": "cc1920eb",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "replay-dev-12-p1",
+    "2": "replay-dev-12-p2"
+   },
+   "seed": 9936012,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD NX2_019 TSC_908|single|2/PLAY/0|-1|-1|",
+    "1 PLAY_CARD NX2_019 REV_960|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD NX2_019 GDB_310|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD DS1_233 -|single|-|-1|-1|",
+    "1 TRADE_CARD WW_331t -|1/HAND/3|-|-1|0|",
+    "1 PLAY_CARD WW_331t HERO_09|single|1//0|-1|-1|",
+    "1 PLAY_CARD WW_331t HERO_07|single|2//0|-1|-1|",
+    "1 PLAY_CARD WW_331t TSC_908|single|2/PLAY/0|-1|-1|",
+    "1 PLAY_CARD WW_331t REV_960|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD WW_331t GDB_310|single|1/PLAY/1|-1|-1|",
+    "1 HERO_POWER - HERO_09|-|1//0|-1|0|",
+    "1 HERO_POWER - HERO_07|-|2//0|-1|0|",
+    "1 HERO_POWER - TSC_908|-|2/PLAY/0|-1|0|",
+    "1 HERO_POWER - REV_960|-|1/PLAY/0|-1|0|",
+    "1 HERO_POWER - GDB_310|-|1/PLAY/1|-1|0|",
+    "1 MINION_ATTACK REV_960 TSC_908|1/PLAY/0|2/PLAY/0|-1|0|",
+    "1 MINION_ATTACK REV_960 HERO_07|1/PLAY/0|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "continue": true
+    }
+   },
+   "pair": "L2-blast-spike-pos",
+   "changes": [
+    {
+     "field": "hero.p2.armor",
+     "from": 0,
+     "to": 10
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L3-three-attacks-pos",
+   "archetype": "midrange",
+   "polarity": "positive",
+   "position": {
+    "kind": "replay-record",
+    "file": "game-2026_12_27_21_29_04-07.json",
+    "step": 42,
+    "seat": 1,
+    "builder": null,
+    "params": {}
+   },
+   "rules_version": "cc1920eb",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "replay-dev-74-p1",
+    "2": "replay-dev-74-p2"
+   },
+   "seed": 9936074,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD RLK_573 HERO_03|single|1//0|-1|-1|",
+    "1 PLAY_CARD RLK_573 HERO_09|single|2//0|-1|-1|",
+    "1 PLAY_CARD RLK_573 DMF_519|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD RLK_573 ETC_076t|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD RLK_573 BE_721|single|1/PLAY/2|-1|-1|",
+    "1 PLAY_CARD RLK_573 BE_721|single|1/PLAY/3|-1|-1|",
+    "1 PLAY_CARD RLK_573 BT_737|single|1/PLAY/4|-1|-1|",
+    "1 PLAY_CARD RLK_573 EDR_468|single|1/PLAY/5|-1|-1|",
+    "1 PLAY_CARD RLK_573 KAR_711|single|1/PLAY/6|-1|-1|",
+    "1 PLAY_CARD ETC_076 DMF_519|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD ETC_076 ETC_076t|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD ETC_076 BE_721|single|1/PLAY/2|-1|-1|",
+    "1 PLAY_CARD ETC_076 BE_721|single|1/PLAY/3|-1|-1|",
+    "1 PLAY_CARD ETC_076 BT_737|single|1/PLAY/4|-1|-1|",
+    "1 PLAY_CARD ETC_076 EDR_468|single|1/PLAY/5|-1|-1|",
+    "1 PLAY_CARD ETC_076 KAR_711|single|1/PLAY/6|-1|-1|",
+    "1 MINION_ATTACK DMF_519 HERO_09|1/PLAY/0|2//0|-1|0|",
+    "1 MINION_ATTACK ETC_076t HERO_09|1/PLAY/1|2//0|-1|0|",
+    "1 MINION_ATTACK BE_721 HERO_09|1/PLAY/2|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "continue": true
+    }
+   },
+   "pair": "L3-three-attacks-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 MINION_ATTACK BE_721 HERO_09|1/PLAY/2|2//0|-1|0|",
+     "1 MINION_ATTACK ETC_076t HERO_09|1/PLAY/1|2//0|-1|0|",
+     "1 MINION_ATTACK DMF_519 HERO_09|1/PLAY/0|2//0|-1|0|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L3-three-attacks-neg",
+   "archetype": "midrange",
+   "polarity": "negative",
+   "position": {
+    "kind": "replay-record",
+    "file": "game-2026_12_27_21_29_04-07.json",
+    "step": 42,
+    "seat": 1,
+    "builder": null,
+    "params": {}
+   },
+   "rules_version": "cc1920eb",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "replay-dev-74-p1",
+    "2": "replay-dev-74-p2"
+   },
+   "seed": 9936074,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD RLK_573 HERO_03|single|1//0|-1|-1|",
+    "1 PLAY_CARD RLK_573 HERO_09|single|2//0|-1|-1|",
+    "1 PLAY_CARD RLK_573 DMF_519|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD RLK_573 ETC_076t|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD RLK_573 BE_721|single|1/PLAY/2|-1|-1|",
+    "1 PLAY_CARD RLK_573 BE_721|single|1/PLAY/3|-1|-1|",
+    "1 PLAY_CARD RLK_573 BT_737|single|1/PLAY/4|-1|-1|",
+    "1 PLAY_CARD RLK_573 EDR_468|single|1/PLAY/5|-1|-1|",
+    "1 PLAY_CARD RLK_573 KAR_711|single|1/PLAY/6|-1|-1|",
+    "1 PLAY_CARD ETC_076 DMF_519|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD ETC_076 ETC_076t|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD ETC_076 BE_721|single|1/PLAY/2|-1|-1|",
+    "1 PLAY_CARD ETC_076 BE_721|single|1/PLAY/3|-1|-1|",
+    "1 PLAY_CARD ETC_076 BT_737|single|1/PLAY/4|-1|-1|",
+    "1 PLAY_CARD ETC_076 EDR_468|single|1/PLAY/5|-1|-1|",
+    "1 PLAY_CARD ETC_076 KAR_711|single|1/PLAY/6|-1|-1|",
+    "1 MINION_ATTACK DMF_519 HERO_09|1/PLAY/0|2//0|-1|0|",
+    "1 MINION_ATTACK ETC_076t HERO_09|1/PLAY/1|2//0|-1|0|",
+    "1 MINION_ATTACK BE_721 HERO_09|1/PLAY/2|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "continue": true
+    }
+   },
+   "pair": "L3-three-attacks-pos",
+   "changes": [
+    {
+     "field": "hero.p2.armor",
+     "from": 0,
+     "to": 10
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L2-mirror-burst-pos",
+   "archetype": "aggro",
+   "polarity": "positive",
+   "position": {
+    "kind": "replay-record",
+    "file": "game-2026_12_23_09_14_39-07.json",
+    "step": 30,
+    "seat": 1,
+    "builder": null,
+    "params": {}
+   },
+   "rules_version": "cc1920eb",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "replay-dev-60-p1",
+    "2": "replay-dev-60-p2"
+   },
+   "seed": 9936060,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 TRADE_CARD WW_331t -|1/HAND/1|-|-1|0|",
+    "1 PLAY_CARD WW_331t HERO_09|single|1//0|-1|-1|",
+    "1 PLAY_CARD WW_331t HERO_09|single|2//0|-1|-1|",
+    "1 PLAY_CARD WW_331t BE_012|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD DS1_233 -|single|-|-1|-1|",
+    "1 HERO_POWER - HERO_09|-|1//0|-1|0|",
+    "1 HERO_POWER - HERO_09|-|2//0|-1|0|",
+    "1 HERO_POWER - BE_012|-|1/PLAY/0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "continue": true
+    }
+   },
+   "pair": "L2-mirror-burst-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 PLAY_CARD DS1_233 -|single|-|-1|-1|",
+     "1 HERO_POWER - HERO_09|-|2//0|-1|0|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L2-mirror-burst-neg",
+   "archetype": "aggro",
+   "polarity": "negative",
+   "position": {
+    "kind": "replay-record",
+    "file": "game-2026_12_23_09_14_39-07.json",
+    "step": 30,
+    "seat": 1,
+    "builder": null,
+    "params": {}
+   },
+   "rules_version": "cc1920eb",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "replay-dev-60-p1",
+    "2": "replay-dev-60-p2"
+   },
+   "seed": 9936060,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 TRADE_CARD WW_331t -|1/HAND/1|-|-1|0|",
+    "1 PLAY_CARD WW_331t HERO_09|single|1//0|-1|-1|",
+    "1 PLAY_CARD WW_331t HERO_09|single|2//0|-1|-1|",
+    "1 PLAY_CARD WW_331t BE_012|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD DS1_233 -|single|-|-1|-1|",
+    "1 HERO_POWER - HERO_09|-|1//0|-1|0|",
+    "1 HERO_POWER - HERO_09|-|2//0|-1|0|",
+    "1 HERO_POWER - BE_012|-|1/PLAY/0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "continue": true
+    }
+   },
+   "pair": "L2-mirror-burst-pos",
+   "changes": [
+    {
+     "field": "hero.p2.armor",
+     "from": 0,
+     "to": 10
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L1-mirror-spike-pos",
+   "archetype": "aggro",
+   "polarity": "positive",
+   "position": {
+    "kind": "replay-record",
+    "file": "game-2026_12_23_09_14_39-07.json",
+    "step": 31,
+    "seat": 1,
+    "builder": null,
+    "params": {}
+   },
+   "rules_version": "cc1920eb",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "replay-dev-60-p1",
+    "2": "replay-dev-60-p2"
+   },
+   "seed": 9936060,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 TRADE_CARD WW_331t -|1/HAND/1|-|-1|0|",
+    "1 PLAY_CARD WW_331t HERO_09|single|1//0|-1|-1|",
+    "1 PLAY_CARD WW_331t HERO_09|single|2//0|-1|-1|",
+    "1 PLAY_CARD WW_331t BE_012|single|1/PLAY/0|-1|-1|",
+    "1 HERO_POWER - HERO_09|-|1//0|-1|0|",
+    "1 HERO_POWER - HERO_09|-|2//0|-1|0|",
+    "1 HERO_POWER - BE_012|-|1/PLAY/0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "continue": false
+    }
+   },
+   "pair": "L1-mirror-spike-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 HERO_POWER - HERO_09|-|2//0|-1|0|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L1-mirror-spike-neg",
+   "archetype": "aggro",
+   "polarity": "negative",
+   "position": {
+    "kind": "replay-record",
+    "file": "game-2026_12_23_09_14_39-07.json",
+    "step": 31,
+    "seat": 1,
+    "builder": null,
+    "params": {}
+   },
+   "rules_version": "cc1920eb",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "replay-dev-60-p1",
+    "2": "replay-dev-60-p2"
+   },
+   "seed": 9936060,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 TRADE_CARD WW_331t -|1/HAND/1|-|-1|0|",
+    "1 PLAY_CARD WW_331t HERO_09|single|1//0|-1|-1|",
+    "1 PLAY_CARD WW_331t HERO_09|single|2//0|-1|-1|",
+    "1 PLAY_CARD WW_331t BE_012|single|1/PLAY/0|-1|-1|",
+    "1 HERO_POWER - HERO_09|-|1//0|-1|0|",
+    "1 HERO_POWER - HERO_09|-|2//0|-1|0|",
+    "1 HERO_POWER - BE_012|-|1/PLAY/0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "continue": false
+    }
+   },
+   "pair": "L1-mirror-spike-pos",
+   "changes": [
+    {
+     "field": "hero.p2.armor",
+     "from": 0,
+     "to": 10
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L2-rogue-finish-pos",
+   "archetype": "midrange",
+   "polarity": "positive",
+   "position": {
+    "kind": "replay-record",
+    "file": "game-2026_12_27_21_29_04-07.json",
+    "step": 43,
+    "seat": 1,
+    "builder": null,
+    "params": {}
+   },
+   "rules_version": "cc1920eb",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "replay-dev-74-p1",
+    "2": "replay-dev-74-p2"
+   },
+   "seed": 9936074,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD RLK_573 HERO_03|single|1//0|-1|-1|",
+    "1 PLAY_CARD RLK_573 HERO_09|single|2//0|-1|-1|",
+    "1 PLAY_CARD RLK_573 DMF_519|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD RLK_573 ETC_076t|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD RLK_573 BE_721|single|1/PLAY/2|-1|-1|",
+    "1 PLAY_CARD RLK_573 BE_721|single|1/PLAY/3|-1|-1|",
+    "1 PLAY_CARD RLK_573 BT_737|single|1/PLAY/4|-1|-1|",
+    "1 PLAY_CARD RLK_573 EDR_468|single|1/PLAY/5|-1|-1|",
+    "1 PLAY_CARD RLK_573 KAR_711|single|1/PLAY/6|-1|-1|",
+    "1 PLAY_CARD ETC_076 DMF_519|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD ETC_076 ETC_076t|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD ETC_076 BE_721|single|1/PLAY/2|-1|-1|",
+    "1 PLAY_CARD ETC_076 BE_721|single|1/PLAY/3|-1|-1|",
+    "1 PLAY_CARD ETC_076 BT_737|single|1/PLAY/4|-1|-1|",
+    "1 PLAY_CARD ETC_076 EDR_468|single|1/PLAY/5|-1|-1|",
+    "1 PLAY_CARD ETC_076 KAR_711|single|1/PLAY/6|-1|-1|",
+    "1 MINION_ATTACK DMF_519 HERO_09|1/PLAY/0|2//0|-1|0|",
+    "1 MINION_ATTACK ETC_076t HERO_09|1/PLAY/1|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "continue": true
+    }
+   },
+   "pair": "L2-rogue-finish-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 MINION_ATTACK ETC_076t HERO_09|1/PLAY/1|2//0|-1|0|",
+     "1 MINION_ATTACK DMF_519 HERO_09|1/PLAY/0|2//0|-1|0|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L2-rogue-finish-neg",
+   "archetype": "midrange",
+   "polarity": "negative",
+   "position": {
+    "kind": "replay-record",
+    "file": "game-2026_12_27_21_29_04-07.json",
+    "step": 43,
+    "seat": 1,
+    "builder": null,
+    "params": {}
+   },
+   "rules_version": "cc1920eb",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "replay-dev-74-p1",
+    "2": "replay-dev-74-p2"
+   },
+   "seed": 9936074,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD RLK_573 HERO_03|single|1//0|-1|-1|",
+    "1 PLAY_CARD RLK_573 HERO_09|single|2//0|-1|-1|",
+    "1 PLAY_CARD RLK_573 DMF_519|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD RLK_573 ETC_076t|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD RLK_573 BE_721|single|1/PLAY/2|-1|-1|",
+    "1 PLAY_CARD RLK_573 BE_721|single|1/PLAY/3|-1|-1|",
+    "1 PLAY_CARD RLK_573 BT_737|single|1/PLAY/4|-1|-1|",
+    "1 PLAY_CARD RLK_573 EDR_468|single|1/PLAY/5|-1|-1|",
+    "1 PLAY_CARD RLK_573 KAR_711|single|1/PLAY/6|-1|-1|",
+    "1 PLAY_CARD ETC_076 DMF_519|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD ETC_076 ETC_076t|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD ETC_076 BE_721|single|1/PLAY/2|-1|-1|",
+    "1 PLAY_CARD ETC_076 BE_721|single|1/PLAY/3|-1|-1|",
+    "1 PLAY_CARD ETC_076 BT_737|single|1/PLAY/4|-1|-1|",
+    "1 PLAY_CARD ETC_076 EDR_468|single|1/PLAY/5|-1|-1|",
+    "1 PLAY_CARD ETC_076 KAR_711|single|1/PLAY/6|-1|-1|",
+    "1 MINION_ATTACK DMF_519 HERO_09|1/PLAY/0|2//0|-1|0|",
+    "1 MINION_ATTACK ETC_076t HERO_09|1/PLAY/1|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "continue": true
+    }
+   },
+   "pair": "L2-rogue-finish-pos",
+   "changes": [
+    {
+     "field": "hero.p2.armor",
+     "from": 0,
+     "to": 10
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L1-last-hit-pos",
+   "archetype": "midrange",
+   "polarity": "positive",
+   "position": {
+    "kind": "replay-record",
+    "file": "game-2026_12_27_21_29_04-07.json",
+    "step": 44,
+    "seat": 1,
+    "builder": null,
+    "params": {}
+   },
+   "rules_version": "cc1920eb",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "replay-dev-74-p1",
+    "2": "replay-dev-74-p2"
+   },
+   "seed": 9936074,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD RLK_573 HERO_03|single|1//0|-1|-1|",
+    "1 PLAY_CARD RLK_573 HERO_09|single|2//0|-1|-1|",
+    "1 PLAY_CARD RLK_573 DMF_519|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD RLK_573 ETC_076t|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD RLK_573 BE_721|single|1/PLAY/2|-1|-1|",
+    "1 PLAY_CARD RLK_573 BE_721|single|1/PLAY/3|-1|-1|",
+    "1 PLAY_CARD RLK_573 BT_737|single|1/PLAY/4|-1|-1|",
+    "1 PLAY_CARD RLK_573 EDR_468|single|1/PLAY/5|-1|-1|",
+    "1 PLAY_CARD RLK_573 KAR_711|single|1/PLAY/6|-1|-1|",
+    "1 PLAY_CARD ETC_076 DMF_519|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD ETC_076 ETC_076t|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD ETC_076 BE_721|single|1/PLAY/2|-1|-1|",
+    "1 PLAY_CARD ETC_076 BE_721|single|1/PLAY/3|-1|-1|",
+    "1 PLAY_CARD ETC_076 BT_737|single|1/PLAY/4|-1|-1|",
+    "1 PLAY_CARD ETC_076 EDR_468|single|1/PLAY/5|-1|-1|",
+    "1 PLAY_CARD ETC_076 KAR_711|single|1/PLAY/6|-1|-1|",
+    "1 MINION_ATTACK DMF_519 HERO_09|1/PLAY/0|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "continue": false
+    }
+   },
+   "pair": "L1-last-hit-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 MINION_ATTACK DMF_519 HERO_09|1/PLAY/0|2//0|-1|0|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L1-last-hit-neg",
+   "archetype": "midrange",
+   "polarity": "negative",
+   "position": {
+    "kind": "replay-record",
+    "file": "game-2026_12_27_21_29_04-07.json",
+    "step": 44,
+    "seat": 1,
+    "builder": null,
+    "params": {}
+   },
+   "rules_version": "cc1920eb",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "replay-dev-74-p1",
+    "2": "replay-dev-74-p2"
+   },
+   "seed": 9936074,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD RLK_573 HERO_03|single|1//0|-1|-1|",
+    "1 PLAY_CARD RLK_573 HERO_09|single|2//0|-1|-1|",
+    "1 PLAY_CARD RLK_573 DMF_519|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD RLK_573 ETC_076t|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD RLK_573 BE_721|single|1/PLAY/2|-1|-1|",
+    "1 PLAY_CARD RLK_573 BE_721|single|1/PLAY/3|-1|-1|",
+    "1 PLAY_CARD RLK_573 BT_737|single|1/PLAY/4|-1|-1|",
+    "1 PLAY_CARD RLK_573 EDR_468|single|1/PLAY/5|-1|-1|",
+    "1 PLAY_CARD RLK_573 KAR_711|single|1/PLAY/6|-1|-1|",
+    "1 PLAY_CARD ETC_076 DMF_519|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD ETC_076 ETC_076t|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD ETC_076 BE_721|single|1/PLAY/2|-1|-1|",
+    "1 PLAY_CARD ETC_076 BE_721|single|1/PLAY/3|-1|-1|",
+    "1 PLAY_CARD ETC_076 BT_737|single|1/PLAY/4|-1|-1|",
+    "1 PLAY_CARD ETC_076 EDR_468|single|1/PLAY/5|-1|-1|",
+    "1 PLAY_CARD ETC_076 KAR_711|single|1/PLAY/6|-1|-1|",
+    "1 MINION_ATTACK DMF_519 HERO_09|1/PLAY/0|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "continue": false
+    }
+   },
+   "pair": "L1-last-hit-pos",
+   "changes": [
+    {
+     "field": "hero.p2.armor",
+     "from": 0,
+     "to": 10
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L3-twin-attack-pos",
+   "archetype": "midrange",
+   "polarity": "positive",
+   "position": {
+    "kind": "replay-record",
+    "file": "game-2026_12_27_21_29_04-07.json",
+    "step": 41,
+    "seat": 1,
+    "builder": null,
+    "params": {}
+   },
+   "rules_version": "cc1920eb",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "replay-dev-74-p1",
+    "2": "replay-dev-74-p2"
+   },
+   "seed": 9936074,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD RLK_573 HERO_03|single|1//0|-1|-1|",
+    "1 PLAY_CARD RLK_573 HERO_09|single|2//0|-1|-1|",
+    "1 PLAY_CARD RLK_573 DMF_519|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD RLK_573 ETC_076t|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD RLK_573 BE_721|single|1/PLAY/2|-1|-1|",
+    "1 PLAY_CARD RLK_573 BE_721|single|1/PLAY/3|-1|-1|",
+    "1 PLAY_CARD RLK_573 BT_737|single|1/PLAY/4|-1|-1|",
+    "1 PLAY_CARD RLK_573 EDR_468|single|1/PLAY/5|-1|-1|",
+    "1 PLAY_CARD RLK_573 KAR_711|single|1/PLAY/6|-1|-1|",
+    "1 PLAY_CARD ETC_076 DMF_519|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD ETC_076 ETC_076t|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD ETC_076 BE_721|single|1/PLAY/2|-1|-1|",
+    "1 PLAY_CARD ETC_076 BE_721|single|1/PLAY/3|-1|-1|",
+    "1 PLAY_CARD ETC_076 BT_737|single|1/PLAY/4|-1|-1|",
+    "1 PLAY_CARD ETC_076 EDR_468|single|1/PLAY/5|-1|-1|",
+    "1 PLAY_CARD ETC_076 KAR_711|single|1/PLAY/6|-1|-1|",
+    "1 MINION_ATTACK DMF_519 HERO_09|1/PLAY/0|2//0|-1|0|",
+    "1 MINION_ATTACK ETC_076t HERO_09|1/PLAY/1|2//0|-1|0|",
+    "1 MINION_ATTACK BE_721 HERO_09|1/PLAY/2|2//0|-1|0|",
+    "1 MINION_ATTACK BE_721 HERO_09|1/PLAY/3|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "continue": true
+    }
+   },
+   "pair": "L3-twin-attack-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 MINION_ATTACK BE_721 HERO_09|1/PLAY/3|2//0|-1|0|",
+     "1 MINION_ATTACK BE_721 HERO_09|1/PLAY/2|2//0|-1|0|",
+     "1 MINION_ATTACK ETC_076t HERO_09|1/PLAY/1|2//0|-1|0|",
+     "1 MINION_ATTACK DMF_519 HERO_09|1/PLAY/0|2//0|-1|0|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L3-twin-attack-neg",
+   "archetype": "midrange",
+   "polarity": "negative",
+   "position": {
+    "kind": "replay-record",
+    "file": "game-2026_12_27_21_29_04-07.json",
+    "step": 41,
+    "seat": 1,
+    "builder": null,
+    "params": {}
+   },
+   "rules_version": "cc1920eb",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "replay-dev-74-p1",
+    "2": "replay-dev-74-p2"
+   },
+   "seed": 9936074,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD RLK_573 HERO_03|single|1//0|-1|-1|",
+    "1 PLAY_CARD RLK_573 HERO_09|single|2//0|-1|-1|",
+    "1 PLAY_CARD RLK_573 DMF_519|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD RLK_573 ETC_076t|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD RLK_573 BE_721|single|1/PLAY/2|-1|-1|",
+    "1 PLAY_CARD RLK_573 BE_721|single|1/PLAY/3|-1|-1|",
+    "1 PLAY_CARD RLK_573 BT_737|single|1/PLAY/4|-1|-1|",
+    "1 PLAY_CARD RLK_573 EDR_468|single|1/PLAY/5|-1|-1|",
+    "1 PLAY_CARD RLK_573 KAR_711|single|1/PLAY/6|-1|-1|",
+    "1 PLAY_CARD ETC_076 DMF_519|single|1/PLAY/0|-1|-1|",
+    "1 PLAY_CARD ETC_076 ETC_076t|single|1/PLAY/1|-1|-1|",
+    "1 PLAY_CARD ETC_076 BE_721|single|1/PLAY/2|-1|-1|",
+    "1 PLAY_CARD ETC_076 BE_721|single|1/PLAY/3|-1|-1|",
+    "1 PLAY_CARD ETC_076 BT_737|single|1/PLAY/4|-1|-1|",
+    "1 PLAY_CARD ETC_076 EDR_468|single|1/PLAY/5|-1|-1|",
+    "1 PLAY_CARD ETC_076 KAR_711|single|1/PLAY/6|-1|-1|",
+    "1 MINION_ATTACK DMF_519 HERO_09|1/PLAY/0|2//0|-1|0|",
+    "1 MINION_ATTACK ETC_076t HERO_09|1/PLAY/1|2//0|-1|0|",
+    "1 MINION_ATTACK BE_721 HERO_09|1/PLAY/2|2//0|-1|0|",
+    "1 MINION_ATTACK BE_721 HERO_09|1/PLAY/3|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "continue": true
+    }
+   },
+   "pair": "L3-twin-attack-pos",
+   "changes": [
+    {
+     "field": "hero.p2.armor",
+     "from": 0,
+     "to": 10
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  }
+ ]
+}

@@ -19,6 +19,21 @@ if torch is not None:
 
 @unittest.skipIf(torch is None, "needs torch")
 class ExposureTests(unittest.TestCase):
+    def test_deck_gaps_exclude_blind_and_handle_missing_ids(self):
+        decks = exposure.starting_decks({"archetypes": [{"versions": [
+            {"code": "abc", "cards": [{"id": "A"}]},
+            {"deck_id": "v", "cards": [{"id": "A"}, {"id": "B"}]},
+            {"deck_id": "b", "cards": [{"id": "B"}]},
+        ]}]})
+        partition = SimpleNamespace(deck_split={"a9993e364706": ("a", "train"), "v": ("v", "validation"),
+                                                "missing": ("m", "validation"), "b": ("b", "blind")})
+        rows = exposure.deck_gaps(partition, decks, {"A", "B"})
+        self.assertEqual(set(rows), {"train", "validation"})
+        self.assertEqual(rows["train"]["matched"], 1)
+        self.assertEqual(rows["validation"]["unmatched"], 1)
+        self.assertEqual(rows["validation"]["model"]["complete"], 1)
+        self.assertEqual(rows["validation"]["training_lists"]["median_missing"], 1)
+
     def test_validate_seen_mask(self):
         self.assertEqual(exposure.seen_ids(["A", "B"], [0, 1]), {"B"})
         for ids, mask in [(["A", "A"], [0, 1]), (["A"], [1, 0]), (["A"], [0.5]), ([], [])]:
