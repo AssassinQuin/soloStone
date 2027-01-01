@@ -1,8 +1,8 @@
 """牌表分区草案：对手池 → 牌表家族 → 训练/验证/盲测。
 
 家族在职业内按牌表相似度聚类：卡牌多重集的加权 Jaccard（各卡张数取小之和除以取大之和）到阈值就并，
-单链接——宁多并不漏并，家族偏粗只损失粒度，漏并才让留出泄漏。重印版本不自动归并：facts/league 里
-没有经验证的等价关系，--reprints 给了映射才归并，reprint_merge 随之记 verified。
+单链接。重印版本不自动归并，--reprints 由调用方提供已核实的映射。已有草案的身份核对和
+防泄漏修订通过 deck_partition_audit 执行，避免重新抽取已参与训练的家族。
 分区把盲测、验证的家族配额按最大余数法分到职业×打法层，层内固定种子洗牌选取，再核对训练区留够
 牌表，不够的退回并记进 gaps。打法标签池文件里没有就按 unknown 分层并登记缺口。
 status 固定 draft：哪副牌表进盲测由负责人定，这里只给一份可复现的草案。
@@ -319,6 +319,21 @@ class Result:
     params: dict
 
 
+def partition_document(families: list[Family], gaps: list[dict], source: str, *, verified: bool) -> dict:
+    """按原始牌表卡号序列化已分组、分区的家族。"""
+    return {
+        "format": FORMAT,
+        "status": "draft",
+        "source": source,
+        "families": [{"family": family.name, "card_class": family.card_class, "split": family.split,
+                      "reprint_merge": "verified" if verified else "unverified",
+                      "members": [{"deck": deck.key, "cards": [[cid, n] for cid, n in sorted(deck.multiset.items())]}
+                                  for deck in family.decks]}
+                     for family in families],
+        "gaps": sorted(gaps, key=lambda g: (g["kind"], json.dumps(g, ensure_ascii=False, sort_keys=True))),
+    }
+
+
 def run(pool: dict, *, threshold: float = DEFAULT_THRESHOLD, blind: float = DEFAULT_BLIND,
         validation: float = DEFAULT_VALIDATION, seed: int = DEFAULT_SEED,
         min_train_decks: int = MIN_TRAIN_DECKS, granularity: str = "deck",
@@ -333,17 +348,7 @@ def run(pool: dict, *, threshold: float = DEFAULT_THRESHOLD, blind: float = DEFA
         family.split = split[family.name]
     gaps += split_gaps + data_gaps(decks, families, reprints)
     families.sort(key=lambda f: (f.card_class, f.name))
-    doc = {
-        "format": FORMAT,
-        "status": "draft",
-        "source": source,
-        "families": [{"family": family.name, "card_class": family.card_class, "split": family.split,
-                      "reprint_merge": "verified" if reprints else "unverified",
-                      "members": [{"deck": deck.key, "cards": [[cid, n] for cid, n in sorted(deck.multiset.items())]}
-                                  for deck in family.decks]}
-                     for family in families],
-        "gaps": sorted(gaps, key=lambda g: (g["kind"], json.dumps(g, ensure_ascii=False, sort_keys=True))),
-    }
+    doc = partition_document(families, gaps, source, verified=bool(reprints))
     sens = []
     for t in sensitivity:
         fams = cluster(decks, t, granularity)

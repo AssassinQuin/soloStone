@@ -3,7 +3,9 @@ using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.PlayerTasks;
+using SabberStoneCore.Tasks.SimpleTasks;
 
 // 搜索抽世界的采样器按来源分配（REFACTOR A2；sim/league/WorldSampler.cs + WorldAccount.cs）：对手的暗牌按来源分——
 // 已知的（硬币、身份标记）留真牌、生成牌从来路池重抽、其余从「版本牌表 − 公开的牌」无放回地发；公开证据扣账按实体只扣一次；
@@ -41,6 +43,8 @@ internal static class WorldSamplerProof
         HandoverSeedsStayClean(boarlock, priest, Model());
         HiddenPermutationKeepsTheDistribution(boarlock);
         GeneratedCardsComeFromTheirSource(boarlock, mage);
+        TransformedCardInDeckKeepsItsSource(boarlock);
+        PublicCopiesDoNotSpendOpeningCards(boarlock);
         KnownCardsAreDeductedOnce(boarlock);
         UnsolvableIsStructuredAndIsolated(boarlock);
         AuditLinesPerAttempt(boarlock);
@@ -467,7 +471,100 @@ internal static class WorldSamplerProof
             $"compat mode redraws a generated secret from its real pool ({legacySecret.SecretSlots[0]?.Id}; {legacySecretAccount.Summary()})");
     }
 
+    private static void TransformedCardInDeckKeepsItsSource(DeckList boarlock)
+    {
+        (Game game, Controller actor, List<PlayerTask> _) = Decision(boarlock, boarlock, 11);
+        Controller them = Other(game, actor);
+        float[] belief = OneHotBelief(them, RowOf(them, boarlock.Archetype));
+        WorldSampler.Sample(game, them, belief, null, 5, strictPool: true, out WorldAccount before);
+
+        // 来源本身也在一费桶里。真实变形和世界重抽都须排除它，不能拿变形后的定义当固定来路。
+        IPlayable source = Entity.FromCard(them, Cards.FromId("SW_075"));
+        Card wisp = Cards.FromId("CS2_231");
+        IPlayable target = AddGenerated(them, wisp.Id, new Provenance(ProvenanceKind.Fixed, wisp.AssetId));
+        Check(new TransformMinionTask(EntityType.TARGET, 1).Process(game, them, source, target, new TaskStack())
+            == TaskState.COMPLETE, "the hand transform completes");
+        IPlayable changed = them.HandZone.Single(card => card.Id == target.Id);
+        them.DeckZone.Add(them.HandZone.Remove(changed), -1);
+        int slot = Array.FindIndex(them.DeckZone.ToArray(), card => card.Id == changed.Id);
+        Provenance origin = HiddenZoneRules.ProvenanceOf(changed);
+        Check(slot >= 0 && origin.Kind == ProvenanceKind.Transform && origin.P1 == 1 && origin.P2 == source.Card.AssetId,
+            "the shuffled card carries the cost bucket and the excluded source");
+
+        var seen = new HashSet<string>();
+        for (ulong seed = 1; seed <= 32; seed++)
+        {
+            WorldSample draw = WorldSampler.Sample(game, them, belief, null, seed, strictPool: true, out WorldAccount account);
+            Check(account.Deck.Provenance == 1 && account.ProvenanceRedrawn == 1 && account.ProvenanceFallback == 0
+                && account.Demand == before.Demand && !account.Degraded,
+                $"seed {seed}: the transformed deck card redraws outside the opening pool ({account.Summary()})");
+            Card pick = draw.DeckSlots[slot];
+            Check(pick != null && pick.Type == CardType.MINION && pick.Cost == 1 && !pick.IsSameCardAs(source.Card),
+                $"seed {seed}: the transform redraw is a different one-cost minion ({pick?.Id})");
+            seen.Add(pick.Id);
+            Game world = game.CloneForSimulation((long)seed);
+            Controller clone = world.Player1.PlayerId == them.PlayerId ? world.Player1 : world.Player2;
+            HiddenZoneRules.Install(world, clone, draw);
+            IPlayable installed = clone.DeckZone.Single(card => card.Id == changed.Id);
+            Check(installed.Card.Id == pick.Id && HiddenZoneRules.ProvenanceOf(installed).Equals(origin),
+                $"seed {seed}: the installed entity keeps its transform source after deck reordering");
+        }
+        Check(seen.Count > 1, "the transformed card is resampled instead of keeping the real hidden definition");
+    }
+
     // ---- ④ 已知牌只扣一次；公开的牌按重数扣；发出去的不超过版本的重数 ----
+    private static void PublicCopiesDoNotSpendOpeningCards(DeckList boarlock)
+    {
+        (Game game, Controller actor, List<PlayerTask> _) = Decision(boarlock, boarlock, 11);
+        Controller them = Other(game, actor);
+        Check(Runner.Act(game, EndTurnTask.Any(actor)), "the opponent can play a generated spell");
+        MechanicProof.Mana(them, 10);
+        Card spell = Cards.FromId("ICC_041");
+        int slot = OpenHandSlot(them);
+        SwapHand(game, them, slot, spell);
+        IPlayable original = them.HandZone.ToArray()[slot];
+        HiddenZoneRules.SetKnownToOpponent(original);
+        IPlayable known = Generic.Copy(them, them.Hero, original, Zone.HAND);
+        HiddenZoneRules.SetKnownToOpponent(known);
+        IPlayable positioned = Generic.Copy(them, them.Hero, original, Zone.HAND);
+        HiddenZoneRules.SetPositionKnownToOpponent(positioned);
+
+        // 另一张复制牌打出后同时出现在历史和墓地。同名实体里只有原件来自起始牌表。
+        SwapDeck(game, them, 0, spell);
+        IPlayable cast = Generic.Copy(them, them.Hero, them.DeckZone.First(), Zone.HAND);
+        float[] belief = OneHotBelief(them, RowOf(them, boarlock.Archetype));
+        WorldSampler.Sample(game, them, belief, null, 5, strictPool: true, out WorldAccount hidden);
+        Check(hidden.Hand.Provenance == 1 && hidden.ProvenanceFallback == 1 && hidden.ProvenanceRedrawn == 0,
+            "a hidden FromDeck copy never samples the private deck");
+        PlayerTask action = Runner.Legal(game).OfType<PlayCardTask>().FirstOrDefault(t => t.Source.Id == cast.Id);
+        Check(action != null && Runner.Act(game, action), "the generated spell is played by entity id");
+        Check(them.PlayHistory.Any(play => play.SourceId == cast.Id) && them.GraveyardZone.Any(card => card.Id == cast.Id)
+            && HiddenZoneRules.ProvenanceOf(cast).Kind == ProvenanceKind.FromDeck
+            && HiddenZoneRules.ProvenanceOf(known).Kind == ProvenanceKind.FromHand,
+            "the two public copies retain their generation sources");
+        Check(Archetypes.ObservableIds(actor).Contains((Observation.ZoneTheirPlayed, spell.Id, false)),
+            "the played copy remains visible in the opponent's observation");
+        WorldSample sample = WorldSampler.Sample(game, them, belief, null, 5, strictPool: true, out WorldAccount account);
+        int copies = account.PublicDeductions.Where(pair => pair.Id == spell.Id).Sum(pair => pair.Count);
+        Check(copies == 1 && account.Deducted == 1 && account.Demand == 29 && !account.Degraded,
+            $"only the known opening spell spends a copy, not the marked or played copies ({copies} public deductions, {account.Summary()})");
+        Installs(game, them, sample, 5);
+
+        // 原牌打出后再变形，实体的当前来路已变。副本和原局都应按出牌时的身份扣账。
+        Card minion = Cards.FromId("SW_075");
+        SwapHand(game, them, OpenHandSlot(them), minion);
+        PlayFor(game, them, minion.Id);
+        IPlayable played = them.BoardZone.Single(card => card.Card.Id == minion.Id);
+        IPlayable transformed = Generic.ChangeEntity(them, played, Cards.FromId("CS2_120"), removeEnchantments: true);
+        Check(!HiddenZoneRules.ProvenanceOf(transformed).IsOpening, "the effect replaced the opening minion's provenance");
+        Game clone = game.CloneForSimulation(42);
+        Controller opponent = clone.Player1.PlayerId == them.PlayerId ? clone.Player1 : clone.Player2;
+        WorldSampler.Sample(clone, opponent, belief, null, 5, strictPool: true, out WorldAccount after);
+        Check(after.PublicDeductions.Contains((minion.Id, 1)) && after.PublicDeductions.Contains((spell.Id, 1))
+            && after.PublicDeductions.All(pair => pair.Id != transformed.Card.Id),
+            "a cloned play history charges the original played minion and ignores the generated spell");
+    }
+
     private static void KnownCardsAreDeductedOnce(DeckList boarlock)
     {
         (Game game, Controller actor, List<PlayerTask> _) = Decision(boarlock, boarlock, 11);

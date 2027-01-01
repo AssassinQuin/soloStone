@@ -1,20 +1,40 @@
 """LeagueSim 矩阵适配器，负责命令、逐局 TSV 与健康统计。"""
 import csv
+import io
 import os
 import re
+import shutil
+import stat
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+
+
+def open_evidence(path: Path):
+    """以二进制方式读取普通证据文件，拒绝符号链接、特殊文件和打开前被替换的文件。"""
+    original = path.lstat()
+    if not stat.S_ISREG(original.st_mode):
+        raise ValueError(f"{path}: arena evidence is not a regular file")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    stream = os.fdopen(os.open(path, flags), "rb")
+    opened = os.fstat(stream.fileno())
+    if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(original, opened):
+        stream.close()
+        raise ValueError(f"{path}: arena evidence changed before opening")
+    return stream
 
 
 def read_games(path, a, b, seed, games):
     """按赛程逐行取各局胜方（胜 1/2、平局 0、缺证 None）；缺陷进问题清单，不中断已排赛程。"""
     rows: list = [None] * games
     problems: list = []
-    if not path.exists():
+    try:
+        binary = open_evidence(path)
+    except FileNotFoundError:
         problems.append(f"{path}: no matrix output")
         return rows, problems
-    with path.open(encoding="utf-8-sig", newline="") as stream:
+    with binary, io.TextIOWrapper(binary, encoding="utf-8-sig", newline="") as stream:
         for i, row in enumerate(csv.DictReader(stream, delimiter="\t"), 1):
             slot = -1
             try:
@@ -44,7 +64,8 @@ def read_games(path, a, b, seed, games):
 
 def health(log, search):
     """完赛只说明得到终局。单独统计模拟作废与实际选牌回退。"""
-    lines = log.read_text(encoding="utf-8").splitlines()
+    with open_evidence(log) as stream:
+        lines = stream.read().decode("utf-8").splitlines()
     if "blank plays 0 on 0 cards without behaviour" not in lines:
         raise ValueError(f"{log}: missing clean blank-play summary")
     prefix = "mcts:" if search else "neural policy:"
@@ -91,6 +112,29 @@ class Records:
         stem = self.stem(seed, seat)
         rows, problems = read_games(stem.with_suffix(".tsv"), a, b, seed, self.games)
         return rows, problems, health(stem.with_suffix(".log"), self.sims)
+
+    def reuse_matchup(self, previous, a, b, seed) -> bool:
+        """暂存同一对阵的两份矩阵和日志，通过赛程与健康摘要检查后才抄入新证据目录。"""
+        with tempfile.TemporaryDirectory(dir=self.out, prefix=".resume-") as directory:
+            staged = Records(Path(directory), self.games, self.sims)
+            files = []
+            try:
+                for seat in (1, 2):
+                    for suffix in (".tsv", ".log"):
+                        src = previous.stem(seed, seat).with_suffix(suffix)
+                        staged_file = staged.stem(seed, seat).with_suffix(suffix)
+                        with open_evidence(src) as source, staged_file.open("xb") as target:
+                            shutil.copyfileobj(source, target)
+                        files.append(staged_file)
+                    rows, problems, _ = staged(a, b, seed, seat)
+                    if problems or None in rows:
+                        return False
+            except (OSError, ValueError, csv.Error):
+                return False
+            for file in files:
+                with file.open("rb") as source, (self.out / file.name).open("xb") as target:
+                    shutil.copyfileobj(source, target)
+            return True
 
 
 @dataclass(frozen=True)

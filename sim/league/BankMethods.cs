@@ -1,3 +1,4 @@
+// 战术题的裸模型与搜索入口，回退原因随每题结果写到运行日志。
 using System.Diagnostics;
 using SabberStoneCore.Model;
 using SabberStoneCore.Tasks.PlayerTasks;
@@ -27,6 +28,8 @@ public sealed class BankChoice
     public bool Fallback;
     public double ElapsedMs;
     public string FallbackReason;
+    /// <summary>搜索遇到的拒答叶数，即使其余模拟足以选出动作也保留。</summary>
+    public int RefusedLeaves;
 }
 
 /// <summary>两种方式的决定：裸模型是 NeuralPolicy 原样（一次推理取最高分），等时搜索是 MctsPolicy 原样；换牌题两种方式都走换牌头（搜索不搜换牌）。</summary>
@@ -49,7 +52,7 @@ public static class BankMethods
         return new BankChoice
         {
             Task = task, Fallback = policy.LastWasFallback, ElapsedMs = watch.Elapsed.TotalMilliseconds,
-            FallbackReason = policy.LastWasFallback ? "the model refused (unseen cards, no policy head, or nothing scored)" : null,
+            FallbackReason = policy.LastWasFallback ? policy.LastFallbackKind.ToString() : null,
         };
     }
 
@@ -62,7 +65,8 @@ public static class BankMethods
         {
             var mcts = new MctsPolicy(evaluator, seed, position.Mulligan ? 1 : options.SearchSimulations) { StrictPool = options.StrictPool, WaveSize = options.WaveSize };
             PlayerTask task = mcts.Choose(game, actor, legal);
-            return new BankChoice { Task = task, Fallback = mcts.LastFallback != null, ElapsedMs = mcts.LastMs, FallbackReason = mcts.LastFallback };
+            return new BankChoice { Task = task, Fallback = mcts.LastFallback != null, ElapsedMs = mcts.LastMs,
+                FallbackReason = mcts.LastFallback, RefusedLeaves = mcts.RefusedLeaves };
         }
         var watch = Stopwatch.StartNew();
         int budget = position.Item.TimeBudgetMs;
@@ -70,15 +74,21 @@ public static class BankMethods
         {
             WaveSize = options.WaveSize, PickTempMoveIndex = 0,
         };
-        while (!search.Done && watch.Elapsed.TotalMilliseconds < budget) search.RunBatch(options.WaveSize);
+        RunTimed(search, () => watch.Elapsed.TotalMilliseconds < budget);
         int chosen = search.ChosenIndex;
         if (search.Completed == 0 || chosen < 0 || chosen >= legal.Count)
             return new BankChoice
             {
-                Task = legal[0], Fallback = true, ElapsedMs = watch.Elapsed.TotalMilliseconds,
-                FallbackReason = search.Completed == 0 ? $"all simulations voided ({search.VoidBreakdown})" : "the search produced nothing",
+                Task = legal[0], Fallback = true, ElapsedMs = watch.Elapsed.TotalMilliseconds, RefusedLeaves = search.RefusedLeaves,
+                FallbackReason = search.Completed == 0 ? $"no completed simulation ({search.RefusedLeaves} refused, {search.VoidBreakdown})" : "the search produced nothing",
             };
-        return new BankChoice { Task = legal[chosen], ElapsedMs = watch.Elapsed.TotalMilliseconds };
+        return new BankChoice { Task = legal[chosen], ElapsedMs = watch.Elapsed.TotalMilliseconds, RefusedLeaves = search.RefusedLeaves };
+    }
+
+    /// <summary>每波模拟前检查剩余时间，已开始的一波结算后再停。</summary>
+    internal static void RunTimed(Search search, Func<bool> hasTime)
+    {
+        while (!search.Done && hasTime()) search.Step();
     }
 
     /// <summary>按键选动作（proof 和 --fill-legal 的路线核实用）：键不在合法清单里返回 null。</summary>

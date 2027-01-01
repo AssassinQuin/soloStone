@@ -107,6 +107,20 @@ class StrictJsonTests(TmpCase):
 
 
 class PairTests(TmpCase):
+    def test_level_seed_and_synthetic_inputs_are_fixed_in_a_pair(self):
+        for key in ("level", "seed", "params"):
+            bank = tb.load_bank(ROOT / "data/league/tactical-dev.json")
+            pos, neg = bank["records"][:2]
+            if key == "level":
+                pos["pair"] = neg["id"] = "L2-burn-neg"
+                self.assert_invalid(bank, "a pair stays in one level")
+            elif key == "seed":
+                neg["seed"] += 1
+                self.assert_invalid(bank, "a pair needs the same seed")
+            else:
+                neg["position"]["params"]["mana"]["1"] += 1
+                self.assert_invalid(bank, "position.params")
+
     def test_two_changes_rejected(self):
         bank = full_bank()
         bank["records"][1]["changes"].append({"field": "p2.hero.health", "from": 12, "to": 20})
@@ -207,6 +221,22 @@ class IsolationTests(TmpCase):
 
 
 class ReportTests(TmpCase):
+    def test_development_levels_require_both_sides_and_a_real_defense(self):
+        bank = tb.load_bank(ROOT / "data/league/tactical-dev.json")
+        tb.validate_bank(bank)
+        self.assertTrue(all(r["legal"] and r["isolation"]["split"] == "dev" for r in bank["records"]))
+        runs = [run("L1-burn-pos", goal_met=True), run("L1-burn-neg", false_alarm=False),
+                run("L1-attack-pos", goal_met=True), run("L1-attack-neg", fallback=True),
+                run("L3-reserve-pos", goal_met=True), run("L3-reserve-neg", false_alarm=False, defended=False)]
+        report = tb.report(bank, results(runs))
+        levels = report["by_method_level"]["model"]["dev"]
+        self.assertEqual(levels["L1"]["paired"], {"hit": 1, "of": 1})
+        self.assertEqual(levels["L1"]["fallback"], 1)
+        self.assertEqual(levels["L2"]["paired"]["of"], 0)
+        self.assertEqual(len(levels["L2"]["missing"]), 6)
+        self.assertEqual(levels["L3"]["paired"], {"hit": 0, "of": 1})
+        self.assertIn("L3", tb.format_report(report))
+
     RUNS = [
         run("A1", "model", goal_met=True), run("A2", "model", false_alarm=True),
         run("M1", "model", goal_met=False), run("M2", "model", fallback=True, false_alarm=True),

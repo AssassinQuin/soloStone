@@ -2240,8 +2240,11 @@ class Evaluation(LeagueCase):
         self.assertEqual(sorted(table["route"]["v2"]["classes"][0]), ["cards", "class", "deck", "mean turns", "predicted right", "records"])
         self.assertEqual(set(table["belief"]), {"v2"})
         belief = table["belief"]["v2"]
-        self.assertEqual((sorted(belief), list(belief["by stage"]), sorted(belief["by archetype"])), (["all", "by archetype", "by stage"], list(T.STAGES), ARCH["names"]))
+        self.assertEqual((sorted(belief), list(belief["by stage"]), sorted(belief["by archetype"])),
+                         (["all", "by archetype", "by stage", "candidate order"], list(T.STAGES), ARCH["names"]))
         self.assertEqual(sorted(belief["all"]), ["baseline log loss", "baseline top-1", "decisions", "locked right", "locked share", "log loss", "top-1"])
+        self.assertEqual(belief["candidate order"]["decisions"], len(idx))
+        self.assertLess(belief["candidate order"]["max probability difference"], 1e-6)
         self.assertEqual(set(table["policy"]), {"v1", "v2"})
         self.assertEqual((table["policy"]["v2"]["agreement"]["decisions"], table["policy"]["v2"]["mulligan"]["decisions"]), (100, 20))
         self.assertEqual(table["policy"]["v2"]["by stage"][T.STAGES[0]]["decisions"], 20)   # 换牌决定只在局号 % 4 == 0 的局里
@@ -2249,6 +2252,30 @@ class Evaluation(LeagueCase):
         self.assertEqual(sorted(table["unseen"]["v2"]["by archetype"]), ARCH["names"])
         self.assertEqual(list(T.acceptance(table)), ["v2"])
         # 打印要留出那一节的记录（evaluate 命令添上）：命令行的测试里看它印出来的表。
+
+    def test_candidate_order_detects_a_model_that_picks_the_first_row(self):
+        class FirstRow(torch.nn.Module):
+            output_names = ("belief",)
+
+            def forward(self, deck_valid, **_):
+                scores = torch.zeros_like(deck_valid[:, 1:])
+                scores[:, 0] = 1
+                return (scores,)
+
+        s = synthetic(12, games=2)
+        # 候选只有两个，正确原型总在第一个位置。正好两个可以保证重排后首行是另一个原型。
+        s.their_arch[:] = 0
+        s.deck[s.start[:-1, None] + np.arange(S.CANDIDATE_START + 2, S.FIXED_ROWS)] = -1
+        t = T.targets(s)
+        kinds = s.row_kinds()
+        idx = np.arange(s.decisions)
+        model = FirstRow()
+        with small_rows():
+            p = B.predict(model, s, kinds, idx, CPU, batch=5, t=t)
+            report = E._candidate_order(model, s, kinds, idx, CPU, t, 5, p["belief"])
+        self.assertEqual(report, {"decisions": 12, "seed": 0, "original top-1": 1.0, "shuffled top-1": 0.0,
+                                  "original first row top-1": 1.0, "shuffled first row top-1": 0.0,
+                                  "changed predictions": 12, "max probability difference": 1.0})
 
     def test_owner_like_samples_without_candidate_rows_get_an_empty_belief_table(self):
         """真实对局转出的样本没有候选原型段：belief 是合法的空表，evaluate 与打印都不断（round-5 owner 评估踩过 KeyError）。"""
@@ -2265,7 +2292,7 @@ class Evaluation(LeagueCase):
         with small_rows():
             table = T.evaluate_models(s, kinds, idx, t, base, T.damage_controls(s, kinds, idx),
                                       [{"label": "v2", "head_set": "v2", "model": small_model("v2")}], CPU, routes, {})
-        self.assertEqual(table["belief"]["v2"], {"all": None, "by stage": {}, "by archetype": {}})
+        self.assertEqual(table["belief"]["v2"], {"all": None, "by stage": {}, "by archetype": {}, "candidate order": {"decisions": 0}})
         table["held out"] = {"seeds": 6, "records": 6, "decisions": int(len(idx)), "train seeds": 6, "train records": 6}
         table["split"] = {"mod": 6, "below": 3, "from checkpoints": False}
         table["dropped"] = {"over 512 actions": 0, "over 171 rows": 0}
@@ -2623,6 +2650,19 @@ class Export(LeagueCase):
         self.assertTrue(first.startswith("parity: ") and first.endswith("; dump decisions 3; ok"), first)
         for part in ("random batch: logits onnx against torch", "real batch: value onnx against torch", "keep torch against the simulator"):
             self.assertIn(part, first)
+        report = json.loads(printed.getvalue().split("RESULT ")[1])
+        self.assertEqual((report["real decisions"], report["onnx batches"]), (3, 2))
+        valid = json.loads(lines[0])
+        for bad in ("no decisions", json.dumps(dict(valid, value=float("nan"))),
+                    json.dumps({k: v for k, v in valid.items() if k != "DeckProfiles"}),
+                    json.dumps(dict(valid, Card2=[0])),
+                    json.dumps({k: v for k, v in valid.items() if k != "value"}),
+                    json.dumps(dict(valid, logits=[0] * (len(valid["ActionCard"]) + 1)))):
+            dump.write_text(bad, encoding="utf-8")
+            with quiet(), self.assertRaises(ValueError):
+                T.main(["parity", "--model", str(weights), "--dump", str(dump)])
+        with quiet(), self.assertRaises(ValueError):
+            T.main(["parity", "--model", str(weights), "--samples", str(self.tmp_path), "--limit", "0"])
         changed = json.loads(lines[0])
         changed["value"] = round(changed["value"] + 0.01, 6)
         dump.write_text("\n".join([json.dumps(changed)] + lines[1:]), encoding="utf-8")
@@ -2954,11 +2994,27 @@ class SelectWithin(LeagueCase):
 
 @unittest.skipIf(torch is None, MISSING)
 class SearchSelect(LeagueCase):
+    def test_holdout_cannot_choose_the_training_selector(self):
+        held = B.holdout_mask(1000 + np.arange(40) // 2, 2, 1, rule="hash")
+        self.files([([3, 1], -2) if h else (None, 1) for h in held])
+        out, lock = self.tmp_path / "model", self.tmp_path / "lock.json"
+        args = ["fit", "--out", str(out), "--corpus", str(lock), "--size", "S", "--epochs", "1", *CommandLine.FLAGS]
+        with small_rows(), quiet():
+            T.main(["freeze", "--samples", str(self.tmp_path), "--holdout-frac", "0.5", "--out", str(lock)])
+            with self.assertRaisesRegex(ValueError, "visits.*training"):
+                T.main(args + ["--also", "visits"])
+            self.assertEqual(T.main(args), 0)
+            self.assertEqual(T.read_checkpoint(out.with_suffix(".pt"))["fit"]["select"], "pooled")
+
     def test_visits_ignore_padding_plain_zero_and_forced(self):
         s = S.decode(self.files([([3, 1], -2), ([0, 0], -2), ([2], -2), (None, 1)]))
         idx = np.arange(1, 8, 2)
         logits = np.tile([math.log(3), 0, 99], (4, 1))
         result = B.visit_score(logits, s, idx)
+        groups = B.visit_score(logits, s, idx, unseen=[2, 0, 0, 0])["visits by exposure"]
+        self.assertEqual(groups["seen"], {"decisions": 0, "visit_ce": None, "uniform_ce": None})
+        self.assertEqual(groups["unseen"]["visit_ce"], result["visit_ce"])
+        self.assertAlmostEqual(groups["unseen"]["uniform_ce"], math.log(2))
         self.assertEqual(result["visit_count"], 1)
         self.assertAlmostEqual(result["visit_ce"], math.log(4) - .75 * math.log(3))
         self.assertTrue(METRICS["visits"].improved(result, B.visit_score(logits[:, [1, 0, 2]], s, idx)))
@@ -2981,6 +3037,10 @@ class SearchSelect(LeagueCase):
         args = ["round", "--samples", str(self.tmp_path), "--out", str(out), "--holdout-frac", "0.5",
                 "--size", "S", "--epochs", "1", *CommandLine.FLAGS]
         with quiet():
+            for flag in ("--epochs", "--batch"):
+                with self.assertRaisesRegex(ValueError, "positive"):
+                    T.main(args + [flag, "0"])
+                self.assertFalse(out.exists())
             self.assertEqual(T.main(args), 0)
             with self.assertRaises(FileExistsError):
                 T.main(args)
@@ -3018,10 +3078,14 @@ class SearchSelect(LeagueCase):
         split = T.read_checkpoint(out / "model.pt")["split"]
         self.assertEqual(split["partition"], saved["partition"]["sha256"])
         self.assertEqual(split["split_version"], 2)
+        summary = json.loads((out / "model.json").read_text(encoding="utf-8"))
+        self.assertEqual(summary["split"]["partition"], split["partition"])
+        report = json.loads((out / "parity.json").read_text(encoding="utf-8"))
         with quiet():
             corpus = Corpus.verify(out / "corpus.json")
             s = corpus.load()
             hold, blind = corpus.evaluation_split(s)
+            self.assertEqual(report["real decisions"], int((~blind[s.game]).sum()))
         games = np.arange(s.games)
         self.assertFalse((hold & blind).any())                            # 两侧不重叠
         for deck, mask in (("deck-B", hold), ("deck-C", blind)):
@@ -3030,6 +3094,21 @@ class SearchSelect(LeagueCase):
         hash_held = B.holdout_mask(s.seed, corpus.mod, corpus.below, rule="hash")
         beyond = hold & np.array([s.my_deck[g] == "deck-B" for g in games]) & ~hash_held
         self.assertTrue(beyond.any())   # 有 deck-B 局的种子哈希没留出：它进留出侧靠的是分区，不是哈希规则
+
+        # 先通过了同清单的 round 内置 evaluate，再换成种子切分相同而分区摘要不一致的模型。
+        checkpoint = T.read_checkpoint(out / "model.pt")
+        checkpoint["split"]["partition"] = "a" * 64
+        mismatched = out / "mismatched.pt"
+        torch.save(checkpoint, mismatched)
+        bad_table = out / "mismatched.json"
+        with quiet(), self.assertRaisesRegex(ValueError, "requires evaluate --corpus"):
+            T.main(["evaluate", "--samples", str(self.tmp_path), "--models", str(out / "model.pt"),
+                    "--out", str(bad_table), "--device", "cpu"])
+        self.assertFalse(bad_table.exists())
+        with quiet(), self.assertRaisesRegex(ValueError, "evaluation checkpoint .*mismatched.pt split.*deck partition a{64}"):
+            T.main(["evaluate", "--corpus", str(out / "corpus.json"), "--models", str(out / "model.pt"), str(mismatched),
+                    "--out", str(bad_table), "--device", "cpu"])
+        self.assertFalse(bad_table.exists())
 
     def test_also_writes_a_second_metric_checkpoint(self):
         # --also 的第二份检查点：主选模（visits）之外按另一指标挑轮，落成 <out>-pooled.{pt,onnx,json}；

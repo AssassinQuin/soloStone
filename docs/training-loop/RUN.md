@@ -4,19 +4,27 @@
 
 ## 训练一轮
 
+测单卡批量、搜索波宽和训练批量用 `./solo gpu-batch private/gpu-01`，详见[实验步骤和判定](GPU-BATCH.md)。已有的 `bench` 固定使用 ONNX Runtime CPU，不能作为 CUDA 基线。
+
 已有搜索样本时执行下面的命令。输出目录必须是新目录。
 
 ```bash
 ./solo train --samples private/train-run/clean --out private/run-01
 ```
 
-默认使用 plan 四头、严格准入和训练器原有的选模规则。可加 `--epochs 2` 做短跑。一次调用依次生成 corpus.json、model.pt、model.onnx、model.json 和 evaluation.json，再对随机输入和首个来源的真实样本做 PyTorch 与 ONNX 对齐。以最终退出码为准。失败时文件保留供排查，不能仅凭模型文件存在就接受结果。
+默认使用 plan 四头和严格准入。可加 `--epochs 2` 做短跑。一次调用依次生成 corpus.json、model.pt、model.onnx、model.json、evaluation.json 和 parity.json。对拍覆盖固定随机批，并从冻结清单准入的训练与验证决定中等距抽取至多 2,048 条，排除盲测。检查 parity.json 的 `real files`、`real decisions`、`ok` 和最终退出码。失败时文件保留供排查。
 
 训练环境按 `SOLOSTONE_TRAIN_PYTHON`、宿主的 `private/train-venv/bin/python` 或 `private/venv-train/Scripts/python.exe`、容器的 `/cache/venv-train-linux/bin/python` 依次选择。显式路径失效会直接报错。指定 `--device cuda` 可要求训练使用 GPU。模拟器使用独立的 ONNX 运行环境，检查其启动日志确认设备。
 
-**采样要求** 同一版本的模拟器和训练器配套使用。可以同时传 `--samples-dir` 和 `--log-dir`。严格准入检查 .ls4 的搜索审计位，旧搜索记录若报 `search_unaudited`，用新模拟器重采，不能手填标记。任一座搜索拒答、回退、作废、故障或动作溢出都会隔离该局双方记录。多选搜索决定缺有效根值也会使记录被拒。冻结后核对准入量、先手和候选位置分布，不能用过滤前的局数估算训练量。
+如果 `private/train-venv` 是在 Linux 容器内创建的，先执行 `export SOLOSTONE_TRAIN_PYTHON=docker:/src/private/train-venv/bin/python`。这样 `./solo check`、`./solo trainer` 和 `./solo train` 会在挂载容器运行 Python，路径不存在时直接失败。
+
+**采样要求** 同一版本的模拟器和训练器配套使用。可以同时传 `--samples-dir` 和 `--log-dir`。严格准入检查 `.ls5` 的搜索审计位，旧搜索记录若报 `search_unaudited`，用新模拟器重采，不能手填标记。任一座搜索拒答、回退、作废、故障或动作溢出都会隔离该局双方记录。多选搜索决定缺有效根值也会使记录被拒。冻结后核对准入量、先手和候选位置分布，不能用过滤前的局数估算训练量。
 
 `inference rows` 统计同批完全相同的输入复用，不能据此推算 GPU 提速。评估报告中若出现 `constant_belief_position`，请对照 `always first accuracy`，先检查候选构造。已完的平局计半分，不中止 arena；胜率和符号检验的分母分开记，缺证的种子不出正式结论。失败目录仍保留。训练不要求脚本老师。示例中的镜像只用于排错。
+
+冻结报告的 `unpaired first` 按分区、两座牌表和种子列出缺少的先手。采样前对同一批种子分别传 `--first 1` 和 `--first 2`，输出到不同目录。按准入后的报告检查缺口，不按输赢挑局。独立评估会核对检查点分区摘要，带信念头时还会重排有效候选，比较按原型还原后的预测与恒选首行基线。
+
+模型的分档测试见 [K5 开发题库](K5-BANK.md#7-按能力分档复测)。
 
 ## 先测已有的两个模型
 
@@ -41,6 +49,10 @@ champion=private/train-run/champion.onnx
 - 同种子双胜和双负做双侧精确符号检验，平分计入胜率。初始筛选建议为至少 300 对、五副牌、胜率 ≥53%、p < 0.05。任一牌表比基准低超过 10 个百分点或发现回退、作废模拟、内部故障时保留结果待复核。阈值未经正式模型校准。退出码 0 只表示完成，`eligible` 是复核建议，程序不会替换冠军。
 - `--sims 0` 双方裸模型，正数双方同预算 MCTS。评测关闭根噪声、终选温度和 Gumbel。评测时切换噪声无法检验采样收益。测试探索策略要从同一权重分别采样、分别训练，然后在相同设置下对打。
 
+### 从换座中断处恢复
+
+沿用原命令的模型、牌表、种子、局数、搜索参数，追加 `--resume-from 旧目录` 并把 `--out` 指向旧目录之外的全新目录。只有双方矩阵和日志齐全、校验通过的对阵才复用。任一座缺失或损坏就重跑整个对阵，不改原目录。赛程、模型或模拟器摘要不一致时拒绝续跑。运行中检测到输入变化会留下 `invalid-inputs`，重判也拒绝该目录。
+
 ## 采样与复盘
 
 下面用已对齐词表的模型跑一组镜像。每个实验使用独立的样本目录和种子范围。跨卡组时替换两副牌表，分别安排快攻、中速、控制和组合技对局。保留没参加训练的版本作泛化测试。只用镜像无法检验对手识别。
@@ -61,6 +73,8 @@ champion=private/train-run/champion.onnx
 
 ## 单独执行训练阶段
 
+冷启动候选分区用 `data/league/deck-partition-candidate.json`。用 `python3 -I -B tools/league/deck_partition_audit.py --partition data/league/deck-partition-candidate.json` 核查主牌重印和跨区相似度。旧草案留给首轮复现。正式盲测前仍须核对实际对战清单和模型谱系。带家族分区的检查点使用 `evaluate --corpus`，不能直接用裸样本评估。
+
 只放入核过搜索版本和生成来源的新样本。保留采样时的提交号、模型摘要、搜索参数与种子范围。内容锁能检测换文件，无法从旧样本反推出搜索版本或证明初始化模型从未见过留出局。首次建议冷启动。`freeze --partition <分区文件>` 先按牌表家族留出验证和盲测集，再按种子切；评估表只读验证家族，盲测家族的局不进表也不进基线胜率。传 `--init` 时，锁定训练会拒绝切分规则、切分版本或分区摘要不一致的检查点。
 
 ```bash
@@ -71,13 +85,18 @@ lock=private/clean-v1.json
 # 搜索训练建议加 --also pooled：按访问分布选模之外再落一份按值校准（brier）挑轮的 <out>-pooled.{pt,onnx,json}
 # ——两个指标的最佳轮不重合是常态（round-1 实测 visits 选 9、brier 选 2，brier 差 30%），第二份是白拿的。
 ./solo trainer evaluate --corpus "$lock" --models private/candidate.pt --out private/candidate.table.json
+./solo trainer parity --model private/candidate --corpus "$lock" --out private/candidate.parity.json
 ```
+
+对拍报告写入新文件。`--samples` 只适合单目录排错，不执行清单分区。引擎对拍另用 `--dump` 传模拟器的完整记录。空记录、缺少输出或画像、维度不符、非有限偏差都会失败。
 
 `freeze` 预检数据并报告两侧可用的搜索决定数。多个来源一次写成 `--samples dirA dirB`。清单使用相对路径，跨机复制时保留清单和样本的相对位置。训练核对文件名、目录分组、文件内容、座位、切分与准入方式。默认严格准入拒收质量未知、未完、崩溃、实际打出空白卡、搜索回退或重演未对齐的局。检查 admission 拒收比例，避免整批旧数据意外退出训练。
 
 `visits` 按搜索访问分布交叉熵选最低的 epoch，只统计至少两个合法动作且访问量非零的搜索决定。训练集或留出集没有这样的决定就停止。它不改变损失函数。普通动作一致率留给示范学习，Brier 留给价值校准。训练策略头且训练集有搜索标签时默认 visits，其余默认 pooled。指定 visits 后缺搜索信号直接报错。
 
 ### 训练目标和对照
+
+看 `evaluation.json` 的 `policy → 模型名 → visits by exposure`。每组给出多选搜索决定数、模型交叉熵 `visit_ce` 与在该决定合法动作上均匀选择的 `uniform_ce`。越低越好。分母为零时两者为 null。先看全为已见卡的 `seen`，再单列带未见卡的 `unseen`。后者是离线预测，模拟器可能拒答。与开发题回退率、换座结果分别核对，见[主路径实测](FLOW-AUDIT.md)。
 
 `--heads plan` 用价值、策略、对手原型信念和终局窗口四个头，默认窗口权重 0.25。窗口来自已结束轨迹，依次预测当前回合胜、到下一全局回合结束前负、两回合内胜、六回合内胜。包含当前回合，行动方按先手和奇偶估计。评估 JSON 的 `horizon` 按此顺序报告四个 Brier 分数和有效决定数。该辅助目标共享主干，搜索仍以价值头回传。以同一清单的 `--heads value+policy+belief` 为对照，另存前缀并换座对打。
 

@@ -11,6 +11,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU Affero General Public License for more details.
 #endregion
+using SabberStoneCore.Actions;
 using SabberStoneCore.Model.Entities;
 using System.Text;
 
@@ -24,6 +25,8 @@ namespace SabberStoneCore.Model
 		public readonly Card TargetCard;
 		public readonly int SubOption;
 		public readonly int SourceId;
+		/// <summary>记录打出时是否为生成牌，避免后续变形改写抽样器对起始牌表的扣减。</summary>
+		public readonly bool GeneratedAtPlay;
         public readonly int HandPosition;
         public readonly int HandCount;
 
@@ -34,6 +37,7 @@ namespace SabberStoneCore.Model
             SourceController = source.Controller.PlayerId;
 			TargetController = target?.Controller.PlayerId ?? 0;
 			SourceCard = source.Card;
+			GeneratedAtPlay = !HiddenZoneRules.ProvenanceOf(source).IsOpening;
 			TargetCard = target?.Card;
 			SubOption = chooseOne;
 			SourceId = source.Id;
@@ -42,6 +46,7 @@ namespace SabberStoneCore.Model
 		public PlayHistoryEntry(in Card srcCard)
 		{
 			SourceCard = srcCard;
+			GeneratedAtPlay = false;
             HandPosition = -1;
             HandCount = 0;
 

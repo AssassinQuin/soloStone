@@ -1,5 +1,6 @@
 """竞技场用合成矩阵验证换座、完赛、平局计分和晋级条件。"""
 import argparse
+import subprocess
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -33,6 +34,31 @@ class Arena(LeagueCase):
         def results(a, b, seed, seat):
             return (left if seat == 1 else right), [], {}
         return rules.assess(rules.Schedule(("d",), 2, 100), results)
+
+    def resume_fixture(self):
+        root = self.tmp_path
+        for name in ("a", "b", "sim"):
+            (root / name).write_text(name)
+
+        def simulate(cmd, **kwargs):
+            def arg(name):
+                return cmd[cmd.index("--" + name) + 1]
+
+            a, b = arg("matrix").split(",")
+            winner = 1 if arg("model") == str(root / "a") else 2
+            rows = []
+            for i in range(int(arg("games"))):
+                row = self.mirror(int(arg("seed")) + i, 1 + i % 2, winner, 0)
+                rows.append((a, b, *row[2:]))
+            self.write_matrix(Path(arg("out")), rows)
+            kwargs["stdout"].write("mcts: 12 searchable decisions, 0 fell back, void simulations 0, internal faults 0\n"
+                                  "blank plays 0 on 0 cards without behaviour\n")
+
+        parser = argparse.ArgumentParser()
+        arena.configure(parser)
+        args = parser.parse_args(["--candidate", str(root / "a"), "--champion", str(root / "b"), "--dll", str(root / "sim"),
+                                  "--out", str(root / "old"), "--decks", "one", "two", "--games", "2", "--seed", "100"])
+        return args, simulate
 
     def test_paired_gate(self):
         self.assertAlmostEqual(rules.exact(5, 0), 0.0625)
@@ -170,11 +196,13 @@ class Arena(LeagueCase):
         self.assertEqual((result["pairs"], result["sweeps"], result["rate_games"], result["candidate_points"]),
                          (1, 1, 2, 2.0))
         self.assertEqual(result["matchups"][0]["incomplete"], 1)
+        self.assertEqual(result["decks"]["d"], dict(candidate=1., champion=0., games=2))
         self.assertIn("incomplete records", result["blocked"])
         self.assertFalse(result["eligible"])
         empty = self.assess_two([None, None], [2, 2])
         self.assertEqual((empty["pairs"], empty["rate_games"], empty["win_rate"]), (0, 0, .5))
         self.assertEqual(empty["blocked"], ["incomplete records", "insufficient evidence"])
+        self.assertEqual(empty["decks"]["d"]["games"], 0)
 
     def test_model_change_mid_run_still_aborts(self):
         root = self.tmp_path
@@ -198,6 +226,89 @@ class Arena(LeagueCase):
                 arena.run(parser.parse_args(args))
             self.assertTrue((root / "run" / "plan.json").exists())
             self.assertFalse((root / "run" / "result.json").exists())
+            with self.assertRaisesRegex(ValueError, "changed during the previous arena"):
+                arena.review(root / "run")
+            (root / "a").write_text("a")
+            with self.assertRaisesRegex(ValueError, "changed during the previous arena"):
+                arena.run(parser.parse_args(args + ["--out", str(root / "resumed"), "--resume-from", str(root / "run")]))
+            self.assertFalse((root / "resumed").exists())
+
+    def test_resume_reuses_complete_evidence_and_reruns_damaged_matchups_in_pairs(self):
+        args, simulate = self.resume_fixture()
+        with patch.object(matrix.subprocess, "run", side_effect=simulate):
+            expected = arena.run(args)
+        (args.out / "102-candidate2.tsv").unlink()
+        (args.out / "104-candidate1.log").write_bytes(b"\xff no summary")
+        saved = {file.name: file.read_bytes() for file in args.out.iterdir()}
+        out = self.tmp_path / "resumed"
+        args.out, args.resume_from = out, args.out
+        with patch.object(matrix.subprocess, "run", side_effect=simulate) as run:
+            result = arena.run(args)
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertEqual([cmd[cmd.index("--seed") + 1] for cmd in commands], ["102", "102", "104", "104"])
+        self.assertEqual([Path(cmd[cmd.index("--model") + 1]).name for cmd in commands], ["a", "b", "a", "b"])
+        self.assertEqual(result, expected)
+        self.assertEqual(arena.review(out), result)
+        self.assertEqual({file.name: file.read_bytes() for file in args.resume_from.iterdir()}, saved)
+        for name, data in saved.items():
+            if name.startswith("100-"):
+                self.assertEqual((out / name).read_bytes(), data)
+
+    def test_resume_can_continue_an_interrupted_run_with_one_complete_matchup(self):
+        args, simulate = self.resume_fixture()
+
+        def interrupted(cmd, **kwargs):
+            if cmd[cmd.index("--seed") + 1] == "102":
+                raise subprocess.CalledProcessError(1, cmd)
+            return simulate(cmd, **kwargs)
+
+        with patch.object(matrix.subprocess, "run", side_effect=interrupted), self.assertRaises(subprocess.CalledProcessError):
+            arena.run(args)
+        self.assertFalse((args.out / "result.json").exists())
+        args.resume_from, args.out = args.out, self.tmp_path / "resumed"
+        with patch.object(matrix.subprocess, "run", side_effect=simulate) as run:
+            self.assertEqual(arena.run(args)["pairs"], 6)
+        self.assertEqual(run.call_count, 4)
+
+    def test_resume_rejects_changed_schedule_budget_or_fingerprints_before_creating_out(self):
+        args, simulate = self.resume_fixture()
+        with patch.object(matrix.subprocess, "run", side_effect=simulate):
+            arena.run(args)
+        replacement = self.tmp_path / "replacement"
+        replacement.mkdir()
+        for path in (args.candidate, args.champion, args.dll):
+            (replacement / path.name).write_text("different bytes")
+        args.resume_from, args.out = args.out, self.tmp_path / "resumed"
+        cases = (("schedule", dict(decks=list(reversed(args.decks)))), ("schedule", dict(seed=101)), ("schedule", dict(games=4)),
+                 ("sims", dict(sims=32)), ("wave", dict(wave=4)),
+                 *(("sha256", {key: replacement / getattr(args, key).name}) for key in ("candidate", "champion", "dll")))
+        for key, changed in cases:
+            with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, f"resume plan differs in {key}"):
+                arena.run(argparse.Namespace(**(vars(args) | changed)))
+            self.assertFalse(args.out.exists())
+
+    def test_resume_reruns_linked_evidence_and_rejects_a_linked_plan(self):
+        args, simulate = self.resume_fixture()
+        with patch.object(matrix.subprocess, "run", side_effect=simulate):
+            arena.run(args)
+        linked_log = args.out / "100-candidate1.log"
+        real_log = linked_log.rename(self.tmp_path / "external.log")
+        try:
+            linked_log.symlink_to(real_log)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"symlinks unavailable: {error}")
+        args.resume_from, args.out = args.out, self.tmp_path / "resumed"
+        with patch.object(matrix.subprocess, "run", side_effect=simulate) as run:
+            arena.run(args)
+        self.assertEqual([call.args[0][call.args[0].index("--seed") + 1] for call in run.call_args_list], ["100", "100"])
+        self.assertTrue(linked_log.is_symlink())
+        linked_plan = args.resume_from / "plan.json"
+        real_plan = linked_plan.rename(self.tmp_path / "external.json")
+        linked_plan.symlink_to(real_plan)
+        args.out = self.tmp_path / "uncreated"
+        with self.assertRaisesRegex(ValueError, "arena evidence is not a regular file"):
+            arena.run(args)
+        self.assertFalse(args.out.exists())
 
     def test_indented_neural_summary(self):
         p = self.tmp_path / "neural.log"

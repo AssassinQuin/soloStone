@@ -142,8 +142,11 @@ public static class BankJudges
             string text = string.Join(" > ", route);
             if (position.Mulligan)
             {
-                if (route.Length == 1 && position.Keys.Contains(route[0])) ok++;
-                else failures.Add($"route {r} ({text}): not a legal keep");
+                int index = route.Length == 1 ? Array.IndexOf(position.Keys, route[0]) : -1;
+                if (index < 0) failures.Add($"route {r} ({text}): not a legal keep");
+                else if (!MulliganHolds(position, position.Legal[index], position.Item))
+                    failures.Add($"route {r} ({text}): the keep misses the mulligan goal");
+                else ok++;
                 continue;
             }
             var (end, stopped, trade) = Execute(position, route);
@@ -259,6 +262,7 @@ public static class BankJudges
             }
             default: throw new ArgumentException($"mulligan judge: unknown mode '{item.Param("mode")}'", nameof(item));
         }
-        return hand.All(card => shouldKeep(card) == kept.Contains(card.Card.Id));
+        // 同名牌可以只留一张，逐张比较才能发现少留的副本。
+        return hand.Where(shouldKeep).Select(card => card.Card.Id).OrderBy(id => id, StringComparer.Ordinal).SequenceEqual(kept);
     }
 }

@@ -11,6 +11,7 @@ usage() {
   sim [参数...]        模拟对局，./solo sim --list 查看牌表
   train --samples 目录... --out 新目录 [参数...]
                        严格冻结 → 训练 → 留出评估 → ONNX 对齐
+  gpu-batch 新目录 [--run 训练目录] [--cpu-smoke]  批推理、单树波宽和训练批量实验
   arena [参数...]      换座对战，./solo arena --help 查看参数
 
   matrix 新目录 键,键   多牌表对战，可加 --shards N 并行
@@ -22,7 +23,7 @@ fail() { echo "solo: $*" >&2; exit 2; }
 task=${1:-help}
 case $task in
   help|-h|--help) usage; exit 0 ;;
-  test|check|sim|matrix|train|arena|trainer|build) shift ;;
+  test|check|sim|matrix|train|arena|trainer|build|gpu-batch|gpu-wave) shift ;;
   *) usage >&2; fail "未知任务 $task" ;;
 esac
 source tools/league/container_common.sh
@@ -51,6 +52,13 @@ mounted() {
 # 纯 Python 阶段优先使用现成的宿主训练环境，避免为训练重复编译引擎。
 python_job() {
   local py
+  # 仓库挂载的 Linux 虚拟环境可能在宿主上也能解析到同名解释器，显式指定执行位置。
+  if [[ ${SOLOSTONE_TRAIN_PYTHON:-} == docker:* ]]; then
+    py=${SOLOSTONE_TRAIN_PYTHON#docker:}
+    [[ $py == /* ]] || fail "docker: 后须指定容器内绝对路径"
+    mounted 'env' "$py" -I -B "$@"
+    return
+  fi
   for py in "${SOLOSTONE_TRAIN_PYTHON:-}" private/train-venv/bin/python private/venv-train/Scripts/python.exe; do
     if [[ -x $py ]]; then
       echo "solo: python=$py" >&2
@@ -104,6 +112,8 @@ case $task in
       { recent[NR%10]=$0 }
       END { if (!ran) { for (i=NR-9;i<=NR;i++) if (i>0) print recent[i%10]; exit 1 } }' ;;
   sim) mounted 'dotnet "$SOLOSTONE_BUILD_CACHE/artifacts/bin/LeagueSim/release/LeagueSim.dll"' "$@" ;;
+  gpu-batch) bash tools/league/gpu_batch.sh "$@" ;;
+  gpu-wave) mounted 'python3 -I -B tools/league/gpu_wave.py' "$@" ;;
   matrix) mounted 'bash tools/league/matrix.sh' "$@" ;;
   arena) mounted 'python3 -I -B tools/train_league.py arena' "$@" ;;
   train) python_job tools/train_league.py round "$@" ;;

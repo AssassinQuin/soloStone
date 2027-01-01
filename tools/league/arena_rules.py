@@ -89,6 +89,11 @@ def assess(schedule: Schedule, results: Results):
         for x, y in zip(left, right):
             if x is None or y is None:
                 continue
+            # 两列必须来自同一组完整的换座局，否则单牌表胜率的分母会与总表不同。
+            for deck, seat, own, other in ((a, 1, x, y), (b, 2, y, x)):
+                totals[deck][0] += score(own, seat)
+                totals[deck][1] += score(other, seat)
+                totals[deck][2] += 1
             used += 1
             pair = score(x, 1) + score(y, 2)
             seed_points += pair
@@ -104,15 +109,6 @@ def assess(schedule: Schedule, results: Results):
                              incomplete=schedule.games - used, ties=seed_ties,
                              candidate_points=seed_points, champion_points=2 * used - seed_points,
                              health=[first, second]))
-        # 按座分摊：候选列只计候选持该牌表那座的局，冠军列只计另一座（冠军在彼座占同座次）。
-        for deck, seat, own, other in ((a, 1, left, right), (b, 2, right, left)):
-            for x in own:
-                if x is not None:
-                    totals[deck][0] += score(x, seat)
-            for y in other:
-                if y is not None:
-                    totals[deck][1] += score(y, seat)
-            totals[deck][2] += sum(x is not None for x in own)
         pairs += schedule.games
     result = judge(wins, losses, complete, len(totals), ties, points)
     result["decks"] = {k: dict(candidate=c / n if n else .5, champion=h / n if n else .5, games=n)

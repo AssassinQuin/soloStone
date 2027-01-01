@@ -137,6 +137,17 @@ class Workflow(unittest.TestCase):
             self.assertNotIn("--fast", route)
             self.assertIn(r"private/test\ 1\;\ echo\ unexpected", route)
 
+    def test_explicit_container_python_uses_mount(self):
+        self.assertEqual(self.solo("trainer", "freeze", SOLOSTONE_TRAIN_PYTHON="docker:").returncode, 2)
+        self.assertFalse((self.root / "route").exists())
+        for running in ("0", "1"):
+            command = self.solo("trainer", "freeze", "--out", "a b", RUNNING=running,
+                                SOLOSTONE_TRAIN_PYTHON="docker:/src/private/train-venv/bin/python")
+            self.assertEqual(command.returncode, 0, command.stderr)
+            route = (self.root / "route").read_text()
+            self.assertEqual(route.startswith("resident exec "), running == "1")
+            self.assertIn(r"env /src/private/train-venv/bin/python -I -B tools/train_league.py freeze --out a\ b", route)
+
     def test_invalid_input_never_starts_docker(self):
         for args in (("test", "bad;name"), ("check", "--head"), ("unknown",)):
             self.assertEqual(self.solo(*args).returncode, 2)

@@ -284,7 +284,11 @@ def _validate_pairs(records, by_id, require_all):
             continue
         if positive["archetype"] != record["archetype"]:
             errors.append(f"{where}.archetype: differs from its positive {record['pair']!r}")
-        for key in ("kind", "file", "step", "seat"):
+        if _level(positive) != _level(record):
+            errors.append(f"{where}.id: a pair stays in one level")
+        if positive["seed"] != record["seed"]:
+            errors.append(f"{where}.seed: a pair needs the same seed")
+        for key in ("kind", "file", "step", "seat", "builder", "params"):
             if positive["position"][key] != record["position"][key]:
                 errors.append(f"{where}.position.{key}: a negative sits on its positive's position; only the changed condition differs")
         if positive["isolation"]["split"] != record["isolation"]["split"]:
@@ -567,6 +571,35 @@ def _metrics(run_pairs, missing_ids):
     return out
 
 
+def _level(record):
+    prefix = record["id"].partition("-")[0]
+    return prefix if prefix in ("L1", "L2", "L3") else "unrated"
+
+
+def _level_metrics(records, pairs):
+    """同一种子下正例命中且反例没有照搬才算通过，防守题还必须活下来。"""
+    ids = {r["id"] for r in records}
+    selected = [(run, r) for run, r in pairs if r["id"] in ids]
+    metrics = _metrics(selected, sorted(ids - {run["id"] for run, _ in selected}))
+    judged = {(run["id"], run["seed"]): run["judge"] for run, r in selected
+              if not run["fallback"] and r["stochastic"] is None}
+    hit = total = 0
+    for run, r in selected:
+        if r["polarity"] != "negative":
+            continue
+        pos = judged.get((r["pair"], run["seed"]))
+        neg = judged.get((r["id"], run["seed"]))
+        if not pos or not neg or pos["goal_met"] is None or neg["false_alarm"] is None:
+            continue
+        defense = neg["defended"] if r["goal"]["kind"] == "defend" else True
+        if defense is None:
+            continue
+        total += 1
+        hit += pos["goal_met"] and not neg["false_alarm"] and defense
+    metrics["paired"] = {"hit": hit, "of": total}
+    return metrics
+
+
 def report(bank, results):
     """题库配结果文件出报告：按方式、按集合、按类型各一组。结果里的题必须在题库里，同一题同一方式同一种子只跑一次。"""
     errors = []
@@ -614,6 +647,14 @@ def report(bank, results):
         for archetype in ARCHETYPES:
             if (method, "all", archetype) in groups:
                 out["by_method_archetype"][method][archetype] = _metrics(groups[(method, "all", archetype)], missing(method, "all", archetype))
+    levels = defaultdict(list)
+    for record in bank["records"]:
+        levels[record["isolation"]["split"], _level(record)].append(record)
+    out["by_method_level"] = {}
+    for method in METHODS:
+        section = out["by_method_level"][method] = {}
+        for (split, level), items in sorted(levels.items()):
+            section.setdefault(split, {})[level] = _level_metrics(items, groups[method, split])
     out["stochastic"] = _stochastic(pairs, bank)
     return out
 
@@ -646,6 +687,12 @@ def format_report(rep):
             lines.append(f"{method:<7} {split:<7} {m['runs']:>4} {m['valid']:>5} {m['fallback']:>8} {len(m['missing']):>7} "
                          f"{_ratio(m['solved']):<7} {_ratio(m['false_alarm']):<11} {_ratio(m['missed_defend']):<13} "
                          f"{_ratio(m['on_route']):<9} {m['route_validity']['ok']}/{m['route_validity']['total']}")
+    lines.append("method  split   level   solved false_alarm missed_defend paired fallback missing")
+    for method, splits in rep["by_method_level"].items():
+        for split, levels in splits.items():
+            for level, m in levels.items():
+                lines.append(f"{method:<7} {split:<7} {level:<7} {_ratio(m['solved']):<6} {_ratio(m['false_alarm']):<11} "
+                             f"{_ratio(m['missed_defend']):<13} {_ratio(m['paired']):<6} {m['fallback']:>8} {len(m['missing']):>7}")
     return "\n".join(lines)
 
 

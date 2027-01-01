@@ -396,6 +396,19 @@ class FreezeWithPartition(LeagueCase):
         self.assertEqual((report["split"]["train"]["seeds"], report["split"]["validation"]["seeds"]), (2, 1))
         self.assertEqual(report["split"]["validation"]["first"], {"1": 2, "2": 2})
         self.assertNotIn("single first", report["split"]["validation"])
+        self.assertEqual(report["split"]["validation"]["unpaired first"], [])
+
+    def test_global_first_balance_does_not_hide_unpaired_matchups(self):
+        a, b = seeds_where(False, 2)
+        c, d = seeds_where(True, 2)
+        records = pair(a, "A", "A") + pair(b, "A", "A", first=2)
+        records += pair(c, "A", "B") + pair(d, "B", "A", first=2)
+        report = freeze(self.tmp_path / "lock.json", self.write(records), extra=["--partition", str(self.partition)])
+        row = report["split"]["validation"]
+        self.assertNotIn("single first", row)
+        self.assertEqual(row["unpaired first"], [
+            {"decks": ["deck-A", "deck-B"], "missing first": 2, "seeds": [c]},
+            {"decks": ["deck-B", "deck-A"], "missing first": 1, "seeds": [d]}])
 
     def test_an_unknown_deck_and_a_missing_deck_identity_are_refused_by_name(self):
         free = seeds_where(False, 2) + seeds_where(True, 1)

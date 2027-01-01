@@ -149,7 +149,7 @@ def fit(args) -> int:
     corpus = datasets.verify(args.corpus)
     paths, mod, below = corpus.paths, corpus.mod, corpus.below
     s = corpus.load()
-    train_idx, hold_idx, hold_game, admitted, admission = corpus.partition(s)
+    train_idx, hold_idx, hold_game, admitted, admission, split_codes = corpus.divide(s)
     if admission is not None:
         print(f"admission: {json.dumps(admission)}", flush=True)
     heads = tuple(args.heads)
@@ -158,18 +158,21 @@ def fit(args) -> int:
     if "keep" in trained and not B.keep_rows(s, train_idx).any():
         print("no supervised mulligans in training, omitting keep", flush=True)
         trained = tuple(head for head in trained if head != "keep")
-    selector, metric = selection.choose(args.select, trained, np.any(s.label[train_idx] == -2) or np.any(s.label[hold_idx] == -2))
-    if selector == "visits":
-        for name, indices in (("training", train_idx), ("holdout", hold_idx)):
-            if next(B.visit_rows(s, indices), None) is None:
-                raise ValueError(f"--select visits requires nonzero multi-action visits in {name}")
+    # 验证集只能给选定的指标打分，不能反过来决定训练任务。
+    has_search = np.any(s.label[train_idx] == -2)
+    selector, metric = selection.choose(args.select, trained, has_search)
     # 第二检查点（--also）：搜索训练按访问分布选模会让值头过拟合轮次漂走（round-1 实测 brier 0.169@1 → 0.231@9），
     # 两个指标各留一份落盘，读到哪份由下游挑。同一个指标就不重复落。
     alt_selector, alt_metric = "", None
     if getattr(args, "also", ""):
-        alt_selector, alt_metric = selection.choose(args.also, trained, np.any(s.label[train_idx] == -2) or np.any(s.label[hold_idx] == -2))
+        alt_selector, alt_metric = selection.choose(args.also, trained, has_search)
         if alt_selector == selector:
             alt_selector, alt_metric = "", None
+    if "visits" in (selector, alt_selector):
+        option = "--select" if selector == "visits" else "--also"
+        for name, indices in (("training", train_idx), ("holdout", hold_idx)):
+            if next(B.visit_rows(s, indices), None) is None:
+                raise ValueError(f"{option} visits requires nonzero multi-action visits in {name}")
     dim, layers, attention = M.SIZES[args.size]
     init = read_checkpoint(Path(args.init)) if args.init else None
     if init is not None:
@@ -248,7 +251,7 @@ def fit(args) -> int:
             print(f"waste weights: {args.waste_manifest} flags no game in this sample set; no decision changes weight", flush=True)
         sample_w = B.merge_weights(sample_w, waste_w)
     print(f"samples: {s.decisions} decisions in {s.games} records from {len(paths)} files ({len(train_idx)} decisions to train on,"
-          f" {len(hold_idx)} held out of {int((hold_game & admitted).sum())} records;"
+          f" {len(hold_idx)} held out of {int(((split_codes == datasets.VALIDATION) & admitted).sum())} records;"
           f" {len(train_idx) + len(hold_idx)} of {s.decisions} fit the network);"
           f" vocabulary {len(s.vocab)} cards, {len(s.arch_names)} archetypes; holdout rule: splitmix64(seed) mod {mod} < {below};"
           f" loaded and labelled in {time.time() - started:.1f} s", flush=True)
@@ -408,7 +411,10 @@ def fit(args) -> int:
         fit_record["also"] = {"select": alt_selector, "best epoch": alt_epoch}
     data = {"files": len(paths), "corpus": str(args.corpus), "records": s.games, "decisions": s.decisions,
             "trained decisions": len(train_idx), "held-out decisions": len(hold_idx)}
-    save_model(model, out.with_suffix(".pt"), s.vocab, s.arch_names, split={"mod": mod, "below": below, "fraction": below / mod, "rule": "hash"},
+    split = {"mod": mod, "below": below, "rule": "hash"}
+    if corpus.partition_file is not None:
+        split.update(corpus.split_identity())
+    save_model(model, out.with_suffix(".pt"), s.vocab, s.arch_names, split={**split, "fraction": below / mod},
                route=routes_json, weights={head: weights[head] for head in trained}, fit=fit_record, data=data)
     if importlib.util.find_spec("onnx") is None:      # 系统的 Python 没有 onnx：检查点照常存，导出要在训练用的虚拟环境里做
         exported = None
@@ -419,7 +425,7 @@ def fit(args) -> int:
                metadata={"route_centres": json.dumps(routes_json, ensure_ascii=False)} if routes_json else {})
         exported = str(out.with_suffix(".onnx"))
     summary = {"model": str(out), "onnx": exported, "checkpoint": str(out.with_suffix(".pt")), "size": args.size,
-               "heads": list(trained), "outputs": list(model.output_names), "split": {"mod": mod, "below": below, "rule": "hash"}, "data": data,
+               "heads": list(trained), "outputs": list(model.output_names), "split": split, "data": data,
                "routes": routes.representatives(s.vocab) if routes is not None else {}, "fit": fit_record}
     summary = reporting.json_metrics(summary)
     out.with_suffix(".json").write_text(json.dumps(summary, ensure_ascii=False, allow_nan=False, indent=1), encoding="utf-8")
@@ -437,7 +443,7 @@ def fit(args) -> int:
             alt_record.update(reporting.brier_history(history, alt_best))
             alt_record["held-out result"] = alt_best
             save_model(model, alt_out.with_suffix(".pt"), s.vocab, s.arch_names,
-                       split={"mod": mod, "below": below, "fraction": below / mod, "rule": "hash"},
+                       split={**split, "fraction": below / mod},
                        route=routes_json, weights={head: weights[head] for head in trained}, fit=alt_record, data=data)
             alt_exported = None
             if importlib.util.find_spec("onnx") is not None:
@@ -445,7 +451,7 @@ def fit(args) -> int:
                        metadata={"route_centres": json.dumps(routes_json, ensure_ascii=False)} if routes_json else {})
                 alt_exported = str(alt_out.with_suffix(".onnx"))
             alt_summary = {"model": str(alt_out), "onnx": alt_exported, "checkpoint": str(alt_out.with_suffix(".pt")), "size": args.size,
-                           "heads": list(trained), "outputs": list(model.output_names), "split": {"mod": mod, "below": below, "rule": "hash"},
+                           "heads": list(trained), "outputs": list(model.output_names), "split": split,
                            "data": data, "routes": routes.representatives(s.vocab) if routes is not None else {}, "fit": alt_record}
             alt_summary = reporting.json_metrics(alt_summary)
             alt_out.with_suffix(".json").write_text(json.dumps(alt_summary, ensure_ascii=False, allow_nan=False, indent=1), encoding="utf-8")

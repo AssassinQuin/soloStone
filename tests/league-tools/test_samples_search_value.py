@@ -131,6 +131,7 @@ class SearchValue(LeagueCase):
         """refused() 按质量块的旗标判：回退（死路填充）和拒答叶为真，干净的搜索为假；有效访问数对它们置 None。"""
         s = S.load([self.path], cache=False)
         np.testing.assert_array_equal(s.refused(), [False, True, True, False, False])
+        np.testing.assert_array_equal(s.refused([2, 4, 2]), [True, False, True])
         self.assertEqual(s.q_attempts.tolist(), [10, 2, 8, 0, 0])
         self.assertEqual(s.q_completed.tolist(), [10, 0, 6, 0, 0])
         self.assertEqual(s.q_refused.tolist(), [0, 0, 2, 0, 0])
@@ -144,6 +145,7 @@ class SearchValue(LeagueCase):
         bare.q_flags = None
         bare.label = np.zeros(3, dtype=np.int32)
         np.testing.assert_array_equal(bare.refused(), [False, False, False])
+        np.testing.assert_array_equal(bare.refused([1, 0]), [False, False])
 
     def test_a_non_conserving_quality_block_is_refused_at_load(self):
         """质量块不守恒（尝试数 != 回传 + 拒答 + 填充 + 作废）的文件不装载：和结构错误一样响亮。"""

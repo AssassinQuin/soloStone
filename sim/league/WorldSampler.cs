@@ -171,15 +171,15 @@ public static class WorldSampler
         }
 
         // ---- 2 公开的牌（设计第 6 节的 G）：打牌历史 ∪ 墓地 ∪ 身份标记在的暗牌，按实体去重 ----
-        // 和观察共用同一份公开证据，打出后仍暗置的奥秘不能暴露身份。已知的牌只扣一次：同一张牌打出后进墓地、
-        // 或带着身份标记留在暗区，在证据里是一个实体，这里按实体号去重后再数重数。
+        // 生成副本即使和原牌同名、身份或位置已知，也不占起始牌表的份额。
+        // 打出后进入墓地或回手的原牌按实体号只扣一次，仍暗置的奥秘不暴露身份。
         private void CollectPublic()
         {
             var publicEntities = new HashSet<int>();
-            List<string> publicIds = Archetypes.PublicIds(_them, publicEntities);
+            List<string> publicIds = Archetypes.PublicIds(_them, publicEntities, openingOnly: true);
             foreach (ZoneSlots slots in Zones())
                 foreach (IPlayable known in slots.KnownPosition.Concat(slots.KnownIdentity))
-                    if (publicEntities.Add(known.Id)) publicIds.Add(known.Card.Id);
+                    if (HiddenZoneRules.ProvenanceOf(known).IsOpening && publicEntities.Add(known.Id)) publicIds.Add(known.Card.Id);
             foreach (string id in publicIds)
                 _publicCounts[id] = _publicCounts.GetValueOrDefault(id) + 1;
             _account.PublicDeductions = _publicCounts

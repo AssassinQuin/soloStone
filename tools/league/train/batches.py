@@ -645,7 +645,7 @@ def _value_loss(out, batch, value_logits: torch.Tensor | None = None):
     没有就是过去那条 BCE（标量头、predict/score 的路径）。损失段固定单精度：将来 forward 进 autocast 时，
     logits 的 .float() 把它摘出半精度，今天对 fp32 张量是原样返回、逐位不变。"""
     if value_logits is None:
-        return _masked_mean(F.binary_cross_entropy(out[HEAD_OUTPUTS["value"]], batch.outcome, reduction="none"),
+        return _masked_mean(_binary_loss(out, "value", batch.outcome),
                             batch.has_outcome.float(), batch.sample_weight)
     value_logits = value_logits.float()
     if batch.value_target is None:                 # λ 缺省 1.0：和过去一样当场落格，逐位不变
@@ -686,20 +686,46 @@ def _keep_loss(out, batch):
 
 
 def _belief_loss(out, batch):
+    if "belief_logits" in out:
+        ce = F.cross_entropy(out["belief_logits"], batch.belief, reduction="none")
+        # 身份消融后候选可能全空。等值占位分数会被归一成均匀分布，实际无效候选的概率为零。
+        valid = out["belief_mask"].gather(1, batch.belief[:, None]).squeeze(1).bool()
+        ce = torch.where(valid, ce, -float(np.log(1e-8)))
+        return _masked_mean(ce, batch.has_belief.float(), batch.sample_weight)
     # belief 回的是概率（合法候选行上的 softmax）：交叉熵就是目标那一行的概率取负对数。
     picked = out[HEAD_OUTPUTS["belief"]].gather(1, batch.belief[:, None]).squeeze(1)
     return _masked_mean(-torch.log(picked.clamp(min=1e-8)), batch.has_belief.float(), batch.sample_weight)
 
 
+def _binary_loss(out, name, target):
+    if name + "_logits" in out:
+        return F.binary_cross_entropy_with_logits(out[name + "_logits"], target, reduction="none")
+    return F.binary_cross_entropy(out[HEAD_OUTPUTS[name]], target, reduction="none")
+
+
 def _terminal_loss(name):
     def loss(out, batch):
-        return _masked_mean(F.binary_cross_entropy(out[HEAD_OUTPUTS[name]], getattr(batch, name), reduction="none"),
+        return _masked_mean(_binary_loss(out, name, getattr(batch, name)),
                             batch.has_roll.float(), batch.sample_weight)
     return loss
 
 
 def _horizon_loss(out, batch):
-    loss = F.binary_cross_entropy(out[HEAD_OUTPUTS["horizon"]], batch.horizon, reduction="none").mean(1)
+    if "horizon_logits" in out:
+        # 保持推理的条件概率和四个边际 BCE。直接在对数域累加互斥事件，避免 1 - sigmoid(大数) 舍入为零。
+        raw = out["horizon_logits"]
+        a, b, c, d = F.logsigmoid(raw).unbind(1)
+        na, nb, nc, nd = F.logsigmoid(-raw).unbind(1)
+        lost = na + b
+        rest = na + nb
+        near = torch.logaddexp(a, rest + c)
+        later = torch.logaddexp(near, rest + nc + d)
+        yes = torch.stack((a, lost, near, later), dim=1)
+        no = torch.stack((na, torch.logaddexp(a, rest), torch.logaddexp(lost, rest + nc),
+                          torch.logaddexp(lost, rest + nc + nd)), dim=1)
+        loss = -(batch.horizon * yes + (1 - batch.horizon) * no).mean(1)
+    else:
+        loss = F.binary_cross_entropy(out[HEAD_OUTPUTS["horizon"]], batch.horizon, reduction="none").mean(1)
     return _masked_mean(loss, batch.has_horizon.float(), batch.sample_weight)
 
 
@@ -721,11 +747,13 @@ def loss_of(model: Net, batch: Batch, weights: dict, numbers: bool = True) -> tu
     模型的头集里没有的头、权重是 0 的头都不算；头名和输出名照头集表（heads.py）。回（总损失，各头没乘权重的损失）。
     numbers 为假时各头的损失回张量（已经 detach），调用方晚一点再读——fit 预取时这么用，主线程不用等这一步算完就能排
     下一步的核。"""
-    values = model(**batch.tensors)
+    raw = {}
+    values = model(**batch.tensors, loss_logits=raw) if isinstance(model, Net) else model(**batch.tensors)
     names = model.output_names
     # 损失段固定单精度：输出在进损失前 .float()（floating 的才转，unseen 是 int64 不动）。今天没有 autocast，
     # .float() 对 fp32 张量原样返回、逐位一致；将来 forward 进 autocast 时这里就是损失段的退出点（§4 的约定）。
     out = {name: (values[i].float() if values[i].is_floating_point() else values[i]) for i, name in enumerate(names)}
+    out.update((key, value.float()) for key, value in raw.items())
     value_logits = values[len(names)].float() if len(values) > len(names) else None   # 分布旗标开着时 forward 多回的
     losses = {}
     for name in ALL_HEADS:
@@ -793,8 +821,7 @@ def within_brier(prediction, outcome, keys) -> float:
 def visit_rows(s: S.Samples, idx):
     """只取有选择、搜索实际访问过且没有拒答的决定，返回批内行号和合法动作的访问数。拒答过的决定（质量块的拒答、
     填充、退回旗标，见 Samples.refused）不从这里出目标：它的改进策略计数里没有真值的候选是 0，不是搜索的判断。"""
-    refused = s.refused()
-    for row in np.flatnonzero((s.kind[idx] == 1) & (s.label[idx] == -2) & (s.actions[idx] > 1) & ~refused[idx]):
+    for row in np.flatnonzero((s.kind[idx] == 1) & (s.label[idx] == -2) & (s.actions[idx] > 1) & ~s.refused(idx)):
         d = idx[row]
         visits = np.asarray(s.visits[d], dtype=np.float64)
         if visits.shape != (int(s.actions[d]),) or np.any(visits < 0):
@@ -803,15 +830,28 @@ def visit_rows(s: S.Samples, idx):
             yield row, visits
 
 
-def visit_score(logits, s: S.Samples, idx) -> dict:
-    """留出集按决定等权计算根访问分布交叉熵，补齐列不参与归一化。"""
+def visit_score(logits, s: S.Samples, idx, unseen=None) -> dict:
+    """访问分布交叉熵按决定等权。评估时按输入是否含未见卡分组，均匀基线只数合法动作。"""
     total, count = 0.0, 0
+    groups = {"seen": [0, 0., 0.], "unseen": [0, 0., 0.]}
     for row, visits in visit_rows(s, idx):
         scores = np.asarray(logits[row, :len(visits)], dtype=np.float64)
         shifted = scores - scores.max()
-        total += np.log(np.exp(shifted).sum()) - shifted.dot(visits) / visits.sum()
+        ce = np.log(np.exp(shifted).sum()) - shifted.dot(visits) / visits.sum()
+        total += ce
         count += 1
-    return {"visit_count": count, "visit_ce": float(total / count) if count else None}
+        if unseen is not None:
+            group = groups["unseen" if unseen[row] else "seen"]
+            group[0] += 1
+            group[1] += ce
+            group[2] += np.log(len(visits))
+    result = {"visit_count": count, "visit_ce": float(total / count) if count else None}
+    if unseen is not None:
+        result["visits by exposure"] = {
+            name: {"decisions": n, "visit_ce": float(loss / n) if n else None,
+                   "uniform_ce": float(base / n) if n else None}
+            for name, (n, loss, base) in groups.items()}
+    return result
 
 
 def agreement_rows(logits, s: S.Samples, idx, mask) -> dict:

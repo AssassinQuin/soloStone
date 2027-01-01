@@ -246,7 +246,9 @@ class Net(nn.Module):
 
     def forward(self, card: torch.Tensor, card2: torch.Tensor, deck: torch.Tensor, num: torch.Tensor, kind: torch.Tensor,
                 valid: torch.Tensor, a_card: torch.Tensor, a_card2: torch.Tensor, a_num: torch.Tensor, a_valid: torch.Tensor,
-                is_action: torch.Tensor, deck_num: torch.Tensor, deck_valid: torch.Tensor):
+                is_action: torch.Tensor, deck_num: torch.Tensor, deck_valid: torch.Tensor,
+                loss_logits: dict | None = None):
+        # 激活前的分数只交给本次损失计算，不能缓存计算图或改变推理、导出的输出元组。
         none = torch.full_like(card, self.vocab)
         x = self.card(torch.where(card < 0, none, card)) + self.card(torch.where(card2 < 0, none, card2))
         no_deck = torch.full_like(deck, self.deck.num_embeddings - 1)
@@ -275,6 +277,8 @@ class Net(nn.Module):
         if "value" in self.heads:
             raw = self.value(state)                                        # [批, value_bins]
             if self.value_bins == 1:
+                if loss_logits is not None:
+                    loss_logits["value_logits"] = raw.squeeze(-1)
                 out["value"] = torch.sigmoid(raw).squeeze(-1)              # 旧标量头：与过去的网络逐位一致
             else:
                 # 分布头：标量期望 Σ softmax(logits_b)·support_b——对外的输出名字、形状、语义照旧，C# 一行不改。
@@ -282,19 +286,28 @@ class Net(nn.Module):
                 out["value"] = (torch.softmax(raw.float(), dim=1) * self.support).sum(dim=1)
                 if self.loss_mode:
                     extra.append(raw)
-        if "win_now" in self.heads:
-            out["win_now"] = torch.sigmoid(self.win_now(state)).squeeze(-1)
-        if "lose_soon" in self.heads:
-            out["lose_soon"] = torch.sigmoid(self.lose_soon(state)).squeeze(-1)
+        for name in ("win_now", "lose_soon"):
+            if name in self.heads:
+                raw = getattr(self, name)(state).squeeze(-1)
+                if loss_logits is not None:
+                    loss_logits[name + "_logits"] = raw
+                out[name] = torch.sigmoid(raw)
         if "keep" in self.heads:
             out["keep"] = self.keep(h[:, HAND_OFFSET:HAND_OFFSET + HAND_ROWS]).squeeze(-1)
         if "belief" in self.heads:
             cand = self.belief(h[:, CANDIDATE_START:CANDIDATE_START + MAX_CANDIDATES]).squeeze(-1)   # [批, 8]
             mask = deck_valid[:, 1:]                                                # 候选 8 行的有效位
-            out["belief"] = torch.softmax(cand.masked_fill(mask == 0, -1e9), dim=1) * mask  # 不是候选的是 0
+            masked = cand.masked_fill(mask == 0, -1e9)
+            if loss_logits is not None:
+                loss_logits["belief_logits"] = masked
+                loss_logits["belief_mask"] = mask
+            out["belief"] = torch.softmax(masked, dim=1) * mask  # 不是候选的是 0
         if "horizon" in self.heads:
             # 按互斥的终局窗口分配概率，较长的获胜窗口包含较短的窗口。
-            now, loss, near, later = torch.sigmoid(self.horizon(state)).unbind(1)
+            raw = self.horizon(state)
+            if loss_logits is not None:
+                loss_logits["horizon_logits"] = raw
+            now, loss, near, later = torch.sigmoid(raw).unbind(1)
             loss = (1 - now) * loss
             near = now + (1 - now - loss) * near
             later = near + (1 - near - loss) * later
@@ -345,12 +358,20 @@ def export(model: Net, path, card_vocab=None, arch_vocab=None, batch: str = "bat
     dynamic.update({name: {0: batch} for name in outputs})
     # torch 2.9 起默认的导出器换成了新的；老一点的 torch（2.2）还不认这个参数。
     legacy = {"dynamo": False} if "dynamo" in inspect.signature(torch.onnx.export).parameters else {}
-    with torch.no_grad():
-        torch.onnx.export(model, tuple(sample[name] for name in INPUTS), str(path), input_names=list(INPUTS),
-                          output_names=outputs, dynamic_axes=dynamic, opset_version=17, **legacy)
+    # fit 传来的分布头还会返回训练用分数。导出器会自动给额外返回值命名，不能只靠 output_names 截断。
+    loss_mode = model.loss_mode
+    try:
+        model.loss_mode = False
+        with torch.no_grad():
+            torch.onnx.export(model, tuple(sample[name] for name in INPUTS), str(path), input_names=list(INPUTS),
+                              output_names=outputs, dynamic_axes=dynamic, opset_version=17, **legacy)
+    finally:
+        model.loss_mode = loss_mode
     import onnx   # 元数据这一步用 onnx 库补：训练环境里有；系统 Python 的导出测试本来就需要它。
 
     exported = onnx.load(str(path))
+    if [item.name for item in exported.graph.output] != outputs:
+        raise ValueError("ONNX output names differ from the model's inference heads")
 
     def put(key: str, value: str) -> None:
         prop = exported.metadata_props.add()
