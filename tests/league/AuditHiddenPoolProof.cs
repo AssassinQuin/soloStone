@@ -74,6 +74,13 @@ internal static class AuditHiddenPoolProof
             new EntityData { [SabberStoneCore.Enums.GameTag.ZONE] = (int)SabberStoneCore.Enums.Zone.GRAVEYARD }, a.Player2.GraveyardZone);
         MechanicProof.Check(versions[Draw(a, first).VersionIndex].Cards.Any(r => r.Id == reveal),
             "a public reveal excludes the previously drawn version");
-        Unavailable(() => Draw(Make(ids[0], 50), Enumerable.Repeat("CS2_168", 50).ToArray()));
+        // 对手暗区比任何一套版本都大：不再按无解拒绝，降级到池最大的尽力版本，差额按它自己的牌表行有放回抽补。
+        Game full = Make(ids[0], 50);
+        WorldSample degraded = WorldSampler.Sample(full, full.Player2, belief, Enumerable.Repeat("CS2_168", 50).ToArray(),
+            7, strictPool: true, out WorldAccount fullAccount);
+        MechanicProof.Check(fullAccount.Failure == null && fullAccount.Degraded
+            && fullAccount.PoolSize < fullAccount.Demand && fullAccount.DegradedSlots == fullAccount.Demand - fullAccount.PoolSize
+            && degraded.KeepShort == 0,
+            $"a hidden zone larger than every version list degrades to the largest-pool version and fills the shortfall ({fullAccount.Summary()})");
     }
 }

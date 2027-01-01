@@ -1414,6 +1414,11 @@ result). The store is local only.
 - Duplicate parallel work is pure waste: see the nine cards above.
 - Every agent starts empty. Besides its ask it loads only `AGENTS.md`, so a rule every agent must know goes there, and
   this file is where the detail lives.
+- **Check the brief itself against AGENTS.md before sending it (2027-01-01).** A main-session brief written from memory carried an
+  instruction to stamp a date and a "主会话拍板" note into proof comments — the brief itself taught the lane to break the
+  comment norms (no date stamps, no migration history). The lane copied the shape faithfully; only a mid-run correction
+  stopped it. *Rule:* a brief that dictates comment text, proof wording or file headers is re-read against the norms
+  section of AGENTS.md before dispatch, and the lane's report must include a norm self-check so the main session sees it.
 - **Check a sub-agent's quotations with a search before merging (2026-12-13).** 36 English quotations in the rule comments of
   five card agents: three were off. One had `…` inside the brackets where words were left out, one was two pieces of a
   sentence spliced ("choose Hero Powers to resolve their effects immediately" for "choose 2 of 4 Hero Powers to resolve

@@ -3,7 +3,8 @@ using System.Text;
 namespace LeagueSim;
 
 // 搜索抽世界的账本：WorldSampler.Sample 每抽一次世界的读数——三个暗区按来源分的槽数、公开证据扣了几张、
-// 候选怎么淘汰的、池有多大。成功时随世界交给 Search 记进 WorldRecord，无解时随 WorldUnsolvableException 抛出。
+// 候选怎么淘汰的、池有多大。成功时（降级世界也算成功，Degraded 记降级）随世界交给 Search 记进 WorldRecord，
+// 无解时随 WorldUnsolvableException 抛出。
 // 挂钩点：Search.RunWave（记）、MctsPolicy 的世界读数、对局日志的 world 行（Sampling.LoggedPolicy）、
 // --world-audit 的逐模拟行、Program 的汇总行、proof league-world-sampler。
 
@@ -53,7 +54,8 @@ public enum WorldUnsolvableReason
     NoCandidates = 1,
     /// <summary>抽到的候选行都没有版本牌表。</summary>
     NoVersions = 2,
-    /// <summary>扣掉公开的牌后每套版本牌表都填不满要发的槽（含奥秘不够、池为空）。</summary>
+    /// <summary>扣掉公开的牌后每套版本牌表都填不满要发的槽（含奥秘不够、池为空）。不再按无解抛出：池族的淘汰
+    /// 降级到池最大的尽力版本，账本由 <see cref="WorldAccount.Degraded"/> 记。</summary>
     PoolTooSmall = 3,
 }
 
@@ -107,6 +109,13 @@ public sealed class WorldAccount
     /// （兼容模式的这些槽留真牌，不计）。有放回，所以不占池、不进 <see cref="Demand"/>。</summary>
     public int ProvenanceFallback { get; internal set; }
 
+    /// <summary>所有候选版本都被淘汰后降级到了池最大的尽力版本（池族的淘汰不再无解；候选行为空、连一套版本牌表
+    /// 都没有时仍抛 <see cref="WorldUnsolvableException"/>）。</summary>
+    public bool Degraded { get; internal set; }
+
+    /// <summary>降级槽：池不带放回发不满的 U 槽里、改按尽力版本牌表行有放回抽补上的槽数（奥秘槽从该版本的奥秘清单抽）。</summary>
+    public int DegradedSlots { get; internal set; }
+
     /// <summary>无解的原因；有值就是这一次抛了 <see cref="WorldUnsolvableException"/>。</summary>
     public WorldUnsolvableReason? Failure { get; internal set; }
 
@@ -125,6 +134,7 @@ public sealed class WorldAccount
         text.Append($"S={Secret} H={Hand} D={Deck}")
             .Append($" pub={cards}/{ids}ids pool={PoolSize}/{VersionSize} ded={Deducted} unsw={Unswappable}")
             .Append($" arch={ArchetypeIndex} ver={VersionIndex} redraw={ProvenanceRedrawn} fallback={ProvenanceFallback}");
+        if (Degraded) text.Append($" degraded={DegradedSlots}");
         if (includeDrops && Drops.Count != 0) text.Append(" drops=").Append(string.Join(";", Drops));
         if (Failure.HasValue) text.Append(" unsolvable=").Append(Failure.Value);
         return text.ToString();
@@ -135,8 +145,9 @@ public sealed class WorldAccount
 }
 
 /// <summary>
-/// 严格模式下公开牌池填不满对手的暗区：带着账本抛出。Search 作废这一次模拟并按原因计数；一个决定的每次模拟
-/// 都无解时策略回退、整局记 SearchFallback 隔离，回退的原因里带这条账。基类保留 InvalidOperationException，
+/// 严格模式下无解、带着账本抛出：对手职业没有候选行（NoCandidates），或候选连一套版本牌表都没有（NoVersions）。
+/// 池族的淘汰降级到池最大的尽力版本，不再走到这里。Search 作废这一次模拟并按原因计数；一个决定的每次模拟都无解时
+/// 策略回退、整局记 SearchFallback 隔离，回退的原因里带这条账。基类保留 InvalidOperationException，
 /// 原来按「public pool」消息认它的调用方照旧认得。
 /// </summary>
 public sealed class WorldUnsolvableException : InvalidOperationException

@@ -14,9 +14,11 @@ using SabberStoneCore.Tasks.PlayerTasks;
 //    来路池不可用的（复制自己手牌的、池里没有能装进奥秘槽的牌）严格模式按版本牌表有放回抽一张、不占池，兼容模式留真牌；
 //    生成牌不占牌表的池——没有这一条，手牌多了三张生成牌就每套版本都「池短」、整个决定无解（A2 要重现的故障形状）；
 // ④ 已知牌只扣一次：墓地一张 + 身份标记在暗区一张，公开证据记 2 张；发出去的牌不超过版本里的重数；
-// ⑤ 人工构造无解（没有候选行、对手暗区比任何一套版本都大）抛 WorldUnsolvableException，带原因和账本；
-//    搜索每次尝试作废、策略回退、回退行带账本，首项合法动作不标成搜索答案（访问数全 0、LastChosen -1），
-//    样本里整局记 SearchFallback；⑥ --world-audit 每个尝试一行账。
+// ⑤ 人工构造无解（没有候选行）抛 WorldUnsolvableException，带原因和账本；搜索每次尝试作废、策略回退、回退行带账本，
+//    首项合法动作不标成搜索答案（访问数全 0、LastChosen -1），样本里整局记 SearchFallback；对手暗区比任何一套版本
+//    都大的不再无解：发不满就作废会把高牌库原型整批拒收，池族的淘汰改为降级到池最大的尽力版本，差额按它自己的
+//    牌表行有放回抽补（奥秘从该版本的奥秘清单），补出的牌允许与公开的重复，世界仍忠实于对方牌表、同种子逐槽相同，
+//    账本带降级标记与降级槽数，搜索照常完成不回退；⑥ --world-audit 每个尝试一行账。
 // 全部抽世界场景都开着 strict-pool（验收：不能关 strict-pool 过测）。检查信息用英文：有些 Windows 终端会把中文显示成乱码。
 internal static class WorldSamplerProof
 {
@@ -48,8 +50,11 @@ internal static class WorldSamplerProof
             + " permuting the opponent's hidden cards leaves every seed's world and the sampling distribution unchanged;"
             + " generated cards never consume the version pool (the pool-short fault shape is reproduced and gone),"
             + " a known card is deducted once and no card exceeds its version multiplicity;"
-            + " an unsolvable public pool throws WorldUnsolvableException with an account, voids every attempt, falls back with the account"
-            + " in the reason line, leaves the visit counts at zero and marks the whole record SearchFallback; --world-audit logs one line per attempt");
+            + " only a draw with no candidate rows throws WorldUnsolvableException with an account, voids every attempt, falls back with the"
+            + " account in the reason line, leaves the visit counts at zero and marks the whole record SearchFallback; a public pool no version"
+            + " covers degrades to the largest-pool version instead: the shortfall is filled with replacement from that version's own list,"
+            + " the world stays faithful to the opponent's list, the same seed draws slot-identical, the search completes without a fallback"
+            + " and the account carries the degraded flag; --world-audit logs one line per attempt");
     }
 
     private static string Model()
@@ -581,7 +586,10 @@ internal static class WorldSamplerProof
             File.Delete(path);
         }
 
-        // 对手暗区比任何一套版本都大：每套版本都「池短」，原因 PoolTooSmall，淘汰记录带「池<槽」。
+        // 对手暗区比任何一套版本都大：池族的淘汰（池空/池短/奥秘不够）不再抛 WorldUnsolvableException，降级到池
+        // 最大的尽力版本，差额按它自己的牌表行有放回抽补（奥秘从该版本的奥秘清单抽）。世界仍然忠实于对方牌表：
+        // 补出的牌只来自被选版本的清单，绝不来自真实手牌/牌库；公开扣减与不带放回的发牌照旧；同种子逐槽确定性不变；
+        // 只有候选行为空、或候选连一套版本牌表都没有时仍抛异常走回退。
         var mine = ProofScaffold.SmokeDeck("HERO_07", "mine", ("CS2_168", 8));
         var large = ProofScaffold.SmokeDeck("HERO_07", "large", ("CS2_168", 50));
         Game big = Runner.NewGame(new GameSpec(mine, large, 17) { Shuffled = false });
@@ -591,23 +599,49 @@ internal static class WorldSamplerProof
         Check(small >= 0, "the fixture class has a short public archetype");
         var oneHot = new float[Observation.MaxCandidates];
         for (int i = 0; i < candidates.Count; i++) oneHot[i] = i == small ? 1 : 1e-7f;
-        try
+        WorldSample degraded = WorldSampler.Sample(big, themBig, oneHot, null, 7, strictPool: true, out WorldAccount degradeAccount);
+        Check(degradeAccount.Failure == null && degradeAccount.Degraded && degradeAccount.PoolSize < degradeAccount.Demand
+            && degradeAccount.Drops.Any(drop => drop.Reason == WorldDrop.PoolShort && drop.Detail.EndsWith("<" + degradeAccount.Demand)),
+            $"an oversized hidden zone degrades instead of throwing and keeps the pool<demand drop ({degradeAccount.Summary()})");
+        int expectedBest = 0;
+        foreach (Archetypes.Entry entry in candidates)
+            foreach (var version in Archetypes.VersionLists(Archetypes.IndexOf(entry.Name)))
+                expectedBest = Math.Max(expectedBest, version.Cards.Sum(r => Loads(r.Id) ? r.Count : 0));
+        Check(degradeAccount.PoolSize == expectedBest,
+            $"the degraded draw picked the largest-pool candidate ({degradeAccount.PoolSize} cards; the class best is {expectedBest})");
+        Check(degradeAccount.DegradedSlots == degradeAccount.Demand - degradeAccount.PoolSize && degraded.KeepShort == 0,
+            $"every slot beyond the pool was filled from the version list ({degradeAccount.DegradedSlots} degraded slots; {degradeAccount.Summary()})");
+        var bestRows = Archetypes.VersionLists(degradeAccount.ArchetypeIndex)[degradeAccount.VersionIndex].Cards;
+        var bestCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var r in bestRows) bestCounts[r.Id] = bestCounts.GetValueOrDefault(r.Id) + r.Count;
+        var degradedCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (Card card in degraded.HandSlots.Concat(degraded.DeckSlots).Concat(degraded.SecretSlots))
         {
-            WorldSampler.Sample(big, themBig, oneHot, null, 7, strictPool: true, out _);
-            Check(false, "strict sampling against a hidden zone larger than every version list must throw WorldUnsolvableException");
+            if (card == null) continue;
+            Check(bestCounts.ContainsKey(card.Id), $"{card.Id} was dealt from the chosen version list, never from the true hidden zones");
+            degradedCounts[card.Id] = degradedCounts.GetValueOrDefault(card.Id) + 1;
         }
-        catch (WorldUnsolvableException ex)
-        {
-            Check(ex.Reason == WorldUnsolvableReason.PoolTooSmall && ex.Account.Failure == WorldUnsolvableReason.PoolTooSmall
-                && ex.Account.Drops.Any(drop => drop.Reason == WorldDrop.PoolShort && drop.Detail.EndsWith("<" + ex.Account.Demand)),
-                $"an oversized hidden zone is a structured PoolTooSmall failure with a pool<demand drop ({ex.Message})");
-        }
+        Check(degradedCounts.Sum(pair => pair.Value) == degradeAccount.Demand && degradeAccount.Demand > degradeAccount.VersionSize
+            && degradedCounts.Any(pair => pair.Value > bestCounts.GetValueOrDefault(pair.Key)),
+            $"with-replacement fills repeat cards beyond the version's multiplicity ({degradeAccount.Demand} slots against a"
+            + $" {degradeAccount.VersionSize}-card list; {string.Join(",", degradedCounts.Where(pair => pair.Value > bestCounts.GetValueOrDefault(pair.Key)).Select(pair => pair.Key + "=" + pair.Value))})");
+        WorldSample again = WorldSampler.Sample(big, themBig, oneHot, null, 7, strictPool: true, out WorldAccount againAccount);
+        Check(SameWorld(degraded, again) && degradeAccount.Summary() == againAccount.Summary(),
+            "the same seed draws the same degraded world slot by slot");
+        Installs(big, themBig, degraded, 7);
+
         var bigPolicy = new MctsPolicy(new BeliefStub(oneHot), 17, 2) { StrictPool = true };
+        PlayerTask bigTask = bigPolicy.Choose(big, big.Player1, Runner.Legal(big));
+        Check(bigTask != null && bigPolicy.Fallbacks == 0 && bigPolicy.WorldUnsolvedDecisions == 0 && bigPolicy.LastChosen >= 0
+            && bigPolicy.InstallFailures == 0,
+            $"the policy answers the degraded decision without a fallback (chose #{bigPolicy.LastChosen})");
         var bigSearch = new Search(big, big.Player1, Runner.Legal(big), new BeliefStub(oneHot), 17, 2, strictPool: true);
         while (!bigSearch.Done) bigSearch.Step();
-        Check(bigSearch.Completed == 0 && bigSearch.WorldUnsolvable == bigSearch.Voided && bigSearch.WorldUnsolvable > 0
-            && bigSearch.WorldAccount?.Failure == WorldUnsolvableReason.PoolTooSmall && bigSearch.WorldDrops.Keys.Any(key => key.Contains("PoolShort")),
-            $"the search reports the unsolvable world with its drop records ({bigSearch.VoidBreakdown}; drops {string.Join(" | ", bigSearch.WorldDrops.Keys)})");
+        Check(bigSearch.Completed > 0 && bigSearch.Voided == 0 && bigSearch.WorldUnsolvable == 0 && bigSearch.SampleFailures == 0
+            && bigSearch.InstallFailures == 0 && bigSearch.WorldAccount?.Degraded == true
+            && bigSearch.WorldDrops.Keys.Any(key => key.Contains("PoolShort")),
+            $"the search completes degraded worlds and still reports the pool-short drops ({bigSearch.VoidBreakdown};"
+            + $" drops {string.Join(" | ", bigSearch.WorldDrops.Keys)})");
     }
 
     // ---- ⑥ --world-audit：每个抽世界的尝试一行账（模拟号、账本、三个区逐槽的卡牌 ID）；关着是空表 ----

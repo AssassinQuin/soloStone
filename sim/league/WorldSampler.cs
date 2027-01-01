@@ -13,7 +13,10 @@ namespace LeagueSim;
 /// <para>按来源分配（设计第 6 节的 K/T/R/U）：对手知道身份或位置的槽留真牌；生成牌从它来路的真实池均匀重抽、
 /// 不占牌表的池；其余未知槽从「版本牌表 − 公开的牌」不带放回地发，公开的牌按重数只扣一次。严格模式不读真牌：
 /// 来路池是对方自己暗区的那种（FromHand/FromDeck）和过滤后空了的池，按版本牌表有放回地抽一张（复制的是对方牌表里的牌，
-/// 先验就是牌表分布；不占池、不把需求顶过池）——池发不满就抛 <see cref="WorldUnsolvableException"/>，不拿真牌补洞。
+/// 先验就是牌表分布；不占池、不把需求顶过池）。池发不满不作废整个模拟（那会把高牌库原型整批拒收，是采样产率的大头）：
+/// 降级到池最大的尽力版本，差额按它自己的牌表行有放回地抽补上，补出的牌允许与公开的重复（它只活在搜索的想象世界里，
+/// 根决定的观察不含暗区），奥秘区从该版本的奥秘清单抽；世界始终忠实于对方牌表，绝不拿真牌补洞。候选行为空
+/// （NoCandidates）和候选连一套版本牌表都没有（NoVersions）仍抛 <see cref="WorldUnsolvableException"/>。
 /// 兼容模式读真牌只为残差那一判（表外牌留真牌），来路池列不出来的槽留真牌，没有候选行时退回真实主牌表。</para>
 /// <para>随机数只从种子派生的 splitmix64 来：同种子逐槽相同。抽世界只读公开证据、张数、位置、标记和来路，
 /// 对手的暗牌任意重排，世界不变。</para>
@@ -22,14 +25,15 @@ public static class WorldSampler
 {
     /// <summary>
     /// 使用给定种子抽取一个对手世界。
-    /// <remarks>严格模式忽略真实牌表，公开池不足时抛出 <see cref="WorldUnsolvableException"/>。兼容模式在缺少版本时回退到真实牌表。
+    /// <remarks>严格模式忽略真实牌表：公开池不足时降级到池最大的版本并按它的牌表行有放回补发；候选行为空、
+    /// 或候选连一套版本牌表都没有时抛出 <see cref="WorldUnsolvableException"/>。兼容模式在缺少版本时回退到真实牌表。
     /// 信念无效时按原型占比抽样，占比也无效时均匀抽样。返回的空槽表示保留实体定义。</remarks>
     /// </summary>
     public static WorldSample Sample(Game real, Controller them, float[] belief,
         IReadOnlyList<string> theirTrueList, ulong seed, bool strictPool = false)
         => Sample(real, them, belief, theirTrueList, seed, strictPool, out _);
 
-    /// <summary>同上，并把这一次的账（槽数、公开扣减、淘汰原因、池大小）交给 <paramref name="account"/>；无解时账随异常走。</summary>
+    /// <summary>同上，并把这一次的账（槽数、公开扣减、淘汰原因、池大小）交给 <paramref name="account"/>；无解时账随异常走，降级时账随世界走。</summary>
     public static WorldSample Sample(Game real, Controller them, float[] belief,
         IReadOnlyList<string> theirTrueList, ulong seed, bool strictPool, out WorldAccount account)
         => new Draw(real, them, belief, theirTrueList, seed, strictPool).Run(out account);
@@ -54,8 +58,10 @@ public static class WorldSampler
         private readonly Dictionary<IPlayable, Card> _newCard = new();               // 实体 → 世界里换上的牌（重抽的 + 发到池牌的）
         private readonly float[] _belief;
         private readonly List<Card> _pool = new();
+        private readonly List<Card> _spare = new();           // 降级补发清单：尽力版本的牌表行，公开的不扣（只有降级世界装了内容）
+        private readonly List<Card> _spareSecrets = new();    // 同上的奥秘子集：奥秘区的降级槽与奥秘来路兜底只抽奥秘
         private ZoneSlots _secret, _hand, _deck;
-        private int _archetype = -1, _version = -1, _provenanceRedrawn, _provenanceFallback;
+        private int _archetype = -1, _version = -1, _provenanceRedrawn, _provenanceFallback, _degraded;
 
         public Draw(Game real, Controller them, float[] belief, IReadOnlyList<string> theirTrueList, ulong seed, bool strictPool)
         {
@@ -88,7 +94,7 @@ public static class WorldSampler
             Classify();            // 1 三个暗区逐实体按来源分（K / T / R / U）
             CollectPublic();       // 2 公开的牌，按实体去重
             PrepareProvenance();   // 3 T 的来路池（列池不走随机数）；严格模式来路池不可用的槽记下、不读真牌
-            SelectVersion();       // 4 原型 → 版本 → 池；严格模式发不满就淘汰，全淘汰抛 WorldUnsolvableException
+            SelectVersion();       // 4 原型 → 版本 → 池；严格模式发不满就淘汰，全淘汰降级到池最大的尽力版本
             int provenanceRedrawn = _provenanceRedrawn = RedrawProvenance();   // 5 T 从来路池重抽（不可用的按牌表有放回抽）
             (int secretsDealt, int handDealt, int deckDealt, int keepShort) = Deal();   // 6 奥秘 → 手牌 → 牌库
             Card[] handCards = PlaceHand();
@@ -214,7 +220,8 @@ public static class WorldSampler
 
         // ---- 4 抽原型、抽版本（设计第 2 节）----
         // 按原来的权重先抽一套。严格模式发不满时无放回重抽同原型的版本，整个原型都不可用才换原型。每套牌至多试一次，
-        // 抽中可用牌表的热路径只构建一个池。每一步淘汰都记账，全淘汰时账随异常走。
+        // 抽中可用牌表的热路径只构建一个池。每一步淘汰都记账；全淘汰时降级到池最大的尽力版本，差额在第 6 步按它的
+        // 牌表行有放回抽补，只有候选行为空、连一套版本牌表都没有时才把账随异常抛出。
         private void SelectVersion()
         {
             int demand = _secret.Deal.Count + _hand.Deal.Count + _deck.Deal.Count;
@@ -224,6 +231,8 @@ public static class WorldSampler
             double[] weights = BeliefRows(_belief, _candidates.Count)
                 ?? _candidates.Select(c => (double)c.Share).ToArray();
             var remaining = Enumerable.Range(0, _candidates.Count).ToList();
+            // 尽力版本：池最大的被淘汰候选，并列取先试到的。
+            int bestArchetype = -1, bestVersion = -1, bestPool = -1;
             while (remaining.Count > 0)
             {
                 int picked = DrawIndex(remaining.Select(i => weights[i]).ToArray(), _rng);
@@ -273,9 +282,12 @@ public static class WorldSampler
                         int secrets = _pool.Count(card => card.IsSecret);
                         int secretNeed = secretDemand + FallbackCount(_secret);
                         int fallback = FallbackCount(_secret) + FallbackCount(_hand) + FallbackCount(_deck);
-                        if (_pool.Count == 0 && demand + fallback > 0) { Drop(archetypeIndex, index, WorldDrop.PoolEmpty, null); continue; }
-                        if (_pool.Count < demand) { Drop(archetypeIndex, index, WorldDrop.PoolShort, $"{_pool.Count}<{demand}"); continue; }
-                        if (secrets < secretNeed) { Drop(archetypeIndex, index, WorldDrop.SecretsShort, $"{secrets}<{secretNeed}"); continue; }
+                        if (_pool.Count == 0 && demand + fallback > 0) Drop(archetypeIndex, index, WorldDrop.PoolEmpty, null);
+                        else if (_pool.Count < demand) Drop(archetypeIndex, index, WorldDrop.PoolShort, $"{_pool.Count}<{demand}");
+                        else if (secrets < secretNeed) Drop(archetypeIndex, index, WorldDrop.SecretsShort, $"{secrets}<{secretNeed}");
+                        else { _version = index; break; }
+                        if (_pool.Count > bestPool) (bestArchetype, bestVersion, bestPool) = (archetypeIndex, index, _pool.Count);
+                        continue;
                     }
                     _version = index;
                     break;
@@ -284,8 +296,23 @@ public static class WorldSampler
             }
             if (_version < 0)
             {
-                if (_strict) throw Fail(FailureReason());
-                if (_trueList != null) FillPool(CountRows(_trueList));
+                if (_strict)
+                {
+                    if (bestVersion < 0) throw Fail(FailureReason());   // 一套版本牌表都没有：没有可降级的清单
+                    var best = Archetypes.VersionLists(bestArchetype)[bestVersion];
+                    _archetype = bestArchetype;
+                    _version = bestVersion;
+                    FillPool(best.Cards);    // 池和账本回到尽力版本（循环里最后一次 FillPool 是别的版本的）
+                    BuildSpare(best.Cards);  // 补发清单：同一套牌表行，公开的不扣，补出的牌允许与公开的重复
+                    int secretNeed = secretDemand + FallbackCount(_secret);
+                    int fallback = FallbackCount(_secret) + FallbackCount(_hand) + FallbackCount(_deck);
+                    // 降不了的角照旧抛：池和补发清单都给不出牌（尽力版本一张可换的牌都装不出），留真牌会破坏「世界忠实于牌表」。
+                    if ((_pool.Count == 0 && _spare.Count == 0 && demand + fallback > 0)
+                        || (_pool.Count(card => card.IsSecret) == 0 && _spareSecrets.Count == 0 && secretNeed > 0))
+                        throw Fail(FailureReason());
+                    _account.Degraded = true;
+                }
+                else if (_trueList != null) FillPool(CountRows(_trueList));
             }
         }
 
@@ -315,9 +342,27 @@ public static class WorldSampler
             _account.PoolSize = _pool.Count;
         }
 
+        // 降级补发清单：尽力版本自己的牌表行（装载得了、换得动定义的），公开的不扣——补出的牌只活在搜索的想象
+        // 世界里，允许与公开证据重复。奥秘区的降级槽和奥秘来路兜底只抽 _spareSecrets。
+        private void BuildSpare(IReadOnlyList<(string Id, int Count)> rows)
+        {
+            _spare.Clear();
+            _spareSecrets.Clear();
+            foreach (var row in rows)
+            {
+                Card card = LoadCard(row.Id);
+                if (card == null || !HiddenZoneRules.DefinitionSwappable(card)) continue;
+                for (int i = 0; i < row.Count; i++)
+                {
+                    _spare.Add(card);
+                    if (card.IsSecret) _spareSecrets.Add(card);
+                }
+            }
+        }
+
         // ---- 5 衍生牌重抽（设计第 4 节的 T）：从它来路的真实池均匀抽一张，不占牌表的池 ----
         // 次序奥秘 → 手牌 → 牌库，和拆分前同一条随机流（兼容模式同种子世界不变）。来路池不可用的槽：严格模式按已选版本
-        // 的牌表有放回抽一张（奥秘区的只抽牌表里的奥秘，池够不够第 4 步已核过），兼容模式留真牌。
+        // 的牌表有放回抽一张（奥秘区的只抽牌表里的奥秘，池够不够第 4 步已核过；降级世界池给不出时改抽补发清单），兼容模式留真牌。
         // 这一步在第 6 步发牌之前，_pool 还是整池。
         private int RedrawProvenance()
         {
@@ -334,7 +379,8 @@ public static class WorldSampler
                     else if (_strict)
                     {
                         List<Card> spare = slots == _secret ? _pool.Where(card => card.IsSecret).ToList() : _pool;
-                        if (spare.Count == 0) continue;   // 第 4 步核过池非空、奥秘够数；这里只兜底不让空表下标
+                        if (spare.Count == 0) spare = slots == _secret ? _spareSecrets : _spare;   // 降级世界池给不出：改按版本行有放回抽
+                        if (spare.Count == 0) continue;   // 池和补发清单都空（第 4 步没降成的那种角）：兜底不让空表下标
                         _newCard[entity] = spare[_rng.Next(spare.Count)];
                         _provenanceFallback++;
                     }
@@ -342,8 +388,9 @@ public static class WorldSampler
             return redrawn;
         }
 
-        // ---- 6 发牌（设计第 6 节）：次序奥秘 → 手牌 → 牌库，不带放回；池发不满的槽随机退回「留」并计 KeepShort
-        // （只有兼容模式会发不满——严格模式的版本选择已经核过池够不够）；第 4 步 P 里还剩的牌不进任何槽：当已经私下离开 ----
+        // ---- 6 发牌（设计第 6 节）：次序奥秘 → 手牌 → 牌库，不带放回；池发不满的槽：兼容模式随机退回「留」并计
+        // KeepShort，严格模式按尽力版本的牌表行有放回抽补上并计 DegradedSlots（第 4 步已降级、核过清单给得出牌）；
+        // 第 4 步 P 里还剩的牌不进任何槽：当已经私下离开 ----
         private (int Secrets, int Hand, int Deck, int KeepShort) Deal()
         {
             int keepShort = 0;
@@ -360,6 +407,9 @@ public static class WorldSampler
                     _pool[i] = null;
                     secretsDealt++;
                 }
+            // 降级世界：池里的奥秘发完了，余下的奥秘槽按尽力版本的奥秘清单有放回抽。
+            for (; secretsDealt < secretOpen.Count && _strict && _spareSecrets.Count > 0; secretsDealt++, _degraded++)
+                _newCard[secretOpen[secretsDealt]] = _spareSecrets[_rng.Next(_spareSecrets.Count)];
             keepShort += secretOpen.Count - secretsDealt;
             _pool.RemoveAll(card => card == null);
 
@@ -368,16 +418,20 @@ public static class WorldSampler
             Shuffle(handOpen, _rng);
             int handDealt = Math.Min(_pool.Count, handOpen.Count);
             for (int i = 0; i < handDealt; i++) _newCard[handOpen[i]] = _pool[i];
-            keepShort += handOpen.Count - handDealt;
             _pool.RemoveRange(0, handDealt);
+            for (; handDealt < handOpen.Count && _strict && _spare.Count > 0; handDealt++, _degraded++)
+                _newCard[handOpen[handDealt]] = _spare[_rng.Next(_spare.Count)];
+            keepShort += handOpen.Count - handDealt;
 
             // 3 牌库：从 P 余下的随机发进 D
             var deckOpen = new List<IPlayable>(_deck.Deal);
             Shuffle(deckOpen, _rng);
             int deckDealt = Math.Min(_pool.Count, deckOpen.Count);
             for (int i = 0; i < deckDealt; i++) _newCard[deckOpen[i]] = _pool[i];
-            keepShort += deckOpen.Count - deckDealt;
             _pool.RemoveRange(0, deckDealt);
+            for (; deckDealt < deckOpen.Count && _strict && _spare.Count > 0; deckDealt++, _degraded++)
+                _newCard[deckOpen[deckDealt]] = _spare[_rng.Next(_spare.Count)];
+            keepShort += deckOpen.Count - deckDealt;
             return (secretsDealt, handDealt, deckDealt, keepShort);
         }
 
@@ -427,6 +481,7 @@ public static class WorldSampler
             _account.VersionIndex = _version;
             _account.ProvenanceRedrawn = _provenanceRedrawn;
             _account.ProvenanceFallback = _provenanceFallback;
+            _account.DegradedSlots = _degraded;
         }
 
         /// <summary>三个区的槽账写进账本。分类在第 1 步就定下了，之后各区列表不再动，成功和无解两条路读的是同一组数。</summary>
