@@ -435,7 +435,8 @@ def train_round(args, parser) -> int:
     corpus = directory / "corpus.json"
     prefix = directory / "model"
     print(f"[1/4] freeze {corpus}", flush=True)
-    report = datasets.freeze(corpus, args.samples, args.seats, args.holdout_frac, True)
+    report = datasets.freeze(corpus, args.samples, args.seats, args.holdout_frac, True,
+                             partition=getattr(args, "partition", None))
     print(json.dumps(report, indent=2))
     print(f"[2/4] fit {prefix}", flush=True)
     options = argparse.Namespace(**vars(args))
@@ -529,6 +530,9 @@ def main(argv=None) -> int:
     cycle.add_argument("--samples", nargs="+", required=True, type=Path)
     cycle.add_argument("--seats", nargs="+", type=int, choices=(1, 2), default=[])
     cycle.add_argument("--holdout-frac", type=float, default=HOLDOUT_FRACTION)
+    cycle.add_argument("--partition", type=Path,
+                       help="deck partition file (solostone-deck-partition/1): families marked validation or blind are held out"
+                            " before the seed split; the file's sha256 goes into the lock and the checkpoint")
     cycle.add_argument("--out", type=Path, required=True, help="new run directory")
     fit_options(cycle, device)
     cycle.set_defaults(work=train_round, heads=heads_arg("plan"))

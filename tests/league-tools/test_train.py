@@ -8,6 +8,7 @@ import contextlib
 import copy
 import dataclasses
 import gc
+import hashlib
 import io
 import json
 import math
@@ -47,6 +48,7 @@ if torch is not None:
     from league.train import train as T
     from league.train import batches as B
     from league.train import fitting as C
+    from league.train import corpus as Corpus
     from league.train.selection import METRICS
     from league.train import evaluation as E
     from league.train import winloss as W
@@ -2988,6 +2990,46 @@ class SearchSelect(LeagueCase):
         self.assertEqual(fit["corpus_sha256"], json.loads((out / "corpus.json").read_text())["sha256"])
         self.assertTrue((out / "evaluation.json").is_file())
         self.assertTrue((out / "model.onnx").is_file())
+
+    def test_round_carries_the_deck_partition(self):
+        # round 的 --partition 透传给 freeze：validation/blind 家族在种子切分前留出，清单记分区文件的相对路径和
+        # sha256，检查点的 split 带上切分身份，评估表读的留出侧把 validation 家族的局都收进来（口径同 freeze 的分区测试）。
+        partition = self.tmp_path / "decks.json"
+        families = {"boarlock": ("WARLOCK", "train", ["deck-A"]), "miracle-rogue": ("ROGUE", "validation", ["deck-B"]),
+                    "shadow-priest": ("PRIEST", "blind", ["deck-C"])}
+        partition.write_text(json.dumps({"format": "solostone-deck-partition/1",
+                                         "source": "data/league/wild-meta-2026-12.json",
+                                         "families": [{"family": slug, "card_class": card_class, "split": split,
+                                                       "members": [{"deck": deck, "cards": [["EX1_145", 2]]} for deck in decks]}
+                                                      for slug, (card_class, split, decks) in families.items()],
+                                         "gaps": []}), encoding="utf-8")
+        records = seeded_records(40)                       # 种子 1000–1019，一个种子两座
+        for row in records:
+            deck = ("deck-B" if row["seed"] in (1004, 1005, 1007) else "deck-C" if row["seed"] == 1006 else "deck-A")
+            row["mine_deck"] = row["their_deck"] = deck    # 同一种子的两座同家族：整局归一个分区
+        write_samples(self.tmp_path / "decks.ls5", VOCAB, "decks", records, ARCH)
+        out = self.tmp_path / "round"
+        with quiet():
+            self.assertEqual(T.main(["round", "--samples", str(self.tmp_path), "--out", str(out), "--holdout-frac", "0.1",
+                                     "--partition", str(partition), "--size", "S", "--epochs", "1", *CommandLine.FLAGS]), 0)
+        saved = json.loads((out / "corpus.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["partition"], {"path": "../decks.json",
+                                              "sha256": hashlib.sha256(partition.read_bytes()).hexdigest()})
+        split = T.read_checkpoint(out / "model.pt")["split"]
+        self.assertEqual(split["partition"], saved["partition"]["sha256"])
+        self.assertEqual(split["split_version"], 2)
+        with quiet():
+            corpus = Corpus.verify(out / "corpus.json")
+            s = corpus.load()
+            hold, blind = corpus.evaluation_split(s)
+        games = np.arange(s.games)
+        self.assertFalse((hold & blind).any())                            # 两侧不重叠
+        for deck, mask in (("deck-B", hold), ("deck-C", blind)):
+            family = np.array([s.my_deck[g] == deck for g in games])
+            self.assertTrue(mask[family].all())                           # 该家族的局全在留出侧
+        hash_held = B.holdout_mask(s.seed, corpus.mod, corpus.below, rule="hash")
+        beyond = hold & np.array([s.my_deck[g] == "deck-B" for g in games]) & ~hash_held
+        self.assertTrue(beyond.any())   # 有 deck-B 局的种子哈希没留出：它进留出侧靠的是分区，不是哈希规则
 
     def test_also_writes_a_second_metric_checkpoint(self):
         # --also 的第二份检查点：主选模（visits）之外按另一指标挑轮，落成 <out>-pooled.{pt,onnx,json}；
