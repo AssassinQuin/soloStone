@@ -72,7 +72,12 @@ public static class WorldSampler
             _trueList = strictPool ? null : theirTrueList;
             _rng = new SplitMix64(seed);
             _account.StrictPool = strictPool;
-            _candidates = Archetypes.ForClass(them.Hero.Card.Class);
+            // 候选按对手的牌库职业取（BaseClass 开局从 HeroClass 定，Game.cs 的开局段赋值，全程稳定）：
+            // 当前英雄卡会被英雄牌换成印刷职业不同的卡（孤胆游侠雷诺是 NEUTRAL，刀锋女王凯瑞甘是多职业），
+            // 按它取会查空候选——整局后半每个决定作废成退回（高牌库术镜像实测 32/33 个退回决策全是它）。
+            // 引擎在打出 NEUTRAL 英雄牌时只改写英雄实体的 CLASS 标签（PlayCard.PlayHeroCore），卡定义不变。
+            // 读点：MctsPolicy 的退回行、audit-hidden-pool 的英雄牌场景。
+            _candidates = Archetypes.ForClass(them.BaseClass);
             // 候选牌表并集：残差那一判只用它（设计第 8 节的边界）。没有候选行时，对手真实主牌表就是那一张候选行
             // （设计第 2 节）；两者都没有时并集是空的——所有无来路的未知槽都算残差。
             _union = strictPool ? null : _candidates.Count != 0

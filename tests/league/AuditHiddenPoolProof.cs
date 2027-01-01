@@ -82,5 +82,20 @@ internal static class AuditHiddenPoolProof
             && fullAccount.PoolSize < fullAccount.Demand && fullAccount.DegradedSlots == fullAccount.Demand - fullAccount.PoolSize
             && degraded.KeepShort == 0,
             $"a hidden zone larger than every version list degrades to the largest-pool version and fills the shortfall ({fullAccount.Summary()})");
+
+        // 打出职业键对不上的英雄牌（NEUTRAL 的孤胆游侠雷诺）后，候选仍按开局职业（BaseClass）取：
+        // 同种子换英雄前后的世界逐槽一致，搜索不会因为换英雄把后半局的每个决定作废成退回。
+        Game heroGame = Make(ids[0]);
+        WorldSample before = Draw(heroGame, first);
+        var reno = (Hero)Entity.FromCard(heroGame.Player2, Cards.FromId("WW_0700"));
+        Generic.PlayHero(heroGame.Player2, heroGame, reno, null, 0);
+        MechanicProof.Check(heroGame.Player2.BaseClass != heroGame.Player2.Hero.Card.Class
+            && heroGame.Player2.Hero.Card.Id == "WW_0700", "the played hero card is a neutral hero over a class deck");
+        WorldSample after = Draw(heroGame, first);
+        MechanicProof.Check(after.ArchetypeIndex == before.ArchetypeIndex && after.ArchetypeIndex == Archetypes.IndexOf(deck.Archetype),
+            $"archetype stays on the deck class after a hero-card swap ({after.ArchetypeIndex} vs {before.ArchetypeIndex})");
+        MechanicProof.Check(after.VersionIndex >= 0, $"a version is still drawn after a hero-card swap ({after.ArchetypeIndex}/{after.VersionIndex})");
+        MechanicProof.Check(before.HandSlots.SequenceEqual(after.HandSlots) && before.DeckSlots.SequenceEqual(after.DeckSlots),
+            $"same seed draws slot-identical across the swap (hand {string.Join(",", before.HandSlots)} vs {string.Join(",", after.HandSlots)}, deck {string.Join(",", before.DeckSlots)} vs {string.Join(",", after.DeckSlots)})");
     }
 }
