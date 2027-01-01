@@ -10,7 +10,7 @@
 ./solo train --samples private/train-run/clean --out private/run-01
 ```
 
-默认使用 plan 四头、严格准入和训练器原有的选模规则。可加 `--epochs 2` 做短跑。一次调用依次生成 corpus.json、model.pt、model.onnx、model.json 和 evaluation.json，再对随机输入和首个来源的真实样本做 PyTorch 与 ONNX 对齐。以最终退出码为准。失败时文件保留供排查，不能仅凭模型文件存在就接受结果。
+默认使用 plan 四头和严格准入。可加 `--epochs 2` 做短跑。一次调用依次生成 corpus.json、model.pt、model.onnx、model.json、evaluation.json 和 parity.json。对拍覆盖固定随机批，并从冻结清单准入的训练与验证决定中等距抽取至多 2,048 条，排除盲测。检查 parity.json 的 `real files`、`real decisions`、`ok` 和最终退出码。失败时文件保留供排查。
 
 训练环境按 `SOLOSTONE_TRAIN_PYTHON`、宿主的 `private/train-venv/bin/python` 或 `private/venv-train/Scripts/python.exe`、容器的 `/cache/venv-train-linux/bin/python` 依次选择。显式路径失效会直接报错。指定 `--device cuda` 可要求训练使用 GPU。模拟器使用独立的 ONNX 运行环境，检查其启动日志确认设备。
 
@@ -83,7 +83,10 @@ lock=private/clean-v1.json
 # 搜索训练建议加 --also pooled：按访问分布选模之外再落一份按值校准（brier）挑轮的 <out>-pooled.{pt,onnx,json}
 # ——两个指标的最佳轮不重合是常态（round-1 实测 visits 选 9、brier 选 2，brier 差 30%），第二份是白拿的。
 ./solo trainer evaluate --corpus "$lock" --models private/candidate.pt --out private/candidate.table.json
+./solo trainer parity --model private/candidate --corpus "$lock" --out private/candidate.parity.json
 ```
+
+对拍报告写入新文件。`--samples` 只适合单目录排错，不执行清单分区。引擎对拍另用 `--dump` 传模拟器的完整记录。空记录、缺少输出或画像、维度不符、非有限偏差都会失败。
 
 `freeze` 预检数据并报告两侧可用的搜索决定数。多个来源一次写成 `--samples dirA dirB`。清单使用相对路径，跨机复制时保留清单和样本的相对位置。训练核对文件名、目录分组、文件内容、座位、切分与准入方式。默认严格准入拒收质量未知、未完、崩溃、实际打出空白卡、搜索回退或重演未对齐的局。检查 admission 拒收比例，避免整批旧数据意外退出训练。
 

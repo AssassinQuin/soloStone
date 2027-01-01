@@ -15,12 +15,6 @@ PARTITION_FORMAT = "solostone-deck-partition/1"
 SPLIT_VERSION = 2                           # 写进检查点的切分规则版本：1 只按种子哈希，2 先按牌表家族留出再按种子哈希
 SPLITS = ("train", "validation", "blind")   # 下标即优先级：一局两副牌表分属不同 split 时整局归下标大的
 TRAIN, VALIDATION, BLIND = range(len(SPLITS))
-_ACTIVE = None                              # 最近一次 verify() 通过的清单；save_model 据此把切分身份写进检查点
-
-
-def active():
-    """最近一次 verify() 通过的清单，没有是 None。fit 的进程里它就是正在训的那份。"""
-    return _ACTIVE
 
 
 @dataclass(frozen=True)
@@ -244,7 +238,7 @@ class Corpus:
         return S.load(self.paths, seats=self.seats or None, corpus_hash=self.digest)
 
     def split_identity(self) -> dict:
-        """写进检查点的切分身份：规则版本加分区文件的内容摘要。只有带分区文件的清单写（save_model），不带的 split 缺这两个键，
+        """写进检查点的切分身份：规则版本加分区文件的内容摘要。只有带分区文件的清单写，不带的 split 缺这两个键，
         读作只按种子切。"""
         return {"split_version": SPLIT_VERSION, "partition": self.partition_file.digest if self.partition_file else None}
 
@@ -403,9 +397,8 @@ def freeze(path, sources, seats, fraction, strict, partition=None):
 
 
 def verify(path):
-    """训练前重建清单，任何不一致均中止，并说出是哪一项。通过后这份清单成为 active()，save_model 从它取切分身份。
+    """训练前重建清单，任何不一致均中止，并说出是哪一项。
     格式 4 样本（清单 solostone-corpus/1，没有决定头的质量块）冻结过的清单在这里就拒：重采一遍再冻结。"""
-    global _ACTIVE
     saved = json.loads(path.read_text(encoding="utf-8"))
     if saved.get("format") == "solostone-corpus/1":
         raise ValueError("corpus differs from lock: format: locked 'solostone-corpus/1' (format-4 samples without the per-decision"
@@ -414,5 +407,4 @@ def verify(path):
     corpus, current = inspect(path, saved["directories"], saved["seats"], saved["mod"], saved["below"], saved["strict"], held)
     if current != saved:
         raise ValueError("corpus differs from lock: " + "; ".join(_differences(saved, current)))
-    _ACTIVE = corpus
     return corpus

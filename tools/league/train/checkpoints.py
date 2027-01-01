@@ -6,7 +6,6 @@ from . import vc_runtime  # noqa: F401   必须在 torch 之前：见那个文�
 import torch
 
 from . import samples as S
-from . import corpus as datasets
 from .heads import HEAD_SETS, head_set_name
 from .model import VALUE_BINS, VALUE_GAMMA, VALUE_PROBE_TOL, Net
 
@@ -16,14 +15,7 @@ def save_model(model: Net, path, card_ids, arch_names, **extra) -> None:
     """检查点按 ID 存：card_ids 是卡牌身份嵌入和 seen 的行次序，arch_names 是原型嵌入的行次序。
     结构常数（宽、层数、注意力头数、画像长度、路线类数、value 头的格数）、头集和训练过的头名也存；extra 是训练器添的
     （路线聚类、切分规则、权重、训练记录）。value_bins 是 round-6 起才有的键：旧检查点没有它，读的时候按标量头（1）算。
-    切分规则 split 里在有牌表分区时还补上切分身份（规则版本、分区文件摘要，corpus.split_identity）：fit 自己组装 split 时不带
-    这两个键，续训的 check_parent 要靠它们核对，所以这里按正在训的那份清单（corpus.active）补——fit 记录里的语料摘要和它对得上、
-    且清单带分区文件才补；不带分区的语料 split 逐键照旧（缺这两个键就读作只按种子切），对齐导出和测试里存的检查点不受影响。"""
-    split, record = extra.get("split"), extra.get("fit")
-    current = datasets.active()
-    if (isinstance(split, dict) and current is not None and current.partition_file is not None and isinstance(record, dict)
-            and record.get("corpus_sha256") == current.digest):
-        extra["split"] = {**split, **current.split_identity()}
+    分区身份由调用方随 split 一起传入。"""
     torch.save({"state": model.state_dict(), "card_ids": list(card_ids), "arch_names": list(arch_names),
                 "vocab": len(card_ids), "decks": model.deck.num_embeddings - 1, "profiles": model.profiles,
                 "route_classes": model.route.out_features, "dim": model.dim, "heads": model.blocks[0].heads,

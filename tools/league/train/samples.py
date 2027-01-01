@@ -212,13 +212,14 @@ class Samples:
     q_dead: np.ndarray | None = None        # int32 [D]：死路加截断的槽数（不回传）
     q_unindexed: np.ndarray | None = None   # int32 [D]：根观察里词表外的行数
 
-    def refused(self) -> np.ndarray:
-        """这个决定有没有碰过不计有效票的出口（bool [D]）：四类拒答（词表外、没见过、拒答叶、非法值）、填充（死路、截断）
+    def refused(self, idx=None) -> np.ndarray:
+        """只读取指定批次的拒答标记，省略下标时返回全量。四类拒答（词表外、没见过、拒答叶、非法值）、填充（死路、截断）
         和退回，按 q_flags 判；没有质量块的 Samples（手工构造）一律 False。搜索的 value 和改进策略计数只在 refused() 为假
         的决定上是搜索的判断——batches 的目标断言和评估器的健康分账都拿它当门。"""
         if self.q_flags is None:
-            return np.zeros(self.decisions, dtype=bool)
-        return (self.q_flags & Q_NO_ANSWER) != 0
+            return np.zeros(self.decisions if idx is None else len(idx), dtype=bool)
+        flags = self.q_flags if idx is None else self.q_flags[idx]
+        return (flags & Q_NO_ANSWER) != 0
 
     def effective_visits(self) -> np.ndarray:
         """visits（object [D]）只留没有拒答的决定：refused() 为真的决定给 None，其余照 visits。策略目标从它取，

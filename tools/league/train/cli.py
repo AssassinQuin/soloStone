@@ -27,7 +27,7 @@ from .checkpoints import load_model, read_checkpoint, save_model
 from .evaluation import (FixedWinRate, _num, acceptance, agreement_rows, card_names, damage_controls, evaluate_models,
                          line_stats, owner_sources, print_evaluation, seat_games)
 from .heads import HEAD_SETS, ALL_HEADS, OUTPUTS, head_set_name
-from .model import HAND_ROWS, INPUTS, Net, export
+from .model import INPUTS, Net, export
 
 # ---- 命令 -----------------------------------------------------------------------------------
 
@@ -53,15 +53,16 @@ def evaluate(args) -> int:
             raise ValueError("a checkpoint with a deck partition requires evaluate --corpus; raw samples cannot exclude blind families")
         s = S.load(S.files_in(Path(args.samples)), seats=[int(x) for x in args.seats] if args.seats else None)
     kinds = s.row_kinds()
-    if corpus:
-        hold_game, blind_game = corpus.evaluation_split(s)
-    else:
-        hold_game, blind_game = holdout_mask(s.seed, mod, below, rule=rule), np.zeros(s.games, dtype=bool)
     strict = getattr(args, "strict_admission", False) or any(
         ((c.get("fit") or {}).get("admission") or {}).get("mode") == "strict" for c in checkpoints)
     if corpus and strict and not corpus.strict:
         raise ValueError("strict evaluation requires a strict corpus")
-    _, idx, admitted, admission = B.sample_partition(s, hold_game, strict=corpus.strict if corpus else strict)
+    if corpus:
+        _, idx, _, admitted, admission, split = corpus.divide(s)
+        hold_game, blind_game = split == datasets.VALIDATION, split == datasets.BLIND
+    else:
+        hold_game, blind_game = holdout_mask(s.seed, mod, below, rule=rule), np.zeros(s.games, dtype=bool)
+        _, idx, admitted, admission = B.sample_partition(s, hold_game, strict=strict)
     train_game = ~hold_game & ~blind_game & admitted
     held_game = hold_game & admitted
     if admission is not None and not len(idx):
@@ -90,7 +91,7 @@ def evaluate(args) -> int:
                           "train records": int(train_game.sum())}
     result["split"] = {"mod": mod, "below": below, "rule": rule, "from checkpoints": any(c.get("split") for c in checkpoints)}
     if corpus and corpus.partition_file:
-        result["split"].update(partition=corpus.partition_file.digest, blind=int((blind_game & admitted).sum()))
+        result["split"].update(**corpus.split_identity(), blind=int((blind_game & admitted).sum()))
     fits = np.zeros(s.decisions, dtype=bool)
     fits[idx] = True
     result["dropped"] = {"over 512 actions": int((held_game[s.game] & ~fits & (s.action_lengths() > B.ACTION_ROWS)).sum()),
@@ -206,8 +207,11 @@ def dump_batch(record: dict) -> dict:
     hand, mine, theirs, counts = (record[key] for key in ("Hand", "Mine", "Theirs", "Counts"))
     actions = len(record["ActionCard"])
     n = S.FIXED_ROWS + S.ACTIVATION_ROWS + hand + mine + theirs + counts
-    if len(record["Card"]) != n:
-        raise ValueError(f"the record holds {len(record['Card'])} state rows, its head says {n}")
+    if min(hand, mine, theirs, counts) < 0 or n > B.STATE_ROWS or actions > B.ACTION_ROWS:
+        raise ValueError("dump exceeds state or action bounds")
+    for key, size in (("Card", n), ("Card2", n), ("Deck", n), ("ActionCard2", actions)):
+        if np.shape(record.get(key)) != (size,):
+            raise ValueError(f"dump expects {size} entries in {key}")
     card, card2 = np.full((1, B.STATE_ROWS), -1, dtype=np.int64), np.full((1, B.STATE_ROWS), -1, dtype=np.int64)
     deck = np.full((1, B.STATE_ROWS), -1, dtype=np.int64)
     num = np.zeros((1, B.STATE_ROWS, S.WIDTH), dtype=np.float32)
@@ -226,20 +230,26 @@ def dump_batch(record: dict) -> dict:
         a_num[0, :actions] = np.array(record["ActionNum"], dtype=np.float32).reshape(actions, S.WIDTH)
         a_valid[0, :actions] = 1
         action[0, :actions] = 1
-    # 卡组画像 dump 里带着；万一缺了按全 0 补（C# 那一侧喂的也得是同一份，两边才吃的是同一个输入）。
-    deck_num = np.array(record.get("DeckProfiles", np.zeros((9, S.PROFILE_LEN))), dtype=np.float32).reshape(1, 9, S.PROFILE_LEN)
-    deck_valid = np.array(record.get("DeckValid", np.zeros(9)), dtype=np.float32).reshape(1, 9)
+    # 缺失画像不能推断为全零，否则无法证明两端输入相同。
+    if "DeckProfiles" not in record or "DeckValid" not in record:
+        raise ValueError("dump requires DeckProfiles and DeckValid")
+    deck_num = np.array(record["DeckProfiles"], dtype=np.float32).reshape(1, 9, S.PROFILE_LEN)
+    deck_valid = np.array(record["DeckValid"], dtype=np.float32).reshape(1, 9)
     return dict(card=card, card2=card2, deck=deck, num=num, kind=kind, valid=valid, a_card=a_card, a_card2=a_card2,
                 a_num=a_num, a_valid=a_valid, is_action=action, deck_num=deck_num, deck_valid=deck_valid)
 
 
 def parity(args) -> int:
-    """torch 对 onnxruntime：一批随机输入（批 4，种子 0）；给了 --samples 再加一批真实的决定（前 --limit 个能进网络的）；
+    """随机批固定种子 0，裸样本取前 --limit 个可用决定，清单模式从准入的训练和验证决定中等距抽取。
     给了 --dump 再和模拟器里 ONNX Runtime 算出来的逐个决定、逐个输出比（dump 的值四舍五入到 6 位小数）。
     模型按 ONNX 元数据里的词表对齐装载，两边吃的是同一套卡牌序号；比的是 ONNX 实际导出的那些输出。
     过线是逐输出的最大偏差 < --tol（缺省 1e-4；ort_pack.py 的 fp16 旁挂对 fp32 用 2e-2）。"""
     import onnxruntime
 
+    if not np.isfinite(args.tol) or args.tol <= 0 or args.limit <= 0:
+        raise ValueError("parity requires a positive limit and a finite positive tolerance")
+    if args.corpus and args.seats:
+        raise ValueError("the corpus already fixes the seats")
     device = torch.device(args.device)
     torch.backends.cuda.matmul.allow_tf32 = False            # 对拍按严格的单精度比：TF32 只是 fit 的开关
     torch.set_float32_matmul_precision("highest")
@@ -258,22 +268,54 @@ def parity(args) -> int:
         raise ValueError(f"{model_path.with_suffix('.onnx')}: its metadata lists outputs {names}, the checkpoint's heads give {list(model.output_names)}")
     worst = defaultdict(float)
 
-    def against_onnx(arrays: dict, what: str) -> None:
+    batches = real = files = 0
+
+    def torch_outputs(arrays):
         with torch.no_grad():
             values = model(**{key: torch.from_numpy(value).to(device) for key, value in arrays.items()})
-        for name, value in zip(names, values):
-            mine, theirs = value.cpu().numpy(), session.run([name], arrays)[0]
+        return {name: value.cpu().numpy() for name, value in zip(names, values, strict=True)}
+
+    def compare(key, mine, theirs):
+        mine, theirs = np.asarray(mine, dtype=np.float64), np.asarray(theirs, dtype=np.float64)
+        if mine.shape != theirs.shape:
+            raise ValueError(f"{key}: shape mismatch {mine.shape} vs {theirs.shape}")
+        gap = float(np.abs(mine - theirs).max(initial=0))
+        if not np.isfinite(gap):
+            raise ValueError(f"{key}: non-finite output")
+        worst[key] = max(worst[key], gap)
+
+    def against_onnx(arrays: dict, what: str) -> None:
+        nonlocal batches
+        values = torch_outputs(arrays)
+        batches += 1
+        for name, theirs in zip(names, session.run(names, arrays), strict=True):
+            mine = values[name]
             if name == "unseen":
+                if mine.shape != theirs.shape:
+                    raise ValueError("unseen: shape mismatch")
                 worst[f"{what}: unseen onnx against torch (decisions that differ)"] += int((mine != theirs).sum())
             else:
-                worst[f"{what}: {name} onnx against torch"] = max(worst[f"{what}: {name} onnx against torch"],
-                                                                  float(np.abs(mine.astype(np.float64) - theirs).max()))
+                compare(f"{what}: {name} onnx against torch", mine, theirs)
 
     rng = np.random.default_rng(0)
     against_onnx(bench_feeds(rng, 4, len(card_ids) if card_ids else model.vocab, len(arch_names) if arch_names else model.deck.num_embeddings - 1),
                  "random batch")
-    if args.samples:
-        s = S.load(S.files_in(Path(args.samples)), seats=[int(x) for x in args.seats] if args.seats else None)
+    if args.samples or args.corpus:
+        if args.corpus:
+            corpus = datasets.verify(args.corpus)
+            corpus.check_parent(read_checkpoint(torch_path), use="parity checkpoint")
+            s = corpus.load()
+            train, test, *_ = corpus.divide(s)
+            idx = np.sort(np.concatenate((train, test)))
+            if len(idx) > args.limit:
+                idx = idx[np.linspace(0, len(idx) - 1, args.limit, dtype=np.int64)]
+        else:
+            s = S.load(S.files_in(Path(args.samples)), seats=[int(x) for x in args.seats] if args.seats else None)
+            idx = usable(s)[:args.limit]
+        real = len(idx)
+        if not real:
+            raise ValueError("parity: no usable decisions")
+        files = len(np.unique(s.source[s.game[idx]]))
         if card_ids is not None and list(card_ids) != list(s.vocab):
             same = min(len(card_ids), len(s.vocab))
             first = next((k for k in range(same) if card_ids[k] != s.vocab[k]), same)
@@ -284,40 +326,36 @@ def parity(args) -> int:
                 f"({len(s.vocab)}), first at index {first} ({theirs} against {mine}); the samples' batch numbers are "
                 f"indices of the samples' own vocabulary, so this comparison is meaningless. An engine-aligned model "
                 f"(tools/train_league.py export) takes parity --dump: the simulator feeds the engine's encoding.")
-        idx = usable(s)[:args.limit]
         for part in iterate(s, s.row_kinds(), idx, 64, "cpu", trim=False):      # ONNX 是满形状：171 行、512 个动作
             against_onnx({key: value.numpy() for key, value in part.tensors.items()}, "real batch")
     records = 0
     if args.dump:
         for line in Path(args.dump).read_text(encoding="utf-8").splitlines():
-            if not line.startswith("{"):
+            if not line.lstrip().startswith("{"):
                 continue
             record = json.loads(line)
             arrays = dump_batch(record)
-            actions, held = len(record["ActionCard"]), min(record["Hand"], HAND_ROWS)
-            with torch.no_grad():
-                mine = {name: value.numpy() for name, value in zip(names, model(**{key: torch.from_numpy(value) for key, value in arrays.items()}))}
-            for name in names:
-                if name not in record or name == "unseen":
+            for name, value in torch_outputs(arrays).items():
+                if name == "unseen":
                     continue
-                if name == "logits":
-                    gap = float(np.abs(mine[name][0, :actions] - record[name]).max()) if actions else 0.0
-                elif name == "keep":
-                    gap = float(np.abs(mine[name][0, :held] - record[name][:held]).max()) if held else 0.0
-                elif name in ("belief", "route", "horizon"):
-                    # 向量输出（信念 8 个、路线每类一个）：模拟器 dump 的是它那次推理拿到的整行，逐个比；宽度不一样就是错。
-                    dumped = np.asarray(record[name], dtype=np.float64).reshape(-1)
-                    gap = float(np.abs(mine[name][0].reshape(-1) - dumped).max()) if len(dumped) == len(mine[name][0]) else float("inf")
-                else:
-                    gap = abs(float(mine[name][0]) - record[name])
-                worst[f"{name} torch against the simulator"] = max(worst[f"{name} torch against the simulator"], gap)
+                if name not in record:
+                    raise ValueError(f"dump decision {records + 1}: missing {name}")
+                expected = value[0, :len(record["ActionCard"])] if name == "logits" else value[0]
+                compare(f"{name} torch against the simulator", expected, record[name])
             records += 1
+        if not records:
+            raise ValueError("parity: dump contains no decisions")
     differences = {key: value for key, value in worst.items() if "unseen" not in key}
     mismatches = sum(value for key, value in worst.items() if "unseen" in key)
     ok = max(differences.values(), default=0.0) < args.tol and mismatches == 0
     print("parity: " + "; ".join(f"{key} {value:.2e}" if "unseen" not in key else f"{key} {int(value)}" for key, value in worst.items())
           + f"; dump decisions {records}; {'ok' if ok else 'FAILED'}")
-    print("RESULT " + json.dumps({"model": str(model_path), "outputs": names, "dump decisions": records, "worst differences": dict(worst), "ok": ok}))
+    result = json.dumps({"model": str(model_path), "outputs": names, "dump decisions": records, "real decisions": real,
+                         "real files": files, "onnx batches": batches, "worst differences": dict(worst), "ok": ok}, allow_nan=False)
+    if args.out:
+        with args.out.open("x", encoding="utf-8") as stream:
+            stream.write(result + "\n")
+    print("RESULT " + result)
     return 0 if ok else 1
 
 # ---- bench ----------------------------------------------------------------------------------
@@ -456,8 +494,7 @@ def train_round(args, parser) -> int:
     if result:
         return result
     print("[4/4] parity", flush=True)
-    check = parser.parse_args(["parity", "--model", str(prefix), "--samples", str(args.samples[0])])
-    check.seats = args.seats
+    check = parser.parse_args(["parity", "--model", str(prefix), "--corpus", str(corpus), "--out", str(directory / "parity.json")])
     return parity(check)
 
 
@@ -480,7 +517,7 @@ def fit_options(run, device):
                      help="weight for the waste manifest's flagged games (default 0.25); multiplies"
                           " --unimplemented-weight and --criticality-weight when they are on")
     run.add_argument("--epochs", type=int, default=40, help="epoch cap (default 40)")
-    run.add_argument("--also", default="", help="also write a second checkpoint set selected by another metric (suffix -<metric>); e.g. --also pooled keeps the value-calibrated pick next to the visits pick")
+    run.add_argument("--also", default="", choices=tuple(selection.METRICS), help="also write a second checkpoint set selected by another metric (suffix -<metric>); e.g. --also pooled keeps the value-calibrated pick next to the visits pick")
     run.add_argument("--batch", type=int, default=512)
     run.add_argument("--lr", type=float, default=3e-4)
     run.add_argument("--decay", type=float, default=0.01, help="AdamW weight decay; the two embedding tables always get 0")
@@ -557,7 +594,10 @@ def main(argv=None) -> int:
     check = commands.add_parser("parity", help="torch against onnxruntime on a random batch, a real batch and a simulator dump")
     check.add_argument("--model", required=True, help="a fitted prefix: reads <model>.pt and <model>.onnx (an exported prefix works too)")
     check.add_argument("--dump", help="what the simulator's --dump-model wrote")
-    check.add_argument("--samples", help="a directory of sample files: the first --limit usable decisions are checked too")
+    source = check.add_mutually_exclusive_group()
+    source.add_argument("--samples", help="a directory of sample files: the first --limit usable decisions are checked too")
+    source.add_argument("--corpus", type=Path, help="sample up to --limit admitted train and validation decisions across the lock")
+    check.add_argument("--out", type=Path, help="write the parity report to JSON")
     check.add_argument("--seats", nargs="*")
     check.add_argument("--limit", type=int, default=2048)
     check.add_argument("--tol", type=float, default=1e-4,
@@ -588,6 +628,8 @@ def main(argv=None) -> int:
     mark.set_defaults(work=bench)
     args = parser.parse_args(argv)
     if args.work in (fit, train_round):
+        if args.epochs < 1 or args.batch < 1:
+            raise ValueError("--epochs and --batch must both be positive")
         if args.device == "cpu":
             print("fit is using CPU", file=sys.stderr)
         # 统一日志（tools/league/logsetup.py 是唯一定义处）：fit 这类长跑自己落一份 train 域的任务日志，

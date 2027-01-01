@@ -1,3 +1,4 @@
+// 战术题的裸模型与搜索入口，回退原因随每题结果写到运行日志。
 using System.Diagnostics;
 using SabberStoneCore.Model;
 using SabberStoneCore.Tasks.PlayerTasks;
@@ -51,7 +52,7 @@ public static class BankMethods
         return new BankChoice
         {
             Task = task, Fallback = policy.LastWasFallback, ElapsedMs = watch.Elapsed.TotalMilliseconds,
-            FallbackReason = policy.LastWasFallback ? "the model refused (unseen cards, no policy head, or nothing scored)" : null,
+            FallbackReason = policy.LastWasFallback ? policy.LastFallbackKind.ToString() : null,
         };
     }
 

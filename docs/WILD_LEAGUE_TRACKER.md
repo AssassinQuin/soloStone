@@ -90,7 +90,7 @@
 
 ### 2.1 现在的状态
 
-训练前 CPU 核验补了生成副本扣减、候选重排、换座缺证和分档战术题。首轮 2,192 局与历史产率见[训练交接](training-loop/REFACTOR.md)，不沿用首轮分区做盲测。
+训练主路径 CPU 核验覆盖采样、冻结、选模、清单对拍、开发题和换座重判。分区以冻结清单为准，首轮分区不作盲测。实测见[训练交接](training-loop/REFACTOR.md)。
 
 训练见[现行命令](training-loop/RUN.md)和[重构交接](training-loop/REFACTOR.md)。[历史结果](training-loop/README.md)只供复盘。
 

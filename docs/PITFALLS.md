@@ -1697,6 +1697,9 @@ For whoever writes the next dynamic workflow here.
 
 ## Training, samples and the evaluator
 
+- 指定相反的 `--first` 不保证实际先手改变。牌表 3123e8b7505f 对 114a41aca501 在种子 9800101 由 `ResolveFirstPlayer` 裁决为座位 1 先手，两份样本被 `check_games` 判重。批量采样分配独立种子，复现实验保留同种子并隔离目录。
+- 对拍要核实比较数量。只有标题的 dump 与 `--limit 0` 曾只比较随机批就成功，逐头更新最大值还会吞掉 NaN。检查真实样本数、模拟器决定数和输出维度。多目录训练用 `parity --corpus`，避免只覆盖首目录或混入盲测。
+
 - **原始 ID 不同也可能是同一家族。** 先按卡表身份归并重印，再审计分区。首轮草案中 `48da38ea33ca` 和 `4a6ca9ea0c62` 分别在盲测和训练区，归并后主牌相似度 0.875，超过 0.8。合并家族时保留训练暴露，不能重新随机分配。
 - **换座缺一局时两边都不计。** 总表和单牌表共用完整种子对。镜像赛程只回收三局时，旧代码总表计两局，单牌表却计三局。`test_missing_game_scores_complete_pairs_only` 同时核对两处分母。
 

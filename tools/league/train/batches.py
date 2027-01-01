@@ -793,8 +793,7 @@ def within_brier(prediction, outcome, keys) -> float:
 def visit_rows(s: S.Samples, idx):
     """只取有选择、搜索实际访问过且没有拒答的决定，返回批内行号和合法动作的访问数。拒答过的决定（质量块的拒答、
     填充、退回旗标，见 Samples.refused）不从这里出目标：它的改进策略计数里没有真值的候选是 0，不是搜索的判断。"""
-    refused = s.refused()
-    for row in np.flatnonzero((s.kind[idx] == 1) & (s.label[idx] == -2) & (s.actions[idx] > 1) & ~refused[idx]):
+    for row in np.flatnonzero((s.kind[idx] == 1) & (s.label[idx] == -2) & (s.actions[idx] > 1) & ~s.refused(idx)):
         d = idx[row]
         visits = np.asarray(s.visits[d], dtype=np.float64)
         if visits.shape != (int(s.actions[d]),) or np.any(visits < 0):

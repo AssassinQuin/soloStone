@@ -2650,6 +2650,19 @@ class Export(LeagueCase):
         self.assertTrue(first.startswith("parity: ") and first.endswith("; dump decisions 3; ok"), first)
         for part in ("random batch: logits onnx against torch", "real batch: value onnx against torch", "keep torch against the simulator"):
             self.assertIn(part, first)
+        report = json.loads(printed.getvalue().split("RESULT ")[1])
+        self.assertEqual((report["real decisions"], report["onnx batches"]), (3, 2))
+        valid = json.loads(lines[0])
+        for bad in ("no decisions", json.dumps(dict(valid, value=float("nan"))),
+                    json.dumps({k: v for k, v in valid.items() if k != "DeckProfiles"}),
+                    json.dumps(dict(valid, Card2=[0])),
+                    json.dumps({k: v for k, v in valid.items() if k != "value"}),
+                    json.dumps(dict(valid, logits=[0] * (len(valid["ActionCard"]) + 1)))):
+            dump.write_text(bad, encoding="utf-8")
+            with quiet(), self.assertRaises(ValueError):
+                T.main(["parity", "--model", str(weights), "--dump", str(dump)])
+        with quiet(), self.assertRaises(ValueError):
+            T.main(["parity", "--model", str(weights), "--samples", str(self.tmp_path), "--limit", "0"])
         changed = json.loads(lines[0])
         changed["value"] = round(changed["value"] + 0.01, 6)
         dump.write_text("\n".join([json.dumps(changed)] + lines[1:]), encoding="utf-8")
@@ -2981,6 +2994,18 @@ class SelectWithin(LeagueCase):
 
 @unittest.skipIf(torch is None, MISSING)
 class SearchSelect(LeagueCase):
+    def test_holdout_cannot_choose_the_training_selector(self):
+        held = B.holdout_mask(1000 + np.arange(40) // 2, 2, 1, rule="hash")
+        self.files([([3, 1], -2) if h else (None, 1) for h in held])
+        out, lock = self.tmp_path / "model", self.tmp_path / "lock.json"
+        args = ["fit", "--out", str(out), "--corpus", str(lock), "--size", "S", "--epochs", "1", *CommandLine.FLAGS]
+        with small_rows(), quiet():
+            T.main(["freeze", "--samples", str(self.tmp_path), "--holdout-frac", "0.5", "--out", str(lock)])
+            with self.assertRaisesRegex(ValueError, "visits.*training"):
+                T.main(args + ["--also", "visits"])
+            self.assertEqual(T.main(args), 0)
+            self.assertEqual(T.read_checkpoint(out.with_suffix(".pt"))["fit"]["select"], "pooled")
+
     def test_visits_ignore_padding_plain_zero_and_forced(self):
         s = S.decode(self.files([([3, 1], -2), ([0, 0], -2), ([2], -2), (None, 1)]))
         idx = np.arange(1, 8, 2)
@@ -3008,6 +3033,10 @@ class SearchSelect(LeagueCase):
         args = ["round", "--samples", str(self.tmp_path), "--out", str(out), "--holdout-frac", "0.5",
                 "--size", "S", "--epochs", "1", *CommandLine.FLAGS]
         with quiet():
+            for flag in ("--epochs", "--batch"):
+                with self.assertRaisesRegex(ValueError, "positive"):
+                    T.main(args + [flag, "0"])
+                self.assertFalse(out.exists())
             self.assertEqual(T.main(args), 0)
             with self.assertRaises(FileExistsError):
                 T.main(args)
@@ -3045,10 +3074,14 @@ class SearchSelect(LeagueCase):
         split = T.read_checkpoint(out / "model.pt")["split"]
         self.assertEqual(split["partition"], saved["partition"]["sha256"])
         self.assertEqual(split["split_version"], 2)
+        summary = json.loads((out / "model.json").read_text(encoding="utf-8"))
+        self.assertEqual(summary["split"]["partition"], split["partition"])
+        report = json.loads((out / "parity.json").read_text(encoding="utf-8"))
         with quiet():
             corpus = Corpus.verify(out / "corpus.json")
             s = corpus.load()
             hold, blind = corpus.evaluation_split(s)
+            self.assertEqual(report["real decisions"], int((~blind[s.game]).sum()))
         games = np.arange(s.games)
         self.assertFalse((hold & blind).any())                            # 两侧不重叠
         for deck, mask in (("deck-B", hold), ("deck-C", blind)):
