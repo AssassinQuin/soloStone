@@ -28,6 +28,8 @@ case $task in
   *) usage >&2; fail "未知任务 $task" ;;
 esac
 source tools/league/container_common.sh
+# 每宿主的路径与开关走 private/host.conf（不入库，键值行可 source），仓库内的默认值不写死任何一个平台。
+if [[ -f private/host.conf ]]; then source private/host.conf; fi
 if [[ $task == check || $task == test ]]; then
   export SOLOSTONE_TEST_LOG=1
   SECONDS=0
@@ -75,8 +77,10 @@ python_job() {
     mounted 'env' "$py" -I -B "$@"
     return
   fi
-  for py in "${SOLOSTONE_TRAIN_PYTHON:-}" private/train-venv/bin/python private/venv-train/Scripts/python.exe; do
-    if [[ -x $py ]]; then
+  # 解释器发现：配置优先（SOLOSTONE_TRAIN_PYTHON 或 host.conf），否则按两种 venv 布局通配，不点名平台。
+  local pys=(private/*/bin/python private/*/Scripts/python.exe)
+  for py in "${SOLOSTONE_TRAIN_PYTHON:-}" "${pys[@]}"; do
+    if [[ -n $py && -x $py ]]; then
       echo "solo: python=$py" >&2
       if [[ $task == check ]]; then
         "$py" -I -B tools/league/logsetup.py --call container tool-tests -- "$py" -I -B "$@"

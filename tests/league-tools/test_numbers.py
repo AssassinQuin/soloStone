@@ -118,7 +118,12 @@ class Commands(LeagueCase):
         for code, summary in [(0, "FAIL 1 of 470 league proofs: example"), (1, "PASS 470 league proofs")]:
             results = [mock.Mock(returncode=0, stdout="Ran 1 test in 1s\nOK", stderr=""),
                        mock.Mock(returncode=0), mock.Mock(returncode=code, stdout=summary, stderr="")]
-            with mock.patch.object(numbers, "_run", side_effect=results), mock.patch.object(sys, "stdout"):
+            # Windows 的 git_bash() 会先 _run 一次 git --exec-path 探路径，按命令分派而不是数调用次数。
+            def effect(command, label=None, env_override=None, _results=results):
+                if command[:1] == ["git"]:
+                    return mock.Mock(returncode=0, stdout="/git/mingw64/libexec/git-core\n", stderr="")
+                return _results.pop(0)
+            with mock.patch.object(numbers, "_run", side_effect=effect), mock.patch.object(sys, "stdout"):
                 self.assertEqual(numbers.main([]), 1)
 
     def test_definition_only_does_not_require_container_results(self):

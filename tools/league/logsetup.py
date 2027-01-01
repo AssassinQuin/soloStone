@@ -116,6 +116,10 @@ def call(domain: str, name: str, command: list[str]) -> int:
         # Python 子进程文本模式默认用 locale（cp936），中文输出会解码成乱码——显式对齐到 UTF-8。
         env = dict(os.environ)
         env["PYTHONIOENCODING"] = "utf-8"
+        # Windows 的 CreateProcess 拒绝带正斜杠的相对路径可执行文件（WinError 2，文件明明在），
+        # 存在的路径先转绝对；裸命令名（走 PATH）不动。
+        if os.path.isfile(command[0]):
+            command[0] = os.path.abspath(command[0])
         proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
     except OSError as exc:
         message = f"logsetup: cannot start {command[0]}: {exc}\n"

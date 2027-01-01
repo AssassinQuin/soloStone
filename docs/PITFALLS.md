@@ -1393,6 +1393,10 @@ these kinds.
   `container exit=1` 和一片「没有输出」。重演报告其实已经写出，被跳过的是汇总步骤。同一口：`cd /src 2>&1 | grep …` 把 `cd`
   的报错吞进 grep，只看到空结果。`$()` 和 `$?` 本身可用，当天多次调用未复现「用了就不执行」。
   *Rule:* 需要继续的步骤写成 `cmd && echo OK || echo FAIL`；先单独确认路径再接管道；长输出落文件，回宿主再汇总。
+- **Windows 的 CreateProcess 拒绝带正斜杠的相对路径可执行文件**（2027-01-01 实测）：`subprocess.Popen(['private/venv-train/Scripts/python.exe', …])`
+  报 WinError 2「系统找不到指定的文件」，文件明明在；反斜杠相对路径和绝对路径都能起。Mac 上正斜杠是常态，所以 solo 的
+  `python=private/venv-train/Scripts/python.exe` 在 Mac 好、Windows 挂（tool-tests 段 exit=127）。logsetup 的唯一 spawn 点已按
+  「`os.path.isfile` 的首个 token 转 abspath，裸命令名不动」兜住。*Check:* Windows 宿主跑 `./solo check` 过 tool-tests 段不报 cannot start。
 
 ## Match logs
 
