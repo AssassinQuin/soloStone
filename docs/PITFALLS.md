@@ -1700,6 +1700,8 @@ For whoever writes the next dynamic workflow here.
 
 ## Training, samples and the evaluator
 
+- 别用根拒答后的重复尝试估算未见卡频率。根整体剪掉时本波剩余槽也会记拒答，未必调用网络。按输入核对 ONNX 的 unseen，状态和动作两列都要数，负索引另查 unindexed。验证集牌表外的 ID 也可能来自变形、复制或选择，不能直接标成生成牌。
+
 - `fit` 的分布价值头会在 `loss_mode` 下额外返回训练分数。只给 ONNX 指定五个输出名字仍会导出第六个自动命名的输出，按名读取的普通对拍看不到它。导出时关训练旗标，再核对实际图输出与元数据，最后恢复调用者的旗标。
 - 单树计时须同时看树选数和回退率。诊断模型在未见牌表上 59 个可搜索决定中有 58 个直接回退，整局时间短不能说明搜索变快。看[单卡验证](training-loop/GPU-BATCH.md)的分母和设备证据。
 

@@ -26,6 +26,24 @@
 
 模型的分档测试见 [K5 开发题库](K5-BANK.md#7-按能力分档复测)。自伤、亡语、斩杀和交换的逐目标比较见[动作专项与搜索对照](K5-BANK.md#动作专项与搜索对照)。
 
+### 核对未见卡与搜索拒答
+
+使用本地可信的同名前缀 `.pt` 和 `.onnx`，以及拟合时冻结的清单。只想检查 ONNX 并追踪题库时，省略 `--corpus` 和 `--meta`。输出用新目录。
+
+```bash
+prefix=private/run-01/model
+run=$(mktemp -d private/exposure-XXXXXXXX)
+./solo trainer exposure --model "$prefix" --corpus private/run-01/corpus.json \
+  --meta data/league/wild-meta-2026-12.json --out "$run/exposure.json"
+./solo sim --bank data/league/tactical-actions-dev.json --method model,search \
+  --model "$prefix.onnx" --search-coverage "$run/exposure.json" --search-tie prior \
+  --search-simulations 64 --search-wave 32 --out "$run/actions.json"
+```
+
+`exposure.json` 从 ONNX 的词表和 seen 取已见 ID。指定清单时校验检查点、切分与语料摘要，重新统计准入后的训练和验证决定，跳过盲测。四类行按出现次数计数，同卡在同一个决定里只计一次 decisions。原始牌表行也会产生暴露，不能当成出牌。验证集的 unseen_by_deck 按卡、决定核对双方起始牌表，缺任一牌表记 unknown。outside 只说明双方牌表都没有，不能由此认定生成来源。
+
+`actions.json.search.json` 每题的 coverage 分开统计根和叶。仅限固定预算、严格牌池，换牌不统计。先匹配 ONNX 摘要，再对每个输入核对未见行数。by_card 统计含该卡的输入数，by_field 统计各输入列出现次数。词表外行单列，ID 列表受观察器截断限制。叶输入含缓存命中，不含直接终局或被剪枝的槽。不能把叶输入数当成模拟尝试数。
+
 ## 先测已有的两个模型
 
 已有同词表的 ONNX 可以直接运行。只跑竞技场时，容器的 python3 标准库足够。把两个路径换成本机模型。每次使用新输出目录。

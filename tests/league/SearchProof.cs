@@ -14,7 +14,7 @@ using SabberStoneCore.Tasks.PlayerTasks;
 // 终选 argmax σ(logit+g+c_visit·completedQ)，VisitCounts 是改进策略的量化计数（每动作 ≥ 1、和 ≥ 合法数），
 // RawVisitCounts 保留「和 = 根访问数」的原始合同；
 // 根价值和候选价值都在 0..1；评估器恒抛 → 每次模拟作废、整个决定退回合法清单第一项并记 "leaf evaluation failed"；
-// 不计有效票的出口：叶子报「没见过的卡」→ 拒答叶不回传、不建子，边标拒答剪出后续选择，尝试撞 4 倍上限兜底，
+// 不计有效票的出口：未见卡拒答叶不回传、不建子，根已剪时提前停止，仍可选时四倍尝试上限兜底，
 // 策略退回记 "all leaves refused"、质量块带位；只有对手回合的叶子拒答时恰好那个根子 0 访问、标拒答，其余照常完成；
 // 值不在 [0,1] → 那个槽作废计入 IllegalValues；步数线截断只计数不回传；守恒 Attempts == Completed + Refused + Dead + Truncated + Voided；
 // V 模型的均匀先验计数；换牌走评估器的换牌头（fixture 全留）；
@@ -204,14 +204,22 @@ internal static class SearchProof
         sampled.Choose(game, actor, legal);
         Check(sampled.LastFallback == "root evaluation failed", "sampled search evaluates the root before cloning");
 
-        // 全部拒答：每片叶子都不回传、不建子，被拒的候选剪出后续选择，16 次尝试（4 倍上限）全部按拒答计，没有一票到根。
+        // 逐槽拒答每条根边，再用一次下行确认整根已剪。后续波不再克隆。
         var refused = new Search(game, actor, legal, new UnseenEvaluator(), 3, 4) { WaveSize = 1 };
         while (!refused.Done) refused.Step();
         Check(refused.RootUnseen, "an unseen-reporting root evaluation is recorded as a decision-level readout");
         Check(refused.Completed == 0 && refused.Voided == 0 && refused.DeadEnds == 0 && refused.Truncated == 0,
             $"an unseen-reporting evaluator completes nothing and voids nothing ({refused.Completed} completed, {refused.Voided} voided)");
-        Check(refused.Attempts == 16 && refused.RefusedSlots == 16,
-            $"every attempt stops at a refused leaf or subtree up to the 4x attempt cap ({refused.Attempts} attempts, {refused.RefusedSlots} refused)");
+        Check(refused.RootPruned && refused.Attempts == legal.Count + 1 && refused.RefusedSlots == refused.Attempts
+            && refused.AlreadyRefusedAtRoot == 0, $"stop at root exhaustion ({refused.Attempts} attempts, {legal.Count} legal)");
+        int stoppedAt = refused.Attempts;
+        refused.Step();
+        Check(refused.Attempts == stoppedAt && refused.VirtualLossLeft == 0, "a pruned root cannot allocate another slot");
+        var wide = new Search(game, actor, legal, new UnseenEvaluator(), 3, 64) { WaveSize = 32 };
+        wide.RunBatch(32);
+        Check(wide.RootPruned && wide.RefusedSlots == wide.Attempts && wide.Attempts < 256
+                && wide.AlreadyRefusedAtRoot < wide.WaveSize && wide.VirtualLossLeft == 0 && wide.Completed == 0,
+            "finish the in-flight wave without starting a new wave after pruning");
         Check(refused.Attempts == refused.Completed + refused.RefusedSlots + refused.DeadEnds + refused.Truncated + refused.Voided,
             "attempts split into completed, refused, dead ends, truncations and voided");
         Check(refused.RawVisitCounts.Sum() == 0 && float.IsNaN(refused.RootValue) && refused.ChosenIndex == -1,
@@ -227,10 +235,10 @@ internal static class SearchProof
             $"a decision whose leaves all refuse falls back to the first legal action ({refusing.LastFallback})");
         DecisionQuality quality = refusing.LastQuality;
         const DecisionQualityFlags expected = DecisionQualityFlags.RefusedLeaf | DecisionQualityFlags.UnseenRoot | DecisionQualityFlags.Fallback;
-        Check(quality.Attempts == 16 && quality.Completed == 0 && quality.Refused == 16 && quality.Voided == 0 && quality.Dead == 0
+        Check(quality.Attempts > 0 && quality.Attempts < 16 && quality.Completed == 0 && quality.Refused == quality.Attempts && quality.Voided == 0 && quality.Dead == 0
             && quality.RootUnseen && (quality.Flags & expected) == expected,
             $"the quality block carries the refusal accounting and its flags ({quality})");
-        Check(refusing.RefusedLeaves == 16 && refusing.LastRootVisits == 0 && refusing.LastImprovedCounts.All(visits => visits == 0),
+        Check(refusing.RefusedLeaves == quality.Attempts && refusing.LastRootVisits == 0 && refusing.LastImprovedCounts.All(visits => visits == 0),
             "the policy aggregates the refused slots and writes zero visits for a fully refused decision");
 
         // 只有一个根候选通向拒答叶（回合结束 → 对手回合的叶子）：恰好那个根子 0 访问、标拒答，另一个照常完成。
@@ -272,10 +280,9 @@ internal static class SearchProof
         {
             var truncated = new Search(game, actor, legal, new ValueOnlyEvaluator(), 13, 4) { WaveSize = 1 };
             while (!truncated.Done) truncated.Step();
-            // 步数线的账：每个根子第一次走到即截断（截断把边剪掉），根子全剪后余下的尝试按拒答子树计；
-            // 完成配额下这些出口不占配额，循环由尝试上限（4×）收住，全程没有一票回传。
+            // 每个根子截断一次，再用一次下行确认整根已剪。
             Check(truncated.Truncated == legal.Count && truncated.Completed == 0 && truncated.DeadEnds == 0 && truncated.Voided == 0
-                    && truncated.RefusedSlots == truncated.Attempts - truncated.Truncated && truncated.Attempts == 16,
+                    && truncated.RootPruned && truncated.RefusedSlots == 1 && truncated.Attempts == legal.Count + 1,
                 $"the one-step cap backs nothing up: {truncated.Truncated} root children truncate once each,"
                 + $" the pruned root refuses the remaining {truncated.RefusedSlots} of {truncated.Attempts} attempts, none completes");
             Check(float.IsNaN(truncated.RootValue) && truncated.RawVisitCounts.Sum() == 0, "truncated slots leave no value and no visits");
