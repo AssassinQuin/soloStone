@@ -1891,6 +1891,10 @@ The pipeline is `sim/league/Observation.cs` (what a player sees, as rows), `Samp
 
 ## Replay records and the store
 
+- **Byte-compare committed data on Windows through git, not the working tree (2027-01-01).** With `core.autocrlf` the checked-out
+  copy of `data/replay-records/` reads CRLF while the committed blobs (and the local replay store) are LF — a raw file hash said
+  63 of 87 records differed, `git add` showed zero staged diff, and the truth is the repo was always clean. Compare against
+  `git cat-file blob` (or diff after `git add -n`), and never treat working-tree bytes as the committed content.
 - 随机召唤换候选会重置最大生命。10_32_41-60 第 125 步的占位随从已被亡语设为满血 2/2，换成原版 5/7 后只对齐当前生命会凭空多出 5 点伤害，背刺漏列。换卡前保存经快照核实的身材和伤势，普通受伤随从仍保留伤害。
 - 同名随从的已用技能跟着实体走。18_59_51-03 第 48 步移除两个目标，三只同名体剩两只，移除量按前后数量相减。先为已知的第二目标保留名额，再对照剩余队列。09_04_55-09 第 48 步即使卡名顺序相同，也要核对整组的攻血和疲惫再落位。
 
