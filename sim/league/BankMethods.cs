@@ -38,11 +38,11 @@ public sealed class BankChoice
 // 同一候选键含目标座位、区域和位置，能区分同名随从。未访问的边没有价值估计。
 internal sealed record BankEdge(string Key, int Visits, double? Mean, float Prior, bool Refused);
 internal sealed record BankRoot(int Attempts, int Completed, int Refused, int Voided, int DeadEnds, int Truncated,
-    bool RootUnseen, int AlreadyRefusedAtRoot, BankEdge[] Edges)
+    bool RootUnseen, bool RootPruned, int AlreadyRefusedAtRoot, BankEdge[] Edges)
 {
     internal static BankRoot Capture(Search tree, IReadOnlyList<PlayerTask> legal, Game game) =>
         new(tree.Attempts, tree.Completed, tree.RefusedSlots, tree.Voided, tree.DeadEnds, tree.Truncated,
-            tree.RootUnseen, tree.AlreadyRefusedAtRoot,
+            tree.RootUnseen, tree.RootPruned, tree.AlreadyRefusedAtRoot,
             tree.RootChildren.Select(edge => new BankEdge(Runner.Key(legal[edge.ActionIndex], game), edge.Visits,
                 edge.Visits > 0 ? edge.ValueSum / edge.Visits : null, edge.Prior, edge.Refused)).ToArray());
 

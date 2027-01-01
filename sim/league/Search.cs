@@ -230,8 +230,11 @@ public sealed class Search
 
     private bool _rootEvalFailed;
 
-    /// <summary>完成的模拟数达到 simulations，或尝试数到了模拟数的 4 倍（全部作废的有界出口）。</summary>
-    public bool Done => _completed >= _simulations || _attempts >= _simulations * 4;
+    /// <summary>完成配额、根已剪枝或尝试达到四倍上限时，不再开新波。</summary>
+    public bool Done => _completed >= _simulations || RootPruned || _attempts >= _simulations * 4;
+
+    // Descend 只有在所有根子都已拒答时才向根传播，不能根据单个抽样世界的 AllRefused 停止。
+    internal bool RootPruned => _root.Refused;
 
     /// <summary>实际完成的模拟数（作废的不算）。</summary>
     public int Completed => _completed;

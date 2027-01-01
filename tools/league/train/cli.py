@@ -554,8 +554,9 @@ def main(argv=None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     arena.register(commands)
-    from . import gpu_fit, gpu_infer
+    from . import exposure, gpu_fit, gpu_infer
     from .. import gpu_report
+    exposure.register(commands)
     gpu_fit.register(commands)
     gpu_infer.register(commands)
     gpu_report.register(commands)

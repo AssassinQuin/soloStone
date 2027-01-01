@@ -90,7 +90,7 @@
 
 ### 2.1 现在的状态
 
-新增[动作专项与搜索对照](training-loop/K5-BANK.md#动作专项与搜索对照)。[训练流程](training-loop/FLOW-AUDIT.md)已在 CPU 核验，[单卡实验](training-loop/GPU-BATCH.md)待目标机验证 CUDA。开发模型未通过换座，首轮分区不作盲测。
+搜索根剪枝后不再开新波。[逐卡暴露与拒答审计](training-loop/RUN.md#核对未见卡与搜索拒答)已在 CPU 开发模型上运行，[单卡实验](training-loop/GPU-BATCH.md)待目标机验证 CUDA。开发模型未通过换座，首轮分区不作盲测。
 
 训练见[现行命令](training-loop/RUN.md)和[重构交接](training-loop/REFACTOR.md)。[历史结果](training-loop/README.md)只供复盘。
 

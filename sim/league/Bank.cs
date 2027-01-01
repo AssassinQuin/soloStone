@@ -29,6 +29,7 @@ public static class Bank
     {
         string bankPath = null, model = null, outPath = null, methods = null, only = null, recordsDir = "data/replay-records/records", fillTo = null;
         bool fill = false;
+        string coverage = null;
         var options = new BankOptions();
         for (int i = 0; i < args.Length; i++)
         {
@@ -48,6 +49,7 @@ public static class Bank
                 case "--search-max-simulations": options.SearchMaxSimulations = int.Parse(Value()); break;
                 case "--search-wave": options.WaveSize = int.Parse(Value()); break;
                 case "--search-audit": options.Audit = true; break;
+                case "--search-coverage": coverage = Value(); options.Audit = true; break;
                 case "--search-tie":
                     options.TieByValue = Value() switch
                     {
@@ -71,6 +73,9 @@ public static class Bank
             throw new ArgumentException("search diagnostics require --method search");
         if (run && model == null) throw new ArgumentException("--method needs --model (the ONNX model to ask)");
         if (run && outPath == null) throw new ArgumentException("--method needs --out (the results file)");
+        if (coverage != null && (!options.StrictPool || options.SearchByTime))
+            throw new ArgumentException("--search-coverage requires fixed simulations and strict pool");
+        var seen = coverage == null ? null : BankCoverage.Load(coverage, model);
         if (!run && !fill) throw new ArgumentException("nothing to do: give --method or --fill-legal");
 
         Archetypes.Load(DeckList.FindFile(MetaFile));
@@ -134,7 +139,10 @@ public static class Bank
             foreach (string method in methodList)
             {
                 Game on = BankPositions.Copy(position.Game);
-                BankChoice choice = method == "model" ? BankMethods.Model(policy, position, on) : BankMethods.Search(evaluator, position, on, record.Seed, options);
+                using var probe = seen != null && method == "search" && !position.Mulligan ? new BankCoverage(evaluator, seen) : null;
+                BankChoice choice = method == "model" ? BankMethods.Model(policy, position, on)
+                    : BankMethods.Search((IEvaluator)probe ?? evaluator, position, on, record.Seed, options);
+                probe?.Validate();
                 if (choice?.Task == null)
                 {
                     Console.WriteLine($"bank: {record.Id} {method}: the policy named no action");
@@ -146,7 +154,8 @@ public static class Bank
                 if (options.Audit && method == "search")
                 {
                     if (choice.Root != null) roots.Add(choice.Root);
-                    audit.Add(new { record.Id, record.Seed, judged.Value.Key, choice.Fallback, choice.FallbackReason, choice.Root });
+                    audit.Add(new { record.Id, record.Seed, judged.Value.Key, choice.Fallback, choice.FallbackReason, choice.Root,
+                        Coverage = probe?.Report });
                 }
                 Console.WriteLine($"bank: {record.Id} {method}: {(choice.Fallback ? $"fallback ({choice.FallbackReason})" : $"chose {judged.Value.Key}")}"
                     + $" in {choice.ElapsedMs:0.0} ms -> {Describe(judged.Value.Verdict, routes.Count)}"

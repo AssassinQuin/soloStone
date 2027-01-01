@@ -292,6 +292,18 @@ internal static class BankProof
         {
             var position = pairs.Positions["A1"];
             var game = BankPositions.Copy(position.Game);
+            var observation = Observation.Build(game, BankState.Player(game, position.Actor), Runner.Legal(game));
+            using var covered = new BankCoverage(evaluator, CardIndex.Ids.ToHashSet());
+            covered.Evaluate(new[] { observation });
+            covered.Evaluate(new[] { observation, observation });
+            covered.Validate();
+            var counts = JsonSerializer.SerializeToNode(covered.Report);
+            Check((int)counts["Root"]["Inputs"] == 1 && (int)counts["Leaves"]["Inputs"] == 2,
+                "coverage separates one root from repeated leaf requests");
+            using var inconsistent = new BankCoverage(evaluator, new HashSet<string>());
+            inconsistent.Evaluate(new[] { observation });
+            try { inconsistent.Validate(); Check(false, "an incorrect seen mask must not silently pass"); }
+            catch (InvalidDataException error) { Check(error.Message.Contains("ONNX reports"), "coverage mismatch names the model count"); }
             var search = new Search(game, BankState.Player(game, position.Actor), Runner.Legal(game),
                 evaluator, 7, 64, null, true) { WaveSize = 2 };
             int checks = 0;
