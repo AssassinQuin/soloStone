@@ -176,6 +176,7 @@ public static class BankPositions
 /// <summary>
 /// 规则复现局面（题库 position.kind = synthetic）：按 params 开一局、摆手牌、法力、英雄、战场，停在一号位（first 指定）的行动阶段，
 /// 或停在换牌。构造器名进 position.builder，参数进 position.params：
+/// <c>power</c>（按座位指定英雄技能 ID，省略则沿用职业技能）、
 /// <c>first</c>（1|2）、<c>classes</c>（{"1": "MAGE", "2": "HUNTER"}）、<c>deck</c>（两座的牌表，从牌库顶往下；不到 30 张用填充卡补）、
 /// <c>hand</c>（行动阶段的局面：发到的牌先还回牌库，手牌摆成这个；不写的座位手牌为空）、<c>mana</c>/<c>used</c>、<c>hero</c>（生命）、
 /// <c>armor</c>、<c>board</c>（每座一列 {card, attack, health, taunt, ready}，按位置从左到右）、<c>mulligan</c>（true 停在换牌，
@@ -231,6 +232,13 @@ public static class BankBuilders
         foreach (int seat in new[] { 1, 2 })
         {
             Controller player = BankState.Player(game, seat);
+            if (p["power"] is JsonObject powers && powers.TryGetPropertyValue(seat.ToString(), out var power))
+            {
+                if (power is not JsonValue id || !id.TryGetValue<string>(out var key)
+                    || Cards.FromId(key) is not { Type: CardType.HERO_POWER } skill)
+                    return $"power.{seat}: expected a hero power card id";
+                new SabberStoneCore.Tasks.SimpleTasks.ReplaceHeroPower(skill).Process(game, player, player.Hero, null);
+            }
             // 发到的开局牌还回牌库（SetHand 的写法），手牌摆成 params 说的样子。
             foreach (var card in player.HandZone.ToArray())
                 player.DeckZone.Add(player.HandZone.Remove(card), 0);

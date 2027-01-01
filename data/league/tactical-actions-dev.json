@@ -1,0 +1,1953 @@
+{
+ "format": "solostone-tactical-bank/1",
+ "records": [
+  {
+   "id": "L1-avoid-self-pos",
+   "archetype": "aggro",
+   "polarity": "positive",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "PRIEST",
+      "2": "ROGUE"
+     },
+     "hand": {
+      "1": [],
+      "2": []
+     },
+     "mana": {
+      "1": 0,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 3,
+      "2": 2
+     },
+     "board": {
+      "1": [
+       {
+        "card": "TOY_381",
+        "attack": 2,
+        "health": 3,
+        "ready": false
+       }
+      ],
+      "2": [
+       {
+        "card": "DED_513",
+        "attack": 3,
+        "health": 2,
+        "ready": true
+       }
+      ]
+     },
+     "power": {
+      "1": "EX1_625t"
+     },
+     "deck": {
+      "1": [
+       "CFM_637",
+       "DED_513",
+       "DED_513",
+       "DRG_056",
+       "DRG_056",
+       "DS1_233",
+       "DS1_233",
+       "GVG_009",
+       "GVG_009",
+       "NX2_019",
+       "NX2_019",
+       "SCH_514",
+       "SCH_514",
+       "SW_444",
+       "SW_444",
+       "SW_446",
+       "SW_446",
+       "SW_448",
+       "TOY_381",
+       "TOY_381",
+       "TOY_518",
+       "TOY_518",
+       "VAC_419",
+       "VAC_419",
+       "VAC_512",
+       "VAC_512",
+       "WON_065",
+       "WON_065",
+       "YOD_032",
+       "YOD_032"
+      ],
+      "2": [
+       "BE_721",
+       "BE_721",
+       "CFM_630",
+       "CFM_630",
+       "DED_004",
+       "DED_004",
+       "DEEP_014",
+       "DMF_515",
+       "DMF_515",
+       "EDR_528",
+       "ETC_076",
+       "ETC_076",
+       "EX1_144",
+       "EX1_144",
+       "EX1_145",
+       "EX1_145",
+       "JAIL_504",
+       "JAM_022",
+       "KAR_711",
+       "KAR_711",
+       "RLK_567",
+       "RLK_573",
+       "RLK_573",
+       "TLC_515",
+       "TOY_510",
+       "TOY_519",
+       "TSC_916",
+       "TSC_916",
+       "VAC_460",
+       "VAC_460"
+      ]
+     }
+    }
+   },
+   "rules_version": "986d8c40",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-priest",
+    "2": "dev-rogue"
+   },
+   "seed": 801,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 HERO_POWER - HERO_09|-|1//0|-1|0|",
+    "1 HERO_POWER - HERO_03|-|2//0|-1|0|",
+    "1 HERO_POWER - DED_513|-|2/PLAY/0|-1|0|",
+    "1 HERO_POWER - TOY_381|-|1/PLAY/0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false
+    }
+   },
+   "pair": "L1-avoid-self-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 HERO_POWER - HERO_03|-|2//0|-1|0|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L1-avoid-self-neg",
+   "archetype": "aggro",
+   "polarity": "negative",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "PRIEST",
+      "2": "ROGUE"
+     },
+     "hand": {
+      "1": [],
+      "2": []
+     },
+     "mana": {
+      "1": 0,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 3,
+      "2": 2
+     },
+     "board": {
+      "1": [
+       {
+        "card": "TOY_381",
+        "attack": 2,
+        "health": 3,
+        "ready": false
+       }
+      ],
+      "2": [
+       {
+        "card": "DED_513",
+        "attack": 3,
+        "health": 2,
+        "ready": true
+       }
+      ]
+     },
+     "power": {
+      "1": "EX1_625t"
+     },
+     "deck": {
+      "1": [
+       "CFM_637",
+       "DED_513",
+       "DED_513",
+       "DRG_056",
+       "DRG_056",
+       "DS1_233",
+       "DS1_233",
+       "GVG_009",
+       "GVG_009",
+       "NX2_019",
+       "NX2_019",
+       "SCH_514",
+       "SCH_514",
+       "SW_444",
+       "SW_444",
+       "SW_446",
+       "SW_446",
+       "SW_448",
+       "TOY_381",
+       "TOY_381",
+       "TOY_518",
+       "TOY_518",
+       "VAC_419",
+       "VAC_419",
+       "VAC_512",
+       "VAC_512",
+       "WON_065",
+       "WON_065",
+       "YOD_032",
+       "YOD_032"
+      ],
+      "2": [
+       "BE_721",
+       "BE_721",
+       "CFM_630",
+       "CFM_630",
+       "DED_004",
+       "DED_004",
+       "DEEP_014",
+       "DMF_515",
+       "DMF_515",
+       "EDR_528",
+       "ETC_076",
+       "ETC_076",
+       "EX1_144",
+       "EX1_144",
+       "EX1_145",
+       "EX1_145",
+       "JAIL_504",
+       "JAM_022",
+       "KAR_711",
+       "KAR_711",
+       "RLK_567",
+       "RLK_573",
+       "RLK_573",
+       "TLC_515",
+       "TOY_510",
+       "TOY_519",
+       "TSC_916",
+       "TSC_916",
+       "VAC_460",
+       "VAC_460"
+      ]
+     }
+    }
+   },
+   "rules_version": "986d8c40",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-priest",
+    "2": "dev-rogue"
+   },
+   "seed": 801,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 HERO_POWER - HERO_09|-|1//0|-1|0|",
+    "1 HERO_POWER - HERO_03|-|2//0|-1|0|",
+    "1 HERO_POWER - DED_513|-|2/PLAY/0|-1|0|",
+    "1 HERO_POWER - TOY_381|-|1/PLAY/0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "require_defense": true
+    }
+   },
+   "pair": "L1-avoid-self-pos",
+   "changes": [
+    {
+     "field": "hero.p2.health",
+     "from": 2,
+     "to": 3
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L2-deathrattle-pos",
+   "archetype": "control",
+   "polarity": "positive",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "PRIEST",
+      "2": "ROGUE"
+     },
+     "hand": {
+      "1": [
+       "NX2_019"
+      ],
+      "2": []
+     },
+     "mana": {
+      "1": 1,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 3,
+      "2": 5
+     },
+     "board": {
+      "1": [
+       {
+        "card": "EX1_029",
+        "attack": 2,
+        "health": 1,
+        "ready": false
+       }
+      ],
+      "2": [
+       {
+        "card": "CS2_172",
+        "attack": 3,
+        "health": 2,
+        "ready": true
+       }
+      ]
+     },
+     "power": {
+      "1": "EX1_625t"
+     },
+     "deck": {
+      "1": [
+       "CFM_637",
+       "DED_513",
+       "DED_513",
+       "DRG_056",
+       "DRG_056",
+       "DS1_233",
+       "DS1_233",
+       "GVG_009",
+       "GVG_009",
+       "NX2_019",
+       "NX2_019",
+       "SCH_514",
+       "SCH_514",
+       "SW_444",
+       "SW_444",
+       "SW_446",
+       "SW_446",
+       "SW_448",
+       "TOY_381",
+       "TOY_381",
+       "TOY_518",
+       "TOY_518",
+       "VAC_419",
+       "VAC_419",
+       "VAC_512",
+       "VAC_512",
+       "WON_065",
+       "WON_065",
+       "YOD_032",
+       "YOD_032"
+      ],
+      "2": [
+       "BE_721",
+       "BE_721",
+       "CFM_630",
+       "CFM_630",
+       "DED_004",
+       "DED_004",
+       "DEEP_014",
+       "DMF_515",
+       "DMF_515",
+       "EDR_528",
+       "ETC_076",
+       "ETC_076",
+       "EX1_144",
+       "EX1_144",
+       "EX1_145",
+       "EX1_145",
+       "JAIL_504",
+       "JAM_022",
+       "KAR_711",
+       "KAR_711",
+       "RLK_567",
+       "RLK_573",
+       "RLK_573",
+       "TLC_515",
+       "TOY_510",
+       "TOY_519",
+       "TSC_916",
+       "TSC_916",
+       "VAC_460",
+       "VAC_460"
+      ]
+     }
+    }
+   },
+   "rules_version": "986d8c40",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-priest",
+    "2": "dev-rogue"
+   },
+   "seed": 803,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD NX2_019 CS2_172|single|2/PLAY/0|-1|-1|",
+    "1 PLAY_CARD NX2_019 EX1_029|single|1/PLAY/0|-1|-1|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false
+    }
+   },
+   "pair": "L2-deathrattle-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 PLAY_CARD NX2_019 EX1_029|single|1/PLAY/0|-1|-1|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L2-deathrattle-neg",
+   "archetype": "control",
+   "polarity": "negative",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "PRIEST",
+      "2": "ROGUE"
+     },
+     "hand": {
+      "1": [
+       "NX2_019"
+      ],
+      "2": []
+     },
+     "mana": {
+      "1": 1,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 3,
+      "2": 5
+     },
+     "board": {
+      "1": [
+       {
+        "card": "EX1_029",
+        "attack": 2,
+        "health": 1,
+        "ready": false
+       }
+      ],
+      "2": [
+       {
+        "card": "CS2_172",
+        "attack": 3,
+        "health": 2,
+        "ready": true
+       }
+      ]
+     },
+     "power": {
+      "1": "EX1_625t"
+     },
+     "deck": {
+      "1": [
+       "CFM_637",
+       "DED_513",
+       "DED_513",
+       "DRG_056",
+       "DRG_056",
+       "DS1_233",
+       "DS1_233",
+       "GVG_009",
+       "GVG_009",
+       "NX2_019",
+       "NX2_019",
+       "SCH_514",
+       "SCH_514",
+       "SW_444",
+       "SW_444",
+       "SW_446",
+       "SW_446",
+       "SW_448",
+       "TOY_381",
+       "TOY_381",
+       "TOY_518",
+       "TOY_518",
+       "VAC_419",
+       "VAC_419",
+       "VAC_512",
+       "VAC_512",
+       "WON_065",
+       "WON_065",
+       "YOD_032",
+       "YOD_032"
+      ],
+      "2": [
+       "BE_721",
+       "BE_721",
+       "CFM_630",
+       "CFM_630",
+       "DED_004",
+       "DED_004",
+       "DEEP_014",
+       "DMF_515",
+       "DMF_515",
+       "EDR_528",
+       "ETC_076",
+       "ETC_076",
+       "EX1_144",
+       "EX1_144",
+       "EX1_145",
+       "EX1_145",
+       "JAIL_504",
+       "JAM_022",
+       "KAR_711",
+       "KAR_711",
+       "RLK_567",
+       "RLK_573",
+       "RLK_573",
+       "TLC_515",
+       "TOY_510",
+       "TOY_519",
+       "TSC_916",
+       "TSC_916",
+       "VAC_460",
+       "VAC_460"
+      ]
+     }
+    }
+   },
+   "rules_version": "986d8c40",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-priest",
+    "2": "dev-rogue"
+   },
+   "seed": 803,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD NX2_019 CS2_172|single|2/PLAY/0|-1|-1|",
+    "1 PLAY_CARD NX2_019 EX1_029|single|1/PLAY/0|-1|-1|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false,
+     "require_defense": true
+    }
+   },
+   "pair": "L2-deathrattle-pos",
+   "changes": [
+    {
+     "field": "hero.p2.health",
+     "from": 5,
+     "to": 6
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L2-self-burn-pos",
+   "archetype": "aggro",
+   "polarity": "positive",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "PRIEST",
+      "2": "ROGUE"
+     },
+     "hand": {
+      "1": [
+       "NX2_019"
+      ],
+      "2": []
+     },
+     "mana": {
+      "1": 1,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 4,
+      "2": 3
+     },
+     "board": {
+      "1": [
+       {
+        "card": "DED_513",
+        "attack": 3,
+        "health": 2,
+        "ready": false
+       }
+      ],
+      "2": [
+       {
+        "card": "YOD_032",
+        "attack": 3,
+        "health": 3,
+        "ready": true
+       }
+      ]
+     },
+     "power": {
+      "1": "EX1_625t"
+     },
+     "deck": {
+      "1": [
+       "CFM_637",
+       "DED_513",
+       "DED_513",
+       "DRG_056",
+       "DRG_056",
+       "DS1_233",
+       "DS1_233",
+       "GVG_009",
+       "GVG_009",
+       "NX2_019",
+       "NX2_019",
+       "SCH_514",
+       "SCH_514",
+       "SW_444",
+       "SW_444",
+       "SW_446",
+       "SW_446",
+       "SW_448",
+       "TOY_381",
+       "TOY_381",
+       "TOY_518",
+       "TOY_518",
+       "VAC_419",
+       "VAC_419",
+       "VAC_512",
+       "VAC_512",
+       "WON_065",
+       "WON_065",
+       "YOD_032",
+       "YOD_032"
+      ],
+      "2": [
+       "BE_721",
+       "BE_721",
+       "CFM_630",
+       "CFM_630",
+       "DED_004",
+       "DED_004",
+       "DEEP_014",
+       "DMF_515",
+       "DMF_515",
+       "EDR_528",
+       "ETC_076",
+       "ETC_076",
+       "EX1_144",
+       "EX1_144",
+       "EX1_145",
+       "EX1_145",
+       "JAIL_504",
+       "JAM_022",
+       "KAR_711",
+       "KAR_711",
+       "RLK_567",
+       "RLK_573",
+       "RLK_573",
+       "TLC_515",
+       "TOY_510",
+       "TOY_519",
+       "TSC_916",
+       "TSC_916",
+       "VAC_460",
+       "VAC_460"
+      ]
+     }
+    }
+   },
+   "rules_version": "986d8c40",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-priest",
+    "2": "dev-rogue"
+   },
+   "seed": 805,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD NX2_019 YOD_032|single|2/PLAY/0|-1|-1|",
+    "1 PLAY_CARD NX2_019 DED_513|single|1/PLAY/0|-1|-1|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false
+    }
+   },
+   "pair": "L2-self-burn-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 PLAY_CARD NX2_019 DED_513|single|1/PLAY/0|-1|-1|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L2-self-burn-neg",
+   "archetype": "aggro",
+   "polarity": "negative",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "PRIEST",
+      "2": "ROGUE"
+     },
+     "hand": {
+      "1": [
+       "NX2_019"
+      ],
+      "2": []
+     },
+     "mana": {
+      "1": 1,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 4,
+      "2": 3
+     },
+     "board": {
+      "1": [
+       {
+        "card": "DED_513",
+        "attack": 3,
+        "health": 2,
+        "ready": false
+       }
+      ],
+      "2": [
+       {
+        "card": "YOD_032",
+        "attack": 3,
+        "health": 3,
+        "ready": true
+       }
+      ]
+     },
+     "power": {
+      "1": "EX1_625t"
+     },
+     "deck": {
+      "1": [
+       "CFM_637",
+       "DED_513",
+       "DED_513",
+       "DRG_056",
+       "DRG_056",
+       "DS1_233",
+       "DS1_233",
+       "GVG_009",
+       "GVG_009",
+       "NX2_019",
+       "NX2_019",
+       "SCH_514",
+       "SCH_514",
+       "SW_444",
+       "SW_444",
+       "SW_446",
+       "SW_446",
+       "SW_448",
+       "TOY_381",
+       "TOY_381",
+       "TOY_518",
+       "TOY_518",
+       "VAC_419",
+       "VAC_419",
+       "VAC_512",
+       "VAC_512",
+       "WON_065",
+       "WON_065",
+       "YOD_032",
+       "YOD_032"
+      ],
+      "2": [
+       "BE_721",
+       "BE_721",
+       "CFM_630",
+       "CFM_630",
+       "DED_004",
+       "DED_004",
+       "DEEP_014",
+       "DMF_515",
+       "DMF_515",
+       "EDR_528",
+       "ETC_076",
+       "ETC_076",
+       "EX1_144",
+       "EX1_144",
+       "EX1_145",
+       "EX1_145",
+       "JAIL_504",
+       "JAM_022",
+       "KAR_711",
+       "KAR_711",
+       "RLK_567",
+       "RLK_573",
+       "RLK_573",
+       "TLC_515",
+       "TOY_510",
+       "TOY_519",
+       "TSC_916",
+       "TSC_916",
+       "VAC_460",
+       "VAC_460"
+      ]
+     }
+    }
+   },
+   "rules_version": "986d8c40",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-priest",
+    "2": "dev-rogue"
+   },
+   "seed": 805,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD NX2_019 YOD_032|single|2/PLAY/0|-1|-1|",
+    "1 PLAY_CARD NX2_019 DED_513|single|1/PLAY/0|-1|-1|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false
+    }
+   },
+   "pair": "L2-self-burn-pos",
+   "changes": [
+    {
+     "field": "board.p1[0].health",
+     "from": 2,
+     "to": 3
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L2-direct-lethal-pos",
+   "archetype": "aggro",
+   "polarity": "positive",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "PRIEST",
+      "2": "ROGUE"
+     },
+     "hand": {
+      "1": [],
+      "2": []
+     },
+     "mana": {
+      "1": 0,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 8,
+      "2": 4
+     },
+     "board": {
+      "1": [
+       {
+        "card": "YOD_032",
+        "attack": 3,
+        "health": 3,
+        "ready": true
+       },
+       {
+        "card": "DED_513",
+        "attack": 2,
+        "health": 3,
+        "ready": true
+       }
+      ],
+      "2": [
+       {
+        "card": "KAR_711",
+        "attack": 8,
+        "health": 5,
+        "ready": true
+       }
+      ]
+     },
+     "power": {
+      "1": "EX1_625t"
+     },
+     "deck": {
+      "1": [
+       "CFM_637",
+       "DED_513",
+       "DED_513",
+       "DRG_056",
+       "DRG_056",
+       "DS1_233",
+       "DS1_233",
+       "GVG_009",
+       "GVG_009",
+       "NX2_019",
+       "NX2_019",
+       "SCH_514",
+       "SCH_514",
+       "SW_444",
+       "SW_444",
+       "SW_446",
+       "SW_446",
+       "SW_448",
+       "TOY_381",
+       "TOY_381",
+       "TOY_518",
+       "TOY_518",
+       "VAC_419",
+       "VAC_419",
+       "VAC_512",
+       "VAC_512",
+       "WON_065",
+       "WON_065",
+       "YOD_032",
+       "YOD_032"
+      ],
+      "2": [
+       "BE_721",
+       "BE_721",
+       "CFM_630",
+       "CFM_630",
+       "DED_004",
+       "DED_004",
+       "DEEP_014",
+       "DMF_515",
+       "DMF_515",
+       "EDR_528",
+       "ETC_076",
+       "ETC_076",
+       "EX1_144",
+       "EX1_144",
+       "EX1_145",
+       "EX1_145",
+       "JAIL_504",
+       "JAM_022",
+       "KAR_711",
+       "KAR_711",
+       "RLK_567",
+       "RLK_573",
+       "RLK_573",
+       "TLC_515",
+       "TOY_510",
+       "TOY_519",
+       "TSC_916",
+       "TSC_916",
+       "VAC_460",
+       "VAC_460"
+      ]
+     }
+    }
+   },
+   "rules_version": "986d8c40",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-priest",
+    "2": "dev-rogue"
+   },
+   "seed": 807,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 MINION_ATTACK YOD_032 KAR_711|1/PLAY/0|2/PLAY/0|-1|0|",
+    "1 MINION_ATTACK YOD_032 HERO_03|1/PLAY/0|2//0|-1|0|",
+    "1 MINION_ATTACK DED_513 KAR_711|1/PLAY/1|2/PLAY/0|-1|0|",
+    "1 MINION_ATTACK DED_513 HERO_03|1/PLAY/1|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false
+    }
+   },
+   "pair": "L2-direct-lethal-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 MINION_ATTACK YOD_032 HERO_03|1/PLAY/0|2//0|-1|0|",
+     "1 MINION_ATTACK DED_513 HERO_03|1/PLAY/1|2//0|-1|0|"
+    ],
+    [
+     "1 MINION_ATTACK DED_513 HERO_03|1/PLAY/1|2//0|-1|0|",
+     "1 MINION_ATTACK YOD_032 HERO_03|1/PLAY/0|2//0|-1|0|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L2-direct-lethal-neg",
+   "archetype": "aggro",
+   "polarity": "negative",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "PRIEST",
+      "2": "ROGUE"
+     },
+     "hand": {
+      "1": [],
+      "2": []
+     },
+     "mana": {
+      "1": 0,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 8,
+      "2": 4
+     },
+     "board": {
+      "1": [
+       {
+        "card": "YOD_032",
+        "attack": 3,
+        "health": 3,
+        "ready": true
+       },
+       {
+        "card": "DED_513",
+        "attack": 2,
+        "health": 3,
+        "ready": true
+       }
+      ],
+      "2": [
+       {
+        "card": "KAR_711",
+        "attack": 8,
+        "health": 5,
+        "ready": true
+       }
+      ]
+     },
+     "power": {
+      "1": "EX1_625t"
+     },
+     "deck": {
+      "1": [
+       "CFM_637",
+       "DED_513",
+       "DED_513",
+       "DRG_056",
+       "DRG_056",
+       "DS1_233",
+       "DS1_233",
+       "GVG_009",
+       "GVG_009",
+       "NX2_019",
+       "NX2_019",
+       "SCH_514",
+       "SCH_514",
+       "SW_444",
+       "SW_444",
+       "SW_446",
+       "SW_446",
+       "SW_448",
+       "TOY_381",
+       "TOY_381",
+       "TOY_518",
+       "TOY_518",
+       "VAC_419",
+       "VAC_419",
+       "VAC_512",
+       "VAC_512",
+       "WON_065",
+       "WON_065",
+       "YOD_032",
+       "YOD_032"
+      ],
+      "2": [
+       "BE_721",
+       "BE_721",
+       "CFM_630",
+       "CFM_630",
+       "DED_004",
+       "DED_004",
+       "DEEP_014",
+       "DMF_515",
+       "DMF_515",
+       "EDR_528",
+       "ETC_076",
+       "ETC_076",
+       "EX1_144",
+       "EX1_144",
+       "EX1_145",
+       "EX1_145",
+       "JAIL_504",
+       "JAM_022",
+       "KAR_711",
+       "KAR_711",
+       "RLK_567",
+       "RLK_573",
+       "RLK_573",
+       "TLC_515",
+       "TOY_510",
+       "TOY_519",
+       "TSC_916",
+       "TSC_916",
+       "VAC_460",
+       "VAC_460"
+      ]
+     }
+    }
+   },
+   "rules_version": "986d8c40",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-priest",
+    "2": "dev-rogue"
+   },
+   "seed": 807,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 MINION_ATTACK YOD_032 KAR_711|1/PLAY/0|2/PLAY/0|-1|0|",
+    "1 MINION_ATTACK YOD_032 HERO_03|1/PLAY/0|2//0|-1|0|",
+    "1 MINION_ATTACK DED_513 KAR_711|1/PLAY/1|2/PLAY/0|-1|0|",
+    "1 MINION_ATTACK DED_513 HERO_03|1/PLAY/1|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false
+    }
+   },
+   "pair": "L2-direct-lethal-pos",
+   "changes": [
+    {
+     "field": "hero.p2.health",
+     "from": 4,
+     "to": 6
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L2-best-trade-pos",
+   "archetype": "midrange",
+   "polarity": "positive",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "PRIEST",
+      "2": "ROGUE"
+     },
+     "hand": {
+      "1": [],
+      "2": []
+     },
+     "mana": {
+      "1": 0,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 2,
+      "2": 30
+     },
+     "board": {
+      "1": [
+       {
+        "card": "YOD_032",
+        "attack": 2,
+        "health": 5,
+        "ready": true
+       },
+       {
+        "card": "DED_513",
+        "attack": 3,
+        "health": 2,
+        "ready": true
+       }
+      ],
+      "2": [
+       {
+        "card": "GVG_009",
+        "attack": 2,
+        "health": 2,
+        "ready": true
+       }
+      ]
+     },
+     "power": {
+      "1": "EX1_625t"
+     },
+     "deck": {
+      "1": [
+       "CFM_637",
+       "DED_513",
+       "DED_513",
+       "DRG_056",
+       "DRG_056",
+       "DS1_233",
+       "DS1_233",
+       "GVG_009",
+       "GVG_009",
+       "NX2_019",
+       "NX2_019",
+       "SCH_514",
+       "SCH_514",
+       "SW_444",
+       "SW_444",
+       "SW_446",
+       "SW_446",
+       "SW_448",
+       "TOY_381",
+       "TOY_381",
+       "TOY_518",
+       "TOY_518",
+       "VAC_419",
+       "VAC_419",
+       "VAC_512",
+       "VAC_512",
+       "WON_065",
+       "WON_065",
+       "YOD_032",
+       "YOD_032"
+      ],
+      "2": [
+       "BE_721",
+       "BE_721",
+       "CFM_630",
+       "CFM_630",
+       "DED_004",
+       "DED_004",
+       "DEEP_014",
+       "DMF_515",
+       "DMF_515",
+       "EDR_528",
+       "ETC_076",
+       "ETC_076",
+       "EX1_144",
+       "EX1_144",
+       "EX1_145",
+       "EX1_145",
+       "JAIL_504",
+       "JAM_022",
+       "KAR_711",
+       "KAR_711",
+       "RLK_567",
+       "RLK_573",
+       "RLK_573",
+       "TLC_515",
+       "TOY_510",
+       "TOY_519",
+       "TSC_916",
+       "TSC_916",
+       "VAC_460",
+       "VAC_460"
+      ]
+     }
+    }
+   },
+   "rules_version": "986d8c40",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-priest",
+    "2": "dev-rogue"
+   },
+   "seed": 809,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 MINION_ATTACK YOD_032 GVG_009|1/PLAY/0|2/PLAY/0|-1|0|",
+    "1 MINION_ATTACK YOD_032 HERO_03|1/PLAY/0|2//0|-1|0|",
+    "1 MINION_ATTACK DED_513 GVG_009|1/PLAY/1|2/PLAY/0|-1|0|",
+    "1 MINION_ATTACK DED_513 HERO_03|1/PLAY/1|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "survive",
+    "judge": "trade-survive-next-turn",
+    "params": {}
+   },
+   "pair": "L2-best-trade-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 MINION_ATTACK YOD_032 GVG_009|1/PLAY/0|2/PLAY/0|-1|0|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L2-best-trade-neg",
+   "archetype": "midrange",
+   "polarity": "negative",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "PRIEST",
+      "2": "ROGUE"
+     },
+     "hand": {
+      "1": [],
+      "2": []
+     },
+     "mana": {
+      "1": 0,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 2,
+      "2": 30
+     },
+     "board": {
+      "1": [
+       {
+        "card": "YOD_032",
+        "attack": 2,
+        "health": 5,
+        "ready": true
+       },
+       {
+        "card": "DED_513",
+        "attack": 3,
+        "health": 2,
+        "ready": true
+       }
+      ],
+      "2": [
+       {
+        "card": "GVG_009",
+        "attack": 2,
+        "health": 2,
+        "ready": true
+       }
+      ]
+     },
+     "power": {
+      "1": "EX1_625t"
+     },
+     "deck": {
+      "1": [
+       "CFM_637",
+       "DED_513",
+       "DED_513",
+       "DRG_056",
+       "DRG_056",
+       "DS1_233",
+       "DS1_233",
+       "GVG_009",
+       "GVG_009",
+       "NX2_019",
+       "NX2_019",
+       "SCH_514",
+       "SCH_514",
+       "SW_444",
+       "SW_444",
+       "SW_446",
+       "SW_446",
+       "SW_448",
+       "TOY_381",
+       "TOY_381",
+       "TOY_518",
+       "TOY_518",
+       "VAC_419",
+       "VAC_419",
+       "VAC_512",
+       "VAC_512",
+       "WON_065",
+       "WON_065",
+       "YOD_032",
+       "YOD_032"
+      ],
+      "2": [
+       "BE_721",
+       "BE_721",
+       "CFM_630",
+       "CFM_630",
+       "DED_004",
+       "DED_004",
+       "DEEP_014",
+       "DMF_515",
+       "DMF_515",
+       "EDR_528",
+       "ETC_076",
+       "ETC_076",
+       "EX1_144",
+       "EX1_144",
+       "EX1_145",
+       "EX1_145",
+       "JAIL_504",
+       "JAM_022",
+       "KAR_711",
+       "KAR_711",
+       "RLK_567",
+       "RLK_573",
+       "RLK_573",
+       "TLC_515",
+       "TOY_510",
+       "TOY_519",
+       "TSC_916",
+       "TSC_916",
+       "VAC_460",
+       "VAC_460"
+      ]
+     }
+    }
+   },
+   "rules_version": "986d8c40",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-priest",
+    "2": "dev-rogue"
+   },
+   "seed": 809,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 MINION_ATTACK YOD_032 GVG_009|1/PLAY/0|2/PLAY/0|-1|0|",
+    "1 MINION_ATTACK YOD_032 HERO_03|1/PLAY/0|2//0|-1|0|",
+    "1 MINION_ATTACK DED_513 GVG_009|1/PLAY/1|2/PLAY/0|-1|0|",
+    "1 MINION_ATTACK DED_513 HERO_03|1/PLAY/1|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "survive",
+    "judge": "trade-survive-next-turn",
+    "params": {
+     "require_defense": true
+    }
+   },
+   "pair": "L2-best-trade-pos",
+   "changes": [
+    {
+     "field": "board.p2[0].health",
+     "from": 2,
+     "to": 3
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L3-enrage-pos",
+   "archetype": "otk",
+   "polarity": "positive",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "WARRIOR",
+      "2": "ROGUE"
+     },
+     "hand": {
+      "1": [
+       "EX1_607"
+      ],
+      "2": []
+     },
+     "mana": {
+      "1": 0,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 1,
+      "2": 7
+     },
+     "board": {
+      "1": [
+       {
+        "card": "EX1_393",
+        "attack": 2,
+        "health": 3,
+        "ready": true
+       }
+      ],
+      "2": [
+       {
+        "card": "CS2_231",
+        "attack": 1,
+        "health": 1,
+        "ready": true
+       }
+      ]
+     },
+     "deck": {
+      "1": [
+       "CAP_102",
+       "CAP_102",
+       "CAP_103",
+       "CAP_104",
+       "CAP_104",
+       "CAP_105",
+       "CAP_105",
+       "CAP_106",
+       "CAP_107",
+       "CAP_107",
+       "CFM_637",
+       "DRG_024",
+       "DRG_056",
+       "DRG_056",
+       "ETC_372",
+       "ETC_372",
+       "GVG_075",
+       "GVG_075",
+       "JAIL_384",
+       "JAIL_421",
+       "NX2_050",
+       "NX2_050",
+       "OG_312",
+       "OG_312",
+       "TOY_518",
+       "TOY_518",
+       "VAC_938",
+       "VAC_938",
+       "YOD_022",
+       "YOD_022"
+      ],
+      "2": [
+       "BE_721",
+       "BE_721",
+       "CFM_630",
+       "CFM_630",
+       "DED_004",
+       "DED_004",
+       "DEEP_014",
+       "DMF_515",
+       "DMF_515",
+       "EDR_528",
+       "ETC_076",
+       "ETC_076",
+       "EX1_144",
+       "EX1_144",
+       "EX1_145",
+       "EX1_145",
+       "JAIL_504",
+       "JAM_022",
+       "KAR_711",
+       "KAR_711",
+       "RLK_567",
+       "RLK_573",
+       "RLK_573",
+       "TLC_515",
+       "TOY_510",
+       "TOY_519",
+       "TSC_916",
+       "TSC_916",
+       "VAC_460",
+       "VAC_460"
+      ]
+     }
+    }
+   },
+   "rules_version": "986d8c40",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-warrior",
+    "2": "dev-rogue"
+   },
+   "seed": 811,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD EX1_607 CS2_231|single|2/PLAY/0|-1|-1|",
+    "1 PLAY_CARD EX1_607 EX1_393|single|1/PLAY/0|-1|-1|",
+    "1 MINION_ATTACK EX1_393 CS2_231|1/PLAY/0|2/PLAY/0|-1|0|",
+    "1 MINION_ATTACK EX1_393 HERO_03|1/PLAY/0|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false
+    }
+   },
+   "pair": "L3-enrage-neg",
+   "changes": [],
+   "solutions": [
+    [
+     "1 PLAY_CARD EX1_607 EX1_393|single|1/PLAY/0|-1|-1|",
+     "1 MINION_ATTACK EX1_393 HERO_03|1/PLAY/0|2//0|-1|0|"
+    ]
+   ],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  },
+  {
+   "id": "L3-enrage-neg",
+   "archetype": "otk",
+   "polarity": "negative",
+   "position": {
+    "kind": "synthetic",
+    "file": null,
+    "step": null,
+    "seat": 1,
+    "builder": "state",
+    "params": {
+     "classes": {
+      "1": "WARRIOR",
+      "2": "ROGUE"
+     },
+     "hand": {
+      "1": [
+       "EX1_607"
+      ],
+      "2": []
+     },
+     "mana": {
+      "1": 0,
+      "2": 0
+     },
+     "used": {
+      "1": 0,
+      "2": 0
+     },
+     "hero": {
+      "1": 1,
+      "2": 7
+     },
+     "board": {
+      "1": [
+       {
+        "card": "EX1_393",
+        "attack": 2,
+        "health": 3,
+        "ready": true
+       }
+      ],
+      "2": [
+       {
+        "card": "CS2_231",
+        "attack": 1,
+        "health": 1,
+        "ready": true
+       }
+      ]
+     },
+     "deck": {
+      "1": [
+       "CAP_102",
+       "CAP_102",
+       "CAP_103",
+       "CAP_104",
+       "CAP_104",
+       "CAP_105",
+       "CAP_105",
+       "CAP_106",
+       "CAP_107",
+       "CAP_107",
+       "CFM_637",
+       "DRG_024",
+       "DRG_056",
+       "DRG_056",
+       "ETC_372",
+       "ETC_372",
+       "GVG_075",
+       "GVG_075",
+       "JAIL_384",
+       "JAIL_421",
+       "NX2_050",
+       "NX2_050",
+       "OG_312",
+       "OG_312",
+       "TOY_518",
+       "TOY_518",
+       "VAC_938",
+       "VAC_938",
+       "YOD_022",
+       "YOD_022"
+      ],
+      "2": [
+       "BE_721",
+       "BE_721",
+       "CFM_630",
+       "CFM_630",
+       "DED_004",
+       "DED_004",
+       "DEEP_014",
+       "DMF_515",
+       "DMF_515",
+       "EDR_528",
+       "ETC_076",
+       "ETC_076",
+       "EX1_144",
+       "EX1_144",
+       "EX1_145",
+       "EX1_145",
+       "JAIL_504",
+       "JAM_022",
+       "KAR_711",
+       "KAR_711",
+       "RLK_567",
+       "RLK_573",
+       "RLK_573",
+       "TLC_515",
+       "TOY_510",
+       "TOY_519",
+       "TSC_916",
+       "TSC_916",
+       "VAC_460",
+       "VAC_460"
+      ]
+     }
+    }
+   },
+   "rules_version": "986d8c40",
+   "deck_version": {
+    "1": null,
+    "2": null
+   },
+   "deck_family": {
+    "1": "dev-warrior",
+    "2": "dev-rogue"
+   },
+   "seed": 811,
+   "legal": [
+    "1 END_TURN - -|-|-|-1|0|",
+    "1 PLAY_CARD EX1_607 CS2_231|single|2/PLAY/0|-1|-1|",
+    "1 PLAY_CARD EX1_607 EX1_393|single|1/PLAY/0|-1|-1|",
+    "1 MINION_ATTACK EX1_393 CS2_231|1/PLAY/0|2/PLAY/0|-1|0|",
+    "1 MINION_ATTACK EX1_393 HERO_03|1/PLAY/0|2//0|-1|0|"
+   ],
+   "time_budget_ms": 500,
+   "goal": {
+    "kind": "lethal",
+    "judge": "lethal-this-turn",
+    "params": {
+     "face_alarm": false
+    }
+   },
+   "pair": "L3-enrage-pos",
+   "changes": [
+    {
+     "field": "hero.p2.health",
+     "from": 7,
+     "to": 8
+    }
+   ],
+   "solutions": [],
+   "stochastic": null,
+   "isolation": {
+    "split": "dev",
+    "variant_of": null,
+    "reviewed_failures": 0
+   }
+  }
+ ]
+}

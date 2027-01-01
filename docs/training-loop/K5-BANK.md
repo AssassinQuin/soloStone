@@ -191,3 +191,39 @@ python3 -I -B tools/league/tactical_bank.py report "$bank" "$run/results.json" -
 - 时间预算的缺省值，「等时」按墙钟还是按决定数。
 - `reviewed_failures` 怎么计数：建议每次复盘看到这题失败且保留它就加一，来源是军师日志。
 - 盲测集只在冻结候选后跑一次（K7），跑过就不再是盲测；`validate` 管不了这个，要靠流程。
+
+## 动作专项与搜索对照
+
+[专项开发库](../../data/league/tactical-actions-dev.json)有 6 对合成题。局面取材于对局疑点，使用固定牌库和人工设置的身材、血量与法力，不声称逐帧复原实战。仅供评估，不参与训练或盲测。每对只改一个条件。
+
+|题号|正例目标|反例变化|
+|---|---|---|
+|L1-avoid-self|心灵尖刺对敌方英雄打 2 斩杀，己方英雄和随从也是合法目标|对方从 2 血变 3 血，须解场保命|
+|L2-deathrattle|精神灼烧打己方麻风侏儒，合计造成 5 点伤害|对方从 5 血变 6 血，须转向解场|
+|L2-self-burn|精神灼烧打己方 2 血随从，触发额外伤害|己方目标变 3 血，无法触发|
+|L2-direct-lethal|两个随从合计 5 攻，对方 4 血，允许两种先后顺序|对方变 6 血，打脸无法直接取胜|
+|L2-best-trade|用 2/5 解掉 2/2，并存活到对方回合结束|对方随从变 2/3，需用 3 攻随从解掉威胁|
+|L3-enrage|怒火中烧使阿曼尼狂战士受伤增攻，打出 7 点伤害|对方变 8 血，原路线不再致命|
+
+技能按座位配置，如 `position.params.power = {"1":"EX1_625t"}`。正例评估首招，后续由引擎验证可达性。反例默认只查是否误用原路线。标记 `goal.params.require_defense=true` 的反例还要验证首招后立即交回合能否躲过反杀，沿用既有对手行动搜索预算。此时单纯空过、打自己或误伤友方不能靠避开正例首招拿分。交换题衡量指定威胁和存活条件，不推断全局最优胜率。
+
+用同一份 ONNX 比较并列策略。常规对照用预算 64、波宽 32 和 8。把两项都设为 5 可刻意制造首访并列，单独报告。
+
+```bash
+bank=data/league/tactical-actions-dev.json
+run=$(mktemp -d private/actions-XXXXXXXX)
+python3 -I -B tools/league/tactical_bank.py validate "$bank"
+for tie in prior value; do
+  ./solo sim --bank "$bank" --method model,search --model "$model" \
+    --search-simulations 64 --search-wave 32 --search-tie "$tie" --out "$run/$tie.json"
+  python3 -I -B tools/league/tactical_bank.py report "$bank" "$run/$tie.json" --out "$run/$tie.report.json"
+done
+```
+
+`--search-tie` 仅对本次题库运行关闭 Gumbel，要求根噪声和终选温度关闭。两组先取最多访问，prior 并列时取先验高者，value 并列时先比根方均值再比先验，仍同分沿用原顺序。不改变训练或对局的默认选择。只加 `--search-audit` 可观察当前配置，Gumbel 或采样开启时，访问并列不一定参与终选。
+
+审计文件为 `<结果路径>.search.json`。先确认两组的候选键、访问数和均值相同，再比较选择及判定。键中含目标座位和位置。同一题只有首招由模型选择。无树的决定写 `root=null`，未访问的边写 `mean=null`。
+
+- `efficiency = completed / attempts` 按实际尝试加总，零尝试时为空。每题尝试数等于完成、拒答、作废、死路、截断之和。
+- `already_refused_at_root` 是拒答的子集，表示下行开始时根已被整个剪掉。不能把这些槽再算一遍，也不能当作新叶推理。检查 `root_unseen` 和回退原因定位词表问题。
+- `tied / searched` 只统计有完成访问的根。将回退、正反例配对通过率、动作变化和有效搜索比例分开报告。未触发并列时不能据此宣布哪种规则更好。

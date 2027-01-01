@@ -736,6 +736,9 @@ these kinds.
 
 ## Simulation
 
+- 战术反例的英雄生命独占 `hero.p2.health` 一行。只有随从属性合并进 `board.p2[0]`，统一裁掉 `.health` 会误拒所有英雄血量反例。回填合法动作时检查退出码和题数。
+- 宿主的 `SOLOSTONE_GUMBEL=0` 未必进入模拟容器。题库比较访问并列时用 `--search-tie prior|value`，再核对报告里的 `gumbel`、`root_noise` 和 `pick_temp`。
+
 - **按墙钟搜索要在每波前查时间。** `Search.RunBatch` 一直算到模拟上限或尝试上限。战术题预算 500 ms 时，曾跑到 12,041 ms 和 23,470 ms。用 `Search.Step()` 推进一波，已开始的波可以越过截止时间。`league-bank` 用可控截止条件检查只跑一波。
 
 - 贪心策略还要检查跨回合循环。复苏镜像种子 8 在双方空场、牌库见底时轮流打出极恶之咒（LOE_111），每次都把牌洗回对手牌库，单回合次数闸看不见。用 `SOLOSTONE_TRACE_SMOKE=renew/8` 查看该场动作、牌库和疲劳。

@@ -20,6 +20,13 @@ public static class Bank
     /// <summary>题库模式的命令行。</summary>
     public static int Run(string[] args)
     {
+        bool original = Search.Gumbel;
+        try { return RunBank(args); }
+        finally { Search.Gumbel = original; }
+    }
+
+    private static int RunBank(string[] args)
+    {
         string bankPath = null, model = null, outPath = null, methods = null, only = null, recordsDir = "data/replay-records/records", fillTo = null;
         bool fill = false;
         var options = new BankOptions();
@@ -40,6 +47,18 @@ public static class Bank
                 case "--search-by-time": options.SearchByTime = true; break;
                 case "--search-max-simulations": options.SearchMaxSimulations = int.Parse(Value()); break;
                 case "--search-wave": options.WaveSize = int.Parse(Value()); break;
+                case "--search-audit": options.Audit = true; break;
+                case "--search-tie":
+                    options.TieByValue = Value() switch
+                    {
+                        "prior" => false, "value" => true,
+                        _ => throw new ArgumentException("--search-tie expects prior or value"),
+                    };
+                    Search.Gumbel = false;
+                    options.Audit = true;
+                    if (Search.PickTemp > 0 || Search.RootNoise)
+                        throw new ArgumentException("--search-tie requires zero pick temperature and root noise off");
+                    break;
                 case "--allow-private-pool": options.StrictPool = false; break;
             }
         }
@@ -48,6 +67,8 @@ public static class Bank
         foreach (string method in methodList)
             if (!BankMethods.All.Contains(method)) throw new ArgumentException("--method is model, search or model,search; not '" + method + "'");
         bool run = methodList.Count != 0;
+        if (options.Audit && !methodList.Contains("search"))
+            throw new ArgumentException("search diagnostics require --method search");
         if (run && model == null) throw new ArgumentException("--method needs --model (the ONNX model to ask)");
         if (run && outPath == null) throw new ArgumentException("--method needs --out (the results file)");
         if (!run && !fill) throw new ArgumentException("nothing to do: give --method or --fill-legal");
@@ -80,7 +101,11 @@ public static class Bank
             foreach (var record in records)
             {
                 var position = positions[record.Id];
-                if (position.Unreachable != null) continue;
+                if (position.Unreachable != null)
+                {
+                    Console.WriteLine($"bank: {record.Id}: cannot fill legal: {position.Unreachable}");
+                    continue;
+                }
                 record.Node["legal"] = new JsonArray(position.Keys.Select(key => (JsonNode)JsonValue.Create(key)).ToArray());
                 filled++;
             }
@@ -94,6 +119,8 @@ public static class Bank
         using var evaluator = methodList.Contains("search") ? new OnnxEvaluator(model) : null;
         var policy = new NeuralPolicy(model, 0);
         var runs = new List<JsonObject>();
+        var audit = new List<object>();
+        var roots = new List<BankRoot>();
         foreach (var record in records)
         {
             var position = positions[record.Id];
@@ -116,6 +143,11 @@ public static class Bank
                 var judged = Evaluate(position, pair, ok, choice, on, out string why);
                 if (judged == null) { Console.WriteLine($"bank: {record.Id} {method}: {why}"); continue; }
                 runs.Add(RunRow(record, method, judged.Value.Key, choice, judged.Value.Verdict));
+                if (options.Audit && method == "search")
+                {
+                    if (choice.Root != null) roots.Add(choice.Root);
+                    audit.Add(new { record.Id, record.Seed, judged.Value.Key, choice.Fallback, choice.FallbackReason, choice.Root });
+                }
                 Console.WriteLine($"bank: {record.Id} {method}: {(choice.Fallback ? $"fallback ({choice.FallbackReason})" : $"chose {judged.Value.Key}")}"
                     + $" in {choice.ElapsedMs:0.0} ms -> {Describe(judged.Value.Verdict, routes.Count)}"
                     + (method == "search" ? $" refused_leaves={choice.RefusedLeaves}" : ""));
@@ -124,6 +156,21 @@ public static class Bank
         string full = Path.GetFullPath(outPath);
         Directory.CreateDirectory(Path.GetDirectoryName(full));
         File.WriteAllText(full, BankJson.ResultsJson(bankPath, runs));
+        if (options.Audit)
+        {
+            var attempts = roots.Sum(r => (long)r.Attempts);
+            var completed = roots.Sum(r => (long)r.Completed);
+            var report = new
+            {
+                options.WaveSize, options.SearchByTime, options.SearchSimulations, options.SearchMaxSimulations,
+                options.TieByValue, Search.Gumbel, Search.PickTemp, Search.RootNoise,
+                attempts, completed, efficiency = attempts == 0 ? (double?)null : (double)completed / attempts,
+                refused = roots.Sum(r => (long)r.Refused), alreadyRefusedAtRoot = roots.Sum(r => (long)r.AlreadyRefusedAtRoot),
+                searched = roots.Count(r => r.Completed > 0), tied = roots.Count(r => r.Tied), runs = audit,
+            };
+            File.WriteAllText(full + ".search.json", JsonSerializer.Serialize(report,
+                new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, WriteIndented = true }));
+        }
         Console.WriteLine($"bank: {runs.Count} run(s) over {records.Count} record(s), {unreachable} unreachable -> {full}");
         return unreachable == 0 ? 0 : 1;
     }

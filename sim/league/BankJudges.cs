@@ -103,8 +103,13 @@ public static class BankJudges
                 break;
         }
         if (item.IsNegative)
+        {
             verdict.FalseAlarm = (item.Judge == Lethal && item.Param("face_alarm", true) && TargetsFace(chosen, actor))
                 || (pair != null && pair.Solutions.Any(solution => solution.Length > 0 && solution[0] == chosenKey));
+            // 单步防守反例不能靠空过或打自己过关。按当前动作后立即交回合检查反杀。
+            if (item.Param("require_defense", false))
+                verdict.Defended = ThroughOpponentTurn(after, actor, item, verdict).Survived;
+        }
         return verdict;
     }
 
